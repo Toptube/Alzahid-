@@ -71,9 +71,13 @@ import {
   type PrayerAlertKey,
   type WorshipPreferences,
 } from '../../lib/worshipAudioEngine';
-import { showSystemNotification } from '../WorshipGlobalScheduler';
+import {
+  showSystemNotification,
+  triggerDailyReflectionNotification,
+} from '../WorshipGlobalScheduler';
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 import { HijriCalendarWorkspace } from '../adhkar/HijriCalendarWorkspace';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   ADHKAR_OFFLINE_UI_COPY,
   clearAdhkarOfflinePack,
@@ -538,7 +542,9 @@ export const LiveAdhkarReader: React.FC = () => {
   );
   const [savingOfflinePack, setSavingOfflinePack] = useState<boolean>(false);
   const [offlinePackJustSaved, setOfflinePackJustSaved] = useState<boolean>(false);
+  const [dailyReflectionSent, setDailyReflectionSent] = useState<boolean>(false);
   const offlineCopy = ADHKAR_OFFLINE_UI_COPY[locale] || ADHKAR_OFFLINE_UI_COPY.ar;
+  const dailyRemCopy = WORKSPACE_LOCALES[locale].dailyReminder;
 
   const updatePrefs = (updater: (prev: WorshipPreferences) => WorshipPreferences) => {
     setPrefs((prev) => {
@@ -2301,6 +2307,64 @@ export const LiveAdhkarReader: React.FC = () => {
             {notifFeedback && (
               <p className="text-xs font-semibold text-[var(--accent-secondary)]">{notifFeedback}</p>
             )}
+
+            {/* Daily Hadith of the Day & Name of Allah Smart Reminder */}
+            <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <div className="text-xs font-bold text-[var(--text-primary)]">
+                  {dailyRemCopy.title}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {dailyRemCopy.subtitle}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioContext();
+                    const next = !prefs.dailyReflectionNotifs;
+                    updatePrefs((p) => ({ ...p, dailyReflectionNotifs: next }));
+                    if (next && prefs.soundEnabled) playBeadTick('tap');
+                  }}
+                  className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    prefs.dailyReflectionNotifs
+                      ? 'border-emerald-500/50 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {prefs.dailyReflectionNotifs ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                  <span>
+                    {prefs.dailyReflectionNotifs ? dailyRemCopy.enabled : dailyRemCopy.disabled}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    unlockAudioContext();
+                    if (prefs.soundEnabled) playCompletionChime();
+                    await triggerDailyReflectionNotification(locale);
+                    setDailyReflectionSent(true);
+                    window.setTimeout(() => setDailyReflectionSent(false), 2400);
+                  }}
+                  className={`min-h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                    dailyReflectionSent
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  }`}
+                >
+                  {dailyReflectionSent ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{dailyRemCopy.sentToast}</span>
+                    </>
+                  ) : (
+                    <span>{dailyRemCopy.testBtn}</span>
+                  )}
+                </button>
+              </div>
+            </div>
 
             {/* Adhan Voice + Preview + Offline Save */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   PROPHET_STORIES,
   type BudsAgeGroup,
@@ -42,9 +43,10 @@ function loadBudsProgress(): BudsProgress {
 }
 
 export const AlZahidBudsWorkspace: React.FC = () => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const { profile, user } = useAuth();
   const isAr = lang === 'ar';
+  const copy = WORKSPACE_LOCALES[locale].buds;
 
   const [ageFilter, setAgeFilter] = useState<BudsAgeGroup>('all');
   const [activeStoryId, setActiveStoryId] = useState<string>(PROPHET_STORIES[0].id);
@@ -135,24 +137,18 @@ export const AlZahidBudsWorkspace: React.FC = () => {
           <div>
             <p className="text-xs font-semibold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {isAr
-                  ? 'قصص أنبياء الله مصوّرة ومحبّبة للنشء مع اختبار تفاعلي'
-                  : 'Illustrated Prophets’ Stories with Interactive Quizzes'}
-              </span>
+              <span>{copy.badge}</span>
             </p>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5">
-              {isAr ? 'براعم الزاهد — قصص الأنبياء المصوّرة' : 'Al-Zahid Buds — Illustrated Stories'}
+              {copy.title}
             </h2>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="h-9 px-3 rounded-xl bg-white/10 border border-[var(--zahed-gold)]/50 text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5 tabular-nums">
+            <div className="min-h-[38px] px-3 rounded-xl bg-white/10 border border-[var(--zahed-gold)]/50 text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5 tabular-nums">
               <Star className="w-4 h-4 fill-current" />
               <span>
-                {isAr
-                  ? `${progress.stars} نجمة (${progress.completedStoryIds.length}/${PROPHET_STORIES.length})`
-                  : `${progress.stars} Stars (${progress.completedStoryIds.length}/${PROPHET_STORIES.length})`}
+                {copy.starsLabel(progress.stars)} ({copy.completedLabel(progress.completedStoryIds.length, PROPHET_STORIES.length)})
               </span>
             </div>
           </div>
@@ -176,13 +172,13 @@ export const AlZahidBudsWorkspace: React.FC = () => {
                     setActiveStoryId(nextPool[0].id);
                   }
                 }}
-                className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                     : 'bg-white/10 text-white/85 hover:bg-white/20'
                 }`}
               >
-                {isAr ? item.ar : item.en}
+                {copy.ages[item.id]}
               </button>
             );
           })}
@@ -271,7 +267,7 @@ export const AlZahidBudsWorkspace: React.FC = () => {
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4" />
-                  <span>{isAr ? 'ماذا تعلّمنا من القصة؟' : 'What Did We Learn?'}</span>
+                  <span>{copy.moralTitle}</span>
                 </div>
                 <p className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)]">
                   {isAr ? activeStory.moralAr : activeStory.moralEn}
@@ -281,10 +277,10 @@ export const AlZahidBudsWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDesignCertificate}
-                className="h-9 px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Palette className="w-3.5 h-3.5" />
-                <span>{isAr ? 'صمّم شهادة بطل الزاهد' : 'Create Certificate Card'}</span>
+                <span>{copy.certificateBtn}</span>
               </button>
             </div>
 
@@ -293,7 +289,7 @@ export const AlZahidBudsWorkspace: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
                   <Award className="w-5 h-5 text-[var(--zahed-gold)]" />
-                  <span>{isAr ? 'اختبار الأبطال الصغير (+٣ نجوم)' : 'Mini Hero Quiz (+3 Stars)'}</span>
+                  <span>{copy.quizTitle} (+3 ★)</span>
                 </div>
                 {isStoryCompleted && (
                   <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
@@ -371,7 +367,7 @@ export const AlZahidBudsWorkspace: React.FC = () => {
               >
                 <span className="inline-flex items-center gap-1.5">
                   <HeartHandshake className="w-4 h-4 text-[var(--accent-secondary)]" />
-                  <span>{isAr ? 'همسة ونشاط تربوي لولي الأمر' : 'Parent Conversation Tip'}</span>
+                  <span>{showParentTip ? copy.parentGuideHide : copy.parentGuideShow}</span>
                 </span>
                 {showParentTip ? (
                   <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />

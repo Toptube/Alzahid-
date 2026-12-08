@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import { TAZKIYAH_TRACKS, type TazkiyahTrack } from '../../data/tazkiyahTracksData';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 
@@ -37,8 +38,9 @@ function saveProgress(map: ProgressMap): void {
 }
 
 export const TazkiyahTracksWorkspace: React.FC = () => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
+  const copy = WORKSPACE_LOCALES[locale].tazkiyah;
 
   const [selectedTrackId, setSelectedTrackId] = useState<string>(TAZKIYAH_TRACKS[0].id);
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
@@ -114,11 +116,7 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--zahed-gold)]">
               <HeartHandshake className="w-4 h-4 shrink-0" />
-              <span>
-                {isAr
-                  ? 'مسارات التزكية والأخلاق العملية — خطط ٧ أيام'
-                  : 'Practical Tazkiyah & Character Tracks — 7-Day Plans'}
-              </span>
+              <span>{copy.badge}</span>
             </div>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold">
               {isAr ? activeTrack.titleAr : activeTrack.titleEn}
@@ -129,21 +127,18 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
           </div>
 
           <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-center shrink-0">
-            <div className="text-lg font-bold text-[var(--zahed-gold)] tabular-nums">
-              {totalCompletedAcrossAll} / {TAZKIYAH_TRACKS.length * 7}
-            </div>
-            <div className="text-[10px] text-white/75">
-              {isAr ? 'مجموع أيام التزكية المنجزة' : 'Total Days Completed'}
+            <div className="text-xs font-bold text-[var(--zahed-gold)] tabular-nums">
+              {copy.totalCompleted(totalCompletedAcrossAll, TAZKIYAH_TRACKS.length * 7)}
             </div>
           </div>
         </div>
 
-        {/* Clean Track Dropdown + Quick Track Pills */}
+        {/* Clean Track Dropdown + Progress Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
           <select
             value={selectedTrackId}
             onChange={(e) => setSelectedTrackId(e.target.value)}
-            aria-label={isAr ? 'اختر مسار التزكية' : 'Select Tazkiyah Track'}
+            aria-label={copy.selectTrackLabel}
             className="h-11 px-3 rounded-xl border border-white/25 bg-[#0b222d] text-white text-xs sm:text-sm font-bold"
           >
             {TAZKIYAH_TRACKS.map((tr) => {
@@ -245,14 +240,14 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
                       {item.day}
                     </span>
                     <h3 className="font-editorial text-base font-bold text-[var(--text-primary)]">
-                      {isAr ? `اليوم ${item.day}: ${item.titleAr}` : `Day ${item.day}: ${item.titleEn}`}
+                      {copy.dayLabel(item.day)}: {isAr ? item.titleAr : item.titleEn}
                     </h3>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => toggleDayDone(item.day)}
-                    className={`h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
                       isJustSaved
                         ? 'bg-emerald-600 text-white scale-105'
                         : done
@@ -267,16 +262,10 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
                     )}
                     <span>
                       {isJustSaved
-                        ? isAr
-                          ? 'تم الحفظ ✓'
-                          : 'Saved ✓'
+                        ? copy.savedToast
                         : done
-                          ? isAr
-                            ? 'تم الإنجاز'
-                            : 'Completed'
-                          : isAr
-                            ? 'أتممت اليوم'
-                            : 'Mark Done'}
+                          ? copy.doneLabel
+                          : copy.markDone}
                     </span>
                   </button>
                 </div>
@@ -318,20 +307,20 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={designAchievementCard}
-            className="h-9 px-3.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] px-3.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Palette className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
-            <span>{isAr ? 'صمّم آية المسار كبطاقة' : 'Design Track Verse Card'}</span>
+            <span>{copy.designCard}</span>
           </button>
 
           {completedCount > 0 && (
             <button
               type="button"
               onClick={resetActiveTrack}
-              className="h-9 px-3 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>{isAr ? 'إعادة ضبط هذا المسار' : 'Reset This Track'}</span>
+              <span>{copy.resetTrack}</span>
             </button>
           )}
         </div>

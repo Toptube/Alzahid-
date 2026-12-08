@@ -318,7 +318,13 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'fiqh' && (
         <FiqhCalculatorsWorkspace
-          initialTab={initialBranchId === 'inheritance-calc' ? 'inheritance' : 'zakah'}
+          initialTab={
+            initialBranchId === 'hajj-umrah'
+              ? 'hajj-umrah'
+              : initialBranchId === 'inheritance-calc'
+                ? 'inheritance'
+                : 'zakah'
+          }
         />
       )}
 

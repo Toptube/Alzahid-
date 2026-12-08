@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Smartphone, Share, WifiOff, X } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -12,7 +14,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   lang,
   variant = 'sidebar',
 }) => {
+  const { locale } = useApp();
   const isAr = lang === 'ar';
+  const pwaCopy = WORKSPACE_LOCALES[locale].pwa;
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
@@ -38,22 +42,22 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={handleClick}
         className={
           variant === 'sidebar'
-            ? 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-start transition-colors cursor-pointer'
-            : 'inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap'
+            ? 'w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] active:scale-[0.99] text-start transition-all cursor-pointer'
+            : 'min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap'
         }
       >
         <Smartphone className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
         {variant === 'sidebar' ? (
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-              {isAr ? 'تثبيت تطبيق «الزاهد» على هاتفك' : 'Install Al-Zahid App'}
+              {pwaCopy.installTitle}
             </div>
             <div className="text-[11px] text-[var(--text-muted)] truncate">
-              {isAr ? 'وصول سريع وقراءة أوفلاين كـ تطبيق' : 'Fast access & offline reading'}
+              {pwaCopy.installSub}
             </div>
           </div>
         ) : (
-          <span>{isAr ? 'تثبيت التطبيق' : 'Install App'}</span>
+          <span>{pwaCopy.installShort}</span>
         )}
       </button>
 
@@ -143,9 +147,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="w-full h-10 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
               >
-                {isAr ? 'حسناً' : 'Got it'}
+                {pwaCopy.gotIt}
               </button>
             </div>
           </div>,
@@ -155,7 +159,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   );
 };
 
-export const OfflineStatusBanner: React.FC<{ lang: 'ar' | 'en' }> = ({ lang }) => {
+export const OfflineStatusBanner: React.FC<{ lang: 'ar' | 'en' }> = () => {
+  const { locale } = useApp();
   const isOnline = useOnlineStatus();
   if (isOnline) return null;
 
@@ -165,11 +170,7 @@ export const OfflineStatusBanner: React.FC<{ lang: 'ar' | 'en' }> = ({ lang }) =
       className="fixed bottom-4 start-4 z-[80] flex items-center gap-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border border-[var(--zahed-gold)]/50 px-3.5 py-2 text-xs font-semibold shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
-      <span>
-        {lang === 'ar'
-          ? 'أنت تتصفح أوفلاين — يتم عرض المحفوظ على جهازك'
-          : 'Offline mode — showing saved device content'}
-      </span>
+      <span>{WORKSPACE_LOCALES[locale].pwa.offlineBanner}</span>
     </div>
   );
 };

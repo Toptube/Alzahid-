@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   SEERAH_ERAS,
   SEERAH_MILESTONES,
@@ -18,8 +19,9 @@ import {
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 
 export const SeerahTimelineWorkspace: React.FC = () => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
+  const copy = WORKSPACE_LOCALES[locale].seerah;
 
   const [selectedEra, setSelectedEra] = useState<SeerahEraId>('all');
   const [activeId, setActiveId] = useState<string>(SEERAH_MILESTONES[0].id);
@@ -61,21 +63,15 @@ export const SeerahTimelineWorkspace: React.FC = () => {
           <div>
             <p className="text-xs font-semibold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
-              <span>
-                {isAr
-                  ? 'السيرة النبوية بالترتيب الزمني الموثّق'
-                  : 'Verified Chronological Prophetic Seerah'}
-              </span>
+              <span>{copy.badge}</span>
             </p>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5">
-              {isAr ? 'الخط الزمني التفاعلي للسيرة النبوية الشريفة' : 'Interactive Prophetic Seerah Timeline'}
+              {copy.title}
             </h2>
           </div>
 
           <span className="text-xs font-bold text-[var(--zahed-gold)] tabular-nums">
-            {isAr
-              ? `المحطة ${activeIndex + 1} من ${visibleMilestones.length}`
-              : `Milestone ${activeIndex + 1} of ${visibleMilestones.length}`}
+            {copy.milestoneCount(activeIndex + 1, visibleMilestones.length)}
           </span>
         </div>
 
@@ -88,13 +84,13 @@ export const SeerahTimelineWorkspace: React.FC = () => {
                 key={era.id}
                 type="button"
                 onClick={() => handleSelectEra(era.id)}
-                className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                     : 'bg-white/10 text-white/85 hover:bg-white/20'
                 }`}
               >
-                {isAr ? era.ar : era.en}
+                {copy.eras[era.id] || (isAr ? era.ar : era.en)}
               </button>
             );
           })}
@@ -165,10 +161,10 @@ export const SeerahTimelineWorkspace: React.FC = () => {
                   navigate
                 )
               }
-              className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <Palette className="w-3.5 h-3.5" />
-              <span>{isAr ? 'صمّم كبطاقة' : 'Design Card'}</span>
+              <span>{copy.designCard}</span>
             </button>
           </div>
 
@@ -180,7 +176,7 @@ export const SeerahTimelineWorkspace: React.FC = () => {
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2">
             <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{isAr ? 'دروس وعِبَر لحياتنا اليوم:' : 'Practical Lessons for Today:'}</span>
+              <span>{copy.lessonsHeading}:</span>
             </div>
             <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] list-disc ps-5 leading-relaxed">
               {(isAr ? current.lessonsAr : current.lessonsEn).map((lesson) => (
@@ -194,7 +190,7 @@ export const SeerahTimelineWorkspace: React.FC = () => {
             <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
               <BookOpenCheck className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
               <span>
-                {isAr ? 'المصدر الموثّق:' : 'Verified Source:'}{' '}
+                {copy.sourceLabel}:{' '}
                 <strong className="text-[var(--text-secondary)]">
                   {isAr ? current.sourceAr : current.sourceEn}
                 </strong>
@@ -206,18 +202,18 @@ export const SeerahTimelineWorkspace: React.FC = () => {
                 type="button"
                 disabled={activeIndex <= 0}
                 onClick={() => handleStep(-1)}
-                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
               >
                 <PrevIcon className="w-4 h-4" />
-                <span>{isAr ? 'المحطة السابقة' : 'Previous'}</span>
+                <span>{copy.prev}</span>
               </button>
               <button
                 type="button"
                 disabled={activeIndex >= visibleMilestones.length - 1}
                 onClick={() => handleStep(1)}
-                className="h-9 px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
               >
-                <span>{isAr ? 'المحطة التالية' : 'Next'}</span>
+                <span>{copy.next}</span>
                 <NextIcon className="w-4 h-4" />
               </button>
             </div>

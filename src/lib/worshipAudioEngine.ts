@@ -105,6 +105,7 @@ export interface WorshipPreferences {
   prePrayerMinutes: 0 | 5 | 10 | 15;
   enabledPrayers: Record<PrayerAlertKey, boolean>;
   taskRemindersEnabled: boolean;
+  dailyReflectionNotifs: boolean;
 }
 
 const PREFS_STORAGE_KEY = 'zahed_worship_prefs_v1';
@@ -124,6 +125,7 @@ export const DEFAULT_WORSHIP_PREFS: WorshipPreferences = {
     isha: true,
   },
   taskRemindersEnabled: true,
+  dailyReflectionNotifs: true,
 };
 
 export function loadWorshipPrefs(): WorshipPreferences {

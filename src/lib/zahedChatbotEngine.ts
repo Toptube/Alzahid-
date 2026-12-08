@@ -9,6 +9,7 @@ import {
 } from '../data/hadithCuratedData';
 import { TAZKIYAH_TRACKS } from '../data/tazkiyahTracksData';
 import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
+import { HAJJ_STEPS, MIQAT_LOCATIONS, UMRAH_STEPS } from '../data/hajjUmrahData';
 import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
 import {
@@ -1007,6 +1008,120 @@ export function answerWithAlZahidEngine(params: {
         distressSupportNote: false,
       };
     }
+  }
+
+  // 5c-0. Interactive Offline Hajj & Umrah Guide + Daily Reflection Reminder (highest specificity)
+  const asksHajjUmrah = containsAnyPhrase(normRaw, [
+    'مناسك العمره',
+    'مناسك العمرة',
+    'خطوات العمره',
+    'خطوات العمرة',
+    'مناسك الحج',
+    'خطوات الحج',
+    'دليل الحج',
+    'الحج والعمره',
+    'الحج والعمرة',
+    'عداد الطواف',
+    'عدّاد الطواف',
+    'اشواط الطواف',
+    'السعي بين الصفا',
+    'محظورات الاحرام',
+    'محظورات الإحرام',
+    'المواقيت',
+    'ميقات',
+    'umrah',
+    'hajj',
+    'tawaf',
+    'miqat',
+    'ihram',
+  ]);
+  if (asksHajjUmrah) {
+    const isMiqat = containsAnyPhrase(normRaw, ['ميقات', 'المواقيت', 'miqat']);
+    const isCounter = containsAnyPhrase(normRaw, ['طواف', 'سعي', 'الصفا', 'المروه', 'tawaf', 'sai']);
+    const isHajj = containsAnyPhrase(normRaw, ['الحج', 'عرفة', 'عرفه', 'الترويه', 'التشريق', 'hajj']);
+    const egyptMiqat = MIQAT_LOCATIONS[0];
+    const summaryAr = isMiqat
+      ? `ميقات أهل مصر والشام والمغرب وأوروبا هو «${egyptMiqat.nameAr}» (${egyptMiqat.distanceKm} كم من مكة)، وتجد جميع المواقيت الـ ٥ ومحظورات الإحرام أوفلاين في دليل المناسك.`
+      : isCounter
+        ? `يضم دليل الحج والعمرة عدّاداً تفاعلياً لـ ٧ أشواط الطواف و٧ أشواط السعي بالتكات والأدعية المأثورة لكل شوط ويعمل أوفلاين بالكامل.`
+        : isHajj
+          ? `خطوات الحج مرتّبة (${HAJJ_STEPS.length} محطات رئيسية): يوم التروية بمنى، الوقوف بعرفة، المبيت بمزدلفة، يوم النحر، أيام التشريق، وطواف الوداع — مع أدعية كل خطوة أوفلاين.`
+          : `خطوات العمرة مرتّبة (${UMRAH_STEPS.length} خطوات): الإحرام من الميقات، الطواف ٧ أشواط، ركعتا المقام وزمزم، السعي ٧ أشواط، والحلق أو التقصير — مع عدّاد الأشواط والأدعية أوفلاين.`;
+
+    const summaryEn = isMiqat
+      ? `The Miqat for Egypt, North Africa, the Levant, and Europe is ${egyptMiqat.nameEn} (~${egyptMiqat.distanceKm} km from Makkah). All 5 Miqats and Ihram rules are available offline.`
+      : isCounter
+        ? `Use the interactive 7-round Tawaf & Sa’i counter with bead clicks and authentic round-by-round Duas — 100% offline.`
+        : isHajj
+          ? `Ordered ${HAJJ_STEPS.length}-stage Hajj checklist (Tarwiyah, Arafah, Muzdalifah, Eid/Nahr, Tashriq, Farewell Tawaf) with authentic Duas offline.`
+          : `Ordered ${UMRAH_STEPS.length}-step Umrah checklist (Ihram, 7-round Tawaf, Maqam & Zamzam, 7-lap Sa’i, Halq/Taqsir) with live counter offline.`;
+
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'إليك دليل الحج والعمرة التفاعلي (يعمل أوفلاين بالكامل على مذهب الأزهر والجمهور):'
+          : 'Here is the 100% offline interactive Hajj & Umrah step-by-step guide:',
+      findings: [
+        {
+          id: 'tool:hajj-umrah',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'الفقه والعبادات · دليل الحج والعمرة (أوفلاين)' : 'Fiqh · Hajj & Umrah Offline Guide',
+          reference:
+            replyLang === 'ar'
+              ? 'خطوات العمرة والحج وعدّاد الطواف والسعي والمواقيت'
+              : 'Umrah & Hajj Checklists, 7-Round Counter & Miqats',
+          snippet: replyLang === 'ar' ? summaryAr : summaryEn,
+          route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'hajj-umrah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  if (
+    containsAnyPhrase(normRaw, [
+      'تذكير حديث اليوم',
+      'اشعار حديث اليوم',
+      'إشعار حديث اليوم',
+      'تذكير اسم الله',
+      'اشعار التدبر',
+      'إشعار التدبر',
+      'daily reflection',
+      'daily reminder',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'يمكنك تفعيل وتجربة إشعار «ورد التدبّر اليومي» (حديث اليوم + اسم الله للتدبّر) من إعدادات الإشعارات في قسم الأذكار والصلاة:'
+          : 'You can enable or preview your daily Hadith & Name of Allah reflection reminder inside the Prayer & Notifications settings:',
+      findings: [
+        {
+          id: 'tool:daily-reflection-notif',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'إشعارات ورد التدبّر اليومي' : 'Daily Reflection Reminders',
+          reference: replyLang === 'ar' ? 'حديث اليوم + اسم الله للتدبّر' : 'Hadith of the Day + Name of Allah',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح تبويب «الصلاة والقبلة» داخل قسم الأذكار لتفعيل تذكير التدبّر اليومي أو تجربته فوراً.'
+              : 'Open the Prayer & Qibla tab inside Adhkar to toggle or preview today’s daily reflection alert.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
   }
 
   // 5c. Direct Knowledge Feed: Prophets' Stories (براعم الزاهد), Seerah Timeline, and Hijri Seasons

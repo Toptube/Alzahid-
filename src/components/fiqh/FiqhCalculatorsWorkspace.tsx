@@ -3,11 +3,14 @@ import {
   Calculator,
   CheckCircle2,
   Coins,
+  Compass,
   Scale,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
+import { HajjUmrahWorkspace } from './HajjUmrahWorkspace';
 import {
   detectCountryFromPrayerCity,
   ZAKAH_COUNTRY_LIST,
@@ -21,7 +24,7 @@ import {
 import { loadSavedPrayerLocation } from '../../lib/prayerTimesService';
 
 interface FiqhCalculatorsWorkspaceProps {
-  initialTab?: 'zakah' | 'inheritance';
+  initialTab?: 'zakah' | 'inheritance' | 'hajj-umrah';
 }
 
 function formatMoney(amount: number, currencyAr: string, isAr: boolean): string {
@@ -34,10 +37,11 @@ function formatMoney(amount: number, currencyAr: string, isAr: boolean): string 
 export const FiqhCalculatorsWorkspace: React.FC<FiqhCalculatorsWorkspaceProps> = ({
   initialTab = 'zakah',
 }) => {
-  const { lang } = useApp();
+  const { lang, locale } = useApp();
   const isAr = lang === 'ar';
+  const fiqhCopy = WORKSPACE_LOCALES[locale].fiqh;
 
-  const [activeTab, setActiveTab] = useState<'zakah' | 'inheritance'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'zakah' | 'inheritance' | 'hajj-umrah'>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -142,47 +146,59 @@ export const FiqhCalculatorsWorkspace: React.FC<FiqhCalculatorsWorkspaceProps> =
 
   return (
     <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
-      {/* Clean 2-Tab Switcher Header */}
-      <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      {/* Clean 3-Tab Switcher Header (Zakah | Inheritance | Hajj & Umrah Offline) */}
+      <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-4 sm:px-6 space-y-3.5">
+        <div className="space-y-1">
+          <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
+            {fiqhCopy.badge}
+          </div>
           <h2 className="font-editorial text-lg sm:text-xl font-bold flex items-center gap-2">
-            <Calculator className="w-5 h-5 text-[var(--zahed-gold)]" />
-            <span>
-              {isAr ? 'الحاسبات الشرعية الموثّقة' : 'Verified Islamic Calculators'}
-            </span>
+            <Calculator className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
+            <span>{fiqhCopy.title}</span>
           </h2>
-          <p className="text-xs text-[var(--zahed-ivory)]/80 mt-0.5">
-            {isAr
-              ? 'حاسبة الزكاة المرتبطة بالجهة الشرعية لبلدك + حاسبة علم المواريث (الفرائض).'
-              : 'Country-linked Zakah Calculator + Authentic Sunni Inheritance Calculator.'}
+          <p className="text-xs text-[var(--zahed-ivory)]/80 leading-relaxed">
+            {fiqhCopy.subtitle}
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-white/10 p-1 self-start sm:self-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-xl bg-black/25 p-1">
           <button
             type="button"
             onClick={() => setActiveTab('zakah')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`min-h-[40px] px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               activeTab === 'zakah'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                 : 'text-[var(--zahed-ivory)]/85 hover:text-white'
             }`}
           >
-            <Coins className="w-3.5 h-3.5" />
-            <span>{isAr ? 'حاسبة الزكاة' : 'Zakah Calculator'}</span>
+            <Coins className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{fiqhCopy.zakahTab}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('inheritance')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`min-h-[40px] px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               activeTab === 'inheritance'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                 : 'text-[var(--zahed-ivory)]/85 hover:text-white'
             }`}
           >
-            <Scale className="w-3.5 h-3.5" />
-            <span>{isAr ? 'علم المواريث' : 'Inheritance'}</span>
+            <Scale className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{fiqhCopy.inheritanceTab}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('hajj-umrah')}
+            className={`min-h-[40px] px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              activeTab === 'hajj-umrah'
+                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                : 'text-[var(--zahed-ivory)]/85 hover:text-white'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{fiqhCopy.hajjTab}</span>
           </button>
         </div>
       </div>
@@ -402,6 +418,10 @@ export const FiqhCalculatorsWorkspace: React.FC<FiqhCalculatorsWorkspaceProps> =
               </div>
             </div>
           </div>
+        </div>
+      ) : activeTab === 'hajj-umrah' ? (
+        <div className="p-4 sm:p-6">
+          <HajjUmrahWorkspace />
         </div>
       ) : (
         /* ===================================================================

@@ -13,6 +13,10 @@ import {
   getTodayHijriNotification,
   loadHijriNotifsEnabled,
 } from '../lib/hijriCalendarService';
+import { getHadithOfTheDay } from '../data/hadithCuratedData';
+import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
+import type { AppLocale } from '../i18n/languages';
+import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import {
   loadWorshipPrefs,
   playAdhanVoice,
@@ -165,15 +169,37 @@ export async function syncScheduledSystemNotifications(
   }
 }
 
+export function buildDailyReflectionPayload(locale: AppLocale, now: Date = new Date()): {
+  title: string;
+  body: string;
+} {
+  const isAr = locale === 'ar';
+  const copy = WORKSPACE_LOCALES[locale].dailyReminder;
+  const hadith = getHadithOfTheDay(now);
+  const asma = getAsmaOfTheDay(now);
+  const body = isAr
+    ? `${copy.asmaPrefix}: «${asma.arabic}» (${asma.meaningAr}) · ${copy.hadithPrefix}: ${hadith.titleAr}`
+    : `${copy.asmaPrefix}: ${asma.arabic} (${asma.transliteration}) · ${copy.hadithPrefix}: ${hadith.titleEn}`;
+  return { title: copy.notifTitle, body };
+}
+
+export async function triggerDailyReflectionNotification(locale: AppLocale): Promise<boolean> {
+  const payload = buildDailyReflectionPayload(locale, new Date());
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zahed:daily-reflection-banner', { detail: payload }));
+  }
+  return showSystemNotification(payload.title, payload.body, `zahed-daily-reflection-${getTodayKey()}`);
+}
+
 interface ActiveBanner {
   id: string;
-  kind: 'adhan' | 'pre_prayer' | 'task' | 'hijri';
+  kind: 'adhan' | 'pre_prayer' | 'task' | 'hijri' | 'reflection';
   title: string;
   subtitle: string;
 }
 
 export const WorshipGlobalScheduler: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, locale } = useApp();
   const isAr = lang === 'ar';
 
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
@@ -194,10 +220,22 @@ export const WorshipGlobalScheduler: React.FC = () => {
     const onPrefs = () => setPrefs(loadWorshipPrefs());
     const onLoc = () => setLoc(loadSavedPrayerLocation());
     const onTasks = () => setTasksState(loadDailyTasksState());
+    const onReflectionBanner = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ title: string; body: string }>).detail;
+      if (detail?.title) {
+        setBanner({
+          id: `reflection_preview_${Date.now()}`,
+          kind: 'reflection',
+          title: detail.title,
+          subtitle: detail.body,
+        });
+      }
+    };
 
     window.addEventListener('zahed:worship-prefs-changed', onPrefs);
     window.addEventListener('zahed:prayer-location-changed', onLoc);
     window.addEventListener('zahed:tasks-changed', onTasks);
+    window.addEventListener('zahed:daily-reflection-banner', onReflectionBanner);
     window.addEventListener('storage', onPrefs);
     window.addEventListener('storage', onLoc);
     window.addEventListener('storage', onTasks);
@@ -207,6 +245,7 @@ export const WorshipGlobalScheduler: React.FC = () => {
       window.removeEventListener('zahed:worship-prefs-changed', onPrefs);
       window.removeEventListener('zahed:prayer-location-changed', onLoc);
       window.removeEventListener('zahed:tasks-changed', onTasks);
+      window.removeEventListener('zahed:daily-reflection-banner', onReflectionBanner);
       window.removeEventListener('storage', onPrefs);
       window.removeEventListener('storage', onLoc);
       window.removeEventListener('storage', onTasks);
@@ -320,7 +359,20 @@ export const WorshipGlobalScheduler: React.FC = () => {
         showSystemNotification(title, subtitle, todayHijriAlert.id).catch(() => {});
       }
     }
-  }, [isAr]);
+
+    // 4. Smart Daily Reflection Reminder (Hadith of the Day + Name of Allah of the Day, once/day >= 08:00)
+    if (
+      curPrefs.dailyReflectionNotifs &&
+      now.getHours() >= 8 &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted' &&
+      !hasAlertFired('daily_reflection_v1')
+    ) {
+      markAlertFired('daily_reflection_v1');
+      const payload = buildDailyReflectionPayload(locale, now);
+      showSystemNotification(payload.title, payload.body, `zahed-daily-reflection-${getTodayKey()}`).catch(() => {});
+    }
+  }, [isAr, locale]);
 
   useEffect(() => {
     checkSchedulesNow();

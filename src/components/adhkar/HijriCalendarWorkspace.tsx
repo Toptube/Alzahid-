@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   getHijriDateInfo,
   getUpcomingHijriOccasions,
@@ -19,8 +20,9 @@ import {
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 
 export const HijriCalendarWorkspace: React.FC = () => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
+  const copy = WORKSPACE_LOCALES[locale].hijri;
 
   const [notifsOn, setNotifsOn] = useState<boolean>(() => loadHijriNotifsEnabled());
   const [savedToast, setSavedToast] = useState<boolean>(false);
@@ -57,7 +59,7 @@ export const HijriCalendarWorkspace: React.FC = () => {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--zahed-gold)]">
               <Moon className="w-3.5 h-3.5" />
-              <span>{isAr ? 'التقويم الهجري والمواسم الإيمانية' : 'Hijri Calendar & Sacred Seasons'}</span>
+              <span>{copy.badge}</span>
             </div>
             <h3 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug tabular-nums">
               {isAr ? hijri.formattedAr : hijri.formattedEn}
@@ -80,26 +82,28 @@ export const HijriCalendarWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleNotifs}
-            className={`h-10 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              notifsOn
-                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                : 'border-white/25 bg-white/10 text-white/90'
+            className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              savedToast
+                ? 'border-emerald-400 bg-emerald-600 text-white'
+                : notifsOn
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'border-white/25 bg-white/10 text-white/90'
             }`}
           >
             {savedToast ? (
               <>
                 <Check className="w-4 h-4" />
-                <span>{isAr ? 'تم الحفظ ✓' : 'Saved ✓'}</span>
+                <span>{copy.savedToast}</span>
               </>
             ) : notifsOn ? (
               <>
                 <Bell className="w-4 h-4" />
-                <span>{isAr ? 'تنبيهات المواسم مفعّلة ✓' : 'Season Alerts On ✓'}</span>
+                <span>{copy.alertsOn}</span>
               </>
             ) : (
               <>
                 <BellOff className="w-4 h-4" />
-                <span>{isAr ? 'تفعيل تنبيهات المواسم' : 'Enable Season Alerts'}</span>
+                <span>{copy.alertsOff}</span>
               </>
             )}
           </button>
@@ -117,10 +121,10 @@ export const HijriCalendarWorkspace: React.FC = () => {
         <div className="flex items-center justify-between gap-2">
           <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)] inline-flex items-center gap-2">
             <CalendarDays className="w-4 h-4 text-[var(--accent-secondary)]" />
-            <span>{isAr ? 'المناسبات والمواسم القادمة' : 'Upcoming Islamic Seasons'}</span>
+            <span>{copy.upcomingTitle}</span>
           </h4>
           <span className="text-xs text-[var(--text-muted)] tabular-nums">
-            {isAr ? `${upcoming.length} مناسبة موثّقة` : `${upcoming.length} verified occasions`}
+            {upcoming.length}
           </span>
         </div>
 
@@ -155,11 +159,11 @@ export const HijriCalendarWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleDesignOccasionCard(occ)}
-                    title={isAr ? 'صمّم تهنئة كبطاقة في استوديو الزاهد' : 'Design greeting card in Studio'}
-                    className="h-8 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    title={copy.designCard}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
                   >
                     <Palette className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'صمّم تهنئة' : 'Card'}</span>
+                    <span>{copy.designCard}</span>
                   </button>
                 </div>
 
