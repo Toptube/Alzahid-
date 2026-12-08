@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -31,6 +31,14 @@ import {
   triggerGentleVibration,
   unlockAudioContext,
 } from '../../lib/worshipAudioEngine';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import {
+  getOfflineSpeechSnapshot,
+  setOfflineSpeechSpeed,
+  stopOfflineSpeech,
+  subscribeOfflineSpeech,
+  type OfflineSpeechSnapshot,
+} from '../../lib/offlineSpeechService';
 
 type ManasikMode = 'umrah' | 'hajj' | 'counter' | 'rules';
 
@@ -65,6 +73,19 @@ export const HajjUmrahWorkspace: React.FC = () => {
   // Live 7-round Tawaf / Sa'i counter state
   const [counterKind, setCounterKind] = useState<'tawaf' | 'sai'>('tawaf');
   const [roundCount, setRoundCount] = useState<number>(0);
+
+  // Offline voice pronunciation state
+  const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() =>
+    getOfflineSpeechSnapshot()
+  );
+
+  useEffect(() => {
+    const unsub = subscribeOfflineSpeech(setSpeechSnap);
+    return () => {
+      unsub();
+      stopOfflineSpeech();
+    };
+  }, []);
 
   const activeSteps: ManasikStep[] = mode === 'hajj' ? HAJJ_STEPS : UMRAH_STEPS;
   const completedInActive = useMemo(
@@ -180,14 +201,33 @@ export const HajjUmrahWorkspace: React.FC = () => {
             <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums">
               {copy.progressLabel(completedInActive, activeSteps.length)}
             </span>
-            <button
-              type="button"
-              onClick={resetActiveChecklist}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{copy.resetChecklist}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {speechSnap.supported && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfflineSpeechSpeed(speechSnap.speed === 'slow' ? 'normal' : 'slow')
+                  }
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
+                >
+                  {speechSnap.speed === 'slow'
+                    ? isAr
+                      ? 'سرعة النطق: بطيء للتعلم'
+                      : 'Voice: Slow'
+                    : isAr
+                      ? 'سرعة النطق: عادي'
+                      : 'Voice: Normal'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetActiveChecklist}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{copy.resetChecklist}</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -264,16 +304,19 @@ export const HajjUmrahWorkspace: React.FC = () => {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        designDuaCard(step.titleAr, step.titleEn, step.duaAr, step.duaEn)
-                      }
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                    >
-                      <Palette className="w-3.5 h-3.5" />
-                      <span>{copy.designDuaCard}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <SpeakArabicButton id={`manasik_step_${step.id}`} textAr={step.duaAr} />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          designDuaCard(step.titleAr, step.titleEn, step.duaAr, step.duaEn)
+                        }
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <Palette className="w-3.5 h-3.5" />
+                        <span>{copy.designDuaCard}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -377,21 +420,27 @@ export const HajjUmrahWorkspace: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isAr ? activeRoundDua.titleAr : activeRoundDua.titleEn}</span>
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  designDuaCard(
-                    activeRoundDua.titleAr,
-                    activeRoundDua.titleEn,
-                    activeRoundDua.duaAr,
-                    activeRoundDua.duaEn
-                  )
-                }
-                className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Palette className="w-3.5 h-3.5" />
-                <span>{copy.designDuaCard}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <SpeakArabicButton
+                  id={`manasik_round_${counterKind}_${roundCount}`}
+                  textAr={activeRoundDua.duaAr}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    designDuaCard(
+                      activeRoundDua.titleAr,
+                      activeRoundDua.titleEn,
+                      activeRoundDua.duaAr,
+                      activeRoundDua.duaEn
+                    )
+                  }
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>{copy.designDuaCard}</span>
+                </button>
+              </div>
             </div>
 
             <p className="font-editorial text-base sm:text-lg text-[var(--text-primary)] leading-relaxed" dir="rtl">
@@ -404,11 +453,17 @@ export const HajjUmrahWorkspace: React.FC = () => {
             )}
 
             {counterKind === 'tawaf' && (
-              <div className="pt-2 border-t border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] space-y-0.5">
-                <div className="font-bold text-[var(--accent-secondary)]">{copy.ruknYamaniLabel}:</div>
-                <p className="font-editorial text-sm text-[var(--text-primary)]" dir="rtl">
-                  ﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾
-                </p>
+              <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-[var(--accent-secondary)]">{copy.ruknYamaniLabel}:</div>
+                  <p className="font-editorial text-sm text-[var(--text-primary)]" dir="rtl">
+                    ﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾
+                  </p>
+                </div>
+                <SpeakArabicButton
+                  id="manasik_rukn_yamani"
+                  textAr="ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار"
+                />
               </div>
             )}
           </div>

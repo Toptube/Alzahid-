@@ -15,6 +15,7 @@ import {
 } from '../lib/hijriCalendarService';
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
+import { loadFastingTrackerState } from '../lib/fastingTrackerService';
 import type { AppLocale } from '../i18n/languages';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import {
@@ -371,6 +372,48 @@ export const WorshipGlobalScheduler: React.FC = () => {
       markAlertFired('daily_reflection_v1');
       const payload = buildDailyReflectionPayload(locale, now);
       showSystemNotification(payload.title, payload.body, `zahed-daily-reflection-${getTodayKey()}`).catch(() => {});
+    }
+
+    // 5. Voluntary & Ramadan Fasting Suhoor (45 min before Fajr) & Iftar (at Maghrib) Reminders
+    const fastingState = loadFastingTrackerState();
+    if (fastingState.suhoorAlertEnabled || fastingState.iftarAlertEnabled) {
+      const ctx = resolveActivePrayerContext(curLoc, now);
+      const schedule = calculatePrayerTimesOffline(
+        now,
+        ctx.lat,
+        ctx.lng,
+        ctx.tzOffset,
+        ctx.method,
+        ctx.asrSchool
+      );
+      const { hoursFloat: nowHours } = getDatePartsInOffset(now, ctx.tzOffset);
+
+      if (fastingState.suhoorAlertEnabled) {
+        const minsBeforeFajr = (schedule.fajr - nowHours) * 60;
+        if (minsBeforeFajr <= 45 && minsBeforeFajr > 43.5 && !hasAlertFired('fasting_suhoor_v1')) {
+          markAlertFired('fasting_suhoor_v1');
+          const title = isAr ? 'تذكير وقت السحور المبارك' : 'Blessed Suhoor Time Reminder';
+          const subtitle = isAr
+            ? '«تسحّروا فإن في السحور بركة» — متبقي ٤٥ دقيقة على أذان الفجر.'
+            : '45 minutes remaining before Fajr — take your Suhoor meal.';
+          setBanner({ id: 'fasting_suhoor_v1', kind: 'hijri', title, subtitle });
+          if (curPrefs.soundEnabled) playReminderMelody();
+          showSystemNotification(title, subtitle, `zahed-suhoor-${getTodayKey()}`).catch(() => {});
+        }
+      }
+
+      if (fastingState.iftarAlertEnabled) {
+        const minsAfterMaghrib = (nowHours - schedule.maghrib) * 60;
+        if (minsAfterMaghrib >= 0 && minsAfterMaghrib < 1.5 && !hasAlertFired('fasting_iftar_v1')) {
+          markAlertFired('fasting_iftar_v1');
+          const title = isAr ? 'حان وقت الإفطار — تقبّل الله صيامك' : 'Time for Iftar — May Allah Accept Your Fast';
+          const subtitle = isAr
+            ? '«ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله»'
+            : '"The thirst has gone, the veins are moistened, and the reward is assured, if Allah wills."';
+          setBanner({ id: 'fasting_iftar_v1', kind: 'hijri', title, subtitle });
+          showSystemNotification(title, subtitle, `zahed-iftar-${getTodayKey()}`).catch(() => {});
+        }
+      }
     }
   }, [isAr, locale]);
 

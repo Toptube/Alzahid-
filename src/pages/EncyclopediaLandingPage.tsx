@@ -329,7 +329,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       )}
 
       {slug === 'hadith' && <LiveHadithReader />}
-      {slug === 'adhkar' && <LiveAdhkarReader />}
+      {slug === 'adhkar' && <LiveAdhkarReader initialBranchId={initialBranchId} />}
       {slug === 'aqidah' && <AsmaUlHusnaWorkspace />}
       {slug === 'seerah' && <SeerahTimelineWorkspace />}
       {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}

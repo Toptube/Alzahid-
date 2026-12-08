@@ -19,14 +19,39 @@ import {
 } from '../../lib/hijriCalendarService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 
-export const HijriCalendarWorkspace: React.FC = () => {
+import { FastingTrackerWorkspace } from './FastingTrackerWorkspace';
+
+const HIJRI_SWITCH_LABELS: Record<string, { seasons: string; fasting: string }> = {
+  ar: { seasons: 'التقويم والمواسم الهجرية', fasting: 'متابع الصيام ورمضان' },
+  en: { seasons: 'Hijri Calendar & Seasons', fasting: 'Fasting & Ramadan Tracker' },
+  fr: { seasons: 'Calendrier & Saisons Hégiriennes', fasting: 'Suivi du Jeûne & Ramadan' },
+  nl: { seasons: 'Hijri Kalender & Seizoenen', fasting: 'Vasten & Ramadan Tracker' },
+  de: { seasons: 'Hijri-Kalender & Jahreszeiten', fasting: 'Fasten- & Ramadan-Tracker' },
+  tr: { seasons: 'Hicri Takvim ve Mevsimler', fasting: 'Oruç ve Ramazan Takibi' },
+  id: { seasons: 'Kalender & Musim Hijriah', fasting: 'Pelacak Puasa & Ramadan' },
+  it: { seasons: 'Calendario e Stagioni Hijri', fasting: 'Tracker Digiuno e Ramadan' },
+};
+
+interface HijriCalendarWorkspaceProps {
+  initialView?: 'seasons' | 'fasting';
+}
+
+export const HijriCalendarWorkspace: React.FC<HijriCalendarWorkspaceProps> = ({
+  initialView = 'seasons',
+}) => {
   const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
   const copy = WORKSPACE_LOCALES[locale].hijri;
+  const switchLabels = HIJRI_SWITCH_LABELS[locale] || HIJRI_SWITCH_LABELS.ar;
 
+  const [activeSubView, setActiveSubView] = useState<'seasons' | 'fasting'>(initialView);
   const [notifsOn, setNotifsOn] = useState<boolean>(() => loadHijriNotifsEnabled());
   const [savedToast, setSavedToast] = useState<boolean>(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setActiveSubView(initialView);
+  }, [initialView]);
 
   const hijri = useMemo(() => getHijriDateInfo(new Date()), []);
   const upcoming = useMemo(() => getUpcomingHijriOccasions(new Date()), []);
@@ -53,6 +78,36 @@ export const HijriCalendarWorkspace: React.FC = () => {
 
   return (
     <div className="p-4 sm:p-6 space-y-5">
+      {/* Clean 2-Tab Switcher: Hijri Seasons vs Voluntary & Ramadan Fasting */}
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+        <button
+          type="button"
+          onClick={() => setActiveSubView('seasons')}
+          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors truncate ${
+            activeSubView === 'seasons'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {switchLabels.seasons}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubView('fasting')}
+          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors truncate ${
+            activeSubView === 'fasting'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {switchLabels.fasting}
+        </button>
+      </div>
+
+      {activeSubView === 'fasting' ? (
+        <FastingTrackerWorkspace />
+      ) : (
+      <>
       {/* Today's Hijri Date & Seasonal Notification Control */}
       <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -200,6 +255,8 @@ export const HijriCalendarWorkspace: React.FC = () => {
           })}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

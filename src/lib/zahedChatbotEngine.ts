@@ -1124,6 +1124,180 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 5c-1. Voluntary & Ramadan Fasting Tracker (صيام التطوع ورمضان وقضاء الأيام والسحور والإفطار)
+  if (
+    !containsAnyPhrase(normRaw, ['زكاه', 'زكاة', 'zakah', 'zakat']) &&
+    containsAnyPhrase(normRaw, [
+      'متابع الصيام',
+      'جدول رمضان',
+      'صيام رمضان',
+      'صيام التطوع',
+      'صيام الاثنين',
+      'صيام الخميس',
+      'الاثنين والخميس',
+      'الايام البيض',
+      'الأيام البيض',
+      'ست من شوال',
+      'الست من شوال',
+      'قضاء رمضان',
+      'قضاء الصيام',
+      'قضاء الايام',
+      'قضاء الأيام',
+      'موعد السحور',
+      'وقت السحور',
+      'تنبيه السحور',
+      'موعد الافطار',
+      'موعد الإفطار',
+      'دعاء الافطار',
+      'دعاء الإفطار',
+      'صيام عاشوراء',
+      'صيام عرفه',
+      'صيام عرفة',
+      'fasting tracker',
+      'ramadan tracker',
+      'suhoor',
+      'iftar',
+      'qada',
+      'white days',
+      'shawwal',
+      'voluntary fasting',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'تفضّل «متابع الصيام التطوعي ورمضان» (يعمل أوفلاين بالكامل): يضم مواقيت السحور والإفطار لمدينتك، تنبيهات السحور والإفطار، جدول رمضان (٣٠ يوماً)، الست من شوال، متابع قضاء الأيام الفائتة، وأدعية الإفطار بالنطق الصوتي:'
+          : 'Open the offline Voluntary & Ramadan Fasting Tracker: live Suhoor & Iftar times for your city, Suhoor/Iftar reminders, 30-day Ramadan log, 6 of Shawwal, Qada make-up tracker, and voiced Iftar Duas:',
+      findings: [
+        {
+          id: 'tool:fasting-tracker',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'متابع الصيام التطوعي ورمضان' : 'Voluntary & Ramadan Fasting Tracker',
+          reference: replyLang === 'ar' ? 'السحور والإفطار · رمضان ٣٠ يوماً · القضاء' : 'Suhoor & Iftar · Ramadan 30 Days · Qada',
+          snippet:
+            replyLang === 'ar'
+              ? '«ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله» — افتح متابع الصيام لتسجيل صيامك اليوم ومتابعة رمضان والقضاء.'
+              : '"The thirst has gone, the veins are moistened, and the reward is assured, if Allah wills." Open the tracker to log today’s fast, Ramadan, and Qada.',
+          route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5c-2. Offline Voice Pronunciation for Adhkar & Authentic Duas (النطق الصوتي للأذكار والأدعية أوفلاين)
+  if (
+    containsAnyPhrase(normRaw, [
+      'النطق الصوتي',
+      'نطق الاذكار',
+      'نطق الأذكار',
+      'نطق الادعية',
+      'نطق الأدعية',
+      'نطق الدعاء',
+      'استماع للاذكار',
+      'استماع للأذكار',
+      'قراءة صوتية للاذكار',
+      'سرعة النطق',
+      'voice adhkar',
+      'listen adhkar',
+      'pronounce dua',
+      'offline voice',
+      'audio dua',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'ميزة النطق الصوتي للأذكار والأدعية المأثورة مفعّلة أوفلاين بالكامل مع خيار السرعة البطيئة للتعلّم والحفظ (لكبار السن والبراعم وغير الناطقين بالعربية). ستجد زر «استماع» في كل بطاقة ذكر وفي أدعية الحج والعمرة والصيام:'
+          : 'Offline Arabic voice pronunciation is built directly into Adhkar, Hajj & Umrah Duas, and Fasting Duas — with a Slow/Normal pace switch for learners, seniors, and children:',
+      findings: [
+        {
+          id: 'tool:offline-voice',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'النطق الصوتي للأذكار والأدعية (أوفلاين)' : 'Offline Voice for Adhkar & Duas',
+          reference: replyLang === 'ar' ? 'الأذكار اليومية · سرعة بطيئة وعادية' : 'Daily Adhkar · Slow & Normal Pace',
+          snippet:
+            replyLang === 'ar'
+              ? 'اضغط على أيقونة السماعة في أي ذكر أو دعاء للاستماع إلى النطق العربي أوفلاين.'
+              : 'Tap the Listen button on any Dhikr or Dua card to hear clear Arabic pronunciation offline.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+        {
+          id: 'tool:offline-voice:hajj',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'أدعية الحج والعمرة بالنطق الصوتي' : 'Hajj & Umrah Voiced Duas',
+          reference: replyLang === 'ar' ? 'التلبية وأدعية الأشواط السبعة' : 'Talbiyah & 7-Round Duas',
+          snippet:
+            replyLang === 'ar'
+              ? 'استمع لأدعية الطواف والسعي والركن اليماني ومناسك العمرة والحج أوفلاين.'
+              : 'Listen to Tawaf, Sa’i, and Umrah/Hajj Duas offline.',
+          route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'hajj-umrah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5c-3. Single-File Offline Backup & Restore (النسخ الاحتياطي واستعادة التقدم بملف واحد)
+  if (
+    containsAnyPhrase(normRaw, [
+      'نسخة احتياطية',
+      'نسخه احتياطيه',
+      'النسخ الاحتياطي',
+      'استعادة التقدم',
+      'استعادة البيانات',
+      'استرجاع البيانات',
+      'تصدير البيانات',
+      'نقل التقدم',
+      'نقل بياناتي',
+      'ملف النسخة',
+      'backup',
+      'restore progress',
+      'export progress',
+      'import backup',
+      'transfer progress',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'يمكنك حفظ واستعادة كل إنجازاتك (ختمة القرآن، الصيام ورمضان، الحج والعمرة، الأذكار، أسماء الله، مسارات التزكية، ونجوم البراعم) في ملف JSON واحد أوفلاين من صفحة «مكتبتي»:'
+          : 'You can export and restore all your personal progress (Quran Khatmah, Fasting & Ramadan, Hajj & Umrah, Adhkar, 99 Names, Tazkiyah, and Buds stars) in a single offline JSON file from My Library:',
+      findings: [
+        {
+          id: 'tool:offline-backup',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'النسخ الاحتياطي ونقل التقدم (ملف واحد)' : 'Single-File Offline Backup & Restore',
+          reference: replyLang === 'ar' ? 'مكتبتي · تصدير واستعادة JSON أوفلاين' : 'My Library · Offline JSON Export & Restore',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح «مكتبتي» ثم اضغط «تنزيل نسخة احتياطية» أو «استعادة من ملف» لنقل تقدمك بأمان لأي جهاز.'
+              : 'Open My Library and choose Download Backup File or Restore From Backup File.',
+          route: { view: 'encyclopedia', slug: 'my-library' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
   // 5c. Direct Knowledge Feed: Prophets' Stories (براعم الزاهد), Seerah Timeline, and Hijri Seasons
   const matchedStory = PROPHET_STORIES.find((s) => containsAnyPhrase(normRaw, s.keywords));
   if (matchedStory) {

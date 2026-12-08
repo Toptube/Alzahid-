@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   HardDrive,
   Heart,
+  Moon,
   Palette,
   Sparkles,
   Star,
@@ -17,6 +18,10 @@ import type { AppLocale } from '../../i18n/languages';
 import { loadFavoriteAsmaIds } from '../../data/asmaUlHusnaData';
 import { loadAdhkarOfflinePackStatus } from '../../lib/adhkarOfflineService';
 import { loadDailyTasksState, getTodayKey } from '../../lib/dailyTasksService';
+import {
+  getTotalFastingDaysCount,
+  loadFastingTrackerState,
+} from '../../lib/fastingTrackerService';
 import { loadHadithOfflineStats } from '../../lib/hadithOfflineService';
 import { loadOfflineStats } from '../../lib/quranOfflineService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
@@ -222,6 +227,9 @@ interface WorshipSnapshot {
   budsStars: number;
   budsStories: number;
   asmaFavCount: number;
+  fastingTotalDays: number;
+  ramadanDaysDone: number;
+  qadaRemaining: number;
   offlineSurahs: number;
   offlineHadithKeys: number;
   offlineAdhkarReady: boolean;
@@ -304,8 +312,12 @@ function readWorshipSnapshot(): WorshipSnapshot {
     // ignore
   }
 
-  // 5. 99 Names Favorites & Offline Stats
+  // 5. 99 Names Favorites, Fasting Tracker & Offline Stats
   const asmaFavCount = loadFavoriteAsmaIds().length;
+  const fastingState = loadFastingTrackerState();
+  const fastingTotalDays = getTotalFastingDaysCount(fastingState);
+  const ramadanDaysDone = fastingState.ramadanDaysCompleted.length;
+  const qadaRemaining = Math.max(0, fastingState.qadaOwed - fastingState.qadaCompleted);
   const quranOffline = loadOfflineStats();
   const hadithOffline = loadHadithOfflineStats();
   const adhkarOffline = loadAdhkarOfflinePackStatus();
@@ -320,6 +332,9 @@ function readWorshipSnapshot(): WorshipSnapshot {
     budsStars,
     budsStories,
     asmaFavCount,
+    fastingTotalDays,
+    ramadanDaysDone,
+    qadaRemaining,
     offlineSurahs: quranOffline.surahs.length,
     offlineHadithKeys: hadithOffline.cachedKeys.length,
     offlineAdhkarReady: Boolean(adhkarOffline),
@@ -332,7 +347,19 @@ export const DailyWorshipSummary: React.FC = () => {
   const copy = ACHIEVEMENTS_COPY[locale] || ACHIEVEMENTS_COPY.ar;
   const DirArrow = isAr ? ArrowLeft : ArrowRight;
 
-  const snap = useMemo(() => readWorshipSnapshot(), []);
+  const [snap, setSnap] = useState<WorshipSnapshot>(() => readWorshipSnapshot());
+
+  useEffect(() => {
+    const refresh = () => setSnap(readWorshipSnapshot());
+    window.addEventListener('zahed:fasting-changed', refresh);
+    window.addEventListener('zahed:backup-restored', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('zahed:fasting-changed', refresh);
+      window.removeEventListener('zahed:backup-restored', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   const khatmahPct = Math.min(100, Math.round((snap.khatmahDoneJuz / 30) * 100));
   const tazkiyahPct = Math.min(100, Math.round((snap.tazkiyahDaysDone / 35) * 100));
@@ -515,16 +542,42 @@ export const DailyWorshipSummary: React.FC = () => {
             </div>
           </button>
 
-          {/* 6. Offline Storage Readiness Strip */}
-          <div className="p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)]/60 space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
-              <HardDrive className="w-4 h-4" />
-              <span>{copy.offlineLabel}</span>
+          {/* 6. Voluntary & Ramadan Fasting Progress */}
+          <button
+            type="button"
+            onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
+            className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] transition-colors space-y-2.5 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
+                <Moon className="w-4 h-4" />
+                <span>{isAr ? 'الصيام التطوعي ورمضان' : 'Voluntary & Ramadan Fasting'}</span>
+              </span>
+              <span className="text-xs font-bold tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                {snap.fastingTotalDays}
+              </span>
             </div>
-            <p className="text-xs font-semibold text-[var(--text-primary)] leading-relaxed tabular-nums">
-              {copy.offlineSummary(snap.offlineSurahs, snap.offlineHadithKeys, snap.offlineAdhkarReady)}
-            </p>
+            <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums leading-snug">
+              {isAr
+                ? `رمضان: ${snap.ramadanDaysDone}/٣٠ · إجمالي الصيام: ${snap.fastingTotalDays}${snap.qadaRemaining > 0 ? ` · متبقي قضاء: ${snap.qadaRemaining}` : ''}`
+                : `Ramadan: ${snap.ramadanDaysDone}/30 · Total: ${snap.fastingTotalDays}${snap.qadaRemaining > 0 ? ` · Qada left: ${snap.qadaRemaining}` : ''}`}
+            </div>
+            <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+              <span>{copy.resumeBtn}</span>
+              <DirArrow className="w-3 h-3" />
+            </div>
+          </button>
+        </div>
+
+        {/* Offline Storage Readiness Strip */}
+        <div className="p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)]/60 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
+            <HardDrive className="w-4 h-4" />
+            <span>{copy.offlineLabel}</span>
           </div>
+          <p className="text-xs font-semibold text-[var(--text-primary)] leading-relaxed tabular-nums">
+            {copy.offlineSummary(snap.offlineSurahs, snap.offlineHadithKeys, snap.offlineAdhkarReady)}
+          </p>
         </div>
       </div>
     </section>

@@ -35,7 +35,7 @@ import { useApp } from '../../context/AppContext';
 import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
 import { useContent } from '../../context/ContentContext';
 import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
-import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../../i18n/languages';
+import { LOCALE_MAP, type AppLocale } from '../../i18n/languages';
 import { matchesArabicNameSmart, normalizeArabicText } from '../../lib/arabicSearch';
 import {
   ARABIC_ALPHABET_LETTERS,
@@ -476,17 +476,14 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   initialSurah,
   initialAyah,
 }) => {
-  const { lang, locale, setLocale, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const { publishedEntries } = useContent();
   const { startTrack: startBgQuranTrack, track: activeBgTrack, isPlaying: isBgPlaying } =
     useBackgroundAudio();
   const isAr = lang === 'ar';
 
-  // Translation & Tafsir language (syncs with global locale, and can also be switched directly inside the reader!)
-  const [translationLocale, setTranslationLocale] = useState<AppLocale>(locale);
-  useEffect(() => {
-    setTranslationLocale(locale);
-  }, [locale]);
+  // Translation & Tafsir language syncs automatically with the global app language (top Globe menu or Account/Library)
+  const translationLocale: AppLocale = locale;
   const activeLocaleDef = LOCALE_MAP[translationLocale];
 
   // Core Surah & Ayah state
@@ -2216,25 +2213,6 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     <span className="truncate">{activeLocaleDef.tafsirNameNative}</span>
                   </div>
                 )}
-
-                <select
-                  value={translationLocale}
-                  onChange={(e) => {
-                    const nextLoc = e.target.value as AppLocale;
-                    setTranslationLocale(nextLoc);
-                    setLocale(nextLoc);
-                    setTafsirDrawerOpen(true);
-                  }}
-                  aria-label={isAr ? 'لغة الترجمة والتفسير' : 'Translation & Tafsir Language'}
-                  title={isAr ? 'اختر لغة الترجمة والتفسير (٨ لغات معتمدة)' : 'Choose Translation & Tafsir Language (8 Certified Languages)'}
-                  className="h-10 px-2 rounded-xl bg-[#0b202d] border border-[var(--zahed-gold)]/45 text-xs text-white font-bold shrink-0 cursor-pointer"
-                >
-                  {SUPPORTED_LOCALES.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.flag} {loc.shortCode}
-                    </option>
-                  ))}
-                </select>
               </div>
             )}
           </div>
@@ -2246,7 +2224,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               <button
                 type="button"
                 onClick={launchContinuousBackgroundAudio}
-                className={`h-8 px-3 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
                     ? 'bg-emerald-600 text-white'
                     : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95'
@@ -2256,11 +2234,11 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                 <span>
                   {activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
                     ? isAr
-                      ? 'يعمل الآن في الخلفية (تواصل تلقائي)'
-                      : 'Playing in Background (Auto-Next)'
+                      ? 'يعمل في الخلفية'
+                      : 'Playing in Background'
                     : isAr
-                      ? 'تشغيل متواصل في الخلفية (تلقائي للسورة التالية)'
-                      : 'Continuous Background Play (Auto-Next)'}
+                      ? 'تشغيل في الخلفية'
+                      : 'Background Play'}
                 </span>
               </button>
 
@@ -2975,26 +2953,9 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                           </select>
                         ) : (
                           <div className="text-xs font-bold text-[var(--accent-secondary)] flex-1 min-w-[180px]">
-                            {activeLocaleDef.flag} {activeLocaleDef.tafsirNameNative}
+                            {activeLocaleDef.tafsirNameNative}
                           </div>
                         )}
-
-                        <select
-                          value={translationLocale}
-                          onChange={(e) => {
-                            const nextLoc = e.target.value as AppLocale;
-                            setTranslationLocale(nextLoc);
-                            setLocale(nextLoc);
-                          }}
-                          aria-label={isAr ? 'لغة التفسير والترجمة' : 'Tafsir & Translation Language'}
-                          className="h-9 px-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] shrink-0 cursor-pointer"
-                        >
-                          {SUPPORTED_LOCALES.map((loc) => (
-                            <option key={loc.code} value={loc.code}>
-                              {loc.flag} {loc.nativeName}
-                            </option>
-                          ))}
-                        </select>
 
                         {translationLocale === 'ar' && tafsirBook === 'shaarawy' && (
                           <button

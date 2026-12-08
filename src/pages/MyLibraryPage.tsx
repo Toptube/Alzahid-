@@ -21,6 +21,7 @@ import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { DailyWorshipSummary } from '../components/library/DailyWorshipSummary';
+import { OfflineBackupPanel } from '../components/library/OfflineBackupPanel';
 
 export const MyLibraryPage: React.FC = () => {
   const {
@@ -195,6 +196,9 @@ export const MyLibraryPage: React.FC = () => {
 
       {/* Unified Daily Worship & Achievements Dashboard */}
       <DailyWorshipSummary />
+
+      {/* Single-File Offline Backup & Restore */}
+      <OfflineBackupPanel />
 
       {/* Cloud Sync / Guest Storage Status Banner */}
       {!isCloudSynced ? (

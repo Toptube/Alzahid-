@@ -85,6 +85,14 @@ import {
   saveAdhkarAndSeasonsOfflineBundle,
   type AdhkarOfflinePackStatus,
 } from '../../lib/adhkarOfflineService';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import {
+  getOfflineSpeechSnapshot,
+  setOfflineSpeechSpeed,
+  stopOfflineSpeech,
+  subscribeOfflineSpeech,
+  type OfflineSpeechSnapshot,
+} from '../../lib/offlineSpeechService';
 
 type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer' | 'hijri';
 type AdhkarCategory =
@@ -475,16 +483,35 @@ function loadDailyTasbihState(): { current: number; todayTotal: number; formulaI
   return { current: 0, todayTotal: 0, formulaId: 'subhan', target: 33 };
 }
 
-export const LiveAdhkarReader: React.FC = () => {
+interface LiveAdhkarReaderProps {
+  initialBranchId?: string;
+}
+
+export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranchId }) => {
   const { lang, locale, setLocale, uiStrings, navigate } = useApp();
   const isAr = lang === 'ar';
 
-  const [mode, setMode] = useState<WorkspaceMode>('adhkar');
+  const resolveInitialMode = (branch?: string): WorkspaceMode => {
+    if (branch === 'fasting' || branch === 'hijri') return 'hijri';
+    if (branch === 'prayer') return 'prayer';
+    if (branch === 'tasbih') return 'tasbih';
+    if (branch === 'tasks') return 'tasks';
+    return 'adhkar';
+  };
+
+  const [mode, setMode] = useState<WorkspaceMode>(() => resolveInitialMode(initialBranchId));
+  useEffect(() => {
+    if (initialBranchId) {
+      setMode(resolveInitialMode(initialBranchId));
+    }
+  }, [initialBranchId]);
   const [category, setCategory] = useState<AdhkarCategory>('morning');
   const [counts, setCounts] = useState<Record<string, number>>(() => loadDailyAdhkarCounts());
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() =>
+    getOfflineSpeechSnapshot()
+  );
 
   // Tactile Press-and-Release Color States (press -> highlight color, release -> revert)
   const [pressedDhikrId, setPressedDhikrId] = useState<string | null>(null);
@@ -632,10 +659,10 @@ export const LiveAdhkarReader: React.FC = () => {
   }, [mode]);
 
   useEffect(() => {
+    const unsub = subscribeOfflineSpeech(setSpeechSnap);
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      unsub();
+      stopOfflineSpeech();
     };
   }, []);
 
@@ -690,23 +717,7 @@ export const LiveAdhkarReader: React.FC = () => {
     }
   };
 
-  const handleSpeakDhikr = (item: DhikrItem, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (speakingId === item.id) {
-      window.speechSynthesis.cancel();
-      setSpeakingId(null);
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(isAr ? item.textAr : item.textEn);
-    u.lang = isAr ? 'ar-SA' : 'en-US';
-    u.rate = 0.9;
-    u.onend = () => setSpeakingId(null);
-    u.onerror = () => setSpeakingId(null);
-    setSpeakingId(item.id);
-    window.speechSynthesis.speak(u);
-  };
+  // Voice pronunciation is handled by SpeakArabicButton & offlineSpeechService
 
   const handleTapTasbih = () => {
     unlockAudioContext();
@@ -1011,7 +1022,7 @@ export const LiveAdhkarReader: React.FC = () => {
   const tasbihProgressPct =
     tasbihTarget > 0 ? Math.min(100, Math.round((tasbihCurrent / tasbihTarget) * 100)) : 100;
 
-  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const canSpeak = speechSnap.supported;
 
   const PRAYER_NAMES: Record<
     'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha',
@@ -1120,7 +1131,7 @@ export const LiveAdhkarReader: React.FC = () => {
             { id: 'tasbih' as WorkspaceMode, ar: 'السبحة', en: 'Tasbih' },
             { id: 'tasks' as WorkspaceMode, ar: 'مهامي اليومية', en: 'Daily Tasks' },
             { id: 'prayer' as WorkspaceMode, ar: 'الصلاة والقبلة', en: 'Prayer & Qibla' },
-            { id: 'hijri' as WorkspaceMode, ar: 'التقويم والمواسم', en: 'Hijri Seasons' },
+            { id: 'hijri' as WorkspaceMode, ar: 'التقويم والصيام', en: 'Hijri & Fasting' },
           ].map((tabItem) => (
             <button
               key={tabItem.id}
@@ -1225,12 +1236,29 @@ export const LiveAdhkarReader: React.FC = () => {
               ))}
             </select>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs">
               <span className="font-semibold text-[var(--text-secondary)] tabular-nums">
                 {isAr
                   ? `أتممت ${completedInCategory} من ${visibleItems.length}`
                   : `Completed ${completedInCategory} of ${visibleItems.length}`}
               </span>
+              {canSpeak && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfflineSpeechSpeed(speechSnap.speed === 'slow' ? 'normal' : 'slow')
+                  }
+                  className="h-9 px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  {speechSnap.speed === 'slow'
+                    ? isAr
+                      ? 'النطق: بطيء للتعلم'
+                      : 'Voice: Slow'
+                    : isAr
+                      ? 'النطق: عادي'
+                      : 'Voice: Normal'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={resetCategory}
@@ -1292,19 +1320,11 @@ export const LiveAdhkarReader: React.FC = () => {
 
                       <div className="flex items-center gap-1 shrink-0">
                         {canSpeak && (
-                          <button
-                            type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => handleSpeakDhikr(item, e)}
-                            aria-label={isAr ? 'استماع' : 'Listen'}
-                            className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] active:bg-[var(--zahed-gold)]/30 inline-flex items-center justify-center cursor-pointer transition-colors"
-                          >
-                            {speakingId === item.id ? (
-                              <Square className="w-3.5 h-3.5 fill-current" />
-                            ) : (
-                              <Volume2 className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          <SpeakArabicButton
+                            id={`dhikr_${item.id}`}
+                            textAr={item.textAr}
+                            compact
+                          />
                         )}
                         <button
                           type="button"
@@ -2546,7 +2566,11 @@ export const LiveAdhkarReader: React.FC = () => {
       {/* =================================================================
           MODE 5: HIJRI CALENDAR & SACRED ISLAMIC SEASONS (RAJAB / SHA'BAN / RAMADAN)
           ================================================================= */}
-      {mode === 'hijri' && <HijriCalendarWorkspace />}
+      {mode === 'hijri' && (
+        <HijriCalendarWorkspace
+          initialView={initialBranchId === 'fasting' ? 'fasting' : 'seasons'}
+        />
+      )}
     </section>
   );
 };
