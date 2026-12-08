@@ -1488,8 +1488,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 19,
     group: 'tools',
     iconKey: 'message-square-quote',
-    title: { ar: 'رفيق الزاهد — المساعد المعرفي الذكي', en: 'Al-Zahid Companion — Knowledge Guide' },
-    shortTitle: { ar: 'رفيق الزاهد', en: 'Al-Zahid Companion' },
+    title: { ar: 'اسأل الزاهد — المرشد المعرفي الموثّق', en: 'Ask Al-Zahid — Verified Knowledge Guide' },
+    shortTitle: { ar: 'اسأل الزاهد', en: 'Ask Al-Zahid' },
     subtitle: {
       ar: 'مساعد معرفي يعتمد على الاسترجاع الموثّق (RAG) من المصادر المعتمدة فقط، ولا يختلق نصاً ولا يفتي',
       en: 'A retrieval-grounded (RAG) knowledge assistant drawing strictly from approved sources—never fabricating texts or fatwas',

@@ -5,6 +5,7 @@ export type CompassSensorStatus =
   | 'active'
   | 'needs_permission'
   | 'denied'
+  | 'iframe_blocked'
   | 'unsupported';
 
 interface DeviceOrientationEventWithWebkit extends DeviceOrientationEvent {
@@ -16,12 +17,29 @@ interface DeviceOrientationStaticWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
+interface GenericOrientationSensor {
+  quaternion?: [number, number, number, number];
+  start: () => void;
+  stop: () => void;
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
+
 const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 
+export function isRunningInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * W3C Tilt-Compensated Compass Heading from (alpha, beta, gamma)
- * Works accurately even when the user tilts the phone toward their eyes instead of holding it flat!
+ * Works accurately even when the user tilts the phone toward their eyes instead of holding it flat.
  */
 function computeTiltCompensatedHeading(alpha: number, beta: number, gamma: number): number {
   const _x = beta * DEG_TO_RAD;
@@ -35,7 +53,6 @@ function computeTiltCompensatedHeading(alpha: number, beta: number, gamma: numbe
   const sY = Math.sin(_y);
   const sZ = Math.sin(_z);
 
-  // Magnetic North projection vector in device frame
   const Vx = -cZ * sY - sZ * sX * cY;
   const Vy = -sZ * sY + cZ * sX * cY;
 
@@ -44,6 +61,16 @@ function computeTiltCompensatedHeading(alpha: number, beta: number, gamma: numbe
     deg = 360 - alpha;
   }
   return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * Convert hardware AbsoluteOrientationSensor quaternion [x, y, z, w] to true magnetic North heading
+ */
+function headingFromQuaternion(q: [number, number, number, number]): number {
+  const [x, y, z, w] = q;
+  const yawRad = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+  const yawDeg = yawRad * RAD_TO_DEG;
+  return (((360 - yawDeg) % 360) + 360) % 360;
 }
 
 function getScreenOrientationAngle(): number {
@@ -67,35 +94,36 @@ export function useLiveCompass(enabled: boolean) {
   const receivedAbsoluteRef = useRef<boolean>(false);
   const listeningRef = useRef<boolean>(false);
 
-  const updateSmoothedHeading = useCallback((rawHeading: number, beta?: number | null, gamma?: number | null) => {
-    const normalized = ((rawHeading % 360) + 360) % 360;
-    if (smoothedRef.current === null) {
-      smoothedRef.current = normalized;
-      unwrappedRef.current = normalized;
-    } else {
-      // Shortest circular angular difference in [-180, +180]
-      const diff = ((normalized - smoothedRef.current + 540) % 360) - 180;
-      const factor = Math.abs(diff) > 15 ? 0.35 : 0.2;
-      const step = diff * factor;
-      smoothedRef.current = (((smoothedRef.current + step) % 360) + 360) % 360;
-      unwrappedRef.current += step;
-    }
+  const updateSmoothedHeading = useCallback(
+    (rawHeading: number, beta?: number | null, gamma?: number | null) => {
+      const normalized = ((rawHeading % 360) + 360) % 360;
+      if (smoothedRef.current === null) {
+        smoothedRef.current = normalized;
+        unwrappedRef.current = normalized;
+      } else {
+        const diff = ((normalized - smoothedRef.current + 540) % 360) - 180;
+        const factor = Math.abs(diff) > 15 ? 0.35 : 0.2;
+        const step = diff * factor;
+        smoothedRef.current = (((smoothedRef.current + step) % 360) + 360) % 360;
+        unwrappedRef.current += step;
+      }
 
-    setHeading(smoothedRef.current);
-    setContinuousHeading(unwrappedRef.current);
-    setStatus('active');
+      setHeading(smoothedRef.current);
+      setContinuousHeading(unwrappedRef.current);
+      setStatus('active');
 
-    if (typeof beta === 'number' && typeof gamma === 'number') {
-      const tilt = Math.round(Math.min(90, Math.hypot(beta, gamma)));
-      setTiltDeg(tilt);
-    }
-  }, []);
+      if (typeof beta === 'number' && typeof gamma === 'number') {
+        const tilt = Math.round(Math.min(90, Math.hypot(beta, gamma)));
+        setTiltDeg(tilt);
+      }
+    },
+    []
+  );
 
   const handleOrientationEvent = useCallback(
     (ev: Event, isAbsoluteSource: boolean) => {
       const e = ev as DeviceOrientationEventWithWebkit;
 
-      // Prefer true absolute heading once an Android device emits deviceorientationabsolute
       if (isAbsoluteSource) {
         receivedAbsoluteRef.current = true;
         setHasAbsoluteSensor(true);
@@ -111,14 +139,12 @@ export function useLiveCompass(enabled: boolean) {
         return;
       }
 
-      // 2. Android Chrome / Firefox / Edge absolute or standard orientation
+      // 2. Android / Standard DeviceOrientation
       if (typeof e.alpha === 'number' && Number.isFinite(e.alpha)) {
         const screenAngle = getScreenOrientationAngle();
         const beta = typeof e.beta === 'number' ? e.beta : 0;
         const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
 
-        // If phone is nearly flat (<25° tilt), direct 360-alpha is rock-solid;
-        // when tilted more vertically, apply W3C tilt-compensated heading
         const isNearlyFlat = Math.abs(beta) < 25 && Math.abs(gamma) < 25;
         const raw = isNearlyFlat
           ? 360 - e.alpha + screenAngle
@@ -143,12 +169,50 @@ export function useLiveCompass(enabled: boolean) {
     window.addEventListener('deviceorientationabsolute', onAbs as EventListener, true);
     window.addEventListener('deviceorientation', onStd as EventListener, true);
 
+    // 3. Also attempt modern Android Chrome AbsoluteOrientationSensor (Generic Sensor API)
+    let genericSensor: GenericOrientationSensor | null = null;
+    const onSensorReading = () => {
+      if (genericSensor?.quaternion) {
+        receivedAbsoluteRef.current = true;
+        setHasAbsoluteSensor(true);
+        const screenAngle = getScreenOrientationAngle();
+        const deg = headingFromQuaternion(genericSensor.quaternion) + screenAngle;
+        updateSmoothedHeading(deg);
+      }
+    };
+
+    try {
+      const SensorCtor = (
+        window as unknown as {
+          AbsoluteOrientationSensor?: new (opts: {
+            frequency: number;
+            referenceFrame: string;
+          }) => GenericOrientationSensor;
+        }
+      ).AbsoluteOrientationSensor;
+      if (SensorCtor) {
+        genericSensor = new SensorCtor({ frequency: 20, referenceFrame: 'screen' });
+        genericSensor.addEventListener('reading', onSensorReading);
+        genericSensor.start();
+      }
+    } catch {
+      genericSensor = null;
+    }
+
     return () => {
       listeningRef.current = false;
       window.removeEventListener('deviceorientationabsolute', onAbs as EventListener, true);
       window.removeEventListener('deviceorientation', onStd as EventListener, true);
+      if (genericSensor) {
+        try {
+          genericSensor.removeEventListener('reading', onSensorReading);
+          genericSensor.stop();
+        } catch {
+          // ignore
+        }
+      }
     };
-  }, [handleOrientationEvent]);
+  }, [handleOrientationEvent, updateSmoothedHeading]);
 
   const cleanupRef = useRef<(() => void) | undefined>(undefined);
 
@@ -160,13 +224,12 @@ export function useLiveCompass(enabled: boolean) {
     }
 
     if (typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') {
-      setStatus('unsupported');
+      setStatus(isRunningInIframe() ? 'iframe_blocked' : 'unsupported');
       return;
     }
 
     const DOStatic = DeviceOrientationEvent as unknown as DeviceOrientationStaticWithPermission;
     if (typeof DOStatic.requestPermission === 'function') {
-      // iOS 13+ requires an explicit user tap to grant compass/motion access
       setStatus('needs_permission');
       return;
     }
@@ -174,12 +237,11 @@ export function useLiveCompass(enabled: boolean) {
     setStatus('waiting');
     cleanupRef.current = attachListeners();
 
-    // If no orientation sensor events arrive within 2.5 seconds (e.g. desktop PC), mark unsupported
     const fallbackTimer = window.setTimeout(() => {
       if (smoothedRef.current === null) {
-        setStatus('unsupported');
+        setStatus(isRunningInIframe() ? 'iframe_blocked' : 'unsupported');
       }
-    }, 2500);
+    }, 2000);
 
     return () => {
       window.clearTimeout(fallbackTimer);
@@ -188,10 +250,11 @@ export function useLiveCompass(enabled: boolean) {
     };
   }, [enabled, attachListeners]);
 
-  const requestCompassPermission = useCallback(async (): Promise<boolean> => {
+  const requestCompassPermission = useCallback(async (): Promise<'granted' | 'denied' | 'iframe_blocked' | 'unsupported'> => {
     if (typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') {
-      setStatus('unsupported');
-      return false;
+      const st = isRunningInIframe() ? 'iframe_blocked' : 'unsupported';
+      setStatus(st);
+      return st;
     }
 
     const DOStatic = DeviceOrientationEvent as unknown as DeviceOrientationStaticWithPermission;
@@ -202,20 +265,20 @@ export function useLiveCompass(enabled: boolean) {
           setStatus('waiting');
           cleanupRef.current?.();
           cleanupRef.current = attachListeners();
-          return true;
+          return 'granted';
         }
         setStatus('denied');
-        return false;
+        return 'denied';
       } catch {
-        setStatus('denied');
-        return false;
+        const st = isRunningInIframe() ? 'iframe_blocked' : 'denied';
+        setStatus(st);
+        return st;
       }
     }
 
-    // Non-iOS: re-attach listeners cleanly
     cleanupRef.current?.();
     cleanupRef.current = attachListeners();
-    return true;
+    return 'granted';
   }, [attachListeners]);
 
   return {
@@ -224,6 +287,7 @@ export function useLiveCompass(enabled: boolean) {
     tiltDeg,
     status,
     hasAbsoluteSensor,
+    isInIframe: isRunningInIframe(),
     requestCompassPermission,
   };
 }

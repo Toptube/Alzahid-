@@ -8,6 +8,7 @@ import {
   Compass,
   Copy,
   Download,
+  ExternalLink,
   Flame,
   ListChecks,
   LocateFixed,
@@ -35,6 +36,7 @@ import {
   CALC_METHODS,
   calculatePrayerTimesOffline,
   calculateQiblaBearing,
+  detectUserLocationSmart,
   formatPrayerHour,
   getNextPrayerCountdown,
   loadSavedPrayerLocation,
@@ -64,6 +66,7 @@ import {
   type WorshipPreferences,
 } from '../../lib/worshipAudioEngine';
 import { showSystemNotification } from '../WorshipGlobalScheduler';
+import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 
 type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer';
 type AdhkarCategory =
@@ -486,7 +489,10 @@ export const LiveAdhkarReader: React.FC = () => {
   // Prayer Times & Location state (DST-aware, shared with global Adhan scheduler)
   const [prayerLoc, setPrayerLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsStatusMsg, setGpsStatusMsg] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
 
   // Live Qibla Compass (Tilt-compensated real sensor!)
@@ -552,10 +558,23 @@ export const LiveAdhkarReader: React.FC = () => {
     saveDailyTasksState(tasksState);
   }, [tasksState]);
 
-  // Subscribe to Adhan audio playing state & check offline cache for selected voice
+  // Subscribe to Adhan audio playing state & cross-component location/prefs updates
   useEffect(() => {
     const unsub = subscribeAdhanPlaying(setAdhanPlaying);
-    return unsub;
+    const onLocChanged = () => setPrayerLoc(loadSavedPrayerLocation());
+    const onPrefsChanged = () => {
+      setPrefs(loadWorshipPrefs());
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        setNotifPerm(Notification.permission);
+      }
+    };
+    window.addEventListener('zahed:prayer-location-changed', onLocChanged);
+    window.addEventListener('zahed:worship-prefs-changed', onPrefsChanged);
+    return () => {
+      unsub();
+      window.removeEventListener('zahed:prayer-location-changed', onLocChanged);
+      window.removeEventListener('zahed:worship-prefs-changed', onPrefsChanged);
+    };
   }, []);
 
   useEffect(() => {
@@ -764,23 +783,25 @@ export const LiveAdhkarReader: React.FC = () => {
   );
 
   // Live Qibla Alignment Calculation
+  const isManualPreviewMode =
+    compass.status === 'unsupported' || compass.status === 'iframe_blocked';
   const activeHeading =
     compass.status === 'active' && compass.heading !== null
       ? compass.heading
-      : compass.status === 'unsupported'
+      : isManualPreviewMode
         ? manualHeadingDeg
         : 0;
 
   const visualHeading =
     compass.status === 'active' && compass.heading !== null
       ? compass.continuousHeading
-      : compass.status === 'unsupported'
+      : isManualPreviewMode
         ? manualHeadingDeg
         : 0;
 
   const qiblaRelativeDeg = ((qibla.bearingDeg - activeHeading + 540) % 360) - 180;
   const isCompassInteractive =
-    (compass.status === 'active' && compass.heading !== null) || compass.status === 'unsupported';
+    (compass.status === 'active' && compass.heading !== null) || isManualPreviewMode;
   const isQiblaAligned = isCompassInteractive && Math.abs(qiblaRelativeDeg) <= 8;
 
   // Trigger a single gentle chime + haptic pulse whenever the phone locks onto the Qibla direction
@@ -798,36 +819,29 @@ export const LiveAdhkarReader: React.FC = () => {
     }
   }, [isQiblaAligned, qiblaRelativeDeg, mode, prefs.soundEnabled, prefs.vibrateEnabled]);
 
-  const handleUseMyLocation = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsError(isAr ? 'المتصفح لا يدعم تحديد الموقع.' : 'Geolocation not supported.');
-      return;
-    }
+  const handleUseMyLocation = async () => {
+    unlockAudioContext();
     setGpsLoading(true);
-    setGpsError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const tz = -new Date().getTimezoneOffset() / 60;
-        updateLocation((prev) => ({
-          ...prev,
-          customGps: {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            tz,
-          },
-        }));
-        setGpsLoading(false);
-      },
-      () => {
-        setGpsError(
-          isAr
-            ? 'تعذّر الوصول لموقعك. يمكنك اختيار مدينتك من القائمة المنسدلة.'
-            : 'Could not access location. Please choose a city from the dropdown.'
-        );
-        setGpsLoading(false);
-      },
-      { timeout: 8000 }
-    );
+    setGpsStatusMsg(null);
+    try {
+      const result = await detectUserLocationSmart(prayerLoc);
+      updateLocation(() => result.location);
+      if (prefs.soundEnabled) playCompletionChime();
+      triggerGentleVibration(prefs.vibrateEnabled, 18);
+      setGpsStatusMsg({
+        tone: 'success',
+        text: isAr ? result.noteAr : result.noteEn,
+      });
+    } catch {
+      setGpsStatusMsg({
+        tone: 'error',
+        text: isAr
+          ? 'تعذّر تحديد الموقع حالياً. يمكنك اختيار مدينتك من القائمة المنسدلة.'
+          : 'Could not detect location right now. Please select your city from the list.',
+      });
+    } finally {
+      setGpsLoading(false);
+    }
   };
 
   const handleRequestNotifications = async () => {
@@ -1577,7 +1591,17 @@ export const LiveAdhkarReader: React.FC = () => {
             </div>
           </div>
 
-          {gpsError && <p className="text-xs text-[var(--status-alert)]">{gpsError}</p>}
+          {gpsStatusMsg && (
+            <p
+              className={`text-xs font-semibold ${
+                gpsStatusMsg.tone === 'success'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-[var(--status-alert)]'
+              }`}
+            >
+              {gpsStatusMsg.text}
+            </p>
+          )}
 
           {/* Next Prayer Live 1-Second Countdown */}
           <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-2">
@@ -1773,13 +1797,58 @@ export const LiveAdhkarReader: React.FC = () => {
                   </p>
                 )}
 
+                {compass.status === 'iframe_blocked' && (
+                  <div className="space-y-2 pt-1.5 max-w-xs mx-auto rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3 text-center">
+                    <p className="text-[11px] text-[var(--text-primary)] leading-relaxed">
+                      {isAr
+                        ? 'إطار المعاينة الحالي يمنع قراءة حساس البوصلة في هاتفك. افتح التطبيق في المتصفح الكامل لتدور البوصلة الحية تلقائياً مع حركة الهاتف:'
+                        : 'This preview frame blocks your phone compass sensor. Open the app in your full browser for live compass rotation:'}
+                    </p>
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '/'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full h-9 px-3 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isAr ? 'فتح في المتصفح الكامل للبوصلة الحية' : 'Open in Full Browser'}
+                      </span>
+                    </a>
+                    <div className="pt-1">
+                      <span className="text-[10px] text-[var(--text-muted)] block mb-1">
+                        {isAr ? 'أو حرّك الشريط لمعاينة زاوية القبلة:' : 'Or drag to preview Qibla angle:'}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={359}
+                        value={manualHeadingDeg}
+                        onChange={(e) => setManualHeadingDeg(Number(e.target.value))}
+                        aria-label={isAr ? 'معاينة دوران البوصلة' : 'Preview compass rotation'}
+                        className="w-full accent-[var(--zahed-gold)] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {compass.status === 'unsupported' && (
-                  <div className="space-y-1.5 pt-1 max-w-xs mx-auto">
+                  <div className="space-y-2 pt-1 max-w-xs mx-auto">
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isAr
-                        ? 'جهازك الحالي لا يرسل قراءات بوصلة (مثل الكمبيوتر). حرّك الشريط للتجربة أو افتحها من هاتفك:'
-                        : 'No compass sensor detected on this device. Drag to preview or open on mobile:'}
+                        ? 'لم تصل قراءة من حساس البوصلة بعد. حرّك الهاتف على شكل ∞ أو اضغط إعادة المحاولة، أو جرّب الشريط:'
+                        : 'No compass reading yet. Move phone in a figure-8, retry sensor, or preview with slider:'}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAudioContext();
+                        compass.requestCompassPermission();
+                      }}
+                      className="h-8 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {isAr ? 'إعادة تفعيل حساس البوصلة' : 'Retry Compass Sensor'}
+                    </button>
                     <input
                       type="range"
                       min={0}
@@ -1823,27 +1892,38 @@ export const LiveAdhkarReader: React.FC = () => {
                 </h3>
               </div>
 
-              <button
-                type="button"
-                onClick={handleRequestNotifications}
-                className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  notifPerm === 'granted'
-                    ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40'
-                    : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                }`}
-              >
-                {notifPerm === 'granted' ? (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'الإشعارات مفعّلة ✓' : 'Notifications Active ✓'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Bell className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'تفعيل الإشعارات' : 'Enable Notifications'}</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openPermissionsSetupWizard}
+                  className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  <span>{isAr ? 'إعداد الأذونات' : 'Permissions'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRequestNotifications}
+                  className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    notifPerm === 'granted'
+                      ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40'
+                      : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  }`}
+                >
+                  {notifPerm === 'granted' ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'الإشعارات مفعّلة ✓' : 'Notifications Active ✓'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'تفعيل الإشعارات' : 'Enable Notifications'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {notifFeedback && (

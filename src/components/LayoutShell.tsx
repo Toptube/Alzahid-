@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Menu,
   Moon,
+  ShieldCheck,
   Sun,
   User,
   X,
@@ -25,6 +26,7 @@ import { CmsActionButton } from './CmsBlocksRenderer';
 import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
 import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
 import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
+import { WorshipOnboardingModal, openPermissionsSetupWizard } from './WorshipOnboardingModal';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -307,8 +309,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </div>
         )}
 
-        {/* PWA App Install Entry at Bottom of Sidebar */}
-        <div className="pt-3 border-t border-[var(--border-hairline)]">
+        {/* Permissions Setup & PWA App Install at Bottom of Sidebar */}
+        <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              openPermissionsSetupWizard();
+            }}
+            className="w-full flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
+            <span className="truncate">
+              {lang === 'ar' ? 'إعداد الأذونات (الموقع والأذان)' : 'Permissions (Location & Adhan)'}
+            </span>
+          </button>
           <PWAInstallButton lang={lang} variant="sidebar" />
         </div>
       </nav>
@@ -652,6 +667,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       <ZahedChatbotWidget />
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
+      <WorshipOnboardingModal />
 
       {offlineModalOpen && (
         <QuranOfflineDownloadModal

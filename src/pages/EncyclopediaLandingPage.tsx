@@ -23,6 +23,7 @@ import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { LiveQuranReader } from '../components/readers/LiveQuranReader';
 import { LiveHadithReader } from '../components/readers/LiveHadithReader';
 import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
+import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -205,6 +206,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'audio' && <LiveQuranReader mode="audio" />}
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader />}
+      {slug === 'studio' && <AlZahidStudioWorkspace />}
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES (RIGHT AT THE TOP!)

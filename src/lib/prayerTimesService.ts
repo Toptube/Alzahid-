@@ -60,7 +60,15 @@ export const CALC_METHODS: Array<{ id: CalcMethodId; ar: string; en: string }> =
 
 export interface SavedPrayerLocation {
   cityId: string;
-  customGps: { lat: number; lng: number; tz: number } | null;
+  customGps: {
+    lat: number;
+    lng: number;
+    tz: number;
+    ianaTz?: string;
+    labelAr?: string;
+    labelEn?: string;
+    source?: 'gps' | 'network' | 'timezone';
+  } | null;
   methodOverride: CalcMethodId | 'auto';
   asrSchool: AsrSchoolId;
 }
@@ -298,6 +306,45 @@ export function calculatePrayerTimesOffline(
   };
 }
 
+function inferCalcMethodForCoords(lat: number, lng: number, ianaTz?: string): CalcMethodId {
+  if (ianaTz === 'Africa/Cairo' || (lat >= 22 && lat <= 32.2 && lng >= 24 && lng <= 37)) {
+    return 'egypt';
+  }
+  if (lat >= 15 && lat <= 32.5 && lng >= 36 && lng <= 60) {
+    return 'umm_al_qura';
+  }
+  if (lng <= -50) {
+    return 'isna';
+  }
+  return 'mwl';
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dLat = (lat2 - lat1) * D2R;
+  const dLng = (lng2 - lng1) * D2R;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * D2R) * Math.cos(lat2 * D2R) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function findNearestCityPreset(
+  lat: number,
+  lng: number,
+  maxDistanceKm = 65
+): CityPreset | null {
+  let best: CityPreset | null = null;
+  let bestDist = Infinity;
+  for (const city of PRAYER_CITIES) {
+    const d = haversineKm(lat, lng, city.lat, city.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = city;
+    }
+  }
+  return best && bestDist <= maxDistanceKm ? best : null;
+}
+
 export function resolveActivePrayerContext(
   loc: SavedPrayerLocation,
   date: Date
@@ -311,15 +358,30 @@ export function resolveActivePrayerContext(
   cityLabelEn: string;
 } {
   if (loc.customGps) {
-    const liveTz = -date.getTimezoneOffset() / 60;
+    const fallbackTz = Number.isFinite(-date.getTimezoneOffset() / 60)
+      ? -date.getTimezoneOffset() / 60
+      : loc.customGps.tz;
+    const tzOffset = loc.customGps.ianaTz
+      ? getDynamicTzOffsetHours(date, loc.customGps.ianaTz, fallbackTz)
+      : fallbackTz;
+    const autoMethod = inferCalcMethodForCoords(
+      loc.customGps.lat,
+      loc.customGps.lng,
+      loc.customGps.ianaTz
+    );
+
     return {
       lat: loc.customGps.lat,
       lng: loc.customGps.lng,
-      tzOffset: Number.isFinite(liveTz) ? liveTz : loc.customGps.tz,
-      method: loc.methodOverride === 'auto' ? 'egypt' : loc.methodOverride,
+      tzOffset,
+      method: loc.methodOverride === 'auto' ? autoMethod : loc.methodOverride,
       asrSchool: loc.asrSchool,
-      cityLabelAr: `موقعي الحالي (${loc.customGps.lat.toFixed(2)}°، ${loc.customGps.lng.toFixed(2)}°)`,
-      cityLabelEn: `My GPS (${loc.customGps.lat.toFixed(2)}°, ${loc.customGps.lng.toFixed(2)}°)`,
+      cityLabelAr:
+        loc.customGps.labelAr ||
+        `موقعي الحالي (${loc.customGps.lat.toFixed(2)}°، ${loc.customGps.lng.toFixed(2)}°)`,
+      cityLabelEn:
+        loc.customGps.labelEn ||
+        `My Location (${loc.customGps.lat.toFixed(2)}°, ${loc.customGps.lng.toFixed(2)}°)`,
     };
   }
 
@@ -333,6 +395,211 @@ export function resolveActivePrayerContext(
     asrSchool: loc.asrSchool,
     cityLabelAr: city.nameAr,
     cityLabelEn: city.nameEn,
+  };
+}
+
+export interface SmartLocationResult {
+  location: SavedPrayerLocation;
+  source: 'gps' | 'network' | 'timezone';
+  labelAr: string;
+  labelEn: string;
+  noteAr: string;
+  noteEn: string;
+}
+
+async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * 3-Tier Smart Location Detection:
+ * 1. Hardware GPS (navigator.geolocation) when permitted.
+ * 2. CORS IP Geolocation (get.geojs.io -> ipwho.is) when iframe Permissions-Policy blocks GPS.
+ * 3. 100% Offline IANA Timezone City Match so location detection NEVER fails.
+ */
+export async function detectUserLocationSmart(
+  baseLoc?: SavedPrayerLocation
+): Promise<SmartLocationResult> {
+  const prev = baseLoc || loadSavedPrayerLocation();
+  const now = new Date();
+  const deviceTzName =
+    typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
+  const deviceTzOffset = -now.getTimezoneOffset() / 60;
+
+  // Tier 1: Hardware GPS
+  if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+    const gpsPos = await new Promise<GeolocationPosition | null>((resolve) => {
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve(pos),
+          () => resolve(null),
+          { enableHighAccuracy: false, maximumAge: 300000, timeout: 5000 }
+        );
+      } catch {
+        resolve(null);
+      }
+    });
+
+    if (gpsPos && Number.isFinite(gpsPos.coords.latitude) && Number.isFinite(gpsPos.coords.longitude)) {
+      const lat = gpsPos.coords.latitude;
+      const lng = gpsPos.coords.longitude;
+      const nearest = findNearestCityPreset(lat, lng, 65);
+      const labelAr = nearest
+        ? `${nearest.nameAr} (GPS)`
+        : `موقعي الحالي (${lat.toFixed(2)}°، ${lng.toFixed(2)}°)`;
+      const labelEn = nearest
+        ? `${nearest.nameEn} (GPS)`
+        : `My Location (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+      const tz = deviceTzName
+        ? getDynamicTzOffsetHours(now, deviceTzName, deviceTzOffset)
+        : deviceTzOffset;
+
+      const location: SavedPrayerLocation = {
+        ...prev,
+        cityId: nearest?.id || prev.cityId,
+        customGps: {
+          lat,
+          lng,
+          tz,
+          ianaTz: deviceTzName,
+          labelAr,
+          labelEn,
+          source: 'gps',
+        },
+      };
+      return {
+        location,
+        source: 'gps',
+        labelAr,
+        labelEn,
+        noteAr: `تم تحديد موقعك بدقة عبر GPS: ${labelAr}`,
+        noteEn: `Exact location detected via GPS: ${labelEn}`,
+      };
+    }
+  }
+
+  // Tier 2: Network / IP Geolocation (bypasses preview iframe GPS Permissions-Policy)
+  if (typeof window !== 'undefined' && navigator.onLine) {
+    interface GeoJsResp {
+      latitude?: string | number;
+      longitude?: string | number;
+      city?: string;
+      country?: string;
+      timezone?: string;
+    }
+    interface IpWhoResp {
+      success?: boolean;
+      latitude?: number;
+      longitude?: number;
+      city?: string;
+      country?: string;
+      timezone?: { id?: string };
+    }
+
+    let lat: number | null = null;
+    let lng: number | null = null;
+    let netCity = '';
+    let netCountry = '';
+    let netTz: string | undefined;
+
+    const geojs = await fetchJsonWithTimeout<GeoJsResp>('https://get.geojs.io/v1/ip/geo.json', 4500);
+    if (geojs && geojs.latitude != null && geojs.longitude != null) {
+      const pLat = Number(geojs.latitude);
+      const pLng = Number(geojs.longitude);
+      if (Number.isFinite(pLat) && Number.isFinite(pLng)) {
+        lat = pLat;
+        lng = pLng;
+        netCity = geojs.city || '';
+        netCountry = geojs.country || '';
+        netTz = geojs.timezone;
+      }
+    }
+
+    if (lat === null || lng === null) {
+      const ipwho = await fetchJsonWithTimeout<IpWhoResp>('https://ipwho.is/', 4500);
+      if (
+        ipwho &&
+        ipwho.success !== false &&
+        typeof ipwho.latitude === 'number' &&
+        typeof ipwho.longitude === 'number'
+      ) {
+        lat = ipwho.latitude;
+        lng = ipwho.longitude;
+        netCity = ipwho.city || '';
+        netCountry = ipwho.country || '';
+        netTz = ipwho.timezone?.id;
+      }
+    }
+
+    if (lat !== null && lng !== null) {
+      const nearest = findNearestCityPreset(lat, lng, 75);
+      const ianaTz = netTz || deviceTzName;
+      const tz = ianaTz ? getDynamicTzOffsetHours(now, ianaTz, deviceTzOffset) : deviceTzOffset;
+      const placeStr = [netCity, netCountry].filter(Boolean).join(' — ');
+      const labelAr = nearest
+        ? `${nearest.nameAr} (تحديد تلقائي)`
+        : placeStr
+          ? `${placeStr} (تحديد تلقائي)`
+          : `موقعك الحالي (${lat.toFixed(2)}°، ${lng.toFixed(2)}°)`;
+      const labelEn = nearest
+        ? `${nearest.nameEn} (Auto)`
+        : [netCity, netCountry].filter(Boolean).join(', ') ||
+          `Auto Location (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+
+      const location: SavedPrayerLocation = {
+        ...prev,
+        cityId: nearest?.id || prev.cityId,
+        customGps: {
+          lat,
+          lng,
+          tz,
+          ianaTz,
+          labelAr,
+          labelEn,
+          source: 'network',
+        },
+      };
+      return {
+        location,
+        source: 'network',
+        labelAr,
+        labelEn,
+        noteAr: `تم تحديد موقعك تلقائياً عبر الشبكة: ${nearest ? nearest.nameAr : placeStr || labelAr}`,
+        noteEn: `Location detected automatically via network: ${labelEn}`,
+      };
+    }
+  }
+
+  // Tier 3: 100% Offline IANA Timezone City Match
+  const tzMatch =
+    (deviceTzName && PRAYER_CITIES.find((c) => c.ianaTz === deviceTzName)) ||
+    PRAYER_CITIES.find(
+      (c) => Math.abs(getDynamicTzOffsetHours(now, c.ianaTz, c.tzOffset) - deviceTzOffset) < 0.5
+    ) ||
+    PRAYER_CITIES[0];
+
+  const location: SavedPrayerLocation = {
+    ...prev,
+    cityId: tzMatch.id,
+    customGps: null,
+  };
+  return {
+    location,
+    source: 'timezone',
+    labelAr: tzMatch.nameAr,
+    labelEn: tzMatch.nameEn,
+    noteAr: `تم ضبط موقعك تلقائياً حسب المنطقة الزمنية لجهازك: ${tzMatch.nameAr}`,
+    noteEn: `Location set automatically from your device timezone: ${tzMatch.nameEn}`,
   };
 }
 

@@ -272,6 +272,131 @@ const VERSE_RECITERS: VerseReciterOption[] = [
     schoolEn: 'Hafs an Asim',
     surahUrl: 'https://cdn.mp3quran.net/audio/abdullah-basfar/r1',
   },
+  {
+    id: 'ar.minshawi',
+    bitrate: 128,
+    everyAyahFolder: 'Minshawy_Murattal_128kbps',
+    quranicAudioFolder: 'muhammad_siddeeq_al-minshaawee',
+    nameAr: 'الشيخ محمد صديق المنشاوي (مرتّل)',
+    nameEn: 'Sheikh Muhammad Siddiq Al-Minshawi (Murattal)',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1',
+  },
+  {
+    id: 'ar.minshawimujawwad',
+    bitrate: 128,
+    everyAyahFolder: 'Minshawy_Mujawwad_192kbps',
+    quranicAudioFolder: 'minshawi_mujawwad',
+    nameAr: 'الشيخ محمد صديق المنشاوي (مجوّد)',
+    nameEn: 'Sheikh Muhammad Siddiq Al-Minshawi (Mujawwad)',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r2',
+  },
+  {
+    id: 'ar.abdulbasitmurattal',
+    bitrate: 128,
+    everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
+    quranicAudioFolder: 'abdul_baset',
+    nameAr: 'الشيخ عبد الباسط عبد الصمد (مرتّل)',
+    nameEn: 'Sheikh Abdul Basit (Murattal)',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1',
+  },
+  {
+    id: 'ar.mahmoudbanna',
+    bitrate: 64,
+    everyAyahFolder: 'mahmoud_ali_al_banna_32kbps',
+    nameAr: 'الشيخ محمود علي البنا',
+    nameEn: 'Sheikh Mahmoud Ali Al-Banna',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/mahmoud-albanna/r1',
+  },
+  {
+    id: 'ar.mustafaismail',
+    bitrate: 64,
+    everyAyahFolder: 'Mustafa_Ismail_48kbps',
+    nameAr: 'الشيخ مصطفى إسماعيل',
+    nameEn: 'Sheikh Mustafa Ismail',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/mustafa-ismail/r1',
+  },
+  {
+    id: 'ar.tablawi',
+    bitrate: 128,
+    everyAyahFolder: 'Mohammad_al_Tablaway_128kbps',
+    nameAr: 'الشيخ محمد محمود الطبلاوي',
+    nameEn: 'Sheikh Muhammad Mahmoud Al-Tablawi',
+    schoolAr: 'المدرسة المصرية',
+    schoolEn: 'Egyptian School',
+    surahUrl: 'https://cdn.mp3quran.net/audio/mohammed-tablawi/r1',
+  },
+  {
+    id: 'ar.husarymuallim',
+    bitrate: 128,
+    everyAyahFolder: 'Husary_Muallim_128kbps',
+    nameAr: 'الشيخ محمود خليل الحصري (المعلم)',
+    nameEn: 'Sheikh Al-Husary (Muallim / Teaching)',
+    schoolAr: 'التلاوة التعليمية والتجويد',
+    schoolEn: 'Tajweed & Teaching',
+    surahUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r3',
+  },
+  {
+    id: 'ar.yasserdosari',
+    bitrate: 128,
+    everyAyahFolder: 'Yasser_Ad-Dussary_128kbps',
+    nameAr: 'الشيخ ياسر الدوسري',
+    nameEn: 'Sheikh Yasser Al-Dosari',
+    schoolAr: 'الحرم المكي',
+    schoolEn: 'Masjid Al-Haram',
+    surahUrl: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1',
+  },
+  {
+    id: 'ar.nasserqatami',
+    bitrate: 128,
+    everyAyahFolder: 'Nasser_Alqatami_128kbps',
+    nameAr: 'الشيخ ناصر القطامي',
+    nameEn: 'Sheikh Nasser Al-Qatami',
+    schoolAr: 'حفص عن عاصم',
+    schoolEn: 'Hafs an Asim',
+    surahUrl: 'https://cdn.mp3quran.net/audio/nasser-alqatami/r1',
+  },
+  {
+    id: 'ar.saadghamdi',
+    bitrate: 64,
+    everyAyahFolder: 'Ghamadi_40kbps',
+    quranicAudioFolder: 'sa3d_al-ghaamidi/complete',
+    nameAr: 'الشيخ سعد الغامدي',
+    nameEn: 'Sheikh Saad Al-Ghamdi',
+    schoolAr: 'حفص عن عاصم',
+    schoolEn: 'Hafs an Asim',
+    surahUrl: 'https://cdn.mp3quran.net/audio/saad-alghamdi/r1',
+  },
+  {
+    id: 'ar.faresabbad',
+    bitrate: 64,
+    everyAyahFolder: 'Fares_Abbad_64kbps',
+    quranicAudioFolder: 'fares',
+    nameAr: 'الشيخ فارس عباد',
+    nameEn: 'Sheikh Fares Abbad',
+    schoolAr: 'حفص عن عاصم',
+    schoolEn: 'Hafs an Asim',
+    surahUrl: 'https://cdn.mp3quran.net/audio/fares-abbad/r1',
+  },
+  {
+    id: 'ar.abdullahmatroud',
+    bitrate: 128,
+    everyAyahFolder: 'Abdullah_Matroud_128kbps',
+    nameAr: 'الشيخ عبد الله مطرود',
+    nameEn: 'Sheikh Abdullah Matroud',
+    schoolAr: 'حفص عن عاصم',
+    schoolEn: 'Hafs an Asim',
+    surahUrl: 'https://cdn.mp3quran.net/audio/abdullah-matroud/r1',
+  },
 ];
 
 interface Mp3QuranReciterItem {
@@ -431,11 +556,14 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
   const [surahSrcIndex, setSurahSrcIndex] = useState<number>(0);
   const [surahAudioError, setSurahAudioError] = useState<string | null>(null);
 
-  // Audio Studio: 244+ Live Verified Reciters from MP3Quran.net (defaulting to Google Cloud Storage Husary)
+  // Audio Studio & Global Reciter Directory: 244+ Live Verified Reciters from MP3Quran.net
   const [mp3Reciters, setMp3Reciters] = useState<Mp3QuranReciterItem[]>([]);
   const [mp3Loading, setMp3Loading] = useState<boolean>(false);
   const [mp3Search, setMp3Search] = useState<string>('');
-  const [mp3Filter, setMp3Filter] = useState<'egyptian' | 'all'>('egyptian');
+  const [mp3Filter, setMp3Filter] = useState<'egyptian' | 'all'>('all');
+  const [reciterPickerOpen, setReciterPickerOpen] = useState<boolean>(false);
+  const [reciterPickerTab, setReciterPickerTab] = useState<'all244' | 'verse'>('all244');
+  const [customSurahReciter, setCustomSurahReciter] = useState<Mp3QuranReciterItem | null>(null);
   const [selectedMp3Reciter, setSelectedMp3Reciter] = useState<Mp3QuranReciterItem>({
     id: 118,
     name: isAr ? 'محمود خليل الحصري' : 'Mahmoud Khalil Al-Husary',
@@ -476,12 +604,40 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
 
   const activeAyah = ayahs[activeAyahIndex] || ayahs[0] || null;
 
-  // 1. Load 244+ verified reciters from MP3Quran.net when in Audio mode
+  // 1. Load ALL 244+ verified reciters from MP3Quran.net across ALL modes (cached locally for instant load!)
   useEffect(() => {
-    if (mode !== 'audio') return;
     let mounted = true;
-    setMp3Loading(true);
     const apiLang = isAr ? 'ar' : 'eng';
+    const cacheKey = `zahed_mp3quran_reciters_v1_${apiLang}`;
+
+    // Instant load from local cache if available
+    try {
+      const cachedRaw = localStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as Array<{
+          id: number;
+          name: string;
+          server: string;
+          rewaya: string;
+          surahs: number[];
+        }>;
+        if (Array.isArray(parsed) && parsed.length > 50) {
+          setMp3Reciters(
+            parsed.map((item) => ({
+              id: item.id,
+              name: item.name,
+              server: item.server,
+              rewaya: item.rewaya,
+              surahSet: new Set(item.surahs),
+            }))
+          );
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
+    setMp3Loading(true);
     fetch(`https://www.mp3quran.net/api/v3/reciters?language=${apiLang}`)
       .then((r) => r.json())
       .then((json) => {
@@ -507,10 +663,28 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
             surahSet: new Set(nums.length > 0 ? nums : Array.from({ length: 114 }, (_, i) => i + 1)),
           });
         }
-        setMp3Reciters(mapped);
+        if (mapped.length > 0) {
+          setMp3Reciters(mapped);
+          try {
+            localStorage.setItem(
+              cacheKey,
+              JSON.stringify(
+                mapped.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                  server: m.server,
+                  rewaya: m.rewaya,
+                  surahs: Array.from(m.surahSet),
+                }))
+              )
+            );
+          } catch {
+            // ignore quota errors
+          }
+        }
       })
       .catch(() => {
-        // gracefully keep default reciter
+        // gracefully keep cached or default reciter
       })
       .finally(() => {
         if (mounted) setMp3Loading(false);
@@ -518,7 +692,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
     return () => {
       mounted = false;
     };
-  }, [mode, isAr]);
+  }, [isAr]);
 
   const filteredMp3Reciters = useMemo(() => {
     const q = normalizeArabicText(mp3Search);
@@ -536,12 +710,23 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
     return list;
   }, [mp3Reciters, mp3Search, mp3Filter]);
 
-  // Multi-provider Surah audio candidates (Primary: Google Cloud Storage download.quranicaudio.com -> Secondary: MP3Quran -> Tertiary: GCS Husary)
+  const filteredVerseReciters = useMemo(() => {
+    const q = normalizeArabicText(mp3Search);
+    if (!q) return VERSE_RECITERS;
+    return VERSE_RECITERS.filter((r) =>
+      normalizeArabicText(`${r.nameAr} ${r.nameEn} ${r.schoolAr} ${r.schoolEn}`).includes(q)
+    );
+  }, [mp3Search]);
+
+  // Multi-provider Surah audio candidates (supports all 244+ MP3Quran reciters in ALL modes!)
   const surahAudioCandidates = useMemo(() => {
     const surahFile = `${padSurah(selectedSurah)}.mp3`;
     const list: string[] = [];
     if (mode === 'audio') {
       list.push(`${selectedMp3Reciter.server}${surahFile}`);
+      list.push(`https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/${surahFile}`);
+    } else if (customSurahReciter) {
+      list.push(`${customSurahReciter.server}${surahFile}`);
       list.push(`https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/${surahFile}`);
     } else {
       if (currentVerseReciter.quranicAudioFolder) {
@@ -553,7 +738,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
       list.push(`https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/${surahFile}`);
     }
     return Array.from(new Set(list));
-  }, [mode, selectedSurah, selectedMp3Reciter.server, currentVerseReciter]);
+  }, [mode, selectedSurah, selectedMp3Reciter.server, customSurahReciter, currentVerseReciter]);
 
   const surahAudioUrl =
     surahAudioCandidates[Math.min(surahSrcIndex, Math.max(0, surahAudioCandidates.length - 1))] ||
@@ -1637,24 +1822,32 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
               ))}
             </select>
 
-            {/* Reciter Selector */}
+            {/* Searchable 244+ Reciter Picker Trigger (works in Mushaf, Tafsir & Audio!) */}
             {mode !== 'audio' ? (
-              <select
-                value={verseReciterId}
-                onChange={(e) => {
-                  setVerseReciterId(e.target.value);
-                  stopAyahAudio();
-                  setIsSurahPlaying(false);
+              <button
+                type="button"
+                onClick={() => {
+                  setMp3Search('');
+                  setReciterPickerOpen(true);
                 }}
-                aria-label={isAr ? 'اختر القارئ' : 'Select Reciter'}
-                className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/20 text-xs sm:text-sm text-white font-medium"
+                aria-label={isAr ? 'اختر القارئ وابحث بين 244+ قارئ' : 'Search & Select from 244+ Reciters'}
+                className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/25 hover:border-[var(--zahed-gold)] text-xs sm:text-sm text-white font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors"
               >
-                {VERSE_RECITERS.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {isAr ? r.nameAr : r.nameEn}
-                  </option>
-                ))}
-              </select>
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <Volume2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                  <span className="truncate">
+                    {customSurahReciter
+                      ? customSurahReciter.name
+                      : isAr
+                        ? currentVerseReciter.nameAr
+                        : currentVerseReciter.nameEn}
+                  </span>
+                </span>
+                <span className="text-[10px] text-[var(--zahed-gold)] shrink-0 inline-flex items-center gap-1 tabular-nums">
+                  <Search className="w-3 h-3" />
+                  <span>{mp3Reciters.length > 0 ? mp3Reciters.length : 244}+</span>
+                </span>
+              </button>
             ) : (
               <div className="h-10 px-3 rounded-xl bg-[#0b202d] border border-white/20 text-xs text-white/95 font-semibold inline-flex items-center gap-2 truncate sm:col-span-2">
                 <Volume2 className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
@@ -1923,6 +2116,17 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => setMp3Filter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer tabular-nums ${
+                      mp3Filter === 'all'
+                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isAr ? `كل القراء (${mp3Reciters.length || 244})` : `All (${mp3Reciters.length || 244})`}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setMp3Filter('egyptian')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                       mp3Filter === 'egyptian'
@@ -1931,17 +2135,6 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
                     }`}
                   >
                     {isAr ? 'المدرسة المصرية' : 'Egyptian Legends'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMp3Filter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                      mp3Filter === 'all'
-                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {isAr ? `كل القراء (${mp3Reciters.length || '٢٤٤'})` : `All (${mp3Reciters.length || 244})`}
                   </button>
                 </div>
               </div>
@@ -1954,21 +2147,31 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
                   onChange={(e) => setMp3Search(e.target.value)}
                   placeholder={
                     isAr
-                      ? 'ابحث باسم القارئ (مثال: الحصري، المنشاوي، البنا، الطبلاوي، السديس، الدوسري)...'
-                      : 'Search reciter name (e.g., Husary, Minshawi, Sudais, Alafasy)...'
+                      ? 'ابحث باسم أي قارئ من 244+ قارئ (الحصري، المنشاوي، البنا، الطبلاوي، السديس، الدوسري، العجمي...)'
+                      : 'Search any of 244+ reciters (Husary, Minshawi, Sudais, Alafasy, Dosari...)'
                   }
                   className="w-full h-10 ps-9 pe-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
                 />
               </div>
 
-              {mp3Loading ? (
+              <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                {isAr
+                  ? `عرض ${filteredMp3Reciters.length} قارئاً من إجمالي ${mp3Reciters.length || 244} قارئاً معتمداً`
+                  : `Showing ${filteredMp3Reciters.length} of ${mp3Reciters.length || 244} verified reciters`}
+              </div>
+
+              {mp3Loading && mp3Reciters.length === 0 ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
                   <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-secondary)]" />
-                  <span>{isAr ? 'جارٍ تحميل مكتبة القراء...' : 'Loading reciters library...'}</span>
+                  <span>{isAr ? 'جارٍ تحميل مكتبة القراء (244+ قارئ)...' : 'Loading 244+ reciters...'}</span>
+                </div>
+              ) : filteredMp3Reciters.length === 0 ? (
+                <div className="py-10 text-center text-sm text-[var(--text-secondary)]">
+                  {isAr ? 'لا يوجد قارئ مطابق لهذا البحث.' : 'No reciter matches your search.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto pe-1">
-                  {filteredMp3Reciters.slice(0, 80).map((rec) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pe-1">
+                  {filteredMp3Reciters.map((rec) => {
                     const active = rec.id === selectedMp3Reciter.id;
                     return (
                       <button
@@ -3432,6 +3635,202 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({ mode }) => {
           onPrevSurah={() => setSelectedSurah((n) => Math.max(1, n - 1))}
           onNextSurah={() => setSelectedSurah((n) => Math.min(114, n + 1))}
         />
+      )}
+
+      {/* =====================================================================
+          SEARCHABLE 244+ RECITERS PICKER MODAL (FOR MUSHAF & TAFSIR MODES)
+          ===================================================================== */}
+      {reciterPickerOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'اختيار القارئ من أكثر من 244 قارئاً' : 'Choose from 244+ Reciters'}
+          onClick={() => setReciterPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-5 py-4 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-editorial text-lg font-bold">
+                  {isAr
+                    ? `مكتبة القراء (${mp3Reciters.length || 244}+ قارئ معتمد)`
+                    : `Reciters Library (${mp3Reciters.length || 244}+ Verified)`}
+                </h3>
+                <p className="text-xs text-[var(--zahed-ivory)]/80 mt-0.5">
+                  {isAr
+                    ? 'ابحث بالاسم لاختيار أي قارئ لتلاوة السورة كاملة أو التلاوة آية بآية.'
+                    : 'Search any reciter for full Surah playback or verse-by-verse recitation.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReciterPickerOpen(false)}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-white/80 hover:bg-white/10 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Search & Tabs */}
+            <div className="p-4 border-b border-[var(--border-hairline)] space-y-3 bg-[var(--bg-canvas)]/70">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                <input
+                  type="search"
+                  autoFocus
+                  value={mp3Search}
+                  onChange={(e) => setMp3Search(e.target.value)}
+                  placeholder={
+                    isAr
+                      ? 'ابحث باسم القارئ (المنشاوي، الحصري، عبد الباسط، السديس، ياسر الدوسري، الطبلاوي...)'
+                      : 'Search reciter name (Husary, Minshawi, Sudais, Dosari, Alafasy...)'
+                  }
+                  className="w-full h-10 ps-9 pe-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setReciterPickerTab('all244')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer tabular-nums ${
+                      reciterPickerTab === 'all244'
+                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isAr
+                      ? `كل قراء السور (${mp3Reciters.length || 244})`
+                      : `All Surah Reciters (${mp3Reciters.length || 244})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReciterPickerTab('verse')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer tabular-nums ${
+                      reciterPickerTab === 'verse'
+                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isAr
+                      ? `قراء آية بآية (${VERSE_RECITERS.length})`
+                      : `Verse-by-Verse (${VERSE_RECITERS.length})`}
+                  </button>
+                </div>
+
+                {reciterPickerTab === 'all244' && (
+                  <button
+                    type="button"
+                    onClick={() => setMp3Filter((f) => (f === 'all' ? 'egyptian' : 'all'))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                      mp3Filter === 'egyptian'
+                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                        : 'border border-[var(--border-hairline)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isAr ? 'المدرسة المصرية فقط' : 'Egyptian School Only'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Results List */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {reciterPickerTab === 'verse' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredVerseReciters.map((r) => {
+                    const active = !customSurahReciter && verseReciterId === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setCustomSurahReciter(null);
+                          setVerseReciterId(r.id);
+                          verseReciterRef.current = r.id;
+                          stopAyahAudio();
+                          setIsSurahPlaying(false);
+                          setReciterPickerOpen(false);
+                        }}
+                        className={`text-start p-3 rounded-xl border transition-colors cursor-pointer space-y-0.5 ${
+                          active
+                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--accent-gold)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <div className="text-sm font-bold truncate">
+                          {isAr ? r.nameAr : r.nameEn}
+                        </div>
+                        <div
+                          className={`text-[11px] truncate ${
+                            active ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {isAr ? `${r.schoolAr} · تلاوة آية بآية وسورة كاملة` : `${r.schoolEn} · Verse & Full Surah`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : mp3Loading && mp3Reciters.length === 0 ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-secondary)]" />
+                  <span>{isAr ? 'جارٍ تحميل جميع القراء (244+ قارئ)...' : 'Loading 244+ reciters...'}</span>
+                </div>
+              ) : filteredMp3Reciters.length === 0 ? (
+                <div className="py-10 text-center text-sm text-[var(--text-secondary)]">
+                  {isAr ? 'لا يوجد قارئ مطابق لهذا البحث.' : 'No reciter matches your search.'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredMp3Reciters.map((rec) => {
+                    const active = customSurahReciter?.id === rec.id;
+                    return (
+                      <button
+                        key={rec.id}
+                        type="button"
+                        onClick={() => {
+                          setCustomSurahReciter(rec);
+                          setSelectedMp3Reciter(rec);
+                          stopAyahAudio();
+                          setIsSurahPlaying(false);
+                          setReciterPickerOpen(false);
+                        }}
+                        className={`text-start p-3 rounded-xl border transition-colors cursor-pointer space-y-0.5 ${
+                          active
+                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--accent-gold)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold truncate">{rec.name}</span>
+                          <Volume2
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              active ? 'text-[var(--zahed-gold)]' : 'text-[var(--accent-secondary)]'
+                            }`}
+                          />
+                        </div>
+                        <div
+                          className={`text-[11px] truncate ${
+                            active ? 'text-[var(--zahed-ivory)]/80' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {rec.rewaya}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* =====================================================================
