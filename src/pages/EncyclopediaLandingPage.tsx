@@ -24,6 +24,10 @@ import { LiveQuranReader } from '../components/readers/LiveQuranReader';
 import { LiveHadithReader } from '../components/readers/LiveHadithReader';
 import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
 import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
+import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommunityWorkspace';
+import { QuranKhatmahPlanner } from '../components/quran/QuranKhatmahPlanner';
+import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihStudio';
+import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWorkspace';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -62,6 +66,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const [entrySearch, setEntrySearch] = useState('');
   const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
   const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
+  const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'khatmah'>('mushaf');
+  const [quranJumpTarget, setQuranJumpTarget] = useState<{ surah: number; ayah: number } | null>(null);
+  const [audioSubTab, setAudioSubTab] = useState<'recitations' | 'ibtihalat'>('recitations');
 
   const encyclopedia = ENCYCLOPEDIA_MAP[slug];
   const cmsOverride = encyclopedia ? getPublishedEncyclopediaPage(encyclopedia.id) : undefined;
@@ -70,6 +77,12 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setSelectedBranchId(initialBranchId || 'all');
     setEntrySearch('');
     setShowOverviewDrawer(false);
+    if (slug === 'quran') {
+      setQuranSubTab(initialBranchId === 'khatmah' ? 'khatmah' : 'mushaf');
+    }
+    if (slug === 'audio') {
+      setAudioSubTab(initialBranchId === 'ibtihalat' ? 'ibtihalat' : 'recitations');
+    }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
       setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
     } else {
@@ -201,12 +214,100 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {/* =====================================================================
           1. LIVE INTERACTIVE CORE WORKSPACES (IMMEDIATELY ABOVE THE FOLD!)
           ===================================================================== */}
-      {slug === 'quran' && <LiveQuranReader mode="mushaf" />}
+      {slug === 'quran' && (
+        <div className="space-y-4">
+          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setQuranSubTab('mushaf')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+                quranSubTab === 'mushaf'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isAr ? 'المصحف الشريف' : 'Noble Mushaf'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuranSubTab('khatmah')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+                quranSubTab === 'khatmah'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isAr ? 'خطة ختم القرآن' : 'Quran Khatmah Plan'}
+            </button>
+          </div>
+
+          {quranSubTab === 'mushaf' ? (
+            <LiveQuranReader
+              mode="mushaf"
+              initialSurah={quranJumpTarget?.surah}
+              initialAyah={quranJumpTarget?.ayah}
+            />
+          ) : (
+            <QuranKhatmahPlanner
+              onJumpToMushaf={(surah, ayah) => {
+                setQuranJumpTarget({ surah, ayah });
+                setQuranSubTab('mushaf');
+              }}
+            />
+          )}
+        </div>
+      )}
+
       {slug === 'tafsir' && <LiveQuranReader mode="tafsir" />}
-      {slug === 'audio' && <LiveQuranReader mode="audio" />}
+
+      {slug === 'audio' && (
+        <div className="space-y-4">
+          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setAudioSubTab('recitations')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+                audioSubTab === 'recitations'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isAr ? 'تلاوات القرآن والتلاوات النادرة' : 'Quran & Rare Recitations'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAudioSubTab('ibtihalat')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+                audioSubTab === 'ibtihalat'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isAr ? 'الابتهالات والتواشيح' : 'Ibtihalat & Tawashih'}
+            </button>
+          </div>
+
+          {audioSubTab === 'recitations' ? (
+            <LiveQuranReader
+              mode="audio"
+              initialSchool={initialBranchId === 'rare' ? 'rare' : undefined}
+            />
+          ) : (
+            <IbtihalatTawashihStudio />
+          )}
+        </div>
+      )}
+
+      {slug === 'fiqh' && (
+        <FiqhCalculatorsWorkspace
+          initialTab={initialBranchId === 'inheritance-calc' ? 'inheritance' : 'zakah'}
+        />
+      )}
+
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader />}
       {slug === 'studio' && <AlZahidStudioWorkspace />}
+      {slug === 'community' && <AlZahidCommunityWorkspace />}
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES (RIGHT AT THE TOP!)

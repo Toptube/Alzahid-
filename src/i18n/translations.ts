@@ -248,10 +248,10 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       integritySubtitle:
         'في الزاهد لا تُخلَط الآية بترجمة معناها، ولا يُعرَض الشرح البشري على أنه نص نبوي، ولا تُنسَب مقولة دون مصدر علمي معتمد.',
       integrityCta: 'استعراض مركز المصادر والمراجعة العلمية',
-      companionTitle: 'اسأل الزاهد — إجابة موثّقة ومباشرة',
+      companionTitle: 'رفيقي — إجابة موثّقة ومباشرة',
       companionLead:
-        'يبحث لك مباشرة داخل القرآن الكريم والسنة النبوية والمواد الموثّقة في الموسوعة، مع رابط المصدر لكل نتيجة دون إطالة أو اختلاق.',
-      companionCta: 'اسأل الزاهد الآن',
+        'يبحث لك مباشرة داخل القرآن الكريم والسنة النبوية وأدوات الزاهد والمواد الموثّقة، مع رابط المصدر لكل نتيجة دون إطالة.',
+      companionCta: 'تحدّث مع رفيقي',
       stageNoticeTitle: 'ميثاق القراءة في موسوعة الزاهد',
       stageNoticeBody:
         'بُنيت موسوعة الزاهد لتكون بيتاً معرفياً هادئاً يجمع بين أصالة المراجع الإسلامية المعتمدة والخطاب الإنساني الرحيم الذي يلامس حياتك وأسرتك ويومك.',
@@ -494,10 +494,10 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       integritySubtitle:
         'Al-Zahid never blends Quranic revelation with translation, never presents human commentary as prophetic text, and never attributes a claim without verifiable sourcing and review status.',
       integrityCta: 'Explore the Sources & Review Center',
-      companionTitle: 'Ask Al-Zahid — Direct Verified Answers',
+      companionTitle: 'Rafiqi — Direct Verified Companion',
       companionLead:
-        'Searches directly across the Noble Quran, Sunnah, and verified encyclopedia entries with direct source links—concise and honest, with zero fabrication.',
-      companionCta: 'Ask Al-Zahid Now',
+        'Searches directly across the Noble Quran, Sunnah, Al-Zahid tools, and verified encyclopedia entries with direct source links—concise and honest.',
+      companionCta: 'Open Rafiqi',
       stageNoticeTitle: 'Our Reader Promise at Al-Zahid',
       stageNoticeBody:
         'Al-Zahid is crafted as a serene home of learning uniting authentic classical Islamic scholarship with compassionate human guidance for daily life and family.',

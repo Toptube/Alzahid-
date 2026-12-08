@@ -140,17 +140,17 @@ export const ZahedChatbotWidget: React.FC = () => {
     [user, effectiveUserName, profile, role, bookmarks.length]
   );
 
-  // Calm, concise 1-line greeting (zero boasting, zero presentation speech!)
+  // Warm, concise 1-line greeting for «رفيقي»
   const welcomeMessage = useMemo(() => {
     const addr = buildUserAddressing(userContext);
     if (isAr) {
       return addr.firstName
-        ? `أهلاً بك يا ${addr.firstName}. اسألني مباشرة عن أي آية أو حديث أو مسألة.`
-        : 'أهلاً بك. اسألني مباشرة عن أي آية أو حديث أو مسألة تريدها.';
+        ? `أهلاً بك يا ${addr.firstName}. أنا رفيقي — اسألني مباشرة عن أي آية أو حديث أو حكم أو أداة.`
+        : 'أهلاً بك. أنا رفيقي — اسألني مباشرة عن أي آية أو حديث أو حكم أو أداة.';
     }
     return addr.firstName
-      ? `Welcome, ${addr.firstName}. Ask directly about any verse, Hadith, or topic.`
-      : 'Welcome. Ask directly about any verse, Hadith, or topic.';
+      ? `Welcome, ${addr.firstName}. I am Rafiqi — ask directly about any verse, Hadith, or tool.`
+      : 'Welcome. I am Rafiqi — ask directly about any verse, Hadith, or tool.';
   }, [isAr, userContext]);
 
   const handleSendMessage = useCallback(
@@ -282,7 +282,7 @@ export const ZahedChatbotWidget: React.FC = () => {
       {isOpen && (
         <section
           role="dialog"
-          aria-label={isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
+          aria-label={isAr ? 'رفيقي' : 'Rafiqi'}
           className={`mb-2 flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden transition-all duration-200 ${
             isMaximized
               ? 'w-[min(780px,calc(100vw-1.5rem))] h-[min(86vh,780px)]'
@@ -294,11 +294,11 @@ export const ZahedChatbotWidget: React.FC = () => {
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={ASSISTANT_AVATAR_URL}
-                alt={isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
+                alt={isAr ? 'رفيقي' : 'Rafiqi'}
                 className="h-9 w-auto object-contain shrink-0 select-none pointer-events-none"
               />
               <h2 className="font-editorial text-base font-bold leading-tight truncate">
-                {isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
+                {isAr ? 'رفيقي' : 'Rafiqi'}
               </h2>
             </div>
 
@@ -608,13 +608,13 @@ export const ZahedChatbotWidget: React.FC = () => {
             setIsOpen(true);
             setTimeout(() => inputRef.current?.focus(), 120);
           }}
-          aria-label={isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
-          title={isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
+          aria-label={isAr ? 'رفيقي' : 'Rafiqi'}
+          title={isAr ? 'رفيقي' : 'Rafiqi'}
           className="zahed-floating-avatar group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)]"
         >
           <img
             src={ASSISTANT_AVATAR_URL}
-            alt={isAr ? 'اسأل الزاهد' : 'Ask Al-Zahid'}
+            alt={isAr ? 'رفيقي' : 'Rafiqi'}
             className="h-16 sm:h-24 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-105"
           />
         </button>

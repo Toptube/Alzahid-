@@ -451,7 +451,7 @@ export const HomePage: React.FC = () => {
               onClick={() => navigate({ view: 'encyclopedia', slug: 'companion' })}
               className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--zahed-ivory)]/30 text-[var(--zahed-ivory)] hover:bg-white/10 text-xs sm:text-sm font-medium cursor-pointer"
             >
-              {lang === 'ar' ? 'عن اسأل الزاهد' : 'About Ask Al-Zahid'}
+              {lang === 'ar' ? 'عن رفيقي' : 'About Rafiqi'}
             </button>
           </div>
         </div>

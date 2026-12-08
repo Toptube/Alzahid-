@@ -632,6 +632,111 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 5b. Direct concise tool shortcuts (خطة ختم القرآن، حاسبة الزكاة، علم المواريث، الابتهالات والتواشيح، التلاوات النادرة)
+  const toolShortcuts: Array<{
+    patterns: string[];
+    id: string;
+    sectionAr: string;
+    sectionEn: string;
+    refAr: string;
+    refEn: string;
+    snippetAr: string;
+    snippetEn: string;
+    replyAr: string;
+    replyEn: string;
+    route: AppRoute;
+  }> = [
+    {
+      patterns: ['ختم القران', 'ختمة', 'ختمه', 'خطة ختم', 'ورد يومي', 'khatmah', 'khatma'],
+      id: 'tool:khatmah',
+      sectionAr: 'القرآن الكريم',
+      sectionEn: 'Noble Quran',
+      refAr: 'خطة ختم القرآن الكريم',
+      refEn: 'Quran Khatmah Plan',
+      snippetAr: 'حدّد مدة الختمة (١٥ أو ٣٠ أو ٦٠ يوماً) وتابع وردك بعد كل صلاة والأجزاء المنجزة.',
+      snippetEn: 'Set your Khatmah pace (15, 30, or 60 days) and track daily pages after each prayer.',
+      replyAr: 'إليك خطة ختم القرآن مباشرة داخل قسم القرآن الكريم:',
+      replyEn: 'Here is the Quran Khatmah planner inside the Quran section:',
+      route: { view: 'encyclopedia', slug: 'quran', branchId: 'khatmah' },
+    },
+    {
+      patterns: ['حاسبة الزكاة', 'حاسبه الزكاه', 'احسب الزكاة', 'احسب زكاتي', 'نصاب الزكاة', 'زكاة المال', 'زكاة الذهب', 'zakah calculator', 'zakat calculator'],
+      id: 'tool:zakah',
+      sectionAr: 'الفقه والعبادات',
+      sectionEn: 'Jurisprudence',
+      refAr: 'حاسبة الزكاة الشرعية حسب الدولة',
+      refEn: 'Country-Linked Zakah Calculator',
+      snippetAr: 'حساب دقيق لنصاب الذهب والمال والتجارة وفق الجهة الشرعية لبلدك (الأزهر ودار الإفتاء بمصر، هيئة كبار العلماء بالسعودية، وغيرها).',
+      snippetEn: 'Calculates cash, gold, and trade Zakah according to your country’s official fatwa authority.',
+      replyAr: 'تفضل حاسبة الزكاة الشرعية المرتبطة ببلدك والجهة الشرعية المعتمدة:',
+      replyEn: 'Here is the country-linked Islamic Zakah calculator:',
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'zakah-calc' },
+    },
+    {
+      patterns: ['مواريث', 'ميراث', 'الميراث', 'حاسبة المواريث', 'حاسبه الميراث', 'قسمة التركة', 'الفرائض', 'inheritance'],
+      id: 'tool:inheritance',
+      sectionAr: 'الفقه والعبادات',
+      sectionEn: 'Jurisprudence',
+      refAr: 'حاسبة علم المواريث الشرعية',
+      refEn: 'Islamic Inheritance Calculator',
+      snippetAr: 'توزيع التركة الشرعي بأصحاب الفروض والعصبات والحجب والعول والرد مع الآيات القرآنية.',
+      snippetEn: 'Authentic Quranic estate distribution covering fixed shares, residuaries, exclusion, Awl, and Radd.',
+      replyAr: 'تفضل حاسبة علم المواريث (الفرائض) داخل قسم الفقه:',
+      replyEn: 'Here is the Islamic Inheritance Calculator inside the Fiqh section:',
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'inheritance-calc' },
+    },
+    {
+      patterns: ['ابتهالات', 'ابتهال', 'تواشيح', 'النقشبندي', 'طوبار', 'محمد عمران', 'طه الفشني', 'عبد السميع بيومي', 'ibtihalat', 'tawashih'],
+      id: 'tool:ibtihalat',
+      sectionAr: 'الصوتيات والتلاوات',
+      sectionEn: 'Audio Library',
+      refAr: 'استوديو الابتهالات والتواشيح',
+      refEn: 'Ibtihalat & Tawashih Studio',
+      snippetAr: 'روائع الشيخ سيد النقشبندي، نصر الدين طوبار، محمد عمران، طه الفشني، وعبد السميع بيومي.',
+      snippetEn: 'Classic spiritual supplications by Al-Naqshabandi, Tobar, Imran, Al-Fashni, and Bayumi.',
+      replyAr: 'افتح استوديو الابتهالات والتواشيح مباشرة من هنا:',
+      replyEn: 'Open the Ibtihalat & Tawashih Studio directly here:',
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'ibtihalat' },
+    },
+    {
+      patterns: ['تلاوات نادره', 'تلاوات نادرة', 'عمالقة مصر', 'المجود', 'المصحف المجود', 'محمد رفعت', 'rare recitations'],
+      id: 'tool:rare-audio',
+      sectionAr: 'الصوتيات والتلاوات',
+      sectionEn: 'Audio Library',
+      refAr: 'تلاوات نادرة وعمالقة مصر',
+      refEn: 'Rare Recitations & Egyptian Masters',
+      snippetAr: 'التلاوات المجوّدة والنادرة للشيخ محمد رفعت، المنشاوي ١٩٦٧م، عبدالباسط، الحصري، مصطفى إسماعيل، البنا، والطبلاوي.',
+      snippetEn: 'Mujawwad and historic recordings by Refaat, Minshawi 1967, Abdulbasit, Husary, Mustafa Ismail, Al-Banna, and Tablawi.',
+      replyAr: 'إليك قسم التلاوات النادرة وعمالقة التلاوة في مصر:',
+      replyEn: 'Here is the Rare Recitations & Egyptian Masters collection:',
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'rare' },
+    },
+  ];
+
+  for (const tool of toolShortcuts) {
+    if (containsAnyPhrase(normRaw, tool.patterns)) {
+      return {
+        replyLang,
+        text: replyLang === 'ar' ? tool.replyAr : tool.replyEn,
+        findings: [
+          {
+            id: tool.id,
+            kind: 'encyclopedia',
+            sectionLabel: replyLang === 'ar' ? tool.sectionAr : tool.sectionEn,
+            reference: replyLang === 'ar' ? tool.refAr : tool.refEn,
+            snippet: replyLang === 'ar' ? tool.snippetAr : tool.snippetEn,
+            route: tool.route,
+          },
+        ],
+        sources: [],
+        isUnanswered: false,
+        expandedTerms: [],
+        fatwaDisclaimer: tool.id === 'tool:zakah' || tool.id === 'tool:inheritance',
+        distressSupportNote: false,
+      };
+    }
+  }
+
   // 6. Score local verified entries
   const fatwaDisclaimer = containsAnyPhrase(normRaw, FATWA_KEYWORDS);
   const { matchedFormalTerms } = expandEgyptianColloquial(userMessage, glossary);
@@ -813,11 +918,12 @@ export async function answerWithAlZahidEngineDeep(params: {
   const localReply = answerWithAlZahidEngine(params);
   const normRaw = normalizeArabicText(params.userMessage);
 
-  // Return immediately for distress, identity, greeting, thanks, or vague prompts
+  // Return immediately for distress, identity, greeting, thanks, vague prompts, or direct tool shortcuts
   if (
     localReply.distressSupportNote ||
     containsAnyPhrase(normRaw, WHO_AM_I_PATTERNS) ||
-    localReply.clarification
+    localReply.clarification ||
+    localReply.findings?.some((f) => f.id.startsWith('tool:'))
   ) {
     return localReply;
   }

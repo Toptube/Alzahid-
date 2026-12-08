@@ -1,7 +1,6 @@
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import {
   damerauLevenshtein,
-  extractArabicRoot,
   normalizeArabicText,
   tokenizeNormalized,
 } from './arabicSearch';
@@ -177,11 +176,44 @@ export function parseDirectQuranReference(
   return null;
 }
 
+const ATTACHED_AR_PREFIXES = ['وال', 'بال', 'فال', 'كال', 'ولل', 'فلل', 'ال', 'لل', 'وب', 'ول', 'وف', 'وك', 'و', 'ف', 'ب', 'ل', 'ك'];
+
+function stripSingleQuranPrefix(word: string): string {
+  for (const pre of ATTACHED_AR_PREFIXES) {
+    if (word.startsWith(pre) && word.length - pre.length >= 3) {
+      return word.slice(pre.length);
+    }
+  }
+  return word;
+}
+
+/**
+ * Checks whether a Quranic word strictly matches a query token:
+ * - Exact normalized match (e.g. الطلاق === الطلاق)
+ * - Prefix-stripped exact match (e.g. والطلاق / فالطلاق / طلاق === الطلاق)
+ * - Direct derived stem match ONLY when the query bare stem is at the START of the word stem
+ *   (e.g. طلقتم / طلقها / طلاقه match طلاق, while انطلقوا starts with انط -> REJECTED!)
+ */
+function matchesQuranWordPrecisely(ayahWord: string, qToken: string, qBare: string): 'exact' | 'stem' | null {
+  if (ayahWord === qToken) return 'exact';
+  const wBare = stripSingleQuranPrefix(ayahWord);
+  if (wBare === qBare || ayahWord === qBare || wBare === qToken) return 'exact';
+
+  // Allow direct suffix/possessive inflection (e.g. طلاق -> طلاقهن / طلاقها, صبر -> صبرهم / صبروا)
+  // NEVER allow unrelated verb form prefixes like انطلقوا (starts with ان-)!
+  if (qBare.length >= 3 && wBare.startsWith(qBare)) {
+    return 'stem';
+  }
+  return null;
+}
+
 /**
  * Smart All-Quran Search across all 6,236 Ayahs:
  * - Handles Surah name + Ayah number
  * - Handles Arabic without diacritics, hamza differences, taa marbuta
- * - Handles spelling typos via Damerau-Levenshtein & approximate Arabic roots
+ * - Precisely matches exact words and attached Arabic prefixes (و/ف/ب/ل/ك/ال)
+ *   WITHOUT pulling in unrelated roots/verb forms (e.g. "الطلاق" never matches "انطلقوا")
+ * - Applies strict spelling-typo tolerance (edit distance 1) only when exact hits are scarce
  */
 export async function searchAllQuranAyahs(
   rawQuery: string,
@@ -213,7 +245,6 @@ export async function searchAllQuranAyahs(
         matchType: 'reference',
       });
     }
-    // If the user explicitly typed a Surah + Ayah number (like "البقرة 255" or "2:255"), return immediately
     if (directRef.ayahNumber && /\d/.test(trimmed)) {
       return results;
     }
@@ -223,9 +254,17 @@ export async function searchAllQuranAyahs(
   const queryTokens = tokenizeNormalized(trimmed);
   if (!normQuery) return results;
 
-  // Fast exact / normalized phrase scan across all 6,236 ayahs
+  const seenGlobals = new Set(results.map((r) => r.globalNumber));
+  const queryIsMultiWord = queryTokens.length > 1;
+  const queryBareTokens = queryTokens.map((qt) => stripSingleQuranPrefix(qt));
+
+  // 2. Precise exact phrase & whole-word/prefix scan across all 6,236 ayahs
   for (const ayah of corpus) {
-    if (ayah.normText.includes(normQuery)) {
+    if (seenGlobals.has(ayah.globalNumber)) continue;
+
+    // Multi-word exact phrase check
+    if (queryIsMultiWord && ayah.normText.includes(normQuery)) {
+      seenGlobals.add(ayah.globalNumber);
       results.push({
         surahNumber: ayah.surahNumber,
         surahNameAr: ayah.surahNameAr,
@@ -233,65 +272,97 @@ export async function searchAllQuranAyahs(
         ayahNumber: ayah.ayahNumber,
         globalNumber: ayah.globalNumber,
         text: ayah.rawText,
-        score: 200,
+        score: 260,
         matchType: 'exact',
+      });
+      continue;
+    }
+
+    // Word-by-word precise matching (no unrelated substrings or loose triliteral roots!)
+    let exactHits = 0;
+    let stemHits = 0;
+    for (let i = 0; i < queryTokens.length; i++) {
+      const qt = queryTokens[i];
+      const qb = queryBareTokens[i];
+      let best: 'exact' | 'stem' | null = null;
+      for (const dw of ayah.words) {
+        const m = matchesQuranWordPrecisely(dw, qt, qb);
+        if (m === 'exact') {
+          best = 'exact';
+          break;
+        }
+        if (m === 'stem') {
+          best = 'stem';
+        }
+      }
+      if (best === 'exact') exactHits += 1;
+      else if (best === 'stem') stemHits += 1;
+    }
+
+    const totalPrecise = exactHits + stemHits;
+    const minNeeded = queryIsMultiWord ? Math.ceil(queryTokens.length * 0.75) : 1;
+    if (totalPrecise >= minNeeded) {
+      seenGlobals.add(ayah.globalNumber);
+      results.push({
+        surahNumber: ayah.surahNumber,
+        surahNameAr: ayah.surahNameAr,
+        surahNameEn: ayah.surahNameEn,
+        ayahNumber: ayah.ayahNumber,
+        globalNumber: ayah.globalNumber,
+        text: ayah.rawText,
+        score: exactHits * 110 + stemHits * 75 + (totalPrecise === queryTokens.length ? 40 : 0),
+        matchType: exactHits === queryTokens.length ? 'exact' : 'normalized',
       });
     }
   }
 
-  // If fewer than 12 exact phrase hits, run multi-token + Arabic root + fuzzy typo scan
-  if (results.length < 12 && queryTokens.length > 0) {
-    const seenGlobals = new Set(results.map((r) => r.globalNumber));
-    const qRoots = queryTokens.map((qt) => extractArabicRoot(qt));
-    const minNeeded = Math.max(1, Math.ceil(queryTokens.length * 0.65));
+  // 3. Strict Typo Tolerance ONLY when exact matches are very few (< 5)
+  // Distance <= 1 on same-start bare stems (e.g. "الطلااق" -> "الطلاق", "الرحماان" -> "الرحمن")
+  // NEVER matches unrelated forms like "انطلقوا" for "الطلاق"!
+  if (results.length < 5 && queryTokens.length > 0) {
+    const minNeeded = Math.max(1, Math.ceil(queryTokens.length * 0.75));
 
     for (const ayah of corpus) {
       if (seenGlobals.has(ayah.globalNumber)) continue;
 
       let matched = 0;
       let score = 0;
-      let kind: 'normalized' | 'fuzzy' = 'normalized';
 
       for (let i = 0; i < queryTokens.length; i++) {
         const qt = queryTokens[i];
-        const qr = qRoots[i];
+        const qb = queryBareTokens[i];
+        if (qb.length < 4) continue;
 
-        if (ayah.normText.includes(qt)) {
-          matched += 1;
-          score += 36;
-          continue;
-        }
-
-        // Approximate Arabic root or typo match on words inside this ayah
         let wordHit = false;
-        const maxDist = qt.length >= 6 ? 2 : qt.length >= 4 ? 1 : 0;
-
         for (const dw of ayah.words) {
-          if (qr.length >= 3 && extractArabicRoot(dw) === qr) {
+          const wb = stripSingleQuranPrefix(dw);
+          // Require matching first letter AND length difference <= 1 so spelling typos match
+          // without matching completely different Arabic words/verbs!
+          if (wb.length < 3 || wb[0] !== qb[0]) continue;
+          if (Math.abs(wb.length - qb.length) > 1) continue;
+
+          const dist = damerauLevenshtein(qb, wb);
+          if (dist === 1) {
             matched += 1;
-            score += 22;
-            kind = 'fuzzy';
+            score += 24;
             wordHit = true;
             break;
           }
-          if (maxDist > 0 && Math.abs(dw.length - qt.length) <= maxDist) {
-            const dist = damerauLevenshtein(qt, dw);
-            if (dist <= maxDist) {
-              matched += 1;
-              score += dist === 1 ? 18 : 11;
-              kind = 'fuzzy';
-              wordHit = true;
-              break;
-            }
+          if (qt.length >= 5 && Math.abs(dw.length - qt.length) <= 1 && damerauLevenshtein(qt, dw) === 1) {
+            matched += 1;
+            score += 24;
+            wordHit = true;
+            break;
           }
         }
 
         if (!wordHit && queryTokens.length - (i + 1) + matched < minNeeded) {
-          break; // early exit for speed across 6,236 ayahs
+          break;
         }
       }
 
       if (matched >= minNeeded) {
+        seenGlobals.add(ayah.globalNumber);
         results.push({
           surahNumber: ayah.surahNumber,
           surahNameAr: ayah.surahNameAr,
@@ -299,8 +370,8 @@ export async function searchAllQuranAyahs(
           ayahNumber: ayah.ayahNumber,
           globalNumber: ayah.globalNumber,
           text: ayah.rawText,
-          score: score + (matched === queryTokens.length ? 20 : 0),
-          matchType: kind,
+          score,
+          matchType: 'fuzzy',
         });
       }
     }

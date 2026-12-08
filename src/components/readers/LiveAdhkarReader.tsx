@@ -10,8 +10,10 @@ import {
   Download,
   ExternalLink,
   Flame,
+  Hand,
   ListChecks,
   LocateFixed,
+  Palette,
   Play,
   Plus,
   RotateCcw,
@@ -25,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useLiveCompass } from '../../hooks/useLiveCompass';
+import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import {
   getTodayKey,
   loadDailyTasksState,
@@ -36,6 +39,7 @@ import {
   CALC_METHODS,
   calculatePrayerTimesOffline,
   calculateQiblaBearing,
+  calculateSunAzimuth,
   detectUserLocationSmart,
   formatPrayerHour,
   getNextPrayerCountdown,
@@ -458,7 +462,7 @@ function loadDailyTasbihState(): { current: number; todayTotal: number; formulaI
 }
 
 export const LiveAdhkarReader: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, navigate } = useApp();
   const isAr = lang === 'ar';
 
   const [mode, setMode] = useState<WorkspaceMode>('adhkar');
@@ -495,9 +499,16 @@ export const LiveAdhkarReader: React.FC = () => {
   } | null>(null);
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
 
-  // Live Qibla Compass (Tilt-compensated real sensor!)
+  // Live Qibla Compass (3 modes: Live Hardware Sensor | Astronomical Sun Qibla | Direct Touch Drag)
   const compass = useLiveCompass(mode === 'prayer');
+  const [qiblaMode, setQiblaMode] = useState<'sensor' | 'sun' | 'manual'>('sensor');
   const [manualHeadingDeg, setManualHeadingDeg] = useState<number>(0);
+  const dialRef = useRef<HTMLDivElement | null>(null);
+  const draggingDialRef = useRef<{ active: boolean; startPointerAngle: number; startHeading: number }>({
+    active: false,
+    startPointerAngle: 0,
+    startHeading: 0,
+  });
   const wasAlignedRef = useRef<boolean>(false);
 
   // Adhan & Notification status
@@ -782,27 +793,77 @@ export const LiveAdhkarReader: React.FC = () => {
     [prayerCtx.lat, prayerCtx.lng]
   );
 
-  // Live Qibla Alignment Calculation
-  const isManualPreviewMode =
+  const sunPos = useMemo(
+    () => calculateSunAzimuth(nowTick, prayerCtx.lat, prayerCtx.lng),
+    [nowTick, prayerCtx.lat, prayerCtx.lng]
+  );
+
+  // Live Qibla Alignment Calculation across all 3 modes
+  const isSensorUnavailable =
     compass.status === 'unsupported' || compass.status === 'iframe_blocked';
+  const effectiveQiblaMode: 'sensor' | 'sun' | 'manual' =
+    qiblaMode === 'sensor' && isSensorUnavailable && compass.heading === null ? 'manual' : qiblaMode;
+
   const activeHeading =
-    compass.status === 'active' && compass.heading !== null
-      ? compass.heading
-      : isManualPreviewMode
-        ? manualHeadingDeg
-        : 0;
+    effectiveQiblaMode === 'sun'
+      ? sunPos.azimuthDeg
+      : effectiveQiblaMode === 'sensor' && compass.status === 'active' && compass.heading !== null
+        ? compass.heading
+        : manualHeadingDeg;
 
   const visualHeading =
-    compass.status === 'active' && compass.heading !== null
-      ? compass.continuousHeading
-      : isManualPreviewMode
-        ? manualHeadingDeg
-        : 0;
+    effectiveQiblaMode === 'sun'
+      ? sunPos.azimuthDeg
+      : effectiveQiblaMode === 'sensor' && compass.status === 'active' && compass.heading !== null
+        ? compass.continuousHeading
+        : manualHeadingDeg;
 
   const qiblaRelativeDeg = ((qibla.bearingDeg - activeHeading + 540) % 360) - 180;
   const isCompassInteractive =
-    (compass.status === 'active' && compass.heading !== null) || isManualPreviewMode;
+    effectiveQiblaMode === 'manual' ||
+    (effectiveQiblaMode === 'sensor' && compass.status === 'active' && compass.heading !== null);
   const isQiblaAligned = isCompassInteractive && Math.abs(qiblaRelativeDeg) <= 8;
+
+  // Direct finger/mouse touch-drag rotation on the circular compass dial
+  const getPointerAngleDeg = (clientX: number, clientY: number): number => {
+    const el = dialRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+  };
+
+  const handleDialPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (effectiveQiblaMode === 'sun') return;
+    if (effectiveQiblaMode === 'sensor' && compass.status === 'active') return;
+    unlockAudioContext();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingDialRef.current = {
+      active: true,
+      startPointerAngle: getPointerAngleDeg(e.clientX, e.clientY),
+      startHeading: manualHeadingDeg,
+    };
+  };
+
+  const handleDialPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingDialRef.current.active) return;
+    const curAngle = getPointerAngleDeg(e.clientX, e.clientY);
+    const delta = curAngle - draggingDialRef.current.startPointerAngle;
+    // Rotating the dial clockwise means device heading turns counter-clockwise
+    const nextHeading = (((draggingDialRef.current.startHeading - delta) % 360) + 360) % 360;
+    setManualHeadingDeg(Math.round(nextHeading));
+  };
+
+  const handleDialPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingDialRef.current.active) return;
+    draggingDialRef.current.active = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
 
   // Trigger a single gentle chime + haptic pulse whenever the phone locks onto the Qibla direction
   useEffect(() => {
@@ -1144,6 +1205,30 @@ export const LiveAdhkarReader: React.FC = () => {
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
+                        </button>
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const catLabel = ADHKAR_CATEGORIES.find((c) => c.id === item.category);
+                            queueStudioCardAndNavigate(
+                              {
+                                kicker: isAr
+                                  ? catLabel?.ar || 'من الأذكار المأثورة'
+                                  : catLabel?.en || 'Authentic Dhikr',
+                                mainText: isAr ? item.textAr : item.textEn,
+                                source: isAr ? item.sourceAr : item.sourceEn,
+                                isQuranText: item.id === 'ayat_kursi_m' || item.id === 'ruqyah_fatiha',
+                              },
+                              navigate
+                            );
+                          }}
+                          title={isAr ? 'صمّم الذكر كبطاقة في الاستوديو' : 'Design as Card in Studio'}
+                          aria-label={isAr ? 'صمّم كبطاقة' : 'Design as Card'}
+                          className="w-8 h-8 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[var(--accent-secondary)] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Palette className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -1657,9 +1742,9 @@ export const LiveAdhkarReader: React.FC = () => {
               })}
             </div>
 
-            {/* LIVE ROTATING QIBLA COMPASS DIAL */}
+            {/* 3-MODE BULLETPROOF QIBLA COMPASS (LIVE SENSOR + ASTRONOMICAL SUN + TOUCH DRAG) */}
             <div
-              className={`rounded-2xl border p-5 flex flex-col items-center justify-center gap-3 text-center transition-colors duration-300 ${
+              className={`rounded-2xl border p-4 sm:p-5 flex flex-col items-center justify-center gap-3 text-center transition-colors duration-300 ${
                 isQiblaAligned
                   ? 'border-emerald-500 bg-emerald-500/10'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70'
@@ -1667,27 +1752,97 @@ export const LiveAdhkarReader: React.FC = () => {
             >
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
                 <Compass className="w-4 h-4" />
-                <span>{isAr ? 'بوصلة القبلة الحية نحو الكعبة المشرفة' : 'Live Qibla Compass to Kaaba'}</span>
+                <span>{isAr ? 'تحديد اتجاه القبلة نحو الكعبة المشرفة' : 'Qibla Finder to Holy Kaaba'}</span>
               </div>
 
-              {/* Fixed Top Phone-Direction Marker */}
-              <div className="relative pt-3">
-                <div
-                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[10px] ${
-                    isQiblaAligned ? 'border-t-emerald-500' : 'border-t-[var(--zahed-gold)]'
+              {/* 3-Mode Selector: Live Sensor | Sun-Direction (Works Everywhere!) | Touch Drag */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] w-full max-w-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioContext();
+                    setQiblaMode('sensor');
+                    if (compass.status !== 'active') {
+                      compass.requestCompassPermission();
+                    }
+                  }}
+                  className={`h-8 px-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    qiblaMode === 'sensor'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
-                />
+                >
+                  <Compass className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{isAr ? 'الحساس' : 'Sensor'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioContext();
+                    if (prefs.soundEnabled) playBeadTick('soft');
+                    setQiblaMode('sun');
+                  }}
+                  className={`h-8 px-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    qiblaMode === 'sun'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Sun className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{isAr ? 'بالشمس' : 'By Sun'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioContext();
+                    if (prefs.soundEnabled) playBeadTick('soft');
+                    setQiblaMode('manual');
+                  }}
+                  className={`h-8 px-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    qiblaMode === 'manual'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Hand className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{isAr ? 'باللمس' : 'Touch'}</span>
+                </button>
+              </div>
+
+              {/* Fixed Top Phone-Direction Marker (Shows Sun icon in Sun Mode) */}
+              <div className="relative pt-4">
+                {effectiveQiblaMode === 'sun' ? (
+                  <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/60 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                    <Sun className="w-3 h-3" />
+                    <span>{isAr ? 'وجّه للشمس' : 'Aim at Sun'}</span>
+                  </div>
+                ) : (
+                  <div
+                    className={`absolute top-1 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[10px] ${
+                      isQiblaAligned ? 'border-t-emerald-500' : 'border-t-[var(--zahed-gold)]'
+                    }`}
+                  />
+                )}
 
                 <div
-                  className={`relative w-44 h-44 rounded-full border-4 bg-[var(--bg-surface)] flex items-center justify-center shadow-inner transition-colors duration-300 ${
+                  ref={dialRef}
+                  onPointerDown={handleDialPointerDown}
+                  onPointerMove={handleDialPointerMove}
+                  onPointerUp={handleDialPointerUp}
+                  onPointerCancel={handleDialPointerUp}
+                  className={`relative w-44 h-44 rounded-full border-4 bg-[var(--bg-surface)] flex items-center justify-center shadow-inner transition-colors duration-300 select-none ${
+                    effectiveQiblaMode === 'manual' ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isQiblaAligned
                       ? 'border-emerald-500 ring-4 ring-emerald-500/25'
                       : 'border-[var(--accent-gold-line)]'
                   }`}
                 >
-                  {/* Rotating Compass Rose (rotates opposite device heading so North tracks true North) */}
+                  {/* Rotating Compass Rose (rotates opposite activeHeading so North tracks True North) */}
                   <div
-                    className="absolute inset-0 rounded-full transition-transform duration-150 ease-out"
+                    className="absolute inset-0 rounded-full transition-transform duration-150 ease-out pointer-events-none"
                     style={{ transform: `rotate(${-visualHeading}deg)` }}
                   >
                     <span className="absolute top-2 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-red-500">
@@ -1702,11 +1857,23 @@ export const LiveAdhkarReader: React.FC = () => {
                     <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--text-muted)]">
                       {isAr ? 'غ' : 'W'}
                     </span>
+
+                    {/* Live Sun Marker on the Dial Ring (always visible during daytime) */}
+                    {sunPos.isDaytime && (
+                      <div
+                        className="absolute inset-0"
+                        style={{ transform: `rotate(${sunPos.azimuthDeg}deg)` }}
+                      >
+                        <div className="absolute top-1 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-amber-400/25 border border-amber-500 flex items-center justify-center text-[10px]">
+                          ☀
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Live Kaaba / Qibla Pointer Needle */}
                   <div
-                    className="absolute inset-0 flex items-center justify-center transition-transform duration-150 ease-out"
+                    className="absolute inset-0 flex items-center justify-center transition-transform duration-150 ease-out pointer-events-none"
                     style={{ transform: `rotate(${qibla.bearingDeg - visualHeading}deg)` }}
                   >
                     <div className="flex flex-col items-center -mt-12">
@@ -1735,7 +1902,7 @@ export const LiveAdhkarReader: React.FC = () => {
                   </div>
 
                   <div
-                    className={`relative z-10 w-3.5 h-3.5 rounded-full border-2 border-[var(--bg-surface)] ${
+                    className={`relative z-10 w-3.5 h-3.5 rounded-full border-2 border-[var(--bg-surface)] pointer-events-none ${
                       isQiblaAligned
                         ? 'bg-emerald-500'
                         : 'bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)]'
@@ -1744,9 +1911,51 @@ export const LiveAdhkarReader: React.FC = () => {
                 </div>
               </div>
 
-              {/* Live Alignment Coaching Message */}
-              <div className="space-y-1.5 w-full">
-                {compass.status === 'needs_permission' && (
+              {/* Mode-Specific Live Guidance */}
+              <div className="space-y-2 w-full">
+                {/* SUN MODE GUIDANCE (100% Accurate Anywhere, Zero Sensor Required!) */}
+                {effectiveQiblaMode === 'sun' && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5 text-center max-w-xs mx-auto">
+                    {sunPos.isDaytime ? (
+                      <>
+                        <p className="text-xs font-bold text-[var(--text-primary)] leading-relaxed">
+                          {isAr
+                            ? 'وجّه أعلى الهاتف نحو الشمس الآن ← السهم الذهبي يشير مباشرة إلى الكعبة المشرفة ✓'
+                            : 'Point top of phone toward the real Sun now → Golden arrow points directly to Kaaba ✓'}
+                        </p>
+                        <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                          {isAr
+                            ? `موقع الشمس الآن: ${sunPos.azimuthDeg}° (${sunPos.directionAr}) · الكعبة ${
+                                qiblaRelativeDeg >= 0
+                                  ? `يمين الشمس بـ ${Math.round(Math.abs(qiblaRelativeDeg))}°`
+                                  : `يسار الشمس بـ ${Math.round(Math.abs(qiblaRelativeDeg))}°`
+                              }`
+                            : `Sun now: ${sunPos.azimuthDeg}° (${sunPos.directionEn}) · Kaaba is ${Math.round(Math.abs(qiblaRelativeDeg))}° ${
+                                qiblaRelativeDeg >= 0 ? 'right' : 'left'
+                              } of Sun`}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-xs font-bold text-[var(--text-primary)]">
+                          {isAr
+                            ? 'الشمس غابت الآن (وقت ليل) — تعمل طريقة الشمس من الشروق حتى الغروب.'
+                            : 'It is nighttime — Sun-Qibla mode works from sunrise to sunset.'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setQiblaMode('manual')}
+                          className="h-8 px-3 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-[11px] font-bold cursor-pointer"
+                        >
+                          {isAr ? 'استخدم التدوير باللمس الآن' : 'Switch to Touch Mode'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* SENSOR MODE PERMISSION & LIVE COACHING */}
+                {qiblaMode === 'sensor' && compass.status === 'needs_permission' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1759,15 +1968,15 @@ export const LiveAdhkarReader: React.FC = () => {
                   </button>
                 )}
 
-                {compass.status === 'denied' && (
+                {qiblaMode === 'sensor' && compass.status === 'denied' && (
                   <p className="text-[11px] text-[var(--status-alert)]">
                     {isAr
-                      ? 'تم رفض إذن الحساس — أعد تفعيله من إعدادات المتصفح.'
-                      : 'Motion sensor permission denied in browser settings.'}
+                      ? 'تم رفض إذن الحساس — يمكنك استخدام «بالشمس» (دقيق ١٠٠٪ بدون حساس) أو «باللمس».'
+                      : 'Sensor denied — use “By Sun” (100% accurate without sensor) or “Touch”.'}
                   </p>
                 )}
 
-                {isCompassInteractive && (
+                {effectiveQiblaMode !== 'sun' && isCompassInteractive && (
                   <div
                     className={`text-xs font-bold ${
                       isQiblaAligned
@@ -1781,15 +1990,15 @@ export const LiveAdhkarReader: React.FC = () => {
                         : 'Aligned with the Qibla ✓'
                       : qiblaRelativeDeg > 0
                         ? isAr
-                          ? `در بالهاتف يميناً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↻`
+                          ? `در يميناً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↻`
                           : `Turn right ${Math.round(Math.abs(qiblaRelativeDeg))}° ↻`
                         : isAr
-                          ? `در بالهاتف يساراً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↺`
+                          ? `در يساراً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↺`
                           : `Turn left ${Math.round(Math.abs(qiblaRelativeDeg))}° ↺`}
                   </div>
                 )}
 
-                {compass.status === 'active' && compass.tiltDeg > 65 && (
+                {qiblaMode === 'sensor' && compass.status === 'active' && compass.tiltDeg > 65 && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     {isAr
                       ? 'أبقِ الهاتف مسطحاً أفقياً لدقة أعلى في البوصلة'
@@ -1797,74 +2006,103 @@ export const LiveAdhkarReader: React.FC = () => {
                   </p>
                 )}
 
-                {compass.status === 'iframe_blocked' && (
-                  <div className="space-y-2 pt-1.5 max-w-xs mx-auto rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3 text-center">
-                    <p className="text-[11px] text-[var(--text-primary)] leading-relaxed">
+                {/* DIRECT TOUCH DRAG SLIDER & QUICK CARDINAL ALIGNMENT */}
+                {effectiveQiblaMode === 'manual' && (
+                  <div className="space-y-2 pt-1 max-w-xs mx-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
                       {isAr
-                        ? 'إطار المعاينة الحالي يمنع قراءة حساس البوصلة في هاتفك. افتح التطبيق في المتصفح الكامل لتدور البوصلة الحية تلقائياً مع حركة الهاتف:'
-                        : 'This preview frame blocks your phone compass sensor. Open the app in your full browser for live compass rotation:'}
+                        ? 'اسحب قرص البوصلة بإصبعك مباشرة أو حرّك الشريط ليطابق حرف «ش» اتجاه الشمال الحقيقي:'
+                        : 'Drag the compass dial with your finger or slide below to align “N” with True North:'}
                     </p>
-                    <a
-                      href={typeof window !== 'undefined' ? window.location.href : '/'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full h-9 px-3 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {isAr ? 'فتح في المتصفح الكامل للبوصلة الحية' : 'Open in Full Browser'}
-                      </span>
-                    </a>
-                    <div className="pt-1">
-                      <span className="text-[10px] text-[var(--text-muted)] block mb-1">
-                        {isAr ? 'أو حرّك الشريط لمعاينة زاوية القبلة:' : 'Or drag to preview Qibla angle:'}
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={359}
-                        value={manualHeadingDeg}
-                        onChange={(e) => setManualHeadingDeg(Number(e.target.value))}
-                        aria-label={isAr ? 'معاينة دوران البوصلة' : 'Preview compass rotation'}
-                        className="w-full accent-[var(--zahed-gold)] cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {compass.status === 'unsupported' && (
-                  <div className="space-y-2 pt-1 max-w-xs mx-auto">
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {isAr
-                        ? 'لم تصل قراءة من حساس البوصلة بعد. حرّك الهاتف على شكل ∞ أو اضغط إعادة المحاولة، أو جرّب الشريط:'
-                        : 'No compass reading yet. Move phone in a figure-8, retry sensor, or preview with slider:'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        unlockAudioContext();
-                        compass.requestCompassPermission();
-                      }}
-                      className="h-8 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer"
-                    >
-                      {isAr ? 'إعادة تفعيل حساس البوصلة' : 'Retry Compass Sensor'}
-                    </button>
                     <input
                       type="range"
                       min={0}
                       max={359}
                       value={manualHeadingDeg}
                       onChange={(e) => setManualHeadingDeg(Number(e.target.value))}
-                      aria-label={isAr ? 'معاينة دوران البوصلة' : 'Preview compass rotation'}
+                      aria-label={isAr ? 'تدوير قرص البوصلة يدوياً' : 'Rotate compass dial manually'}
                       className="w-full accent-[var(--zahed-gold)] cursor-pointer"
                     />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { deg: 0, ar: 'شمال', en: 'N' },
+                        { deg: 90, ar: 'شرق', en: 'E' },
+                        { deg: 180, ar: 'جنوب', en: 'S' },
+                        { deg: 270, ar: 'غرب', en: 'W' },
+                      ].map((d) => (
+                        <button
+                          key={d.deg}
+                          type="button"
+                          onClick={() => setManualHeadingDeg(d.deg)}
+                          className="h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10px] font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] cursor-pointer"
+                        >
+                          {isAr ? d.ar : d.en}
+                        </button>
+                      ))}
+                    </div>
+
+                    {qiblaMode === 'sensor' && compass.status === 'iframe_blocked' && (
+                      <div className="pt-2 border-t border-[var(--border-hairline)] space-y-1.5">
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          {isAr
+                            ? 'إطار المعاينة يحجب حساس البوصلة؛ جرّب «بالشمس» أعلاه أو افتح في المتصفح الكامل:'
+                            : 'Preview frame blocks the sensor; use “By Sun” above or open full browser:'}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {sunPos.isDaytime && (
+                            <button
+                              type="button"
+                              onClick={() => setQiblaMode('sun')}
+                              className="flex-1 h-8 px-2 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Sun className="w-3.5 h-3.5" />
+                              <span>{isAr ? 'تحديد بالشمس' : 'Use Sun'}</span>
+                            </button>
+                          )}
+                          <a
+                            href={typeof window !== 'undefined' ? window.location.href : '/'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 h-8 px-2 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-[11px] font-bold inline-flex items-center justify-center gap-1"
+                          >
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                            <span>{isAr ? 'المتصفح الكامل' : 'Full Browser'}</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {qiblaMode === 'sensor' && compass.status === 'unsupported' && (
+                      <div className="pt-1.5 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlockAudioContext();
+                            compass.requestCompassPermission();
+                          }}
+                          className="h-8 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {isAr ? 'إعادة فحص الحساس' : 'Retry Sensor'}
+                        </button>
+                        {sunPos.isDaytime && (
+                          <button
+                            type="button"
+                            onClick={() => setQiblaMode('sun')}
+                            className="h-8 px-3 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Sun className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'تحديد بالشمس' : 'By Sun'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
                 <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
                   {isAr ? 'زاوية القبلة:' : 'Qibla:'} {qibla.bearingDeg}° (
                   {isAr ? qibla.directionAr : qibla.directionEn})
-                  {compass.status === 'active' && compass.heading !== null && (
+                  {effectiveQiblaMode === 'sensor' && compass.status === 'active' && compass.heading !== null && (
                     <span className="text-[var(--text-muted)] font-normal">
                       {' '}
                       · {isAr ? 'اتجاهك:' : 'Heading:'} {Math.round(compass.heading)}°

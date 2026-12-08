@@ -406,3 +406,75 @@ export function buildExcerptSnippet(text: string, rawQuery: string, maxLen = 200
   const excerpt = words.slice(start, start + 34).join(' ');
   return `…${excerpt.slice(0, maxLen)}…`;
 }
+
+/**
+ * Space-insensitive, Hamza-agnostic, and typo-tolerant Arabic/English name matcher.
+ * Examples that all match accurately:
+ * - "عبد الباسط" <-> "عبدالباسط عبدالصمد"
+ * - "احمد العجمي" / "إحمد" <-> "أحمد بن علي العجمي"
+ * - "الحصرى" / "الحصري" <-> "محمود خليل الحصري"
+ * - "المنشوى" <-> "محمد صديق المنشاوي"
+ */
+export function matchesArabicNameSmart(rawQuery: string, rawTarget: string): boolean {
+  const normQ = normalizeArabicText(rawQuery);
+  if (!normQ) return true;
+  const normT = normalizeArabicText(rawTarget);
+  if (!normT) return false;
+
+  // 1. Direct normalized substring match
+  if (normT.includes(normQ)) return true;
+
+  // 2. Space-collapsed match (solves "عبد الباسط" vs "عبدالباسط", "عبد الله" vs "عبدالله", "أبو بكر" vs "ابوبكر")
+  const compactQ = normQ.replace(/\s+/g, '');
+  const compactT = normT.replace(/\s+/g, '');
+  if (compactQ.length >= 2 && compactT.includes(compactQ)) return true;
+
+  // 3. Compound prefix merge ("عبد ال..." -> "عبدال...", "ابو ال..." -> "ابوال...")
+  const mergeCompounds = (s: string) =>
+    s
+      .replace(/\bعبد\s+(ال)?/g, 'عبد$1')
+      .replace(/\bابو\s+(ال)?/g, 'ابو$1')
+      .replace(/\bابن\s+(ال)?/g, 'ابن$1');
+
+  const mergedQ = mergeCompounds(normQ);
+  const mergedT = mergeCompounds(normT);
+  if (mergedT.includes(mergedQ)) return true;
+
+  // 4. Token-by-token check with fuzzy Damerau-Levenshtein typo tolerance
+  const qTokens = mergedQ.split(' ').filter((t) => t.length >= 2);
+  if (qTokens.length === 0) return compactT.includes(compactQ);
+  const tTokens = mergedT.split(' ').filter((t) => t.length >= 2);
+
+  const stripDefinite = (w: string) => (w.startsWith('ال') && w.length > 3 ? w.slice(2) : w);
+
+  for (const qt of qTokens) {
+    const qtBare = stripDefinite(qt);
+    let tokenMatched = false;
+
+    if (mergedT.includes(qt) || compactT.includes(qt) || (qtBare.length >= 3 && compactT.includes(qtBare))) {
+      tokenMatched = true;
+    } else {
+      const maxDist = qtBare.length >= 7 ? 2 : qtBare.length >= 4 ? 1 : 0;
+      if (maxDist > 0) {
+        for (const tt of tTokens) {
+          const ttBare = stripDefinite(tt);
+          if (Math.abs(ttBare.length - qtBare.length) <= maxDist) {
+            if (damerauLevenshtein(qtBare, ttBare) <= maxDist) {
+              tokenMatched = true;
+              break;
+            }
+          }
+          if (Math.abs(tt.length - qt.length) <= maxDist && damerauLevenshtein(qt, tt) <= maxDist) {
+            tokenMatched = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!tokenMatched) return false;
+  }
+
+  return true;
+}
+

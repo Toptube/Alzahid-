@@ -124,23 +124,24 @@ export function useLiveCompass(enabled: boolean) {
     (ev: Event, isAbsoluteSource: boolean) => {
       const e = ev as DeviceOrientationEventWithWebkit;
 
-      if (isAbsoluteSource) {
-        receivedAbsoluteRef.current = true;
-        setHasAbsoluteSensor(true);
-      } else if (receivedAbsoluteRef.current && typeof e.webkitCompassHeading !== 'number') {
-        return;
-      }
-
       // 1. iOS Safari true magnetic compass heading
       if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+        receivedAbsoluteRef.current = true;
         setHasAbsoluteSensor(true);
         const screenAngle = getScreenOrientationAngle();
         updateSmoothedHeading(e.webkitCompassHeading + screenAngle, e.beta, e.gamma);
         return;
       }
 
-      // 2. Android / Standard DeviceOrientation
+      // 2. Android / Standard DeviceOrientation (only accept real finite alpha readings)
       if (typeof e.alpha === 'number' && Number.isFinite(e.alpha)) {
+        if (isAbsoluteSource) {
+          receivedAbsoluteRef.current = true;
+          setHasAbsoluteSensor(true);
+        } else if (receivedAbsoluteRef.current) {
+          return;
+        }
+
         const screenAngle = getScreenOrientationAngle();
         const beta = typeof e.beta === 'number' ? e.beta : 0;
         const gamma = typeof e.gamma === 'number' ? e.gamma : 0;

@@ -33,6 +33,10 @@ import {
   type StudioQuoteCategory,
 } from '../../data/studioPresets';
 import { exportStudioCardBlob, renderStudioCardToCanvas } from '../../lib/studioCardRenderer';
+import {
+  consumePendingStudioCard,
+  type StudioCardTransferPayload,
+} from '../../lib/studioBridge';
 
 type EditorTab = 'content' | 'design' | 'typography';
 
@@ -120,6 +124,42 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       setActionFeedback((cur) => (cur === msg ? null : cur));
     }, 3200);
   };
+
+  // Auto-load incoming verse, Hadith, Dhikr, or Community achievement sent via "صمّم كبطاقة"
+  useEffect(() => {
+    const applyPayload = (payload: StudioCardTransferPayload) => {
+      setConfig((prev) => ({
+        ...prev,
+        kicker: payload.kicker || prev.kicker,
+        mainText: payload.mainText,
+        source: payload.source || prev.source,
+        isQuranText: Boolean(payload.isQuranText),
+        fontId: payload.isQuranText ? 'scheherazade' : prev.fontId,
+      }));
+      setActiveTab('design');
+      showToast(
+        isAr
+          ? 'تم تجهيز النص في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
+          : 'Loaded into Studio — pick a theme & download your HD card ✓'
+      );
+    };
+
+    const pending = consumePendingStudioCard();
+    if (pending) {
+      applyPayload(pending);
+    }
+
+    const onTransfer = (ev: Event) => {
+      const detail = (ev as CustomEvent<StudioCardTransferPayload>).detail;
+      if (detail && detail.mainText) {
+        consumePendingStudioCard();
+        applyPayload(detail);
+      }
+    };
+    window.addEventListener('zahed:studio-load-card', onTransfer);
+    return () => window.removeEventListener('zahed:studio-load-card', onTransfer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAr]);
 
   // Load custom uploaded background image into HTMLImageElement
   useEffect(() => {

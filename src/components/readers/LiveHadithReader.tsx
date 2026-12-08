@@ -15,6 +15,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Palette,
   RefreshCw,
   Search,
   Share2,
@@ -25,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import {
   fetchCollectionChaptersCached,
@@ -120,7 +122,7 @@ const FONT_SIZE_AR_CLASSES: Record<MushafFontSize, string> = {
 };
 
 export const LiveHadithReader: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, navigate } = useApp();
   const isAr = lang === 'ar';
   const editionPrefix: 'ara' | 'eng' = isAr ? 'ara' : 'eng';
 
@@ -847,6 +849,32 @@ export const LiveHadithReader: React.FC = () => {
                     className="w-11 h-11 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer"
                   >
                     <Share2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const grade = getDisplayGrade(currentHadith, activeCollection, isAr);
+                      queueStudioCardAndNavigate(
+                        {
+                          kicker: isAr ? 'من هدي النبوة الشريف' : 'Authentic Prophetic Hadith',
+                          mainText: `«${currentHadith.text}»`,
+                          source: isAr
+                            ? `${activeCollection.titleAr} (حديث رقم ${currentHadith.hadithnumber}) · ${grade.label}`
+                            : `${activeCollection.titleEn} (Hadith #${currentHadith.hadithnumber}) · ${grade.label}`,
+                          isQuranText: false,
+                        },
+                        navigate
+                      );
+                    }}
+                    title={isAr ? 'صمّم الحديث كبطاقة في الاستوديو' : 'Design as Card in Studio'}
+                    aria-label={isAr ? 'صمّم كبطاقة' : 'Design as Card'}
+                    className="h-11 px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
+                    <span className="hidden sm:inline">
+                      {isAr ? 'صمّم كبطاقة' : 'Card'}
+                    </span>
                   </button>
                 </div>
 

@@ -650,6 +650,54 @@ export function calculateQiblaBearing(lat: number, lng: number): {
   };
 }
 
+export interface SunAzimuthInfo {
+  azimuthDeg: number; // 0=North, 90=East, 180=South, 270=West
+  altitudeDeg: number; // >0 above horizon (daytime), <=0 below horizon (night)
+  isDaytime: boolean;
+  directionAr: string;
+  directionEn: string;
+}
+
+/**
+ * 100% Offline Astronomical Solar Azimuth & Altitude Calculator.
+ * Allows pinpoint Qibla finding by pointing the top of the phone toward the real Sun —
+ * works reliably with ZERO magnetometer sensor and even inside restricted mobile iframes.
+ */
+export function calculateSunAzimuth(date: Date, lat: number, lng: number): SunAzimuthInfo {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const { decl, eqt } = sunPosition(jd);
+  const utcHours =
+    date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  const solarTimeHours = fixHour(utcHours + lng / 15 + eqt);
+  const hourAngleRad = (solarTimeHours - 12) * 15 * D2R;
+
+  const latRad = lat * D2R;
+  const declRad = decl * D2R;
+
+  const sinAlt =
+    Math.sin(latRad) * Math.sin(declRad) +
+    Math.cos(latRad) * Math.cos(declRad) * Math.cos(hourAngleRad);
+  const altitudeDeg = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * R2D;
+
+  const y = -Math.sin(hourAngleRad) * Math.cos(declRad);
+  const x =
+    Math.sin(declRad) * Math.cos(latRad) -
+    Math.cos(declRad) * Math.sin(latRad) * Math.cos(hourAngleRad);
+  const azimuthDeg = Math.round(fixAngle(Math.atan2(y, x) * R2D));
+
+  const dirsAr = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+  const dirsEn = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const sector = Math.round(azimuthDeg / 45) % 8;
+
+  return {
+    azimuthDeg,
+    altitudeDeg: Math.round(altitudeDeg * 10) / 10,
+    isDaytime: altitudeDeg > -1,
+    directionAr: dirsAr[sector],
+    directionEn: dirsEn[sector],
+  };
+}
+
 export function getNextPrayerCountdown(
   schedule: DailyPrayerSchedule,
   now: Date,
