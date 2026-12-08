@@ -264,6 +264,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               mode="mushaf"
               initialSurah={quranJumpTarget?.surah}
               initialAyah={quranJumpTarget?.ayah}
+              initialOpenHifz={initialBranchId === 'hifz'}
             />
           ) : (
             <QuranKhatmahPlanner
@@ -335,7 +336,11 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}
       {slug === 'buds' && <AlZahidBudsWorkspace />}
       {slug === 'studio' && <AlZahidStudioWorkspace />}
-      {slug === 'community' && <AlZahidCommunityWorkspace />}
+      {slug === 'community' && (
+        <AlZahidCommunityWorkspace
+          initialTab={initialBranchId === 'circles' ? 'circles' : undefined}
+        />
+      )}
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES (RIGHT AT THE TOP!)

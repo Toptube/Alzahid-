@@ -195,7 +195,12 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           bio: data.bio ? String(data.bio) : undefined,
           preferredLang: data.preferredLang === 'en' ? 'en' : 'ar',
           preferredTheme: data.preferredTheme === 'dark' ? 'dark' : 'light',
-          readingScale: data.readingScale === 'large' ? 'large' : 'normal',
+          readingScale:
+            data.readingScale === 'senior'
+              ? 'senior'
+              : data.readingScale === 'large'
+                ? 'large'
+                : 'normal',
           createdAt: formatTs(data.createdAt),
         };
       });

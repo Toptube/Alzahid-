@@ -17,6 +17,7 @@ export const BACKUP_ALLOWED_KEYS = [
   'zahed_quran_last_position_v1',
   'zahed_mushaf_prefs_v1',
   'zahed_quran_script_v1',
+  'zahed_hifz_progress_v1',
   'zahed_hadith_bookmarks_v1',
   'zahed_hadith_last_pos_v1',
   // Adhkar, Tasbih, Tasks, Prayer, Hijri & Fasting
@@ -24,6 +25,7 @@ export const BACKUP_ALLOWED_KEYS = [
   'zahed_tasbih_daily_v2',
   'zahed_daily_tasks_v1',
   'zahed_fasting_tracker_v1',
+  'zahed_weekly_activity_v1',
   'zahed_hijri_notifs_v1',
   'zahed_prayer_city_v1',
   'zahed_prayer_location_v2',

@@ -1,31 +1,51 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Clock,
+  Compass,
   Headphones,
   MessageSquareQuote,
+  Moon,
+  Palette,
+  RotateCcw,
   ScrollText,
   Search,
   ShieldCheck,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useCms } from '../context/CmsContext';
+import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
-import { BrandMark } from '../components/BrandMark';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
-import sanctuaryBannerImg from '../assets/images/zahed_library_sanctuary_banner_1796695457708.jpg';
-import islamicSciencesBannerImg from '../assets/images/zahed_islamic_sciences_banner_1796695457997.jpg';
-import humanLifeBannerImg from '../assets/images/zahed_human_life_banner_1796695459144.jpg';
-
-const GROUP_BANNERS: Record<EncyclopediaGroupId, string> = {
-  islamic: islamicSciencesBannerImg,
-  human: humanLifeBannerImg,
-  tools: sanctuaryBannerImg,
-};
+import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
+import { getTodayKey, loadDailyTasksState } from '../lib/dailyTasksService';
+import {
+  getTotalFastingDaysCount,
+  loadFastingTrackerState,
+} from '../lib/fastingTrackerService';
+import { getHijriDateInfo } from '../lib/hijriCalendarService';
+import {
+  calculatePrayerTimesOffline,
+  formatPrayerHour,
+  getDatePartsInOffset,
+  loadSavedPrayerLocation,
+  resolveActivePrayerContext,
+} from '../lib/prayerTimesService';
+import { queueStudioCardAndNavigate } from '../lib/studioBridge';
+import {
+  loadWorshipPrefs,
+  playBeadTick,
+  playCompletionChime,
+  triggerGentleVibration,
+  unlockAudioContext,
+} from '../lib/worshipAudioEngine';
 
 const LAYER_IDS: KnowledgeLayerId[] = [
   'scripture',
@@ -35,11 +55,110 @@ const LAYER_IDS: KnowledgeLayerId[] = [
   'human_sciences',
 ];
 
+const QUICK_TASBIH_PHRASES = [
+  { id: 'subhan', ar: 'سبحان الله', en: 'SubhanAllah' },
+  { id: 'hamd', ar: 'الحمد لله', en: 'Alhamdulillah' },
+  { id: 'akbar', ar: 'الله أكبر', en: 'Allahu Akbar' },
+  { id: 'istighfar', ar: 'أستغفر الله العظيم', en: 'Astaghfirullah' },
+];
+
+const PRAYER_NAMES: Record<
+  'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha',
+  { ar: string; en: string }
+> = {
+  fajr: { ar: 'الفجر', en: 'Fajr' },
+  dhuhr: { ar: 'الظهر', en: 'Dhuhr' },
+  asr: { ar: 'العصر', en: 'Asr' },
+  maghrib: { ar: 'المغرب', en: 'Maghrib' },
+  isha: { ar: 'العشاء', en: 'Isha' },
+};
+
+function readQuickProgress() {
+  const today = getTodayKey();
+  let khatmahJuz = 0;
+  let tasbihToday = 0;
+  try {
+    const rawK = localStorage.getItem('zahed_khatmah_plan_v1');
+    if (rawK) {
+      const parsed = JSON.parse(rawK) as { completedJuz?: number[] };
+      if (Array.isArray(parsed.completedJuz)) khatmahJuz = parsed.completedJuz.length;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const rawT = localStorage.getItem('zahed_tasbih_daily_v2');
+    if (rawT) {
+      const parsed = JSON.parse(rawT) as { day?: string; todayTotal?: number };
+      if (parsed.day === today) tasbihToday = Number(parsed.todayTotal || 0);
+    }
+  } catch {
+    // ignore
+  }
+  const tasks = loadDailyTasksState();
+  const tasksDone = tasks.tasks.filter((x) => x.done).length;
+  const fasting = loadFastingTrackerState();
+
+  return {
+    khatmahJuz,
+    tasbihToday,
+    tasksDone,
+    tasksTotal: tasks.tasks.length,
+    fastingTotal: getTotalFastingDaysCount(fasting),
+  };
+}
+
+function incrementSharedTasbihToday(): number {
+  const today = getTodayKey();
+  let nextTotal = 1;
+  try {
+    const raw = localStorage.getItem('zahed_tasbih_daily_v2');
+    let parsed: Record<string, unknown> = {};
+    if (raw) parsed = JSON.parse(raw) as Record<string, unknown>;
+    const prevTotal = parsed.day === today ? Number(parsed.todayTotal || 0) : 0;
+    const prevCurrent = parsed.day === today ? Number(parsed.current || 0) : 0;
+    nextTotal = prevTotal + 1;
+    localStorage.setItem(
+      'zahed_tasbih_daily_v2',
+      JSON.stringify({
+        ...parsed,
+        day: today,
+        current: prevCurrent + 1,
+        todayTotal: nextTotal,
+      })
+    );
+  } catch {
+    // ignore
+  }
+  return nextTotal;
+}
+
 export const HomePage: React.FC = () => {
-  const { lang, t, navigate } = useApp();
+  const { lang, uiStrings, t, navigate } = useApp();
   const { settings, getPublishedHomePage } = useCms();
+  const isAr = lang === 'ar';
+
   const [searchInput, setSearchInput] = useState('');
   const [activeGroup, setActiveGroup] = useState<'all' | EncyclopediaGroupId>('all');
+  const [dailyCardTab, setDailyCardTab] = useState<'hadith' | 'asma'>('hadith');
+  const [tasbihIdx, setTasbihIdx] = useState<number>(0);
+  const [miniCount, setMiniCount] = useState<number>(0);
+  const [progress, setProgress] = useState(() => readQuickProgress());
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(new Date()), 30000);
+    const onRefresh = () => setProgress(readQuickProgress());
+    window.addEventListener('zahed:fasting-changed', onRefresh);
+    window.addEventListener('zahed:backup-restored', onRefresh);
+    window.addEventListener('storage', onRefresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('zahed:fasting-changed', onRefresh);
+      window.removeEventListener('zahed:backup-restored', onRefresh);
+      window.removeEventListener('storage', onRefresh);
+    };
+  }, []);
 
   const cmsHome = getPublishedHomePage();
   const heroGlobalButtons = useMemo(
@@ -47,14 +166,58 @@ export const HomePage: React.FC = () => {
     [settings.globalButtons]
   );
 
-  const DirArrow = lang === 'ar' ? ArrowLeft : ArrowRight;
+  const DirArrow = isAr ? ArrowLeft : ArrowRight;
+  const hijri = useMemo(() => getHijriDateInfo(nowTick), [nowTick]);
+  const todayHadith = useMemo(() => getHadithOfTheDay(nowTick), [nowTick]);
+  const todayAsma = useMemo(() => getAsmaOfTheDay(nowTick), [nowTick]);
+
+  // Live Next Prayer Pulse
+  const livePrayer = useMemo(() => {
+    const loc = loadSavedPrayerLocation();
+    const ctx = resolveActivePrayerContext(loc, nowTick);
+    const schedule = calculatePrayerTimesOffline(
+      nowTick,
+      ctx.lat,
+      ctx.lng,
+      ctx.tzOffset,
+      ctx.method,
+      ctx.asrSchool
+    );
+    const { hoursFloat: nowH } = getDatePartsInOffset(nowTick, ctx.tzOffset);
+    const order: Array<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'> = [
+      'fajr',
+      'dhuhr',
+      'asr',
+      'maghrib',
+      'isha',
+    ];
+    let nextKey: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' = 'fajr';
+    let diffH = 24 - nowH + schedule.fajr;
+    for (const k of order) {
+      if (schedule[k] > nowH) {
+        nextKey = k;
+        diffH = schedule[k] - nowH;
+        break;
+      }
+    }
+    const remH = Math.floor(diffH);
+    const remM = Math.floor((diffH - remH) * 60);
+    return {
+      cityLabel: isAr ? ctx.cityLabelAr : ctx.cityLabelEn,
+      nextName: isAr ? PRAYER_NAMES[nextKey].ar : PRAYER_NAMES[nextKey].en,
+      nextTime: formatPrayerHour(schedule[nextKey], isAr),
+      countdown: isAr ? `بعد ${remH} س ${remM} د` : `in ${remH}h ${remM}m`,
+    };
+  }, [nowTick, isAr]);
 
   const visibleGroups = useMemo(() => {
     const orderMap = new Map(settings.menu.encyclopediaOrder.map((id, idx) => [id, idx]));
     const hiddenSet = new Set(settings.menu.hiddenEncyclopediaIds);
     const orderedAll = [...ENCYCLOPEDIAS]
       .filter((e) => !hiddenSet.has(e.id))
-      .sort((a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100));
+      .sort(
+        (a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100)
+      );
 
     const groupsToShow = activeGroup === 'all' ? settings.menu.groupOrder : [activeGroup];
     return groupsToShow.map((groupId) => ({
@@ -65,150 +228,452 @@ export const HomePage: React.FC = () => {
   }, [activeGroup, t, settings.menu]);
 
   const heroHeadline =
-    (lang === 'ar' ? cmsHome?.titleAr : cmsHome?.titleEn || cmsHome?.titleAr) ||
-    t.home.heroHeadline;
+    (isAr ? cmsHome?.titleAr : cmsHome?.titleEn || cmsHome?.titleAr) || t.home.heroHeadline;
   const heroLead =
-    (lang === 'ar' ? cmsHome?.subtitleAr : cmsHome?.subtitleEn || cmsHome?.subtitleAr) ||
-    t.home.heroLead;
+    (isAr ? cmsHome?.subtitleAr : cmsHome?.subtitleEn || cmsHome?.subtitleAr) || t.home.heroLead;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     navigate({ view: 'search', query: searchInput.trim() });
   };
 
+  const handleMiniTasbihTap = () => {
+    const prefs = loadWorshipPrefs();
+    unlockAudioContext();
+    const nextMini = miniCount + 1;
+    setMiniCount(nextMini);
+    const nextTotal = incrementSharedTasbihToday();
+    setProgress((p) => ({ ...p, tasbihToday: nextTotal }));
+    if (nextMini % 33 === 0) {
+      if (prefs.soundEnabled) playCompletionChime();
+      triggerGentleVibration(prefs.vibrateEnabled, [25, 45, 25]);
+    } else {
+      if (prefs.soundEnabled) playBeadTick('bead');
+      triggerGentleVibration(prefs.vibrateEnabled, 14);
+    }
+  };
+
+  const activeTasbih = QUICK_TASBIH_PHRASES[tasbihIdx];
+
   return (
-    <div className="max-w-5xl mx-auto space-y-16 sm:space-y-20">
+    <div className="max-w-5xl mx-auto space-y-10 sm:space-y-14">
       {/* =====================================================================
-          HERO SECTION — Curatorial Split Layout with Official Emblem Anchor
+          1. HERO SECTION — Clean Editorial Sanctuary + Live Prayer & Hijri Pulse
           ===================================================================== */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-8 sm:px-10 sm:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Primary Editorial Narrative */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="text-xs font-semibold text-[var(--accent-secondary)] tracking-wide">
+      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-7 sm:px-9 sm:py-10 space-y-7">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
+            <div>
               <span>{t.home.heroKicker}</span>
               <span aria-hidden="true" className="mx-2 text-[var(--zahed-gold)]">·</span>
               <span>{t.brand.tagline}</span>
             </div>
-
-            <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-              {heroHeadline}
-            </h1>
-
-            <p className="text-base sm:text-[1.0625rem] text-[var(--text-secondary)] max-w-2xl leading-relaxed">
-              {heroLead}
-            </p>
-
-            {/* Working Global Search Entry */}
-            <form onSubmit={handleSearchSubmit} className="pt-1">
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <div className="relative flex-1">
-                  <Search
-                    className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder={t.home.searchPlaceholder}
-                    aria-label={t.nav.search}
-                    className="w-full min-h-[46px] ps-10 pe-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {t.home.searchButton}
-                </button>
-              </div>
-            </form>
-
-            {/* Secondary Actions */}
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-sm">
-              <button
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById('encyclopedias-gateway')
-                    ?.scrollIntoView({ behavior: 'smooth' })
-                }
-                className="inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer py-1"
-              >
-                <span>{t.home.exploreEncyclopedias}</span>
-                <DirArrow className="w-4 h-4" />
-              </button>
-              <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
-              <button
-                type="button"
-                onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
-                className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer py-1"
-              >
-                <ShieldCheck className="w-4 h-4 text-[var(--accent-secondary)]" />
-                <span>{t.home.readMethodology}</span>
-              </button>
-            </div>
-
-            {heroGlobalButtons.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                {heroGlobalButtons.map((btn) => (
-                  <CmsActionButton key={btn.id} btn={btn} />
-                ))}
-              </div>
-            )}
+            <span className="font-scripture text-sm text-[var(--text-muted)]">
+              {t.brand.motto}
+            </span>
           </div>
 
-          {/* Official Emblem & Central Motto Column */}
-          <div className="lg:col-span-5 flex flex-col items-center text-center">
-            <BrandMark variant="full" size="hero" />
+          <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] max-w-3xl">
+            {heroHeadline}
+          </h1>
 
-            <figure className="mt-6 pt-5 border-t border-[var(--accent-gold-line)] max-w-sm">
-              <blockquote className="font-editorial text-lg sm:text-xl text-[var(--text-primary)] leading-relaxed">
-                {t.brand.motto}
-              </blockquote>
-              <figcaption className="mt-2 text-xs text-[var(--text-muted)]">
-                {t.brand.mottoAttribution}
-              </figcaption>
-            </figure>
+          <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+            {heroLead}
+          </p>
+
+          {/* Working Global Search Entry */}
+          <form onSubmit={handleSearchSubmit} className="max-w-3xl">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search
+                  className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder={t.home.searchPlaceholder}
+                  aria-label={t.nav.search}
+                  className="w-full min-h-[46px] ps-10 pe-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
+                />
+              </div>
+              <button
+                type="submit"
+                className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.home.searchButton}
+              </button>
+            </div>
+          </form>
+
+          {/* Secondary Actions */}
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById('encyclopedias-gateway')
+                  ?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="inline-flex items-center gap-1.5 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer py-1"
+            >
+              <span>{t.home.exploreEncyclopedias}</span>
+              <DirArrow className="w-4 h-4" />
+            </button>
+            <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
+              className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer py-1"
+            >
+              <ShieldCheck className="w-4 h-4 text-[var(--accent-secondary)]" />
+              <span>{t.home.readMethodology}</span>
+            </button>
+          </div>
+
+          {heroGlobalButtons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {heroGlobalButtons.map((btn) => (
+                <CmsActionButton key={btn.id} btn={btn} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Live Prayer Countdown & Hijri Date Interactive Bar */}
+        <div className="pt-5 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? `الصلاة القادمة: ${livePrayer.nextName} (${livePrayer.nextTime}) · ${livePrayer.countdown}`
+                  : `Next Prayer: ${livePrayer.nextName} (${livePrayer.nextTime}) · ${livePrayer.countdown}`}
+              </span>
+            </span>
+            <span className="text-[var(--text-muted)] hidden sm:inline" aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] tabular-nums">
+              <Moon className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
+              <span>
+                {isAr ? hijri.formattedAr : hijri.formattedEn} · {livePrayer.cityLabel}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
+            >
+              {isAr ? 'المواقيت والقبلة' : 'Prayer & Qibla'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
+            >
+              {isAr ? 'متابع الصيام ورمضان' : 'Fasting & Ramadan'}
+            </button>
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-          DIRECT QUICK-LAUNCH BAR — JUMP STRAIGHT INTO LIVING CONTENT
+          2. INTERACTIVE DAILY SANCTUARY («وردك التفاعلي اليوم»)
+          ===================================================================== */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+            {isAr ? 'وردك التفاعلي اليوم' : 'Your Interactive Daily Sanctuary'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
+            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{isAr ? 'لوحة إنجازاتي وحصاد الأسبوع' : 'My Achievements & Weekly Harvest'}</span>
+            <DirArrow className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* Interactive Card A: Live Mini Tasbih Counter right on Home */}
+          <div className="lg:col-span-4 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isAr ? 'سبحة سريعة فورية' : 'Instant Mini Tasbih'}</span>
+              </span>
+              <span className="text-xs text-white/80 tabular-nums">
+                {isAr ? `اليوم: ${progress.tasbihToday}` : `Today: ${progress.tasbihToday}`}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center text-center gap-3">
+              <button
+                type="button"
+                data-no-global-tick="true"
+                onClick={handleMiniTasbihTap}
+                className="w-32 h-32 rounded-full border-4 border-[var(--zahed-gold)] bg-white/10 hover:bg-white/15 active:scale-95 flex flex-col items-center justify-center gap-1 cursor-pointer select-none transition-all shadow-md"
+              >
+                <span className="font-editorial text-3xl font-bold tabular-nums text-white">
+                  {miniCount}
+                </span>
+                <span className="text-xs font-bold text-[var(--zahed-gold)] px-2 leading-tight">
+                  {isAr ? activeTasbih.ar : activeTasbih.en}
+                </span>
+              </button>
+
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                {QUICK_TASBIH_PHRASES.map((phrase, idx) => (
+                  <button
+                    key={phrase.id}
+                    type="button"
+                    onClick={() => {
+                      setTasbihIdx(idx);
+                      setMiniCount(0);
+                    }}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                      tasbihIdx === idx
+                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                        : 'bg-white/10 text-white/85 hover:bg-white/20'
+                    }`}
+                  >
+                    {isAr ? phrase.ar : phrase.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-white/15 text-xs">
+              <button
+                type="button"
+                onClick={() => setMiniCount(0)}
+                className="inline-flex items-center gap-1 text-white/75 hover:text-white cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تصفير' : 'Reset'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })}
+                className="inline-flex items-center gap-1 font-bold text-[var(--zahed-gold)] hover:underline cursor-pointer"
+              >
+                <span>{isAr ? 'الأذكار والسبحة الكاملة' : 'Full Adhkar & Tasbih'}</span>
+                <DirArrow className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Card B: Hadith of the Day / Name of Allah Switcher with Offline Voice & Studio Card */}
+          <div className="lg:col-span-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+                <button
+                  type="button"
+                  onClick={() => setDailyCardTab('hadith')}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    dailyCardTab === 'hadith'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isAr ? 'حديث اليوم' : 'Hadith of the Day'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDailyCardTab('asma')}
+                  className={`min-h-[38px] px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    dailyCardTab === 'asma'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isAr ? 'اسم الله للتدبّر' : 'Name of Allah Today'}
+                </button>
+              </div>
+
+              {dailyCardTab === 'hadith' ? (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                    {isAr ? todayHadith.titleAr : todayHadith.titleEn}
+                  </div>
+                  <p className="font-scripture text-lg text-[var(--text-primary)] leading-[2.05]" dir="rtl">
+                    «{todayHadith.textAr}»
+                  </p>
+                  {!isAr && (
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {todayHadith.textEn}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {isAr ? todayHadith.sourceAr : todayHadith.sourceEn}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-scripture text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                      {todayAsma.arabic}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                      #{todayAsma.number} / 99
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
+                    {isAr ? todayAsma.meaningAr : todayAsma.meaningEn}
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {isAr ? todayAsma.duaAr : todayAsma.duaEn}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-hairline)]">
+              <div className="flex items-center gap-2">
+                <SpeakArabicButton
+                  id={dailyCardTab === 'hadith' ? 'home_daily_hadith' : 'home_daily_asma'}
+                  textAr={
+                    dailyCardTab === 'hadith'
+                      ? todayHadith.textAr
+                      : `${todayAsma.arabic}. ${todayAsma.meaningAr}. ${todayAsma.duaAr}`
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    queueStudioCardAndNavigate(
+                      dailyCardTab === 'hadith'
+                        ? {
+                            kicker: isAr ? 'حديث اليوم · الزاهد' : 'Hadith of the Day · Al-Zahid',
+                            mainText: isAr ? `«${todayHadith.textAr}»` : `"${todayHadith.textEn}"`,
+                            source: isAr ? todayHadith.sourceAr : todayHadith.sourceEn,
+                            isQuranText: false,
+                          }
+                        : {
+                            kicker: isAr ? 'من أسماء الله الحسنى' : 'Names of Allah',
+                            mainText: isAr
+                              ? `${todayAsma.arabic}\n${todayAsma.meaningAr}\n${todayAsma.duaAr}`
+                              : `${todayAsma.arabic} (${todayAsma.transliteration})\n${todayAsma.meaningEn}`,
+                            source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names · Al-Zahid',
+                            isQuranText: false,
+                          },
+                      navigate
+                    )
+                  }
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  <span>{isAr ? 'صمّم كبطاقة' : 'Design Card'}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    view: 'encyclopedia',
+                    slug: dailyCardTab === 'hadith' ? 'hadith' : 'aqidah',
+                  })
+                }
+                className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{isAr ? 'استكشف المزيد' : 'Explore More'}</span>
+                <DirArrow className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Card C: Live Personal Worship Resume & Quick Launch */}
+          <div className="lg:col-span-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-3">
+            <div className="space-y-3">
+              <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                {isAr ? 'واصل إنجازك الآن' : 'Continue Your Worship'}
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'khatmah' })}
+                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="font-bold text-[var(--text-primary)]">{isAr ? 'ختمة القرآن' : 'Quran Khatmah'}</span>
+                  <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                    {progress.khatmahJuz}/30
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasks' })}
+                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="font-bold text-[var(--text-primary)]">{isAr ? 'مهام اليوم' : 'Daily Tasks'}</span>
+                  <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                    {progress.tasksDone}/{progress.tasksTotal}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
+                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="font-bold text-[var(--text-primary)]">{isAr ? 'سجل الصيام' : 'Fasting Log'}</span>
+                  <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                    {progress.fastingTotal}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'hajj-umrah' })}
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'دليل الحج والعمرة أوفلاين' : 'Offline Hajj & Umrah Guide'}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          3. DIRECT QUICK-LAUNCH BAR — JUMP STRAIGHT INTO LIVING CONTENT
           ===================================================================== */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
-            {lang === 'ar' ? 'ابدأ القراءة والاستماع مباشرة' : 'Start Reading & Listening Immediately'}
-          </h2>
-        </div>
+        <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+          {isAr ? 'ابدأ القراءة والاستماع مباشرة' : 'Start Reading & Listening Immediately'}
+        </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {[
             {
               slug: 'quran',
               icon: <BookOpen className="w-5 h-5" />,
-              ar: 'المصحف الشريف',
+              ar: 'المصحف ومدرّب الحفظ',
               arSub: '١١٤ سورة بالرسم العثماني',
-              en: 'Noble Quran',
-              enSub: 'All 114 Surahs live',
+              en: 'Noble Quran & Hifz',
+              enSub: 'All 114 Surahs + memorization',
             },
             {
               slug: 'audio',
               icon: <Headphones className="w-5 h-5" />,
               ar: 'التلاوات الصوتية',
-              arSub: 'أكثر من ٢٤٠ قارئاً وتلاوات حية',
+              arSub: '٢٤٩+ قارئاً والمصحف المعلم',
               en: 'Audio Recitations',
-              enSub: '240+ reciters & live Surahs',
+              enSub: '249+ reciters & Muallim',
             },
             {
               slug: 'tafsir',
               icon: <BookOpen className="w-5 h-5" />,
-              ar: 'التفسير ومشاهدة الآيات',
-              arSub: '٦ تفاسير معتمدة وتلاوة متزامنة',
-              en: 'Tafsir & Verse Theater',
-              enSub: '6 live Tafsirs & synced audio',
+              ar: 'التفسير والـ ٨ لغات',
+              arSub: '٦ تفاسير معتمدة وترجمات حية',
+              en: 'Tafsir & 8 Languages',
+              enSub: '6 authentic Tafsirs live',
             },
             {
               slug: 'hadith',
@@ -221,10 +686,10 @@ export const HomePage: React.FC = () => {
             {
               slug: 'adhkar',
               icon: <Sun className="w-5 h-5" />,
-              ar: 'الأذكار والتسبيح',
-              arSub: 'الصباح والمساء وبعد الصلاة',
-              en: 'Daily Adhkar',
-              enSub: 'Morning, evening & Tasbih',
+              ar: 'الأذكار والصيام',
+              arSub: 'الصباح والمساء والمواقيت',
+              en: 'Adhkar & Fasting',
+              enSub: 'Daily Adhkar, Qibla & Ramadan',
             },
           ].map((item) => (
             <button
@@ -237,11 +702,11 @@ export const HomePage: React.FC = () => {
                 {item.icon}
               </div>
               <div>
-                <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
-                  {lang === 'ar' ? item.ar : item.en}
+                <div className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                  {isAr ? item.ar : item.en}
                 </div>
-                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  {lang === 'ar' ? item.arSub : item.enSub}
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  {isAr ? item.arSub : item.enSub}
                 </div>
               </div>
             </button>
@@ -249,19 +714,15 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {cmsHome && cmsHome.blocks.length > 0 && (
-        <CmsBlocksRenderer blocks={cmsHome.blocks} />
-      )}
+      {cmsHome && cmsHome.blocks.length > 0 && <CmsBlocksRenderer blocks={cmsHome.blocks} />}
 
       {/* =====================================================================
-          21 ENCYCLOPEDIAS GATEWAY — Grouped with Working Interactive Filter
+          4. 21 ENCYCLOPEDIAS GATEWAY — Clean Typographic Headers (No Mid-Page Banner Clutter)
           ===================================================================== */}
       <section id="encyclopedias-gateway" className="space-y-8 scroll-mt-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-semibold text-[var(--accent-secondary)]">
-              {t.home.viewAll21}
-            </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
+          <div className="space-y-1.5 max-w-2xl">
+            <p className="text-xs font-bold text-[var(--accent-secondary)]">{t.home.viewAll21}</p>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               {t.home.gatewaysTitle}
             </h2>
@@ -281,7 +742,7 @@ export const HomePage: React.FC = () => {
               role="tab"
               aria-selected={activeGroup === 'all'}
               onClick={() => setActiveGroup('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeGroup === 'all'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -296,7 +757,7 @@ export const HomePage: React.FC = () => {
                 role="tab"
                 aria-selected={activeGroup === gid}
                 onClick={() => setActiveGroup(gid)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeGroup === gid
                     ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -308,31 +769,22 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="space-y-12">
+        <div className="space-y-10">
           {visibleGroups.map((group) => (
-            <div key={group.id} className="space-y-5">
-              {/* Serene Architectural Group Banner */}
-              <div className="relative overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--zahed-petrol)] min-h-[140px] sm:min-h-[164px] flex items-end">
-                <img
-                  src={GROUP_BANNERS[group.id]}
-                  alt={group.meta.title}
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover opacity-55"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0d2331]/95 via-[#102a3a]/65 to-[#102a3a]/20" />
-                <div className="relative z-10 w-full p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 text-[var(--zahed-ivory)]">
-                  <div className="space-y-1 max-w-2xl">
-                    <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--zahed-ivory)]">
-                      {group.meta.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/85 leading-relaxed">
-                      {group.meta.description}
-                    </p>
-                  </div>
-                  <span className="text-xs font-semibold text-[var(--zahed-gold)] tabular-nums shrink-0">
-                    {group.meta.countLabel}
-                  </span>
+            <div key={group.id} className="space-y-4">
+              {/* Clean Editorial Group Header (Zero distracting mid-page banner photos) */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b border-[var(--accent-gold-line)]">
+                <div className="space-y-1 max-w-2xl">
+                  <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                    {group.meta.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {group.meta.description}
+                  </p>
                 </div>
+                <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums shrink-0">
+                  {group.meta.countLabel}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -359,16 +811,16 @@ export const HomePage: React.FC = () => {
                         </span>
                       </div>
 
-                      <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
-                        {enc.title[lang]}
+                      <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
+                        {uiStrings.encyclopediaTitles[enc.id] || enc.title[lang]}
                       </h4>
 
-                      <p className="mt-2 text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                      <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                         {enc.subtitle[lang]}
                       </p>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                    <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                       <span>{t.home.enterEncyclopedia}</span>
                       <DirArrow className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
                     </div>
@@ -381,33 +833,31 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* =====================================================================
-          FIVE-LAYER SCHOLARLY INTEGRITY OVERVIEW
+          5. FIVE-LAYER SCHOLARLY INTEGRITY OVERVIEW
           ===================================================================== */}
-      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-9 space-y-6">
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-2 max-w-2xl">
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+          <div className="space-y-1.5 max-w-2xl">
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
               {t.home.integrityTitle}
             </h2>
-            <p className="text-sm sm:text-base text-[var(--text-secondary)]">
-              {t.home.integritySubtitle}
-            </p>
+            <p className="text-sm text-[var(--text-secondary)]">{t.home.integritySubtitle}</p>
           </div>
           <button
             type="button"
             onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
           >
             <span>{t.home.integrityCta}</span>
             <DirArrow className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pt-1">
           {LAYER_IDS.map((layerId) => (
             <div
               key={layerId}
-              className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 space-y-2"
+              className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 space-y-1.5"
             >
               <h3 className="text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                 {t.layers[layerId].title}
@@ -421,27 +871,63 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* =====================================================================
-          AL-ZAHID ASSISTANT INVITATION + READER PROMISE
+          6. AL-ZAHID COMPANION («رفيقي») INTERACTIVE QUICK-START + READER PROMISE
           ===================================================================== */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-6 sm:p-7 flex flex-col justify-between space-y-5">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--zahed-gold)]">
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-[var(--zahed-gold)]">
               <MessageSquareQuote className="w-4 h-4" aria-hidden="true" />
-              <span>{lang === 'ar' ? 'رفيقك المعرفي المباشر' : 'Your Verified Study Guide'}</span>
+              <span>{isAr ? 'رفيقك المعرفي المباشر' : 'Your Verified Study Guide'}</span>
             </div>
-            <h2 className="font-editorial text-2xl font-bold text-[var(--zahed-ivory)]">
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--zahed-ivory)]">
               {t.home.companionTitle}
             </h2>
             <p className="text-sm text-[var(--zahed-ivory)]/85 leading-relaxed">
               {t.home.companionLead}
             </p>
+
+            {/* Quick Interactive Shortcut Buttons */}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                {
+                  ar: 'حاسبة الزكاة',
+                  en: 'Zakah Calculator',
+                  route: { view: 'encyclopedia' as const, slug: 'fiqh', branchId: 'zakah-calc' },
+                },
+                {
+                  ar: 'دليل العمرة والحج',
+                  en: 'Umrah & Hajj Guide',
+                  route: { view: 'encyclopedia' as const, slug: 'fiqh', branchId: 'hajj-umrah' },
+                },
+                {
+                  ar: 'خطة ختم القرآن',
+                  en: 'Quran Khatmah Plan',
+                  route: { view: 'encyclopedia' as const, slug: 'quran', branchId: 'khatmah' },
+                },
+                {
+                  ar: 'متابع الصيام ورمضان',
+                  en: 'Fasting Tracker',
+                  route: { view: 'encyclopedia' as const, slug: 'adhkar', branchId: 'fasting' },
+                },
+              ].map((shortcut) => (
+                <button
+                  key={shortcut.ar}
+                  type="button"
+                  onClick={() => navigate(shortcut.route)}
+                  className="min-h-[36px] px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer transition-colors"
+                >
+                  {isAr ? shortcut.ar : shortcut.en}
+                </button>
+              ))}
+            </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('zahed:open-assistant'))}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-90 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-90 text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <span>{t.home.companionCta}</span>
               <DirArrow className="w-4 h-4" />
@@ -449,15 +935,15 @@ export const HomePage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'companion' })}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--zahed-ivory)]/30 text-[var(--zahed-ivory)] hover:bg-white/10 text-xs sm:text-sm font-medium cursor-pointer"
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--zahed-ivory)]/30 text-[var(--zahed-ivory)] hover:bg-white/10 text-xs sm:text-sm font-semibold cursor-pointer"
             >
-              {lang === 'ar' ? 'عن رفيقي' : 'About Rafiqi'}
+              {isAr ? 'عن رفيقي' : 'About Rafiqi'}
             </button>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 flex flex-col justify-between space-y-5">
-          <div className="space-y-3">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 flex flex-col justify-between space-y-5">
+          <div className="space-y-2.5">
             <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
               {t.home.stageNoticeTitle}
             </h2>

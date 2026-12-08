@@ -48,9 +48,12 @@ import {
 } from '../../lib/hadithOfflineService';
 import {
   loadMushafPrefs,
+  loadReaderPaperTone,
   saveMushafPrefs,
+  saveReaderPaperTone,
   type MushafFontSize,
   type MushafPaperTheme,
+  type ReaderPaperTone,
 } from '../../lib/quranOfflineService';
 import { extractMatchingGharibTerms } from '../../data/hadithCuratedData';
 import { HadithInsightsPanel } from '../hadith/HadithInsightsPanel';
@@ -79,6 +82,17 @@ const READER_THEMES: Record<
     text: 'text-[#122631]',
     muted: 'text-[#5b6970]',
     barBg: 'bg-[#f4ebd3]/95 border-[#c5a467]/55 text-[#172b36]',
+  },
+  sepia: {
+    labelAr: 'ورق دافئ (سيبيا)',
+    labelEn: 'Warm Sepia',
+    swatch: 'bg-[#ead8b4]',
+    bg: 'bg-[#e3cfa6] text-[#2f1f11]',
+    cardBg: 'bg-[#f5e7cb]',
+    border: 'border-[#9e7438]/55',
+    text: 'text-[#2b1c0f]',
+    muted: 'text-[#6c5035]',
+    barBg: 'bg-[#efe0c1]/95 border-[#9e7438]/55 text-[#2f1f11]',
   },
   ivory: {
     labelAr: 'أبيض نقي',
@@ -160,6 +174,13 @@ export const LiveHadithReader: React.FC = () => {
   const initialPrefs = useMemo(() => loadMushafPrefs(), []);
   const [paperTheme, setPaperTheme] = useState<MushafPaperTheme>(initialPrefs.paper);
   const [fontSize, setFontSize] = useState<MushafFontSize>(initialPrefs.fontSize);
+  const [readerPaperTone, setReaderPaperTone] = useState<ReaderPaperTone>(() => loadReaderPaperTone());
+
+  useEffect(() => {
+    const onToneChange = () => setReaderPaperTone(loadReaderPaperTone());
+    window.addEventListener('zahed:paper-tone-changed', onToneChange);
+    return () => window.removeEventListener('zahed:paper-tone-changed', onToneChange);
+  }, []);
 
   const activeCollection = useMemo(
     () => HADITH_COLLECTIONS.find((c) => c.id === collectionId) || HADITH_COLLECTIONS[0],
@@ -741,8 +762,16 @@ export const LiveHadithReader: React.FC = () => {
         ) : (
           <>
             {/* Focused Single Hadith Card */}
-            <article className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:p-6 space-y-5">
-              {/* Quiet Unboxed Metadata Header + Hadith Selector */}
+            <article
+              className={`rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:p-6 space-y-5 transition-colors ${
+                readerPaperTone === 'sepia'
+                  ? 'zahed-paper-sepia'
+                  : readerPaperTone === 'night'
+                    ? 'zahed-paper-night'
+                    : ''
+              }`}
+            >
+              {/* Quiet Unboxed Metadata Header + Paper Tone + Hadith Selector */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
@@ -767,24 +796,57 @@ export const LiveHadithReader: React.FC = () => {
                   )}
                 </div>
 
-                {/* Quick Hadith Number Picker */}
-                <select
-                  value={activeIdx}
-                  onChange={(e) => {
-                    stopSpeech();
-                    setActiveIdx(Number(e.target.value));
-                  }}
-                  aria-label={isAr ? 'انتقل لحديث محدد' : 'Jump to Hadith'}
-                  className="h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] tabular-nums"
-                >
-                  {filteredHadiths.map((h, i) => (
-                    <option key={`${h.hadithnumber}-${i}`} value={i}>
-                      {isAr
-                        ? `حديث ${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`
-                        : `#${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Inline Warm Sepia / Calm Night Paper Switcher */}
+                  <div
+                    role="group"
+                    aria-label={isAr ? 'لون ورق القراءة' : 'Reading paper tone'}
+                    className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                  >
+                    {(
+                      [
+                        { id: 'default' as ReaderPaperTone, ar: 'عادي', en: 'Std' },
+                        { id: 'sepia' as ReaderPaperTone, ar: 'ورق دافئ', en: 'Sepia' },
+                        { id: 'night' as ReaderPaperTone, ar: 'ليلي هادئ', en: 'Calm' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setReaderPaperTone(opt.id);
+                          saveReaderPaperTone(opt.id);
+                        }}
+                        className={`min-h-[30px] px-2 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                          readerPaperTone === opt.id
+                            ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {isAr ? opt.ar : opt.en}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Quick Hadith Number Picker */}
+                  <select
+                    value={activeIdx}
+                    onChange={(e) => {
+                      stopSpeech();
+                      setActiveIdx(Number(e.target.value));
+                    }}
+                    aria-label={isAr ? 'انتقل لحديث محدد' : 'Jump to Hadith'}
+                    className="h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] tabular-nums"
+                  >
+                    {filteredHadiths.map((h, i) => (
+                      <option key={`${h.hadithnumber}-${i}`} value={i}>
+                        {isAr
+                          ? `حديث ${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`
+                          : `#${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Authentic Prophetic Text */}

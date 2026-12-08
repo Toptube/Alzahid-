@@ -21,6 +21,7 @@ import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { DailyWorshipSummary } from '../components/library/DailyWorshipSummary';
+import { WeeklyHarvestPanel } from '../components/library/WeeklyHarvestPanel';
 import { OfflineBackupPanel } from '../components/library/OfflineBackupPanel';
 
 export const MyLibraryPage: React.FC = () => {
@@ -196,6 +197,9 @@ export const MyLibraryPage: React.FC = () => {
 
       {/* Unified Daily Worship & Achievements Dashboard */}
       <DailyWorshipSummary />
+
+      {/* Weekly Achievement Statistics & Harvest Card */}
+      <WeeklyHarvestPanel />
 
       {/* Single-File Offline Backup & Restore */}
       <OfflineBackupPanel />
@@ -752,12 +756,12 @@ export const MyLibraryPage: React.FC = () => {
             {t.myLibrary.readingPreferencesTitle}
           </h2>
 
-          {/* Font Scale */}
+          {/* Font Scale & Senior Easy Reading Mode */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-[var(--text-muted)]">
               {t.myLibrary.fontSizeLabel}
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setReadingScale('normal')}
@@ -779,6 +783,17 @@ export const MyLibraryPage: React.FC = () => {
                 }`}
               >
                 {t.myLibrary.fontLarge}
+              </button>
+              <button
+                type="button"
+                onClick={() => setReadingScale('senior')}
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                  readingScale === 'senior'
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                }`}
+              >
+                {isAr ? 'مريح لكبار السن (تباين عالٍ)' : 'Senior Mode (High Contrast)'}
               </button>
             </div>
           </div>

@@ -221,7 +221,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [readingScale, setReadingScaleState] = useState<ReadingScale>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEYS.readingScale) === 'large' ? 'large' : 'normal';
+      const saved = localStorage.getItem(STORAGE_KEYS.readingScale);
+      if (saved === 'senior' || saved === 'large') return saved;
+      return 'normal';
     } catch {
       return 'normal';
     }

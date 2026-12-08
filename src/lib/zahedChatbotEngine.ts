@@ -1298,6 +1298,164 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 5c-4. Senior-Friendly Easy Reading Mode (وضع القراءة الميسّرة لكبار السن)
+  if (
+    containsAnyPhrase(normRaw, [
+      'كبار السن',
+      'وضع القراءة الميسرة',
+      'القراءة الميسرة',
+      'قراءة ميسرة',
+      'تكبير الخط',
+      'خط كبير',
+      'تباين عالي',
+      'تباين عال',
+      'ضعاف البصر',
+      'senior mode',
+      'senior reading',
+      'easy reading',
+      'high contrast',
+      'large text',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'وفّرنا «وضع القراءة الميسّرة لكبار السن» بخط واضح أكبر وتباين لوني عالٍ وأزرار مريحة للمس. يمكنك تفعيله بضغطة واحدة من زر «أ+» في الشريط العلوي، أو اختياره من إعدادات القراءة في «مكتبتي»:'
+          : 'Al-Zahid includes a Senior-Friendly Easy Reading Mode with enlarged clear typography, high contrast, and comfortable touch targets. Tap the “Aa+” button in the top bar for instant activation, or choose it anytime inside My Library:',
+      findings: [
+        {
+          id: 'tool:senior-reading',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'وضع القراءة الميسّرة لكبار السن' : 'Senior-Friendly Easy Reading Mode',
+          reference:
+            replyLang === 'ar'
+              ? 'زر «أ+» في الشريط العلوي · ومكتبتي'
+              : 'Top Bar “Aa+” Toggle · My Library',
+          snippet:
+            replyLang === 'ar'
+              ? 'اختر بين الحجم القياسي، أو الخط المكبّر، أو وضع كبار السن عالي التباين مع حفظ اختيارك تلقائياً.'
+              : 'Switch between Standard, Large, and High-Contrast Senior Reading modes with automatic persistence.',
+          route: { view: 'encyclopedia', slug: 'my-library' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5c-5. Quran Memorization & Word-Hide Revision Trainer (مدرّب حفظ ومراجعة القرآن الكريم)
+  if (
+    containsAnyPhrase(normRaw, [
+      'مدرب الحفظ',
+      'مدرّب الحفظ',
+      'اخفاء الكلمات',
+      'إخفاء الكلمات',
+      'اختبار الحفظ',
+      'مراجعة القران',
+      'مراجعة القرآن',
+      'حفظ القران',
+      'حفظ القرآن',
+      'تكرار الاية',
+      'تكرار الآية',
+      'تكرار الايات',
+      'تكرار الآيات',
+      'hifz trainer',
+      'memorize quran',
+      'quran memorization',
+      'hide words',
+      'quran revision',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'يمكنك حفظ ومراجعة أي سورة عبر «مدرّب الحفظ» داخل موسوعة القرآن الكريم: اختر مستوى إخفاء الكلمات (خفيف، متوسط، متقدم، أو أوائل الآيات فقط)، واضغط على أي فراغ لكشفه تدريجياً مع تكرار الاستماع للآية (×3 أو ×5 أو ×7) بصوت قارئك المفضّل:'
+          : 'You can memorize and review any Surah with the interactive Quran Hifz Trainer inside the Quran Encyclopedia: choose a word-hide difficulty (Light, Medium, Advanced, or Opening Words Only), tap blanks to reveal words step-by-step, and loop verse audio (×3, ×5, or ×7):',
+      findings: [
+        {
+          id: 'tool:quran-hifz',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'مدرّب حفظ ومراجعة القرآن الكريم' : 'Quran Memorization & Revision Trainer',
+          reference:
+            replyLang === 'ar'
+              ? 'موسوعة القرآن · إخفاء الكلمات وتكرار الآيات'
+              : 'Quran Encyclopedia · Word-Hide & Audio Repeat Loop',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح «مدرّب الحفظ» مباشرة لبدء التسميع الذاتي وحفظ سجل الآيات المُتقَنة تلقائياً.'
+              : 'Open the Hifz Trainer directly to practice self-recitation and save your mastered verses automatically.',
+          route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5c-6. Weekly Achievement Statistics & Studio Harvest Card (حصاد الأسبوع وإحصائيات الإنجاز)
+  if (
+    containsAnyPhrase(normRaw, [
+      'حصاد الاسبوع',
+      'حصاد الأسبوع',
+      'احصائيات الاسبوع',
+      'إحصائيات الأسبوع',
+      'تقرير الاسبوع',
+      'تقرير الأسبوع',
+      'ملخص الاسبوع',
+      'ملخص الأسبوع',
+      'انجازاتي الاسبوعية',
+      'إنجازاتي الأسبوعية',
+      'بطاقة الحصاد',
+      'weekly harvest',
+      'weekly stats',
+      'weekly report',
+      'weekly summary',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'في صفحة «مكتبتي» تجد لوحة «حصاد الأسبوع» التفاعلية التي تجمع إنجازاتك خلال آخر 7 أيام (التسبيحات، الأذكار، المهام اليومية، آيات الحفظ، وأيام الصيام) في رسم بياني واضح مع زر مباشر لتحويلها إلى بطاقة جميلة في الاستوديو:'
+          : 'Inside My Library you will find the interactive Weekly Harvest dashboard summarizing your past 7 days (Tasbih, Adhkar, Daily Tasks, Hifz verses, and Fasting days) in a clean bar chart with one-tap Studio card export:',
+      findings: [
+        {
+          id: 'tool:weekly-harvest',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'إحصائيات «حصاد الأسبوع» وبطاقة الاستوديو' : 'Weekly Harvest Stats & Studio Card',
+          reference:
+            replyLang === 'ar'
+              ? 'مكتبتي · ملخص آخر 7 أيام وتصدير بطاقة'
+              : 'My Library · 7-Day Activity & Studio Export',
+          snippet:
+            replyLang === 'ar'
+              ? 'استعرض نشاطك اليومي خلال الأسبوع واضغط «صمّم بطاقة الحصاد» لمشاركة إنجازك من الاستوديو.'
+              : 'Inspect your 7-day worship breakdown and tap Design Harvest Card to share it via the Studio.',
+          route: { view: 'encyclopedia', slug: 'my-library' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
   // 5c. Direct Knowledge Feed: Prophets' Stories (براعم الزاهد), Seerah Timeline, and Hijri Seasons
   const matchedStory = PROPHET_STORIES.find((s) => containsAnyPhrase(normRaw, s.keywords));
   if (matchedStory) {

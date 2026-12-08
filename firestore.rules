@@ -113,7 +113,7 @@ service cloud.firestore {
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
         && data.preferredLang in ['ar', 'en']
         && data.preferredTheme in ['light', 'dark']
-        && data.readingScale in ['normal', 'large']
+        && data.readingScale in ['normal', 'large', 'senior']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

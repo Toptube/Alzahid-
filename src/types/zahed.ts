@@ -1,6 +1,6 @@
 export type Language = 'ar' | 'en';
 export type ThemeMode = 'light' | 'dark';
-export type ReadingScale = 'normal' | 'large';
+export type ReadingScale = 'normal' | 'large' | 'senior';
 
 export type EncyclopediaGroupId = 'islamic' | 'human' | 'tools';
 

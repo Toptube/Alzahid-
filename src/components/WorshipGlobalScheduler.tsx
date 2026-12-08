@@ -16,6 +16,7 @@ import {
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { loadFastingTrackerState } from '../lib/fastingTrackerService';
+import { getDueHifzReviews, loadHifzProgress } from './quran/QuranMemorizationTrainer';
 import type { AppLocale } from '../i18n/languages';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import {
@@ -413,6 +414,25 @@ export const WorshipGlobalScheduler: React.FC = () => {
           setBanner({ id: 'fasting_iftar_v1', kind: 'hijri', title, subtitle });
           showSystemNotification(title, subtitle, `zahed-iftar-${getTodayKey()}`).catch(() => {});
         }
+      }
+    }
+
+    // 6. Spaced-Repetition Quran Hifz Due-Review Reminder (once/day >= 09:00)
+    const hifzState = loadHifzProgress();
+    if (
+      hifzState.remindersEnabled !== false &&
+      now.getHours() >= 9 &&
+      !hasAlertFired('hifz_spaced_review_v1')
+    ) {
+      const due = getDueHifzReviews(hifzState, now);
+      if (due.length > 0) {
+        markAlertFired('hifz_spaced_review_v1');
+        const title = isAr ? 'تذكير المراجعة المتباعدة للقرآن الكريم' : 'Quran Hifz Spaced-Repetition Review';
+        const subtitle = isAr
+          ? `لديك ${due.length} آيات مستحقة للمراجعة والتثبيت اليوم داخل «مدرّب الحفظ».`
+          : `You have ${due.length} memorized verses scheduled for review today in the Hifz Trainer.`;
+        setBanner({ id: 'hifz_spaced_review_v1', kind: 'task', title, subtitle });
+        showSystemNotification(title, subtitle, `zahed-hifz-${getTodayKey()}`).catch(() => {});
       }
     }
   }, [isAr, locale]);

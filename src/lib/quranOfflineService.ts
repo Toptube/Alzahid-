@@ -298,8 +298,10 @@ export interface QuranBookmarkItem {
   createdAt: number;
 }
 
-export type MushafPaperTheme = 'parchment' | 'ivory' | 'sage' | 'night';
+export type MushafPaperTheme = 'parchment' | 'sepia' | 'ivory' | 'sage' | 'night';
 export type MushafFontSize = 'sm' | 'md' | 'lg' | 'xl';
+export type ReaderPaperTone = 'default' | 'sepia' | 'night';
+export const READER_PAPER_TONE_KEY = 'zahed_reader_paper_tone_v1';
 
 export interface MushafReaderPrefs {
   paper: MushafPaperTheme;
@@ -454,7 +456,7 @@ export function loadMushafPrefs(): MushafReaderPrefs {
     const raw = localStorage.getItem(MUSHAF_PREFS_KEY);
     if (!raw) return { paper: 'parchment', fontSize: 'md' };
     const parsed = JSON.parse(raw) as Partial<MushafReaderPrefs>;
-    const validPapers: MushafPaperTheme[] = ['parchment', 'ivory', 'sage', 'night'];
+    const validPapers: MushafPaperTheme[] = ['parchment', 'sepia', 'ivory', 'sage', 'night'];
     const validSizes: MushafFontSize[] = ['sm', 'md', 'lg', 'xl'];
     return {
       paper: validPapers.includes(parsed.paper as MushafPaperTheme)
@@ -472,6 +474,27 @@ export function loadMushafPrefs(): MushafReaderPrefs {
 export function saveMushafPrefs(prefs: MushafReaderPrefs): void {
   try {
     localStorage.setItem(MUSHAF_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadReaderPaperTone(): ReaderPaperTone {
+  try {
+    const raw = localStorage.getItem(READER_PAPER_TONE_KEY);
+    if (raw === 'sepia' || raw === 'night' || raw === 'default') return raw;
+    return 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+export function saveReaderPaperTone(tone: ReaderPaperTone): void {
+  try {
+    localStorage.setItem(READER_PAPER_TONE_KEY, tone);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('zahed:paper-tone-changed', { detail: tone }));
+    }
   } catch {
     // ignore
   }

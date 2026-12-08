@@ -35,8 +35,9 @@ import {
   triggerGentleVibration,
   unlockAudioContext,
 } from '../../lib/worshipAudioEngine';
+import { FamilyCirclesPanel } from './FamilyCirclesPanel';
 
-type CommunityTab = 'daily' | 'tracks' | 'profile';
+type CommunityTab = 'daily' | 'tracks' | 'circles' | 'profile';
 
 interface ActiveQuizSession {
   mode: 'daily' | 'track';
@@ -50,17 +51,27 @@ interface ActiveQuizSession {
   finished: boolean;
 }
 
-export const AlZahidCommunityWorkspace: React.FC = () => {
+interface AlZahidCommunityWorkspaceProps {
+  initialTab?: CommunityTab;
+}
+
+export const AlZahidCommunityWorkspace: React.FC<AlZahidCommunityWorkspaceProps> = ({
+  initialTab,
+}) => {
   const { lang, navigate } = useApp();
   const isAr = lang === 'ar';
 
   const todayKey = useMemo(() => getTodayKey(), []);
   const dailyQuestions = useMemo(() => getDailyChallengeQuestions(todayKey), [todayKey]);
 
-  const [activeTab, setActiveTab] = useState<CommunityTab>('daily');
+  const [activeTab, setActiveTab] = useState<CommunityTab>(initialTab || 'daily');
   const [progress, setProgress] = useState<CommunityProgressState>(() => loadCommunityProgress());
   const [session, setSession] = useState<ActiveQuizSession | null>(null);
   const [pressedOption, setPressedOption] = useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   const todayRecord = progress.dailyHistory[todayKey] || null;
   const currentRank = useMemo(() => getCurrentScholarRank(progress.points), [progress.points]);
@@ -530,11 +541,12 @@ export const AlZahidCommunityWorkspace: React.FC = () => {
           </div>
         </div>
 
-        {/* 3 Clean Segmented Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/25">
+        {/* 4 Clean Segmented Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-black/25">
           {[
             { id: 'daily' as CommunityTab, ar: 'التحدي اليومي', en: 'Daily Challenge' },
             { id: 'tracks' as CommunityTab, ar: 'مسابقات التخصصات', en: 'Track Quizzes' },
+            { id: 'circles' as CommunityTab, ar: 'حلقات العائلة', en: 'Family Circles' },
             { id: 'profile' as CommunityTab, ar: 'إنجازاتي ورتبتي', en: 'My Rank' },
           ].map((t) => (
             <button
@@ -552,6 +564,9 @@ export const AlZahidCommunityWorkspace: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* ===================== TAB 3: FAMILY KHATMAH & DHIKR CIRCLES ===================== */}
+      {activeTab === 'circles' && <FamilyCirclesPanel />}
 
       {/* ===================== TAB 1: DAILY CHALLENGE ===================== */}
       {activeTab === 'daily' && (

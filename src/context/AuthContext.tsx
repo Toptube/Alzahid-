@@ -174,7 +174,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         photoURL: firebaseUser.photoURL || undefined,
         preferredLang: (localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar') as Language,
         preferredTheme: (localStorage.getItem('zahed_theme') === 'dark' ? 'dark' : 'light') as ThemeMode,
-        readingScale: (localStorage.getItem('zahed_reading_scale') === 'large' ? 'large' : 'normal') as ReadingScale,
+        readingScale: (
+          localStorage.getItem('zahed_reading_scale') === 'senior'
+            ? 'senior'
+            : localStorage.getItem('zahed_reading_scale') === 'large'
+              ? 'large'
+              : 'normal'
+        ) as ReadingScale,
       });
       return;
     }
@@ -228,7 +234,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           bio: d.bio ? String(d.bio) : undefined,
           preferredLang: d.preferredLang === 'en' ? 'en' : 'ar',
           preferredTheme: d.preferredTheme === 'dark' ? 'dark' : 'light',
-          readingScale: d.readingScale === 'large' ? 'large' : 'normal',
+          readingScale:
+            d.readingScale === 'senior'
+              ? 'senior'
+              : d.readingScale === 'large'
+                ? 'large'
+                : 'normal',
           createdAt: formatTs(d.createdAt),
           updatedAt: formatTs(d.updatedAt),
         });
@@ -237,8 +248,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar';
         const preferredTheme: ThemeMode =
           localStorage.getItem('zahed_theme') === 'dark' ? 'dark' : 'light';
+        const rawScale = localStorage.getItem('zahed_reading_scale');
         const readingScale: ReadingScale =
-          localStorage.getItem('zahed_reading_scale') === 'large' ? 'large' : 'normal';
+          rawScale === 'senior' ? 'senior' : rawScale === 'large' ? 'large' : 'normal';
         const safeName = (
           firebaseUser.displayName ||
           firebaseUser.email?.split('@')[0] ||

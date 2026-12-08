@@ -48,12 +48,12 @@
   --status-draft: #516166;
   --status-alert: #8f3a34;
 
-  /* Typography */
-  --font-display-ar: "Amiri", Georgia, serif;
-  --font-scripture-ar: "Scheherazade New", "Amiri", Georgia, serif;
+  /* Unified Typography System (Harmonious across all 8 languages) */
+  --font-display-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-scripture-ar: "Amiri", "Scheherazade New", Georgia, serif;
   --font-body-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-display-en: "Cormorant Garamond", Georgia, serif;
-  --font-body-en: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display-en: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-body-en: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
 .dark {
@@ -86,6 +86,57 @@
   --status-alert: #e09189;
 }
 
+/* Senior-Friendly Easy Reading Mode (High Contrast + Enlarged Comfortable Scale) */
+html[data-reading-scale="senior"] {
+  font-size: 19px;
+  --text-primary: #0b1618;
+  --text-secondary: #1e2d2f;
+  --text-muted: #2c3e40;
+  --border-hairline: rgba(18, 59, 70, 0.28);
+  --border-strong: rgba(18, 59, 70, 0.45);
+}
+
+html.dark[data-reading-scale="senior"] {
+  --text-primary: #ffffff;
+  --text-secondary: #f2ece0;
+  --text-muted: #dbe4e2;
+  --border-hairline: rgba(216, 198, 165, 0.34);
+  --border-strong: rgba(216, 198, 165, 0.54);
+}
+
+/* Warm Sepia Parchment & Calm Night Reading Surfaces (for long Quran & Hadith sessions) */
+.zahed-paper-sepia {
+  background-color: #f3e5c8 !important;
+  border-color: rgba(154, 112, 52, 0.55) !important;
+  color: #2f1f11;
+  --bg-canvas: #ebd8b4;
+  --bg-surface: #f7ecd5;
+  --bg-surface-subtle: #f3e5c8;
+  --text-primary: #2d1d10;
+  --text-secondary: #533b24;
+  --text-muted: #6f5337;
+  --border-hairline: rgba(122, 84, 34, 0.24);
+  --accent-gold-line: rgba(154, 112, 52, 0.5);
+  --accent-secondary: #755329;
+  --zahed-petrol: #5a3a18;
+}
+
+.zahed-paper-night {
+  background-color: #0e1b26 !important;
+  border-color: rgba(198, 161, 91, 0.36) !important;
+  color: #f0e8d8;
+  --bg-canvas: #0a141d;
+  --bg-surface: #132432;
+  --bg-surface-subtle: #0e1b26;
+  --text-primary: #f3ecde;
+  --text-secondary: #d4cab7;
+  --text-muted: #a1b2be;
+  --border-hairline: rgba(216, 198, 165, 0.16);
+  --accent-gold-line: rgba(198, 161, 91, 0.38);
+  --accent-secondary: #c6a15b;
+  --zahed-petrol: #c6a15b;
+}
+
 @layer base {
   html {
     background-color: var(--bg-canvas);
@@ -95,12 +146,14 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html[dir="rtl"] body,
   html[lang="ar"] body {
     font-family: var(--font-body-ar);
-    line-height: 1.75;
+    line-height: 1.72;
   }
 
-  html[lang="en"] body {
+  html[dir="ltr"] body,
+  html:not([lang="ar"]) body {
     font-family: var(--font-body-en);
     line-height: 1.65;
   }
@@ -122,19 +175,23 @@
   }
 }
 
-/* Display typography utility that automatically respects active language */
+/* Unified Editorial Display Typography (harmonious with body font across all 8 languages) */
 .font-editorial {
   text-wrap: balance;
+  letter-spacing: -0.01em;
 }
 
+html[dir="rtl"] .font-editorial,
 html[lang="ar"] .font-editorial {
   font-family: var(--font-display-ar);
   line-height: 1.38;
+  letter-spacing: 0;
 }
 
-html[lang="en"] .font-editorial {
+html[dir="ltr"] .font-editorial,
+html:not([lang="ar"]) .font-editorial {
   font-family: var(--font-display-en);
-  line-height: 1.15;
+  line-height: 1.24;
 }
 
 /* Authentic Classical Naskh / Quranic & Hadith Arabic Typography */
@@ -142,6 +199,11 @@ html[lang="en"] .font-editorial {
   font-family: var(--font-scripture-ar);
   line-height: 2.25;
   letter-spacing: 0;
+}
+
+html[data-reading-scale="senior"] .font-scripture {
+  line-height: 2.45;
+  font-weight: 500;
 }
 
 /* Global Tactile Press Feedback: immediate visual & color shift on press, crisp return on release */

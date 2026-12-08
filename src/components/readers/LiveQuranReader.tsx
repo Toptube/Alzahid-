@@ -12,6 +12,7 @@ import {
   Download,
   Film,
   Globe,
+  GraduationCap,
   Headphones,
   History,
   List,
@@ -58,6 +59,7 @@ import {
   loadOfflineStats,
   loadQuranBookmarks,
   loadQuranScriptPref,
+  loadReaderPaperTone,
   OFFLINE_RECITERS,
   putCachedJson,
   QURAN_SCRIPT_OPTIONS,
@@ -65,17 +67,20 @@ import {
   removeQuranBookmark,
   saveLastQuranPosition,
   saveQuranScriptPref,
+  saveReaderPaperTone,
   toggleQuranBookmark,
   updateQuranMediaSession,
   type OfflineCacheStats,
   type QuranBookmarkItem,
   type QuranLastPosition,
   type QuranScriptId,
+  type ReaderPaperTone,
 } from '../../lib/quranOfflineService';
 import { fetchShaarawyWrittenTafsir } from '../../lib/shaarawyService';
 import { MushafPageModal } from './MushafPageModal';
 import { QuranOfflineDownloadModal } from './QuranOfflineDownloadModal';
 import { ShaarawyInAppPlayer } from './ShaarawyInAppPlayer';
+import { QuranMemorizationTrainer } from '../quran/QuranMemorizationTrainer';
 import islamicSciencesBannerImg from '../../assets/images/zahed_islamic_sciences_banner_1796695457997.jpg';
 import sanctuaryBannerImg from '../../assets/images/zahed_library_sanctuary_banner_1796695457708.jpg';
 
@@ -84,6 +89,7 @@ interface LiveQuranReaderProps {
   initialSchool?: ReciterSchoolId;
   initialSurah?: number;
   initialAyah?: number;
+  initialOpenHifz?: boolean;
 }
 
 type TafsirBookId =
@@ -475,6 +481,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   initialSchool,
   initialSurah,
   initialAyah,
+  initialOpenHifz = false,
 }) => {
   const { lang, locale, navigate } = useApp();
   const { publishedEntries } = useContent();
@@ -497,6 +504,11 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   const [indexDrawerTab, setIndexDrawerTab] = useState<'ayahs' | 'surahs'>('ayahs');
   const [tafsirDrawerOpen, setTafsirDrawerOpen] = useState<boolean>(true);
   const [fullSurahDrawerOpen, setFullSurahDrawerOpen] = useState<boolean>(false);
+  const [hifzTrainerOpen, setHifzTrainerOpen] = useState<boolean>(initialOpenHifz);
+
+  useEffect(() => {
+    if (initialOpenHifz) setHifzTrainerOpen(true);
+  }, [initialOpenHifz]);
 
   // Smart All-Quran Search state (by word, typo-tolerant, or Surah:Ayah)
   const [globalQuery, setGlobalQuery] = useState('');
@@ -523,6 +535,13 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   const [mushafOpen, setMushafOpen] = useState<boolean>(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState<boolean>(false);
   const [quranScript, setQuranScript] = useState<QuranScriptId>(() => loadQuranScriptPref());
+  const [readerPaperTone, setReaderPaperTone] = useState<ReaderPaperTone>(() => loadReaderPaperTone());
+
+  useEffect(() => {
+    const onToneChange = () => setReaderPaperTone(loadReaderPaperTone());
+    window.addEventListener('zahed:paper-tone-changed', onToneChange);
+    return () => window.removeEventListener('zahed:paper-tone-changed', onToneChange);
+  }, []);
 
   // Offline Cache, Auto-Resume Last Position & Custom Stopping Bookmarks
   const [resumeBannerPos, setResumeBannerPos] = useState<QuranLastPosition | null>(() =>
@@ -2699,13 +2718,53 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                 {/* ===========================================================
                     1. FOCUSED SINGLE ACTIVE VERSE CARD (Synced with Audio & Selection — ZERO Scrolling Wall!)
                     =========================================================== */}
-                <article className="rounded-2xl border border-[var(--zahed-gold)]/60 bg-[var(--bg-surface-subtle)] p-4 sm:p-6 space-y-4">
-                  {/* Top Bar: Current Position + Bookmark + Listen/Watch Actions */}
+                <article
+                  className={`rounded-2xl border border-[var(--zahed-gold)]/60 bg-[var(--bg-surface-subtle)] p-4 sm:p-6 space-y-4 transition-colors ${
+                    readerPaperTone === 'sepia'
+                      ? 'zahed-paper-sepia'
+                      : readerPaperTone === 'night'
+                        ? 'zahed-paper-night'
+                        : ''
+                  }`}
+                >
+                  {/* Top Bar: Current Position + Paper Tone + Bookmark + Listen/Watch Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                      {isAr
-                        ? `سورة ${currentSurahMeta.nameAr} · الآية ${activeAyah.numberInSurah}/${ayahs.length} · ص ${activeAyah.page}`
-                        : `Surah ${currentSurahMeta.nameEn} · Verse ${activeAyah.numberInSurah}/${ayahs.length} · p.${activeAyah.page}`}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                        {isAr
+                          ? `سورة ${currentSurahMeta.nameAr} · الآية ${activeAyah.numberInSurah}/${ayahs.length} · ص ${activeAyah.page}`
+                          : `Surah ${currentSurahMeta.nameEn} · Verse ${activeAyah.numberInSurah}/${ayahs.length} · p.${activeAyah.page}`}
+                      </div>
+                      {/* Inline Warm Sepia / Calm Night Paper Switcher */}
+                      <div
+                        role="group"
+                        aria-label={isAr ? 'لون ورق المصحف' : 'Mushaf paper tone'}
+                        className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                      >
+                        {(
+                          [
+                            { id: 'default' as ReaderPaperTone, ar: 'عادي', en: 'Std' },
+                            { id: 'sepia' as ReaderPaperTone, ar: 'ورق دافئ', en: 'Sepia' },
+                            { id: 'night' as ReaderPaperTone, ar: 'ليلي هادئ', en: 'Calm' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setReaderPaperTone(opt.id);
+                              saveReaderPaperTone(opt.id);
+                            }}
+                            className={`min-h-[28px] px-2 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                              readerPaperTone === opt.id
+                                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {isAr ? opt.ar : opt.en}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -2784,6 +2843,20 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       >
                         <Palette className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
                         <span className="hidden sm:inline">{isAr ? 'صمّم كبطاقة' : 'Card'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setHifzTrainerOpen((v) => !v)}
+                        aria-expanded={hifzTrainerOpen}
+                        className={`h-8 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                          hifzTrainerOpen
+                            ? 'border-emerald-500 bg-emerald-600 text-white'
+                            : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]'
+                        }`}
+                      >
+                        <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isAr ? 'مدرّب الحفظ' : 'Hifz Trainer'}</span>
                       </button>
 
                       <button
@@ -2905,10 +2978,38 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                   </div>
                 </article>
 
+                {hifzTrainerOpen && (
+                  <QuranMemorizationTrainer
+                    surahNumber={selectedSurah}
+                    ayahNumber={activeAyah.numberInSurah}
+                    ayahText={activeAyah.text}
+                    isAyahPlaying={playingAyahGlobal === activeAyah.number}
+                    onPlayActiveAyah={() => playAyahAtIndex(activeAyahIndex, false)}
+                    onJumpToAyah={(targetSurah, targetAyah) => {
+                      positionDirtyRef.current = true;
+                      if (targetSurah === selectedSurah) {
+                        const idx = ayahs.findIndex((a) => a.numberInSurah === targetAyah);
+                        setActiveAyahIndex(idx >= 0 ? idx : Math.max(0, targetAyah - 1));
+                      } else {
+                        setPendingTargetAyah(targetAyah);
+                        setSelectedSurah(targetSurah);
+                      }
+                    }}
+                  />
+                )}
+
                 {/* ===========================================================
                     2. COLLAPSIBLE ACCORDION #1 — TAFSIR IN ALL 8 LANGUAGES FOR THE ACTIVE VERSE
                     =========================================================== */}
-                <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/60 overflow-hidden">
+                <section
+                  className={`rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/60 overflow-hidden transition-colors ${
+                    readerPaperTone === 'sepia'
+                      ? 'zahed-paper-sepia'
+                      : readerPaperTone === 'night'
+                        ? 'zahed-paper-night'
+                        : ''
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setTafsirDrawerOpen((v) => !v)}

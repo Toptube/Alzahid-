@@ -45,6 +45,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     uiStrings,
     theme,
     toggleTheme,
+    readingScale,
+    setReadingScale,
     t,
     route,
     navigate,
@@ -523,6 +525,33 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               <span className="hidden xl:inline">
                 {user ? uiStrings.navAccount : uiStrings.navSignIn}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReadingScale(readingScale === 'senior' ? 'normal' : 'senior')}
+              aria-pressed={readingScale === 'senior'}
+              aria-label={
+                lang === 'ar'
+                  ? readingScale === 'senior'
+                    ? 'إيقاف وضع القراءة الميسّرة لكبار السن'
+                    : 'تفعيل وضع القراءة الميسّرة لكبار السن'
+                  : readingScale === 'senior'
+                    ? 'Disable Senior Easy Reading Mode'
+                    : 'Enable Senior Easy Reading Mode'
+              }
+              title={
+                lang === 'ar'
+                  ? 'وضع القراءة الميسّرة لكبار السن (خط كبير وتباين عالٍ)'
+                  : 'Senior Easy Reading Mode (Large text & high contrast)'
+              }
+              className={`h-9 px-2 sm:h-10 sm:px-2.5 inline-flex items-center justify-center rounded-lg border text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                readingScale === 'senior'
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <span>{lang === 'ar' ? 'أ+' : 'Aa+'}</span>
             </button>
 
             <button
