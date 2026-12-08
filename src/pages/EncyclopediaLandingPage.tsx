@@ -1,0 +1,505 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  BookOpenCheck,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { useCms } from '../context/CmsContext';
+import { useContent } from '../context/ContentContext';
+import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { scoreDocumentAgainstQuery } from '../lib/arabicSearch';
+import type { HadithGrade } from '../types/zahed';
+import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
+import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
+import { LiveQuranReader } from '../components/readers/LiveQuranReader';
+import { LiveHadithReader } from '../components/readers/LiveHadithReader';
+import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
+import { MyLibraryPage } from './MyLibraryPage';
+import { SearchPage } from './SearchPage';
+
+const HADITH_GRADE_LABELS: Record<HadithGrade, { ar: string; en: string }> = {
+  sahih: { ar: 'صحيح', en: 'Sahih' },
+  hasan: { ar: 'حسن', en: 'Hasan' },
+  daif: { ar: 'ضعيف', en: 'Weak' },
+  mawdu: { ar: 'موضوع', en: 'Fabricated' },
+  unverified: { ar: 'قيد التحقق', en: 'Unverified' },
+};
+
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
+
+function localizeSourceLabel(sourceName: string, lang: 'ar' | 'en'): string {
+  if (lang === 'ar') return sourceName;
+  if (!ARABIC_SCRIPT_RE.test(sourceName)) return sourceName;
+  return 'Al-Zahid Verified Scholarly Reference';
+}
+
+interface EncyclopediaLandingPageProps {
+  slug: string;
+  initialBranchId?: string;
+}
+
+export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = ({
+  slug,
+  initialBranchId,
+}) => {
+  const { lang, t, navigate, isBookmarked, toggleBookmark } = useApp();
+  const { isStaff } = useAuth();
+  const { getPublishedEncyclopediaPage } = useCms();
+  const { publishedEntries } = useContent();
+
+  const isAr = lang === 'ar';
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId || 'all');
+  const [entrySearch, setEntrySearch] = useState('');
+  const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
+  const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
+
+  const encyclopedia = ENCYCLOPEDIA_MAP[slug];
+  const cmsOverride = encyclopedia ? getPublishedEncyclopediaPage(encyclopedia.id) : undefined;
+
+  useEffect(() => {
+    setSelectedBranchId(initialBranchId || 'all');
+    setEntrySearch('');
+    setShowOverviewDrawer(false);
+    if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
+      setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
+    } else {
+      setSelectedAgeTrackId(null);
+    }
+  }, [slug, initialBranchId, encyclopedia]);
+
+  const allEncEntries = useMemo(() => {
+    if (!encyclopedia) return [];
+    return publishedEntries.filter((e) => e.encyclopediaId === encyclopedia.id);
+  }, [encyclopedia, publishedEntries]);
+
+  const encyclopediaEntries = useMemo(() => {
+    let list = allEncEntries;
+    if (selectedBranchId !== 'all') {
+      const branchOnly = list.filter((e) => e.branchId === selectedBranchId);
+      if (branchOnly.length > 0) {
+        list = branchOnly;
+      }
+    }
+    if (!entrySearch.trim()) return list;
+    return list
+      .map((entry) => ({
+        entry,
+        hit: scoreDocumentAgainstQuery(entrySearch, {
+          title: `${entry.titleAr} ${entry.titleEn || ''}`,
+          subtitle: `${entry.summaryAr || ''} ${entry.surahNameAr || ''} ${entry.hadithNarrator || ''}`,
+          body: `${entry.bodyAr} ${entry.bodyEn || ''}`,
+          tags: entry.tags,
+          source: `${entry.sourceName} ${entry.sourceAuthor || ''}`,
+        }),
+      }))
+      .filter((x) => x.hit !== null)
+      .sort((a, b) => (b.hit?.score || 0) - (a.hit?.score || 0))
+      .map((x) => x.entry);
+  }, [allEncEntries, selectedBranchId, entrySearch]);
+
+  // Delegate interactive personal tools directly
+  if (slug === 'my-library') {
+    return <MyLibraryPage />;
+  }
+  if (slug === 'global-search') {
+    return <SearchPage initialQuery="" />;
+  }
+
+  if (!encyclopedia) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center space-y-4">
+        <h1 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
+          {isAr ? 'الموسوعة غير موجودة' : 'Encyclopedia Not Found'}
+        </h1>
+        <button
+          type="button"
+          onClick={() => navigate({ view: 'home' })}
+          className="px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-sm font-semibold cursor-pointer"
+        >
+          {t.encyclopedia.backToHome}
+        </button>
+      </div>
+    );
+  }
+
+  const savedEnc = isBookmarked(encyclopedia.id);
+  const BackArrow = isAr ? ArrowRight : ArrowLeft;
+  const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
+
+  const activeBranch =
+    selectedBranchId !== 'all'
+      ? encyclopedia.branches.find((b) => b.id === selectedBranchId)
+      : undefined;
+
+  const relatedEncyclopedias = encyclopedia.relatedIds
+    .map((id) => ENCYCLOPEDIA_MAP[id])
+    .filter(Boolean);
+
+  const selectedAgeTrack = encyclopedia.ageTracks?.find((a) => a.id === selectedAgeTrackId);
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-7">
+      {/* Slim, Charming Emerald Header Bar — Straight Into Content Without Clutter */}
+      <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate({ view: 'home' })}
+            aria-label={t.encyclopedia.backToHome}
+            title={t.encyclopedia.backToHome}
+            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <BackArrow className="w-4 h-4" />
+          </button>
+          <div className="w-8 h-8 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
+            <EncyclopediaIcon iconKey={encyclopedia.iconKey} className="w-4 h-4" />
+          </div>
+          <h1 className="font-editorial text-lg sm:text-xl font-bold text-[var(--zahed-ivory)] leading-tight truncate">
+            {(isAr ? cmsOverride?.titleAr : cmsOverride?.titleEn) || encyclopedia.title[lang]}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'admin', tab: 'entries' })}
+              className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+            >
+              {isAr ? '+ إضافة مادة' : '+ Add Entry'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => toggleBookmark(encyclopedia.id)}
+            aria-label={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
+            title={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
+            className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              savedEnc
+                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
+            }`}
+          >
+            {savedEnc ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">
+              {savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          1. LIVE INTERACTIVE CORE WORKSPACES (IMMEDIATELY ABOVE THE FOLD!)
+          ===================================================================== */}
+      {slug === 'quran' && <LiveQuranReader mode="mushaf" />}
+      {slug === 'tafsir' && <LiveQuranReader mode="tafsir" />}
+      {slug === 'audio' && <LiveQuranReader mode="audio" />}
+      {slug === 'hadith' && <LiveHadithReader />}
+      {slug === 'adhkar' && <LiveAdhkarReader />}
+
+      {/* =====================================================================
+          2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES (RIGHT AT THE TOP!)
+          ===================================================================== */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <BookOpenCheck className="w-5 h-5 text-[var(--accent-secondary)]" />
+              <span>
+                {activeBranch
+                  ? activeBranch.title[lang]
+                  : isAr
+                    ? 'المواد والمراجع الموثّقة للقراءة المباشرة'
+                    : 'Verified Reference Articles & Guides'}
+              </span>
+            </h2>
+            {activeBranch && (
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                {activeBranch.summary[lang]}
+              </p>
+            )}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search
+              className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={entrySearch}
+              onChange={(e) => setEntrySearch(e.target.value)}
+              placeholder={isAr ? 'ابحث داخل هذه الموسوعة...' : 'Search inside this section...'}
+              className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)]"
+            />
+          </div>
+        </div>
+
+        {/* Clickable Branch Filter Bar */}
+        {encyclopedia.branches.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pb-3 border-b border-[var(--border-hairline)]">
+            <button
+              type="button"
+              onClick={() => setSelectedBranchId('all')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                selectedBranchId === 'all'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isStaff
+                ? isAr
+                  ? `الكل (${allEncEntries.length})`
+                  : `All (${allEncEntries.length})`
+                : isAr
+                  ? 'الكل'
+                  : 'All'}
+            </button>
+
+            {encyclopedia.branches.map((branch) => {
+              const active = selectedBranchId === branch.id;
+              return (
+                <button
+                  key={branch.id}
+                  type="button"
+                  onClick={() => setSelectedBranchId(branch.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                    active
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {branch.title[lang]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Active Branch Topics Preview (when a branch is picked) */}
+        {activeBranch && (
+          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/60 p-4 space-y-2">
+            <div className="text-xs font-bold text-[var(--accent-secondary)]">
+              {isAr ? 'محاور هذا القسم:' : 'Core Topics in This Section:'}
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+              {activeBranch.focusTopics[lang].join(' · ')}
+            </p>
+            {activeBranch.editorialNote && (
+              <p className="text-xs text-[var(--text-secondary)] pt-1 border-t border-[var(--border-hairline)]">
+                {activeBranch.editorialNote[lang]}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Direct Readable Entries Cards */}
+        {encyclopediaEntries.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {encyclopediaEntries.map((entry) => {
+              const displayTitle = isAr
+                ? entry.titleAr
+                : entry.titleEn || entry.titleAr;
+              const displaySummary = isAr
+                ? entry.summaryAr || entry.bodyAr
+                : entry.summaryEn || entry.bodyEn || entry.summaryAr || entry.bodyAr;
+              const displaySource = localizeSourceLabel(entry.sourceName, lang);
+
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => navigate({ view: 'entry', id: entry.id })}
+                  className="text-start p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--accent-gold)] transition-colors space-y-3 cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                      <span className="font-semibold text-[var(--accent-secondary)]">
+                        {t.layers[entry.knowledgeLayer]?.title}
+                      </span>
+                      {entry.hadithGrade && (
+                        <span>· {HADITH_GRADE_LABELS[entry.hadithGrade][lang]}</span>
+                      )}
+                    </div>
+
+                    <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)] leading-snug">
+                      {displayTitle}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-3 leading-relaxed">
+                      {displaySummary}
+                    </p>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--text-muted)] truncate">
+                      {isAr ? 'المصدر:' : 'Source:'}{' '}
+                      <strong className="text-[var(--text-secondary)]">{displaySource}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] shrink-0">
+                      <span>{isAr ? 'اقرأ المادة كاملة' : 'Read Full Article'}</span>
+                      <ForwardArrow className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center space-y-2">
+            <p className="text-sm text-[var(--text-secondary)]">
+              {isAr
+                ? 'لا توجد مواد مطابقة لعبارة البحث هنا.'
+                : 'No published entries match this search filter.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEntrySearch('');
+                setSelectedBranchId('all');
+              }}
+              className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
+            >
+              {isAr ? 'عرض جميع مواد الموسوعة' : 'Show All Entries'}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Custom CMS Blocks (if published by Admin) */}
+      {cmsOverride && cmsOverride.blocks.length > 0 && (
+        <CmsBlocksRenderer blocks={cmsOverride.blocks} />
+      )}
+
+      {/* Interactive Age Tracks for Al-Zahid Buds */}
+      {encyclopedia.ageTracks && encyclopedia.ageTracks.length > 0 && (
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
+          <div className="space-y-1">
+            <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+              {t.encyclopedia.ageTracksTitle}
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+              {t.encyclopedia.ageTracksSubtitle}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {encyclopedia.ageTracks.map((track) => {
+              const active = track.id === selectedAgeTrackId;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() => setSelectedAgeTrackId(track.id)}
+                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-center text-xs sm:text-sm font-semibold cursor-pointer ${
+                    active
+                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {track.range[lang]}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedAgeTrack && (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-1.5">
+              <div className="text-xs font-semibold text-[var(--accent-secondary)]">
+                {selectedAgeTrack.range[lang]} · {selectedAgeTrack.approach[lang]}
+              </div>
+              <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                {selectedAgeTrack.title[lang]}
+              </h3>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                {selectedAgeTrack.description[lang]}
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Collapsible Quiet "About this Encyclopedia" Drawer (No Longer Clutters the Top!) */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowOverviewDrawer((v) => !v)}
+          aria-expanded={showOverviewDrawer}
+          className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start cursor-pointer hover:bg-[var(--bg-canvas)]/50"
+        >
+          <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+            <Info className="w-4 h-4 text-[var(--accent-secondary)]" />
+            <span>
+              {isAr
+                ? `عن ${encyclopedia.shortTitle.ar} ومنهجها العلمي`
+                : `About ${encyclopedia.shortTitle.en} & Methodology`}
+            </span>
+          </span>
+          {showOverviewDrawer ? (
+            <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+          )}
+        </button>
+
+        {showOverviewDrawer && (
+          <div className="px-5 pb-5 pt-2 border-t border-[var(--border-hairline)] space-y-4">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {encyclopedia.mission[lang]}
+            </p>
+            {encyclopedia.specialNotice &&
+              (isStaff || encyclopedia.specialNotice.type !== 'licensing') && (
+              <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-[var(--accent-secondary)] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-[var(--text-primary)]">
+                    {encyclopedia.specialNotice.title[lang]}
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {encyclopedia.specialNotice.body[lang]}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Related Encyclopedias Navigation */}
+      {relatedEncyclopedias.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+            {t.encyclopedia.relatedHeading}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {relatedEncyclopedias.map((rel) => (
+              <button
+                key={rel.id}
+                type="button"
+                onClick={() => navigate({ view: 'encyclopedia', slug: rel.id })}
+                className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center gap-2 text-xs text-[var(--accent-secondary)]">
+                  <EncyclopediaIcon iconKey={rel.iconKey} className="w-4 h-4" />
+                  <span>{t.groups[rel.group].title}</span>
+                </div>
+                <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
+                  {rel.title[lang]}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

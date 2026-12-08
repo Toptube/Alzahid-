@@ -1,0 +1,662 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Bookmark,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  Globe,
+  LayoutDashboard,
+  Menu,
+  Moon,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { useCms } from '../context/CmsContext';
+import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+import { BrandMark } from './BrandMark';
+import { EncyclopediaIcon } from './EncyclopediaIcon';
+import { ZahedChatbotWidget } from './ZahedChatbotWidget';
+import { CmsActionButton } from './CmsBlocksRenderer';
+import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
+import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
+
+interface LayoutShellProps {
+  children: React.ReactNode;
+}
+
+export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
+  const {
+    lang,
+    toggleLang,
+    theme,
+    toggleTheme,
+    t,
+    route,
+    navigate,
+    bookmarks,
+  } = useApp();
+  const { user, isStaff } = useAuth();
+  const { settings, publishedPages } = useCms();
+
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [offlineModalOpen, setOfflineModalOpen] = useState(false);
+
+  // CRITICAL REQUIREMENT (Section 6 & 28): All encyclopedia submenus start CLOSED by default on first entry.
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  const groupedEncyclopedias = useMemo(() => {
+    const orderMap = new Map(settings.menu.encyclopediaOrder.map((id, idx) => [id, idx]));
+    const hiddenSet = new Set(settings.menu.hiddenEncyclopediaIds);
+    const orderedAll = [...ENCYCLOPEDIAS]
+      .filter((e) => !hiddenSet.has(e.id))
+      .sort((a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100));
+
+    return settings.menu.groupOrder.map((groupId) => ({
+      id: groupId,
+      meta: t.groups[groupId],
+      items: orderedAll.filter((e) => e.group === groupId),
+    }));
+  }, [t, settings.menu]);
+
+  const navCustomPages = useMemo(
+    () => publishedPages.filter((p) => p.pageType === 'custom' && p.showInNav),
+    [publishedPages]
+  );
+
+  const footerButtons = useMemo(
+    () => settings.globalButtons.filter((b) => b.placement === 'footer'),
+    [settings.globalButtons]
+  );
+
+  const toggleSubmenu = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    setExpandedIds(new Set(ENCYCLOPEDIAS.map((e) => e.id)));
+  };
+
+  const collapseAll = () => {
+    setExpandedIds(new Set());
+  };
+
+  const handleGoToEncyclopedia = (slug: string, branchId?: string) => {
+    const isAlreadyActiveEnc =
+      !branchId && route.view === 'encyclopedia' && route.slug === slug;
+
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (isAlreadyActiveEnc && next.has(slug)) {
+        next.delete(slug);
+      } else {
+        next.add(slug);
+      }
+      return next;
+    });
+
+    navigate({ view: 'encyclopedia', slug, branchId });
+    if (branchId || !ENCYCLOPEDIAS.find((e) => e.id === slug)?.branches.length) {
+      setMobileDrawerOpen(false);
+    }
+  };
+
+  const handleNavEncyclopedias = () => {
+    if (route.view !== 'home') {
+      navigate({ view: 'home' });
+      setTimeout(() => {
+        document.getElementById('encyclopedias-gateway')?.scrollIntoView({ behavior: 'smooth' });
+      }, 80);
+    } else {
+      document.getElementById('encyclopedias-gateway')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const ClosedChevron = lang === 'ar' ? ChevronLeft : ChevronRight;
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
+      <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--text-muted)]">
+          {t.nav.sidebarTitle}
+        </span>
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={expandedIds.size > 0 ? collapseAll : expandAll}
+            className="text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0 py-1 px-1.5 rounded transition-colors cursor-pointer"
+          >
+            {expandedIds.size > 0 ? t.nav.collapseAll : t.nav.expandAll}
+          </button>
+        </div>
+      </div>
+
+      <nav
+        aria-label={t.nav.sidebarTitle}
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-6"
+      >
+        {groupedEncyclopedias.map((group) => (
+          <div key={group.id}>
+            <div className="px-2 mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="text-xs font-semibold text-[var(--text-muted)]">
+                {group.meta.title}
+              </h2>
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                {group.meta.countLabel}
+              </span>
+            </div>
+
+            <ul className="space-y-0.5">
+              {group.items.map((enc) => {
+                const isActive =
+                  (route.view === 'encyclopedia' && route.slug === enc.id) ||
+                  (route.view === 'search' && enc.id === 'global-search');
+                const isExpanded = expandedIds.has(enc.id);
+                const hasBranches = enc.branches.length > 0;
+
+                return (
+                  <li key={enc.id}>
+                    <div
+                      className={`group flex items-center justify-between rounded-lg transition-colors duration-150 ${
+                        isActive
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--bg-surface-elevated)] dark:text-[var(--zahed-gold)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleGoToEncyclopedia(enc.id)}
+                        className="flex-1 flex items-center gap-2.5 min-h-[40px] px-2.5 py-2 text-start text-sm font-medium cursor-pointer min-w-0"
+                      >
+                        <EncyclopediaIcon
+                          iconKey={enc.iconKey}
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive
+                              ? 'text-[var(--zahed-gold)]'
+                              : 'text-[var(--accent-secondary)]'
+                          }`}
+                        />
+                        <span className="truncate">{enc.shortTitle[lang]}</span>
+                      </button>
+
+                      {hasBranches && (
+                        <button
+                          type="button"
+                          onClick={() => toggleSubmenu(enc.id)}
+                          aria-expanded={isExpanded}
+                          aria-label={
+                            isExpanded
+                              ? `${t.nav.collapseSection}: ${enc.shortTitle[lang]}`
+                              : `${t.nav.expandSection}: ${enc.shortTitle[lang]}`
+                          }
+                          className={`min-w-[36px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
+                            isActive
+                              ? 'text-[var(--zahed-ivory)]/80 hover:text-[var(--zahed-gold)] dark:text-[var(--zahed-gold)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ClosedChevron className="w-4 h-4" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {hasBranches && isExpanded && (
+                      <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
+                        {enc.branches.map((branch) => {
+                          const isBranchActive =
+                            route.view === 'encyclopedia' &&
+                            route.slug === enc.id &&
+                            route.branchId === branch.id;
+
+                          return (
+                            <li key={branch.id}>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                  isBranchActive
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
+                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                }`}
+                              >
+                                {branch.title[lang]}
+                              </button>
+                            </li>
+                          );
+                        })}
+
+                        {/* Offline Quran Download Manager as the LAST item inside the Quran submenu */}
+                        {enc.id === 'quran' && (
+                          <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMobileDrawerOpen(false);
+                                setOfflineModalOpen(true);
+                              }}
+                              className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
+                            >
+                              <Download className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {lang === 'ar'
+                                  ? 'التحميل أوفلاين (المصحف والتلاوات)'
+                                  : 'Offline Quran Downloads'}
+                              </span>
+                            </button>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+
+        {navCustomPages.length > 0 && (
+          <div>
+            <div className="px-2 mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="text-xs font-semibold text-[var(--text-muted)]">
+                {lang === 'ar' ? 'صفحات إضافية' : 'Additional Pages'}
+              </h2>
+            </div>
+            <ul className="space-y-0.5">
+              {navCustomPages.map((cp) => {
+                const isActive = route.view === 'custom_page' && route.slug === cp.slug;
+                return (
+                  <li key={cp.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate({ view: 'custom_page', slug: cp.slug });
+                        setMobileDrawerOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 min-h-[40px] px-2.5 py-2 rounded-lg text-start text-sm font-medium cursor-pointer transition-colors ${
+                        isActive
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--bg-surface-elevated)] dark:text-[var(--zahed-gold)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+                      }`}
+                    >
+                      <FileText className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
+                      <span className="truncate">
+                        {lang === 'ar' ? cp.titleAr : cp.titleEn || cp.titleAr}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {/* PWA App Install Entry at Bottom of Sidebar */}
+        <div className="pt-3 border-t border-[var(--border-hairline)]">
+          <PWAInstallButton lang={lang} variant="sidebar" />
+        </div>
+      </nav>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Compact Single-Row Top Bar (<= 64px height, balanced & never overflowing on narrow phones) */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+        <div className="h-full max-w-[1440px] mx-auto px-2 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-4">
+          {/* Zone 1: Mobile menu trigger + Official Derived Icon (Wordmark shown on sm+ to keep mobile clean) */}
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label={t.nav.openMenu}
+              title={t.nav.openMenu}
+              className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] shrink-0 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'home' })}
+              aria-label={t.brand.name}
+              title={t.brand.name}
+              className="flex items-center gap-2 text-start cursor-pointer whitespace-nowrap shrink-0 rounded-lg py-0.5"
+            >
+              <BrandMark variant="icon" size="sm" />
+              <span className="hidden sm:inline font-editorial text-lg sm:text-xl font-bold tracking-tight text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] whitespace-nowrap shrink-0">
+                {t.brand.name}
+              </span>
+            </button>
+          </div>
+
+          {/* Zone 2: 4 Clean Single-Line Navigation Links */}
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'home' })}
+              className={`py-1 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                route.view === 'home'
+                  ? 'border-[var(--zahed-gold)] text-[var(--text-primary)] font-semibold'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.nav.home}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNavEncyclopedias}
+              className={`py-1 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                route.view === 'encyclopedia' &&
+                route.slug !== 'my-library' &&
+                route.slug !== 'global-search'
+                  ? 'border-[var(--zahed-gold)] text-[var(--text-primary)] font-semibold'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.nav.encyclopedias}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'methodology' })}
+              className={`py-1 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                route.view === 'methodology'
+                  ? 'border-[var(--zahed-gold)] text-[var(--text-primary)] font-semibold'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.nav.methodology}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'search' })}
+              className={`py-1 whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                route.view === 'search' ||
+                (route.view === 'encyclopedia' && route.slug === 'global-search')
+                  ? 'border-[var(--zahed-gold)] text-[var(--text-primary)] font-semibold'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.nav.search}
+            </button>
+          </nav>
+
+          {/* Zone 3: Sleek Compact Action Controls (Zero Overflow at Every Viewport Width) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
+              aria-label={t.nav.myLibrary}
+              title={t.nav.myLibrary}
+              className={`relative w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
+                route.view === 'encyclopedia' && route.slug === 'my-library'
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <Bookmark className="w-4 h-4 shrink-0" />
+              {bookmarks.length > 0 && (
+                <span className="absolute -top-1 -end-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                  {bookmarks.length}
+                </span>
+              )}
+            </button>
+
+            {isStaff && (
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'admin', tab: 'overview' })}
+                aria-label={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
+                title={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
+                className={`w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
+                  route.view === 'admin'
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--accent-gold)]'
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'account' })}
+              aria-label={
+                user
+                  ? lang === 'ar'
+                    ? 'حسابي'
+                    : 'Account'
+                  : lang === 'ar'
+                    ? 'تسجيل الدخول'
+                    : 'Sign In'
+              }
+              title={
+                user
+                  ? lang === 'ar'
+                    ? 'حسابي'
+                    : 'Account'
+                  : lang === 'ar'
+                    ? 'تسجيل الدخول'
+                    : 'Sign In'
+              }
+              className={`h-9 w-9 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                route.view === 'account'
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <User className="w-4 h-4 shrink-0" />
+              <span className="hidden xl:inline">
+                {user
+                  ? lang === 'ar'
+                    ? 'حسابي'
+                    : 'Account'
+                  : lang === 'ar'
+                    ? 'دخول'
+                    : 'Sign In'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
+              title={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
+              className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)] shrink-0 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-[var(--zahed-gold)]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--zahed-petrol)]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={t.nav.switchToOtherLang}
+              title={t.nav.switchToOtherLang}
+              className="h-9 px-2 sm:h-10 sm:px-3 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {mobileDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.nav.sidebarTitle}
+        >
+          <div
+            className="fixed inset-0 bg-[var(--zahed-midnight)]/55 backdrop-blur-[2px]"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-[86vw] max-w-xs h-full bg-[var(--bg-sidebar)] border-e border-[var(--border-hairline)] flex flex-col shadow-xl">
+            <div className="h-16 px-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <BrandMark variant="icon" size="sm" />
+                <span className="font-editorial text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+                  {t.brand.name}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label={t.nav.closeMenu}
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Mobile Nav Links */}
+            <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] flex items-center gap-1.5 overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  navigate({ view: 'home' });
+                  setMobileDrawerOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--bg-surface)] text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.nav.home}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate({ view: 'methodology' });
+                  setMobileDrawerOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--bg-surface)] text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.nav.methodology}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate({ view: 'search' });
+                  setMobileDrawerOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--bg-surface)] text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.nav.search}
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-hidden">{sidebarContent}</div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Workspace: Persistent Desktop Sidebar + Content Column */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
+        <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
+          {sidebarContent}
+        </aside>
+
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="flex-1 px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
+            {children}
+          </main>
+
+          {/* Quiet Institutional Footer */}
+          <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-4 sm:px-6 lg:px-10 py-8">
+            <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="flex items-start gap-3">
+                <BrandMark variant="icon" size="sm" className="mt-0.5" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <span className="font-editorial text-base">{t.brand.name}</span>
+                    <span aria-hidden="true" className="text-[var(--zahed-gold)]">·</span>
+                    <span className="text-xs font-normal text-[var(--text-secondary)]">
+                      {t.brand.tagline}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
+                    {t.footer.rightsNote}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-secondary)]">
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {t.footer.methodologyLink}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'methodology', tab: 'design' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {t.footer.designSystemLink}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'search' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {t.footer.searchLink}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {t.footer.libraryLink}
+                </button>
+              </div>
+            </div>
+            {footerButtons.length > 0 && (
+              <div className="max-w-5xl mx-auto mt-5 pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2.5">
+                {footerButtons.map((btn) => (
+                  <CmsActionButton key={btn.id} btn={btn} />
+                ))}
+              </div>
+            )}
+          </footer>
+        </div>
+      </div>
+
+      <ZahedChatbotWidget />
+      <OfflineStatusBanner lang={lang} />
+
+      {offlineModalOpen && (
+        <QuranOfflineDownloadModal
+          lang={lang}
+          onClose={() => setOfflineModalOpen(false)}
+          onOpenQuran={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+        />
+      )}
+    </div>
+  );
+};

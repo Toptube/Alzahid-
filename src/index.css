@@ -1,0 +1,225 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   AL-ZAHID | الزاهد — CENTRALIZED DESIGN SYSTEM TOKENS
+   Day Mode: Warm Ivory, Sand Beige, Deep Petrol Blue, Olive Green, Muted Gold
+   Night Mode: Deep Midnight Petrol, Soft Petrol Surfaces, Warm Ivory Ink
+   ========================================================================== */
+
+:root {
+  /* Core Brand Palette */
+  --zahed-petrol: #123b46;
+  --zahed-petrol-hover: #0d2e37;
+  --zahed-midnight: #102a3a;
+  --zahed-olive: #68734b;
+  --zahed-olive-soft: #87906a;
+  --zahed-sand: #d8c6a5;
+  --zahed-ivory: #f4efe4;
+  --zahed-gold: #c6a15b;
+  --zahed-gold-deep: #9c7938;
+  --zahed-ink: #202b2b;
+
+  /* Semantic Surface Tokens (Day Mode) */
+  --bg-canvas: #f4efe4;
+  --bg-surface: #faf7f0;
+  --bg-surface-subtle: #ece4d4;
+  --bg-surface-elevated: #fcfaf4;
+  --bg-sidebar: #efe9dc;
+
+  /* Semantic Text Tokens (Day Mode - WCAG AA verified) */
+  --text-primary: #202b2b;
+  --text-secondary: #435050;
+  --text-muted: #5d6864;
+  --text-on-accent: #f4efe4;
+
+  /* Semantic Border & Accent Tokens (Day Mode) */
+  --border-hairline: rgba(18, 59, 70, 0.13);
+  --border-strong: rgba(18, 59, 70, 0.24);
+  --accent-primary: #123b46;
+  --accent-secondary: #68734b;
+  --accent-gold: #9c7938;
+  --accent-gold-line: rgba(198, 161, 91, 0.45);
+  --focus-ring: #123b46;
+
+  /* Semantic Feedback Tokens */
+  --status-approved: #4f6339;
+  --status-review: #946c26;
+  --status-draft: #516166;
+  --status-alert: #8f3a34;
+
+  /* Typography */
+  --font-display-ar: "Amiri", Georgia, serif;
+  --font-scripture-ar: "Scheherazade New", "Amiri", Georgia, serif;
+  --font-body-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-display-en: "Cormorant Garamond", Georgia, serif;
+  --font-body-en: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+.dark {
+  /* Semantic Surface Tokens (Night Mode — Midnight Petrol, never harsh black) */
+  --bg-canvas: #102a3a;
+  --bg-surface: #153547;
+  --bg-surface-subtle: #193e52;
+  --bg-surface-elevated: #1b4358;
+  --bg-sidebar: #0d2331;
+
+  /* Semantic Text Tokens (Night Mode — Warm Ivory with optical comfort) */
+  --text-primary: #f4efe4;
+  --text-secondary: #d8cfc0;
+  --text-muted: #b1bebd;
+  --text-on-accent: #102a3a;
+
+  /* Semantic Border & Accent Tokens (Night Mode) */
+  --border-hairline: rgba(216, 198, 165, 0.14);
+  --border-strong: rgba(216, 198, 165, 0.28);
+  --accent-primary: #c6a15b;
+  --accent-secondary: #87906a;
+  --accent-gold: #c6a15b;
+  --accent-gold-line: rgba(198, 161, 91, 0.35);
+  --focus-ring: #c6a15b;
+
+  /* Semantic Feedback Tokens (Night Mode) */
+  --status-approved: #a8bc86;
+  --status-review: #dfbd79;
+  --status-draft: #a8bcc2;
+  --status-alert: #e09189;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[lang="ar"] body {
+    font-family: var(--font-body-ar);
+    line-height: 1.75;
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-body-en);
+    line-height: 1.65;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Display typography utility that automatically respects active language */
+.font-editorial {
+  text-wrap: balance;
+}
+
+html[lang="ar"] .font-editorial {
+  font-family: var(--font-display-ar);
+  line-height: 1.38;
+}
+
+html[lang="en"] .font-editorial {
+  font-family: var(--font-display-en);
+  line-height: 1.15;
+}
+
+/* Authentic Classical Naskh / Quranic & Hadith Arabic Typography */
+.font-scripture {
+  font-family: var(--font-scripture-ar);
+  line-height: 2.25;
+  letter-spacing: 0;
+}
+
+/* Global Tactile Press Feedback: immediate visual/color response on press, smooth return on release */
+button:not(:disabled):not(.zahed-floating-avatar),
+a[role="button"] {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 110ms ease,
+    filter 110ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):not(.zahed-floating-avatar):active,
+a[role="button"]:active {
+  transform: scale(0.97);
+  filter: brightness(0.91);
+  box-shadow: inset 0 2px 4px rgba(16, 42, 58, 0.22);
+}
+
+.dark button:not(:disabled):not(.zahed-floating-avatar):active,
+.dark a[role="button"]:active {
+  filter: brightness(1.14);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.34);
+}
+
+/* Subtle architectural geometric backdrop (restrained, low-contrast) */
+.zahed-geo-surface {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(198, 161, 91, 0.14) 1px,
+    transparent 0
+  );
+  background-size: 28px 28px;
+}
+
+.dark .zahed-geo-surface {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(198, 161, 91, 0.09) 1px,
+    transparent 0
+  );
+}
+
+/* Reading scale preference */
+html[data-reading-scale="large"] {
+  font-size: 17.5px;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle custom scrollbars matching palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--zahed-gold);
+}

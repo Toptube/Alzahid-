@@ -1,0 +1,1222 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HELPER PRIMITIVES
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'hmb.top.tube@gmail.com',
+          'sambasuony@gmail.com'
+        ];
+    }
+
+    function hasAssignedRole(allowedRoles) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role in allowedRoles;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || hasAssignedRole(['super_admin']);
+    }
+
+    function isEditor() {
+      return isSuperAdmin() || hasAssignedRole(['editor']);
+    }
+
+    function isReviewer() {
+      return isSuperAdmin() || hasAssignedRole(['reviewer']);
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || hasAssignedRole(['editor', 'reviewer', 'moderator']);
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS (SYNCHRONIZED WITH firebase-blueprint.json)
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'preferredLang',
+          'preferredTheme',
+          'readingScale',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'birthDate',
+          'gender',
+          'country',
+          'bio',
+          'preferredLang',
+          'preferredTheme',
+          'readingScale',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 60000))
+        && (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 16))
+        && (!('gender' in data) || (data.gender in ['male', 'female', 'prefer_not_to_say']))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && data.preferredLang in ['ar', 'en']
+        && data.preferredTheme in ['light', 'dark']
+        && data.readingScale in ['normal', 'large']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleAssignment(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'assignedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'assignedBy', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && data.role in ['super_admin', 'editor', 'reviewer', 'moderator', 'member']
+        && data.assignedBy is string
+        && data.assignedBy.size() >= 3
+        && data.assignedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll(['id', 'ownerId', 'type', 'encyclopediaId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'type', 'encyclopediaId', 'branchId', 'createdAt'])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == bookmarkId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type in ['encyclopedia', 'branch']
+        && data.encyclopediaId is string
+        && data.encyclopediaId.size() >= 1
+        && data.encyclopediaId.size() <= 64
+        && data.encyclopediaId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReminder(data, userId, reminderId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'notes',
+          'dueAt',
+          'completed',
+          'encyclopediaId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == reminderId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 600))
+        && (!('dueAt' in data) || (data.dueAt is string && data.dueAt.size() <= 40))
+        && data.completed is bool
+        && (!('encyclopediaId' in data) || (data.encyclopediaId is string && data.encyclopediaId.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContentEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id',
+          'encyclopediaId',
+          'knowledgeLayer',
+          'titleAr',
+          'bodyAr',
+          'sourceName',
+          'status',
+          'rightsStatus',
+          'authorId',
+          'authorEmail',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'encyclopediaId',
+          'branchId',
+          'knowledgeLayer',
+          'titleAr',
+          'titleEn',
+          'bodyAr',
+          'bodyEn',
+          'summaryAr',
+          'summaryEn',
+          'tags',
+          'sourceName',
+          'sourceAuthor',
+          'sourceEdition',
+          'sourcePage',
+          'sourceUrl',
+          'surahNumber',
+          'surahNameAr',
+          'ayahNumber',
+          'ayahEndNumber',
+          'revelationType',
+          'juzNumber',
+          'hadithNarrator',
+          'hadithBook',
+          'hadithNumber',
+          'hadithGrade',
+          'hadithGrader',
+          'commentatorName',
+          'madhhabOrSchool',
+          'status',
+          'rightsStatus',
+          'authorId',
+          'authorEmail',
+          'authorName',
+          'reviewerId',
+          'reviewerEmail',
+          'reviewerName',
+          'reviewerNotes',
+          'approvedAt',
+          'publishedAt',
+          'importBatchId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == entryId
+        && data.encyclopediaId is string
+        && data.encyclopediaId.size() >= 1
+        && data.encyclopediaId.size() <= 64
+        && data.encyclopediaId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 80))
+        && data.knowledgeLayer in ['scripture', 'tafsir_commentary', 'fiqh_opinion', 'editorial_summary', 'human_sciences']
+        && data.titleAr is string
+        && data.titleAr.size() >= 1
+        && data.titleAr.size() <= 240
+        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 240))
+        && data.bodyAr is string
+        && data.bodyAr.size() >= 1
+        && data.bodyAr.size() <= 40000
+        && (!('bodyEn' in data) || (data.bodyEn is string && data.bodyEn.size() <= 40000))
+        && (!('summaryAr' in data) || (data.summaryAr is string && data.summaryAr.size() <= 800))
+        && (!('summaryEn' in data) || (data.summaryEn is string && data.summaryEn.size() <= 800))
+        && (!('tags' in data) || (
+          data.tags is list
+          && data.tags.size() <= 15
+          && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 60))
+        ))
+        && data.sourceName is string
+        && data.sourceName.size() >= 1
+        && data.sourceName.size() <= 240
+        && (!('sourceAuthor' in data) || (data.sourceAuthor is string && data.sourceAuthor.size() <= 180))
+        && (!('sourceEdition' in data) || (data.sourceEdition is string && data.sourceEdition.size() <= 180))
+        && (!('sourcePage' in data) || (data.sourcePage is string && data.sourcePage.size() <= 120))
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500))
+        && (!('surahNumber' in data) || (data.surahNumber is number && data.surahNumber >= 1 && data.surahNumber <= 114))
+        && (!('surahNameAr' in data) || (data.surahNameAr is string && data.surahNameAr.size() <= 80))
+        && (!('ayahNumber' in data) || (data.ayahNumber is number && data.ayahNumber >= 1 && data.ayahNumber <= 286))
+        && (!('ayahEndNumber' in data) || (data.ayahEndNumber is number && data.ayahEndNumber >= 1 && data.ayahEndNumber <= 286))
+        && (!('revelationType' in data) || (data.revelationType in ['makki', 'madani']))
+        && (!('juzNumber' in data) || (data.juzNumber is number && data.juzNumber >= 1 && data.juzNumber <= 30))
+        && (!('hadithNarrator' in data) || (data.hadithNarrator is string && data.hadithNarrator.size() <= 180))
+        && (!('hadithBook' in data) || (data.hadithBook is string && data.hadithBook.size() <= 180))
+        && (!('hadithNumber' in data) || (data.hadithNumber is string && data.hadithNumber.size() <= 64))
+        && (!('hadithGrade' in data) || (data.hadithGrade in ['sahih', 'hasan', 'daif', 'mawdu', 'unverified']))
+        && (!('hadithGrader' in data) || (data.hadithGrader is string && data.hadithGrader.size() <= 180))
+        && (!('commentatorName' in data) || (data.commentatorName is string && data.commentatorName.size() <= 180))
+        && (!('madhhabOrSchool' in data) || (data.madhhabOrSchool is string && data.madhhabOrSchool.size() <= 120))
+        && data.status in ['draft', 'in_review', 'approved', 'published', 'rejected']
+        && data.rightsStatus in ['owned', 'licensed', 'public_domain', 'needs_permission']
+        && !(data.status == 'published' && data.rightsStatus == 'needs_permission')
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorEmail is string
+        && data.authorEmail.size() >= 3
+        && data.authorEmail.size() <= 254
+        && (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100))
+        && (!('reviewerId' in data) || (data.reviewerId is string && data.reviewerId.size() <= 128))
+        && (!('reviewerEmail' in data) || (data.reviewerEmail is string && data.reviewerEmail.size() <= 254))
+        && (!('reviewerName' in data) || (data.reviewerName is string && data.reviewerName.size() <= 100))
+        && (!('reviewerNotes' in data) || (data.reviewerNotes is string && data.reviewerNotes.size() <= 1000))
+        && (!('approvedAt' in data) || (data.approvedAt is string && data.approvedAt.size() <= 40))
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 40))
+        && (!('importBatchId' in data) || (data.importBatchId is string && data.importBatchId.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCmsSettings(data, settingId) {
+      return data.keys().hasAll(['id', 'themeJson', 'menuJson', 'buttonsJson', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'themeJson', 'menuJson', 'buttonsJson', 'updatedBy', 'updatedAt'])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == settingId
+        && data.themeJson is string
+        && data.themeJson.size() <= 16000
+        && data.menuJson is string
+        && data.menuJson.size() <= 32000
+        && data.buttonsJson is string
+        && data.buttonsJson.size() <= 32000
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 3
+        && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCmsPage(data, pageId) {
+      return data.keys().hasAll([
+          'id',
+          'slug',
+          'pageType',
+          'titleAr',
+          'blocksJson',
+          'order',
+          'showInNav',
+          'status',
+          'rightsStatus',
+          'authorId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'slug',
+          'pageType',
+          'encyclopediaId',
+          'titleAr',
+          'titleEn',
+          'subtitleAr',
+          'subtitleEn',
+          'missionAr',
+          'missionEn',
+          'blocksJson',
+          'buttonsJson',
+          'order',
+          'showInNav',
+          'status',
+          'rightsStatus',
+          'reviewerNotes',
+          'authorId',
+          'reviewerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == pageId
+        && data.slug is string
+        && data.slug.size() >= 1
+        && data.slug.size() <= 80
+        && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.pageType in ['home', 'encyclopedia', 'custom']
+        && (!('encyclopediaId' in data) || (data.encyclopediaId is string && data.encyclopediaId.size() <= 64))
+        && data.titleAr is string
+        && data.titleAr.size() >= 1
+        && data.titleAr.size() <= 200
+        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 200))
+        && (!('subtitleAr' in data) || (data.subtitleAr is string && data.subtitleAr.size() <= 400))
+        && (!('subtitleEn' in data) || (data.subtitleEn is string && data.subtitleEn.size() <= 400))
+        && (!('missionAr' in data) || (data.missionAr is string && data.missionAr.size() <= 1600))
+        && (!('missionEn' in data) || (data.missionEn is string && data.missionEn.size() <= 1600))
+        && data.blocksJson is string
+        && data.blocksJson.size() <= 250000
+        && (!('buttonsJson' in data) || (data.buttonsJson is string && data.buttonsJson.size() <= 32000))
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 10000
+        && data.showInNav is bool
+        && data.status in ['draft', 'in_review', 'approved', 'published', 'rejected']
+        && data.rightsStatus in ['owned', 'licensed', 'public_domain', 'needs_permission']
+        && !(data.status == 'published' && data.rightsStatus == 'needs_permission')
+        && (!('reviewerNotes' in data) || (data.reviewerNotes is string && data.reviewerNotes.size() <= 600))
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && (!('reviewerId' in data) || (data.reviewerId is string && data.reviewerId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCmsRevision(data, revisionId) {
+      return data.keys().hasAll([
+          'id',
+          'targetType',
+          'targetId',
+          'label',
+          'snapshotJson',
+          'actorUid',
+          'actorEmail',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'targetType',
+          'targetId',
+          'label',
+          'snapshotJson',
+          'actorUid',
+          'actorEmail',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == revisionId
+        && data.targetType in ['page', 'settings']
+        && data.targetId is string
+        && data.targetId.size() >= 1
+        && data.targetId.size() <= 128
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 200
+        && data.snapshotJson is string
+        && data.snapshotJson.size() >= 2
+        && data.snapshotJson.size() <= 260000
+        && data.actorUid is string
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string
+        && data.actorEmail.size() >= 3
+        && data.actorEmail.size() <= 254
+        && data.actorEmail.lower() == request.auth.token.email.lower()
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCmsMedia(data, mediaId) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'url',
+          'mimeType',
+          'originalKB',
+          'compressedKB',
+          'width',
+          'height',
+          'storageType',
+          'uploadedBy',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'altAr',
+          'altEn',
+          'url',
+          'mimeType',
+          'originalKB',
+          'compressedKB',
+          'width',
+          'height',
+          'storageType',
+          'uploadedBy',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == mediaId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 160
+        && (!('altAr' in data) || (data.altAr is string && data.altAr.size() <= 240))
+        && (!('altEn' in data) || (data.altEn is string && data.altEn.size() <= 240))
+        && data.url is string
+        && data.url.size() >= 1
+        && data.url.size() <= 220000
+        && data.mimeType is string
+        && data.mimeType.size() >= 3
+        && data.mimeType.size() <= 64
+        && data.originalKB is number
+        && data.originalKB >= 0
+        && data.compressedKB is number
+        && data.compressedKB >= 0
+        && data.width is number
+        && data.width >= 0
+        && data.height is number
+        && data.height >= 0
+        && data.storageType in ['firebase_storage', 'compressed_inline', 'external_url']
+        && data.uploadedBy is string
+        && data.uploadedBy.size() >= 3
+        && data.uploadedBy.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnalyticsSession(data, sessionId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'dateKey',
+          'country',
+          'gender',
+          'ageGroup',
+          'deviceType',
+          'pageViews',
+          'clicks',
+          'lastPath',
+          'topPathsJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'dateKey',
+          'country',
+          'gender',
+          'ageGroup',
+          'deviceType',
+          'pageViews',
+          'clicks',
+          'lastPath',
+          'topPathsJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == sessionId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.country is string
+        && data.country.size() <= 80
+        && data.gender in ['male', 'female', 'prefer_not_to_say', 'unknown']
+        && data.ageGroup in ['under_18', '18_24', '25_34', '35_44', '45_59', '60_plus', 'unknown']
+        && data.deviceType in ['mobile', 'tablet', 'desktop']
+        && data.pageViews is number
+        && data.pageViews >= 0
+        && data.pageViews <= 100000
+        && data.clicks is number
+        && data.clicks >= 0
+        && data.clicks <= 100000
+        && data.lastPath is string
+        && data.lastPath.size() <= 120
+        && data.topPathsJson is string
+        && data.topPathsJson.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll([
+          'id',
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'targetCollection',
+          'targetId',
+          'summary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'targetCollection',
+          'targetId',
+          'summary',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == logId
+        && data.actorUid is string
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string
+        && data.actorEmail.size() >= 3
+        && data.actorEmail.size() <= 254
+        && data.actorRole in ['super_admin', 'editor', 'reviewer', 'moderator']
+        && data.action is string
+        && data.action.size() >= 1
+        && data.action.size() <= 80
+        && data.targetCollection is string
+        && data.targetCollection.size() >= 1
+        && data.targetCollection.size() <= 64
+        && data.targetId is string
+        && data.targetId.size() >= 1
+        && data.targetId.size() <= 128
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatbotSettings(data, settingId) {
+      return data.keys().hasAll([
+          'id',
+          'glossaryJson',
+          'welcomeAr',
+          'welcomeEn',
+          'suggestedJson',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'glossaryJson',
+          'welcomeAr',
+          'welcomeEn',
+          'toneNoteAr',
+          'suggestedJson',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == settingId
+        && data.glossaryJson is string
+        && data.glossaryJson.size() >= 2
+        && data.glossaryJson.size() <= 64000
+        && data.welcomeAr is string
+        && data.welcomeAr.size() >= 1
+        && data.welcomeAr.size() <= 600
+        && data.welcomeEn is string
+        && data.welcomeEn.size() >= 1
+        && data.welcomeEn.size() <= 600
+        && (!('toneNoteAr' in data) || (data.toneNoteAr is string && data.toneNoteAr.size() <= 800))
+        && data.suggestedJson is string
+        && data.suggestedJson.size() >= 2
+        && data.suggestedJson.size() <= 24000
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 3
+        && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatbotUnanswered(data, questionId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'questionText',
+          'lang',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'askerName',
+          'askerEmail',
+          'questionText',
+          'lang',
+          'pageContext',
+          'status',
+          'adminNotes',
+          'linkedEntryId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == questionId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && (!('askerName' in data) || (data.askerName is string && data.askerName.size() <= 100))
+        && (!('askerEmail' in data) || (data.askerEmail is string && data.askerEmail.size() <= 254))
+        && data.questionText is string
+        && data.questionText.size() >= 1
+        && data.questionText.size() <= 600
+        && data.lang in ['ar', 'en']
+        && (!('pageContext' in data) || (data.pageContext is string && data.pageContext.size() <= 120))
+        && data.status in ['pending', 'answered', 'dismissed']
+        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 800))
+        && (!('linkedEntryId' in data) || (data.linkedEntryId is string && data.linkedEntryId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatbotFeedback(data, feedbackId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'queryText',
+          'rating',
+          'matchedCount',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'queryText',
+          'rating',
+          'matchedCount',
+          'pageContext',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == feedbackId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.queryText is string
+        && data.queryText.size() >= 1
+        && data.queryText.size() <= 300
+        && data.rating in ['helpful', 'not_helpful']
+        && data.matchedCount is number
+        && data.matchedCount >= 0
+        && data.matchedCount <= 500
+        && (!('pageContext' in data) || (data.pageContext is string && data.pageContext.size() <= 120))
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // CONNECTIVITY HEALTH CHECK (READ-ONLY SINGLE DOC)
+    // =========================================================================
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // PRIVATE USER PROFILES & PERSONAL SUBCOLLECTIONS (PII ISOLATED)
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'birthDate',
+              'gender',
+              'country',
+              'bio',
+              'preferredLang',
+              'preferredTheme',
+              'readingScale',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isSuperAdmin();
+
+      // Cloud-synced Bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      // Personal Reminders & Tasks
+      match /reminders/{reminderId} {
+        allow get: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(reminderId)
+          && isOwner(userId)
+          && isValidReminder(incoming(), userId, reminderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(reminderId)
+          && isOwner(userId)
+          && isValidReminder(incoming(), userId, reminderId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'notes',
+            'dueAt',
+            'completed',
+            'encyclopediaId',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+      }
+    }
+
+    // =========================================================================
+    // TRUSTED RBAC ROLE ASSIGNMENTS (SUPER ADMIN ONLY FOR WRITES)
+    // =========================================================================
+
+    match /roles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidRoleAssignment(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && isSuperAdmin();
+
+      allow update: if isValidId(userId)
+        && isValidRoleAssignment(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'role',
+          'assignedBy',
+          'updatedAt'
+        ])
+        && isSuperAdmin();
+
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // ENCYCLOPEDIA CONTENT ENTRIES (PUBLIC READ FOR PUBLISHED + RIGHTS-CLEARED)
+    // =========================================================================
+
+    match /content_entries/{entryId} {
+      allow get: if isValidId(entryId)
+        && (
+          (existing().status == 'published' && existing().rightsStatus != 'needs_permission')
+          || isEditor()
+          || isReviewer()
+        );
+
+      allow list: if existing().status == 'published'
+        || isEditor()
+        || isReviewer();
+
+      allow create: if isValidId(entryId)
+        && isValidContentEntry(incoming(), entryId)
+        && incoming().authorId == request.auth.uid
+        && incoming().authorEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (isEditor() && incoming().status in ['draft', 'in_review'])
+        );
+
+      allow update: if isValidId(entryId)
+        && isValidContentEntry(incoming(), entryId)
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().authorEmail == existing().authorEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            isEditor()
+            && existing().status in ['draft', 'in_review', 'rejected']
+            && incoming().status in ['draft', 'in_review']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'encyclopediaId',
+              'branchId',
+              'knowledgeLayer',
+              'titleAr',
+              'titleEn',
+              'bodyAr',
+              'bodyEn',
+              'summaryAr',
+              'summaryEn',
+              'tags',
+              'sourceName',
+              'sourceAuthor',
+              'sourceEdition',
+              'sourcePage',
+              'sourceUrl',
+              'surahNumber',
+              'surahNameAr',
+              'ayahNumber',
+              'ayahEndNumber',
+              'revelationType',
+              'juzNumber',
+              'hadithNarrator',
+              'hadithBook',
+              'hadithNumber',
+              'hadithGrade',
+              'hadithGrader',
+              'commentatorName',
+              'madhhabOrSchool',
+              'status',
+              'rightsStatus',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isReviewer()
+            && existing().status in ['in_review', 'draft']
+            && incoming().status in ['approved', 'rejected']
+            && incoming().reviewerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'reviewerId',
+              'reviewerEmail',
+              'reviewerName',
+              'reviewerNotes',
+              'approvedAt',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(entryId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // ADMIN CMS: SITE SETTINGS (THEME, MENU ORDER/VISIBILITY, GLOBAL BUTTONS)
+    // =========================================================================
+
+    match /cms_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(settingId)
+        && settingId == 'site'
+        && isEditor()
+        && isValidCmsSettings(incoming(), settingId)
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId)
+        && settingId == 'site'
+        && isEditor()
+        && isValidCmsSettings(incoming(), settingId)
+        && incoming().id == existing().id
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // ADMIN CMS: PAGES & BLOCK BUILDER (PUBLISHED + RIGHTS-CLEARED PUBLICLY)
+    // =========================================================================
+
+    match /cms_pages/{pageId} {
+      allow get: if isValidId(pageId)
+        && (
+          (existing().status == 'published' && existing().rightsStatus != 'needs_permission')
+          || isEditor()
+          || isReviewer()
+        );
+
+      allow list: if existing().status == 'published'
+        || isEditor()
+        || isReviewer();
+
+      allow create: if isValidId(pageId)
+        && isValidCmsPage(incoming(), pageId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (isEditor() && incoming().status in ['draft', 'in_review'])
+        );
+
+      allow update: if isValidId(pageId)
+        && isValidCmsPage(incoming(), pageId)
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            isEditor()
+            && incoming().status in ['draft', 'in_review']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'slug',
+              'pageType',
+              'encyclopediaId',
+              'titleAr',
+              'titleEn',
+              'subtitleAr',
+              'subtitleEn',
+              'missionAr',
+              'missionEn',
+              'blocksJson',
+              'buttonsJson',
+              'order',
+              'showInNav',
+              'status',
+              'rightsStatus',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isReviewer()
+            && existing().status in ['in_review', 'draft']
+            && incoming().status in ['approved', 'rejected']
+            && incoming().reviewerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'reviewerId',
+              'reviewerNotes',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(pageId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // ADMIN CMS: IMMUTABLE REVISION SNAPSHOTS (UNDO / ROLLBACK)
+    // =========================================================================
+
+    match /cms_revisions/{revisionId} {
+      allow get: if isValidId(revisionId) && (isEditor() || isReviewer());
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(revisionId)
+        && isEditor()
+        && isValidCmsRevision(incoming(), revisionId)
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // ADMIN CMS: COMPRESSED MEDIA LIBRARY
+    // =========================================================================
+
+    match /cms_media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(mediaId)
+        && isEditor()
+        && isValidCmsMedia(incoming(), mediaId)
+        && incoming().uploadedBy.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(mediaId)
+        && isEditor()
+        && isValidCmsMedia(incoming(), mediaId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'altAr', 'altEn']);
+
+      allow delete: if isValidId(mediaId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // ANALYTICS SESSIONS (OWNED BY VERIFIED MEMBER, READABLE BY SUPER ADMIN)
+    // =========================================================================
+
+    match /analytics_sessions/{sessionId} {
+      allow get: if isValidId(sessionId)
+        && (isSuperAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(sessionId)
+        && isVerified()
+        && isValidAnalyticsSession(incoming(), sessionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(sessionId)
+        && isVerified()
+        && isValidAnalyticsSession(incoming(), sessionId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerId == request.auth.uid
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'country',
+          'gender',
+          'ageGroup',
+          'deviceType',
+          'pageViews',
+          'clicks',
+          'lastPath',
+          'topPathsJson',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(sessionId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // IMMUTABLE AUDIT LOGS
+    // =========================================================================
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(logId)
+        && isValidAuditLog(incoming(), logId)
+        && incoming().actorEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && isStaff();
+
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // PHASE 5: ZERO-API AL-ZAHID ASSISTANT SETTINGS, UNANSWERED & FEEDBACK
+    // =========================================================================
+
+    match /chatbot_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(settingId)
+        && settingId == 'main'
+        && isEditor()
+        && isValidChatbotSettings(incoming(), settingId)
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId)
+        && settingId == 'main'
+        && isEditor()
+        && isValidChatbotSettings(incoming(), settingId)
+        && incoming().id == existing().id
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    match /chatbot_unanswered/{questionId} {
+      allow get: if isValidId(questionId)
+        && (isEditor() || isReviewer() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(questionId)
+        && isVerified()
+        && isValidChatbotUnanswered(incoming(), questionId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(questionId)
+        && isEditor()
+        && isValidChatbotUnanswered(incoming(), questionId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'adminNotes',
+          'linkedEntryId',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(questionId) && isSuperAdmin();
+    }
+
+    match /chatbot_feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId)
+        && (isEditor() || isReviewer() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isEditor() || isReviewer();
+
+      allow create: if isValidId(feedbackId)
+        && isVerified()
+        && isValidChatbotFeedback(incoming(), feedbackId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(feedbackId) && isSuperAdmin();
+    }
+  }
+}

@@ -1,0 +1,1668 @@
+import type { EncyclopediaDefinition } from '../types/zahed';
+
+export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
+  // =========================================================================
+  // GROUP 1: ISLAMIC KNOWLEDGE ENCYCLOPEDIAS (1–9)
+  // =========================================================================
+  {
+    id: 'quran',
+    order: 1,
+    group: 'islamic',
+    iconKey: 'book-open',
+    title: { ar: 'القرآن الكريم', en: 'The Noble Quran' },
+    shortTitle: { ar: 'القرآن الكريم', en: 'Noble Quran' },
+    subtitle: {
+      ar: 'تلاوة وتدبّر وبحث موثّق بالرسم العثماني مع فصل النص القرآني عن الترجمة والتفسير',
+      en: 'Reflective reading, Surah exploration, and verified reference linking—keeping scripture distinct from translation and commentary',
+    },
+    mission: {
+      ar: 'مساحة هادئة ومهيبة لقراءة كتاب الله وتدبّره والوقوف على مقاصد السور، مع حفظ موضع القراءة وربط كل آية بتفسيرها الموثّق وعرض ترجمة المعاني مستقلة تماماً عن النص القرآني.',
+      en: 'A serene sanctuary for reading and reflecting upon the Book of God, preserving reading progress, linking verses to attributed exegesis, and keeping meaning translations strictly separate from the Arabic text.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'تصفح السور والأجزاء والانتقال السلس بين الآيات مع بيانات السورة المكية والمدنية.',
+        'فصل كامل بين النص القرآني العربي وترجمة المعاني الإنجليزية الموثّقة.',
+        'علامات مرجعية وحفظ تلقائي لموضع التوقف وإعدادات خط مريحة للقراءة الليلية والنهارية.',
+        'الاستماع للتلاوات عند توافر مصادر صوتية مرخّصة ومعتمدة فقط.',
+      ],
+      en: [
+        'Structured browsing by Surah and Ayah with Makki/Madani context and direct navigation.',
+        'Strict visual and structural separation between the Arabic Quranic text and English meaning translations.',
+        'Bookmarks, automatic reading-position memory, and restful Day/Night typography controls.',
+        'Audio recitation playback exclusively from verified, properly licensed sources.',
+      ],
+    },
+    branches: [
+      {
+        id: 'quran-surahs',
+        title: { ar: 'فهرس السور وتصفح المصحف', en: 'Surah Index & Mushaf Reading' },
+        summary: {
+          ar: 'استعراض السور الـ ١١٤ مع بطاقة تعريفية لكل سورة ومقاصدها وموضوعاتها الرئيسة.',
+          en: 'Browse all 114 Surahs with verified contextual overviews and primary themes.',
+        },
+        focusTopics: {
+          ar: ['السور المكية والمدنية', 'عدد الآيات والترتيب', 'مقاصد السور', 'موضع التوقف'],
+          en: ['Makki & Madani context', 'Verse counts & sequence', 'Core themes', 'Reading position'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'quran-tadabbur',
+        title: { ar: 'مساحات التدبّر والمعاني اليومية', en: 'Guided Reflection & Daily Pondering' },
+        summary: {
+          ar: 'وقفات تدبّرية هادئة تربط معاني الآيات بالقلب والسلوك والسكينة اليومية وفق التفاسير المعتبرة.',
+          en: 'Calm, grounded reflections connecting Quranic guidance to inner peace and daily conduct.',
+        },
+        focusTopics: {
+          ar: ['محبة الله والرحمة', 'السكينة والطمأنينة', 'الرجاء والتوبة', 'الأخلاق القرآنية'],
+          en: ['Divine mercy & love', 'Inner serenity', 'Hope & renewal', 'Quranic ethics'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'quran-translations',
+        title: { ar: 'ترجمات المعاني الموثّقة', en: 'Verified Meaning Translations' },
+        summary: {
+          ar: 'عرض ترجمة المعاني بوصفها فهماً لغوياً منفصلاً عن النص العربي مع توثيق المترجم والطبعة.',
+          en: 'Present English meaning translations explicitly labeled as interpretive translations with translator attribution.',
+        },
+        focusTopics: {
+          ar: ['بيان المترجم والطبعة', 'فصل الترجمة عن النص', 'ضوابط المصطلح القرآني'],
+          en: ['Translator & edition details', 'Separation from Arabic text', 'Terminology accuracy'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'quran-memorization',
+        title: { ar: 'مفاتيح القراءة والحفظ والتكرار', en: 'Reading Comfort & Memorization Aids' },
+        summary: {
+          ar: 'أدوات عملية مريحة لتنظيم الورد اليومي والعلامات المرجعية دون ضغط أو مقارنات رقمية.',
+          en: 'Gentle daily reading routines, bookmarks, and comfortable typography without gamified pressure.',
+        },
+        focusTopics: {
+          ar: ['الورد اليومي الهادئ', 'العلامات المرجعية', 'تكبير الخط والوضع الليلي'],
+          en: ['Calm daily portion', 'Personal bookmarks', 'Adjustable reading typography'],
+        },
+        requiredLayers: ['scripture'],
+      },
+    ],
+    relatedIds: ['tafsir', 'audio', 'adhkar'],
+    targetPhase: 3,
+  },
+  {
+    id: 'tafsir',
+    order: 2,
+    group: 'islamic',
+    iconKey: 'scroll-text',
+    title: { ar: 'التفسير وعلوم القرآن', en: 'Tafsir & Quranic Sciences' },
+    shortTitle: { ar: 'التفسير وعلوم القرآن', en: 'Tafsir & Sciences' },
+    subtitle: {
+      ar: 'ربط الآيات بأقوال المفسرين الموثّقة مع المقارنة المنهجية وعلوم القرآن',
+      en: 'Attributed Quranic exegesis, side-by-side exegetical comparison, and Quranic sciences',
+    },
+    mission: {
+      ar: 'تقديم فهم أصيل وموثّق لكتاب الله عبر ربط كل آية أو مقطع بمصادر التفسير المعتمدة، مع عرض اسم المفسر والكتاب والطبعة وفصل الأقوال وعدم دمجها، وإتاحة المقارنة العلمية الواعية.',
+      en: 'Deliver authentic, clearly attributed Quranic commentary linking verses to named scholars, books, and editions—keeping each exegete’s voice distinct and enabling thoughtful comparison.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'ربط مباشر بين كل آية أو مجموعة آيات وشروح المفسرين المنسوبة لمصادرها الدقيقة.',
+        'مقارنة منظمة بين مدارس التفسير (بالمأثور، اللغوي، المقاصدي، والتربوي).',
+        'مقدمة واضحة لعلوم القرآن: أسباب النزول، المكي والمدني، المحكم والمتشابه، والبلاغة.',
+        'تخصيص مسار مستقل لتفسير الشيخ محمد متولي الشعراوي فور التحقق من النسخة وحقوق الاستخدام.',
+      ],
+      en: [
+        'Direct verse-to-commentary linking with scholar name, work title, verifier, and edition.',
+        'Structured comparison across exegetical traditions without ever blending authors.',
+        'Accessible introductions to Quranic sciences: occasions of revelation, linguistic nuance, and coherence.',
+        'Dedicated architecture for Sheikh Muhammad Metwalli Al-Shaarawi’s commentary once licensing and verified text are secured.',
+      ],
+    },
+    branches: [
+      {
+        id: 'tafsir-classical',
+        title: { ar: 'أمهات كتب التفسير الموثّقة', en: 'Classical Attributed Exegesis' },
+        summary: {
+          ar: 'عرض نصوص التفاسير المعتمدة مفصولة بأسماء مؤلفيها وطبعاتها المحققة.',
+          en: 'Classical Tafsir works presented with explicit author, edition, and source verification.',
+        },
+        focusTopics: {
+          ar: ['التفسير بالمأثور', 'التفسير اللغوي والبياني', 'التفسير التحليلي', 'التوثيق بالطبعة والمحقق'],
+          en: ['Narration-based Tafsir', 'Linguistic analysis', 'Analytical exegesis', 'Edition provenance'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'tafsir-shaarawi',
+        title: { ar: 'خواطر الشيخ محمد متولي الشعراوي', en: 'Sheikh Muhammad Metwalli Al-Shaarawi’s Reflections' },
+        summary: {
+          ar: 'مسار مستقل لخواطر فضيلة الشيخ محمد متولي الشعراوي حول آيات القرآن الكريم، مرتباً حسب السور والآيات ومفصولاً بوضوح عن التفاسير الأخرى.',
+          en: 'A dedicated track for Sheikh Muhammad Metwalli Al-Shaarawi’s verse reflections, organized by Surah and Ayah and distinctly labeled.',
+        },
+        focusTopics: {
+          ar: ['الخواطر الإيمانية والبيانية', 'الربط الدقيق بالسور والآيات', 'تقريب معاني القرآن للقلوب'],
+          en: ['Faith & rhetorical reflections', 'Surah and verse linkage', 'Accessible Quranic insights'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'tafsir-compare',
+        title: { ar: 'مقارنة التفاسير', en: 'Comparative Tafsir View' },
+        summary: {
+          ar: 'استعراض أكثر من مفسر للآية نفسها جنباً إلى جنب مع بيان منهج كل مفسر وزاوية نظره.',
+          en: 'Compare multiple exegetes on the same passage while highlighting each scholar’s methodology.',
+        },
+        focusTopics: {
+          ar: ['فصل أقوال المفسرين', 'بيان منهج كل كتاب', 'الجمع والترجيح المنسوب لأهله'],
+          en: ['Distinct scholar attributions', 'Methodology notes', 'Attributed scholarly synthesis'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'tafsir-sciences',
+        title: { ar: 'علوم القرآن وأسباب النزول', en: 'Quranic Sciences & Contexts of Revelation' },
+        summary: {
+          ar: 'مدخل منهجي ميسّر لفهم الوحي وتاريخ الجمع وأسباب النزول الصحيحة وقواعد التفسير.',
+          en: 'Structured foundations on revelation history, authenticated contexts of revelation, and principles of exegesis.',
+        },
+        focusTopics: {
+          ar: ['أسباب النزول الصحيحة', 'جمع القرآن ورسمه', 'قواعد التفسير', 'الإعجاز البياني'],
+          en: ['Authenticated occasions of revelation', 'Preservation & script', 'Rules of Tafsir', 'Rhetorical beauty'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'licensing',
+      title: { ar: 'ضابط حقوق النشر لتفسير الشيخ الشعراوي', en: 'Licensing Standard for Sheikh Al-Shaarawi’s Tafsir' },
+      body: {
+        ar: 'توفّر نسخة متداولة على الإنترنت لا يعني الإذن بإعادة النشر أو الترجمة. صُمّم هذا القسم لاحتضان خواطر الشيخ الشعراوي بشكل مميّز وموثّق فور تأكيد المصدر الموثوق وحقوق الاستخدام المناسبة.',
+        en: 'Online availability does not grant republication or translation rights. This section’s architecture is prepared to host Sheikh Al-Shaarawi’s commentary distinctly as soon as an authoritative, properly licensed edition is confirmed.',
+      },
+    },
+    relatedIds: ['quran', 'hadith', 'library'],
+    targetPhase: 3,
+  },
+  {
+    id: 'hadith',
+    order: 3,
+    group: 'islamic',
+    iconKey: 'shield-check',
+    title: { ar: 'السنة النبوية وعلوم الحديث', en: 'Prophetic Sunnah & Hadith Sciences' },
+    shortTitle: { ar: 'السنة والحديث', en: 'Sunnah & Hadith' },
+    subtitle: {
+      ar: 'تخريج موثّق بدرجة الحديث ومصدر الحكم وشروحه المعتمدة دون تخمين أو تساهل',
+      en: 'Authenticated narrations with explicit grading, grading authority, and attributed explanations',
+    },
+    mission: {
+      ar: 'عرض هدي النبي ﷺ بأمانة حديثية صارمة تبيّن نص الحديث، الراوي، المصدر، الكتاب والباب، الرقم، ودرجة الحديث ومصدر الحكم عليها، مع التصريح الفوري إذا كانت الدرجة غير متحققة.',
+      en: 'Present the Prophetic tradition with rigorous authenticity—displaying narrator, collection, book, chapter, number, grade, and grading scholar, and explicitly stating when verification is unavailable.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'بطاقة توثيق حديثية كاملة لكل رواية (الراوي، الكتاب، الباب، الرقم، الدرجة، والحاكم عليها).',
+        'عدم عرض الحديث الضعيف أو الموضوع على أنه صحيح مطلقاً، وعدم تخمين الدرجة.',
+        'ربط الحديث بشروحه المعتمدة وتخريج الروايات ذات الصلة مع فصل الشرح عن المتن النبوي.',
+        'مقدمات مبسطة في مصطلح الحديث ومناهج المحدثين في حفظ السنة.',
+      ],
+      en: [
+        'Complete Hadith provenance cards: narrator, collection, chapter, number, grade, and grading authority.',
+        'Strict prohibition against presenting weak or fabricated reports as authentic—or guessing grades.',
+        'Attributed classical commentaries and related narration cross-references clearly separated from prophetic text.',
+        'Clear introductions to Hadith methodology and how scholars preserved the Sunnah.',
+      ],
+    },
+    branches: [
+      {
+        id: 'hadith-collections',
+        title: { ar: 'دواوين السنة المعتمدة', en: 'Major Hadith Collections' },
+        summary: {
+          ar: 'تصفح منظم حسب الكتب والأبواب مع بيان المصدر ورقم الحديث والدرجة الموثّقة.',
+          en: 'Browse narrations by classical collection, book, and chapter with verified grading records.',
+        },
+        focusTopics: {
+          ar: ['الصحيحان', 'السنن الأربعة', 'المسانيد والموطأ', 'تخريج الروايات'],
+          en: ['Sahih collections', 'The Four Sunan', 'Muwatta & Musnads', 'Cross-narration tracing'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'hadith-ethics',
+        title: { ar: 'الأحاديث الجامعة في الأخلاق والرحمة', en: 'Foundational Hadith on Mercy & Character' },
+        summary: {
+          ar: 'باقة موضوعية موثّقة في الرحمة والرفق والصدق وحسن الخلق وبرّ الوالدين والإنصاف.',
+          en: 'Authenticated thematic collections centered on mercy, gentleness, honesty, and ethical conduct.',
+        },
+        focusTopics: {
+          ar: ['الرحمة والرفق', 'أخلاق المعاملة', 'صفاء القلب', 'المسؤولية والأمانة'],
+          en: ['Mercy & gentleness', 'Interpersonal ethics', 'Purity of heart', 'Trustworthiness'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'hadith-sciences',
+        title: { ar: 'مصطلح الحديث ومناهج النقد', en: 'Hadith Terminology & Authentication' },
+        summary: {
+          ar: 'تعريف مبسّط بالصحيح والحسن والضعيف والسند والمتن والعلل لفهم دقة علم الحديث.',
+          en: 'Accessible explanations of chains of transmission, authenticity grades, and scholarly verification.',
+        },
+        focusTopics: {
+          ar: ['الإسناد والمتن', 'مراتب القبول والرد', 'تراجم الرواة', 'مناهج المحدثين'],
+          en: ['Isnad & Matn', 'Grading criteria', 'Biographical evaluation', 'Classical rigor'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'قاعدة عدم التخمين في درجات الأحاديث', en: 'Zero-Guessing Authenticity Rule' },
+      body: {
+        ar: 'لا يُنشر أي حديث في الزاهد بدرجة مخمّنة. إذا لم تتوفر درجة موثّقة من مصدر حديثي معتبر يُصرَّح بذلك بوضوح، وتُفصل شروح العلماء تماماً عن اللفظ النبوي.',
+        en: 'No narration on Al-Zahid is ever assigned a guessed grade. Whenever an authoritative grading citation is absent, it is disclosed explicitly, and human commentary is strictly separated from prophetic wording.',
+      },
+    },
+    relatedIds: ['seerah', 'fiqh', 'adhkar'],
+    targetPhase: 3,
+  },
+  {
+    id: 'aqidah',
+    order: 4,
+    group: 'islamic',
+    iconKey: 'compass',
+    title: { ar: 'العقيدة وعلوم الدين', en: 'Creed & Islamic Sciences' },
+    shortTitle: { ar: 'العقيدة وعلوم الدين', en: 'Creed & Theology' },
+    subtitle: {
+      ar: 'بناء الإيمان ومحبة الله ومعرفة أسمائه وصفاته بتدرّج يطمئن به القلب والعقل',
+      en: 'Faith, love of God, and foundational Islamic theology presented with clarity, depth, and warmth',
+    },
+    mission: {
+      ar: 'تقديم أصول الإيمان ومعرفة الله بروح المحبة والرجاء والتعظيم والأنس بالله، مع تدرّج معرفي يحترم العقل ويجيب عن التساؤلات العميقة بالأدلة الموثّقة دون جدل قاسٍ أو إقصاء.',
+      en: 'Illuminate the foundations of faith and knowing God through love, hope, reverence, and serenity—addressing deep questions with sound evidence rather than harsh polemics.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'معرفة الله عبر أسمائه الحسنى ومعاني الرحمة والقرب والأنس به.',
+        'أركان الإيمان الستة بتدرّج يناسب المبتدئ والباحث على حد سواء.',
+        'تعريف دقيق بالمصطلحات العقدية وأثر الإيمان في الطمأنينة النفسية والسلوك.',
+        'إجابات هادئة ومحترمة للتساؤلات المعاصرة حول المعنى والقدر والابتلاء.',
+      ],
+      en: [
+        'Knowing God through His Beautiful Names and the lived realities of mercy, hope, and nearness.',
+        'The six pillars of faith structured progressively for both newcomers and deeper learners.',
+        'Clear definitions of theological terms and how conviction nurtures inner calm and integrity.',
+        'Thoughtful, respectful engagement with contemporary questions on purpose, destiny, and hardship.',
+      ],
+    },
+    branches: [
+      {
+        id: 'aqidah-asma',
+        title: { ar: 'أسماء الله الحسنى ومحبة الله', en: 'The Beautiful Names & Love of God' },
+        summary: {
+          ar: 'تأملات موثّقة في أسماء الله وصفاته وأثرها في بناء علاقة حب ورجاء وأنس بالله.',
+          en: 'Grounded studies of the Divine Names and how they cultivate love, hope, and intimacy with God.',
+        },
+        focusTopics: {
+          ar: ['الرحمن الرحيم', 'الودود اللطيف', 'التوبة والرجاء', 'الأنس بالله'],
+          en: ['The Most Merciful', 'The Loving & Subtle', 'Repentance & hope', 'Nearness to God'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'aqidah-pillars',
+        title: { ar: 'أركان الإيمان بتدرّج منهجي', en: 'The Pillars of Faith' },
+        summary: {
+          ar: 'عرض متدرّج وموثّق للإيمان بالله وملائكته وكتبه ورسله واليوم الآخر والقدر.',
+          en: 'Clear, progressive foundations covering the six pillars of Islamic belief.',
+        },
+        focusTopics: {
+          ar: ['التوحيد والفطرة', 'الرسالة والوحي', 'الحكمة من القدر', 'الآخرة والعدل الإلهي'],
+          en: ['Monotheism & innate nature', 'Revelation & prophethood', 'Wisdom of destiny', 'Divine justice'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'aqidah-questions',
+        title: { ar: 'أسئلة المعنى واليقين المعاصرة', en: 'Contemporary Questions of Meaning & Certainty' },
+        summary: {
+          ar: 'معالجة فكرية هادئة تحترم عقل السائل وتناقش أسئلة الغاية والابتلاء والعقل والنقل.',
+          en: 'Respectful intellectual explorations of purpose, suffering, reason, and revelation.',
+        },
+        focusTopics: {
+          ar: ['معنى الوجود', 'حكمة الابتلاء', 'التكامل بين العقل والوحي', 'التعامل مع الشك الهادئ'],
+          en: ['Meaning of existence', 'Understanding hardship', 'Reason & revelation', 'Navigating honest doubt'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    relatedIds: ['quran', 'fiqh', 'youth'],
+    targetPhase: 3,
+  },
+  {
+    id: 'fiqh',
+    order: 5,
+    group: 'islamic',
+    iconKey: 'scale',
+    title: { ar: 'الفقه والشريعة', en: 'Fiqh & Islamic Jurisprudence' },
+    shortTitle: { ar: 'الفقه والشريعة', en: 'Fiqh & Shariah' },
+    subtitle: {
+      ar: 'عرض فقهي منصف يميّز المتفق عليه عن الخلاف المعتبر ويحترم سعة الشريعة ومقاصدها',
+      en: 'Balanced jurisprudence distinguishing consensus from respected scholarly diversity—never automated personal fatwas',
+    },
+    mission: {
+      ar: 'تيسير فهم أحكام العبادات والمعاملات والأسرة ومقاصد الشريعة بإنصاف علمي ينسب الأقوال لمذاهبها ومصادرها، ويوضح أن المسائل الشخصية الدقيقة تُحال إلى العلماء وجهات الإفتاء المؤهلة.',
+      en: 'Make Islamic jurisprudence accessible and fair—explaining worship, transactions, and higher objectives while attributing legal schools accurately and referring personal rulings to qualified scholars.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'تدرّج واضح في العبادات والمعاملات المعاصرة وفقه الأسرة ومقاصد الشريعة.',
+        'تمييز صريح بين المتفق عليه وبين مسائل الخلاف الفقهي المعتبر وأدلة كل قول.',
+        'عدم إصدار فتوى شخصية آلية أو إسقاط حكم عام على حالة خاصة دون مختص.',
+        'تعريف دقيق بالمصطلحات الفقهية والقواعد الكلية (مثل: المشقة تجلب التيسير).',
+      ],
+      en: [
+        'Structured guides to worship, contemporary transactions, family jurisprudence, and higher objectives (Maqasid).',
+        'Clear differentiation between consensus rulings and respected madhhab differences with evidence.',
+        'Strict safeguard against automated personal fatwas for complex individual situations.',
+        'Accessible explanations of legal maxims such as hardship begetting ease.',
+      ],
+    },
+    branches: [
+      {
+        id: 'fiqh-worship',
+        title: { ar: 'فقه العبادات الميسّر', en: 'Accessible Jurisprudence of Worship' },
+        summary: {
+          ar: 'أحكام الطهارة والصلاة والزكاة والصيام والحج بوضوح وربطها بمقاصدها الروحية.',
+          en: 'Purification, prayer, zakat, fasting, and pilgrimage explained with clarity and spiritual purpose.',
+        },
+        focusTopics: {
+          ar: ['الطهارة والصلاة', 'الزكاة والصدقات', 'الصيام والاعتكاف', 'الحج والعمرة'],
+          en: ['Purification & prayer', 'Zakat & charity', 'Fasting', 'Pilgrimage'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-transactions',
+        title: { ar: 'فقه المعاملات والعمل والكسب', en: 'Transactions, Work & Ethical Livelihood' },
+        summary: {
+          ar: 'الضوابط الشرعية والأخلاقية للبيع والشراء والعقود والعمل الحلال وحفظ الحقوق.',
+          en: 'Ethical and legal principles governing trade, contracts, honest earnings, and fulfilling rights.',
+        },
+        focusTopics: {
+          ar: ['العقود والأمانة', 'الكسب الطيب', 'أخلاقيات التجارة', 'الحقوق المالية'],
+          en: ['Contracts & trust', 'Lawful livelihood', 'Trade ethics', 'Financial obligations'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-maqasid',
+        title: { ar: 'مقاصد الشريعة والقواعد الفقهية', en: 'Higher Objectives & Legal Maxims' },
+        summary: {
+          ar: 'فهم روح الشريعة في حفظ الدين والنفس والعقل والنسل والمال ورفع الحرج.',
+          en: 'Understanding Shariah’s overarching wisdom in protecting faith, life, intellect, family, and dignity.',
+        },
+        focusTopics: {
+          ar: ['التيسير ورفع الحرج', 'الكليات الخمس', 'العدل والمصلحة المعتبرة', 'أدب الخلاف الفقهي'],
+          en: ['Ease & removing hardship', 'Five universal objectives', 'Justice & public good', 'Etiquette of disagreement'],
+        },
+        requiredLayers: ['tafsir_commentary', 'fiqh_opinion', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'تنبيه منهجي: لا فتوى شخصية آلية', en: 'Scholarly Boundary: No Automated Personal Fatwas' },
+      body: {
+        ar: 'يعرض هذا القسم العلم الفقهي العام والمذاهب المعتبرة بإنصاف وتوثيق. أما الوقائع الشخصية والأسرية والمالية الخاصة فتحتاج إلى سؤال عالم أو جهة إفتاء مؤهلة تطلع على كامل تفاصيل الحالة.',
+        en: 'This encyclopedia presents verified general jurisprudence and respected scholarly schools. Complex personal, marital, or financial cases require direct consultation with a qualified mufti or recognized fatwa council.',
+      },
+    },
+    relatedIds: ['hadith', 'family', 'woman'],
+    targetPhase: 3,
+  },
+  {
+    id: 'seerah',
+    order: 6,
+    group: 'islamic',
+    iconKey: 'landmark',
+    title: { ar: 'السيرة النبوية والتاريخ الإسلامي', en: 'Prophetic Biography & Islamic History' },
+    shortTitle: { ar: 'السيرة والتاريخ', en: 'Seerah & History' },
+    subtitle: {
+      ar: 'استلهام القدوة والرحمة والحكمة من سيرة النبي ﷺ ومسيرة الحضارة الإسلامية',
+      en: 'Drawing wisdom, mercy, and living example from the Prophetic biography and Islamic civilization',
+    },
+    mission: {
+      ar: 'قراءة السيرة النبوية والتاريخ الإسلامي بوصفها مدرسة حيّة في الرحمة وبناء الإنسان والتعايش والصبر والقيادة الحكيمة، مع توثيق الروايات التاريخية وتمييز الثابت عن غيره.',
+      en: 'Explore the Seerah and Islamic history as a living school of mercy, human dignity, resilience, and wise leadership—distinguishing well-established reports from weaker historical accounts.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'محطات السيرة النبوية بروح إنسانية قريبة تبرز معاملته ﷺ مع أهله وأصحابه ومجتمعه.',
+        'مواقف عملية للقدوة من الصحابة والصحابيات والعلماء والمصلحين عبر العصور.',
+        'صفحات مضيئة من الحضارة الإسلامية في العلم والعمارة والأوقاف والتكافل.',
+        'توثيق المصادر التاريخية وتمييز الروايات الثابتة عن القصص غير الموثّقة.',
+      ],
+      en: [
+        'Chronological and thematic chapters of the Seerah highlighting the Prophet’s compassion in family and society.',
+        'Inspiring biographical portraits of Companions—women and men—and scholars across eras.',
+        'Highlights of Islamic civilization in knowledge, medicine, endowments, and social solidarity.',
+        'Explicit source attribution distinguishing verified historical reports from unverified anecdotes.',
+      ],
+    },
+    branches: [
+      {
+        id: 'seerah-prophetic',
+        title: { ar: 'محطات السيرة النبوية الموثّقة', en: 'Authenticated Chapters of the Seerah' },
+        summary: {
+          ar: 'من مكة إلى المدينة: الصبر، الهجرة، بناء المجتمع، الرحمة في السلم والنصر، والخطبة الجامعة.',
+          en: 'From Makkah to Madinah: patience, migration, community-building, mercy, and ethical leadership.',
+        },
+        focusTopics: {
+          ar: ['البيت النبوي', 'وثيقة المدينة والتعايش', 'الرحمة في المواقف الصعبة', 'القدوة العملية'],
+          en: ['The Prophetic household', 'Charter of Madinah', 'Mercy under pressure', 'Practical exemplar'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'seerah-companions',
+        title: { ar: 'قدوات من الصحابة والصحابيات', en: 'Inspiring Companions (Men & Women)' },
+        summary: {
+          ar: 'سير واقعية تُظهر تنوع الشخصيات والمواهب في خدمة الخير والعلم والمجتمع.',
+          en: 'Human portraits illustrating diverse strengths in knowledge, service, courage, and compassion.',
+        },
+        focusTopics: {
+          ar: ['نماذج في العلم والحكمة', 'المروءة والبذل', 'دور الصحابيات في المجتمع'],
+          en: ['Scholarship & wisdom', 'Generosity & chivalry', 'Women’s civic & scholarly roles'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'seerah-civilization',
+        title: { ar: 'الحضارة الإسلامية والعمران المعرفي', en: 'Islamic Civilization & Knowledge Heritage' },
+        summary: {
+          ar: 'مساهمات المسلمين في العلوم الإنسانية والطبيعية والأوقاف الخيرية وأدب الاختلاف.',
+          en: 'Contributions to science, libraries, charitable endowments, and humane civic institutions.',
+        },
+        focusTopics: {
+          ar: ['المكتبات ودور العلم', 'الأوقاف والتكافل', 'العلماء والرحلة في طلب العلم'],
+          en: ['Libraries & houses of wisdom', 'Waqf & social care', 'Scholars & intellectual journeys'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+    ],
+    relatedIds: ['hadith', 'ambassador', 'woman'],
+    targetPhase: 3,
+  },
+  {
+    id: 'adhkar',
+    order: 7,
+    group: 'islamic',
+    iconKey: 'feather',
+    title: { ar: 'الأذكار والأدعية', en: 'Remembrances & Supplications' },
+    shortTitle: { ar: 'الأذكار والأدعية', en: 'Adhkar & Duas' },
+    subtitle: {
+      ar: 'مأثورات صحيحة وموثّقة للصباح والمساء والأحوال اليومية بروح الأنس والطمأنينة',
+      en: 'Authenticated daily remembrances and supplications rooted in peace, gratitude, and nearness to God',
+    },
+    mission: {
+      ar: 'تقديم الأذكار والأدعية المأثورة من القرآن والسنة الصحيحة، مع توثيق كل ذكر ومصدره وبيان معناه بأسلوب هادئ يساعد على حضور القلب لا مجرد التكرار الآلي.',
+      en: 'Provide verified Quranic and Prophetic supplications with exact sourcing and gentle reflections on their meanings, encouraging presence of heart rather than mechanical repetition.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'أذكار الصباح والمساء والنوم والصلاة بتخريج موثّق لكل ذكر.',
+        'أدعية قرآنية ونبوية لمواقف الحياة: القلق، الامتنان، الكرب، الأسرة، وطلب الهداية.',
+        'شرح لطيف لمعاني الأذكار يوقظ الخشوع وحضور القلب.',
+        'واجهة قراءة هادئة ملائمة للهاتف في الصباح والمساء.',
+      ],
+      en: [
+        'Morning, evening, sleep, and post-prayer remembrances with authenticated citations.',
+        'Quranic and Prophetic supplications for gratitude, anxiety, family, resilience, and guidance.',
+        'Concise meaning reflections that nurture mindfulness and sincerity.',
+        'Calm, mobile-friendly reading layout tailored for daily quiet moments.',
+      ],
+    },
+    branches: [
+      {
+        id: 'adhkar-daily',
+        title: { ar: 'أذكار الصباح والمساء والنوم', en: 'Morning, Evening & Sleep Adhkar' },
+        summary: {
+          ar: 'أذكار اليوم والليلة الثابتة مع بيان مصدرها ومعانيها المبسّطة.',
+          en: 'Authenticated daily remembrances with verified references and serene reflections.',
+        },
+        focusTopics: {
+          ar: ['أذكار الصباح', 'أذكار المساء', 'أذكار النوم والاستيقاظ', 'أذكار بعد الصلاة'],
+          en: ['Morning Adhkar', 'Evening Adhkar', 'Sleep & waking', 'After prayer'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'adhkar-quranic',
+        title: { ar: 'الأدعية القرآنية الجامعة', en: 'Comprehensive Quranic Supplications' },
+        summary: {
+          ar: 'أدعية الأنبياء والصالحين من كتاب الله مع رقم السورة والآية ووقفة تدبّرية.',
+          en: 'Supplications of the prophets and righteous from the Quran with exact Surah/Ayah references.',
+        },
+        focusTopics: {
+          ar: ['أدعية الرحمة والمغفرة', 'أدعية الأسرة والذرية', 'أدعية العلم والثبات'],
+          en: ['Mercy & forgiveness', 'Family & offspring', 'Knowledge & steadfastness'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'adhkar-heart',
+        title: { ar: 'أدعية السكينة والفرج والأحوال', en: 'Supplications for Serenity & Life Moments' },
+        summary: {
+          ar: 'مأثورات نبوية عند الهمّ أو الاستخارة أو السفر أو الامتنان والنعمة.',
+          en: 'Prophetic prayers for easing distress, seeking guidance (Istikharah), travel, and gratitude.',
+        },
+        focusTopics: {
+          ar: ['تفريج الهم والقلق', 'دعاء الاستخارة', 'شكر النعمة', 'دعاء المريض والعافية'],
+          en: ['Relief from anxiety', 'Seeking guidance', 'Gratitude', 'Well-being & healing'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+    ],
+    relatedIds: ['quran', 'hadith', 'audio'],
+    targetPhase: 3,
+  },
+  {
+    id: 'audio',
+    order: 8,
+    group: 'islamic',
+    iconKey: 'headphones',
+    title: { ar: 'التلاوات والتواشيح والمواد الصوتية', en: 'Recitations & Audio Library' },
+    shortTitle: { ar: 'التلاوات والصوتيات', en: 'Audio & Recitations' },
+    subtitle: {
+      ar: 'مكتبة سمعية هادئة تضم أكثر من ٢٤٠ قارئاً للقرآن الكريم، والتواشيح والدروس الصوتية الموثّقة',
+      en: 'A serene listening library featuring 240+ Quran reciters, spiritual chants, and curated audio',
+    },
+    mission: {
+      ar: 'توفير تجربة استماع مريحة ونقية للتلاوات القرآنية والابتهالات الراقية والمحاضرات المعرفية بجودة عالية وتنظيم يسير حسب القارئ والرواية والسورة.',
+      en: 'Offer a calm, curated audio experience for Quranic recitations, refined devotional chants, and educational talks organized clearly by reciter, style, and Surah.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'تلاوات مرتّلة ومجوّدة لأكثر من ٢٤٠ قارئاً مصنفة حسب القارئ والمدرسة والسورة.',
+        'ابتهالات وتواشيح تراثية مختارة بذوق رفيع وبيان كامل للمؤدي والمصدر.',
+        'سلاسل صوتية معرفية وتربوية قصيرة مناسبة للاستماع أثناء اليوم.',
+        'مشغّل صوتي مريح مع حفظ موضع الاستماع وإدارة القوائم في مكتبتي.',
+      ],
+      en: [
+        'Recitations by 240+ renowned reciters organized by style, school, and Surah.',
+        'Curated classical devotional chants (Tawashih) with full performer and archival credits.',
+        'Short reflective and educational audio series ideal for daily listening.',
+        'Clean audio player with saved listening progress connected to My Library.',
+      ],
+    },
+    branches: [
+      {
+        id: 'audio-recitations',
+        title: { ar: 'التلاوات القرآنية المرتّلة والمجوّدة', en: 'Quranic Recitations' },
+        summary: {
+          ar: 'مكتبة شاملة لكبار القراء والروايات مع قسم خاص لأعلام المدرسة المصرية.',
+          en: 'Comprehensive library of renowned reciters and styles including the classic Egyptian school.',
+        },
+        focusTopics: {
+          ar: ['التلاوة المرتّلة', 'التلاوة المجوّدة', 'المدرسة المصرية الأصيلة'],
+          en: ['Murattal recitation', 'Mujawwad recitation', 'Classic Egyptian recitation school'],
+        },
+        requiredLayers: ['scripture'],
+      },
+      {
+        id: 'audio-tawashih',
+        title: { ar: 'التواشيح والابتهالات التراثية', en: 'Devotional Chants & Tawashih' },
+        summary: {
+          ar: 'مختارات صوتية أصيلة تعبّر عن جمال الروحانية الإسلامية وفن الإنشاد الراقي.',
+          en: 'Authentic vocal heritage reflecting spiritual beauty and classical devotional artistry.',
+        },
+        focusTopics: {
+          ar: ['مدرسة الابتهال الكلاسيكية', 'قصائد المحبة والرجاء', 'تراث الإنشاد المصري والأصيل'],
+          en: ['Classical devotional schools', 'Poems of love & hope', 'Devotional vocal heritage'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
+        id: 'audio-podcasts',
+        title: { ar: 'مجالس وبودكاست الزاهد المعرفي', en: 'Al-Zahid Reflective Audio Sessions' },
+        summary: {
+          ar: 'حلقات صوتية قصيرة وهادئة تجمع بين المعرفة الإسلامية والحياة اليومية.',
+          en: 'Calm, thoughtful audio episodes bridging Islamic wisdom and everyday life.',
+        },
+        focusTopics: {
+          ar: ['خواطر إيمانية', 'حوارات شبابية', 'قصص تربوية مسموعة'],
+          en: ['Faith reflections', 'Youth dialogues', 'Educational audio stories'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'licensing',
+      title: { ar: 'سياسة المصادر الصوتية المرخّصة', en: 'Licensed Audio Policy' },
+      body: {
+        ar: 'لن تُربط المنصة بأي روابط بث غير مرخّصة أو غير مستقرة؛ تُضاف التسجيلات الصوتية بعد التحقق من مصدرها القانوني وجودتها التشغيلية في المرحلة الثالثة.',
+        en: 'Al-Zahid will not embed unlicensed or fragile third-party audio streams. Audio recordings will be integrated in Stage 3 strictly from verified, rights-cleared sources.',
+      },
+    },
+    relatedIds: ['quran', 'adhkar', 'youth'],
+    targetPhase: 3,
+  },
+  {
+    id: 'library',
+    order: 9,
+    group: 'islamic',
+    iconKey: 'library',
+    title: { ar: 'المكتبة الإسلامية العامة', en: 'General Islamic Library' },
+    shortTitle: { ar: 'المكتبة الإسلامية', en: 'Islamic Library' },
+    subtitle: {
+      ar: 'مكتبة مصنّفة ومفهرسة للكتب والرسائل الموثّقة مع بطاقة الطبعة والمحقق وحقوق النشر',
+      en: 'A curated, cataloged library of verified Islamic books with edition, editor, and copyright records',
+    },
+    mission: {
+      ar: 'بناء مكتبة رقمية منضبطة تحترم حقوق التأليف والنشر والتحقيق العلمي، وتوفر بطاقة ببليوغرافية دقيقة لكل كتاب مع تصفح وبحث واقتباس موثّق.',
+      en: 'Build a disciplined digital library that honors copyright and critical scholarship, equipping every title with full bibliographic provenance and verified citation tools.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'تصنيف موضوعي واضح يغطي علوم القرآن والحديث والفقه والتزكية والفكر والتاريخ.',
+        'بطاقة كاملة لكل كتاب: المؤلف، المحقق، دار النشر، الطبعة، وحالة حقوق الاستخدام.',
+        'فصل تام بين الكتب المتاحة ضمن الملكية العامة أو الترخيص المفتوح والكتب التعريفية فقط.',
+        'توثيق دقيق لطلبات الكتب الخاصة قبل إدراجها لتفادي أي تشابه في العناوين.',
+      ],
+      en: [
+        'Clear thematic shelving across Quranic studies, Hadith, Fiqh, spirituality, history, and ethics.',
+        'Full bibliographic cards: author, critical editor, publisher, edition, and licensing status.',
+        'Clear distinction between public-domain/licensed full texts and reference catalog entries.',
+        'Careful verification of specific requested titles before inclusion to prevent title ambiguity.',
+      ],
+    },
+    branches: [
+      {
+        id: 'library-classics',
+        title: { ar: 'أمهات التراث الإسلامي', en: 'Classical Heritage Works' },
+        summary: {
+          ar: 'كتب التراث المعتمدة ذات الطبعات المحققة والمصرح بإتاحتها للقراءة والدراسة.',
+          en: 'Foundational heritage books in critically verified, rights-cleared editions.',
+        },
+        focusTopics: {
+          ar: ['التزكية والرقائق', 'الأدب والأخلاق', 'أصول العلوم الشرعية'],
+          en: ['Spirituality & refinement', 'Literature & ethics', 'Foundational sciences'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'library-contemporary',
+        title: { ar: 'الدراسات المعاصرة والفكر الإسلامي', en: 'Contemporary Islamic Studies' },
+        summary: {
+          ar: 'دراسات معاصرة معتدلة تعالج قضايا الإنسان والمجتمع بتراخيص نشر نظامية.',
+          en: 'Balanced modern works addressing human and civic life under explicit publishing licenses.',
+        },
+        focusTopics: {
+          ar: ['الفكر الحضاري', 'التربية المعاصرة', 'قراءات مرجعية مختارة'],
+          en: ['Civilizational thought', 'Modern pedagogy', 'Selected reference guides'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'library-catalog-verification',
+        title: { ar: 'قائمة التثبّت من الطبعات والكتب المقترحة', en: 'Edition Verification Queue' },
+        summary: {
+          ar: 'سجل شفاف للكتب المقترح إضافتها والتي تنتظر تحديد النسخة الدقيقة أو التحقق من حقوقها.',
+          en: 'Transparent register of proposed titles awaiting edition confirmation or rights clearance.',
+        },
+        focusTopics: {
+          ar: ['تأكيد المؤلف والطبعة', 'مراجعة حقوق النشر', 'تجنب تشابه العناوين'],
+          en: ['Author & edition check', 'Copyright audit', 'Disambiguating shared titles'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'licensing',
+      title: { ar: 'توضيح خاص بكتاب «الدر النظيم»', en: 'Verification Note Regarding “Al-Durr al-Nazim”' },
+      body: {
+        ar: 'يشترك عنوان «الدر النظيم» بين أكثر من مؤلف وكتاب في التراث الإسلامي. التزاماً بالأمانة العلمية، لن يُدرج أي كتاب تحت هذا الاسم أو يُنسب لمؤلف قبل تأكيد النسخة المقصودة (المؤلف أو صورة الغلاف أو بيانات الطبعة) والتحقق من حقوق الاستخدام.',
+        en: 'The title “Al-Durr al-Nazim” belongs to multiple distinct classical works by different authors. Out of scholarly integrity, no work will be listed or attributed under this title until the intended author, edition, or cover details and usage rights are confirmed.',
+      },
+    },
+    relatedIds: ['tafsir', 'seerah', 'my-library'],
+    targetPhase: 3,
+  },
+
+  // =========================================================================
+  // GROUP 2: HUMAN, FAMILY & EDUCATIONAL ENCYCLOPEDIAS (10–16)
+  // =========================================================================
+  {
+    id: 'human-relations',
+    order: 10,
+    group: 'human',
+    iconKey: 'heart-handshake',
+    title: { ar: 'موسوعة الإنسان والعلاقات', en: 'Human Nature & Relationships' },
+    shortTitle: { ar: 'الإنسان والعلاقات', en: 'Human & Relations' },
+    subtitle: {
+      ar: 'فهم النفس والمشاعر والتواصل والرحمة والحدود الصحية في ضوء القيم الإسلامية والمعرفة النفسية',
+      en: 'Understanding emotions, listening, mercy, trust, and healthy boundaries through Islamic ethics and sound human sciences',
+    },
+    mission: {
+      ar: 'مساعدة الإنسان على فهم داخله ومشاعره وبناء علاقات أكثر رحمة ووعياً واحتراماً، عبر مواقف واقعية وأسئلة تأملية تفصل بوضوح بين النص الشرعي والرؤية التربوية والمعرفة النفسية الحديثة.',
+      en: 'Help individuals understand their inner world and build compassionate, respectful relationships through realistic scenarios and reflection—keeping scripture distinct from psychological and educational frameworks.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'فهم المشاعر والغضب والخوف والضعف البشري دون وصم أو تقليل.',
+        'مهارات الإنصات، التعبير الصادق، الاعتذار الواعي، وبناء الثقة والحدود الشخصية.',
+        'سيناريوهات حياتية وأسئلة للتفكير الذاتي بدل التلقين والوعظ الجاف.',
+        'تمييز واضح بين الإرشاد التربوي العام والعلاج النفسي المتخصص.',
+      ],
+      en: [
+        'Compassionate understanding of emotions, anger, vulnerability, and inner steadiness without stigma.',
+        'Practical guides to listening, honest expression, sincere apology, trust, and personal boundaries.',
+        'Real-life scenarios and reflective prompts rather than lecturing or moralizing.',
+        'Clear distinction between general educational guidance and specialized clinical therapy.',
+      ],
+    },
+    branches: [
+      {
+        id: 'hr-self',
+        title: { ar: 'فهم النفس والمشاعر والأمان الداخلي', en: 'Self-Understanding & Emotional Awareness' },
+        summary: {
+          ar: 'كيف نفهم مشاعرنا ونسميها ونتعامل مع الضغط والغضب والحزن برحمة واتزان؟',
+          en: 'Naming emotions honestly and navigating stress, anger, and grief with steadiness and mercy.',
+        },
+        focusTopics: {
+          ar: ['إدارة الغضب', 'الأمان النفسي', 'الرحمة بالذات', 'الصدق مع النفس'],
+          en: ['Navigating anger', 'Emotional safety', 'Self-compassion', 'Inner honesty'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'hr-communication',
+        title: { ar: 'فن الإنصات والتواصل والاختلاف', en: 'Listening, Communication & Healthy Disagreement' },
+        summary: {
+          ar: 'أدوات عملية للحوار المحترم والاختلاف دون تجريح وفن الاعتذار وترميم الثقة.',
+          en: 'Practical communication habits for respectful dialogue, sincere apology, and repairing trust.',
+        },
+        focusTopics: {
+          ar: ['الإنصات العميق', 'آداب الاختلاف', 'الاعتذار الناضج', 'ترميم الثقة'],
+          en: ['Deep listening', 'Respectful disagreement', 'Mature apology', 'Rebuilding trust'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'hr-boundaries',
+        title: { ar: 'الحدود الصحية والصداقة والمودة', en: 'Healthy Boundaries, Friendship & Affection' },
+        summary: {
+          ar: 'التوازن بين البذل والكرامة، واختيار الصحبة الطيبة، وبناء علاقات آمنة غير مؤذية.',
+          en: 'Balancing generosity with dignity, nurturing good companionship, and recognizing healthy boundaries.',
+        },
+        focusTopics: {
+          ar: ['الحدود الشخصية', 'الصداقة الصادقة', 'الحب والمودة', 'الوقاية من الأذى العاطفي'],
+          en: ['Personal boundaries', 'True friendship', 'Love & affection', 'Emotional dignity'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'ethics',
+      title: { ar: 'حدود الإرشاد التربوي مقابل العلاج النفسي', en: 'Educational Guidance vs. Clinical Therapy' },
+      body: {
+        ar: 'المحتوى هنا إرشاد معرفي وتربوي عام لا يغني عن المختص النفسي ولا يشخّص حالات أو اضطرابات. عند الأزمات النفسية الحادة أو الخطر، يوجّه الزاهد دائماً إلى مساعدة بشرية متخصصة.',
+        en: 'Content here offers general educational guidance—never diagnosis or clinical therapy. In moments of acute psychological distress or danger, Al-Zahid always directs individuals to qualified human professionals.',
+      },
+    },
+    relatedIds: ['family', 'manhood', 'woman'],
+    targetPhase: 4,
+  },
+  {
+    id: 'manhood',
+    order: 11,
+    group: 'human',
+    iconKey: 'shield',
+    title: { ar: 'موسوعة الرجل والمروءة', en: 'Manhood & Chivalry' },
+    shortTitle: { ar: 'الرجل والمروءة', en: 'Manhood & Chivalry' },
+    subtitle: {
+      ar: 'الرجولة أخلاق ومسؤولية ورحمة وضبط نفس — لا سيطرة ولا استعراض قوة',
+      en: 'Manhood as character, responsibility, restraint, and mercy—never domination or arrogance',
+    },
+    mission: {
+      ar: 'إعادة تقديم معاني الرجولة والمروءة عبر القصص والقدوة والمواقف العملية بوصفها نضجاً وأمانة ووفاءً وحفظاً للحقوق واحتراماً للمرأة والآخرين، بعيداً عن الخطاب المتعالي أو التسلط الذكوري.',
+      en: 'Explore authentic manhood and chivalry (Muru’ah) through lived stories and noble examples—centering maturity, honesty, self-restraint, accountability, and respect for women and society.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'القوة الحقيقية في ضبط النفس عند الغضب وتحمل المسؤولية والصدق والوفاء.',
+        'ملف «القوامة» المحوري بمراجعة شرعية متخصصة تميّز الرعاية عن القهر والسيطرة.',
+        'العمل والكسب الطيب والإنفاق والأبوة الحانية والمروءة في المواقف اليومية.',
+        'خطاب هادئ ومحترم يتيح للقارئ اكتشاف المعنى بنفسه دون وعظ أو وصاية.',
+      ],
+      en: [
+        'True strength framed around self-control in anger, accountability, honesty, and keeping promises.',
+        'A dedicated, scholar-reviewed Qiwamah dossier distinguishing care and stewardship from domination.',
+        'Honest livelihood, ethical provision, tender fatherhood, and everyday chivalry.',
+        'Respectful, grounded storytelling that invites self-discovery without lecturing.',
+      ],
+    },
+    branches: [
+      {
+        id: 'manhood-muruah',
+        title: { ar: 'أخلاق المروءة وضبط النفس', en: 'Chivalry, Courage & Self-Restraint' },
+        summary: {
+          ar: 'الفرق بين الشجاعة والاندفاع، وكيف يواجه الرجل الغضب والضغط بالثبات والرحمة.',
+          en: 'Distinguishing courage from recklessness, and meeting anger and pressure with steadiness and mercy.',
+        },
+        focusTopics: {
+          ar: ['ضبط النفس عند الغضب', 'الصدق والأمانة', 'حفظ الحقوق', 'الوفاء بالعهد'],
+          en: ['Restraint in anger', 'Truthfulness & trust', 'Upholding rights', 'Keeping commitments'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'manhood-qiwamah',
+        title: { ar: 'ملف القوامة الموثّق (رعاية ومسؤولية لا قهر)', en: 'The Qiwamah Dossier (Stewardship, Never Domination)' },
+        summary: {
+          ar: 'معالجة شرعية وتربوية متخصصة تفكك الخلط بين القوامة والسيطرة أو الإهانة، وتوضح أنها تكليف بالرعاية والإنفاق وحسن المعاشرة والحقوق المتبادلة وفق أقوال أهل العلم الموثوقة.',
+          en: 'A specialist-reviewed dossier untangling Qiwamah from control or humiliation—clarifying its meaning as financial responsibility, protective care, kindness, and mutual rights in authentic scholarship.',
+        },
+        focusTopics: {
+          ar: ['السياق القرآني والنبوي', 'التمييز بين الشرع والعادات الخاطئة', 'الحقوق والواجبات المتبادلة', 'الحب ليس امتلاكاً ولا إكراهاً'],
+          en: ['Scriptural & prophetic context', 'Distinguishing Shariah from harmful customs', 'Mutual rights & duties', 'Love is never possession or coercion'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'fiqh_opinion', 'editorial_summary', 'human_sciences'],
+        editorialNote: {
+          ar: 'ملف محوري وحساس يخضع لمراجعة شرعية متخصصة قبل اعتماد أي مادة فيه.',
+          en: 'Core sensitive dossier requiring specialist scholarly verification prior to publishing any entry.',
+        },
+      },
+      {
+        id: 'manhood-work-fatherhood',
+        title: { ar: 'العمل والأبوة والرعاية اليومية', en: 'Livelihood, Fatherhood & Everyday Care' },
+        summary: {
+          ar: 'الكسب الحلال، الإتقان في العمل، والحضور العاطفي والتربوي الحاني في حياة الأبناء.',
+          en: 'Excellence in lawful work paired with warm, present, and compassionate fatherhood.',
+        },
+        focusTopics: {
+          ar: ['إتقان العمل والكسب', 'الأبوة الحانية', 'الشراكة والرحمة في البيت'],
+          en: ['Excellence in work', 'Compassionate fatherhood', 'Partnership & mercy at home'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'ميثاق ملف القوامة في الزاهد', en: 'Al-Zahid Charter on the Qiwamah Dossier' },
+      body: {
+        ar: 'القوامة في المنهج الشرعي الموثّق مسؤولية ورعاية وإنفاق وحسن معاشرة، وليست ملكية للمرأة ولا إذلالاً ولا إلغاءً لإرادتها ولا ترخيصاً بالإكراه أو الظلم. الحب ليس امتلاكاً أو استغلالاً من طرف لآخر.',
+        en: 'Within authentic Islamic scholarship, Qiwamah is a duty of care, provision, and honorable companionship—never ownership of a woman, humiliation, erasure of her will, or license for coercion or injustice.',
+      },
+    },
+    relatedIds: ['woman', 'family', 'human-relations'],
+    targetPhase: 4,
+  },
+  {
+    id: 'woman',
+    order: 12,
+    group: 'human',
+    iconKey: 'sparkles',
+    title: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
+    shortTitle: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
+    subtitle: {
+      ar: 'موسوعة مستقلة كاملة لكرامة المرأة وعلمها وروحانيتها وحقوقها ودورها الإنساني والمجتمعي',
+      en: 'A complete, independent encyclopedia honoring women’s dignity, intellect, spirituality, rights, and historical impact',
+    },
+    mission: {
+      ar: 'تأسيس موسوعة مستقلة للمرأة تحترم عقلها وتجربتها ولا تختزلها في دور واحد، وتعرض مكانتها وحقوقها وواجباتها وفق المصادر الشرعية الصحيحة، إلى جانب الهوية والثقة والعمل والمشاركة والنماذج النسائية الملهمة.',
+      en: 'Provide a full, independent encyclopedia that respects women’s minds and lived experiences without reducing them to a single role—covering dignity, spirituality, verified rights, education, vocation, and inspiring historical figures.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'مكانة المرأة وكرامتها الإنسانية والإيمانية وفق النصوص الشرعية الموثّقة.',
+        'العبادة والروحانية والعلم الشرعي والثقافي بخطاب يحترم العقل بلا وصاية.',
+        'الحقوق والواجبات والمشاركة في التعليم والعمل والمجتمع بميزان العلم والعدل.',
+        'سير نماذج نسائية ملهمة في العلم والطب والوقف والقيادة عبر التاريخ الإسلامي.',
+      ],
+      en: [
+        'Women’s spiritual and human dignity anchored in authenticated Islamic sources.',
+        'Worship, spirituality, and scholarship written with respect—free of condescension or gatekeeping.',
+        'Verified rights, personal identity, education, vocation, and civic contribution.',
+        'Biographies of remarkable Muslim women in scholarship, medicine, philanthropy, and leadership.',
+      ],
+    },
+    branches: [
+      {
+        id: 'woman-dignity-faith',
+        title: { ar: 'الكرامة والروحانية والمعرفة', en: 'Dignity, Spirituality & Knowledge' },
+        summary: {
+          ar: 'الصلة بالله، التكريم القرآني للمرأة، وحضورها الأصيل في طلب العلم وتعليمه.',
+          en: 'Personal devotion, Quranic honoring of women, and their enduring legacy in seeking and teaching knowledge.',
+        },
+        focusTopics: {
+          ar: ['التكريم الإيماني والإنساني', 'العبادة والروحانية', 'المرأة وطلب العلم'],
+          en: ['Spiritual dignity', 'Devotion & inner life', 'Women in scholarship'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'woman-rights-agency',
+        title: { ar: 'الحقوق والهوية والثقة بالنفس', en: 'Verified Rights, Identity & Confidence' },
+        summary: {
+          ar: 'عرض موثّق لحقوق المرأة المالية والاجتماعية والإنسانية وتمييز الشرع عن العادات المقيدة.',
+          en: 'Documented financial, personal, and social rights in Islamic sources, distinct from restrictive customs.',
+        },
+        focusTopics: {
+          ar: ['الذمة المالية المستقلة', 'الاختيار والكرامة', 'الثقة بالنفس ومواجهة الضغوط'],
+          en: ['Financial independence', 'Dignity & agency', 'Confidence under social pressure'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'woman-vocation-society',
+        title: { ar: 'التعليم والعمل والمشاركة المجتمعية', en: 'Education, Work & Civic Contribution' },
+        summary: {
+          ar: 'مساحة متوازنة تناقش الطموح والتعلم والعمل والتوازن الشخصي والأسري باحترام لاختلاف الظروف.',
+          en: 'Balanced discussions of education, career, community service, and personal life choices.',
+        },
+        focusTopics: {
+          ar: ['التعلم المستمر', 'العمل والإنجاز', 'المشاركة المجتمعية', 'التحديات والضغوط المعاصرة'],
+          en: ['Lifelong learning', 'Vocation & purpose', 'Community service', 'Navigating modern pressures'],
+        },
+        requiredLayers: ['fiqh_opinion', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'woman-pioneers',
+        title: { ar: 'نماذج نسائية ملهمة في التاريخ الإسلامي', en: 'Inspiring Women in Islamic History' },
+        summary: {
+          ar: 'محدثات وفقيهات ومؤسسات أوقاف وجامعات ورائدات في الخير والإصلاح.',
+          en: 'Hadith scholars, jurists, founders of universities and endowments, and pioneers of service.',
+        },
+        focusTopics: {
+          ar: ['أمهات المؤمنين والصحابيات', 'المحدثات والفقيهات', 'رائدات الوقف والعلم'],
+          en: ['Mothers of the Believers & Companions', 'Female scholars & jurists', 'Pioneers of endowments & learning'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+    ],
+    relatedIds: ['family', 'human-relations', 'seerah'],
+    targetPhase: 4,
+  },
+  {
+    id: 'family',
+    order: 13,
+    group: 'human',
+    iconKey: 'home',
+    title: { ar: 'موسوعة الأسرة والحياة', en: 'Family & Life' },
+    shortTitle: { ar: 'الأسرة والحياة', en: 'Family & Life' },
+    subtitle: {
+      ar: 'بناء السكن والمودة والرحمة والتربية الواعية وحل الخلافات وصلة الرحم',
+      en: 'Cultivating tranquil homes, mutual mercy, thoughtful parenting, conflict resolution, and kinship',
+    },
+    mission: {
+      ar: 'دعم بناء بيوت آمنة قائمة على السكن والمودة والرحمة والإنصاف، من مرحلة الاختيار والتعارف بضوابطه حتى التربية وإدارة الأزمات وصلة الرحم، مع الرفض القاطع لتبرير العنف أو الإهانة باسم الأسرة أو الدين.',
+      en: 'Support safe, affectionate homes rooted in mutual kindness—from wise partner selection to parenting, crisis navigation, and kinship—firmly rejecting any justification of abuse or coercion in the name of faith or family.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'التعارف والاختيار الواعي وبناء الزواج على الشراكة والرحمة.',
+        'حقوق الزوجين وواجباتهما وإدارة الخلافات والأزمات بحكمة وإنصاف.',
+        'تربية الأبناء عبر المراحل العمرية وبناء جسور الحوار بين الآباء والأبناء.',
+        'صلة الرحم وإدارة البيت بمسؤولية وتكافل وإحالة الحالات الخطرة للمختصين.',
+      ],
+      en: [
+        'Principled courtship, wise compatibility reflection, and building marriage on mercy and partnership.',
+        'Mutual spousal rights, constructive disagreement, and navigating household transitions.',
+        'Compassionate parenting across ages and nurturing trust between parents and children.',
+        'Kinship ethics, shared household stewardship, and clear referrals for urgent family safety needs.',
+      ],
+    },
+    branches: [
+      {
+        id: 'family-marriage',
+        title: { ar: 'الاختيار وبناء المودة والرحمة', en: 'Choosing Wisely & Building Marital Mercy' },
+        summary: {
+          ar: 'معايير النضج والاختيار والتعارف بضوابطه وتأسيس لغة حوار دافئة بين الزوجين.',
+          en: 'Readiness, ethical acquaintance, and establishing warmth, respect, and open dialogue in marriage.',
+        },
+        focusTopics: {
+          ar: ['الاستعداد للزواج', 'التفاهم قبل الارتباط', 'الحقوق والواجبات المتبادلة', 'إدامة المودة'],
+          en: ['Readiness for marriage', 'Pre-marital alignment', 'Mutual rights & care', 'Sustaining affection'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'family-parenting',
+        title: { ar: 'التربية الواعية والعلاقة بين الأجيال', en: 'Conscious Parenting & Generational Bridges' },
+        summary: {
+          ar: 'كيف نربي أبناءنا بالقدوة والإنصات والرحمة والحزم الهادئ دون قسوة أو إهمال؟',
+          en: 'Raising children with presence, listening, calm boundaries, and living example rather than harshness.',
+        },
+        focusTopics: {
+          ar: ['الطفولة والمراهقة', 'الحوار مع الأبناء', 'غرس القيم بالقدوة', 'التوازن الرقمي في البيت'],
+          en: ['Childhood & adolescence', 'Listening to children', 'Values by example', 'Healthy home screen habits'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'family-conflicts',
+        title: { ar: 'حل الخلافات والأزمات وصلة الرحم', en: 'Conflict Resolution, Crises & Kinship' },
+        summary: {
+          ar: 'التعامل العادل مع الخلافات الأسرية، ورفض الأذى والعنف، ورعاية الوالدين وصلة الأرحام.',
+          en: 'Fair conflict navigation, zero tolerance for abuse, honoring parents, and caring for extended family.',
+        },
+        focusTopics: {
+          ar: ['أدب الخلاف الزوجي', 'إدارة الأزمات', 'برّ الوالدين وصلة الرحم', 'الحماية والإحالة للمختصين'],
+          en: ['Marital conflict ethics', 'Navigating hardship', 'Honoring parents & kin', 'Safety & specialist referral'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'ethics',
+      title: { ar: 'لا تبرير للعنف أو الإهانة باسم الدين أو الأسرة', en: 'Zero Tolerance for Abuse or Coercion' },
+      body: {
+        ar: 'يرفض الزاهد أي تبرير للعنف الجسدي أو النفسي أو الإكراه أو الإهانة داخل الأسرة. وفي الحالات الخطرة أو المعقدة نوجّه فوراً للتواصل مع الجهات المتخصصة وخدمات الحماية الأسرية.',
+        en: 'Al-Zahid strictly rejects any justification of physical, verbal, or emotional abuse or coercion within the family. Complex or unsafe situations always warrant immediate qualified professional and protective support.',
+      },
+    },
+    relatedIds: ['human-relations', 'woman', 'manhood'],
+    targetPhase: 4,
+  },
+  {
+    id: 'ambassador',
+    order: 14,
+    group: 'human',
+    iconKey: 'globe',
+    title: { ar: 'أنت السفير', en: 'You Are the Ambassador' },
+    shortTitle: { ar: 'أنت السفير', en: 'The Ambassador' },
+    subtitle: {
+      ar: 'تحويل المعرفة إلى سلوك جميل وقدوة هادئة في البيت والعمل والشارع والعالم الرقمي',
+      en: 'Turning knowledge into lived character and quiet example at home, work, in public, and online',
+    },
+    mission: {
+      ar: 'مساحة عملية تفاعلية تساعد الإنسان على تمثّل القيم الإسلامية سلوكاً ورفقاً وإتقاناً في تفاصيل اليوم، دون اختزال الأخلاق في نقاط تنافسية سطحية أو مراقبة لتديّن المستخدم.',
+      en: 'A practical, reflective space translating Islamic values into everyday courtesy, integrity, and craftsmanship—never reducing ethics to shallow leaderboards or judging personal piety.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'مواقف أخلاقية قصيرة من واقع العمل والشارع والبيت والإنترنت تدعو للتفكير والاختيار الواعي.',
+        'تحديات اختيارية هادئة لبناء عادات الإحسان والرفق دون نظام نقاط سطحي.',
+        'قصص ملهمة من السيرة والتاريخ تُظهر أثر الخلق الحسن في القلوب.',
+        'أسئلة تأملية شخصية يحتفظ بها المستخدم لنفسه دون أي رقابة أو تقييم خارجي.',
+      ],
+      en: [
+        'Short ethical scenarios from workplaces, neighborhoods, homes, and online life.',
+        'Optional gentle practices in kindness and integrity—free from superficial points or badges.',
+        'Historical and Prophetic stories illustrating the quiet power of noble character.',
+        'Private reflection prompts free from surveillance or judgment.',
+      ],
+    },
+    branches: [
+      {
+        id: 'ambassador-workplace',
+        title: { ar: 'أخلاق العمل والإتقان والأمانة', en: 'Work, Craftsmanship & Integrity' },
+        summary: {
+          ar: 'كيف يكون الإتقان وحفظ الأمانة ولطف التعامل مع الزملاء والعملاء عبادةً حقيقية؟',
+          en: 'Practicing excellence (Ihsan), honesty, and respect with colleagues and clients every day.',
+        },
+        focusTopics: {
+          ar: ['الإحسان والإتقان', 'الأمانة المهنية', 'العدل في القيادة', 'الرفق في التعامل'],
+          en: ['Excellence (Ihsan)', 'Professional trust', 'Fair leadership', 'Workplace courtesy'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'ambassador-public',
+        title: { ar: 'الذوق العام والشارع وحسن الجوار', en: 'Civic Courtesy & Good Neighborliness' },
+        summary: {
+          ar: 'إماطة الأذى، احترام المساحة العامة، لطف الكلام، وحسن الجوار والتعايش.',
+          en: 'Caring for shared spaces, gentle speech, neighborhood kindness, and dignified coexistence.',
+        },
+        focusTopics: {
+          ar: ['حقوق الطريق والجوار', 'اللطف مع الغرباء', 'الرفق بالبيئة والحيوان'],
+          en: ['Rights of neighbors', 'Kindness to strangers', 'Stewardship of nature & animals'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'ambassador-digital',
+        title: { ar: 'أخلاق الحضور الرقمي والإنترنت', en: 'Digital Ethics & Online Presence' },
+        summary: {
+          ar: 'التثبّت قبل النشر، صيانة الكرامة والخصوصية، وأدب الحوار على شبكات التواصل.',
+          en: 'Verifying before sharing, protecting privacy, and practicing dignified discourse online.',
+        },
+        focusTopics: {
+          ar: ['التثبّت من الأخبار', 'أدب التعليق والنقاش', 'حفظ الخصوصية والكرامة'],
+          en: ['Verifying claims', 'Respectful online dialogue', 'Protecting privacy & dignity'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    relatedIds: ['seerah', 'human-relations', 'youth'],
+    targetPhase: 4,
+  },
+  {
+    id: 'youth',
+    order: 15,
+    group: 'human',
+    iconKey: 'flame',
+    title: { ar: 'شباب الزاهد', en: 'Al-Zahid Youth' },
+    shortTitle: { ar: 'شباب الزاهد', en: 'Al-Zahid Youth' },
+    subtitle: {
+      ar: 'مساحة قريبة وصادقة تبدأ من أسئلة الشباب الحقيقية حول الهوية والمستقبل والحب والقلق والصلة بالله',
+      en: 'An honest, non-preachy space starting from real youth questions on identity, purpose, friendship, anxiety, and God',
+    },
+    mission: {
+      ar: 'مرافقة الشباب بصوت أخ أكبر صادق يحترم عقولهم وتنوع تجاربهم ولا يعاملهم كمشكلة تحتاج إصلاحاً، بل ينطلق من أسئلتهم اليومية حول الهوية والعمل والصداقة والحب واتخاذ القرار ومعنى النجاح.',
+      en: 'Walk alongside young adults as a candid, respectful companion—never lecturing or treating youth as a problem to fix, but starting from their real questions about purpose, work, relationships, anxiety, and faith.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'حوارات وقصص ومواقف تفاعلية تبدأ من السؤال الواقعي لا من الوعظ المعلّب.',
+        'مسارات اختيارية حول الهوية، القلق، الصداقة، الحب الواعي، ومعنى النجاح.',
+        'فهم العلاقة بالله بوصفها أماناً ورحمة ورجاءً وتجديداً بعد التعثر.',
+        'محتوى مكتوب وصوتي ومرئي متدرج عند توافر الحقوق والتجهيزات.',
+      ],
+      en: [
+        'Stories, honest dialogues, and interactive scenarios starting from lived questions rather than lectures.',
+        'Optional learning journeys on identity, anxiety, friendship, mindful love, career, and success.',
+        'Exploring relationship with God as safety, mercy, hope, and renewal after stumbling.',
+        'Written and multimedia reflections designed for thoughtful reflection.',
+      ],
+    },
+    branches: [
+      {
+        id: 'youth-identity',
+        title: { ar: 'الهوية والمعنى وصناعة القرار', en: 'Identity, Purpose & Decision-Making' },
+        summary: {
+          ar: 'كيف أكتشف طريقي وسط التشتت والمقارنات؟ وكيف أتخذ قرارات واعية لمستقبلي؟',
+          en: 'Finding your footing amid comparison and noise, and making clear-eyed life decisions.',
+        },
+        focusTopics: {
+          ar: ['اكتشاف الذات', 'معنى النجاح الحقيقي', 'مقاومة المقارنة', 'الاختيارات الدراسية والمهنية'],
+          en: ['Self-discovery', 'Redefining success', 'Overcoming comparison', 'Study & career choices'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences', 'scripture'],
+      },
+      {
+        id: 'youth-relationships',
+        title: { ar: 'الصداقة والحب والحدود الواعية', en: 'Friendship, Love & Mindful Boundaries' },
+        summary: {
+          ar: 'حوار صريح ومحترم عن المشاعر، الصحبة المؤثرة، النضج العاطفي، والاستعداد للعلاقات المسؤولة.',
+          en: 'Candid, respectful reflection on feelings, meaningful friendships, emotional maturity, and responsible love.',
+        },
+        focusTopics: {
+          ar: ['اختيار الصحبة', 'فهم المشاعر بوعي', 'الاحترام والحدود', 'النضج قبل الارتباط'],
+          en: ['Choosing companions', 'Understanding feelings', 'Respect & boundaries', 'Readiness for commitment'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'youth-anxiety-god',
+        title: { ar: 'القلق والتعثر والعودة إلى الله', en: 'Anxiety, Stumbling & Returning to God' },
+        summary: {
+          ar: 'حين تثقل الأسئلة أو يشعر الشاب بالتقصير: كيف ننهض بالرجاء والرحمة دون يأس أو جلد للذات؟',
+          en: 'When pressure or shortcomings weigh heavy: rising again through mercy and hope without despair.',
+        },
+        focusTopics: {
+          ar: ['التعامل مع القلق', 'التوبة والرجاء', 'الاستمرارية الهادئة', 'متى أطلب مساعدة مختص؟'],
+          en: ['Navigating anxiety', 'Renewal & hope', 'Steady small steps', 'Knowing when to seek support'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+    ],
+    relatedIds: ['human-relations', 'manhood', 'ambassador'],
+    targetPhase: 4,
+  },
+  {
+    id: 'buds',
+    order: 16,
+    group: 'human',
+    iconKey: 'sprout',
+    title: { ar: 'براعم الزاهد', en: 'Al-Zahid Buds' },
+    shortTitle: { ar: 'براعم الزاهد', en: 'Al-Zahid Buds' },
+    subtitle: {
+      ar: 'عالم دافئ وآمن للأطفال والناشئة بأربع فئات عمرية وإشراف ولي الأمر وحماية صارمة للخصوصية',
+      en: 'A warm, safe learning space for children and early teens across four age tracks with strict privacy and guardian oversight',
+    },
+    mission: {
+      ar: 'تقديم القيم والقصص والأنشطة والأسئلة اللطيفة للأطفال والناشئة بتدرّج عمري مدروس يحببهم في الله والخير والمعرفة، مع حماية مطلقة للخصوصية وغياب تام للتواصل غير المراقب أو الأساليب الإدمانية.',
+      en: 'Nurture curiosity, kindness, and love of God through age-calibrated stories and gentle activities—backed by strict privacy minimization, guardian oversight, and zero addictive mechanics.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'أربع فئات عمرية متدرّجة: ٤–٦، ٧–٩، ١٠–١٢، و١٣–١٥ سنة.',
+        'قصص مصوّرة وأنشطة وأسئلة بسيطة خالية تماماً من التخويف أو المشاهد الصادمة.',
+        'بوابة إشراف لولي الأمر لمراجعة المحتوى وتحديد الفئة العمرية والإبلاغ.',
+        'صفر رسائل خاصة مع غرباء، وتقليل جمع البيانات لأدنى حد، دون مكافآت مضللة.',
+      ],
+      en: [
+        'Four distinct age tracks: ages 4–6, 7–9, 10–12, and 13–15.',
+        'Gentle stories, illustrations, and reflective activities free of fear or distressing content.',
+        'Guardian oversight tools for reviewing materials, selecting tracks, and reporting.',
+        'Zero private messaging with strangers, minimal data collection, and no manipulative rewards.',
+      ],
+    },
+    ageTracks: [
+      {
+        id: 'buds-4-6',
+        range: { ar: '٤ – ٦ سنوات', en: 'Ages 4 – 6' },
+        title: { ar: 'خطوات المحبة والدهشة', en: 'First Steps of Wonder & Kindness' },
+        description: {
+          ar: 'قصص قصيرة دافئة عن خلق الله واللطف مع الأسرة والحيوان والأذكار اليسيرة.',
+          en: 'Short, warm stories celebrating God’s creation, kindness to family and animals, and simple daily words.',
+        },
+        approach: { ar: 'سرد بصري هادئ بمشاركة ولي الأمر', en: 'Calm visual storytelling read alongside a parent' },
+      },
+      {
+        id: 'buds-7-9',
+        range: { ar: '٧ – ٩ سنوات', en: 'Ages 7 – 9' },
+        title: { ar: 'حكايات الأخلاق والاكتشاف', en: 'Stories of Character & Discovery' },
+        description: {
+          ar: 'الصدق والأمانة وحب القراءة ومواقف لطيفة من السيرة وأسئلة فضول بريئة.',
+          en: 'Honesty, trustworthiness, love of reading, gentle Seerah stories, and curious everyday questions.',
+        },
+        approach: { ar: 'قصص قصيرة وأنشطة تفكير بسيطة', en: 'Short narratives with playful reflection prompts' },
+      },
+      {
+        id: 'buds-10-12',
+        range: { ar: '١٠ – ١٢ سنة', en: 'Ages 10 – 12' },
+        title: { ar: 'بناء الثقة والمسؤولية', en: 'Growing Confidence & Responsibility' },
+        description: {
+          ar: 'فهم العبادات بحب، الصداقة الطيبة، احترام الاختلاف، وحماية النفس في العالم الرقمي.',
+          en: 'Loving worship with understanding, good friendships, respect, and early digital safety.',
+        },
+        approach: { ar: 'مواقف عملية وحوارات مناسبة للعمر', en: 'Relatable scenarios and age-fit guided reflections' },
+      },
+      {
+        id: 'buds-13-15',
+        range: { ar: '١٣ – ١٥ سنة', en: 'Ages 13 – 15' },
+        title: { ar: 'جسر الوعي نحو شباب الزاهد', en: 'Bridge of Awareness to Youth' },
+        description: {
+          ar: 'الانتقال الهادئ نحو الوعي بالهوية والمشاعر والتفكير النقدي وتنظيم الوقت والقدوات.',
+          en: 'A thoughtful bridge into identity, emotional awareness, critical thinking, and inspiring role models.',
+        },
+        approach: { ar: 'أسئلة تأملية وحوار مفتوح يحترم نضجهم', en: 'Thoughtful questions respecting emerging maturity' },
+      },
+    ],
+    branches: [
+      {
+        id: 'buds-stories',
+        title: { ar: 'مكتبة القصص التربوية الهادئة', en: 'Gentle Educational Stories' },
+        summary: {
+          ar: 'قصص مصنّفة حسب الفئة العمرية تغرس الرحمة والصدق وحب الله بأسلوب دافئ.',
+          en: 'Age-tiered stories nurturing mercy, honesty, and love of God.',
+        },
+        focusTopics: {
+          ar: ['قصص الأنبياء للأطفال', 'حكايات الرحمة والصدق', 'عجائب خلق الله'],
+          en: ['Stories of the Prophets for kids', 'Tales of mercy & honesty', 'Wonders of creation'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'buds-activities',
+        title: { ar: 'أنشطة وتأملات عائلية', en: 'Family Activities & Reflections' },
+        summary: {
+          ar: 'أنشطة حوارية تجمع الطفل بوالديه بعيداً عن التنافس الإدماني والشاشات الطويلة.',
+          en: 'Shared parent-child reflection prompts designed away from addictive screen loops.',
+        },
+        focusTopics: {
+          ar: ['أسئلة قبل النوم', 'مشاريع خير صغيرة', 'ألعاب تفكير هادئة'],
+          en: ['Bedtime conversations', 'Small kindness projects', 'Calm thinking activities'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'buds-guardian',
+        title: { ar: 'بوابة ولي الأمر والمراجعة', en: 'Guardian Oversight & Review Portal' },
+        summary: {
+          ar: 'تحكم كامل لولي الأمر في اختيار الفئة العمرية ومراجعة المواد والإبلاغ عن أي ملاحظة.',
+          en: 'Full guardian visibility to choose age tiers, inspect content, and submit feedback.',
+        },
+        focusTopics: {
+          ar: ['ضبط الفئة العمرية', 'دليل الحوار الأسري', 'الخصوصية الصفرية للبيانات'],
+          en: ['Age-tier controls', 'Parent conversation guide', 'Minimal-data privacy'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'child_safety',
+      title: { ar: 'التزام صارم بسلامة الطفل وخصوصيته', en: 'Strict Child Safety & Privacy Guarantee' },
+      body: {
+        ar: 'براعم الزاهد خالٍ تماماً من الرسائل الخاصة أو التواصل مع الغرباء أو الإعلانات أو آليات الإدمان الرقمي، ويعتمد على تقليل جمع البيانات وإشراف ولي الأمر.',
+        en: 'Al-Zahid Buds contains zero private messaging, zero stranger interaction, zero ads, and zero addictive reward mechanics—built around minimal data collection and guardian oversight.',
+      },
+    },
+    relatedIds: ['family', 'youth', 'seerah'],
+    targetPhase: 4,
+  },
+
+  // =========================================================================
+  // GROUP 3: TOOLS, COMMUNITY & PERSONAL SPACES (17–21)
+  // =========================================================================
+  {
+    id: 'studio',
+    order: 17,
+    group: 'tools',
+    iconKey: 'palette',
+    title: { ar: 'استوديو الزاهد', en: 'Al-Zahid Studio' },
+    shortTitle: { ar: 'استوديو الزاهد', en: 'Al-Zahid Studio' },
+    subtitle: {
+      ar: 'إنشاء بطاقات ومواد معرفية موثّقة بهوية الزاهد مع ربط إجباري بالمصدر وحقوق الاستخدام',
+      en: 'Create verified reflection cards and educational visuals bound to authentic sources and Al-Zahid brand standards',
+    },
+    mission: {
+      ar: 'تمكين المستخدمين والمحررين من تصميم بطاقات آيات وأحاديث واقتباسات وأذكار جميلة وموثّقة تلتزم بهوية الزاهد، مع منع أي تصميم يوحي بأن عبارة بشرية آية أو حديث.',
+      en: 'Empower readers and editors to craft dignified verse, hadith, quote, and remembrance cards adhering to Al-Zahid’s visual identity—strictly preventing human sayings from appearing as scripture.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'قوالب رسمية متناغمة مع لوحة ألوان الزاهد ولا تشوّه الشعار الرسمي.',
+        'ربط تلقائي وإلزامي لكل بطاقة بمصدرها (السورة والآية أو تخريج الحديث أو الكتاب والمؤلف).',
+        'تمييز بصري واضح بين قالب الآية وقالب الحديث وقالب الاقتباس البشري.',
+        'فحص حقول المصدر والمراجعة وحقوق الاستخدام قبل التصدير أو المشاركة.',
+      ],
+      en: [
+        'Official templates honoring Al-Zahid’s unified color palette and emblem proportions.',
+        'Mandatory source binding for every card (Surah/Ayah, Hadith grading, or book & author).',
+        'Distinct visual frames separating Quranic verses, Prophetic Hadith, and human reflections.',
+        'Pre-publish verification of source, review state, and usage rights.',
+      ],
+    },
+    branches: [
+      {
+        id: 'studio-scripture',
+        title: { ar: 'قوالب الآيات والأحاديث الموثّقة', en: 'Verified Verse & Hadith Templates' },
+        summary: {
+          ar: 'بطاقات تحفظ قدسية النص وتُظهر توثيق السورة والآية أو الراوي والدرجة أسفل البطاقة.',
+          en: 'Dignified layouts preserving textual accuracy with clear Surah/Ayah or Hadith grading citations.',
+        },
+        focusTopics: {
+          ar: ['قالب الآية القرآنية', 'قالب الحديث الصحيح', 'توثيق المصدر تلقائياً'],
+          en: ['Quranic verse frame', 'Authenticated Hadith frame', 'Automatic citation footer'],
+        },
+        requiredLayers: ['scripture'],
+      },
+      {
+        id: 'studio-quotes',
+        title: { ar: 'بطاقات الاقتباسات والأذكار والمواد التعليمية', en: 'Quote, Adhkar & Educational Cards' },
+        summary: {
+          ar: 'تصاميم مخصصة لاقتباسات الكتب والأذكار والمفاهيم التربوية بوسم يميزها عن النص الشرعي.',
+          en: 'Distinct templates for attributed book excerpts, supplications, and educational takeaways.',
+        },
+        focusTopics: {
+          ar: ['اقتباس من كتاب موثّق', 'بطاقات الأذكار', 'ملخصات بصرية تعليمية'],
+          en: ['Attributed book quotes', 'Remembrance cards', 'Visual learning summaries'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'studio-brand',
+        title: { ar: 'ضوابط الهوية وحقوق النشر في الاستوديو', en: 'Brand Integrity & Rights Guardrails' },
+        summary: {
+          ar: 'حماية الشعار الرسمي وألوان الهوية ومنع نشر أي محتوى غير معتمد أو غير مصرح بحقوقه.',
+          en: 'Safeguarding the official emblem, color palette, and copyright compliance prior to export.',
+        },
+        focusTopics: {
+          ar: ['حماية الشعار والألوان', 'التحقق من حالة الاعتماد', 'أحجام المشاركة المختلفة'],
+          en: ['Emblem & color integrity', 'Approval status check', 'Responsive sharing formats'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+    ],
+    relatedIds: ['quran', 'adhkar', 'community'],
+    targetPhase: 5,
+  },
+  {
+    id: 'community',
+    order: 18,
+    group: 'tools',
+    iconKey: 'users',
+    title: { ar: 'مجتمع الزاهد', en: 'Al-Zahid Community' },
+    shortTitle: { ar: 'مجتمع الزاهد', en: 'Community' },
+    subtitle: {
+      ar: 'مجتمع معرفي آمن ومحترم للحوار والأسئلة والتأملات مع إشراف وحوكمة وحماية من الانتحال',
+      en: 'A safe, moderated knowledge community for thoughtful discussion—where popularity never equals religious validity',
+    },
+    mission: {
+      ar: 'توفير مساحة حوار إنسانية راقية يطرح فيها الأعضاء أسئلتهم وتأملاتهم بملفات شخصية بحد أدنى من البيانات، مع إشراف واعٍ وسياسة مجتمع واضحة تمنع الإساءة والانتحال وتؤكد أن الإعجابات ليست معياراً لصحة المعلومة الدينية.',
+      en: 'Foster respectful, privacy-conscious dialogue where members share questions and reflections under active moderation—grounded in the principle that likes and popularity never determine religious truth.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'حلقات نقاش مصنفة حسب الموسوعات مع فصل تام بين آراء الأعضاء والمحتوى المعتمد علمياً.',
+        'ملفات شخصية بحد أدنى من البيانات، وحفظ ومشاركة وإبلاغ فوري وإشراف مجتمعي.',
+        'حماية من الانتحال والرسائل المزعجة وخطاب الكراهية أو التنمر.',
+        'لا تُقاس صحة أي معلومة دينية بعدد الإعجابات أو الشعبية.',
+      ],
+      en: [
+        'Topic circles aligned with the encyclopedias, clearly distinguishing member posts from scholar-approved entries.',
+        'Minimal-data profiles, bookmarks, sharing, transparent reporting, and human moderation.',
+        'Active safeguards against impersonation, spam, harassment, and toxic debate.',
+        'Clear visual policy: likes and popularity never validate religious claims.',
+      ],
+    },
+    branches: [
+      {
+        id: 'community-reflections',
+        title: { ar: 'مجالس التدبّر والمشاركة المعرفية', en: 'Reflection & Reading Circles' },
+        summary: {
+          ar: 'مشاركة الفوائد والخواطر الشخصية المرتبطة بالموسوعات بلغة محترمة وهادئة.',
+          en: 'Sharing personal takeaways and book reflections in a calm, respectful tone.',
+        },
+        focusTopics: {
+          ar: ['خواطر قراءة', 'تجارب حياتية ملهمة', 'أسئلة للتأمل المشترك'],
+          en: ['Reading notes', 'Inspiring lived experiences', 'Shared reflection prompts'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
+        id: 'community-questions',
+        title: { ar: 'أسئلة المجتمع والحوار المنضبط', en: 'Community Questions & Guided Dialogue' },
+        summary: {
+          ar: 'طرح الأسئلة العامة وتوجيهها للمصادر المعتمدة أو لمراجعي المنصة عند الحاجة.',
+          en: 'Submitting general questions linked to verified encyclopedia entries or queued for editorial review.',
+        },
+        focusTopics: {
+          ar: ['أسئلة معرفية عامة', 'ربط الإجابة بالموسوعة', 'إحالة المسائل الخاصة للمختصين'],
+          en: ['General knowledge Q&A', 'Linking to verified entries', 'Referring private cases to specialists'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
+        id: 'community-charter',
+        title: { ar: 'ميثاق المجتمع والإبلاغ والإشراف', en: 'Community Charter, Reporting & Moderation' },
+        summary: {
+          ar: 'القواعد الواضحة لحماية الأعضاء ومنع الفتاوى العشوائية والانتحال والمحتوى المسيء.',
+          en: 'Transparent standards safeguarding members against impersonation, unverified fatwas, and abuse.',
+        },
+        focusTopics: {
+          ar: ['آداب الحوار', 'آلية الإبلاغ السريع', 'الشعبية ليست معياراً للصحة الدينية'],
+          en: ['Dialogue etiquette', 'Rapid reporting', 'Popularity is never religious authority'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+    ],
+    relatedIds: ['ambassador', 'studio', 'companion'],
+    targetPhase: 5,
+  },
+  {
+    id: 'companion',
+    order: 19,
+    group: 'tools',
+    iconKey: 'message-square-quote',
+    title: { ar: 'رفيق الزاهد — المساعد المعرفي الذكي', en: 'Al-Zahid Companion — Knowledge Guide' },
+    shortTitle: { ar: 'رفيق الزاهد', en: 'Al-Zahid Companion' },
+    subtitle: {
+      ar: 'مساعد معرفي يعتمد على الاسترجاع الموثّق (RAG) من المصادر المعتمدة فقط، ولا يختلق نصاً ولا يفتي',
+      en: 'A retrieval-grounded (RAG) knowledge assistant drawing strictly from approved sources—never fabricating texts or fatwas',
+    },
+    mission: {
+      ar: 'بناء مساعد معرفي منضبط يبحث أولاً داخل قاعدة المصادر المعتمدة في الزاهد، يذكر المرجع بوضوح، يفصل النص عن الشرح والرأي، ويقول صراحة «لا تتوفر لدي إجابة موثّقة» عندما لا يجد مصدراً معتمداً.',
+      en: 'Provide a disciplined knowledge guide that retrieves strictly from Al-Zahid’s approved repository, cites every reference, separates scripture from commentary, and states candidly whenever a verified answer is unavailable.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'استرجاع موثّق (RAG) من المواد التي بلغت حالة «معتمد» فقط عبر طبقة خلفية آمنة.',
+        'إبراز المرجع الدقيق والتمييز التلقائي بين النص الشرعي والشرح والرأي والتلخيص.',
+        'التصريح الصريح عند غياب المعلومة الموثّقة دون اختلاق آية أو حديث أو نسبة قول.',
+        'حدود أخلاقية صارمة: ليس مفتياً ولا عالماً ولا معالجاً نفسياً، ويحترم خصوصية المستخدم.',
+      ],
+      en: [
+        'Strict Retrieval-Augmented Generation (RAG) scoped exclusively to Approved entries via a secure backend.',
+        'Explicit source citations separating scriptural text, commentary, juristic opinion, and summary.',
+        'Honest disclosure when verified information is absent—never inventing verses, hadith, or attributions.',
+        'Clear ethical guardrails: never claims to be a mufti, scholar, or clinical therapist.',
+      ],
+    },
+    branches: [
+      {
+        id: 'companion-rag',
+        title: { ar: 'آلية الاسترجاع الموثّق (RAG)', en: 'Verified Retrieval Architecture (RAG)' },
+        summary: {
+          ar: 'كيف يبحث رفيق الزاهد في المصادر المعتمدة أولاً ويقيد الإجابة بالمرجع المسترجع؟',
+          en: 'How Al-Zahid Companion queries approved sources first and grounds every response in retrieved citations.',
+        },
+        focusTopics: {
+          ar: ['مصادر معتمدة فقط', 'توثيق المرجع في كل إجابة', 'عرض الخلاف المعتبر بإنصاف'],
+          en: ['Approved sources only', 'Per-answer citation trail', 'Fair view of scholarly differences'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'companion-boundaries',
+        title: { ar: 'ميثاق الأمان والحدود الشرعية والنفسية', en: 'Safety, Jurisprudential & Psychological Guardrails' },
+        summary: {
+          ar: 'الامتناع عن الفتاوى الشخصية الملزمة والتشخيص النفسي، والإحالة الواضحة لأهل الاختصاص.',
+          en: 'Refusing binding personal fatwas and clinical diagnosis while offering clear specialist referrals.',
+        },
+        focusTopics: {
+          ar: ['عدم إصدار فتوى شخصية', 'عدم التشخيص النفسي', 'حماية خصوصية المحادثات'],
+          en: ['No personal fatwas', 'No clinical diagnosis', 'Strict conversation privacy'],
+        },
+        requiredLayers: ['editorial_summary', 'human_sciences'],
+      },
+    ],
+    specialNotice: {
+      type: 'ai_boundary',
+      title: { ar: 'موعد التفعيل التقني — المرحلة الخامسة', en: 'Technical Activation — Stage 5' },
+      body: {
+        ar: 'تُفعَّل المحادثة الفعلية مع «رفيق الزاهد» في المرحلة الخامسة عبر خادم خلفي آمن ومرتبط بقاعدة المصادر المعتمدة (RAG)، لضمان عدم توليد أي إجابة حرة غير موثّقة.',
+        en: 'Live conversation with Al-Zahid Companion will be activated in Stage 5 via a secure backend connected to the approved RAG knowledge base, ensuring zero ungrounded freeform generation.',
+      },
+    },
+    relatedIds: ['global-search', 'fiqh', 'human-relations'],
+    targetPhase: 5,
+  },
+  {
+    id: 'my-library',
+    order: 20,
+    group: 'tools',
+    iconKey: 'bookmark',
+    title: { ar: 'مكتبتي ومساحتي الشخصية', en: 'My Library & Personal Space' },
+    shortTitle: { ar: 'مكتبتي', en: 'My Library' },
+    subtitle: {
+      ar: 'محفوظاتك وعلاماتك المرجعية وإعدادات القراءة والخصوصية والتحكم الكامل في بياناتك',
+      en: 'Your saved encyclopedias, bookmarks, reading comfort settings, and full privacy control',
+    },
+    mission: {
+      ar: 'مساحة شخصية هادئة تحفظ فيها ما يهمك من الموسوعات والأقسام والمواد، وتضبط فيها مظهر القراءة وحجم الخط وإعدادات الخصوصية بكل شفافية وتحكم.',
+      en: 'A quiet personal shelf where you organize saved encyclopedias, branches, and future bookmarks while controlling reading comfort and data privacy.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'حفظ سريع للموسوعات والأقسام والرجوع إليها بنقرة واحدة (يعمل محلياً الآن).',
+        'إعدادات راحة القراءة: حجم الخط، الوضع النهاري/الليلي، واللغة.',
+        'تحكم كامل في الخصوصية مع إمكانية مسح البيانات المحلية في أي لحظة.',
+        'في المراحل القادمة: مزامنة سحابية، موضع قراءة القرآن، وقوائم دراسة مخصصة.',
+      ],
+      en: [
+        'Quick bookmarking of encyclopedias and branches (active locally right now).',
+        'Reading comfort controls: text size, Day/Night mode, and language switching.',
+        'Full privacy control with one-click local bookmark clearing.',
+        'Upcoming stages: cross-device sync, Quran reading position, and custom study lists.',
+      ],
+    },
+    branches: [
+      {
+        id: 'mylibrary-saved',
+        title: { ar: 'المحفوظات والعلامات المرجعية', en: 'Saved Items & Bookmarks' },
+        summary: { ar: 'إدارة الموسوعات والأقسام المحفوظة للوصول السريع.', en: 'Manage saved encyclopedias and branches.' },
+        focusTopics: { ar: ['الموسوعات المفضلة', 'الأقسام المحفوظة'], en: ['Favorite encyclopedias', 'Saved sections'] },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
+        id: 'mylibrary-preferences',
+        title: { ar: 'تفضيلات القراءة والخصوصية', en: 'Reading & Privacy Controls' },
+        summary: { ar: 'تخصيص حجم الخط والوضع اللوني وإدارة البيانات المحفوظة.', en: 'Adjust reading scale, theme, and stored data.' },
+        focusTopics: { ar: ['حجم الخط', 'الوضع الليلي والنهاري', 'مسح البيانات المحلية'], en: ['Font scale', 'Day & Night mode', 'Clear local data'] },
+        requiredLayers: ['editorial_summary'],
+      },
+    ],
+    relatedIds: ['quran', 'library', 'global-search'],
+    targetPhase: 1,
+    stage1Interactive: true,
+  },
+  {
+    id: 'global-search',
+    order: 21,
+    group: 'tools',
+    iconKey: 'search',
+    title: { ar: 'البحث الشامل', en: 'Comprehensive Search' },
+    shortTitle: { ar: 'البحث الشامل', en: 'Global Search' },
+    subtitle: {
+      ar: 'بحث سريع بالعربية والإنجليزية عبر جميع الموسوعات والأقسام مع فلاتر واضحة ونتائج موثّقة',
+      en: 'Fast Arabic and English search across all encyclopedias and sections with clean filters and clear links',
+    },
+    mission: {
+      ar: 'توفير مدخل بحث واحد دقيق يدعم العربية والإنجليزية ومعالجة الأخطاء الإملائية الشائعة دون تغيير المعنى، ويفلتر النتائج حسب الموسوعة والمجموعة ونوع المحتوى.',
+      en: 'Offer a single, responsive search gateway supporting Arabic and English normalization, group filters, and direct navigation to verified sections.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'بحث فوري يعمل الآن عبر جميع الموسوعات الـ ٢١ وأكثر من ٦٥ قسماً ومحاورها.',
+        'معالجة ذكية لهمزات العربية والتاء المربوطة والألف المقصورة والتشكيل.',
+        'فلاتر حسب المجموعة (المعرفة الإسلامية، الإنسانية والتربوية، الأدوات).',
+        'سيتوسع في المرحلة ٣ ليشمل البحث داخل نصوص القرآن والحديث والتفسير والكتب المعتمدة.',
+      ],
+      en: [
+        'Live instant search across all 21 encyclopedias, 65+ sections, and core topics right now.',
+        'Smart Arabic normalization (alef variants, diacritics, ta marbuta) and English matching.',
+        'Clean filters by encyclopedia group.',
+        'Expanding in Stage 3 to search approved Quran, Hadith, Tafsir, and library texts.',
+      ],
+    },
+    branches: [
+      {
+        id: 'search-directory',
+        title: { ar: 'البحث في فهرس الموسوعات والأقسام', en: 'Encyclopedia & Section Index Search' },
+        summary: { ar: 'استكشاف فوري لبوابات الزاهد ومحاورها المتخصصة.', en: 'Instant discovery across all gateways and branches.' },
+        focusTopics: { ar: ['تصفية حسب المجموعة', 'تطبيع الحروف العربية', 'اقتراحات سريعة'], en: ['Group filtering', 'Arabic normalization', 'Quick suggestions'] },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
+        id: 'search-sources',
+        title: { ar: 'البحث الموثّق في النصوص (المرحلة ٣)', en: 'Verified Text & Source Search (Stage 3)' },
+        summary: { ar: 'البحث في الآيات والأحاديث والتفاسير والكتب مع فلاتر المؤلف ودرجة الحديث وحالة الاعتماد.', en: 'Full-text search with source, author, Hadith grade, and review filters.' },
+        focusTopics: { ar: ['فلتر المصدر والمؤلف', 'فلتر درجة الحديث', 'نتائج موثّقة فقط'], en: ['Source & author filter', 'Hadith grade filter', 'Verified results'] },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'fiqh_opinion'],
+      },
+    ],
+    relatedIds: ['quran', 'hadith', 'companion'],
+    targetPhase: 1,
+    stage1Interactive: true,
+  },
+];
+
+export const ENCYCLOPEDIA_MAP: Record<string, EncyclopediaDefinition> = Object.fromEntries(
+  ENCYCLOPEDIAS.map((item) => [item.id, item])
+);
+
+export function normalizeArabic(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '') // remove tashkeel
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .trim();
+}

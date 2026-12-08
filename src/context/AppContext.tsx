@@ -1,0 +1,759 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type Timestamp,
+} from 'firebase/firestore';
+import { TRANSLATIONS, type UITranslations } from '../i18n/translations';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { useAuth } from './AuthContext';
+import type {
+  AccountTab,
+  AdminTab,
+  AppRoute,
+  Language,
+  LocalBookmark,
+  ReadingScale,
+  ReminderItem,
+  ThemeMode,
+} from '../types/zahed';
+
+const STORAGE_KEYS = {
+  lang: 'zahed_lang',
+  theme: 'zahed_theme',
+  readingScale: 'zahed_reading_scale',
+  bookmarks: 'zahed_local_bookmarks',
+  reminders: 'zahed_local_reminders',
+} as const;
+
+export function makeSafeBookmarkId(encyclopediaId: string, branchId?: string): string {
+  return branchId
+    ? `branch_${encyclopediaId}__${branchId}`.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128)
+    : `enc_${encyclopediaId}`.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
+}
+
+function formatFirestoreTs(val: unknown): string {
+  if (!val) return new Date().toISOString();
+  if (typeof val === 'string') return val;
+  const ts = val as Timestamp;
+  if (typeof ts.toDate === 'function') return ts.toDate().toISOString();
+  return new Date().toISOString();
+}
+
+function loadLocalBookmarks(): LocalBookmark[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.bookmarks);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => ({
+      ...item,
+      id: makeSafeBookmarkId(item.encyclopediaId, item.branchId),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function loadLocalReminders(): ReminderItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.reminders);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseHashRoute(): AppRoute {
+  const raw = window.location.hash.replace(/^#/, '') || '/';
+  const [pathPart, queryPart] = raw.split('?');
+  const params = new URLSearchParams(queryPart || '');
+  const segments = pathPart.split('/').filter(Boolean);
+
+  if (segments.length === 0) {
+    return { view: 'home' };
+  }
+  if (segments[0] === 'encyclopedia' && segments[1]) {
+    return {
+      view: 'encyclopedia',
+      slug: decodeURIComponent(segments[1]),
+      branchId: params.get('branch') || undefined,
+    };
+  }
+  if (segments[0] === 'methodology') {
+    const tab = params.get('tab') as 'layers' | 'review' | 'ethics' | 'design' | null;
+    return { view: 'methodology', tab: tab || 'layers' };
+  }
+  if (segments[0] === 'search') {
+    return { view: 'search', query: params.get('q') || '' };
+  }
+  if (segments[0] === 'account') {
+    const tab = params.get('tab') as AccountTab | null;
+    return { view: 'account', tab: tab || undefined };
+  }
+  if (segments[0] === 'admin') {
+    const tab = params.get('tab') as AdminTab | null;
+    return { view: 'admin', tab: tab || undefined };
+  }
+  if (segments[0] === 'page' && segments[1]) {
+    return { view: 'custom_page', slug: decodeURIComponent(segments[1]) };
+  }
+  if (segments[0] === 'entry' && segments[1]) {
+    return { view: 'entry', id: decodeURIComponent(segments[1]) };
+  }
+  return { view: 'home' };
+}
+
+function buildHash(route: AppRoute): string {
+  switch (route.view) {
+    case 'home':
+      return '#/';
+    case 'encyclopedia':
+      return route.branchId
+        ? `#/encyclopedia/${encodeURIComponent(route.slug)}?branch=${encodeURIComponent(route.branchId)}`
+        : `#/encyclopedia/${encodeURIComponent(route.slug)}`;
+    case 'entry':
+      return `#/entry/${encodeURIComponent(route.id)}`;
+    case 'custom_page':
+      return `#/page/${encodeURIComponent(route.slug)}`;
+    case 'methodology':
+      return route.tab && route.tab !== 'layers'
+        ? `#/methodology?tab=${encodeURIComponent(route.tab)}`
+        : '#/methodology';
+    case 'search':
+      return route.query
+        ? `#/search?q=${encodeURIComponent(route.query)}`
+        : '#/search';
+    case 'account':
+      return route.tab
+        ? `#/account?tab=${encodeURIComponent(route.tab)}`
+        : '#/account';
+    case 'admin':
+      return route.tab
+        ? `#/admin?tab=${encodeURIComponent(route.tab)}`
+        : '#/admin';
+  }
+}
+
+interface AppContextValue {
+  lang: Language;
+  setLang: (lang: Language) => void;
+  toggleLang: () => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  readingScale: ReadingScale;
+  setReadingScale: (scale: ReadingScale) => void;
+  t: UITranslations;
+  route: AppRoute;
+  navigate: (route: AppRoute) => void;
+  // Bookmarks (Cloud for verified members, Local for guests)
+  bookmarks: LocalBookmark[];
+  isCloudSynced: boolean;
+  pendingLocalMigrationCount: number;
+  migrateLocalToCloud: () => Promise<number>;
+  isBookmarked: (encyclopediaId: string, branchId?: string) => boolean;
+  toggleBookmark: (encyclopediaId: string, branchId?: string) => Promise<void>;
+  clearBookmarks: () => Promise<void>;
+  // Personal Reminders & Tasks (Cloud for verified members, Local for guests)
+  reminders: ReminderItem[];
+  addReminder: (input: {
+    title: string;
+    notes?: string;
+    dueAt?: string;
+    encyclopediaId?: string;
+  }) => Promise<void>;
+  updateReminder: (
+    id: string,
+    patch: {
+      title: string;
+      notes?: string;
+      dueAt?: string;
+      encyclopediaId?: string;
+    }
+  ) => Promise<void>;
+  toggleReminderCompleted: (id: string) => Promise<void>;
+  deleteReminder: (id: string) => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { authReady, user, isVerified, syncProfilePreferences } = useAuth();
+  const isCloudSynced = Boolean(authReady && user && isVerified);
+  const uid = user?.uid || null;
+
+  const [lang, setLangState] = useState<Language>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.lang) === 'en' ? 'en' : 'ar';
+    } catch {
+      return 'ar';
+    }
+  });
+
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.theme) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const [readingScale, setReadingScaleState] = useState<ReadingScale>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.readingScale) === 'large' ? 'large' : 'normal';
+    } catch {
+      return 'normal';
+    }
+  });
+
+  const [localBookmarks, setLocalBookmarks] = useState<LocalBookmark[]>(() => loadLocalBookmarks());
+  const [cloudBookmarks, setCloudBookmarks] = useState<LocalBookmark[]>([]);
+
+  const [localReminders, setLocalReminders] = useState<ReminderItem[]>(() => loadLocalReminders());
+  const [cloudReminders, setCloudReminders] = useState<ReminderItem[]>([]);
+
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
+
+  // Sync HTML lang, dir, title
+  useEffect(() => {
+    const html = document.documentElement;
+    html.lang = lang;
+    html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title =
+      lang === 'ar'
+        ? 'الزاهد | موسوعة المعرفة الإسلامية'
+        : 'Al-Zahid | The Islamic Knowledge Encyclopedia';
+    try {
+      localStorage.setItem(STORAGE_KEYS.lang, lang);
+    } catch {
+      // ignore
+    }
+  }, [lang]);
+
+  // Sync HTML dark class
+  useEffect(() => {
+    const html = document.documentElement;
+    if (theme === 'dark') {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.theme, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  // Sync reading scale
+  useEffect(() => {
+    document.documentElement.dataset.readingScale = readingScale;
+    try {
+      localStorage.setItem(STORAGE_KEYS.readingScale, readingScale);
+    } catch {
+      // ignore
+    }
+  }, [readingScale]);
+
+  // Persist guest local bookmarks & reminders
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(localBookmarks));
+    } catch {
+      // ignore
+    }
+  }, [localBookmarks]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.reminders, JSON.stringify(localReminders));
+    } catch {
+      // ignore
+    }
+  }, [localReminders]);
+
+  // Subscribe to cloud bookmarks & reminders ONLY when verified user is signed in
+  useEffect(() => {
+    if (!isCloudSynced || !uid) {
+      setCloudBookmarks([]);
+      setCloudReminders([]);
+      return;
+    }
+
+    const bookmarksPath = `users/${uid}/bookmarks`;
+    const bookmarksQuery = query(
+      collection(db, 'users', uid, 'bookmarks'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+
+    const unsubBookmarks = onSnapshot(
+      bookmarksQuery,
+      (snap) => {
+        const list: LocalBookmark[] = snap.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              type: (data.type === 'branch' ? 'branch' : 'encyclopedia') as 'encyclopedia' | 'branch',
+              encyclopediaId: String(data.encyclopediaId || ''),
+              branchId: data.branchId ? String(data.branchId) : undefined,
+              savedAt: formatFirestoreTs(data.createdAt),
+            };
+          })
+          .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+        setCloudBookmarks(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, bookmarksPath);
+      }
+    );
+
+    const remindersPath = `users/${uid}/reminders`;
+    const remindersQuery = query(
+      collection(db, 'users', uid, 'reminders'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+
+    const unsubReminders = onSnapshot(
+      remindersQuery,
+      (snap) => {
+        const list: ReminderItem[] = snap.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: String(data.title || ''),
+              notes: data.notes ? String(data.notes) : undefined,
+              dueAt: data.dueAt ? String(data.dueAt) : undefined,
+              completed: Boolean(data.completed),
+              encyclopediaId: data.encyclopediaId ? String(data.encyclopediaId) : undefined,
+              createdAt: formatFirestoreTs(data.createdAt),
+              updatedAt: formatFirestoreTs(data.updatedAt),
+            };
+          })
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setCloudReminders(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, remindersPath);
+      }
+    );
+
+    return () => {
+      unsubBookmarks();
+      unsubReminders();
+    };
+  }, [isCloudSynced, uid]);
+
+  // Listen to browser hash navigation
+  useEffect(() => {
+    const handleHashChange = () => {
+      setRoute(parseHashRoute());
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const navigate = useCallback((nextRoute: AppRoute) => {
+    const targetHash = buildHash(nextRoute);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    } else {
+      setRoute(nextRoute);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const setLang = useCallback(
+    (next: Language) => {
+      setLangState(next);
+      if (isCloudSynced) {
+        syncProfilePreferences({ preferredLang: next, preferredTheme: theme, readingScale });
+      }
+    },
+    [isCloudSynced, syncProfilePreferences, theme, readingScale]
+  );
+
+  const toggleLang = useCallback(() => {
+    setLang(lang === 'ar' ? 'en' : 'ar');
+  }, [lang, setLang]);
+
+  const setTheme = useCallback(
+    (next: ThemeMode) => {
+      setThemeState(next);
+      if (isCloudSynced) {
+        syncProfilePreferences({ preferredLang: lang, preferredTheme: next, readingScale });
+      }
+    },
+    [isCloudSynced, syncProfilePreferences, lang, readingScale]
+  );
+
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }, [theme, setTheme]);
+
+  const setReadingScale = useCallback(
+    (next: ReadingScale) => {
+      setReadingScaleState(next);
+      if (isCloudSynced) {
+        syncProfilePreferences({ preferredLang: lang, preferredTheme: theme, readingScale: next });
+      }
+    },
+    [isCloudSynced, syncProfilePreferences, lang, theme]
+  );
+
+  const bookmarks = isCloudSynced ? cloudBookmarks : localBookmarks;
+  const reminders = isCloudSynced ? cloudReminders : localReminders;
+
+  const pendingLocalMigrationCount = useMemo(() => {
+    if (!isCloudSynced) return 0;
+    const cloudBookmarkIds = new Set(cloudBookmarks.map((b) => b.id));
+    const missingBookmarks = localBookmarks.filter((b) => !cloudBookmarkIds.has(b.id)).length;
+    const cloudReminderTitles = new Set(cloudReminders.map((r) => `${r.title}::${r.dueAt || ''}`));
+    const missingReminders = localReminders.filter(
+      (r) => !cloudReminderTitles.has(`${r.title}::${r.dueAt || ''}`)
+    ).length;
+    return missingBookmarks + missingReminders;
+  }, [isCloudSynced, localBookmarks, cloudBookmarks, localReminders, cloudReminders]);
+
+  const migrateLocalToCloud = useCallback(async (): Promise<number> => {
+    if (!isCloudSynced || !uid) return 0;
+    let migrated = 0;
+
+    const cloudBookmarkIds = new Set(cloudBookmarks.map((b) => b.id));
+    for (const item of localBookmarks) {
+      const safeId = makeSafeBookmarkId(item.encyclopediaId, item.branchId);
+      if (cloudBookmarkIds.has(safeId)) continue;
+      const path = `users/${uid}/bookmarks/${safeId}`;
+      try {
+        const payload: Record<string, unknown> = {
+          id: safeId,
+          ownerId: uid,
+          type: item.type,
+          encyclopediaId: item.encyclopediaId.slice(0, 64),
+          createdAt: serverTimestamp(),
+        };
+        if (item.branchId) payload.branchId = item.branchId.slice(0, 80);
+        await setDoc(doc(db, 'users', uid, 'bookmarks', safeId), payload);
+        migrated += 1;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    }
+
+    const cloudReminderKeys = new Set(cloudReminders.map((r) => `${r.title}::${r.dueAt || ''}`));
+    for (const rem of localReminders) {
+      if (cloudReminderKeys.has(`${rem.title}::${rem.dueAt || ''}`)) continue;
+      const remId = `rem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const path = `users/${uid}/reminders/${remId}`;
+      try {
+        const payload: Record<string, unknown> = {
+          id: remId,
+          ownerId: uid,
+          title: rem.title.trim().slice(0, 160),
+          completed: Boolean(rem.completed),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (rem.notes?.trim()) payload.notes = rem.notes.trim().slice(0, 600);
+        if (rem.dueAt?.trim()) payload.dueAt = rem.dueAt.trim().slice(0, 40);
+        if (rem.encyclopediaId?.trim()) payload.encyclopediaId = rem.encyclopediaId.trim().slice(0, 64);
+        await setDoc(doc(db, 'users', uid, 'reminders', remId), payload);
+        migrated += 1;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    }
+
+    setLocalBookmarks([]);
+    setLocalReminders([]);
+    return migrated;
+  }, [isCloudSynced, uid, localBookmarks, cloudBookmarks, localReminders, cloudReminders]);
+
+  const isBookmarked = useCallback(
+    (encyclopediaId: string, branchId?: string) => {
+      const targetId = makeSafeBookmarkId(encyclopediaId, branchId);
+      return bookmarks.some((b) => b.id === targetId);
+    },
+    [bookmarks]
+  );
+
+  const toggleBookmark = useCallback(
+    async (encyclopediaId: string, branchId?: string) => {
+      const targetId = makeSafeBookmarkId(encyclopediaId, branchId);
+
+      if (isCloudSynced && uid) {
+        const exists = cloudBookmarks.some((b) => b.id === targetId);
+        const docPath = `users/${uid}/bookmarks/${targetId}`;
+        try {
+          if (exists) {
+            await deleteDoc(doc(db, 'users', uid, 'bookmarks', targetId));
+          } else {
+            const payload: Record<string, unknown> = {
+              id: targetId,
+              ownerId: uid,
+              type: branchId ? 'branch' : 'encyclopedia',
+              encyclopediaId: encyclopediaId.slice(0, 64),
+              createdAt: serverTimestamp(),
+            };
+            if (branchId) payload.branchId = branchId.slice(0, 80);
+            await setDoc(doc(db, 'users', uid, 'bookmarks', targetId), payload);
+          }
+        } catch (err) {
+          handleFirestoreError(err, exists ? OperationType.DELETE : OperationType.CREATE, docPath);
+        }
+        return;
+      }
+
+      setLocalBookmarks((prev) => {
+        const exists = prev.some((b) => b.id === targetId);
+        if (exists) {
+          return prev.filter((b) => b.id !== targetId);
+        }
+        const next: LocalBookmark = {
+          id: targetId,
+          type: branchId ? 'branch' : 'encyclopedia',
+          encyclopediaId,
+          branchId,
+          savedAt: new Date().toISOString(),
+        };
+        return [next, ...prev];
+      });
+    },
+    [isCloudSynced, uid, cloudBookmarks]
+  );
+
+  const clearBookmarks = useCallback(async () => {
+    if (isCloudSynced && uid) {
+      for (const b of cloudBookmarks) {
+        const docPath = `users/${uid}/bookmarks/${b.id}`;
+        try {
+          await deleteDoc(doc(db, 'users', uid, 'bookmarks', b.id));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, docPath);
+        }
+      }
+      return;
+    }
+    setLocalBookmarks([]);
+  }, [isCloudSynced, uid, cloudBookmarks]);
+
+  // Personal Reminders CRUD
+  const addReminder = useCallback(
+    async (input: {
+      title: string;
+      notes?: string;
+      dueAt?: string;
+      encyclopediaId?: string;
+    }) => {
+      const cleanTitle = input.title.trim().slice(0, 160);
+      if (!cleanTitle) return;
+      const remId = `rem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+      if (isCloudSynced && uid) {
+        const docPath = `users/${uid}/reminders/${remId}`;
+        const payload: Record<string, unknown> = {
+          id: remId,
+          ownerId: uid,
+          title: cleanTitle,
+          completed: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (input.notes?.trim()) payload.notes = input.notes.trim().slice(0, 600);
+        if (input.dueAt?.trim()) payload.dueAt = input.dueAt.trim().slice(0, 40);
+        if (input.encyclopediaId?.trim()) {
+          payload.encyclopediaId = input.encyclopediaId.trim().slice(0, 64);
+        }
+        try {
+          await setDoc(doc(db, 'users', uid, 'reminders', remId), payload);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, docPath);
+        }
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const next: ReminderItem = {
+        id: remId,
+        title: cleanTitle,
+        notes: input.notes?.trim() ? input.notes.trim().slice(0, 600) : undefined,
+        dueAt: input.dueAt?.trim() ? input.dueAt.trim().slice(0, 40) : undefined,
+        completed: false,
+        encyclopediaId: input.encyclopediaId?.trim() || undefined,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setLocalReminders((prev) => [next, ...prev]);
+    },
+    [isCloudSynced, uid]
+  );
+
+  const updateReminder = useCallback(
+    async (
+      id: string,
+      patch: {
+        title: string;
+        notes?: string;
+        dueAt?: string;
+        encyclopediaId?: string;
+      }
+    ) => {
+      const cleanTitle = patch.title.trim().slice(0, 160);
+      if (!cleanTitle) return;
+
+      if (isCloudSynced && uid) {
+        const docPath = `users/${uid}/reminders/${id}`;
+        try {
+          await updateDoc(doc(db, 'users', uid, 'reminders', id), {
+            title: cleanTitle,
+            notes: patch.notes?.trim().slice(0, 600) || '',
+            dueAt: patch.dueAt?.trim().slice(0, 40) || '',
+            encyclopediaId: patch.encyclopediaId?.trim().slice(0, 64) || '',
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, docPath);
+        }
+        return;
+      }
+
+      setLocalReminders((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                title: cleanTitle,
+                notes: patch.notes?.trim() || undefined,
+                dueAt: patch.dueAt?.trim() || undefined,
+                encyclopediaId: patch.encyclopediaId?.trim() || undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : item
+        )
+      );
+    },
+    [isCloudSynced, uid]
+  );
+
+  const toggleReminderCompleted = useCallback(
+    async (id: string) => {
+      const currentItem = reminders.find((r) => r.id === id);
+      if (!currentItem) return;
+
+      if (isCloudSynced && uid) {
+        const docPath = `users/${uid}/reminders/${id}`;
+        try {
+          await updateDoc(doc(db, 'users', uid, 'reminders', id), {
+            completed: !currentItem.completed,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, docPath);
+        }
+        return;
+      }
+
+      setLocalReminders((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, completed: !item.completed, updatedAt: new Date().toISOString() }
+            : item
+        )
+      );
+    },
+    [isCloudSynced, uid, reminders]
+  );
+
+  const deleteReminder = useCallback(
+    async (id: string) => {
+      if (isCloudSynced && uid) {
+        const docPath = `users/${uid}/reminders/${id}`;
+        try {
+          await deleteDoc(doc(db, 'users', uid, 'reminders', id));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, docPath);
+        }
+        return;
+      }
+
+      setLocalReminders((prev) => prev.filter((item) => item.id !== id));
+    },
+    [isCloudSynced, uid]
+  );
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      lang,
+      setLang,
+      toggleLang,
+      theme,
+      setTheme,
+      toggleTheme,
+      readingScale,
+      setReadingScale,
+      t: TRANSLATIONS[lang],
+      route,
+      navigate,
+      bookmarks,
+      isCloudSynced,
+      pendingLocalMigrationCount,
+      migrateLocalToCloud,
+      isBookmarked,
+      toggleBookmark,
+      clearBookmarks,
+      reminders,
+      addReminder,
+      updateReminder,
+      toggleReminderCompleted,
+      deleteReminder,
+    }),
+    [
+      lang,
+      setLang,
+      toggleLang,
+      theme,
+      setTheme,
+      toggleTheme,
+      readingScale,
+      setReadingScale,
+      route,
+      navigate,
+      bookmarks,
+      isCloudSynced,
+      pendingLocalMigrationCount,
+      migrateLocalToCloud,
+      isBookmarked,
+      toggleBookmark,
+      clearBookmarks,
+      reminders,
+      addReminder,
+      updateReminder,
+      toggleReminderCompleted,
+      deleteReminder,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp must be used inside AppProvider');
+  }
+  return ctx;
+}

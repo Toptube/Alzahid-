@@ -1,0 +1,98 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthProvider } from './context/AuthContext';
+import { CmsProvider, useCms } from './context/CmsContext';
+import { ContentProvider } from './context/ContentContext';
+import { ChatbotProvider } from './context/ChatbotContext';
+import { AppProvider, useApp } from './context/AppContext';
+import { LayoutShell } from './components/LayoutShell';
+import { HomePage } from './pages/HomePage';
+import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
+import { EntryDetailPage } from './pages/EntryDetailPage';
+import { MethodologyPage } from './pages/MethodologyPage';
+import { SearchPage } from './pages/SearchPage';
+import { AccountPage } from './pages/AccountPage';
+import { AdminCmsPage } from './pages/AdminCmsPage';
+import { CustomCmsPage } from './pages/CustomCmsPage';
+
+const AppRouter: React.FC = () => {
+  const { route } = useApp();
+  const { trackRouteView, trackClickEvent } = useCms();
+
+  const routePathKey =
+    route.view === 'encyclopedia'
+      ? `enc/${route.slug}`
+      : route.view === 'entry'
+        ? `entry/${route.id.slice(0, 40)}`
+        : route.view === 'custom_page'
+          ? `page/${route.slug}`
+          : route.view;
+
+  // Quota-efficient batched route view tracking
+  useEffect(() => {
+    trackRouteView(routePathKey);
+  }, [routePathKey, trackRouteView]);
+
+  // Lightweight click interaction tracking (batched, never writes per click)
+  useEffect(() => {
+    const onGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a')) {
+        trackClickEvent(routePathKey);
+      }
+    };
+    document.addEventListener('click', onGlobalClick, { passive: true });
+    return () => document.removeEventListener('click', onGlobalClick);
+  }, [routePathKey, trackClickEvent]);
+
+  switch (route.view) {
+    case 'home':
+      return <HomePage />;
+    case 'encyclopedia':
+      return (
+        <EncyclopediaLandingPage
+          slug={route.slug}
+          initialBranchId={route.branchId}
+        />
+      );
+    case 'entry':
+      return <EntryDetailPage entryId={route.id} />;
+    case 'custom_page':
+      return <CustomCmsPage slug={route.slug} />;
+    case 'methodology':
+      return <MethodologyPage initialTab={route.tab} />;
+    case 'search':
+      return <SearchPage initialQuery={route.query} />;
+    case 'account':
+      return <AccountPage initialTab={route.tab} />;
+    case 'admin':
+      return <AdminCmsPage initialTab={route.tab} />;
+    default:
+      return <HomePage />;
+  }
+};
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <CmsProvider>
+          <ContentProvider>
+            <ChatbotProvider>
+              <AppProvider>
+                <LayoutShell>
+                  <AppRouter />
+                </LayoutShell>
+              </AppProvider>
+            </ChatbotProvider>
+          </ContentProvider>
+        </CmsProvider>
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

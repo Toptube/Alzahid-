@@ -1,0 +1,932 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private member profile, demographics (DOB, gender, country, bio, compressed avatar), and reading preferences isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "prefer_not_to_say"]
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "preferredLang": {
+          "type": "string",
+          "enum": ["ar", "en"]
+        },
+        "preferredTheme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "readingScale": {
+          "type": "string",
+          "enum": ["normal", "large"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredLang", "preferredTheme", "readingScale", "createdAt", "updatedAt"]
+    },
+    "RoleAssignment": {
+      "title": "RoleAssignment",
+      "description": "Trusted server-enforced RBAC role assignment managed exclusively by Super Admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "editor", "reviewer", "moderator", "member"]
+        },
+        "assignedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "assignedBy", "updatedAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Cloud-synced encyclopedia or branch bookmark belonging to a signed-in member.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["encyclopedia", "branch"]
+        },
+        "encyclopediaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "type", "encyclopediaId", "createdAt"]
+    },
+    "UserReminder": {
+      "title": "UserReminder",
+      "description": "Personal study reminder or task with optional due date/time belonging to a signed-in member.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "dueAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "encyclopediaId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "title", "completed", "createdAt", "updatedAt"]
+    },
+    "ContentEntry": {
+      "title": "ContentEntry",
+      "description": "Verified encyclopedia content record governed by source provenance, copyright status, and scholarly review lifecycle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "encyclopediaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "knowledgeLayer": {
+          "type": "string",
+          "enum": ["scripture", "tafsir_commentary", "fiqh_opinion", "editorial_summary", "human_sciences"]
+        },
+        "titleAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "bodyAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000
+        },
+        "bodyEn": {
+          "type": "string",
+          "maxLength": 40000
+        },
+        "summaryAr": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "summaryEn": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 15 topic tags."
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "sourceAuthor": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "sourceEdition": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "sourcePage": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "surahNumber": {
+          "type": "number"
+        },
+        "surahNameAr": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "ayahNumber": {
+          "type": "number"
+        },
+        "ayahEndNumber": {
+          "type": "number"
+        },
+        "revelationType": {
+          "type": "string",
+          "enum": ["makki", "madani"]
+        },
+        "juzNumber": {
+          "type": "number"
+        },
+        "hadithNarrator": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "hadithBook": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "hadithNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "hadithGrade": {
+          "type": "string",
+          "enum": ["sahih", "hasan", "daif", "mawdu", "unverified"]
+        },
+        "hadithGrader": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "commentatorName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "madhhabOrSchool": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "in_review", "approved", "published", "rejected"]
+        },
+        "rightsStatus": {
+          "type": "string",
+          "enum": ["owned", "licensed", "public_domain", "needs_permission"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "reviewerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "reviewerNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "approvedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "importBatchId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "encyclopediaId", "knowledgeLayer", "titleAr", "bodyAr", "sourceName", "status", "rightsStatus", "authorId", "authorEmail", "createdAt", "updatedAt"]
+    },
+    "CmsSettings": {
+      "title": "CmsSettings",
+      "description": "Global site visual design system tokens, logo override, sidebar menu order/visibility, and global CTA buttons.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "themeJson": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "menuJson": {
+          "type": "string",
+          "maxLength": 32000
+        },
+        "buttonsJson": {
+          "type": "string",
+          "maxLength": 32000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "themeJson", "menuJson", "buttonsJson", "updatedBy", "updatedAt"]
+    },
+    "CmsPage": {
+      "title": "CmsPage",
+      "description": "Bilingual CMS landing page configuration and block builder payload with editorial workflow and rights status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageType": {
+          "type": "string",
+          "enum": ["home", "encyclopedia", "custom"]
+        },
+        "encyclopediaId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "titleAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitleAr": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "subtitleEn": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "missionAr": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "missionEn": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "blocksJson": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "buttonsJson": {
+          "type": "string",
+          "maxLength": 32000
+        },
+        "order": {
+          "type": "number"
+        },
+        "showInNav": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "in_review", "approved", "published", "rejected"]
+        },
+        "rightsStatus": {
+          "type": "string",
+          "enum": ["owned", "licensed", "public_domain", "needs_permission"]
+        },
+        "reviewerNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "slug", "pageType", "titleAr", "blocksJson", "order", "showInNav", "status", "rightsStatus", "authorId", "createdAt", "updatedAt"]
+    },
+    "CmsRevision": {
+      "title": "CmsRevision",
+      "description": "Immutable version snapshot for CMS pages and site settings enabling one-click undo/rollback.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["page", "settings"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "snapshotJson": {
+          "type": "string",
+          "maxLength": 260000
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "targetType", "targetId", "label", "snapshotJson", "actorUid", "actorEmail", "createdAt"]
+    },
+    "CmsMedia": {
+      "title": "CmsMedia",
+      "description": "Compressed image and media library asset record managed by staff.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "altAr": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "altEn": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220000
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "originalKB": {
+          "type": "number"
+        },
+        "compressedKB": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "storageType": {
+          "type": "string",
+          "enum": ["firebase_storage", "compressed_inline", "external_url"]
+        },
+        "uploadedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "url", "mimeType", "originalKB", "compressedKB", "width", "height", "storageType", "uploadedBy", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Aggregated member visit and click telemetry record readable exclusively by Super Admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "prefer_not_to_say", "unknown"]
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["under_18", "18_24", "25_34", "35_44", "45_59", "60_plus", "unknown"]
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"]
+        },
+        "pageViews": {
+          "type": "number"
+        },
+        "clicks": {
+          "type": "number"
+        },
+        "lastPath": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "topPathsJson": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "dateKey", "country", "gender", "ageGroup", "deviceType", "pageViews", "clicks", "lastPath", "topPathsJson", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and editorial audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["super_admin", "editor", "reviewer", "moderator"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetCollection": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actorUid", "actorEmail", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "ChatbotSettings": {
+      "title": "ChatbotSettings",
+      "description": "Zero-API Al-Zahid Assistant configuration: Egyptian colloquial-to-formal glossary, bilingual welcomes, tone guidance, and suggested prompts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "glossaryJson": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "welcomeAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "welcomeEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "toneNoteAr": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "suggestedJson": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "glossaryJson", "welcomeAr", "welcomeEn", "suggestedJson", "updatedBy", "updatedAt"]
+    },
+    "ChatbotUnanswered": {
+      "title": "ChatbotUnanswered",
+      "description": "Visitor questions submitted via Ask Admin when the Zero-API assistant has no verified answer yet.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "askerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "askerEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["ar", "en"]
+        },
+        "pageContext": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "answered", "dismissed"]
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "linkedEntryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "questionText", "lang", "status", "createdAt", "updatedAt"]
+    },
+    "ChatbotFeedback": {
+      "title": "ChatbotFeedback",
+      "description": "Helpful / Not Helpful rating submitted for an Al-Zahid Assistant response.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "queryText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["helpful", "not_helpful"]
+        },
+        "matchedCount": {
+          "type": "number"
+        },
+        "pageContext": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "queryText", "rating", "matchedCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private member profile, demographics, avatar, and preferences isolated to owner and Super Admins."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "Personal cloud-synced encyclopedia and branch bookmarks owned by userId."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/UserReminder" },
+      "description": "Personal reminders and tasks owned by userId."
+    },
+    "/roles/{userId}": {
+      "schema": { "$ref": "#/entities/RoleAssignment" },
+      "description": "Server-enforced RBAC role assignments writable exclusively by Super Admins."
+    },
+    "/content_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/ContentEntry" },
+      "description": "Encyclopedia knowledge records. Guests read published + rights-cleared entries only."
+    },
+    "/cms_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CmsSettings" },
+      "description": "Published site visual system, sidebar order/visibility, and global buttons readable publicly, writable by Super Admin / Editor."
+    },
+    "/cms_pages/{pageId}": {
+      "schema": { "$ref": "#/entities/CmsPage" },
+      "description": "Bilingual CMS landing pages and block builder records. Public reads published + rights-cleared pages only."
+    },
+    "/cms_revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/CmsRevision" },
+      "description": "Immutable CMS revision snapshots enabling one-click undo/rollback for staff."
+    },
+    "/cms_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/CmsMedia" },
+      "description": "Compressed image/media library assets readable publicly, managed by Editors and Super Admins."
+    },
+    "/analytics_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Daily per-member/session page view and click metrics readable exclusively by Super Admins."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail of role, CMS, and editorial operations readable by Super Admins."
+    },
+    "/chatbot_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ChatbotSettings" },
+      "description": "Publicly readable Zero-API Al-Zahid Assistant dictionary, welcomes, and prompts managed by Editors and Super Admins."
+    },
+    "/chatbot_unanswered/{questionId}": {
+      "schema": { "$ref": "#/entities/ChatbotUnanswered" },
+      "description": "Unanswered visitor questions submitted to staff for feeding the encyclopedia."
+    },
+    "/chatbot_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/ChatbotFeedback" },
+      "description": "Helpful/Not Helpful ratings on assistant answers readable by Editors and Super Admins."
+    }
+  }
+}
