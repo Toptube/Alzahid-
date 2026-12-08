@@ -30,6 +30,8 @@ import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
 import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
 import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
 import { WorshipOnboardingModal, openPermissionsSetupWizard } from './WorshipOnboardingModal';
+import { BackgroundQuranBar } from './BackgroundQuranBar';
+import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -56,6 +58,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const currentLocaleDef = LOCALE_MAP[locale];
+
+  // Keep screen awake ONLY while inside Quran reading OR while any <video> is playing
+  const isQuranScreen =
+    route.view === 'encyclopedia' && (route.slug === 'quran' || route.slug === 'tafsir');
+  const isAnyVideoPlaying = useAnyVideoPlaying();
+  useScreenWakeLock(isQuranScreen || isAnyVideoPlaying);
 
   // Close language dropdown on outside click or Escape
   useEffect(() => {
@@ -745,6 +753,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </div>
       </div>
 
+      <BackgroundQuranBar />
       <ZahedChatbotWidget />
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />

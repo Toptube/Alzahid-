@@ -21,7 +21,13 @@ export interface LocaleDefinition {
   quranTranslatorNative: string;
   authorityAr: string;
   authorityNative: string;
+  /** Optional Al-Quran Cloud edition for localized Tafsir/secondary scholarly translation */
   tafsirEditionId?: string;
+  /** Optional spa5k/tafsir_api verified translated Tafsir slug (e.g. french-mokhtasar) */
+  tafsirApiSlug?: string;
+  /** Human-readable localized Tafsir title */
+  tafsirNameAr: string;
+  tafsirNameNative: string;
 }
 
 export const SUPPORTED_LOCALES: LocaleDefinition[] = [
@@ -38,6 +44,8 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     authorityAr: 'الأزهر الشريف ودار الإفتاء المصرية',
     authorityNative: 'الأزهر الشريف ودار الإفتاء المصرية',
     tafsirEditionId: 'ar.muyassar',
+    tafsirNameAr: 'التفسير الميسّر والوسيط للأزهر الشريف',
+    tafsirNameNative: 'التفسير الميسّر والوسيط — الأزهر الشريف',
   },
   {
     code: 'en',
@@ -51,6 +59,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'Sahih International (Verified Translation)',
     authorityAr: 'مجمع البحوث الإسلامية / ترجمة معتمدة',
     authorityNative: 'Al-Azhar & Recognized Scholarly Standard',
+    tafsirApiSlug: 'en-tafsir-al-mukhtasar',
+    tafsirNameAr: 'المختصر في تفسير القرآن الكريم (مترجم للإنجليزية)',
+    tafsirNameNative: 'Al-Mukhtasar fi Tafsir Al-Quran (English)',
   },
   {
     code: 'fr',
@@ -64,6 +75,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'Dr. Muhammad Hamidullah (Traduction reconnue)',
     authorityAr: 'معتمدة من الأزهر الشريف ومجمع الملك فهد',
     authorityNative: 'Reconnue par Al-Azhar & Complexe du Roi Fahd',
+    tafsirApiSlug: 'french-mokhtasar',
+    tafsirNameAr: 'المختصر في تفسير القرآن الكريم (مترجم للفرنسية)',
+    tafsirNameNative: 'Al-Mukhtasar — Explication du Coran (Français)',
   },
   {
     code: 'nl',
@@ -77,6 +91,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'Sofian S. Siregar (Erkende Koranvertaling)',
     authorityAr: 'ترجمة إسلامية معتمدة بالهولندية',
     authorityNative: 'Erkende Islamitische Vertaling',
+    tafsirEditionId: 'nl.leemhuis',
+    tafsirNameAr: 'بيان معاني الآية بالهولندية (سيريجار وليمهويس)',
+    tafsirNameNative: 'Verklarende Vertaling & Toelichting (Siregar & Leemhuis)',
   },
   {
     code: 'de',
@@ -90,6 +107,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'A. Bubenheim & N. Elyas (Anerkannte Übersetzung)',
     authorityAr: 'معتمدة من الأزهر ومجمع الملك فهد',
     authorityNative: 'Anerkannt (Al-Azhar / König-Fahd-Komplex)',
+    tafsirEditionId: 'de.khoury',
+    tafsirNameAr: 'بيان المعاني المعتمد بالألمانية (بوبنهايم وخوري)',
+    tafsirNameNative: 'Kommentierte Bedeutung (Bubenheim & Prof. Khoury)',
   },
   {
     code: 'tr',
@@ -103,6 +123,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'Diyanet İşleri Başkanlığı Meali (Resmî)',
     authorityAr: 'رئاسة الشؤون الدينية التركية (ديانت)',
     authorityNative: 'T.C. Diyanet İşleri Başkanlığı',
+    tafsirApiSlug: 'turkish-mokhtasar',
+    tafsirNameAr: 'المختصر في تفسير القرآن الكريم (مترجم للتركية)',
+    tafsirNameNative: 'El-Muhtasar Kur’an Tefsiri (Türkçe)',
   },
   {
     code: 'id',
@@ -112,11 +135,14 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     arabicName: 'الإندونيسية',
     dir: 'ltr',
     quranEditionId: 'id.indonesian',
-    quranTranslatorAr: 'ترجمة وزارة الشؤون الدينية الإندونيسية + تفسير الجلالين',
-    quranTranslatorNative: 'Kementerian Agama RI & Tafsir Al-Jalalayn',
+    quranTranslatorAr: 'ترجمة وزارة الشؤون الدينية الإندونيسية + تفسير الجلالين والمختصر',
+    quranTranslatorNative: 'Kementerian Agama RI & Tafsir Al-Mukhtasar',
     authorityAr: 'وزارة الشؤون الدينية الإندونيسية (معتمدة)',
     authorityNative: 'Kementerian Agama Republik Indonesia',
     tafsirEditionId: 'id.jalalayn',
+    tafsirApiSlug: 'indonesian-mokhtasar',
+    tafsirNameAr: 'المختصر في التفسير وتفسير الجلالين (بالإندونيسية)',
+    tafsirNameNative: 'Tafsir Al-Mukhtasar & Al-Jalalayn (Bahasa Indonesia)',
   },
   {
     code: 'it',
@@ -130,6 +156,9 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     quranTranslatorNative: 'Hamza Roberto Piccardo (Traduzione Riconosciuta)',
     authorityAr: 'اتحاد الجاليات الإسلامية بإيطاليا (UCOII)',
     authorityNative: 'Riconosciuta UCOII / Standard Accademico',
+    tafsirApiSlug: 'italian-mokhtasar',
+    tafsirNameAr: 'المختصر في تفسير القرآن الكريم (مترجم للإيطالية)',
+    tafsirNameNative: 'Al-Mukhtasar — Commento del Corano (Italiano)',
   },
 ];
 

@@ -30,6 +30,8 @@ import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihSt
 import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWorkspace';
 import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
 import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
+import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
+import { AsmaUlHusnaWorkspace } from '../components/aqidah/AsmaUlHusnaWorkspace';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -322,7 +324,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader />}
+      {slug === 'aqidah' && <AsmaUlHusnaWorkspace />}
       {slug === 'seerah' && <SeerahTimelineWorkspace />}
+      {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}
       {slug === 'buds' && <AlZahidBudsWorkspace />}
       {slug === 'studio' && <AlZahidStudioWorkspace />}
       {slug === 'community' && <AlZahidCommunityWorkspace />}

@@ -52,6 +52,8 @@ import {
   type MushafFontSize,
   type MushafPaperTheme,
 } from '../../lib/quranOfflineService';
+import { extractMatchingGharibTerms } from '../../data/hadithCuratedData';
+import { HadithInsightsPanel } from '../hadith/HadithInsightsPanel';
 
 const READER_THEMES: Record<
   MushafPaperTheme,
@@ -126,6 +128,7 @@ export const LiveHadithReader: React.FC = () => {
   const isAr = lang === 'ar';
   const editionPrefix: 'ara' | 'eng' = isAr ? 'ara' : 'eng';
 
+  const [hadithModeTab, setHadithModeTab] = useState<'insights' | 'books'>('insights');
   const [collectionId, setCollectionId] = useState<HadithCollectionId>('nawawi');
   const [chapterNum, setChapterNum] = useState<number>(1);
   const [chapters, setChapters] = useState<HadithChapterOption[]>([]);
@@ -451,8 +454,43 @@ export const LiveHadithReader: React.FC = () => {
     (lastPos.collectionId !== collectionId ||
       (activeCollection.hasChapters && lastPos.chapterNum !== chapterNum));
 
+  const matchedGharib = useMemo(
+    () => (currentHadith ? extractMatchingGharibTerms(currentHadith.text) : []),
+    [currentHadith]
+  );
+
   return (
-    <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
+    <div className="space-y-4">
+      {/* Clean 2-Tab Switcher inside Hadith Encyclopedia (Zero Sidebar Clutter!) */}
+      <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+        <button
+          type="button"
+          onClick={() => setHadithModeTab('insights')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+            hadithModeTab === 'insights'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {isAr ? 'حديث اليوم والمواضيع' : 'Hadith of the Day & Topics'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setHadithModeTab('books')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+            hadithModeTab === 'books'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {isAr ? 'دواوين السنة التسعة' : 'Nine Canonical Books'}
+        </button>
+      </div>
+
+      {hadithModeTab === 'insights' ? (
+        <HadithInsightsPanel />
+      ) : (
+        <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
       {/* =================================================================
           1. COMPACT PETROL CONTROL BAR (Clean Dropdowns — Zero Clutter!)
           ================================================================= */}
@@ -760,6 +798,27 @@ export const LiveHadithReader: React.FC = () => {
               >
                 {currentHadith.text}
               </p>
+
+              {/* Automatic Gharib-al-Hadith Vocabulary Notes when rare Prophetic terms appear */}
+              {matchedGharib.length > 0 && (
+                <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3.5 space-y-2">
+                  <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                    {isAr ? 'شرح غريب الألفاظ في هذا الحديث:' : 'Key Vocabulary in This Hadith:'}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {matchedGharib.map((term, i) => (
+                      <div key={i} className="text-xs leading-relaxed text-[var(--text-primary)]">
+                        <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                          {isAr ? term.wordAr : `${term.wordAr} (${term.wordEn})`}:{' '}
+                        </strong>
+                        <span className="text-[var(--text-secondary)]">
+                          {isAr ? term.meaningAr : term.meaningEn}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Additional Scholarly Grades (if multiple scholars authenticated this narration) */}
               {!activeCollection.isSahihayn && currentHadith.grades.length > 1 && (
@@ -1219,6 +1278,8 @@ export const LiveHadithReader: React.FC = () => {
           </div>,
           document.body
         )}
-    </section>
+        </section>
+      )}
+    </div>
   );
 };

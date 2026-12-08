@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   Film,
+  Globe,
   Headphones,
   History,
   List,
@@ -20,6 +21,7 @@ import {
   Palette,
   Pause,
   Play,
+  Radio,
   RefreshCw,
   Repeat,
   Search,
@@ -30,9 +32,10 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
 import { useContent } from '../../context/ContentContext';
 import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
-import { LOCALE_MAP } from '../../i18n/languages';
+import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../../i18n/languages';
 import { matchesArabicNameSmart, normalizeArabicText } from '../../lib/arabicSearch';
 import {
   ARABIC_ALPHABET_LETTERS,
@@ -473,10 +476,18 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   initialSurah,
   initialAyah,
 }) => {
-  const { lang, locale, navigate } = useApp();
+  const { lang, locale, setLocale, navigate } = useApp();
   const { publishedEntries } = useContent();
+  const { startTrack: startBgQuranTrack, track: activeBgTrack, isPlaying: isBgPlaying } =
+    useBackgroundAudio();
   const isAr = lang === 'ar';
-  const activeLocaleDef = LOCALE_MAP[locale];
+
+  // Translation & Tafsir language (syncs with global locale, and can also be switched directly inside the reader!)
+  const [translationLocale, setTranslationLocale] = useState<AppLocale>(locale);
+  useEffect(() => {
+    setTranslationLocale(locale);
+  }, [locale]);
+  const activeLocaleDef = LOCALE_MAP[translationLocale];
 
   // Core Surah & Ayah state
   const [selectedSurah, setSelectedSurah] = useState<number>(initialSurah || 1);
@@ -499,7 +510,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   // Reciters & Tafsir state
   const [verseReciterId, setVerseReciterId] = useState<string>('ar.husary');
   const [tafsirBook, setTafsirBook] = useState<TafsirBookId>('muyassar');
-  const [showArabicInEnglish, setShowArabicInEnglish] = useState<boolean>(false);
+  const [autoContinueSurah, setAutoContinueSurah] = useState<boolean>(true);
 
   // Cinema "مشاهدة واستماع" Synchronized Stage Mode
   const [cinemaOpen, setCinemaOpen] = useState<boolean>(false);
@@ -1061,57 +1072,97 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
     };
   }, [tafsirBook, selectedSurah, mode, extraTafsirMap]);
 
-  // 3a. Fetch Certified Multi-Language Quran & Tafsir Translation (FR/NL/DE/TR/ID/IT)
+  // 3a. Fetch Certified Multi-Language Quran Translation AND Translated Tafsir (EN/FR/NL/DE/TR/ID/IT)
   useEffect(() => {
-    if (mode === 'audio' || locale === 'ar' || locale === 'en') return;
+    if (mode === 'audio' || translationLocale === 'ar') return;
     const editionId = activeLocaleDef.quranEditionId;
-    const cacheKey = `${editionId}:${selectedSurah}`;
-    if (localeTranslationMap[cacheKey]) return;
+    const transCacheKey = `${editionId}:${selectedSurah}`;
+    const tafsirSlugKey = activeLocaleDef.tafsirApiSlug
+      ? `${activeLocaleDef.tafsirApiSlug}:${selectedSurah}`
+      : activeLocaleDef.tafsirEditionId
+        ? `${activeLocaleDef.tafsirEditionId}:${selectedSurah}`
+        : '';
+
+    const needTrans = translationLocale !== 'en' && !localeTranslationMap[transCacheKey];
+    const needTafsir = Boolean(tafsirSlugKey) && !localeTafsirMap[tafsirSlugKey];
+    if (!needTrans && !needTafsir) return;
 
     let active = true;
     setLocaleTransLoading(true);
-    const offlineKey = `https://zahed.local/offline/translation/${editionId}/${selectedSurah}.json`;
+    const offlineTransKey = `https://zahed.local/offline/translation/${editionId}/${selectedSurah}.json`;
+    const offlineTafsirKey = tafsirSlugKey
+      ? `https://zahed.local/offline/locale-tafsir/${tafsirSlugKey}.json`
+      : '';
 
     (async () => {
       try {
-        const cached = await getCachedJson<Record<number, string>>(offlineKey);
-        if (active && cached && Object.keys(cached).length > 0) {
-          setLocaleTranslationMap((prev) => ({ ...prev, [cacheKey]: cached }));
-          setLocaleTransLoading(false);
-          return;
-        }
-        const editionsToFetch = activeLocaleDef.tafsirEditionId
-          ? `${editionId},${activeLocaleDef.tafsirEditionId}`
-          : editionId;
-        const url = activeLocaleDef.tafsirEditionId
-          ? `https://api.alquran.cloud/v1/surah/${selectedSurah}/editions/${editionsToFetch}`
-          : `https://api.alquran.cloud/v1/surah/${selectedSurah}/${editionId}`;
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const json = await res.json();
-        if (!active) return;
-
-        const mapByNum = (arr: Array<{ numberInSurah: number; text: string }>) => {
+        const mapByNum = (
+          arr: Array<{ numberInSurah?: number; ayah?: number; id?: number; text?: string }>
+        ) => {
           const out: Record<number, string> = {};
           for (const row of arr || []) {
-            out[Number(row.numberInSurah)] = String(row.text || '').trim();
+            const num = Number(row.numberInSurah || row.ayah || row.id);
+            if (num >= 1 && typeof row.text === 'string') {
+              out[num] = row.text.trim();
+            }
           }
           return out;
         };
 
-        if (activeLocaleDef.tafsirEditionId && Array.isArray(json?.data)) {
-          const transObj = mapByNum(json.data[0]?.ayahs || []);
-          const tafObj = mapByNum(json.data[1]?.ayahs || []);
-          setLocaleTranslationMap((prev) => ({ ...prev, [cacheKey]: transObj }));
-          setLocaleTafsirMap((prev) => ({ ...prev, [`${activeLocaleDef.tafsirEditionId}:${selectedSurah}`]: tafObj }));
-          void putCachedJson(offlineKey, transObj, { isTafsir: true });
-        } else {
-          const transObj = mapByNum(json?.data?.ayahs || []);
-          setLocaleTranslationMap((prev) => ({ ...prev, [cacheKey]: transObj }));
-          void putCachedJson(offlineKey, transObj, { isTafsir: true });
+        // 1) Fetch certified Quran meaning translation (FR/NL/DE/TR/ID/IT; EN already bundled in fetchSurahData)
+        if (needTrans) {
+          const cachedTrans = await getCachedJson<Record<number, string>>(offlineTransKey);
+          if (active && cachedTrans && Object.keys(cachedTrans).length > 0) {
+            setLocaleTranslationMap((prev) => ({ ...prev, [transCacheKey]: cachedTrans }));
+          } else {
+            const res = await fetch(`https://api.alquran.cloud/v1/surah/${selectedSurah}/${editionId}`);
+            if (res.ok && active) {
+              const json = await res.json();
+              const transObj = mapByNum(json?.data?.ayahs || []);
+              setLocaleTranslationMap((prev) => ({ ...prev, [transCacheKey]: transObj }));
+              void putCachedJson(offlineTransKey, transObj, { isTafsir: true });
+            }
+          }
+        }
+
+        // 2) Fetch verified localized Tafsir (spa5k/tafsir_api Al-Mukhtasar for EN/FR/TR/ID/IT, or scholarly commentary for DE/NL)
+        if (needTafsir && tafsirSlugKey) {
+          const cachedTaf = await getCachedJson<Record<number, string>>(offlineTafsirKey);
+          if (active && cachedTaf && Object.keys(cachedTaf).length > 0) {
+            setLocaleTafsirMap((prev) => ({ ...prev, [tafsirSlugKey]: cachedTaf }));
+          } else if (activeLocaleDef.tafsirApiSlug) {
+            const res = await fetch(
+              `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/${activeLocaleDef.tafsirApiSlug}/${selectedSurah}.json`
+            );
+            if (res.ok && active) {
+              const json = await res.json();
+              const rows = Array.isArray(json)
+                ? json
+                : Array.isArray(json?.ayahs)
+                  ? json.ayahs
+                  : [];
+              const tafObj = mapByNum(rows);
+              if (Object.keys(tafObj).length > 0) {
+                setLocaleTafsirMap((prev) => ({ ...prev, [tafsirSlugKey]: tafObj }));
+                void putCachedJson(offlineTafsirKey, tafObj, { isTafsir: true });
+              }
+            }
+          } else if (activeLocaleDef.tafsirEditionId) {
+            const res = await fetch(
+              `https://api.alquran.cloud/v1/surah/${selectedSurah}/${activeLocaleDef.tafsirEditionId}`
+            );
+            if (res.ok && active) {
+              const json = await res.json();
+              const tafObj = mapByNum(json?.data?.ayahs || []);
+              if (Object.keys(tafObj).length > 0) {
+                setLocaleTafsirMap((prev) => ({ ...prev, [tafsirSlugKey]: tafObj }));
+                void putCachedJson(offlineTafsirKey, tafObj, { isTafsir: true });
+              }
+            }
+          }
         }
       } catch {
-        // gracefully fall back to English if offline
+        // gracefully fall back to cached or English if offline
       } finally {
         if (active) setLocaleTransLoading(false);
       }
@@ -1120,7 +1171,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
     return () => {
       active = false;
     };
-  }, [mode, locale, selectedSurah, activeLocaleDef, localeTranslationMap]);
+  }, [mode, translationLocale, selectedSurah, activeLocaleDef, localeTranslationMap, localeTafsirMap]);
 
   // 3c. Auto-save user's Last Reading / Listening Position whenever they actively browse or recite
   useEffect(() => {
@@ -1238,6 +1289,37 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
       return extraTafsirMap[cacheKey]?.[ayah.numberInSurah] || '';
     },
     [tafsirBook, selectedSurah, extraTafsirMap, publishedEntries, shaarawyWrittenMap]
+  );
+
+  const getLocalizedTranslationForAyah = useCallback(
+    (ayah: AyahItem): string => {
+      if (translationLocale === 'ar') return '';
+      if (translationLocale === 'en') return ayah.translationEn;
+      const locKey = `${activeLocaleDef.quranEditionId}:${selectedSurah}`;
+      return localeTranslationMap[locKey]?.[ayah.numberInSurah] || ayah.translationEn;
+    },
+    [translationLocale, activeLocaleDef.quranEditionId, selectedSurah, localeTranslationMap]
+  );
+
+  const getLocalizedTafsirForAyah = useCallback(
+    (ayah: AyahItem): string => {
+      if (translationLocale === 'ar') return getTafsirTextForAyah(ayah);
+      const tafKey = activeLocaleDef.tafsirApiSlug
+        ? `${activeLocaleDef.tafsirApiSlug}:${selectedSurah}`
+        : activeLocaleDef.tafsirEditionId
+          ? `${activeLocaleDef.tafsirEditionId}:${selectedSurah}`
+          : '';
+      return (tafKey && localeTafsirMap[tafKey]?.[ayah.numberInSurah]) || getLocalizedTranslationForAyah(ayah);
+    },
+    [
+      translationLocale,
+      activeLocaleDef.tafsirApiSlug,
+      activeLocaleDef.tafsirEditionId,
+      selectedSurah,
+      localeTafsirMap,
+      getTafsirTextForAyah,
+      getLocalizedTranslationForAyah,
+    ]
   );
 
   // 4. Play specific Ayah by index using Offline Cache first -> Google Cloud Storage primary CDN (everyayah.com) + auto-save locally!
@@ -1643,18 +1725,71 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
     }
   };
 
+  const launchContinuousBackgroundAudio = () => {
+    stopAyahAudio();
+    if (surahAudioRef.current && !surahAudioRef.current.paused) {
+      surahAudioRef.current.pause();
+    }
+    setIsSurahPlaying(false);
+    wantSurahPlayRef.current = false;
+
+    const baseServers: string[] = [];
+    if (mode === 'audio') {
+      baseServers.push(selectedMp3Reciter.server);
+    } else if (customSurahReciter) {
+      baseServers.push(customSurahReciter.server);
+    } else {
+      if (currentVerseReciter.quranicAudioFolder) {
+        baseServers.push(`https://download.quranicaudio.com/quran/${currentVerseReciter.quranicAudioFolder}/`);
+      }
+      baseServers.push(currentVerseReciter.surahUrl);
+    }
+
+    const activeReciterAr =
+      mode === 'audio'
+        ? selectedMp3Reciter.name
+        : customSurahReciter
+          ? customSurahReciter.name
+          : currentVerseReciter.nameAr;
+    const activeReciterEn =
+      mode === 'audio'
+        ? selectedMp3Reciter.name
+        : customSurahReciter
+          ? customSurahReciter.name
+          : currentVerseReciter.nameEn;
+
+    startBgQuranTrack({
+      surahNumber: selectedSurah,
+      reciterNameAr: activeReciterAr,
+      reciterNameEn: activeReciterEn,
+      baseServers,
+      availableSurahs:
+        mode === 'audio'
+          ? selectedMp3Reciter.surahSet.size > 0
+            ? Array.from(selectedMp3Reciter.surahSet)
+            : undefined
+          : customSurahReciter && customSurahReciter.surahSet.size > 0
+            ? Array.from(customSurahReciter.surahSet)
+            : undefined,
+    });
+  };
+
   const buildSharePayload = (ayah: AyahItem) => {
     const surahLabel = isAr ? `سورة ${currentSurahMeta.nameAr}` : `Surah ${currentSurahMeta.nameEn}`;
-    const ayahBody = isAr
-      ? `﴿${ayah.text}﴾ [${surahLabel}: ${ayah.numberInSurah}]`
-      : `"${ayah.translationEn}" [${surahLabel}: ${ayah.numberInSurah}]`;
-    const tafsirSnippet = isAr
-      ? (getTafsirTextForAyah(ayah) || ayah.tafsirMuyassar).slice(0, 260)
-      : '';
+    const locTrans = getLocalizedTranslationForAyah(ayah);
+    const ayahBody =
+      translationLocale === 'ar'
+        ? `﴿${ayah.text}﴾ [${surahLabel}: ${ayah.numberInSurah}]`
+        : `﴿${ayah.text}﴾\n"${locTrans}" [${surahLabel}: ${ayah.numberInSurah}]`;
+    const tafsirSnippet = (
+      translationLocale === 'ar'
+        ? getTafsirTextForAyah(ayah) || ayah.tafsirMuyassar
+        : getLocalizedTafsirForAyah(ayah)
+    ).slice(0, 260);
     const appLink = `${window.location.origin}${window.location.pathname}#/encyclopedia/quran`;
     const fullText = isAr
       ? `${ayahBody}\n\n${tafsirSnippet ? `التفسير: ${tafsirSnippet}\n\n` : ''}من موسوعة الزاهد للمعرفة الإسلامية\n${appLink}`
-      : `${ayahBody}\n\nAl-Zahid Islamic Knowledge Encyclopedia\n${appLink}`;
+      : `${ayahBody}\n\n${tafsirSnippet ? `${activeLocaleDef.tafsirNameNative}: ${tafsirSnippet}\n\n` : ''}Al-Zahid Islamic Knowledge Encyclopedia\n${appLink}`;
     return { fullText, appLink };
   };
 
@@ -2055,40 +2190,91 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               </div>
             )}
 
-            {/* Tafsir Book Selector (directly accessible!) */}
+            {/* Tafsir Book OR 8-Language Translation & Tafsir Selector (directly accessible!) */}
             {mode !== 'audio' && (
-              isAr ? (
+              <div className="flex items-center gap-1.5">
+                {translationLocale === 'ar' ? (
+                  <select
+                    value={tafsirBook}
+                    onChange={(e) => {
+                      const next = e.target.value as TafsirBookId;
+                      setTafsirBook(next);
+                      setTafsirDrawerOpen(true);
+                    }}
+                    aria-label="اختر نوع التفسير"
+                    className="w-full h-10 px-2.5 rounded-xl bg-[#0b202d] border border-white/20 text-xs sm:text-sm text-white font-medium min-w-0"
+                  >
+                    {TAFSIR_BOOKS.map((book) => (
+                      <option key={book.id} value={book.id}>
+                        {book.ar}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="flex-1 h-10 px-2.5 rounded-xl bg-[#0b202d] border border-white/20 text-xs text-[var(--zahed-gold)] font-semibold inline-flex items-center gap-1.5 truncate">
+                    <Globe className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{activeLocaleDef.tafsirNameNative}</span>
+                  </div>
+                )}
+
                 <select
-                  value={tafsirBook}
+                  value={translationLocale}
                   onChange={(e) => {
-                    const next = e.target.value as TafsirBookId;
-                    setTafsirBook(next);
+                    const nextLoc = e.target.value as AppLocale;
+                    setTranslationLocale(nextLoc);
+                    setLocale(nextLoc);
                     setTafsirDrawerOpen(true);
                   }}
-                  aria-label="اختر نوع التفسير"
-                  className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/20 text-xs sm:text-sm text-white font-medium"
+                  aria-label={isAr ? 'لغة الترجمة والتفسير' : 'Translation & Tafsir Language'}
+                  title={isAr ? 'اختر لغة الترجمة والتفسير (٨ لغات معتمدة)' : 'Choose Translation & Tafsir Language (8 Certified Languages)'}
+                  className="h-10 px-2 rounded-xl bg-[#0b202d] border border-[var(--zahed-gold)]/45 text-xs text-white font-bold shrink-0 cursor-pointer"
                 >
-                  {TAFSIR_BOOKS.map((book) => (
-                    <option key={book.id} value={book.id}>
-                      {book.ar}
+                  {SUPPORTED_LOCALES.map((loc) => (
+                    <option key={loc.code} value={loc.code}>
+                      {loc.flag} {loc.shortCode}
                     </option>
                   ))}
                 </select>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowArabicInEnglish((v) => !v)}
-                  className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/20 text-xs text-white font-semibold cursor-pointer"
-                >
-                  {showArabicInEnglish ? 'Hide Arabic Script' : 'Show Arabic + English'}
-                </button>
-              )
+              </div>
             )}
           </div>
 
           {/* Persistent Audio Elements (NEVER display:none so mobile browsers always allow playback!) */}
           <audio ref={ayahAudioRef} preload="auto" playsInline className="sr-only" />
-          <div className="rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2 space-y-1.5">
+          <div className="rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={launchContinuousBackgroundAudio}
+                className={`h-8 px-3 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95'
+                }`}
+              >
+                <Radio className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
+                    ? isAr
+                      ? 'يعمل الآن في الخلفية (تواصل تلقائي)'
+                      : 'Playing in Background (Auto-Next)'
+                    : isAr
+                      ? 'تشغيل متواصل في الخلفية (تلقائي للسورة التالية)'
+                      : 'Continuous Background Play (Auto-Next)'}
+                </span>
+              </button>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-white/80 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoContinueSurah}
+                  onChange={(e) => setAutoContinueSurah(e.target.checked)}
+                  className="accent-[var(--zahed-gold)] w-3.5 h-3.5 rounded"
+                />
+                <span>{isAr ? 'الانتقال التلقائي للسورة التالية' : 'Auto-next Surah'}</span>
+              </label>
+            </div>
+
             <audio
               ref={surahAudioRef}
               controls
@@ -2111,8 +2297,18 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               }}
               onPause={() => setIsSurahPlaying(false)}
               onEnded={() => {
-                wantSurahPlayRef.current = false;
-                setIsSurahPlaying(false);
+                if (autoContinueSurah) {
+                  const nextSurah = selectedSurah < 114 ? selectedSurah + 1 : 1;
+                  wantSurahPlayRef.current = true;
+                  setSelectedSurah(nextSurah);
+                  setSurahSrcIndex(0);
+                  window.setTimeout(() => {
+                    surahAudioRef.current?.play().catch(() => {});
+                  }, 350);
+                } else {
+                  wantSurahPlayRef.current = false;
+                  setIsSurahPlaying(false);
+                }
               }}
               onError={() => {
                 // Silently switch to next distinct CDN provider before ever showing an error
@@ -2593,11 +2789,14 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                           queueStudioCardAndNavigate(
                             {
                               kicker: isAr ? 'من كتاب الله الكريم' : 'From the Noble Quran',
-                              mainText: isAr ? activeAyah.text : activeAyah.translationEn || activeAyah.text,
+                              mainText:
+                                translationLocale === 'ar'
+                                  ? activeAyah.text
+                                  : `${activeAyah.text}\n\n${getLocalizedTranslationForAyah(activeAyah)}`,
                               source: isAr
                                 ? `سورة ${currentSurahMeta.nameAr} — الآية ${activeAyah.numberInSurah}`
-                                : `Surah ${currentSurahMeta.nameEn} — Verse ${activeAyah.numberInSurah}`,
-                              isQuranText: isAr,
+                                : `Surah ${currentSurahMeta.nameEn} — Verse ${activeAyah.numberInSurah} (${activeLocaleDef.shortCode})`,
+                              isQuranText: translationLocale === 'ar',
                             },
                             navigate
                           )
@@ -2624,7 +2823,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                   </div>
 
                   {/* Active Verse Script (Arabic Primary + Certified Localized Translation Underneath for Non-Arabic Languages) */}
-                  {isAr ? (
+                  {translationLocale === 'ar' ? (
                     <p
                       dir="rtl"
                       className="font-scripture text-2xl sm:text-3xl text-[var(--text-primary)] leading-[2.25] text-center py-2"
@@ -2648,21 +2847,10 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
                       {(() => {
                         const locKey = `${activeLocaleDef.quranEditionId}:${selectedSurah}`;
-                        const translatedText =
-                          locale === 'en'
-                            ? activeAyah.translationEn
-                            : localeTranslationMap[locKey]?.[activeAyah.numberInSurah] ||
-                              activeAyah.translationEn;
-                        const indonesianTafsir =
-                          activeLocaleDef.tafsirEditionId
-                            ? localeTafsirMap[`${activeLocaleDef.tafsirEditionId}:${selectedSurah}`]?.[
-                                activeAyah.numberInSurah
-                              ]
-                            : undefined;
-
+                        const translatedText = getLocalizedTranslationForAyah(activeAyah);
                         return (
                           <div className="space-y-2 text-center">
-                            {localeTransLoading && locale !== 'en' && !localeTranslationMap[locKey] ? (
+                            {localeTransLoading && translationLocale !== 'en' && !localeTranslationMap[locKey] ? (
                               <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 <span>Loading {activeLocaleDef.nativeName} certified translation...</span>
@@ -2681,14 +2869,6 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                                 {activeLocaleDef.authorityNative}
                               </span>
                             </p>
-                            {indonesianTafsir && (
-                              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] text-start text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                                <span className="font-bold text-[var(--accent-secondary)] block mb-1">
-                                  Tafsir Al-Jalalayn ({activeLocaleDef.nativeName}):
-                                </span>
-                                {indonesianTafsir}
-                              </div>
-                            )}
                           </div>
                         );
                       })()}
@@ -2748,35 +2928,39 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                 </article>
 
                 {/* ===========================================================
-                    2. COLLAPSIBLE ACCORDION #1 — TAFSIR FOR THE ACTIVE VERSE ONLY
+                    2. COLLAPSIBLE ACCORDION #1 — TAFSIR IN ALL 8 LANGUAGES FOR THE ACTIVE VERSE
                     =========================================================== */}
-                {isAr && (
-                  <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/60 overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setTafsirDrawerOpen((v) => !v)}
-                      aria-expanded={tafsirDrawerOpen}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-start cursor-pointer hover:bg-[var(--bg-surface)] transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] truncate">
-                          {`تفسير الآية ${activeAyah.numberInSurah} من سورة ${currentSurahMeta.nameAr}`}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                          {activeTafsirMeta.ar}
-                        </div>
+                <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/60 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setTafsirDrawerOpen((v) => !v)}
+                    aria-expanded={tafsirDrawerOpen}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-start cursor-pointer hover:bg-[var(--bg-surface)] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] truncate">
+                        {translationLocale === 'ar'
+                          ? `تفسير الآية ${activeAyah.numberInSurah} من سورة ${currentSurahMeta.nameAr}`
+                          : `${activeLocaleDef.flag} Tafsir — Surah ${currentSurahMeta.nameEn}, Verse ${activeAyah.numberInSurah}`}
                       </div>
-                      {tafsirDrawerOpen ? (
-                        <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                      )}
-                    </button>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {translationLocale === 'ar'
+                          ? activeTafsirMeta.ar
+                          : activeLocaleDef.tafsirNameNative}
+                      </div>
+                    </div>
+                    {tafsirDrawerOpen ? (
+                      <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    )}
+                  </button>
 
-                    {tafsirDrawerOpen && (
-                      <div className="p-4 sm:p-5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-3.5">
-                        {/* Quick Tafsir Switcher + Sheikh Al-Shaarawy Video Button */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                  {tafsirDrawerOpen && (
+                    <div className="p-4 sm:p-5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-3.5">
+                      {/* Quick Tafsir & 8-Language Switcher + Sheikh Al-Shaarawy Video Button */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {translationLocale === 'ar' ? (
                           <select
                             value={tafsirBook}
                             onChange={(e) => setTafsirBook(e.target.value as TafsirBookId)}
@@ -2789,24 +2973,47 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                               </option>
                             ))}
                           </select>
+                        ) : (
+                          <div className="text-xs font-bold text-[var(--accent-secondary)] flex-1 min-w-[180px]">
+                            {activeLocaleDef.flag} {activeLocaleDef.tafsirNameNative}
+                          </div>
+                        )}
 
-                          {tafsirBook === 'shaarawy' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                stopAyahAudio();
-                                surahAudioRef.current?.pause();
-                                setShaarawyPlayerOpen(true);
-                              }}
-                              className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                            >
-                              <Video className="w-3.5 h-3.5" />
-                              <span>مشاهدة الحلقة المرئية</span>
-                            </button>
-                          )}
-                        </div>
+                        <select
+                          value={translationLocale}
+                          onChange={(e) => {
+                            const nextLoc = e.target.value as AppLocale;
+                            setTranslationLocale(nextLoc);
+                            setLocale(nextLoc);
+                          }}
+                          aria-label={isAr ? 'لغة التفسير والترجمة' : 'Tafsir & Translation Language'}
+                          className="h-9 px-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] shrink-0 cursor-pointer"
+                        >
+                          {SUPPORTED_LOCALES.map((loc) => (
+                            <option key={loc.code} value={loc.code}>
+                              {loc.flag} {loc.nativeName}
+                            </option>
+                          ))}
+                        </select>
 
-                        {/* Bounded Scrollable Tafsir Body for ONLY the Selected Ayah */}
+                        {translationLocale === 'ar' && tafsirBook === 'shaarawy' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              stopAyahAudio();
+                              surahAudioRef.current?.pause();
+                              setShaarawyPlayerOpen(true);
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>مشاهدة الحلقة المرئية</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Bounded Scrollable Tafsir Body for ONLY the Selected Ayah */}
+                      {translationLocale === 'ar' ? (
                         <div className="text-sm sm:text-base text-[var(--text-primary)] leading-[1.95] max-h-[380px] overflow-y-auto whitespace-pre-line pe-1">
                           {(() => {
                             const tafsirText = getTafsirTextForAyah(activeAyah);
@@ -2858,10 +3065,31 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                             return tafsirText || activeAyah.tafsirMuyassar;
                           })()}
                         </div>
-                      </div>
-                    )}
-                  </section>
-                )}
+                      ) : (
+                        <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
+                          {localeTransLoading && !getLocalizedTafsirForAyah(activeAyah) ? (
+                            <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Loading {activeLocaleDef.nativeName} verified Tafsir...</span>
+                            </span>
+                          ) : (
+                            <p dir="ltr" className="text-sm sm:text-base text-[var(--text-primary)] leading-[1.85] whitespace-pre-line">
+                              {getLocalizedTafsirForAyah(activeAyah)}
+                            </p>
+                          )}
+                          <div className="pt-2.5 border-t border-[var(--border-hairline)] space-y-1">
+                            <span className="text-[11px] font-bold text-[var(--accent-secondary)] block">
+                              التفسير الميسّر (الأصل العربي):
+                            </span>
+                            <p dir="rtl" className="text-xs sm:text-sm text-[var(--text-secondary)] leading-[1.9]">
+                              {activeAyah.tafsirMuyassar}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
 
                 {/* ===========================================================
                     3. COLLAPSIBLE ACCORDION #2 — SURAHS & AYAHS INDEX (Closed by Default!)
@@ -3032,7 +3260,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                                 : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 hover:border-[var(--accent-gold)]'
                             }`}
                           >
-                            {isAr ? (
+                            {translationLocale === 'ar' ? (
                               <p dir="rtl" className="font-scripture text-xl text-[var(--text-primary)] leading-[2.1]">
                                 {a.text}{' '}
                                 <span className="text-sm text-[var(--zahed-gold-deep)] dark:text-[var(--zahed-gold)] font-sans tabular-nums">
@@ -3040,10 +3268,18 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                                 </span>
                               </p>
                             ) : (
-                              <p dir="ltr" className="text-sm text-[var(--text-primary)] leading-relaxed">
-                                <strong className="text-[var(--accent-secondary)] me-1.5">{a.numberInSurah}.</strong>
-                                {a.translationEn}
-                              </p>
+                              <div className="space-y-1.5">
+                                <p dir="rtl" className="font-scripture text-lg text-[var(--text-primary)] leading-[2]">
+                                  {a.text}{' '}
+                                  <span className="text-xs text-[var(--zahed-gold-deep)] dark:text-[var(--zahed-gold)] font-sans tabular-nums">
+                                    ﴿{a.numberInSurah}﴾
+                                  </span>
+                                </p>
+                                <p dir="ltr" className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                                  <strong className="text-[var(--accent-secondary)] me-1.5">{a.numberInSurah}.</strong>
+                                  {getLocalizedTranslationForAyah(a)}
+                                </p>
+                              </div>
                             )}
                           </button>
                         );
@@ -3257,9 +3493,9 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
                 {/* Quiet Verified Attribution Line */}
                 <p className="text-[11px] text-[var(--text-muted)] text-center pt-1">
-                  {isAr
-                    ? 'النص القرآني: الرسم العثماني المعتمد (مجمع الملك فهد لطباعة المصحف الشريف)'
-                    : 'Verified English Translation: Saheeh International · King Fahd Complex Uthmani Script'}
+                  {translationLocale === 'ar'
+                    ? 'النص القرآني: الرسم العثماني المعتمد (مجمع الملك فهد لطباعة المصحف الشريف) · الشاشة تبقى مضيئة تلقائياً أثناء القراءة'
+                    : `${activeLocaleDef.flag} ${activeLocaleDef.quranTranslatorNative} · ${activeLocaleDef.authorityNative} · King Fahd Complex Uthmani Script`}
                 </p>
               </>
             ) : null}
@@ -3524,7 +3760,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
             >
               {/* The Active Verse on Stage (Dramatically larger in True Fullscreen!) */}
               <div className="my-auto text-center space-y-5 py-2 max-w-5xl mx-auto w-full">
-                {isAr ? (
+                {translationLocale === 'ar' ? (
                   <p
                     dir="rtl"
                     className={`font-scripture leading-[2.25] ${activeStageTheme.verseTextCls} ${
@@ -3547,20 +3783,33 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     </span>
                   </p>
                 ) : (
-                  <p
-                    dir="ltr"
-                    className={`font-editorial leading-relaxed ${activeStageTheme.verseTextCls} ${
-                      cinemaExpanded
-                        ? 'text-2xl sm:text-4xl'
-                        : cinemaFontScale === 'xl'
-                          ? 'text-2xl sm:text-3xl'
-                          : cinemaFontScale === 'lg'
-                            ? 'text-lg sm:text-2xl'
-                            : 'text-base sm:text-xl'
-                    }`}
-                  >
-                    {activeAyah.translationEn}
-                  </p>
+                  <div className="space-y-3">
+                    <p
+                      dir="rtl"
+                      className={`font-scripture leading-[2.1] ${activeStageTheme.verseTextCls} ${
+                        cinemaExpanded ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
+                      }`}
+                    >
+                      {activeAyah.text}{' '}
+                      <span className="text-[var(--zahed-gold)] font-sans text-base sm:text-xl tabular-nums">
+                        ﴿{activeAyah.numberInSurah}﴾
+                      </span>
+                    </p>
+                    <p
+                      dir="ltr"
+                      className={`font-editorial leading-relaxed ${activeStageTheme.verseTextCls} ${
+                        cinemaExpanded
+                          ? 'text-xl sm:text-3xl'
+                          : cinemaFontScale === 'xl'
+                            ? 'text-xl sm:text-2xl'
+                            : cinemaFontScale === 'lg'
+                              ? 'text-lg sm:text-xl'
+                              : 'text-base sm:text-lg'
+                      }`}
+                    >
+                      {getLocalizedTranslationForAyah(activeAyah)}
+                    </p>
+                  </div>
                 )}
 
                 {/* Audio Status & Progress Bar */}
@@ -3600,9 +3849,9 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                 </div>
               </div>
 
-              {/* Synchronized Tafsir Card (Collapsible in Fullscreen so the verse fills 100% of screen!) */}
+              {/* Synchronized Tafsir Card (Supports all 8 Languages!) */}
               {(!cinemaExpanded || cinemaShowTafsirDrawer) && (
-                isAr ? (
+                translationLocale === 'ar' ? (
                   <div className={`rounded-2xl border p-3.5 sm:p-5 space-y-2.5 shrink-0 max-w-4xl mx-auto w-full ${activeStageTheme.cardCls}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[var(--zahed-gold)]">
@@ -3631,7 +3880,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                               stopAyahAudio();
                               setShaarawyPlayerOpen(true);
                             }}
-                            className="h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            className="h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                           >
                             <Video className="w-3.5 h-3.5" />
                             <span>فيديو</span>
@@ -3664,8 +3913,14 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className={`rounded-2xl border p-3.5 text-center text-xs max-w-4xl mx-auto w-full ${activeStageTheme.cardCls} ${activeStageTheme.cardTextCls}`}>
-                    Verified Translation of Meaning: Saheeh International
+                  <div className={`rounded-2xl border p-3.5 sm:p-5 space-y-2 max-w-4xl mx-auto w-full ${activeStageTheme.cardCls} ${activeStageTheme.cardTextCls}`}>
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--zahed-gold)]">
+                      <span>{activeLocaleDef.flag} {activeLocaleDef.tafsirNameNative}</span>
+                      <span className="text-[10px] opacity-80">{activeLocaleDef.authorityNative}</span>
+                    </div>
+                    <p dir="ltr" className="text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto">
+                      {getLocalizedTafsirForAyah(activeAyah)}
+                    </p>
                   </div>
                 )
               )}

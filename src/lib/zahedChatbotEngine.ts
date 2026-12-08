@@ -2,6 +2,13 @@ import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { FOUNDATIONAL_CONTENT_RECORDS } from '../data/foundationalEntries';
 import { PROPHET_STORIES } from '../data/budsProphetStories';
 import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
+import {
+  CURATED_AUTHENTIC_HADITHS,
+  getHadithOfTheDay,
+  HADITH_GHARIB_GLOSSARY,
+} from '../data/hadithCuratedData';
+import { TAZKIYAH_TRACKS } from '../data/tazkiyahTracksData';
+import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
 import {
@@ -843,45 +850,8 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
-  // 5. Vague / Ambiguous query -> ask clarifying options right away!
+  // 5. Direct concise tool shortcuts (خطة ختم القرآن، حاسبة الزكاة، علم المواريث، الابتهالات، التلاوات، التشغيل في الخلفية، الترجمات والتفاسير)
   const focusedQuery = extractFocusedSearchQuery(userMessage);
-  const isVague =
-    focusedQuery.length < 2 ||
-    (normRaw.split(' ').length <= 4 && containsAnyPhrase(normRaw, VAGUE_REQUEST_PATTERNS));
-
-  if (isVague) {
-    return {
-      replyLang,
-      text:
-        replyLang === 'ar'
-          ? 'ما الذي تبحث عنه بالتحديد؟'
-          : 'What specifically are you looking for?',
-      clarification: {
-        prompt: replyLang === 'ar' ? 'اختر ما تقصده:' : 'Choose what you mean:',
-        options:
-          replyLang === 'ar'
-            ? [
-                { label: 'آيات من القرآن الكريم', query: 'آيات عن الرحمة في القرآن فقط' },
-                { label: 'أحاديث من السنة النبوية', query: 'أحاديث عن الأعمال بالنيات في السنة فقط' },
-                { label: 'أذكار الصباح والمساء', query: 'أذكار الصباح والمساء' },
-                { label: 'أحكام الصلاة والطهارة', query: 'الطهارة والوضوء' },
-              ]
-            : [
-                { label: 'Quran Verses', query: 'mercy in quran only' },
-                { label: 'Prophetic Hadiths', query: 'intentions in hadith only' },
-                { label: 'Daily Adhkar', query: 'morning adhkar' },
-                { label: 'Prayer & Wudu', query: 'Purification Wudu' },
-              ],
-      },
-      sources: [],
-      isUnanswered: false,
-      expandedTerms: [],
-      fatwaDisclaimer: false,
-      distressSupportNote: false,
-    };
-  }
-
-  // 5b. Direct concise tool shortcuts (خطة ختم القرآن، حاسبة الزكاة، علم المواريث، الابتهالات والتواشيح، التلاوات النادرة)
   const toolShortcuts: Array<{
     patterns: string[];
     id: string;
@@ -959,6 +929,58 @@ export function answerWithAlZahidEngine(params: {
       replyAr: 'إليك قسم التلاوات النادرة وعمالقة التلاوة في مصر:',
       replyEn: 'Here is the Rare Recitations & Egyptian Masters collection:',
       route: { view: 'encyclopedia', slug: 'audio', branchId: 'rare' },
+    },
+    {
+      patterns: [
+        'تشغيل في الخلفيه',
+        'تشغيل في الخلفية',
+        'المصحف الصوتي',
+        'الشاشة بتقفل',
+        'الشاشه بتقفل',
+        'منع قفل الشاشة',
+        'قفل الشاشة',
+        'background audio',
+        'keep screen awake',
+      ],
+      id: 'tool:bg-audio-wakelock',
+      sectionAr: 'القرآن الكريم والصوتيات',
+      sectionEn: 'Quran & Background Audio',
+      refAr: 'المصحف الصوتي المتواصل في الخلفية وإضاءة الشاشة أثناء القراءة',
+      refEn: 'Continuous Background Audio & Reading Wake Lock',
+      snippetAr:
+        'اضغط «تشغيل متواصل في الخلفية» داخل المصحف ليكمل التلاوة تلقائياً للسورة التالية حتى مع قفل الشاشة أو التنقل، وتبقى الشاشة مضيئة تلقائياً أثناء قراءة المصحف أو تشغيل الفيديو فقط.',
+      snippetEn:
+        'Tap “Continuous Background Play” inside the Quran reader for seamless auto-next Surah playback even when locked, while your screen stays awake automatically during Quran reading or video playback.',
+      replyAr: 'تعمل ميزة التشغيل المتواصل في الخلفية وإبقاء الشاشة مضيئة أثناء القراءة تلقائياً داخل المصحف:',
+      replyEn: 'Continuous background playback and automatic reading Wake Lock are active inside the Quran section:',
+      route: { view: 'encyclopedia', slug: 'quran' },
+    },
+    {
+      patterns: [
+        'ترجمة التفسير',
+        'ترجمه التفسير',
+        'التفاسير المترجمة',
+        'التفاسير المترجمه',
+        'تفسير بالفرنسية',
+        'تفسير بالانجليزية',
+        'تفسير بالتركية',
+        'تفسير بالالمانية',
+        'تفسير بالايطالية',
+        'translated tafsir',
+        'tafsir translation',
+      ],
+      id: 'tool:multilingual-tafsir',
+      sectionAr: 'التفسير وعلوم القرآن',
+      sectionEn: 'Tafsir & Certified Translations',
+      refAr: 'التفاسير والترجمات المعتمدة بـ ٨ لغات',
+      refEn: 'Certified Quran Translations & Translated Tafsirs (8 Languages)',
+      snippetAr:
+        'يدعم المصحف والتفسير الآن ٨ لغات (العربية، الإنجليزية، الفرنسية، الهولندية، الألمانية، التركية، الإندونيسية، الإيطالية) مع عرض النص العربي وتحته الترجمة والتفسير المختصر المعتمد.',
+      snippetEn:
+        'Both the Quran reader and Tafsir panel support 8 certified languages (AR, EN, FR, NL, DE, TR, ID, IT) showing Arabic script alongside certified translation and localized Tafsir.',
+      replyAr: 'يمكنك اختيار أي لغة من اللغات الـ ٨ مباشرة من قائمة الترجمة والتفسير داخل المصحف أو قسم التفسير:',
+      replyEn: 'Choose any of the 8 certified languages directly from the Translation & Tafsir selector:',
+      route: { view: 'encyclopedia', slug: 'tafsir' },
     },
   ];
 
@@ -1071,6 +1093,363 @@ export function answerWithAlZahidEngine(params: {
           route: { view: 'encyclopedia', slug: 'adhkar' },
         },
       ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5d. Hadith of the Day, Gharib-al-Hadith Vocabulary, and Tazkiyah 7-Day Practical Tracks
+  if (containsAnyPhrase(normRaw, ['حديث اليوم', 'hadith of the day', 'daily hadith'])) {
+    const daily = getHadithOfTheDay();
+    const vocabHint = daily.vocabulary[0]
+      ? replyLang === 'ar'
+        ? ` · غريب الحديث (${daily.vocabulary[0].wordAr}): ${daily.vocabulary[0].meaningAr}`
+        : ` · Term (${daily.vocabulary[0].wordEn}): ${daily.vocabulary[0].meaningEn}`
+      : '';
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `حديث اليوم الموثّق من موسوعة الحديث الشريف:`
+          : `Verified Hadith of the Day:`,
+      findings: [
+        {
+          id: `tool:hadith-daily:${daily.id}`,
+          kind: 'hadith',
+          sectionLabel: replyLang === 'ar' ? 'حديث اليوم · السنة النبوية' : 'Hadith of the Day',
+          reference: replyLang === 'ar' ? `${daily.titleAr} — ${daily.sourceAr}` : `${daily.titleEn} — ${daily.sourceEn}`,
+          snippet:
+            replyLang === 'ar'
+              ? `«${daily.textAr}»${vocabHint}`
+              : `"${daily.textEn}"${vocabHint}`,
+          route: { view: 'encyclopedia', slug: 'hadith' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  const asksWordMeaning = containsAnyPhrase(normRaw, ['معنى', 'يعني ايه', 'تفسير كلمة', 'غريب الحديث', 'meaning of']);
+  const matchedGharib = asksWordMeaning
+    ? HADITH_GHARIB_GLOSSARY.find((g) => {
+        const cleanWord = normalizeArabicText(g.wordAr);
+        return cleanWord.length >= 3 && normRaw.includes(cleanWord);
+      })
+    : undefined;
+  if (matchedGharib) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `معنى «${matchedGharib.wordAr}» في غريب الحديث النبوي:`
+          : `Meaning of "${matchedGharib.wordAr}" (${matchedGharib.wordEn}) in Prophetic Hadith:`,
+      findings: [
+        {
+          id: `tool:hadith-gharib:${matchedGharib.wordEn}`,
+          kind: 'hadith',
+          sectionLabel: replyLang === 'ar' ? 'شرح غريب الحديث' : 'Gharib-al-Hadith Glossary',
+          reference: replyLang === 'ar' ? matchedGharib.wordAr : `${matchedGharib.wordAr} (${matchedGharib.wordEn})`,
+          snippet: replyLang === 'ar' ? matchedGharib.meaningAr : matchedGharib.meaningEn,
+          route: { view: 'encyclopedia', slug: 'hadith' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  const wantsTazkiyahTrack = containsAnyPhrase(normRaw, [
+    'مسار تزكيه',
+    'مسار التزكيه',
+    'مسار التزكية',
+    'مسارات التزكيه',
+    'مسارات التزكية',
+    'خطة 7 ايام',
+    'خطة ٧ ايام',
+    'تدريب اخلاقي',
+    'tazkiyah track',
+    '7 day track',
+  ]);
+  const matchedTrack = TAZKIYAH_TRACKS.find(
+    (tr) =>
+      (wantsTazkiyahTrack || normRaw.includes('مسار') || normRaw.includes('التزكية') || normRaw.includes('التزكيه')) &&
+      containsAnyPhrase(normRaw, tr.keywords)
+  );
+  if (matchedTrack || wantsTazkiyahTrack) {
+    const tr = matchedTrack || TAZKIYAH_TRACKS[0];
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `إليك «${tr.titleAr}» من مسارات التزكية العملية (خطة ٧ أيام):`
+          : `${nativeCopy.intro(tr.titleEn)}`,
+      findings: [
+        {
+          id: `tool:tazkiyah:${tr.id}`,
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'مسارات التزكية والأخلاق (٧ أيام)' : 'Tazkiyah 7-Day Practical Tracks',
+          reference: replyLang === 'ar' ? tr.titleAr : tr.titleEn,
+          snippet:
+            replyLang === 'ar'
+              ? `${tr.subtitleAr} — تدريب اليوم الأول: ${tr.days[0].exerciseAr}`
+              : `${tr.subtitleEn} — Day 1 Action: ${tr.days[0].exerciseEn}`,
+          route: { view: 'encyclopedia', slug: 'tazkiyah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  const matchedCuratedHadith = CURATED_AUTHENTIC_HADITHS.find(
+    (h) =>
+      (normRaw.includes('حديث') || normRaw.includes('hadith')) &&
+      containsAnyPhrase(normRaw, h.keywords)
+  );
+  if (matchedCuratedHadith) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `إليك هذا الحديث الصحيح المخرّج من موسوعة الحديث الشريف:`
+          : `${nativeCopy.intro(matchedCuratedHadith.titleEn)}`,
+      findings: [
+        {
+          id: `tool:hadith:${matchedCuratedHadith.id}`,
+          kind: 'hadith',
+          sectionLabel: replyLang === 'ar' ? 'موسوعة الحديث الشريف' : 'Authentic Hadith Encyclopedia',
+          reference:
+            replyLang === 'ar'
+              ? `${matchedCuratedHadith.titleAr} (${matchedCuratedHadith.sourceAr})`
+              : `${matchedCuratedHadith.titleEn} (${matchedCuratedHadith.sourceEn})`,
+          snippet:
+            replyLang === 'ar'
+              ? `«${matchedCuratedHadith.textAr}»`
+              : `"${matchedCuratedHadith.textEn}"`,
+          route: { view: 'encyclopedia', slug: 'hadith' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5d-2. 99 Names of Allah (أسماء الله الحسنى), Adhkar Offline Pack & Daily Worship Achievements
+  const asksAsmaContext = containsAnyPhrase(normRaw, [
+    'اسماء الله',
+    'أسماء الله',
+    'اسم الله',
+    'معنى',
+    'معني',
+    'الدعاء باسم',
+    'ادعو باسم',
+    '99 names',
+    'names of allah',
+    'asma ul husna',
+    'asmaul husna',
+    'esmaul husna',
+    'meaning of',
+  ]);
+  const asksAsmaGeneral = containsAnyPhrase(normRaw, [
+    'اسماء الله الحسنى',
+    'أسماء الله الحسنى',
+    'اسماء الله الحسني',
+    'اسم الله اليوم',
+    'اسم الله للتدبر',
+    '99 names',
+    'names of allah',
+    'asma ul husna',
+    'asmaul husna',
+    'esmaul husna',
+  ]);
+  const lowRawQuery = userMessage.trim().toLowerCase();
+  const matchedAsma = asksAsmaContext
+    ? ASMA_UL_HUSNA.find((item) => {
+        const normFull = normalizeArabicText(item.arabic);
+        const normBare = normFull.startsWith('ال') ? normFull.slice(2) : normFull;
+        const normTokens = normRaw.split(/\s+/);
+        const fullMatch = normFull.length >= 3 && normRaw.includes(normFull);
+        const bareMatch =
+          normBare.length >= 3 &&
+          normTokens.some((tok) => tok === normBare || tok === `يا${normBare}`);
+        const latinFull = item.transliteration.toLowerCase();
+        const latinBare = latinFull.replace(/^(al-|ar-|as-|ash-|at-|az-|ad-|an-)/, '');
+        const latinMatch =
+          lowRawQuery.includes(latinFull) ||
+          (latinBare.length >= 4 && new RegExp(`\\b${latinBare}\\b`, 'i').test(lowRawQuery));
+        return fullMatch || bareMatch || latinMatch;
+      })
+    : undefined;
+
+  if (matchedAsma || asksAsmaGeneral) {
+    const chosen = matchedAsma || getAsmaOfTheDay();
+    return {
+      replyLang,
+      replyLocale,
+      text: matchedAsma
+        ? replyLang === 'ar'
+          ? `من موسوعة أسماء الله الحسنى — اسم الله «${chosen.arabic}» (#${chosen.number}):`
+          : `${nativeCopy.intro(`${chosen.arabic} (${chosen.transliteration})`)}`
+        : replyLang === 'ar'
+          ? `من موسوعة أسماء الله الحسنى (٩٩ اسماً) — اسم الله للتدبّر اليوم:`
+          : `From the 99 Names of Allah Encyclopedia — Name to Contemplate Today:`,
+      findings: [
+        {
+          id: `tool:asma:${chosen.number}`,
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'موسوعة أسماء الله الحسنى · العقيدة' : '99 Names of Allah · Islamic Creed',
+          reference:
+            replyLang === 'ar'
+              ? `${chosen.arabic} (${chosen.number}/٩٩) — ${chosen.quranRefAr}`
+              : `${chosen.arabic} (${chosen.transliteration} · #${chosen.number}/99)`,
+          snippet:
+            replyLang === 'ar'
+              ? `${chosen.meaningAr} · الدعاء: «${chosen.duaAr}»`
+              : `${chosen.meaningEn} · Dua: "${chosen.duaEn}"`,
+          route: { view: 'encyclopedia', slug: 'aqidah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  if (
+    containsAnyPhrase(normRaw, [
+      'اوفلاين الاذكار',
+      'أوفلاين الأذكار',
+      'حفظ الاذكار بدون نت',
+      'حفظ الأذكار بدون نت',
+      'حفظ الاذكار اوفلاين',
+      'باقة الاوفلاين',
+      'adhkar offline',
+      'save adhkar offline',
+      'offline adhkar',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'يمكنك حفظ حصن المسلم والأدعية والـ ١٢ موسماً هجرياً وصوت الأذان المصري بضغطة واحدة للعمل بلا إنترنت:'
+          : 'You can save all verified Adhkar, 12 Hijri seasons, and your Egyptian Adhan voice offline with one tap:',
+      findings: [
+        {
+          id: 'tool:adhkar-offline',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'باقة الأوفلاين للأذكار والمواسم' : 'Adhkar & Seasons Offline Bundle',
+          reference: replyLang === 'ar' ? 'حصن المسلم والتقويم الهجري والأذان' : 'Adhkar, Hijri Calendar & Adhan',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح قسم الأذكار واضغط «حفظ الأذكار والمواسم أوفلاين» أعلى الصفحة لتُحفظ على جهازك وتعمل بدون إنترنت.'
+              : 'Open the Adhkar section and tap "Save Adhkar & Seasons Offline" at the top for instant offline readiness.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  if (
+    containsAnyPhrase(normRaw, [
+      'انجازاتي',
+      'إنجازاتي',
+      'وردي اليومي',
+      'لوحة وردي',
+      'تقدمي اليومي',
+      'تقدمي',
+      'my achievements',
+      'daily worship',
+      'my progress',
+      'my wird',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'لوحة «إنجازاتي اليومية ووردي» تجمع لك ختمة القرآن، مسارات التزكية، الأذكار والسبحة، نجوم البراعم، وأسماء الله المحفوظة في مكان واحد:'
+          : 'Your unified "My Daily Worship & Achievements" dashboard tracks your Quran Khatmah, Tazkiyah tracks, daily Adhkar/Tasbih, Buds stars, and saved Names of Allah:',
+      findings: [
+        {
+          id: 'tool:daily-achievements',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'مكتبتي · إنجازاتي اليومية ووردي' : 'My Library · Daily Achievements',
+          reference: replyLang === 'ar' ? 'لوحة المتابعة اليومية وتصميم بطاقة الإنجاز' : 'Unified Progress & Studio Progress Card',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح «مكتبتي» لمتابعة تقدمك الفعلي وتصدير بطاقة «إنجازي اليوم» عبر استوديو الزاهد، وضبط لغتك من اللغات الـ ٨ المعتمدة.'
+              : 'Open "My Library" to resume your worship tracks, export your daily progress card, or switch between all 8 supported languages.',
+          route: { view: 'encyclopedia', slug: 'my-library' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5e. Vague / Ambiguous query -> ask clarifying options when no specific shortcut matched
+  const isVague =
+    focusedQuery.length < 2 ||
+    (normRaw.split(' ').length <= 4 && containsAnyPhrase(normRaw, VAGUE_REQUEST_PATTERNS));
+
+  if (isVague) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'ما الذي تبحث عنه بالتحديد؟'
+          : 'What specifically are you looking for?',
+      clarification: {
+        prompt: replyLang === 'ar' ? 'اختر ما تقصده:' : 'Choose what you mean:',
+        options:
+          replyLang === 'ar'
+            ? [
+                { label: 'آيات من القرآن الكريم', query: 'آيات عن الرحمة في القرآن فقط' },
+                { label: 'حديث اليوم والمواضيع', query: 'حديث اليوم' },
+                { label: 'مسارات التزكية (٧ أيام)', query: 'مسارات التزكية' },
+                { label: 'أذكار الصباح والمساء', query: 'أذكار الصباح والمساء' },
+              ]
+            : [
+                { label: 'Quran Verses', query: 'mercy in quran only' },
+                { label: 'Hadith of the Day', query: 'hadith of the day' },
+                { label: '7-Day Tazkiyah Tracks', query: 'tazkiyah track' },
+                { label: 'Daily Adhkar', query: 'morning adhkar' },
+              ],
+      },
       sources: [],
       isUnanswered: false,
       expandedTerms: [],

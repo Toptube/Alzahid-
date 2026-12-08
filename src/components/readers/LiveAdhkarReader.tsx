@@ -74,6 +74,13 @@ import {
 import { showSystemNotification } from '../WorshipGlobalScheduler';
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 import { HijriCalendarWorkspace } from '../adhkar/HijriCalendarWorkspace';
+import {
+  ADHKAR_OFFLINE_UI_COPY,
+  clearAdhkarOfflinePack,
+  loadAdhkarOfflinePackStatus,
+  saveAdhkarAndSeasonsOfflineBundle,
+  type AdhkarOfflinePackStatus,
+} from '../../lib/adhkarOfflineService';
 
 type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer' | 'hijri';
 type AdhkarCategory =
@@ -525,6 +532,14 @@ export const LiveAdhkarReader: React.FC = () => {
   });
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
 
+  // One-Tap Offline Bundle (Verified Adhkar + 12 Hijri Seasons + Active Adhan Voice)
+  const [offlinePack, setOfflinePack] = useState<AdhkarOfflinePackStatus | null>(() =>
+    loadAdhkarOfflinePackStatus()
+  );
+  const [savingOfflinePack, setSavingOfflinePack] = useState<boolean>(false);
+  const [offlinePackJustSaved, setOfflinePackJustSaved] = useState<boolean>(false);
+  const offlineCopy = ADHKAR_OFFLINE_UI_COPY[locale] || ADHKAR_OFFLINE_UI_COPY.ar;
+
   const updatePrefs = (updater: (prev: WorshipPreferences) => WorshipPreferences) => {
     setPrefs((prev) => {
       const next = updater(prev);
@@ -966,6 +981,25 @@ export const LiveAdhkarReader: React.FC = () => {
     }
   };
 
+  const handleSaveOfflinePack = async () => {
+    setSavingOfflinePack(true);
+    try {
+      const result = await saveAdhkarAndSeasonsOfflineBundle(VERIFIED_ADHKAR, prefs.adhanVoiceId);
+      setOfflinePack(result);
+      if (result.adhanCached) setAdhanCached(true);
+      setOfflinePackJustSaved(true);
+      if (prefs.soundEnabled) playCompletionChime();
+      window.setTimeout(() => setOfflinePackJustSaved(false), 2600);
+    } finally {
+      setSavingOfflinePack(false);
+    }
+  };
+
+  const handleClearOfflinePack = async () => {
+    await clearAdhkarOfflinePack();
+    setOfflinePack(null);
+  };
+
   const activeTasbihFormula =
     TASBIH_FORMULAS.find((f) => f.id === tasbihFormulaId) || TASBIH_FORMULAS[0];
   const tasbihProgressPct =
@@ -1100,6 +1134,69 @@ export const LiveAdhkarReader: React.FC = () => {
               {isAr ? tabItem.ar : tabItem.en}
             </button>
           ))}
+        </div>
+
+        {/* One-Tap Offline Pack Strip (Adhkar + Duas + 12 Hijri Seasons + Selected Adhan Voice) */}
+        <div className="rounded-xl border border-white/15 bg-black/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-[var(--zahed-gold)] truncate">
+              {offlineCopy.title}
+            </div>
+            <div className="text-[11px] text-[var(--zahed-ivory)]/80 leading-snug">
+              {offlinePack
+                ? offlineCopy.readySummary(
+                    offlinePack.adhkarCount,
+                    offlinePack.seasonsCount,
+                    Math.max(1, Math.round(offlinePack.bytes / 1024)),
+                    offlinePack.adhanCached
+                  )
+                : offlineCopy.subtitle}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={savingOfflinePack}
+              onClick={handleSaveOfflinePack}
+              className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60 ${
+                offlinePackJustSaved
+                  ? 'bg-emerald-600 text-white shadow-md scale-[1.02]'
+                  : offlinePack
+                    ? 'bg-white/15 text-[var(--zahed-ivory)] hover:bg-white/25 border border-white/20'
+                    : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95'
+              }`}
+            >
+              {offlinePackJustSaved ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{offlineCopy.savedToast}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {savingOfflinePack
+                      ? offlineCopy.savingBtn
+                      : offlinePack
+                        ? offlineCopy.refreshBtn
+                        : offlineCopy.saveBtn}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {offlinePack && (
+              <button
+                type="button"
+                onClick={handleClearOfflinePack}
+                title={offlineCopy.clearBtn}
+                className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white/80 cursor-pointer"
+              >
+                {offlineCopy.clearBtn}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

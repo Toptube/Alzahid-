@@ -9,6 +9,7 @@ import {
   Cloud,
   CloudUpload,
   Edit3,
+  Globe,
   Info,
   Plus,
   Trash2,
@@ -17,12 +18,15 @@ import {
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
+import { DailyWorshipSummary } from '../components/library/DailyWorshipSummary';
 
 export const MyLibraryPage: React.FC = () => {
   const {
     lang,
-    setLang,
+    locale,
+    setLocale,
     theme,
     setTheme,
     readingScale,
@@ -188,6 +192,9 @@ export const MyLibraryPage: React.FC = () => {
           {t.myLibrary.subtitle}
         </p>
       </section>
+
+      {/* Unified Daily Worship & Achievements Dashboard */}
+      <DailyWorshipSummary />
 
       {/* Cloud Sync / Guest Storage Status Banner */}
       {!isCloudSynced ? (
@@ -803,35 +810,32 @@ export const MyLibraryPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Language */}
+          {/* Language (All 8 Certified Languages) */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-[var(--text-muted)]">
-              {t.myLibrary.languageLabel}
+            <label
+              htmlFor="zahed-library-locale-select"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]"
+            >
+              <Globe className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+              <span>{t.myLibrary.languageLabel}</span>
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setLang('ar')}
-                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  lang === 'ar'
-                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-                }`}
-              >
-                العربية (RTL)
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  lang === 'en'
-                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-                }`}
-              >
-                English (LTR)
-              </button>
-            </div>
+            <select
+              id="zahed-library-locale-select"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as AppLocale)}
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.flag} {loc.nativeName} — {loc.arabicName} ({loc.dir.toUpperCase()})
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              {isAr
+                ? LOCALE_MAP[locale].quranTranslatorAr
+                : LOCALE_MAP[locale].quranTranslatorNative}
+            </p>
           </div>
         </div>
 

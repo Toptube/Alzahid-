@@ -10,6 +10,7 @@ import { CmsProvider, useCms } from './context/CmsContext';
 import { ContentProvider } from './context/ContentContext';
 import { ChatbotProvider } from './context/ChatbotContext';
 import { AppProvider, useApp } from './context/AppContext';
+import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
 import { HomePage } from './pages/HomePage';
 import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
@@ -85,9 +86,11 @@ export default function App() {
           <ContentProvider>
             <ChatbotProvider>
               <AppProvider>
-                <LayoutShell>
-                  <AppRouter />
-                </LayoutShell>
+                <BackgroundAudioProvider>
+                  <LayoutShell>
+                    <AppRouter />
+                  </LayoutShell>
+                </BackgroundAudioProvider>
               </AppProvider>
             </ChatbotProvider>
           </ContentProvider>

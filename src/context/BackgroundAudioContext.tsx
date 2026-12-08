@@ -1,0 +1,314 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { QURAN_SURAHS } from '../data/quranSurahRegistry';
+import {
+  cacheAudioUrlInBackground,
+  getCachedAudioObjectUrl,
+  updateQuranMediaSession,
+} from '../lib/quranOfflineService';
+
+export interface BackgroundQuranTrack {
+  surahNumber: number;
+  reciterNameAr: string;
+  reciterNameEn: string;
+  /** Ordered list of base URLs (without 001.mp3) so next/prev Surah auto-advance uses the exact same reciter */
+  baseServers: string[];
+  /** Optional explicit Surah list recorded by this reciter (e.g., partial MP3Quran reciters) */
+  availableSurahs?: number[];
+}
+
+interface BackgroundAudioContextValue {
+  track: BackgroundQuranTrack | null;
+  isPlaying: boolean;
+  isLoading: boolean;
+  autoContinue: boolean;
+  currentTime: number;
+  duration: number;
+  errorMsg: string | null;
+  setAutoContinue: (next: boolean) => void;
+  startTrack: (track: BackgroundQuranTrack) => void;
+  togglePlayPause: () => void;
+  playNextSurah: () => void;
+  playPrevSurah: () => void;
+  seekTo: (seconds: number) => void;
+  stopAndClose: () => void;
+}
+
+const BackgroundAudioContext = createContext<BackgroundAudioContextValue | null>(null);
+
+function pad3(n: number): string {
+  return String(n).padStart(3, '0');
+}
+
+function normalizeServerBase(url: string): string {
+  return url.endsWith('/') ? url : `${url}/`;
+}
+
+function buildCandidatesForSurah(track: BackgroundQuranTrack): string[] {
+  const file = `${pad3(track.surahNumber)}.mp3`;
+  const list: string[] = [];
+  for (const base of track.baseServers) {
+    if (!base) continue;
+    const clean = normalizeServerBase(base);
+    list.push(`${clean}${file}`);
+  }
+  // Reliable Al-Husary fallback so background recitation never dies silently
+  list.push(`https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/${file}`);
+  return Array.from(new Set(list));
+}
+
+export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [track, setTrack] = useState<BackgroundQuranTrack | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [autoContinue, setAutoContinue] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const trackRef = useRef<BackgroundQuranTrack | null>(null);
+  const autoContinueRef = useRef<boolean>(true);
+  const candidatesRef = useRef<string[]>([]);
+  const candidateIdxRef = useRef<number>(0);
+
+  useEffect(() => {
+    trackRef.current = track;
+  }, [track]);
+
+  useEffect(() => {
+    autoContinueRef.current = autoContinue;
+  }, [autoContinue]);
+
+  const loadAndPlayTrack = useCallback(async (nextTrack: BackgroundQuranTrack) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    setTrack(nextTrack);
+    trackRef.current = nextTrack;
+    setErrorMsg(null);
+    setIsLoading(true);
+    setCurrentTime(0);
+    setDuration(0);
+
+    const candidates = buildCandidatesForSurah(nextTrack);
+    candidatesRef.current = candidates;
+    candidateIdxRef.current = 0;
+
+    // Try cached offline blob URL first for instant offline lock-screen playback
+    const primaryUrl = candidates[0];
+    const cachedBlob = await getCachedAudioObjectUrl(primaryUrl);
+    audio.src = cachedBlob || primaryUrl;
+    audio.load();
+
+    try {
+      await audio.play();
+      setIsPlaying(true);
+      setIsLoading(false);
+      if (!cachedBlob) {
+        void cacheAudioUrlInBackground(primaryUrl);
+      }
+    } catch {
+      // Fallback to next candidate if primary fails
+      if (candidateIdxRef.current + 1 < candidates.length) {
+        candidateIdxRef.current += 1;
+        const fallbackUrl = candidates[candidateIdxRef.current];
+        audio.src = fallbackUrl;
+        audio.load();
+        try {
+          await audio.play();
+          setIsPlaying(true);
+          setIsLoading(false);
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      setIsPlaying(false);
+      setIsLoading(false);
+    }
+  }, []);
+
+  const stepSurah = useCallback(
+    (delta: 1 | -1) => {
+      const current = trackRef.current;
+      if (!current) return;
+      let nextNum = current.surahNumber + delta;
+      if (current.availableSurahs && current.availableSurahs.length > 0) {
+        const sorted = [...current.availableSurahs].sort((a, b) => a - b);
+        const pos = sorted.indexOf(current.surahNumber);
+        const nextPos = pos >= 0 ? (pos + delta + sorted.length) % sorted.length : 0;
+        nextNum = sorted[nextPos];
+      } else {
+        if (nextNum > 114) nextNum = 1;
+        if (nextNum < 1) nextNum = 114;
+      }
+      void loadAndPlayTrack({
+        ...current,
+        surahNumber: nextNum,
+      });
+    },
+    [loadAndPlayTrack]
+  );
+
+  const playNextSurah = useCallback(() => stepSurah(1), [stepSurah]);
+  const playPrevSurah = useCallback(() => stepSurah(-1), [stepSurah]);
+
+  const togglePlayPause = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !trackRef.current) return;
+    if (!audio.paused) {
+      audio.pause();
+      setIsPlaying(false);
+    } else {
+      audio
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+          setErrorMsg(null);
+        })
+        .catch(() => {
+          setIsPlaying(false);
+        });
+    }
+  }, []);
+
+  const seekTo = useCallback((seconds: number) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(seconds)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration || seconds, seconds));
+    setCurrentTime(audio.currentTime);
+  }, []);
+
+  const stopAndClose = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    setTrack(null);
+    trackRef.current = null;
+    setIsPlaying(false);
+    setIsLoading(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setErrorMsg(null);
+    updateQuranMediaSession({
+      title: 'الزاهد | القرآن الكريم',
+      artist: 'موسوعة الزاهد',
+      album: 'المصحف الصوتي',
+      playbackState: 'none',
+    });
+  }, []);
+
+  // Keep OS Lock-Screen & Notification Center Media Session in sync!
+  useEffect(() => {
+    if (!track) return;
+    const surahMeta = QURAN_SURAHS.find((s) => s.number === track.surahNumber) || QURAN_SURAHS[0];
+    updateQuranMediaSession({
+      title: `سورة ${surahMeta.nameAr} — Surah ${surahMeta.nameEn}`,
+      artist: track.reciterNameAr,
+      album: 'المصحف الصوتي المتواصل · الزاهد',
+      playbackState: isPlaying ? 'playing' : 'paused',
+      onPlay: () => {
+        const audio = audioRef.current;
+        if (audio) {
+          audio.play().then(() => setIsPlaying(true)).catch(() => {});
+        }
+      },
+      onPause: () => {
+        audioRef.current?.pause();
+        setIsPlaying(false);
+      },
+      onStop: stopAndClose,
+      onPreviousTrack: playPrevSurah,
+      onNextTrack: playNextSurah,
+    });
+  }, [track, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
+
+  return (
+    <BackgroundAudioContext.Provider
+      value={{
+        track,
+        isPlaying,
+        isLoading,
+        autoContinue,
+        currentTime,
+        duration,
+        errorMsg,
+        setAutoContinue,
+        startTrack: (t) => void loadAndPlayTrack(t),
+        togglePlayPause,
+        playNextSurah,
+        playPrevSurah,
+        seekTo,
+        stopAndClose,
+      }}
+    >
+      {children}
+      {/* Always-mounted background audio element so navigation & screen lock NEVER kill playback */}
+      <audio
+        ref={audioRef}
+        playsInline
+        preload="auto"
+        className="sr-only"
+        onPlaying={() => {
+          setIsPlaying(true);
+          setIsLoading(false);
+          setErrorMsg(null);
+        }}
+        onPause={() => setIsPlaying(false)}
+        onWaiting={() => setIsLoading(true)}
+        onTimeUpdate={(e) => {
+          const el = e.currentTarget;
+          setCurrentTime(el.currentTime || 0);
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            setDuration(el.duration);
+          }
+        }}
+        onLoadedMetadata={(e) => {
+          const el = e.currentTarget;
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            setDuration(el.duration);
+          }
+        }}
+        onEnded={() => {
+          if (autoContinueRef.current) {
+            stepSurah(1);
+          } else {
+            setIsPlaying(false);
+          }
+        }}
+        onError={() => {
+          const candidates = candidatesRef.current;
+          if (candidateIdxRef.current + 1 < candidates.length && audioRef.current) {
+            candidateIdxRef.current += 1;
+            const nextUrl = candidates[candidateIdxRef.current];
+            audioRef.current.src = nextUrl;
+            audioRef.current.load();
+            audioRef.current.play().catch(() => {});
+          } else {
+            setIsPlaying(false);
+            setIsLoading(false);
+            setErrorMsg('تعذّر تحميل الصوت، جرّب السورة التالية أو قارئاً آخر.');
+          }
+        }}
+      />
+    </BackgroundAudioContext.Provider>
+  );
+};
+
+export function useBackgroundAudio(): BackgroundAudioContextValue {
+  const ctx = useContext(BackgroundAudioContext);
+  if (!ctx) {
+    throw new Error('useBackgroundAudio must be used inside BackgroundAudioProvider');
+  }
+  return ctx;
+}
