@@ -63,7 +63,7 @@ function loadSavedMessages(): ChatMessageItem[] {
 }
 
 export const ZahedChatbotWidget: React.FC = () => {
-  const { lang, route, navigate, bookmarks } = useApp();
+  const { lang, locale, uiStrings, route, navigate, bookmarks } = useApp();
   const { user, profile, role } = useAuth();
   const { publishedEntries } = useContent();
   const { settings, submitUnansweredQuestion, submitAnswerFeedback } = useChatbot();
@@ -140,18 +140,13 @@ export const ZahedChatbotWidget: React.FC = () => {
     [user, effectiveUserName, profile, role, bookmarks.length]
   );
 
-  // Warm, concise 1-line greeting for «رفيقي»
+  // Warm, concise 1-line greeting for «رفيقي» ("أنا رفيقك" / native companion greeting in all 8 languages)
   const welcomeMessage = useMemo(() => {
     const addr = buildUserAddressing(userContext);
-    if (isAr) {
-      return addr.firstName
-        ? `أهلاً بك يا ${addr.firstName}. أنا رفيقي — اسألني مباشرة عن أي آية أو حديث أو حكم أو أداة.`
-        : 'أهلاً بك. أنا رفيقي — اسألني مباشرة عن أي آية أو حديث أو حكم أو أداة.';
-    }
     return addr.firstName
-      ? `Welcome, ${addr.firstName}. I am Rafiqi — ask directly about any verse, Hadith, or tool.`
-      : 'Welcome. I am Rafiqi — ask directly about any verse, Hadith, or tool.';
-  }, [isAr, userContext]);
+      ? uiStrings.rafiqiWelcomeNamed(addr.firstName)
+      : uiStrings.rafiqiWelcomeGuest;
+  }, [uiStrings, userContext]);
 
   const handleSendMessage = useCallback(
     async (overrideText?: string) => {
@@ -170,13 +165,14 @@ export const ZahedChatbotWidget: React.FC = () => {
       if (!overrideText) setInput('');
       setIsThinking(true);
 
-      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 420));
+      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 380));
 
       try {
         const [engineReply] = await Promise.all([
           answerWithAlZahidEngineDeep({
             userMessage: raw,
             uiLang: lang,
+            uiLocale: locale,
             publishedEntries,
             glossary: settings.glossary,
             activeEncyclopediaId,
@@ -203,7 +199,7 @@ export const ZahedChatbotWidget: React.FC = () => {
         setIsThinking(false);
       }
     },
-    [input, isThinking, lang, publishedEntries, settings.glossary, activeEncyclopediaId, userContext]
+    [input, isThinking, lang, locale, publishedEntries, settings.glossary, activeEncyclopediaId, userContext]
   );
 
   const handleResetChat = () => {
@@ -410,20 +406,37 @@ export const ZahedChatbotWidget: React.FC = () => {
                               onClick={() => handleOpenFindingSource(item)}
                               className="h-7 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
                             >
-                              <span>{isAr ? 'عرض المصدر' : 'View Source'}</span>
+                              <span>{uiStrings.rafiqiOpenSource}</span>
                               <ExternalLink className="w-3 h-3" />
                             </button>
                           </div>
 
                           <p
+                            dir={item.kind === 'quran' ? 'rtl' : undefined}
                             className={
-                              item.kind === 'quran' && isAr
-                                ? 'font-scripture text-lg text-[var(--text-primary)] leading-[1.9]'
+                              item.kind === 'quran'
+                                ? 'font-scripture text-lg text-[var(--text-primary)] leading-[1.95] text-start'
                                 : 'text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed'
                             }
                           >
                             {item.snippet}
                           </p>
+
+                          {item.translatedSnippet && (
+                            <div className="pt-2 border-t border-[var(--border-hairline)] space-y-1">
+                              <p
+                                dir="ltr"
+                                className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+                              >
+                                {item.translatedSnippet}
+                              </p>
+                              {item.translatorLabel && (
+                                <p className="text-[10px] font-semibold text-[var(--accent-secondary)]">
+                                  {item.translatorLabel}
+                                </p>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -585,7 +598,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               value={input}
               disabled={isThinking}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={isAr ? 'اكتب سؤالك هنا...' : 'Ask your question...'}
+              placeholder={uiStrings.rafiqiInputPlaceholder}
               className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--zahed-gold)] disabled:opacity-60"
             />
             <button

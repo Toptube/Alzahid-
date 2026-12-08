@@ -419,18 +419,23 @@ export const IbtihalatTawashihStudio: React.FC = () => {
                   <button
                     type="button"
                     onClick={(e) => void handleDownloadOffline(track, e)}
-                    aria-label={isCached ? (isAr ? 'محفوظ بدون إنترنت' : 'Saved offline') : isAr ? 'حفظ بدون إنترنت' : 'Save offline'}
-                    title={isCached ? (isAr ? 'محفوظ بدون إنترنت' : 'Saved offline') : isAr ? 'حفظ بدون إنترنت' : 'Save offline'}
-                    className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer ${
-                      isCurrent
-                        ? 'bg-white/15 text-[var(--zahed-ivory)] hover:bg-white/25'
-                        : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    aria-label={isCached ? (isAr ? 'تم الحفظ أوفلاين ✓' : 'Saved ✓') : isAr ? 'حفظ بدون إنترنت' : 'Save offline'}
+                    title={isCached ? (isAr ? 'تم الحفظ أوفلاين ✓' : 'Saved ✓') : isAr ? 'حفظ بدون إنترنت' : 'Save offline'}
+                    className={`h-8 px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[10px] font-bold cursor-pointer transition-all duration-200 ${
+                      isCached
+                        ? 'bg-emerald-600 text-white border border-emerald-500 shadow-sm'
+                        : isCurrent
+                          ? 'bg-white/15 text-[var(--zahed-ivory)] hover:bg-white/25'
+                          : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {isDownloading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : isCached ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">{isAr ? 'تم الحفظ' : 'Saved'}</span>
+                      </>
                     ) : (
                       <Download className="w-3.5 h-3.5" />
                     )}

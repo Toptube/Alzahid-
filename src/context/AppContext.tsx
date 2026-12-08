@@ -13,6 +13,8 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { TRANSLATIONS, type UITranslations } from '../i18n/translations';
+import { isSupportedLocale, LOCALE_MAP, type AppLocale } from '../i18n/languages';
+import { MULTI_LOCALE_STRINGS, type MultiLocaleShellStrings } from '../i18n/localeStrings';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import type {
@@ -28,6 +30,7 @@ import type {
 
 const STORAGE_KEYS = {
   lang: 'zahed_lang',
+  locale: 'zahed_locale_v1',
   theme: 'zahed_theme',
   readingScale: 'zahed_reading_scale',
   bookmarks: 'zahed_local_bookmarks',
@@ -147,6 +150,8 @@ function buildHash(route: AppRoute): string {
 
 interface AppContextValue {
   lang: Language;
+  locale: AppLocale;
+  setLocale: (locale: AppLocale) => void;
   setLang: (lang: Language) => void;
   toggleLang: () => void;
   theme: ThemeMode;
@@ -155,6 +160,7 @@ interface AppContextValue {
   readingScale: ReadingScale;
   setReadingScale: (scale: ReadingScale) => void;
   t: UITranslations;
+  uiStrings: MultiLocaleShellStrings;
   route: AppRoute;
   navigate: (route: AppRoute) => void;
   // Bookmarks (Cloud for verified members, Local for guests)
@@ -193,13 +199,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const isCloudSynced = Boolean(authReady && user && isVerified);
   const uid = user?.uid || null;
 
-  const [lang, setLangState] = useState<Language>(() => {
+  const [locale, setLocaleState] = useState<AppLocale>(() => {
     try {
+      const savedLocale = localStorage.getItem(STORAGE_KEYS.locale);
+      if (isSupportedLocale(savedLocale)) return savedLocale;
       return localStorage.getItem(STORAGE_KEYS.lang) === 'en' ? 'en' : 'ar';
     } catch {
       return 'ar';
     }
   });
+
+  const lang: Language = locale === 'ar' ? 'ar' : 'en';
 
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
@@ -225,21 +235,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
 
-  // Sync HTML lang, dir, title
+  // Sync HTML lang, dir, title across all 8 locales
   useEffect(() => {
     const html = document.documentElement;
-    html.lang = lang;
-    html.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    document.title =
-      lang === 'ar'
-        ? 'الزاهد | موسوعة المعرفة الإسلامية'
-        : 'Al-Zahid | The Islamic Knowledge Encyclopedia';
+    const def = LOCALE_MAP[locale];
+    const strings = MULTI_LOCALE_STRINGS[locale];
+    html.lang = locale;
+    html.dir = def.dir;
+    document.title = `${strings.brandName} | ${strings.brandSubtitle}`;
     try {
-      localStorage.setItem(STORAGE_KEYS.lang, lang);
+      localStorage.setItem(STORAGE_KEYS.locale, locale);
+      localStorage.setItem(STORAGE_KEYS.lang, locale === 'ar' ? 'ar' : 'en');
     } catch {
       // ignore
     }
-  }, [lang]);
+  }, [locale]);
 
   // Sync HTML dark class
   useEffect(() => {
@@ -377,19 +387,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const setLang = useCallback(
-    (next: Language) => {
-      setLangState(next);
+  const setLocale = useCallback(
+    (next: AppLocale) => {
+      setLocaleState(next);
       if (isCloudSynced) {
-        syncProfilePreferences({ preferredLang: next, preferredTheme: theme, readingScale });
+        syncProfilePreferences({
+          preferredLang: next === 'ar' ? 'ar' : 'en',
+          preferredTheme: theme,
+          readingScale,
+        });
       }
     },
     [isCloudSynced, syncProfilePreferences, theme, readingScale]
   );
 
+  const setLang = useCallback(
+    (next: Language) => {
+      setLocale(next);
+    },
+    [setLocale]
+  );
+
   const toggleLang = useCallback(() => {
-    setLang(lang === 'ar' ? 'en' : 'ar');
-  }, [lang, setLang]);
+    setLocale(locale === 'ar' ? 'en' : 'ar');
+  }, [locale, setLocale]);
 
   const setTheme = useCallback(
     (next: ThemeMode) => {
@@ -698,6 +719,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const value = useMemo<AppContextValue>(
     () => ({
       lang,
+      locale,
+      setLocale,
       setLang,
       toggleLang,
       theme,
@@ -706,6 +729,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       readingScale,
       setReadingScale,
       t: TRANSLATIONS[lang],
+      uiStrings: MULTI_LOCALE_STRINGS[locale],
       route,
       navigate,
       bookmarks,
@@ -723,6 +747,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }),
     [
       lang,
+      locale,
+      setLocale,
       setLang,
       toggleLang,
       theme,

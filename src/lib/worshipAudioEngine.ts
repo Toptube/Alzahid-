@@ -6,7 +6,18 @@
  * - Verified authentic Adhan MP3 voices with Cache API offline storage + fallback chime.
  */
 
-export type AdhanVoiceId = 'makkah' | 'madinah' | 'aqsa' | 'egypt' | 'chime';
+export type AdhanVoiceId =
+  | 'refaat'
+  | 'mustafa_ismail'
+  | 'abdulbasit'
+  | 'husary'
+  | 'minshawi'
+  | 'banna'
+  | 'makkah'
+  | 'madinah'
+  | 'aqsa'
+  | 'egypt'
+  | 'chime';
 
 export interface AdhanVoiceOption {
   id: AdhanVoiceId;
@@ -17,6 +28,42 @@ export interface AdhanVoiceOption {
 
 export const ADHAN_VOICES: AdhanVoiceOption[] = [
   {
+    id: 'refaat',
+    nameAr: 'الشيخ محمد رفعت — أذان القاهرة الخالد (مصر)',
+    nameEn: 'Sheikh Muhammad Refaat — Classic Cairo Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/042--.mp3',
+  },
+  {
+    id: 'mustafa_ismail',
+    nameAr: 'الشيخ مصطفى إسماعيل — أذان رمضان (مصر)',
+    nameEn: 'Sheikh Mustafa Ismail — Ramadan Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/068-.mp3',
+  },
+  {
+    id: 'abdulbasit',
+    nameAr: 'الشيخ عبد الباسط عبد الصمد — أذان القاهرة (مصر)',
+    nameEn: 'Sheikh Abdul Basit Abdus Samad — Cairo Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/041--.mp3',
+  },
+  {
+    id: 'husary',
+    nameAr: 'الشيخ محمود خليل الحصري — أذان القاهرة (مصر)',
+    nameEn: 'Sheikh Mahmoud Khalil Al-Husary — Cairo Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/044--.mp3',
+  },
+  {
+    id: 'minshawi',
+    nameAr: 'الشيخ محمد صديق المنشاوي — أذان خاشع (مصر)',
+    nameEn: 'Sheikh Muhammad Siddiq Al-Minshawi — Reverent Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/048-.mp3',
+  },
+  {
+    id: 'banna',
+    nameAr: 'الشيخ محمود علي البنا — أذان القاهرة (مصر)',
+    nameEn: 'Sheikh Mahmoud Ali Al-Banna — Cairo Adhan (Egypt)',
+    url: 'https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/043--.mp3',
+  },
+  {
     id: 'makkah',
     nameAr: 'أذان المسجد الحرام — مكة المكرمة',
     nameEn: 'Masjid Al-Haram — Makkah',
@@ -24,13 +71,13 @@ export const ADHAN_VOICES: AdhanVoiceOption[] = [
   },
   {
     id: 'madinah',
-    nameAr: 'أذان المسجد النبوي الشريف',
+    nameAr: 'أذان المسجد النبوي الشريف — المدينة المنورة',
     nameEn: 'Al-Masjid An-Nabawi — Madinah',
     url: 'https://cdn.aladhan.com/audio/adhans/a2.mp3',
   },
   {
     id: 'egypt',
-    nameAr: 'أذان مصري خاشع',
+    nameAr: 'أذان مصري تقليدي خاشع',
     nameEn: 'Egyptian Traditional Adhan',
     url: 'https://cdn.aladhan.com/audio/adhans/a9.mp3',
   },

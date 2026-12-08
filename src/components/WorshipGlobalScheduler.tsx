@@ -10,6 +10,10 @@ import {
 } from '../lib/prayerTimesService';
 import { getTodayKey, loadDailyTasksState, type DailyTasksState } from '../lib/dailyTasksService';
 import {
+  getTodayHijriNotification,
+  loadHijriNotifsEnabled,
+} from '../lib/hijriCalendarService';
+import {
   loadWorshipPrefs,
   playAdhanVoice,
   playReminderMelody,
@@ -163,7 +167,7 @@ export async function syncScheduledSystemNotifications(
 
 interface ActiveBanner {
   id: string;
-  kind: 'adhan' | 'pre_prayer' | 'task';
+  kind: 'adhan' | 'pre_prayer' | 'task' | 'hijri';
   title: string;
   subtitle: string;
 }
@@ -302,6 +306,18 @@ export const WorshipGlobalScheduler: React.FC = () => {
             showSystemNotification(title, subtitle, `zahed-task-${task.id}`).catch(() => {});
           }
         }
+      }
+    }
+
+    // 3. Automatic Hijri Seasonal Occasions & White Days Greeting (Rajab, Sha'ban, Ramadan, etc.)
+    if (loadHijriNotifsEnabled()) {
+      const todayHijriAlert = getTodayHijriNotification(now);
+      if (todayHijriAlert && !hasAlertFired(todayHijriAlert.id)) {
+        markAlertFired(todayHijriAlert.id);
+        const title = isAr ? todayHijriAlert.titleAr : todayHijriAlert.titleEn;
+        const subtitle = isAr ? todayHijriAlert.bodyAr : todayHijriAlert.bodyEn;
+        setBanner({ id: todayHijriAlert.id, kind: 'hijri', title, subtitle });
+        showSystemNotification(title, subtitle, todayHijriAlert.id).catch(() => {});
       }
     }
   }, [isAr]);

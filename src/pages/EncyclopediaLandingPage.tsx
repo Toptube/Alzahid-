@@ -28,6 +28,8 @@ import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommun
 import { QuranKhatmahPlanner } from '../components/quran/QuranKhatmahPlanner';
 import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihStudio';
 import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWorkspace';
+import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
+import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -56,7 +58,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   slug,
   initialBranchId,
 }) => {
-  const { lang, t, navigate, isBookmarked, toggleBookmark } = useApp();
+  const { lang, uiStrings, t, navigate, isBookmarked, toggleBookmark } = useApp();
   const { isStaff } = useAuth();
   const { getPublishedEncyclopediaPage } = useCms();
   const { publishedEntries } = useContent();
@@ -69,6 +71,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'khatmah'>('mushaf');
   const [quranJumpTarget, setQuranJumpTarget] = useState<{ surah: number; ayah: number } | null>(null);
   const [audioSubTab, setAudioSubTab] = useState<'recitations' | 'ibtihalat'>('recitations');
+  const [justSavedEnc, setJustSavedEnc] = useState(false);
 
   const encyclopedia = ENCYCLOPEDIA_MAP[slug];
   const cmsOverride = encyclopedia ? getPublishedEncyclopediaPage(encyclopedia.id) : undefined;
@@ -194,18 +197,31 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           )}
           <button
             type="button"
-            onClick={() => toggleBookmark(encyclopedia.id)}
+            onClick={() => {
+              const willBeSaved = !savedEnc;
+              toggleBookmark(encyclopedia.id);
+              if (willBeSaved) {
+                setJustSavedEnc(true);
+                setTimeout(() => setJustSavedEnc(false), 2000);
+              }
+            }}
             aria-label={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
             title={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
-            className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              savedEnc
-                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
+            className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
+              justSavedEnc
+                ? 'border-emerald-400 bg-emerald-600 text-white scale-105 shadow-md'
+                : savedEnc
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
             }`}
           >
             {savedEnc ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">
-              {savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
+            <span className={justSavedEnc ? 'inline' : 'hidden sm:inline'}>
+              {justSavedEnc
+                ? uiStrings.savedLabel
+                : savedEnc
+                  ? t.encyclopedia.savedInLibrary
+                  : t.encyclopedia.saveEncyclopedia}
             </span>
           </button>
         </div>
@@ -306,6 +322,8 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader />}
+      {slug === 'seerah' && <SeerahTimelineWorkspace />}
+      {slug === 'buds' && <AlZahidBudsWorkspace />}
       {slug === 'studio' && <AlZahidStudioWorkspace />}
       {slug === 'community' && <AlZahidCommunityWorkspace />}
 

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,8 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+import { LOCALE_MAP, SUPPORTED_LOCALES } from '../i18n/languages';
+import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
 import { ZahedChatbotWidget } from './ZahedChatbotWidget';
@@ -35,7 +38,9 @@ interface LayoutShellProps {
 export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const {
     lang,
-    toggleLang,
+    locale,
+    setLocale,
+    uiStrings,
     theme,
     toggleTheme,
     t,
@@ -48,6 +53,44 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const currentLocaleDef = LOCALE_MAP[locale];
+
+  // Close language dropdown on outside click or Escape
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [langMenuOpen]);
+
+  // Global subtle tactile click sound across interactive buttons when sound is enabled
+  useEffect(() => {
+    const onGlobalPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const btn = target.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.hasAttribute('data-no-global-tick')) return;
+      if (loadWorshipPrefs().soundEnabled) {
+        playBeadTick('soft');
+      }
+    };
+    document.addEventListener('pointerdown', onGlobalPointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onGlobalPointerDown);
+  }, []);
 
   // CRITICAL REQUIREMENT (Section 6 & 28): All encyclopedia submenus start CLOSED by default on first entry.
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
@@ -133,7 +176,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     <div className="flex flex-col h-full">
       <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[var(--text-muted)]">
-          {t.nav.sidebarTitle}
+          {uiStrings.sidebarTitle}
         </span>
         <div className="flex items-center gap-2 text-xs">
           <button
@@ -191,7 +234,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                               : 'text-[var(--accent-secondary)]'
                           }`}
                         />
-                        <span className="truncate">{enc.shortTitle[lang]}</span>
+                        <span className="truncate">
+                          {uiStrings.encyclopediaTitles[enc.id] || enc.shortTitle[lang]}
+                        </span>
                       </button>
 
                       {hasBranches && (
@@ -375,7 +420,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t.nav.home}
+              {uiStrings.navHome}
             </button>
 
             <button
@@ -389,7 +434,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t.nav.encyclopedias}
+              {uiStrings.navEncyclopedias}
             </button>
 
             <button
@@ -401,7 +446,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t.nav.methodology}
+              {uiStrings.navMethodology}
             </button>
 
             <button
@@ -414,7 +459,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t.nav.search}
+              {uiStrings.navSearch}
             </button>
           </nav>
 
@@ -423,8 +468,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
-              aria-label={t.nav.myLibrary}
-              title={t.nav.myLibrary}
+              aria-label={uiStrings.navMyLibrary}
+              title={uiStrings.navMyLibrary}
               className={`relative w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
                 route.view === 'encyclopedia' && route.slug === 'my-library'
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
@@ -443,8 +488,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => navigate({ view: 'admin', tab: 'overview' })}
-                aria-label={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
-                title={lang === 'ar' ? 'لوحة الإدارة' : 'Admin Panel'}
+                aria-label={uiStrings.navAdmin}
+                title={uiStrings.navAdmin}
                 className={`w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
                   route.view === 'admin'
                     ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
@@ -458,24 +503,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={() => navigate({ view: 'account' })}
-              aria-label={
-                user
-                  ? lang === 'ar'
-                    ? 'حسابي'
-                    : 'Account'
-                  : lang === 'ar'
-                    ? 'تسجيل الدخول'
-                    : 'Sign In'
-              }
-              title={
-                user
-                  ? lang === 'ar'
-                    ? 'حسابي'
-                    : 'Account'
-                  : lang === 'ar'
-                    ? 'تسجيل الدخول'
-                    : 'Sign In'
-              }
+              aria-label={user ? uiStrings.navAccount : uiStrings.navSignIn}
+              title={user ? uiStrings.navAccount : uiStrings.navSignIn}
               className={`h-9 w-9 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 route.view === 'account'
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
@@ -484,13 +513,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             >
               <User className="w-4 h-4 shrink-0" />
               <span className="hidden xl:inline">
-                {user
-                  ? lang === 'ar'
-                    ? 'حسابي'
-                    : 'Account'
-                  : lang === 'ar'
-                    ? 'دخول'
-                    : 'Sign In'}
+                {user ? uiStrings.navAccount : uiStrings.navSignIn}
               </span>
             </button>
 
@@ -508,16 +531,74 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-label={t.nav.switchToOtherLang}
-              title={t.nav.switchToOtherLang}
-              className="h-9 px-2 sm:h-10 sm:px-3 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
-            </button>
+            {/* Globe 8-Language Selector Dropdown (AR Primary -> EN -> FR -> NL -> DE -> TR -> ID -> IT) */}
+            <div ref={langMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={langMenuOpen}
+                aria-label={uiStrings.chooseLanguage}
+                title={`${uiStrings.chooseLanguage}: ${currentLocaleDef.nativeName}`}
+                className="h-9 px-2 sm:h-10 sm:px-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Globe className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{currentLocaleDef.shortCode}</span>
+                <ChevronDown
+                  className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                    langMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label={uiStrings.chooseLanguage}
+                  className="absolute end-0 mt-2 w-60 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl py-1.5 z-50 overflow-hidden"
+                >
+                  <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {uiStrings.chooseLanguage}
+                    </span>
+                    <Globe className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  </div>
+                  <div className="max-h-80 overflow-y-auto py-1">
+                    {SUPPORTED_LOCALES.map((locItem) => {
+                      const active = locItem.code === locale;
+                      return (
+                        <button
+                          key={locItem.code}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setLocale(locItem.code);
+                            setLangMenuOpen(false);
+                          }}
+                          className={`w-full px-3.5 py-2 text-start flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold'
+                              : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="text-base leading-none shrink-0" aria-hidden="true">
+                              {locItem.flag}
+                            </span>
+                            <span className="min-w-0 truncate">
+                              <span className="font-bold me-1.5">{locItem.shortCode}</span>
+                              <span>{locItem.nativeName}</span>
+                            </span>
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

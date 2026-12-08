@@ -1,5 +1,9 @@
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { FOUNDATIONAL_CONTENT_RECORDS } from '../data/foundationalEntries';
+import { PROPHET_STORIES } from '../data/budsProphetStories';
+import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
+import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
+import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
 import {
   buildExcerptSnippet,
   findDidYouMeanSuggestion,
@@ -8,6 +12,7 @@ import {
 } from './arabicSearch';
 import { getCountryLabel } from './demographics';
 import { fetchHadithSectionCached, HADITH_COLLECTIONS } from './hadithOfflineService';
+import { HIJRI_OCCASIONS } from './hijriCalendarService';
 import { searchAllQuranAyahs } from './quranSearchService';
 import type {
   AppRoute,
@@ -61,6 +66,8 @@ export interface ChatbotFindingItem {
   sectionLabel: string; // e.g. 'في القرآن الكريم' | 'في السنة النبوية' | 'ملخص موثّق'
   reference: string; // e.g. 'سورة البقرة — آية ٢٢٩'
   snippet: string;
+  translatedSnippet?: string;
+  translatorLabel?: string;
   route: AppRoute;
   surahNumber?: number;
   ayahNumber?: number;
@@ -73,6 +80,7 @@ export interface ChatbotClarification {
 
 export interface ChatbotEngineReply {
   replyLang: Language;
+  replyLocale?: AppLocale;
   text: string;
   findings?: ChatbotFindingItem[];
   clarification?: ChatbotClarification;
@@ -311,8 +319,248 @@ export function detectQueryLanguage(query: string, fallbackLang: Language): Lang
   const trimmed = query.trim();
   if (!trimmed) return fallbackLang;
   if (ARABIC_CHAR_REGEX.test(trimmed)) return 'ar';
-  if (/[a-zA-Z]/.test(trimmed)) return 'en';
+  if (/[a-zA-ZÀ-ÿĞğİıŞşÇçÖöÜüß]/.test(trimmed)) return 'en';
   return fallbackLang;
+}
+
+/**
+ * Detects exact user query language across all 8 supported locales (AR, EN, FR, NL, DE, TR, ID, IT)
+ */
+export function detectQueryLocale(query: string, fallbackLocale: AppLocale = 'ar'): AppLocale {
+  const trimmed = query.trim();
+  if (!trimmed) return fallbackLocale;
+  if (ARABIC_CHAR_REGEX.test(trimmed)) return 'ar';
+  const low = trimmed.toLowerCase();
+
+  // Turkish distinctive markers & vocabulary
+  if (
+    /[ğışçöü]/.test(low) &&
+    /(merhaba|selam|teşekkür|kuran|ayet|hadis|namaz|sabır|peygamber|oruç|zekat|nedir|nasıl|hakkında|şükür|ramazan)/i.test(low)
+  ) {
+    return 'tr';
+  }
+  if (/\b(merhaba|teşekkür|tesekkur|namaz|sabir|peygamber|oruc|zekat|nedir|nasil|hakkinda|kuran)\b/i.test(low)) {
+    return 'tr';
+  }
+
+  // French markers & vocabulary
+  if (
+    /\b(bonjour|salut|merci|coran|verset|versets|prière|priere|jeûne|jeune|prophète|prophete|miséricorde|misericorde|comment|qu'est|sourate|sira|histoire|aumône|ramadan en)\b/i.test(low) ||
+    (/[éèêëàâùûîïç]/.test(low) && /\b(le|la|les|de|du|des|sur|pour|dans|avec|un|une)\b/i.test(low))
+  ) {
+    return 'fr';
+  }
+
+  // German markers & vocabulary
+  if (
+    /ß/.test(low) ||
+    /\b(hallo|danke|koran|vers|verse|gebet|geduld|barmherzigkeit|fasten|prophet|geschichte|wie|was ist|über|uber|spende|bitte)\b/i.test(low)
+  ) {
+    return 'de';
+  }
+
+  // Dutch markers & vocabulary
+  if (
+    /\b(hallo|bedankt|dank je|gebed|geduld|barmhartigheid|vasten|profeet|verhaal|hoe|wat is|over|alstublieft|soera|koranverzen)\b/i.test(low)
+  ) {
+    return 'nl';
+  }
+
+  // Indonesian markers & vocabulary
+  if (
+    /\b(halo|terima kasih|makasih|alquran|al-quran|shalat|sholat|sabar|nabi|kisah|bagaimana|apa itu|puasa|sedekah|zakat|rahmat|surat|ayat tentang)\b/i.test(low)
+  ) {
+    return 'id';
+  }
+
+  // Italian markers & vocabulary
+  if (
+    /\b(ciao|buongiorno|grazie|corano|versetto|versetti|preghiera|pazienza|misericordia|digiuno|profeta|storia|come|cos'è|cose|sura|elemosina)\b/i.test(low)
+  ) {
+    return 'it';
+  }
+
+  return fallbackLocale === 'ar' ? 'en' : fallbackLocale;
+}
+
+const MULTILINGUAL_TOPIC_TO_ENGLISH: Array<{ pattern: RegExp; englishTerm: string; arabicTerm: string }> = [
+  { pattern: /\b(patience|sabr|sabır|sabir|geduld|pazienza|sabar)\b/i, englishTerm: 'patience', arabicTerm: 'الصبر' },
+  { pattern: /\b(mercy|miséricorde|misericorde|barmherzigkeit|barmhartigheid|rahmet|rahmat|misericordia)\b/i, englishTerm: 'mercy', arabicTerm: 'الرحمة' },
+  { pattern: /\b(prayer|prière|priere|gebet|gebed|namaz|shalat|sholat|preghiera|salah|salat)\b/i, englishTerm: 'prayer', arabicTerm: 'الصلاة' },
+  { pattern: /\b(fasting|jeûne|jeune|fasten|vasten|oruç|oruc|puasa|digiuno|ramadan|ramazan)\b/i, englishTerm: 'fasting', arabicTerm: 'الصيام' },
+  { pattern: /\b(charity|zakat|zakah|aumône|aumone|spende|zekat|sedekah|elemosina)\b/i, englishTerm: 'charity', arabicTerm: 'الصدقة' },
+  { pattern: /\b(forgiveness|pardon|vergebung|vergeving|bağışlanma|ampun|perdono)\b/i, englishTerm: 'forgiveness', arabicTerm: 'المغفرة' },
+  { pattern: /\b(parents|mère|père|eltern|ouders|anne|baba|orang tua|genitori)\b/i, englishTerm: 'parents', arabicTerm: 'الوالدين' },
+  { pattern: /\b(gratitude|thankful|reconnaissance|dankbarkeit|dankbaarheid|şükür|syukur|gratitudine)\b/i, englishTerm: 'grateful', arabicTerm: 'الشكر' },
+  { pattern: /\b(paradise|paradis|paradies|paradijs|cennet|surga|paradiso|jannah)\b/i, englishTerm: 'Paradise', arabicTerm: 'الجنة' },
+  { pattern: /\b(peace|paix|frieden|vrede|barış|damai|pace)\b/i, englishTerm: 'peace', arabicTerm: 'السلام' },
+  { pattern: /\b(justice|gerechtigkeit|rechtvaardigheid|adalet|keadilan|giustizia)\b/i, englishTerm: 'justice', arabicTerm: 'العدل' },
+  { pattern: /\b(truth|vérité|wahrheit|waarheid|doğruluk|kebenaran|verità)\b/i, englishTerm: 'truth', arabicTerm: 'الصدق' },
+];
+
+const NATIVE_CHAT_COPY: Record<
+  AppLocale,
+  {
+    greeting: (name: string) => string;
+    thanks: string;
+    vague: string;
+    intro: (topic: string) => string;
+    noMatch: (topic: string) => string;
+    narrowPrompt: string;
+    optQuran: string;
+    optSunnah: string;
+    optBoth: string;
+  }
+> = {
+  ar: {
+    greeting: (name) =>
+      `وعليكم السلام ورحمة الله وبركاته${name ? ` يا ${name}` : ''}، أنا رفيقك — كيف أساعدك اليوم؟`,
+    thanks: 'وجزاك الله خيراً! أنا رفيقك وتحت أمرك في أي سؤال آخر.',
+    vague: 'ما الذي تبحث عنه بالتحديد؟',
+    intro: (topic) => `إليك أبرز ما ورد عن «${topic}»:`,
+    noMatch: (topic) => `لم أجد نصاً مباشراً لـ «${topic}». هل تقصد البحث بطريقة أخرى؟`,
+    narrowPrompt: 'هل تريد التخصيص أكثر؟',
+    optQuran: 'في القرآن فقط',
+    optSunnah: 'في السنة النبوية فقط',
+    optBoth: 'القرآن والسنة معاً',
+  },
+  en: {
+    greeting: (name) =>
+      `Peace and greetings${name ? `, ${name}` : ''}! I am your companion — how can I help you today?`,
+    thanks: 'You are most welcome! I am always here as your companion.',
+    vague: 'What specifically are you looking for?',
+    intro: (topic) => `Verified results for "${topic}":`,
+    noMatch: (topic) => `No direct match found for "${topic}". Could you clarify what you mean?`,
+    narrowPrompt: 'Would you like to narrow this down?',
+    optQuran: 'Quran only',
+    optSunnah: 'Sunnah only',
+    optBoth: 'Both together',
+  },
+  fr: {
+    greeting: (name) =>
+      `As-salamu alaykum${name ? ` ${name}` : ''} ! Je suis votre compagnon — comment puis-je vous aider aujourd'hui ?`,
+    thanks: 'Avec grand plaisir ! Je reste votre compagnon pour toute autre question.',
+    vague: 'Que recherchez-vous précisément ?',
+    intro: (topic) => `Voici les résultats vérifiés concernant « ${topic} » :`,
+    noMatch: (topic) => `Aucun résultat direct trouvé pour « ${topic} ». Pouvez-vous préciser ?`,
+    narrowPrompt: 'Souhaitez-vous affiner votre recherche ?',
+    optQuran: 'Dans le Coran uniquement',
+    optSunnah: 'Dans la Sunna uniquement',
+    optBoth: 'Coran et Sunna ensemble',
+  },
+  nl: {
+    greeting: (name) =>
+      `As-salamu alaykum${name ? ` ${name}` : ''}! Ik ben jouw metgezel — waarmee kan ik je vandaag helpen?`,
+    thanks: 'Graag gedaan! Ik blijf jouw metgezel voor elke volgende vraag.',
+    vague: 'Waar ben je precies naar op zoek?',
+    intro: (topic) => `Geverifieerde resultaten over "${topic}":`,
+    noMatch: (topic) => `Geen directe overeenkomst gevonden voor "${topic}". Kun je het verduidelijken?`,
+    narrowPrompt: 'Wil je dit verder verfijnen?',
+    optQuran: 'Alleen Koran',
+    optSunnah: 'Alleen Soenna',
+    optBoth: 'Beide samen',
+  },
+  de: {
+    greeting: (name) =>
+      `As-salamu alaykum${name ? ` ${name}` : ''}! Ich bin dein Begleiter — wie kann ich dir heute helfen?`,
+    thanks: 'Sehr gerne! Ich bin jederzeit als dein Begleiter für dich da.',
+    vague: 'Wonach suchst du genau?',
+    intro: (topic) => `Geprüfte Ergebnisse zu „${topic}“:`,
+    noMatch: (topic) => `Kein direkter Treffer für „${topic}“. Kannst du deine Frage präzisieren?`,
+    narrowPrompt: 'Möchtest du die Suche eingrenzen?',
+    optQuran: 'Nur im Koran',
+    optSunnah: 'Nur in der Sunna',
+    optBoth: 'Koran und Sunna zusammen',
+  },
+  tr: {
+    greeting: (name) =>
+      `Selamün aleyküm${name ? ` ${name}` : ''}! Ben senin yol arkadaşınım — bugün sana nasıl yardımcı olabilirim?`,
+    thanks: 'Rica ederim! Her zaman ilim yol arkadaşın olarak buradayım.',
+    vague: 'Tam olarak ne arıyorsun?',
+    intro: (topic) => `“${topic}” hakkında doğrulanmış sonuçlar:`,
+    noMatch: (topic) => `“${topic}” için doğrudan sonuç bulunamadı. Biraz daha açabilir misin?`,
+    narrowPrompt: 'Aramayı daraltmak ister misin?',
+    optQuran: 'Sadece Kur’an’da',
+    optSunnah: 'Sadece Sünnette',
+    optBoth: 'Kur’an ve Sünnet birlikte',
+  },
+  id: {
+    greeting: (name) =>
+      `Assalamu’alaikum${name ? ` ${name}` : ''}! Saya sahabatmu — ada yang bisa saya bantu hari ini?`,
+    thanks: 'Sama-sama! Saya selalu siap menjadi sahabat belajarmu.',
+    vague: 'Apa yang sedang kamu cari secara khusus?',
+    intro: (topic) => `Hasil terverifikasi untuk "${topic}":`,
+    noMatch: (topic) => `Belum ditemukan hasil langsung untuk "${topic}". Bisa diperjelas?`,
+    narrowPrompt: 'Ingin mempersempit pencarian?',
+    optQuran: 'Al-Qur’an saja',
+    optSunnah: 'Sunnah saja',
+    optBoth: 'Al-Qur’an dan Sunnah',
+  },
+  it: {
+    greeting: (name) =>
+      `As-salamu alaykum${name ? ` ${name}` : ''}! Sono il tuo compagno — come posso aiutarti oggi?`,
+    thanks: 'Con piacere! Sono sempre qui come tuo compagno per qualsiasi altra domanda.',
+    vague: 'Cosa stai cercando esattamente?',
+    intro: (topic) => `Risultati verificati su «${topic}»:`,
+    noMatch: (topic) => `Nessun risultato diretto per «${topic}». Puoi specificare meglio?`,
+    narrowPrompt: 'Vuoi restringere la ricerca?',
+    optQuran: 'Solo Corano',
+    optSunnah: 'Solo Sunna',
+    optBoth: 'Corano e Sunna insieme',
+  },
+};
+
+const MULTILINGUAL_GREETINGS = [
+  ...GREETING_PATTERNS_EN,
+  'bonjour',
+  'salut',
+  'bonsoir',
+  'hallo',
+  'merhaba',
+  'selam',
+  'halo',
+  'ciao',
+  'buongiorno',
+];
+
+const MULTILINGUAL_THANKS = [
+  ...THANKS_PATTERNS_EN,
+  'merci',
+  'bedankt',
+  'dank je',
+  'danke',
+  'teşekkür',
+  'tesekkur',
+  'terima kasih',
+  'grazie',
+];
+
+const ayahBilingualCache = new Map<string, { arabic: string; translation: string }>();
+
+async function fetchBilingualAyahForLocale(
+  globalNumber: number,
+  targetLocale: AppLocale
+): Promise<{ arabic: string; translation: string } | null> {
+  const editionId = LOCALE_MAP[targetLocale].quranEditionId;
+  const key = `${globalNumber}:${editionId}`;
+  const cached = ayahBilingualCache.get(key);
+  if (cached) return cached;
+  try {
+    const res = await fetch(
+      `https://api.alquran.cloud/v1/ayah/${globalNumber}/editions/quran-simple-clean,${editionId}`
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const list = Array.isArray(json?.data) ? json.data : [];
+    const arabic = String(list[0]?.text || '').replace(/^\uFEFF/, '').trim();
+    const translation = String(list[1]?.text || '').trim();
+    if (!arabic || !translation) return null;
+    const out = { arabic, translation };
+    ayahBilingualCache.set(key, out);
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 export function extractFocusedSearchQuery(rawQuery: string): string {
@@ -420,6 +668,7 @@ function trimSnippet(text: string, maxLen = 190): string {
 export function answerWithAlZahidEngine(params: {
   userMessage: string;
   uiLang: Language;
+  uiLocale?: AppLocale;
   publishedEntries: ContentEntryRecord[];
   glossary: EgyptianGlossaryEntry[];
   activeEncyclopediaId?: string;
@@ -429,6 +678,7 @@ export function answerWithAlZahidEngine(params: {
   const {
     userMessage,
     uiLang,
+    uiLocale,
     publishedEntries,
     glossary,
     activeEncyclopediaId,
@@ -441,7 +691,10 @@ export function answerWithAlZahidEngine(params: {
     displayName: userName,
   };
 
-  const replyLang = detectQueryLanguage(userMessage, uiLang);
+  const fallbackLocale: AppLocale = uiLocale || (uiLang === 'ar' ? 'ar' : 'en');
+  const replyLocale: AppLocale = detectQueryLocale(userMessage, fallbackLocale);
+  const replyLang: Language = replyLocale === 'ar' ? 'ar' : 'en';
+  const nativeCopy = NATIVE_CHAT_COPY[replyLocale];
   const normRaw = normalizeArabicText(userMessage);
   const addr = buildUserAddressing(effectiveCtx);
 
@@ -541,30 +794,28 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
-  // 3. Greeting
+  // 3. Greeting (Native across all 8 languages + always introduces as "أنا رفيقك" / "your companion")
   if (
     (replyLang === 'ar' && isShortConversationalOnly(normRaw, GREETING_PATTERNS_AR)) ||
-    (replyLang === 'en' && isShortConversationalOnly(normRaw, GREETING_PATTERNS_EN))
+    (replyLang === 'en' && isShortConversationalOnly(normRaw, MULTILINGUAL_GREETINGS))
   ) {
     return {
       replyLang,
-      text:
-        replyLang === 'ar'
-          ? `وعليكم السلام ورحمة الله وبركاته${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}. كيف أساعدك اليوم؟`
-          : `Peace and greetings${addr.firstName ? `, ${addr.firstName}` : ''}. What are you looking for today?`,
+      replyLocale,
+      text: nativeCopy.greeting(addr.firstName),
       clarification: {
-        prompt: replyLang === 'ar' ? 'اختر سريعاً أو اكتب سؤالك:' : 'Quick picks or type your question:',
+        prompt: replyLang === 'ar' ? 'اختر سريعاً أو اكتب سؤالك:' : nativeCopy.narrowPrompt,
         options:
           replyLang === 'ar'
             ? [
                 { label: 'آيات عن الصبر', query: 'آيات عن الصبر في القرآن فقط' },
-                { label: 'أحاديث الأخلاق', query: 'الأخلاق في السنة النبوية فقط' },
-                { label: 'أحكام الوضوء', query: 'الوضوء والطهارة' },
+                { label: 'قصص الأنبياء المصوّرة', query: 'قصة سيدنا نوح' },
+                { label: 'الخط الزمني للسيرة', query: 'فتح مكة' },
               ]
             : [
-                { label: 'Verses on patience', query: 'patience in quran only' },
-                { label: 'Hadith on character', query: 'character in hadith only' },
-                { label: 'Wudu guide', query: 'Purification Wudu' },
+                { label: 'Quran: Patience', query: 'patience quran only' },
+                { label: 'Prophets Stories', query: 'Prophet Nuh story' },
+                { label: 'Seerah Timeline', query: 'Hijrah to Madinah' },
               ],
       },
       sources: [],
@@ -575,17 +826,15 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
-  // 4. Thanks
+  // 4. Thanks (Native across all 8 languages)
   if (
     (replyLang === 'ar' && isShortConversationalOnly(normRaw, THANKS_PATTERNS_AR)) ||
-    (replyLang === 'en' && isShortConversationalOnly(normRaw, THANKS_PATTERNS_EN))
+    (replyLang === 'en' && isShortConversationalOnly(normRaw, MULTILINGUAL_THANKS))
   ) {
     return {
       replyLang,
-      text:
-        replyLang === 'ar'
-          ? 'وجزاك الله خيراً! تحت أمرك في أي سؤال آخر.'
-          : 'You are most welcome! Ask anytime.',
+      replyLocale,
+      text: nativeCopy.thanks,
       sources: [],
       isUnanswered: false,
       expandedTerms: [],
@@ -717,6 +966,7 @@ export function answerWithAlZahidEngine(params: {
     if (containsAnyPhrase(normRaw, tool.patterns)) {
       return {
         replyLang,
+        replyLocale,
         text: replyLang === 'ar' ? tool.replyAr : tool.replyEn,
         findings: [
           {
@@ -735,6 +985,98 @@ export function answerWithAlZahidEngine(params: {
         distressSupportNote: false,
       };
     }
+  }
+
+  // 5c. Direct Knowledge Feed: Prophets' Stories (براعم الزاهد), Seerah Timeline, and Hijri Seasons
+  const matchedStory = PROPHET_STORIES.find((s) => containsAnyPhrase(normRaw, s.keywords));
+  if (matchedStory) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `إليك خلاصة قصة «${matchedStory.titleAr}» من قصص الأنبياء المصوّرة:`
+          : `${nativeCopy.intro(matchedStory.titleEn)}`,
+      findings: [
+        {
+          id: `tool:buds:${matchedStory.id}`,
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'براعم الزاهد · قصص الأنبياء' : 'Al-Zahid Buds · Prophets’ Stories',
+          reference: replyLang === 'ar' ? matchedStory.titleAr : matchedStory.titleEn,
+          snippet:
+            replyLang === 'ar'
+              ? `${matchedStory.paragraphsAr[0]} — العبرة: ${matchedStory.moralAr}`
+              : `${matchedStory.paragraphsEn[0]} — Moral: ${matchedStory.moralEn}`,
+          route: { view: 'encyclopedia', slug: 'buds' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  const matchedSeerah = SEERAH_MILESTONES.find((m) => containsAnyPhrase(normRaw, m.keywords));
+  if (matchedSeerah) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `من الخط الزمني الموثّق للسيرة النبوية (${matchedSeerah.yearLabelAr}):`
+          : `${nativeCopy.intro(matchedSeerah.titleEn)}`,
+      findings: [
+        {
+          id: `tool:seerah:${matchedSeerah.id}`,
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'الخط الزمني للسيرة النبوية' : 'Prophetic Seerah Timeline',
+          reference:
+            replyLang === 'ar'
+              ? `${matchedSeerah.titleAr} (${matchedSeerah.yearLabelAr})`
+              : `${matchedSeerah.titleEn} (${matchedSeerah.yearLabelEn})`,
+          snippet: replyLang === 'ar' ? matchedSeerah.summaryAr : matchedSeerah.summaryEn,
+          route: { view: 'encyclopedia', slug: 'seerah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  const matchedHijri = HIJRI_OCCASIONS.find((o) => containsAnyPhrase(normRaw, o.keywords));
+  if (matchedHijri || containsAnyPhrase(normRaw, ['التقويم الهجري', 'الايام البيض', 'المناسبات الاسلاميه', 'hijri calendar', 'white days'])) {
+    const occ = matchedHijri || HIJRI_OCCASIONS[2]; // default to Rajab/Seasons overview
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `من التقويم الهجري والمواسم الإيمانية الموثّقة:`
+          : `${nativeCopy.intro(occ.titleEn)}`,
+      findings: [
+        {
+          id: `tool:hijri:${occ.id}`,
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'التقويم الهجري والمناسبات' : 'Hijri Calendar & Seasons',
+          reference: replyLang === 'ar' ? occ.titleAr : occ.titleEn,
+          snippet:
+            replyLang === 'ar'
+              ? `${occ.virtueAr} أبرز الأعمال: ${occ.recommendedDeedsAr[0]}.`
+              : `${occ.virtueEn} Recommended: ${occ.recommendedDeedsEn[0]}.`,
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
   }
 
   // 6. Score local verified entries
@@ -910,6 +1252,7 @@ async function searchQuickHadiths(
 export async function answerWithAlZahidEngineDeep(params: {
   userMessage: string;
   uiLang: Language;
+  uiLocale?: AppLocale;
   publishedEntries: ContentEntryRecord[];
   glossary: EgyptianGlossaryEntry[];
   activeEncyclopediaId?: string;
@@ -918,7 +1261,7 @@ export async function answerWithAlZahidEngineDeep(params: {
   const localReply = answerWithAlZahidEngine(params);
   const normRaw = normalizeArabicText(params.userMessage);
 
-  // Return immediately for distress, identity, greeting, thanks, vague prompts, or direct tool shortcuts
+  // Return immediately for distress, identity, greeting, thanks, vague prompts, or direct tool/knowledge shortcuts
   if (
     localReply.distressSupportNote ||
     containsAnyPhrase(normRaw, WHO_AM_I_PATTERNS) ||
@@ -934,33 +1277,66 @@ export async function answerWithAlZahidEngineDeep(params: {
   }
 
   const scope = detectRequestedScope(params.userMessage);
-  const replyLang = localReply.replyLang;
+  const replyLocale: AppLocale =
+    localReply.replyLocale ||
+    detectQueryLocale(params.userMessage, params.uiLocale || (params.uiLang === 'ar' ? 'ar' : 'en'));
+  const replyLang: Language = replyLocale === 'ar' ? 'ar' : 'en';
+  const nativeCopy = NATIVE_CHAT_COPY[replyLocale];
+  const localeStrings = MULTI_LOCALE_STRINGS[replyLocale];
+  const localeDef = LOCALE_MAP[replyLocale];
+
+  // Translate common non-Arabic topic keywords (FR/NL/DE/TR/ID/IT) to searchable English/Arabic Quran terms
+  let quranSearchTerm = focused;
+  if (replyLocale !== 'ar') {
+    const mappedTopic = MULTILINGUAL_TOPIC_TO_ENGLISH.find((m) => m.pattern.test(params.userMessage));
+    if (mappedTopic) {
+      quranSearchTerm = mappedTopic.englishTerm;
+    }
+  }
 
   const quranLimit = scope === 'quran_only' ? 4 : scope === 'hadith_only' ? 0 : 2;
   const hadithLimit = scope === 'hadith_only' ? 4 : scope === 'quran_only' ? 0 : 2;
 
   const [quranHits, hadithFindings] = await Promise.all([
     quranLimit > 0
-      ? searchAllQuranAyahs(focused, replyLang, quranLimit).catch(() => [])
+      ? searchAllQuranAyahs(quranSearchTerm, replyLang, quranLimit).catch(() => [])
       : Promise.resolve([]),
     hadithLimit > 0
-      ? searchQuickHadiths(focused, replyLang, hadithLimit).catch(() => [])
+      ? searchQuickHadiths(quranSearchTerm, replyLang, hadithLimit).catch(() => [])
       : Promise.resolve([]),
   ]);
 
-  const quranFindings: ChatbotFindingItem[] = quranHits.map((h) => ({
-    id: `quran:${h.surahNumber}:${h.ayahNumber}`,
-    kind: 'quran',
-    sectionLabel: replyLang === 'ar' ? 'في القرآن الكريم' : 'In the Noble Quran',
-    reference:
-      replyLang === 'ar'
-        ? `سورة ${h.surahNameAr} — آية ${h.ayahNumber}`
-        : `Surah ${h.surahNameEn} — Ayah ${h.ayahNumber}`,
-    snippet: replyLang === 'ar' ? `﴿ ${trimSnippet(h.text, 210)} ﴾` : `"${trimSnippet(h.text, 210)}"`,
-    route: { view: 'encyclopedia', slug: 'quran' },
-    surahNumber: h.surahNumber,
-    ayahNumber: h.ayahNumber,
-  }));
+  // For EVERY non-Arabic language, enrich each Quran hit with BOTH the Arabic Quranic text AND its certified localized translation!
+  const quranFindings: ChatbotFindingItem[] = await Promise.all(
+    quranHits.map(async (h) => {
+      if (replyLocale === 'ar') {
+        return {
+          id: `quran:${h.surahNumber}:${h.ayahNumber}`,
+          kind: 'quran' as const,
+          sectionLabel: localeStrings.rafiqiQuranLabel,
+          reference: `سورة ${h.surahNameAr} — آية ${h.ayahNumber}`,
+          snippet: `﴿ ${trimSnippet(h.text, 220)} ﴾`,
+          route: { view: 'encyclopedia' as const, slug: 'quran' },
+          surahNumber: h.surahNumber,
+          ayahNumber: h.ayahNumber,
+        };
+      }
+
+      const bilingual = await fetchBilingualAyahForLocale(h.globalNumber, replyLocale);
+      return {
+        id: `quran:${h.surahNumber}:${h.ayahNumber}`,
+        kind: 'quran' as const,
+        sectionLabel: localeStrings.rafiqiQuranLabel,
+        reference: `Surah ${h.surahNameEn} (${h.surahNameAr}) — Ayah ${h.ayahNumber}`,
+        snippet: bilingual ? `﴿ ${trimSnippet(bilingual.arabic, 230)} ﴾` : `"${trimSnippet(h.text, 220)}"`,
+        translatedSnippet: bilingual ? trimSnippet(bilingual.translation, 260) : trimSnippet(h.text, 240),
+        translatorLabel: `${localeDef.flag} ${localeDef.quranTranslatorNative} · ${localeDef.authorityNative}`,
+        route: { view: 'encyclopedia' as const, slug: 'quran' },
+        surahNumber: h.surahNumber,
+        ayahNumber: h.ayahNumber,
+      };
+    })
+  );
 
   const localEntryFindings =
     scope === 'quran_only' || scope === 'hadith_only'
@@ -977,12 +1353,10 @@ export async function answerWithAlZahidEngineDeep(params: {
   if (combinedFindings.length === 0) {
     return {
       ...localReply,
-      text:
-        replyLang === 'ar'
-          ? `لم أجد نصاً مباشراً لـ «${focused}». هل تقصد البحث بطريقة أخرى؟`
-          : `No direct result found for "${focused}". Could you clarify what you mean?`,
+      replyLocale,
+      text: nativeCopy.noMatch(focused),
       clarification: {
-        prompt: replyLang === 'ar' ? 'جرّب تحديد المجال:' : 'Try narrowing it down:',
+        prompt: nativeCopy.narrowPrompt,
         options:
           replyLang === 'ar'
             ? [
@@ -990,34 +1364,24 @@ export async function answerWithAlZahidEngineDeep(params: {
                 { label: `البحث في السنة عن: ${focused}`, query: `${focused} في السنة فقط` },
               ]
             : [
-                { label: `Search Quran for: ${focused}`, query: `${focused} quran only` },
-                { label: `Search Hadith for: ${focused}`, query: `${focused} hadith only` },
+                { label: `${nativeCopy.optQuran}: ${focused}`, query: `${focused} quran only` },
+                { label: `${nativeCopy.optSunnah}: ${focused}`, query: `${focused} hadith only` },
               ],
       },
       isUnanswered: true,
     };
   }
 
-  // Concise direct 1-line intro (Zero boasting, Zero long presentations!)
-  let intro = '';
+  // Concise direct 1-line intro in the user's native language
+  let intro = nativeCopy.intro(focused);
   if (replyLang === 'ar') {
     if (scope === 'quran_only') {
       intro = `من آيات القرآن الكريم عن «${focused}»:`;
     } else if (scope === 'hadith_only') {
       intro = `مما ورد في السنة النبوية عن «${focused}»:`;
-    } else {
-      intro = `إليك أبرز ما ورد عن «${focused}»:`;
     }
     if (localReply.fatwaDisclaimer) {
       intro += '\n(للتوضيح العام فقط — وللفتوى في الحالات الخاصة يُرجع لدار الإفتاء أو الأزهر)';
-    }
-  } else {
-    if (scope === 'quran_only') {
-      intro = `Quran verses on "${focused}":`;
-    } else if (scope === 'hadith_only') {
-      intro = `Prophetic narrations on "${focused}":`;
-    } else {
-      intro = `Key results for "${focused}":`;
     }
   }
 
@@ -1025,27 +1389,25 @@ export async function answerWithAlZahidEngineDeep(params: {
   let clarification: ChatbotClarification | undefined;
   if (scope === 'all') {
     clarification = {
-      prompt:
-        replyLang === 'ar'
-          ? 'هل تريد التخصيص أكثر؟'
-          : 'Would you like to narrow this down?',
+      prompt: nativeCopy.narrowPrompt,
       options:
         replyLang === 'ar'
           ? [
-              { label: 'في القرآن فقط', query: `${focused} في القرآن فقط` },
-              { label: 'في السنة النبوية فقط', query: `${focused} في السنة فقط` },
-              { label: 'القرآن والسنة معاً', query: `${focused} في القرآن والسنة` },
+              { label: nativeCopy.optQuran, query: `${focused} في القرآن فقط` },
+              { label: nativeCopy.optSunnah, query: `${focused} في السنة فقط` },
+              { label: nativeCopy.optBoth, query: `${focused} في القرآن والسنة` },
             ]
           : [
-              { label: 'Quran only', query: `${focused} quran only` },
-              { label: 'Sunnah only', query: `${focused} hadith only` },
-              { label: 'Both together', query: `${focused} in quran and sunnah` },
+              { label: nativeCopy.optQuran, query: `${focused} quran only` },
+              { label: nativeCopy.optSunnah, query: `${focused} hadith only` },
+              { label: nativeCopy.optBoth, query: `${focused} in quran and sunnah` },
             ],
     };
   }
 
   return {
     ...localReply,
+    replyLocale,
     text: intro,
     findings: combinedFindings,
     clarification,

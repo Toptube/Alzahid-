@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   Flame,
+  Globe,
   Hand,
   ListChecks,
   LocateFixed,
@@ -26,6 +27,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { LOCALE_MAP, suggestLocaleFromCityId } from '../../i18n/languages';
 import { useLiveCompass } from '../../hooks/useLiveCompass';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import {
@@ -71,8 +73,9 @@ import {
 } from '../../lib/worshipAudioEngine';
 import { showSystemNotification } from '../WorshipGlobalScheduler';
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
+import { HijriCalendarWorkspace } from '../adhkar/HijriCalendarWorkspace';
 
-type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer';
+type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer' | 'hijri';
 type AdhkarCategory =
   | 'morning'
   | 'evening'
@@ -462,7 +465,7 @@ function loadDailyTasbihState(): { current: number; todayTotal: number; formulaI
 }
 
 export const LiveAdhkarReader: React.FC = () => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, setLocale, uiStrings, navigate } = useApp();
   const isAr = lang === 'ar';
 
   const [mode, setMode] = useState<WorkspaceMode>('adhkar');
@@ -515,6 +518,7 @@ export const LiveAdhkarReader: React.FC = () => {
   const [adhanPlaying, setAdhanPlaying] = useState<boolean>(false);
   const [adhanCached, setAdhanCached] = useState<boolean>(false);
   const [cachingAdhan, setCachingAdhan] = useState<boolean>(false);
+  const [adhanJustSaved, setAdhanJustSaved] = useState<boolean>(false);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
@@ -955,7 +959,11 @@ export const LiveAdhkarReader: React.FC = () => {
     const ok = await cacheAdhanVoiceOffline(prefs.adhanVoiceId);
     setAdhanCached(ok);
     setCachingAdhan(false);
-    if (ok && prefs.soundEnabled) playCompletionChime();
+    if (ok) {
+      setAdhanJustSaved(true);
+      if (prefs.soundEnabled) playCompletionChime();
+      setTimeout(() => setAdhanJustSaved(false), 3200);
+    }
   };
 
   const activeTasbihFormula =
@@ -1065,17 +1073,19 @@ export const LiveAdhkarReader: React.FC = () => {
           </div>
         </div>
 
-        {/* Clean 4-Tab Switcher */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-black/25">
+        {/* Clean 5-Tab Switcher (Adhkar | Tasbih | Daily Tasks | Prayer & Qibla | Hijri Calendar) */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-black/25">
           {[
             { id: 'adhkar' as WorkspaceMode, ar: 'الأذكار والرقية', en: 'Adhkar' },
             { id: 'tasbih' as WorkspaceMode, ar: 'السبحة', en: 'Tasbih' },
             { id: 'tasks' as WorkspaceMode, ar: 'مهامي اليومية', en: 'Daily Tasks' },
             { id: 'prayer' as WorkspaceMode, ar: 'الصلاة والقبلة', en: 'Prayer & Qibla' },
+            { id: 'hijri' as WorkspaceMode, ar: 'التقويم والمواسم', en: 'Hijri Seasons' },
           ].map((tabItem) => (
             <button
               key={tabItem.id}
               type="button"
+              data-no-global-tick="true"
               onClick={() => {
                 unlockAudioContext();
                 if (prefs.soundEnabled) playBeadTick('soft');
@@ -1688,6 +1698,33 @@ export const LiveAdhkarReader: React.FC = () => {
             </p>
           )}
 
+          {/* Optional Country/City-Linked Language Quick Switch (Keeps Arabic Default Unless User Taps) */}
+          {(() => {
+            const suggested = suggestLocaleFromCityId(prayerLoc.cityId);
+            if (suggested === locale || suggested === 'ar') return null;
+            const locDef = LOCALE_MAP[suggested];
+            return (
+              <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+                  <Globe className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
+                  <span>
+                    {isAr
+                      ? `متاح عرض الموسوعة والترجمة المعتمدة للقرآن بـ ${locDef.arabicName} (${locDef.nativeName}):`
+                      : `Certified Quran translation & UI available in ${locDef.nativeName}:`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLocale(suggested)}
+                  className="h-7 px-2.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <span>{locDef.flag}</span>
+                  <span>{locDef.nativeName}</span>
+                </button>
+              </div>
+            );
+          })()}
+
           {/* Next Prayer Live 1-Second Countdown */}
           <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -2237,23 +2274,33 @@ export const LiveAdhkarReader: React.FC = () => {
               {prefs.adhanVoiceId !== 'chime' && (
                 <button
                   type="button"
-                  disabled={cachingAdhan || adhanCached}
+                  disabled={cachingAdhan}
                   onClick={handleCacheAdhan}
-                  className="h-9 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-75"
+                  className={`h-9 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 ${
+                    adhanCached || adhanJustSaved
+                      ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                  }`}
                 >
-                  <Download className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  {adhanCached || adhanJustSaved ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  )}
                   <span>
                     {cachingAdhan
                       ? isAr
                         ? 'جارٍ الحفظ...'
                         : 'Saving...'
-                      : adhanCached
-                        ? isAr
-                          ? 'الأذان محفوظ أوفلاين ✓'
-                          : 'Saved Offline ✓'
-                        : isAr
-                          ? 'حفظ الأذان أوفلاين'
-                          : 'Save Adhan Offline'}
+                      : adhanJustSaved
+                        ? uiStrings.savedLabel
+                        : adhanCached
+                          ? isAr
+                            ? 'تم الحفظ أوفلاين ✓'
+                            : uiStrings.savedLabel
+                          : isAr
+                            ? 'حفظ الأذان أوفلاين'
+                            : uiStrings.saveOfflineLabel}
                   </span>
                 </button>
               )}
@@ -2279,6 +2326,17 @@ export const LiveAdhkarReader: React.FC = () => {
                 </span>
               </button>
             </div>
+
+            {adhanJustSaved && (
+              <div className="rounded-xl border border-emerald-500/50 bg-emerald-600/15 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  {isAr
+                    ? 'تم حفظ صوت الأذان على جهازك بنجاح — يعمل الآن حتى بدون إنترنت ✓'
+                    : 'Adhan voice saved on your device — ready offline ✓'}
+                </span>
+              </div>
+            )}
 
             {/* Per-Prayer Enable Toggles */}
             {prefs.adhanEnabled && (
@@ -2323,6 +2381,11 @@ export const LiveAdhkarReader: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* =================================================================
+          MODE 5: HIJRI CALENDAR & SACRED ISLAMIC SEASONS (RAJAB / SHA'BAN / RAMADAN)
+          ================================================================= */}
+      {mode === 'hijri' && <HijriCalendarWorkspace />}
     </section>
   );
 };
