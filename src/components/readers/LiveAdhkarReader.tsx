@@ -1,29 +1,71 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Check,
   CheckCircle2,
   Clock,
   Compass,
   Copy,
+  Download,
+  Flame,
+  ListChecks,
   LocateFixed,
+  Play,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Square,
   Sun,
+  Trash2,
   Vibrate,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useLiveCompass } from '../../hooks/useLiveCompass';
 import {
+  getTodayKey,
+  loadDailyTasksState,
+  saveDailyTasksState,
+  type DailyTasksState,
+  type DailyWorshipTask,
+} from '../../lib/dailyTasksService';
+import {
+  CALC_METHODS,
   calculatePrayerTimesOffline,
   calculateQiblaBearing,
   formatPrayerHour,
   getNextPrayerCountdown,
+  loadSavedPrayerLocation,
   PRAYER_CITIES,
+  resolveActivePrayerContext,
+  savePrayerLocation,
+  type AsrSchoolId,
   type CalcMethodId,
+  type SavedPrayerLocation,
 } from '../../lib/prayerTimesService';
+import {
+  ADHAN_VOICES,
+  cacheAdhanVoiceOffline,
+  isAdhanCachedOffline,
+  loadWorshipPrefs,
+  playAdhanVoice,
+  playBeadTick,
+  playCompletionChime,
+  playQiblaAlignedChime,
+  saveWorshipPrefs,
+  stopAdhanAudio,
+  subscribeAdhanPlaying,
+  triggerGentleVibration,
+  unlockAudioContext,
+  type AdhanVoiceId,
+  type PrayerAlertKey,
+  type WorshipPreferences,
+} from '../../lib/worshipAudioEngine';
+import { showSystemNotification } from '../WorshipGlobalScheduler';
 
-type WorkspaceMode = 'adhkar' | 'tasbih' | 'prayer';
+type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer';
 type AdhkarCategory =
   | 'morning'
   | 'evening'
@@ -369,11 +411,9 @@ const TASBIH_FORMULAS = [
 
 const ADHKAR_STORAGE_KEY = 'zahed_adhkar_daily_v2';
 const TASBIH_STORAGE_KEY = 'zahed_tasbih_daily_v2';
-const CITY_STORAGE_KEY = 'zahed_prayer_city_v1';
 
 function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return getTodayKey();
 }
 
 function loadDailyAdhkarCounts(): Record<string, number> {
@@ -421,9 +461,14 @@ export const LiveAdhkarReader: React.FC = () => {
   const [mode, setMode] = useState<WorkspaceMode>('adhkar');
   const [category, setCategory] = useState<AdhkarCategory>('morning');
   const [counts, setCounts] = useState<Record<string, number>>(() => loadDailyAdhkarCounts());
-  const [vibrateEnabled, setVibrateEnabled] = useState<boolean>(true);
+  const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  // Tactile Press-and-Release Color States (press -> highlight color, release -> revert)
+  const [pressedDhikrId, setPressedDhikrId] = useState<string | null>(null);
+  const [tasbihPressed, setTasbihPressed] = useState<boolean>(false);
+  const [pressedTaskId, setPressedTaskId] = useState<string | null>(null);
 
   // Tasbih state
   const initTasbih = useMemo(() => loadDailyTasbihState(), []);
@@ -433,18 +478,47 @@ export const LiveAdhkarReader: React.FC = () => {
   const [tasbihCurrent, setTasbihCurrent] = useState<number>(initTasbih.current);
   const [tasbihTodayTotal, setTasbihTodayTotal] = useState<number>(initTasbih.todayTotal);
 
-  // Prayer Times & Qibla state
-  const [cityId, setCityId] = useState<string>(() => {
-    try {
-      return localStorage.getItem(CITY_STORAGE_KEY) || 'cairo';
-    } catch {
-      return 'cairo';
-    }
-  });
-  const [customGps, setCustomGps] = useState<{ lat: number; lng: number; tz: number } | null>(null);
+  // Daily Worship Tasks state
+  const [tasksState, setTasksState] = useState<DailyTasksState>(() => loadDailyTasksState());
+  const [newTaskTitle, setNewTaskTitle] = useState<string>('');
+  const [newTaskTime, setNewTaskTime] = useState<string>('');
+
+  // Prayer Times & Location state (DST-aware, shared with global Adhan scheduler)
+  const [prayerLoc, setPrayerLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
+
+  // Live Qibla Compass (Tilt-compensated real sensor!)
+  const compass = useLiveCompass(mode === 'prayer');
+  const [manualHeadingDeg, setManualHeadingDeg] = useState<number>(0);
+  const wasAlignedRef = useRef<boolean>(false);
+
+  // Adhan & Notification status
+  const [adhanPlaying, setAdhanPlaying] = useState<boolean>(false);
+  const [adhanCached, setAdhanCached] = useState<boolean>(false);
+  const [cachingAdhan, setCachingAdhan] = useState<boolean>(false);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  });
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+
+  const updatePrefs = (updater: (prev: WorshipPreferences) => WorshipPreferences) => {
+    setPrefs((prev) => {
+      const next = updater(prev);
+      saveWorshipPrefs(next);
+      return next;
+    });
+  };
+
+  const updateLocation = (updater: (prev: SavedPrayerLocation) => SavedPrayerLocation) => {
+    setPrayerLoc((prev) => {
+      const next = updater(prev);
+      savePrayerLocation(next);
+      return next;
+    });
+  };
 
   // Persist daily Adhkar counts
   useEffect(() => {
@@ -473,11 +547,32 @@ export const LiveAdhkarReader: React.FC = () => {
     }
   }, [tasbihCurrent, tasbihTodayTotal, tasbihFormulaId, tasbihTarget]);
 
-  // Live clock tick while in Prayer Times view
+  // Persist daily tasks
+  useEffect(() => {
+    saveDailyTasksState(tasksState);
+  }, [tasksState]);
+
+  // Subscribe to Adhan audio playing state & check offline cache for selected voice
+  useEffect(() => {
+    const unsub = subscribeAdhanPlaying(setAdhanPlaying);
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    isAdhanCachedOffline(prefs.adhanVoiceId).then((cached) => {
+      if (active) setAdhanCached(cached);
+    });
+    return () => {
+      active = false;
+    };
+  }, [prefs.adhanVoiceId]);
+
+  // Live 1-second countdown tick while in Prayer Times view
   useEffect(() => {
     if (mode !== 'prayer') return;
     setNowTick(new Date());
-    const id = window.setInterval(() => setNowTick(new Date()), 30000);
+    const id = window.setInterval(() => setNowTick(new Date()), 1000);
     return () => window.clearInterval(id);
   }, [mode]);
 
@@ -488,17 +583,6 @@ export const LiveAdhkarReader: React.FC = () => {
       }
     };
   }, []);
-
-  const triggerHaptic = (pattern: number | number[] = 15) => {
-    if (!vibrateEnabled) return;
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(pattern);
-      } catch {
-        // ignore
-      }
-    }
-  };
 
   const visibleItems = useMemo(
     () => VERIFIED_ADHKAR.filter((item) => item.category === category),
@@ -511,14 +595,24 @@ export const LiveAdhkarReader: React.FC = () => {
   );
 
   const incrementDhikr = (item: DhikrItem) => {
+    unlockAudioContext();
     const cur = counts[item.id] || 0;
-    if (cur >= item.targetCount) return;
+    if (cur >= item.targetCount) {
+      if (prefs.soundEnabled) playBeadTick('soft');
+      return;
+    }
     const nextVal = cur + 1;
-    triggerHaptic(nextVal >= item.targetCount ? [25, 35, 25] : 15);
+    const finished = nextVal >= item.targetCount;
+    if (prefs.soundEnabled) {
+      if (finished) playCompletionChime();
+      else playBeadTick('bead');
+    }
+    triggerGentleVibration(prefs.vibrateEnabled, finished ? [25, 35, 25] : 15);
     setCounts((prev) => ({ ...prev, [item.id]: nextVal }));
   };
 
   const resetCategory = () => {
+    if (prefs.soundEnabled) playBeadTick('soft');
     setCounts((prev) => {
       const next = { ...prev };
       visibleItems.forEach((item) => {
@@ -534,6 +628,7 @@ export const LiveAdhkarReader: React.FC = () => {
     try {
       await navigator.clipboard.writeText(content);
       setCopiedId(item.id);
+      if (prefs.soundEnabled) playBeadTick('tap');
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
       // ignore
@@ -559,56 +654,149 @@ export const LiveAdhkarReader: React.FC = () => {
   };
 
   const handleTapTasbih = () => {
+    unlockAudioContext();
     const nextCount = tasbihCurrent + 1;
     const hitTarget = tasbihTarget > 0 && nextCount === tasbihTarget;
-    triggerHaptic(hitTarget ? [30, 40, 30] : 15);
+    if (prefs.soundEnabled) {
+      if (hitTarget) playCompletionChime();
+      else playBeadTick('bead');
+    }
+    triggerGentleVibration(prefs.vibrateEnabled, hitTarget ? [30, 40, 30] : 15);
     setTasbihCurrent(nextCount);
     setTasbihTodayTotal((t) => t + 1);
   };
 
-  const selectedCity = useMemo(
-    () => PRAYER_CITIES.find((c) => c.id === cityId) || PRAYER_CITIES[0],
-    [cityId]
+  // Daily Tasks Actions
+  const completedTasksCount = useMemo(
+    () => tasksState.tasks.filter((t) => t.done).length,
+    [tasksState.tasks]
   );
 
-  const activeCoords = useMemo(() => {
-    if (customGps) {
+  const toggleTask = (taskId: string) => {
+    unlockAudioContext();
+    setTasksState((prev) => {
+      const target = prev.tasks.find((t) => t.id === taskId);
+      const becomingDone = target ? !target.done : false;
+      const nextTasks = prev.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t));
+      const allDone = nextTasks.length > 0 && nextTasks.every((t) => t.done);
+      const today = todayKey();
+
+      if (prefs.soundEnabled) {
+        if (allDone || becomingDone) playCompletionChime();
+        else playBeadTick('tap');
+      }
+      triggerGentleVibration(prefs.vibrateEnabled, allDone ? [25, 40, 25] : 14);
+
+      let nextStreak = prev.streak;
+      let nextLastDay = prev.lastCompletedDay;
+      if (allDone && prev.lastCompletedDay !== today) {
+        nextStreak = prev.streak + 1;
+        nextLastDay = today;
+      }
+
       return {
-        lat: customGps.lat,
-        lng: customGps.lng,
-        tzOffset: customGps.tz,
-        method: 'egypt' as CalcMethodId,
+        ...prev,
+        day: today,
+        streak: nextStreak,
+        lastCompletedDay: nextLastDay,
+        tasks: nextTasks,
       };
-    }
-    return {
-      lat: selectedCity.lat,
-      lng: selectedCity.lng,
-      tzOffset: selectedCity.tzOffset,
-      method: selectedCity.method,
+    });
+  };
+
+  const handleAddTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newTaskTitle.trim();
+    if (!clean) return;
+    unlockAudioContext();
+    if (prefs.soundEnabled) playBeadTick('tap');
+    const newItem: DailyWorshipTask = {
+      id: `task_custom_${Date.now()}`,
+      titleAr: clean,
+      titleEn: clean,
+      done: false,
+      reminderTime: newTaskTime || undefined,
     };
-  }, [customGps, selectedCity]);
+    setTasksState((prev) => ({
+      ...prev,
+      tasks: [...prev.tasks, newItem],
+    }));
+    setNewTaskTitle('');
+    setNewTaskTime('');
+  };
+
+  const handleDeleteTask = (taskId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (prefs.soundEnabled) playBeadTick('soft');
+    setTasksState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.filter((t) => t.id !== taskId),
+    }));
+  };
+
+  // Prayer Context & Astronomical Schedule (DST-aware)
+  const prayerCtx = useMemo(
+    () => resolveActivePrayerContext(prayerLoc, nowTick),
+    [prayerLoc, nowTick]
+  );
 
   const prayerSchedule = useMemo(
     () =>
       calculatePrayerTimesOffline(
         nowTick,
-        activeCoords.lat,
-        activeCoords.lng,
-        activeCoords.tzOffset,
-        activeCoords.method
+        prayerCtx.lat,
+        prayerCtx.lng,
+        prayerCtx.tzOffset,
+        prayerCtx.method,
+        prayerCtx.asrSchool
       ),
-    [nowTick, activeCoords]
+    [nowTick, prayerCtx]
   );
 
   const nextPrayer = useMemo(
-    () => getNextPrayerCountdown(prayerSchedule, nowTick),
-    [prayerSchedule, nowTick]
+    () => getNextPrayerCountdown(prayerSchedule, nowTick, prayerCtx.tzOffset),
+    [prayerSchedule, nowTick, prayerCtx.tzOffset]
   );
 
   const qibla = useMemo(
-    () => calculateQiblaBearing(activeCoords.lat, activeCoords.lng),
-    [activeCoords]
+    () => calculateQiblaBearing(prayerCtx.lat, prayerCtx.lng),
+    [prayerCtx.lat, prayerCtx.lng]
   );
+
+  // Live Qibla Alignment Calculation
+  const activeHeading =
+    compass.status === 'active' && compass.heading !== null
+      ? compass.heading
+      : compass.status === 'unsupported'
+        ? manualHeadingDeg
+        : 0;
+
+  const visualHeading =
+    compass.status === 'active' && compass.heading !== null
+      ? compass.continuousHeading
+      : compass.status === 'unsupported'
+        ? manualHeadingDeg
+        : 0;
+
+  const qiblaRelativeDeg = ((qibla.bearingDeg - activeHeading + 540) % 360) - 180;
+  const isCompassInteractive =
+    (compass.status === 'active' && compass.heading !== null) || compass.status === 'unsupported';
+  const isQiblaAligned = isCompassInteractive && Math.abs(qiblaRelativeDeg) <= 8;
+
+  // Trigger a single gentle chime + haptic pulse whenever the phone locks onto the Qibla direction
+  useEffect(() => {
+    if (mode !== 'prayer') {
+      wasAlignedRef.current = false;
+      return;
+    }
+    if (isQiblaAligned && !wasAlignedRef.current) {
+      wasAlignedRef.current = true;
+      if (prefs.soundEnabled) playQiblaAlignedChime();
+      triggerGentleVibration(prefs.vibrateEnabled, [20, 35, 25]);
+    } else if (!isQiblaAligned && Math.abs(qiblaRelativeDeg) > 14) {
+      wasAlignedRef.current = false;
+    }
+  }, [isQiblaAligned, qiblaRelativeDeg, mode, prefs.soundEnabled, prefs.vibrateEnabled]);
 
   const handleUseMyLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -620,11 +808,14 @@ export const LiveAdhkarReader: React.FC = () => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const tz = -new Date().getTimezoneOffset() / 60;
-        setCustomGps({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          tz,
-        });
+        updateLocation((prev) => ({
+          ...prev,
+          customGps: {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            tz,
+          },
+        }));
         setGpsLoading(false);
       },
       () => {
@@ -637,6 +828,59 @@ export const LiveAdhkarReader: React.FC = () => {
       },
       { timeout: 8000 }
     );
+  };
+
+  const handleRequestNotifications = async () => {
+    unlockAudioContext();
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotifPerm('unsupported');
+      setNotifFeedback(
+        isAr ? 'هذا المتصفح لا يدعم الإشعارات.' : 'Notifications are not supported in this browser.'
+      );
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      setNotifPerm(res);
+      if (res === 'granted') {
+        if (prefs.soundEnabled) playCompletionChime();
+        setNotifFeedback(
+          isAr ? 'تم تفعيل الإشعارات بنجاح ✓' : 'Notifications enabled successfully ✓'
+        );
+        await showSystemNotification(
+          isAr ? 'تم تفعيل تنبيهات الزاهد' : 'Al-Zahid Alerts Enabled',
+          isAr
+            ? 'ستصلك تنبيهات الأذان ومهامك اليومية في موعدها بإذن الله.'
+            : 'You will receive Prayer Adhan and daily task alerts on time.',
+          'zahed-notif-welcome'
+        );
+      } else {
+        setNotifFeedback(
+          isAr
+            ? 'تم رفض إذن الإشعارات من المتصفح — يمكنك تفعيلها من إعدادات الموقع.'
+            : 'Notification permission denied — enable it from browser site settings.'
+        );
+      }
+    } catch {
+      setNotifFeedback(isAr ? 'تعذّر طلب إذن الإشعارات.' : 'Could not request notification permission.');
+    }
+  };
+
+  const handleTestAdhan = async () => {
+    unlockAudioContext();
+    if (adhanPlaying) {
+      stopAdhanAudio();
+      return;
+    }
+    await playAdhanVoice(prefs.adhanVoiceId);
+  };
+
+  const handleCacheAdhan = async () => {
+    setCachingAdhan(true);
+    const ok = await cacheAdhanVoiceOffline(prefs.adhanVoiceId);
+    setAdhanCached(ok);
+    setCachingAdhan(false);
+    if (ok && prefs.soundEnabled) playCompletionChime();
   };
 
   const activeTasbihFormula =
@@ -658,13 +902,15 @@ export const LiveAdhkarReader: React.FC = () => {
     isha: { ar: 'العشاء', en: 'Isha' },
   };
 
-  const remHours = Math.floor(nextPrayer.remainingMinutes / 60);
-  const remMins = nextPrayer.remainingMinutes % 60;
+  const remHours = Math.floor(nextPrayer.remainingSeconds / 3600);
+  const remMins = Math.floor((nextPrayer.remainingSeconds % 3600) / 60);
+  const remSecs = nextPrayer.remainingSeconds % 60;
+  const countdownClock = `${String(remHours).padStart(2, '0')}:${String(remMins).padStart(2, '0')}:${String(remSecs).padStart(2, '0')}`;
 
   return (
     <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
       {/* =================================================================
-          HEADER & 3-MODE SEGMENTED SWITCHER
+          HEADER & 4-MODE SEGMENTED SWITCHER + SOUND/HAPTIC CONTROLS
           ================================================================= */}
       <div className="p-4 sm:p-6 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -673,41 +919,93 @@ export const LiveAdhkarReader: React.FC = () => {
               <Sun className="w-3.5 h-3.5" />
               <span>
                 {isAr
-                  ? 'يعمل أوفلاين بالكامل — حفظ يومي تلقائي للورد والتسبيح'
-                  : '100% Offline Ready — Automatic Daily Worship Tracking'}
+                  ? 'يعمل أوفلاين بالكامل — حفظ تلقائي للورد والمهام والأذان'
+                  : '100% Offline Ready — Daily Worship, Tasks & Adhan'}
               </span>
             </p>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5">
-              {isAr ? 'حصن المسلم والسبحة ومواقيت الصلاة' : 'Daily Adhkar, Tasbih & Prayer Times'}
+              {isAr ? 'حصن المسلم والسبحة والمهام ومواقيت الصلاة' : 'Adhkar, Tasbih, Tasks & Prayer'}
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setVibrateEnabled((v) => !v)}
-            title={isAr ? 'تفعيل أو إيقاف الاهتزاز عند التسبيح' : 'Toggle haptic vibration'}
-            className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-              vibrateEnabled
-                ? 'border-[var(--zahed-gold)]/70 bg-white/10 text-[var(--zahed-gold)]'
-                : 'border-white/20 text-white/60'
-            }`}
-          >
-            <Vibrate className="w-3.5 h-3.5" />
-            <span>{vibrateEnabled ? (isAr ? 'اهتزاز مفعّل' : 'Haptic On') : isAr ? 'بدون اهتزاز' : 'Haptic Off'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {/* Sound Click Toggle ("صوت التكات") */}
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudioContext();
+                const nextSound = !prefs.soundEnabled;
+                updatePrefs((p) => ({ ...p, soundEnabled: nextSound }));
+                if (nextSound) playBeadTick('bead');
+              }}
+              title={isAr ? 'تفعيل أو كتم صوت التكات' : 'Toggle click sounds'}
+              className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                prefs.soundEnabled
+                  ? 'border-[var(--zahed-gold)]/70 bg-white/10 text-[var(--zahed-gold)]'
+                  : 'border-white/20 text-white/60'
+              }`}
+            >
+              {prefs.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {prefs.soundEnabled
+                  ? isAr
+                    ? 'صوت التكات'
+                    : 'Clicks On'
+                  : isAr
+                    ? 'صامت'
+                    : 'Muted'}
+              </span>
+            </button>
+
+            {/* Haptic Vibration Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const nextVib = !prefs.vibrateEnabled;
+                updatePrefs((p) => ({ ...p, vibrateEnabled: nextVib }));
+                if (nextVib) triggerGentleVibration(true, 18);
+              }}
+              title={isAr ? 'تفعيل أو إيقاف الاهتزاز' : 'Toggle haptic vibration'}
+              className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                prefs.vibrateEnabled
+                  ? 'border-[var(--zahed-gold)]/70 bg-white/10 text-[var(--zahed-gold)]'
+                  : 'border-white/20 text-white/60'
+              }`}
+            >
+              <Vibrate className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {prefs.vibrateEnabled
+                  ? isAr
+                    ? 'اهتزاز'
+                    : 'Haptic'
+                  : isAr
+                    ? 'بلا اهتزاز'
+                    : 'No Haptic'}
+              </span>
+            </button>
+          </div>
         </div>
 
-        {/* Clean 3-Tab Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/25">
+        {/* Clean 4-Tab Switcher */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-black/25">
           {[
-            { id: 'adhkar' as WorkspaceMode, ar: 'الأذكار والرقية', en: 'Adhkar & Ruqyah' },
-            { id: 'tasbih' as WorkspaceMode, ar: 'السبحة الإلكترونية', en: 'Tasbih Counter' },
+            { id: 'adhkar' as WorkspaceMode, ar: 'الأذكار والرقية', en: 'Adhkar' },
+            { id: 'tasbih' as WorkspaceMode, ar: 'السبحة', en: 'Tasbih' },
+            { id: 'tasks' as WorkspaceMode, ar: 'مهامي اليومية', en: 'Daily Tasks' },
             { id: 'prayer' as WorkspaceMode, ar: 'الصلاة والقبلة', en: 'Prayer & Qibla' },
           ].map((tabItem) => (
             <button
               key={tabItem.id}
               type="button"
-              onClick={() => setMode(tabItem.id)}
+              onClick={() => {
+                unlockAudioContext();
+                if (prefs.soundEnabled) playBeadTick('soft');
+                setMode(tabItem.id);
+              }}
               className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer truncate ${
                 mode === tabItem.id
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
@@ -721,7 +1019,7 @@ export const LiveAdhkarReader: React.FC = () => {
       </div>
 
       {/* =================================================================
-          MODE 1: VERIFIED ADHKAR & RUQYAH (Clean Category Dropdown)
+          MODE 1: VERIFIED ADHKAR & RUQYAH (Press-Color Highlight + Bead Click)
           ================================================================= */}
       {mode === 'adhkar' && (
         <div className="p-4 sm:p-6 space-y-4">
@@ -748,7 +1046,7 @@ export const LiveAdhkarReader: React.FC = () => {
               <button
                 type="button"
                 onClick={resetCategory}
-                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 font-semibold cursor-pointer"
+                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:bg-[var(--zahed-gold)]/20 inline-flex items-center gap-1.5 font-semibold cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{isAr ? 'تصفير القسم' : 'Reset'}</span>
@@ -761,12 +1059,17 @@ export const LiveAdhkarReader: React.FC = () => {
               const cur = counts[item.id] || 0;
               const done = cur >= item.targetCount;
               const pct = Math.min(100, Math.round((cur / item.targetCount) * 100));
+              const isPressed = pressedDhikrId === item.id;
 
               return (
                 <div
                   key={item.id}
                   role="button"
                   tabIndex={0}
+                  onPointerDown={() => setPressedDhikrId(item.id)}
+                  onPointerUp={() => setPressedDhikrId(null)}
+                  onPointerLeave={() => setPressedDhikrId(null)}
+                  onPointerCancel={() => setPressedDhikrId(null)}
                   onClick={() => incrementDhikr(item)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -774,10 +1077,12 @@ export const LiveAdhkarReader: React.FC = () => {
                       incrementDhikr(item);
                     }
                   }}
-                  className={`text-start rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer select-none ${
-                    done
-                      ? 'border-emerald-500/50 bg-emerald-500/5'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--zahed-gold)] active:scale-[0.99]'
+                  className={`text-start rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-100 cursor-pointer select-none ${
+                    isPressed
+                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/25 dark:bg-[var(--zahed-gold)]/20 ring-2 ring-[var(--zahed-gold)]/50 scale-[0.985]'
+                      : done
+                        ? 'border-emerald-500/50 bg-emerald-500/5'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--zahed-gold)]'
                   }`}
                 >
                   <div className="space-y-3">
@@ -801,9 +1106,10 @@ export const LiveAdhkarReader: React.FC = () => {
                         {canSpeak && (
                           <button
                             type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onClick={(e) => handleSpeakDhikr(item, e)}
                             aria-label={isAr ? 'استماع' : 'Listen'}
-                            className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] active:bg-[var(--zahed-gold)]/30 inline-flex items-center justify-center cursor-pointer transition-colors"
                           >
                             {speakingId === item.id ? (
                               <Square className="w-3.5 h-3.5 fill-current" />
@@ -814,9 +1120,10 @@ export const LiveAdhkarReader: React.FC = () => {
                         )}
                         <button
                           type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => handleCopyDhikr(item, e)}
                           aria-label={isAr ? 'نسخ' : 'Copy'}
-                          className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                          className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] active:bg-[var(--zahed-gold)]/30 inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           {copiedId === item.id ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -869,7 +1176,7 @@ export const LiveAdhkarReader: React.FC = () => {
       )}
 
       {/* =================================================================
-          MODE 2: SMART ELECTRONIC TASBIH (Thumb-Friendly Ring + Daily Total)
+          MODE 2: SMART ELECTRONIC TASBIH (Press-Color Ring + Realistic Bead Click)
           ================================================================= */}
       {mode === 'tasbih' && (
         <div className="p-4 sm:p-6 space-y-5">
@@ -924,7 +1231,7 @@ export const LiveAdhkarReader: React.FC = () => {
             </div>
           )}
 
-          {/* Active Dhikr Text + Big Ergonomic Circular Tap Ring */}
+          {/* Active Dhikr Text + Press-Color Luminous Tap Ring */}
           <div className="flex flex-col items-center gap-5 py-2">
             <p className="font-scripture text-2xl sm:text-3xl text-center text-[var(--text-primary)] leading-relaxed max-w-xl">
               {tasbihFormulaId === 'custom'
@@ -936,11 +1243,19 @@ export const LiveAdhkarReader: React.FC = () => {
 
             <button
               type="button"
+              onPointerDown={() => setTasbihPressed(true)}
+              onPointerUp={() => setTasbihPressed(false)}
+              onPointerLeave={() => setTasbihPressed(false)}
+              onPointerCancel={() => setTasbihPressed(false)}
               onClick={handleTapTasbih}
               aria-label={isAr ? 'اضغط للتسبيح' : 'Tap to count Tasbih'}
-              className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-full flex flex-col items-center justify-center bg-[var(--bg-canvas)] border-2 border-[var(--accent-gold-line)] shadow-lg active:scale-95 transition-transform cursor-pointer select-none"
+              className={`relative w-52 h-52 sm:w-60 sm:h-60 rounded-full flex flex-col items-center justify-center border-2 transition-all duration-100 cursor-pointer select-none ${
+                tasbihPressed
+                  ? 'bg-[var(--zahed-gold)] border-[var(--zahed-gold)] text-[var(--zahed-midnight)] scale-95 shadow-2xl ring-8 ring-[var(--zahed-gold)]/30'
+                  : 'bg-[var(--bg-canvas)] border-[var(--accent-gold-line)] shadow-lg'
+              }`}
             >
-              <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 120 120">
+              <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 120 120">
                 <circle
                   cx="60"
                   cy="60"
@@ -948,7 +1263,7 @@ export const LiveAdhkarReader: React.FC = () => {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="4"
-                  className="text-[var(--border-hairline)]"
+                  className={tasbihPressed ? 'text-black/15' : 'text-[var(--border-hairline)]'}
                 />
                 <circle
                   cx="60"
@@ -961,22 +1276,38 @@ export const LiveAdhkarReader: React.FC = () => {
                   strokeDasharray={339.29}
                   strokeDashoffset={339.29 - (339.29 * tasbihProgressPct) / 100}
                   className={
-                    tasbihTarget > 0 && tasbihCurrent >= tasbihTarget
-                      ? 'text-emerald-600 transition-all duration-200'
-                      : 'text-[var(--zahed-gold)] transition-all duration-200'
+                    tasbihPressed
+                      ? 'text-[var(--zahed-petrol)] transition-all duration-100'
+                      : tasbihTarget > 0 && tasbihCurrent >= tasbihTarget
+                        ? 'text-emerald-600 transition-all duration-200'
+                        : 'text-[var(--zahed-gold)] transition-all duration-200'
                   }
                 />
               </svg>
 
-              <span className="text-4xl sm:text-5xl font-bold tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+              <span
+                className={`text-4xl sm:text-5xl font-bold tabular-nums transition-colors ${
+                  tasbihPressed
+                    ? 'text-[var(--zahed-midnight)]'
+                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                }`}
+              >
                 {tasbihCurrent}
               </span>
               {tasbihTarget > 0 && (
-                <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums mt-1">
+                <span
+                  className={`text-xs font-semibold tabular-nums mt-1 ${
+                    tasbihPressed ? 'text-[var(--zahed-midnight)]/80' : 'text-[var(--text-muted)]'
+                  }`}
+                >
                   {isAr ? `من ${tasbihTarget}` : `of ${tasbihTarget}`}
                 </span>
               )}
-              <span className="text-[11px] font-bold text-[var(--accent-secondary)] mt-2">
+              <span
+                className={`text-[11px] font-bold mt-2 ${
+                  tasbihPressed ? 'text-[var(--zahed-midnight)]' : 'text-[var(--accent-secondary)]'
+                }`}
+              >
                 {isAr ? 'اضغط هنا للتسبيح' : 'Tap to count'}
               </span>
             </button>
@@ -989,8 +1320,11 @@ export const LiveAdhkarReader: React.FC = () => {
               </span>
               <button
                 type="button"
-                onClick={() => setTasbihCurrent(0)}
-                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 font-semibold cursor-pointer"
+                onClick={() => {
+                  if (prefs.soundEnabled) playBeadTick('soft');
+                  setTasbihCurrent(0);
+                }}
+                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:bg-[var(--zahed-gold)]/20 inline-flex items-center gap-1.5 font-semibold cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{isAr ? 'تصفير الدورة' : 'Reset'}</span>
@@ -1001,70 +1335,260 @@ export const LiveAdhkarReader: React.FC = () => {
       )}
 
       {/* =================================================================
-          MODE 3: 100% OFFLINE PRAYER TIMES & QIBLA COMPASS
+          MODE 3: DAILY WORSHIP TASKS & REMINDERS ("مهامي اليومية")
+          ================================================================= */}
+      {mode === 'tasks' && (
+        <div className="p-4 sm:p-6 space-y-5">
+          {/* Progress & Streak Summary */}
+          <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <ListChecks className="w-5 h-5 text-[var(--accent-secondary)] shrink-0" />
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">
+                  {isAr
+                    ? `أنجزت ${completedTasksCount} من ${tasksState.tasks.length} مهام اليوم`
+                    : `Completed ${completedTasksCount} of ${tasksState.tasks.length} tasks today`}
+                </div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {isAr
+                    ? 'تتجدد القائمة تلقائياً كل يوم جديد مع حفظ سلسلة التزامك'
+                    : 'Resets automatically each morning while keeping your streak'}
+                </div>
+              </div>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] text-xs font-bold tabular-nums">
+              <Flame className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? `سلسلة الالتزام: ${tasksState.streak} يوم`
+                  : `Streak: ${tasksState.streak} days`}
+              </span>
+            </div>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="h-2.5 w-full rounded-full bg-[var(--border-hairline)] overflow-hidden">
+            <div
+              className="h-full bg-[var(--zahed-gold)] transition-all duration-300"
+              style={{
+                width: `${
+                  tasksState.tasks.length > 0
+                    ? Math.round((completedTasksCount / tasksState.tasks.length) * 100)
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+
+          {/* Add New Custom Task + Optional Reminder Time */}
+          <form onSubmit={handleAddTask} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder={
+                isAr ? 'أضف مهمة يومية جديدة (مثلاً: قراءة سورة الملك)...' : 'Add a daily task...'
+              }
+              className="flex-1 h-11 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
+            />
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={newTaskTime}
+                onChange={(e) => setNewTaskTime(e.target.value)}
+                aria-label={isAr ? 'وقت التذكير (اختياري)' : 'Reminder time (optional)'}
+                title={isAr ? 'وقت التذكير (اختياري)' : 'Reminder time (optional)'}
+                className="h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
+              />
+              <button
+                type="submit"
+                disabled={!newTaskTitle.trim()}
+                className="h-11 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] active:opacity-85 disabled:opacity-45 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAr ? 'إضافة' : 'Add'}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Interactive Tasks Checklist (Press-Color Highlight + Tick Sound) */}
+          <div className="space-y-2.5">
+            {tasksState.tasks.map((task) => {
+              const isPressed = pressedTaskId === task.id;
+              return (
+                <div
+                  key={task.id}
+                  role="button"
+                  tabIndex={0}
+                  onPointerDown={() => setPressedTaskId(task.id)}
+                  onPointerUp={() => setPressedTaskId(null)}
+                  onPointerLeave={() => setPressedTaskId(null)}
+                  onPointerCancel={() => setPressedTaskId(null)}
+                  onClick={() => toggleTask(task.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleTask(task.id);
+                    }
+                  }}
+                  className={`rounded-xl border p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all duration-100 cursor-pointer select-none ${
+                    isPressed
+                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/25 scale-[0.99]'
+                      : task.done
+                        ? 'border-emerald-500/50 bg-emerald-500/5'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-lg border-2 inline-flex items-center justify-center shrink-0 transition-colors ${
+                        task.done
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)]'
+                      }`}
+                    >
+                      {task.done && <Check className="w-4 h-4" />}
+                    </span>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-sm font-bold leading-snug ${
+                          task.done
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {isAr ? task.titleAr : task.titleEn || task.titleAr}
+                      </div>
+                      {task.reminderTime && (
+                        <div className="text-[11px] text-[var(--accent-secondary)] inline-flex items-center gap-1 mt-0.5 tabular-nums">
+                          <Bell className="w-3 h-3" />
+                          <span>
+                            {isAr ? `تذكير الساعة ${task.reminderTime}` : `Reminder at ${task.reminderTime}`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => handleDeleteTask(task.id, e)}
+                    aria-label={isAr ? 'حذف المهمة' : 'Delete task'}
+                    className="w-8 h-8 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-500 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          MODE 4: ACCURATE DST PRAYER TIMES, LIVE QIBLA COMPASS & ADHAN
           ================================================================= */}
       {mode === 'prayer' && (
         <div className="p-4 sm:p-6 space-y-5">
-          {/* City Picker + GPS Location */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <select
-              value={customGps ? 'gps' : cityId}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val === 'gps') return;
-                setCustomGps(null);
-                setCityId(val);
-                try {
-                  localStorage.setItem(CITY_STORAGE_KEY, val);
-                } catch {
-                  // ignore
-                }
-              }}
-              aria-label={isAr ? 'اختر المدينة' : 'Select City'}
-              className="flex-1 h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm font-bold text-[var(--text-primary)]"
-            >
-              {customGps && (
-                <option value="gps">
-                  {isAr
-                    ? `موقعي الحالي (${customGps.lat.toFixed(2)}°, ${customGps.lng.toFixed(2)}°)`
-                    : `My GPS Location (${customGps.lat.toFixed(2)}°, ${customGps.lng.toFixed(2)}°)`}
-                </option>
-              )}
-              {PRAYER_CITIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {isAr ? c.nameAr : c.nameEn}
-                </option>
-              ))}
-            </select>
+          {/* City Picker + GPS + Calculation Method + Asr School */}
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <select
+                value={prayerLoc.customGps ? 'gps' : prayerLoc.cityId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'gps') return;
+                  updateLocation((prev) => ({ ...prev, cityId: val, customGps: null }));
+                }}
+                aria-label={isAr ? 'اختر المدينة' : 'Select City'}
+                className="flex-1 h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm font-bold text-[var(--text-primary)]"
+              >
+                {prayerLoc.customGps && (
+                  <option value="gps">
+                    {isAr ? prayerCtx.cityLabelAr : prayerCtx.cityLabelEn}
+                  </option>
+                )}
+                {PRAYER_CITIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {isAr ? c.nameAr : c.nameEn}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="button"
-              disabled={gpsLoading}
-              onClick={handleUseMyLocation}
-              className="h-11 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
-            >
-              <LocateFixed className="w-4 h-4 shrink-0" />
-              <span>
-                {gpsLoading
-                  ? isAr
-                    ? 'جارٍ التحديد...'
-                    : 'Locating...'
-                  : isAr
-                    ? 'تحديد موقعي'
-                    : 'Use My GPS'}
-              </span>
-            </button>
+              <button
+                type="button"
+                disabled={gpsLoading}
+                onClick={handleUseMyLocation}
+                className="h-11 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] active:opacity-85 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                <LocateFixed className="w-4 h-4 shrink-0" />
+                <span>
+                  {gpsLoading
+                    ? isAr
+                      ? 'جارٍ التحديد...'
+                      : 'Locating...'
+                    : isAr
+                      ? 'تحديد موقعي'
+                      : 'Use My GPS'}
+                </span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <select
+                value={prayerLoc.methodOverride}
+                onChange={(e) =>
+                  updateLocation((prev) => ({
+                    ...prev,
+                    methodOverride: e.target.value as CalcMethodId | 'auto',
+                  }))
+                }
+                aria-label={isAr ? 'طريقة الحساب' : 'Calculation Method'}
+                className="h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-primary)]"
+              >
+                <option value="auto">
+                  {isAr ? 'طريقة الحساب: تلقائية حسب المدينة' : 'Method: Auto by City'}
+                </option>
+                {CALC_METHODS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {isAr ? m.ar : m.en}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={prayerLoc.asrSchool}
+                onChange={(e) =>
+                  updateLocation((prev) => ({
+                    ...prev,
+                    asrSchool: e.target.value as AsrSchoolId,
+                  }))
+                }
+                aria-label={isAr ? 'مذهب صلاة العصر' : 'Asr School'}
+                className="h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-primary)]"
+              >
+                <option value="standard">
+                  {isAr ? 'العصر: الجمهور (الشافعي والمالكي والحنبلي)' : 'Asr: Standard (Shafi’i / Majority)'}
+                </option>
+                <option value="hanafi">{isAr ? 'العصر: المذهب الحنفي' : 'Asr: Hanafi School'}</option>
+              </select>
+            </div>
           </div>
 
           {gpsError && <p className="text-xs text-[var(--status-alert)]">{gpsError}</p>}
 
-          {/* Next Prayer Countdown Highlight */}
+          {/* Next Prayer Live 1-Second Countdown */}
           <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <Clock className="w-5 h-5 text-[var(--accent-secondary)] shrink-0" />
               <div>
                 <div className="text-xs text-[var(--text-muted)]">
-                  {isAr ? 'الصلاة القادمة' : 'Next Prayer'}
+                  {isAr ? 'الصلاة القادمة' : 'Next Prayer'} ·{' '}
+                  <span className="tabular-nums">
+                    UTC{prayerCtx.tzOffset >= 0 ? `+${prayerCtx.tzOffset}` : prayerCtx.tzOffset}
+                  </span>
                 </div>
                 <div className="font-editorial text-lg font-bold text-[var(--text-primary)]">
                   {isAr ? PRAYER_NAMES[nextPrayer.key].ar : PRAYER_NAMES[nextPrayer.key].en} —{' '}
@@ -1075,14 +1599,12 @@ export const LiveAdhkarReader: React.FC = () => {
               </div>
             </div>
 
-            <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-              {isAr
-                ? `متبقي ${remHours > 0 ? `${remHours} س ` : ''}${remMins} د`
-                : `In ${remHours > 0 ? `${remHours}h ` : ''}${remMins}m`}
+            <div className="text-sm sm:text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+              {isAr ? `متبقي ${countdownClock}` : `In ${countdownClock}`}
             </div>
           </div>
 
-          {/* 2-Column Split: 6 Prayer Times + Qibla Compass Dial */}
+          {/* 2-Column Split: 6 Prayer Times + Live Tilt-Compensated Qibla Compass */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
               {(['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => {
@@ -1111,51 +1633,375 @@ export const LiveAdhkarReader: React.FC = () => {
               })}
             </div>
 
-            {/* Qibla Compass Dial */}
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-5 flex flex-col items-center justify-center gap-3 text-center">
+            {/* LIVE ROTATING QIBLA COMPASS DIAL */}
+            <div
+              className={`rounded-2xl border p-5 flex flex-col items-center justify-center gap-3 text-center transition-colors duration-300 ${
+                isQiblaAligned
+                  ? 'border-emerald-500 bg-emerald-500/10'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70'
+              }`}
+            >
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
                 <Compass className="w-4 h-4" />
-                <span>{isAr ? 'اتجاه القبلة نحو الكعبة المشرفة' : 'Qibla Direction to Kaaba'}</span>
+                <span>{isAr ? 'بوصلة القبلة الحية نحو الكعبة المشرفة' : 'Live Qibla Compass to Kaaba'}</span>
               </div>
 
-              <div className="relative w-36 h-36 rounded-full border-2 border-[var(--accent-gold-line)] bg-[var(--bg-surface)] flex items-center justify-center">
-                <span className="absolute top-1.5 text-[10px] font-bold text-[var(--text-muted)]">
-                  {isAr ? 'ش' : 'N'}
-                </span>
-                <span className="absolute bottom-1.5 text-[10px] font-bold text-[var(--text-muted)]">
-                  {isAr ? 'ج' : 'S'}
-                </span>
-                <span className="absolute end-2 text-[10px] font-bold text-[var(--text-muted)]">
-                  {isAr ? 'شر' : 'E'}
-                </span>
-                <span className="absolute start-2 text-[10px] font-bold text-[var(--text-muted)]">
-                  {isAr ? 'غ' : 'W'}
-                </span>
-
-                {/* Qibla Pointer Needle */}
+              {/* Fixed Top Phone-Direction Marker */}
+              <div className="relative pt-3">
                 <div
-                  className="w-full h-full flex items-center justify-center transition-transform duration-500"
-                  style={{ transform: `rotate(${qibla.bearingDeg}deg)` }}
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[10px] ${
+                    isQiblaAligned ? 'border-t-emerald-500' : 'border-t-[var(--zahed-gold)]'
+                  }`}
+                />
+
+                <div
+                  className={`relative w-44 h-44 rounded-full border-4 bg-[var(--bg-surface)] flex items-center justify-center shadow-inner transition-colors duration-300 ${
+                    isQiblaAligned
+                      ? 'border-emerald-500 ring-4 ring-emerald-500/25'
+                      : 'border-[var(--accent-gold-line)]'
+                  }`}
                 >
-                  <div className="flex flex-col items-center -mt-10">
-                    <div className="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[16px] border-b-[var(--zahed-gold)]" />
-                    <div className="w-1 h-8 bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] rounded-full" />
+                  {/* Rotating Compass Rose (rotates opposite device heading so North tracks true North) */}
+                  <div
+                    className="absolute inset-0 rounded-full transition-transform duration-150 ease-out"
+                    style={{ transform: `rotate(${-visualHeading}deg)` }}
+                  >
+                    <span className="absolute top-2 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-red-500">
+                      {isAr ? 'ش' : 'N'}
+                    </span>
+                    <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-bold text-[var(--text-muted)]">
+                      {isAr ? 'ج' : 'S'}
+                    </span>
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--text-muted)]">
+                      {isAr ? 'شر' : 'E'}
+                    </span>
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--text-muted)]">
+                      {isAr ? 'غ' : 'W'}
+                    </span>
                   </div>
+
+                  {/* Live Kaaba / Qibla Pointer Needle */}
+                  <div
+                    className="absolute inset-0 flex items-center justify-center transition-transform duration-150 ease-out"
+                    style={{ transform: `rotate(${qibla.bearingDeg - visualHeading}deg)` }}
+                  >
+                    <div className="flex flex-col items-center -mt-12">
+                      <div
+                        className={`w-4 h-4 rounded-sm border flex items-center justify-center text-[9px] font-bold mb-0.5 ${
+                          isQiblaAligned
+                            ? 'bg-emerald-600 border-emerald-300 text-white'
+                            : 'bg-[var(--zahed-midnight)] border-[var(--zahed-gold)] text-[var(--zahed-gold)]'
+                        }`}
+                      >
+                        🕋
+                      </div>
+                      <div
+                        className={`w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[14px] ${
+                          isQiblaAligned ? 'border-b-emerald-500' : 'border-b-[var(--zahed-gold)]'
+                        }`}
+                      />
+                      <div
+                        className={`w-1.5 h-10 rounded-full ${
+                          isQiblaAligned
+                            ? 'bg-emerald-500'
+                            : 'bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)]'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className={`relative z-10 w-3.5 h-3.5 rounded-full border-2 border-[var(--bg-surface)] ${
+                      isQiblaAligned
+                        ? 'bg-emerald-500'
+                        : 'bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)]'
+                    }`}
+                  />
                 </div>
-                <div className="absolute w-3 h-3 rounded-full bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)]" />
               </div>
 
-              <div className="space-y-0.5 text-xs">
-                <div className="font-bold text-[var(--text-primary)] tabular-nums">
-                  {qibla.bearingDeg}° — {isAr ? qibla.directionAr : qibla.directionEn}
+              {/* Live Alignment Coaching Message */}
+              <div className="space-y-1.5 w-full">
+                {compass.status === 'needs_permission' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudioContext();
+                      compass.requestCompassPermission();
+                    }}
+                    className="h-9 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+                  >
+                    {isAr ? 'تفعيل حركة البوصلة الحية' : 'Enable Live Compass Sensor'}
+                  </button>
+                )}
+
+                {compass.status === 'denied' && (
+                  <p className="text-[11px] text-[var(--status-alert)]">
+                    {isAr
+                      ? 'تم رفض إذن الحساس — أعد تفعيله من إعدادات المتصفح.'
+                      : 'Motion sensor permission denied in browser settings.'}
+                  </p>
+                )}
+
+                {isCompassInteractive && (
+                  <div
+                    className={`text-xs font-bold ${
+                      isQiblaAligned
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    {isQiblaAligned
+                      ? isAr
+                        ? 'أنت الآن باتجاه القبلة تماماً ✓'
+                        : 'Aligned with the Qibla ✓'
+                      : qiblaRelativeDeg > 0
+                        ? isAr
+                          ? `در بالهاتف يميناً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↻`
+                          : `Turn right ${Math.round(Math.abs(qiblaRelativeDeg))}° ↻`
+                        : isAr
+                          ? `در بالهاتف يساراً ${Math.round(Math.abs(qiblaRelativeDeg))}° ↺`
+                          : `Turn left ${Math.round(Math.abs(qiblaRelativeDeg))}° ↺`}
+                  </div>
+                )}
+
+                {compass.status === 'active' && compass.tiltDeg > 65 && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {isAr
+                      ? 'أبقِ الهاتف مسطحاً أفقياً لدقة أعلى في البوصلة'
+                      : 'Hold your phone flatter for maximum compass accuracy'}
+                  </p>
+                )}
+
+                {compass.status === 'unsupported' && (
+                  <div className="space-y-1.5 pt-1 max-w-xs mx-auto">
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {isAr
+                        ? 'جهازك الحالي لا يرسل قراءات بوصلة (مثل الكمبيوتر). حرّك الشريط للتجربة أو افتحها من هاتفك:'
+                        : 'No compass sensor detected on this device. Drag to preview or open on mobile:'}
+                    </p>
+                    <input
+                      type="range"
+                      min={0}
+                      max={359}
+                      value={manualHeadingDeg}
+                      onChange={(e) => setManualHeadingDeg(Number(e.target.value))}
+                      aria-label={isAr ? 'معاينة دوران البوصلة' : 'Preview compass rotation'}
+                      className="w-full accent-[var(--zahed-gold)] cursor-pointer"
+                    />
+                  </div>
+                )}
+
+                <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                  {isAr ? 'زاوية القبلة:' : 'Qibla:'} {qibla.bearingDeg}° (
+                  {isAr ? qibla.directionAr : qibla.directionEn})
+                  {compass.status === 'active' && compass.heading !== null && (
+                    <span className="text-[var(--text-muted)] font-normal">
+                      {' '}
+                      · {isAr ? 'اتجاهك:' : 'Heading:'} {Math.round(compass.heading)}°
+                    </span>
+                  )}
                 </div>
-                <div className="text-[var(--text-muted)] tabular-nums">
+                <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
                   {isAr
                     ? `المسافة إلى مكة المكرمة: ${qibla.distanceKm.toLocaleString('ar-EG')} كم`
                     : `Distance to Makkah: ${qibla.distanceKm.toLocaleString()} km`}
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* ===============================================================
+              ADHAN & NOTIFICATIONS SETTINGS PANEL
+              =============================================================== */}
+          <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/70 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[var(--accent-secondary)]" />
+                <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                  {isAr ? 'الأذان التلقائي والإشعارات الصوتية' : 'Automatic Adhan & Notifications'}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRequestNotifications}
+                className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  notifPerm === 'granted'
+                    ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40'
+                    : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                }`}
+              >
+                {notifPerm === 'granted' ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'الإشعارات مفعّلة ✓' : 'Notifications Active ✓'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'تفعيل الإشعارات' : 'Enable Notifications'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {notifFeedback && (
+              <p className="text-xs font-semibold text-[var(--accent-secondary)]">{notifFeedback}</p>
+            )}
+
+            {/* Adhan Voice + Preview + Offline Save */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[var(--text-primary)] block">
+                  {isAr ? 'صوت المؤذّن' : 'Adhan Voice'}
+                </label>
+                <select
+                  value={prefs.adhanVoiceId}
+                  onChange={(e) =>
+                    updatePrefs((p) => ({ ...p, adhanVoiceId: e.target.value as AdhanVoiceId }))
+                  }
+                  className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  {ADHAN_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {isAr ? v.nameAr : v.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[var(--text-primary)] block">
+                  {isAr ? 'تنبيه قبل الصلاة' : 'Pre-Prayer Reminder'}
+                </label>
+                <select
+                  value={prefs.prePrayerMinutes}
+                  onChange={(e) =>
+                    updatePrefs((p) => ({
+                      ...p,
+                      prePrayerMinutes: Number(e.target.value) as 0 | 5 | 10 | 15,
+                    }))
+                  }
+                  className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  <option value={0}>{isAr ? 'بدون تنبيه مسبق' : 'None'}</option>
+                  <option value={5}>{isAr ? 'قبل الصلاة بـ ٥ دقائق' : '5 minutes before'}</option>
+                  <option value={10}>{isAr ? 'قبل الصلاة بـ ١٠ دقائق' : '10 minutes before'}</option>
+                  <option value={15}>{isAr ? 'قبل الصلاة بـ ١٥ دقيقة' : '15 minutes before'}</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Action Buttons: Test Adhan + Save Offline */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTestAdhan}
+                className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  adhanPlaying
+                    ? 'bg-red-600 text-white'
+                    : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                }`}
+              >
+                {adhanPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                <span>
+                  {adhanPlaying
+                    ? isAr
+                      ? 'إيقاف صوت الأذان'
+                      : 'Stop Adhan'
+                    : isAr
+                      ? 'تجربة صوت الأذان'
+                      : 'Preview Adhan'}
+                </span>
+              </button>
+
+              {prefs.adhanVoiceId !== 'chime' && (
+                <button
+                  type="button"
+                  disabled={cachingAdhan || adhanCached}
+                  onClick={handleCacheAdhan}
+                  className="h-9 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-75"
+                >
+                  <Download className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                  <span>
+                    {cachingAdhan
+                      ? isAr
+                        ? 'جارٍ الحفظ...'
+                        : 'Saving...'
+                      : adhanCached
+                        ? isAr
+                          ? 'الأذان محفوظ أوفلاين ✓'
+                          : 'Saved Offline ✓'
+                        : isAr
+                          ? 'حفظ الأذان أوفلاين'
+                          : 'Save Adhan Offline'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => updatePrefs((p) => ({ ...p, adhanEnabled: !p.adhanEnabled }))}
+                className={`h-9 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                  prefs.adhanEnabled
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                }`}
+              >
+                {prefs.adhanEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                <span>
+                  {prefs.adhanEnabled
+                    ? isAr
+                      ? 'الأذان التلقائي مفعّل'
+                      : 'Auto Adhan On'
+                    : isAr
+                      ? 'الأذان التلقائي متوقف'
+                      : 'Auto Adhan Off'}
+                </span>
+              </button>
+            </div>
+
+            {/* Per-Prayer Enable Toggles */}
+            {prefs.adhanEnabled && (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] block">
+                  {isAr ? 'الصلوات المفعّل لها الأذان:' : 'Active Adhan alerts:'}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as PrayerAlertKey[]).map((pk) => {
+                    const active = prefs.enabledPrayers[pk];
+                    return (
+                      <button
+                        key={pk}
+                        type="button"
+                        onClick={() => {
+                          if (prefs.soundEnabled) playBeadTick('tap');
+                          updatePrefs((p) => ({
+                            ...p,
+                            enabledPrayers: { ...p.enabledPrayers, [pk]: !p.enabledPrayers[pk] },
+                          }));
+                        }}
+                        className={`h-8 px-3 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/20 text-[var(--text-primary)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {isAr ? PRAYER_NAMES[pk].ar : PRAYER_NAMES[pk].en} {active ? '✓' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Honest PWA Background / Closed-App Explanation Note */}
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-2 border-t border-[var(--border-hairline)]">
+              {isAr
+                ? 'ملاحظة مهمة: عند فتح التطبيق أو تثبيته على الشاشة الرئيسية وتفعيل الإشعارات، يعمل صوت الأذان وتنبيهات المهام تلقائياً في مواعيدها. ومع ذلك، تقيّد أنظمة الهواتف (أندرويد وiOS) تشغيل ملفات الصوت الكاملة من تطبيقات الويب (PWA) إذا أُغلق التطبيق نهائياً من الخلفية — لذا يُنصح بترك التطبيق مفتوحاً في الخلفية وتفعيل الإشعارات لضمان سماع الأذان كاملاً.'
+                : 'Note: Once notifications are enabled, Adhan audio and task reminders trigger automatically on time while the app is open or in background. Mobile OS policies restrict web/PWA apps from playing full MP3 audio after complete termination, so keep the installed app in background with notifications allowed for full Adhan playback.'}
+            </p>
           </div>
         </div>
       )}

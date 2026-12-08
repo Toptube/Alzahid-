@@ -723,22 +723,22 @@ export const FOUNDATIONAL_ENTRY_SEEDS: FoundationalEntrySeed[] = [
     encyclopediaId: 'companion',
     branchId: 'companion-boundaries',
     knowledgeLayer: 'editorial_summary',
-    titleAr: 'كيف يعمل «المساعد الزاهد»؟ بحثٌ موثّق بالعامية المصرية والفصحى دون أي اختلاق',
-    titleEn: 'How Al-Zahid Assistant Works: Honest Local Search With Zero Fabrication',
+    titleAr: 'كيف يعمل «اسأل الزاهد»؟ بحثٌ موثّق بالعامية المصرية والفصحى دون أي اختلاق',
+    titleEn: 'How Ask Al-Zahid Works: Direct Verified Search With Zero Fabrication',
     summaryAr:
-      'تعرّف على منهج المساعد الزاهد الذكي الذي يبحث في الموسوعة الموثّقة فقط، ويجيبك بالعامية المصرية الدافئة أو الإنجليزية مع رابط المصدر.',
+      'تعرّف على منهج «اسأل الزاهد» الذي يبحث في القرآن والسنة والموسوعة الموثّقة فقط، ويجيبك باختصار ومباشرة مع رابط المصدر.',
     summaryEn:
-      'Learn how Al-Zahid Assistant searches strictly within verified encyclopedia entries with source links and zero fabrication.',
+      'Learn how Ask Al-Zahid searches strictly within verified encyclopedia entries with source links and zero fabrication.',
     bodyAr:
-      '«المساعد الزاهد» رفيقك المباشر داخل الموسوعة؛ صُمم ليكون أميناً وصادقاً ودافئاً كأخٍ أكبر:\n\n' +
-      '• يبحث داخل المواد الموثّقة والمنشورة في موسوعة الزاهد فقط، ويُرفق مع كل إجابة بطاقة المصدر والرابط المباشر للصفحة.\n' +
+      '«اسأل الزاهد» رفيقك المباشر داخل الموسوعة؛ صُمم ليكون أميناً ومباشراً ومختصراً:\n\n' +
+      '• يبحث داخل القرآن الكريم والسنة النبوية والمواد الموثّقة في موسوعة الزاهد فقط، ويُرفق مع كل إجابة زر «عرض المصدر» للانتقال المباشر.\n' +
       '• يفهم أسئلتك بالعامية المصرية وبالفصحى وبالإنجليزية، ويتعامل مع الأخطاء الإملائية البسيطة.\n' +
-      '• إذا لم يجد إجابة موثّقة داخل الموسوعة، يقول لك بصدق: «ماعنديش ده في الموسوعة حالياً»، ويقترح عليك أقرب المواضيع، ويتيح لك إرسال سؤالك مباشرة للمشرف العلمي.\n' +
+      '• إذا لم يجد إجابة موثّقة داخل الموسوعة، يخبرك بصدق ويتيح لك إرسال سؤالك مباشرة لفريق الإعداد.\n' +
       '• لا يختلق نصاً شرعياً أبداً، ولا يُصدر فتوى شخصية، ولا يحلّ محل العالم أو الطبيب المختص.',
     bodyEn:
-      'Al-Zahid Assistant searches exclusively inside verified published encyclopedia records—never fabricating quotes or issuing personal fatwas. It understands Egyptian colloquial Arabic, Modern Standard Arabic, and English, always links its sources, and lets you forward unanswered questions to our editorial team.',
-    tags: ['المساعد الزاهد', 'البحث الذكي', 'الأمانة العلمية', 'التوثيق'],
-    sourceName: 'ميثاق المساعد الزاهد المعرفي — موسوعة الزاهد',
+      'Ask Al-Zahid searches exclusively inside verified Quran, Sunnah, and published encyclopedia records—never fabricating quotes or issuing personal fatwas. It understands Egyptian colloquial Arabic, Modern Standard Arabic, and English, always links its sources, and lets you forward unanswered questions to our editorial team.',
+    tags: ['اسأل الزاهد', 'البحث الموثق', 'الأمانة العلمية', 'التوثيق'],
+    sourceName: 'ميثاق «اسأل الزاهد» المعرفي — موسوعة الزاهد',
     sourceAuthor: 'فريق تطوير ومنهجية موسوعة الزاهد',
     rightsStatus: 'owned',
     status: 'published',

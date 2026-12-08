@@ -237,7 +237,7 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-editorial text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-              {isAr ? 'إدارة «المساعد الزاهد» الذكي' : 'Al-Zahid Assistant Management'}
+              {isAr ? 'إدارة «اسأل الزاهد»' : 'Ask Al-Zahid Management'}
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
               {isAr

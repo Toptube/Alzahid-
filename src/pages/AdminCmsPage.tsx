@@ -627,11 +627,11 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
     },
     {
       id: 'assistant',
-      ar: 'المساعد الذكي',
-      en: 'Assistant',
+      ar: 'اسأل الزاهد',
+      en: 'Ask Al-Zahid',
       icon: <MessageSquareQuote className="w-4 h-4 shrink-0" />,
       defaultTab: 'chatbot',
-      subTabs: [{ id: 'chatbot', ar: 'المساعد الذكي', en: 'Assistant', icon: <MessageSquareQuote className="w-4 h-4 shrink-0" /> }],
+      subTabs: [{ id: 'chatbot', ar: 'اسأل الزاهد', en: 'Ask Al-Zahid', icon: <MessageSquareQuote className="w-4 h-4 shrink-0" /> }],
     },
     {
       id: 'design',
@@ -833,8 +833,8 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                 },
                 {
                   tab: 'chatbot' as AdminTab,
-                  arTitle: 'إدارة المساعد الزاهد',
-                  enTitle: 'Manage Al-Zahid Assistant',
+                  arTitle: 'إدارة «اسأل الزاهد»',
+                  enTitle: 'Manage Ask Al-Zahid',
                   arDesc: 'راجع أسئلة الزوار، وعدّل قاموس العامية المصرية ورسائل الترحيب.',
                   enDesc: 'Review unanswered visitor questions, glossary terms, and welcome copy.',
                 },

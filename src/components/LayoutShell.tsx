@@ -24,6 +24,7 @@ import { ZahedChatbotWidget } from './ZahedChatbotWidget';
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
 import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
+import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -634,6 +635,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 >
                   {t.footer.libraryLink}
                 </button>
+                <PWAInstallButton lang={lang} variant="footer" />
               </div>
             </div>
             {footerButtons.length > 0 && (
@@ -649,6 +651,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
       <ZahedChatbotWidget />
       <OfflineStatusBanner lang={lang} />
+      <WorshipGlobalScheduler />
 
       {offlineModalOpen && (
         <QuranOfflineDownloadModal
