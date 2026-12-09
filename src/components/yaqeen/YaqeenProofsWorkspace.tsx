@@ -168,13 +168,13 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
         {/* Article Main Card */}
         <article className="rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
           {/* Header Banner */}
-          <div className="p-5 sm:p-7 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-2.5">
+          <div className="px-4 py-3.5 sm:px-5 sm:py-4 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-1.5">
             {parentChapter && (
-              <div className="text-xs font-bold text-[var(--zahed-gold)]">
+              <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
                 {parentChapter.eraBadge[locale]} · {parentChapter.title[locale]}
               </div>
             )}
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug">
+            <h2 className="font-editorial text-lg sm:text-xl font-bold leading-snug">
               {activeArticle.title[locale]}
             </h2>
           </div>
@@ -341,14 +341,14 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-6 space-y-2">
-          <div className="text-xs font-bold text-[var(--zahed-gold)]">
+        <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-3 sm:px-5 sm:py-3.5 space-y-1">
+          <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
             {activeChapter.eraBadge[locale]}
           </div>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-bold">
+          <h2 className="font-editorial text-lg sm:text-xl font-bold">
             {activeChapter.title[locale]}
           </h2>
-          <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-3xl">
+          <p className="text-xs text-white/85 leading-relaxed max-w-3xl">
             {activeChapter.subtitle[locale]}
           </p>
         </div>
@@ -385,35 +385,32 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   // VIEW 1: ENCYCLOPEDIA OPENING MANIFESTO & CHRONOLOGICAL 7 CHAPTERS GRID
   // =========================================================================
   return (
-    <section ref={topRef} className="space-y-6">
-      {/* Opening Definition & Manifesto Card at Top of Page */}
-      <div className="zahed-geo-surface rounded-3xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-4 shadow-xs">
-        <div className="space-y-2">
-          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-            {copy.title}
-          </h2>
-          <p className="text-sm sm:text-base font-semibold text-[var(--accent-secondary)] dark:text-[var(--zahed-gold)]">
+    <section ref={topRef} className="space-y-4">
+      {/* Compact Opening Manifesto & Instant Search */}
+      <div className="zahed-geo-surface rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3 shadow-xs">
+        <div className="space-y-1.5">
+          <p className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
             {copy.subtitle}
           </p>
-          <p className="text-sm sm:text-base text-[var(--text-primary)] leading-relaxed pt-1">
+          <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
             {copy.manifesto}
           </p>
         </div>
 
-        <div className="rounded-xl border border-emerald-700/30 bg-emerald-500/5 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-          <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-emerald-700/25 bg-emerald-500/5 px-3 py-2 flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>{copy.authorityNote}</span>
         </div>
 
         {/* Instant Keyword Search Across All Chapters & Articles */}
-        <div className="relative pt-1">
+        <div className="relative">
           <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={copy.searchPlaceholder}
-            className="w-full min-h-[46px] ps-10 pe-4 py-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className="w-full min-h-[42px] ps-10 pe-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
       </div>

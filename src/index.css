@@ -218,6 +218,19 @@ html[data-reading-scale="senior"] .font-scripture {
   font-weight: 500;
 }
 
+/* Handwritten Calligraphic Signature Fonts for Founder's Letter */
+.font-signature-ar {
+  font-family: 'Aref Ruqaa', 'Amiri', cursive;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.font-signature-latin {
+  font-family: 'Dancing Script', Georgia, cursive;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
 /* Global Tactile Press Feedback: immediate visual & color shift on press, crisp return on release */
 button:not(:disabled):not(.zahed-floating-avatar),
 a[role="button"] {

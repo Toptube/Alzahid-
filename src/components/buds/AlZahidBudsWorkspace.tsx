@@ -367,35 +367,31 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({ init
       ref={readerTopRef}
       className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden"
     >
-      {/* Warm Inviting Header */}
-      <div className="p-4 sm:p-6 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5" />
-              <span>{copy.badge}</span>
-            </p>
-            <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5">
+      {/* Compact Inviting Header */}
+      <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug">
               {copy.title}
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="min-h-[38px] px-3 rounded-xl bg-white/10 border border-[var(--zahed-gold)]/50 text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5 tabular-nums">
-              <Star className="w-4 h-4 fill-current" />
+          <div className="flex items-center gap-1.5">
+            <div className="min-h-[34px] px-2.5 rounded-lg bg-white/10 border border-[var(--zahed-gold)]/50 text-[11px] font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1 tabular-nums">
+              <Star className="w-3.5 h-3.5 fill-current" />
               <span>{copy.starsLabel(totalStars)}</span>
             </div>
             <button
               type="button"
               onClick={() => setShowParentsCorner((v) => !v)}
               aria-expanded={showParentsCorner}
-              className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                 showParentsCorner
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] border-[var(--zahed-gold)]'
                   : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
               }`}
             >
-              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>{tabLabels.parentsBtn}</span>
             </button>
           </div>

@@ -12,6 +12,7 @@ import { ChatbotProvider } from './context/ChatbotContext';
 import { AppProvider, useApp } from './context/AppContext';
 import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
+import { FounderMessageModal } from './components/home/FounderMessageModal';
 import { HomePage } from './pages/HomePage';
 import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
 import { EntryDetailPage } from './pages/EntryDetailPage';
@@ -90,6 +91,7 @@ export default function App() {
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>
+                  <FounderMessageModal />
                 </BackgroundAudioProvider>
               </AppProvider>
             </ChatbotProvider>

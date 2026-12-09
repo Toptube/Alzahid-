@@ -199,6 +199,24 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function detectBrowserLocale(): AppLocale {
+  if (typeof navigator === 'undefined') return 'ar';
+  const candidates: string[] = [];
+  if (Array.isArray(navigator.languages)) candidates.push(...navigator.languages);
+  if (navigator.language) candidates.push(navigator.language);
+
+  for (const raw of candidates) {
+    const base = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .split(/[-_]/)[0];
+    if (isSupportedLocale(base)) {
+      return base;
+    }
+  }
+  return 'en';
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { authReady, user, isVerified, syncProfilePreferences } = useAuth();
   const isCloudSynced = Boolean(authReady && user && isVerified);
@@ -208,9 +226,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const savedLocale = localStorage.getItem(STORAGE_KEYS.locale);
       if (isSupportedLocale(savedLocale)) return savedLocale;
-      return localStorage.getItem(STORAGE_KEYS.lang) === 'en' ? 'en' : 'ar';
+      const savedLang = localStorage.getItem(STORAGE_KEYS.lang);
+      if (savedLang === 'ar' || savedLang === 'en') return savedLang;
+      return detectBrowserLocale();
     } catch {
-      return 'ar';
+      return detectBrowserLocale();
     }
   });
 

@@ -67,7 +67,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   initialBranchId,
 }) => {
   const { lang, locale, uiStrings, t, navigate, isBookmarked, toggleBookmark } = useApp();
-  const { isStaff } = useAuth();
+  const { isSuperAdmin } = useAuth();
   const { getPublishedEncyclopediaPage } = useCms();
   const { publishedEntries } = useContent();
 
@@ -201,23 +201,23 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const selectedAgeTrack = encyclopedia.ageTracks?.find((a) => a.id === selectedAgeTrackId);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-7">
-      {/* Slim, Charming Emerald Header Bar — Straight Into Content Without Clutter */}
-      <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="max-w-5xl mx-auto space-y-4">
+      {/* Compact Emerald Header Strip Across All Encyclopedias */}
+      <section className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => navigate({ view: 'home' })}
             aria-label={t.encyclopedia.backToHome}
             title={t.encyclopedia.backToHome}
-            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <BackArrow className="w-4 h-4" />
+            <BackArrow className="w-3.5 h-3.5" />
           </button>
-          <div className="w-8 h-8 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
-            <EncyclopediaIcon iconKey={encyclopedia.iconKey} className="w-4 h-4" />
+          <div className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
+            <EncyclopediaIcon iconKey={encyclopedia.iconKey} className="w-3.5 h-3.5" />
           </div>
-          <h1 className="font-editorial text-lg sm:text-xl font-bold text-[var(--zahed-ivory)] leading-tight truncate">
+          <h1 className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight truncate">
             {isAr
               ? cmsOverride?.titleAr || encyclopedia.title.ar
               : uiStrings.encyclopediaTitles[encyclopedia.id] ||
@@ -226,12 +226,12 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {isStaff && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isSuperAdmin && (
             <button
               type="button"
               onClick={() => navigate({ view: 'admin', tab: 'entries' })}
-              className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+              className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold whitespace-nowrap cursor-pointer"
             >
               {isAr ? '+ إضافة مادة' : '+ Add Entry'}
             </button>
@@ -248,7 +248,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             }}
             aria-label={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
             title={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
-            className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
+            className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
               justSavedEnc
                 ? 'border-emerald-400 bg-emerald-600 text-white scale-105 shadow-md'
                 : savedEnc
@@ -633,7 +633,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isStaff
+              {isSuperAdmin
                 ? isAr
                   ? `الكل (${allEncEntries.length})`
                   : `All (${allEncEntries.length})`
@@ -834,7 +834,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               {encyclopedia.mission[lang]}
             </p>
             {encyclopedia.specialNotice &&
-              (isStaff || encyclopedia.specialNotice.type !== 'licensing') && (
+              (isSuperAdmin || encyclopedia.specialNotice.type !== 'licensing') && (
               <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-[var(--accent-secondary)] shrink-0 mt-0.5" />
                 <div className="space-y-1">

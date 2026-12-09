@@ -756,8 +756,62 @@ export const KIDS_PROPHET_VIDEOS: KidsProphetVideoEpisode[] = [
   },
 ];
 
+// Verified h.264 IA fast-start (moov-at-byte-0) derivative files for instant browser streaming.
+// Episodes not in this set already have moov at byte 0 in their original .mp4 file.
+const EPISODES_WITH_IA_FASTSTART = new Set<string>([
+  'ep-01-adam',
+  'ep-03-nuh',
+  'ep-04-hud',
+  'ep-05-salih',
+  'ep-06-ibrahim',
+  'ep-08-ismail',
+  'ep-09-ishaq',
+  'ep-10-yaqub',
+  'ep-11-yusuf',
+  'ep-12-ayyub',
+  'ep-14-shuayb',
+  'ep-15-musa',
+  'ep-17-dawud',
+  'ep-20-yunus',
+  'ep-22-isa',
+  'ep-23-muhammad',
+]);
+
+export function getProphetFastStartFileName(ep: KidsProphetVideoEpisode): string {
+  if (EPISODES_WITH_IA_FASTSTART.has(ep.id) && ep.fileName.endsWith('.mp4')) {
+    return `${ep.fileName.slice(0, -4)}.ia.mp4`;
+  }
+  return ep.fileName;
+}
+
+export function getProphetVideoSources(ep: KidsProphetVideoEpisode): string[] {
+  const fastFile = encodeURIComponent(getProphetFastStartFileName(ep));
+  const origFile = encodeURIComponent(ep.fileName);
+  return [
+    // 1. Direct fast-start primary mirror (zero 302 redirect latency, moov at byte 0)
+    `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${fastFile}`,
+    // 2. Direct fast-start secondary mirror
+    `https://ia801008.us.archive.org/9/items/${ep.archiveId}/${fastFile}`,
+    // 3. Canonical archive download with fast-start file
+    `https://archive.org/download/${ep.archiveId}/${fastFile}`,
+    // 4. Original file fallback on direct mirror
+    `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${origFile}`,
+  ];
+}
+
 export function getProphetVideoStreamUrl(ep: KidsProphetVideoEpisode): string {
-  return `https://archive.org/download/${ep.archiveId}/${encodeURIComponent(ep.fileName)}`;
+  return getProphetVideoSources(ep)[0];
+}
+
+export function getProphetVideoEmbedUrl(ep: KidsProphetVideoEpisode): string {
+  const fastFile = encodeURIComponent(getProphetFastStartFileName(ep));
+  return `https://archive.org/embed/${ep.archiveId}/${fastFile}?autoplay=1`;
+}
+
+export function getProphetVideoPosterUrl(ep: KidsProphetVideoEpisode): string {
+  const baseName = ep.fileName.replace(/\.mp4$/i, '');
+  const thumbFile = encodeURIComponent(`${baseName}_000030.jpg`);
+  return `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${ep.archiveId}.thumbs/${thumbFile}`;
 }
 
 export function getLocalizedProphetName(ep: KidsProphetVideoEpisode, locale: AppLocale): string {

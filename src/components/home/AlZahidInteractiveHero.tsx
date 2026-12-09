@@ -13,6 +13,7 @@ import {
   Heart,
   Home,
   LayoutGrid,
+  MailOpen,
   MessageCircle,
   Moon,
   Music,
@@ -27,6 +28,18 @@ import { useApp } from '../../context/AppContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
+import { openFounderLetterModal } from './FounderMessageModal';
+
+const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
+  ar: 'رسالتي لكم',
+  en: 'My Letter to You',
+  fr: 'Ma lettre',
+  nl: 'Mijn brief',
+  de: 'Mein Brief',
+  tr: 'Size mesajım',
+  id: 'Pesan saya',
+  it: 'La mia lettera',
+};
 
 interface HeroShellCopy {
   welcomeTitle: string;
@@ -846,11 +859,21 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
   return (
     <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-5 sm:px-7 sm:py-7 space-y-6">
-      {/* 1. Warm Story Welcome */}
+      {/* 1. Warm Story Welcome + Compact Delicate Founder's Letter Trigger */}
       <div className="space-y-2">
-        <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
-          {copy.welcomeTitle}
-        </h1>
+        <div className="flex flex-nowrap items-center justify-between gap-2">
+          <h1 className="font-editorial text-[15px] sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight min-w-0 truncate">
+            {copy.welcomeTitle}
+          </h1>
+          <button
+            type="button"
+            onClick={openFounderLetterModal}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 hover:border-[var(--zahed-gold)] text-[10.5px] sm:text-xs font-normal text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <MailOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--zahed-gold)] shrink-0" />
+            <span>{FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.en}</span>
+          </button>
+        </div>
         <p className="text-xs sm:text-sm font-bold text-[var(--accent-secondary)]">
           {copy.welcomeSubline}
         </p>

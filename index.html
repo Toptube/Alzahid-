@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Dancing+Script:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -41,14 +41,26 @@
           if (savedScale === 'senior' || savedScale === 'large') {
             document.documentElement.dataset.readingScale = savedScale;
           }
-          var savedLang = localStorage.getItem('zahed_lang');
-          if (savedLang === 'en') {
-            document.documentElement.lang = 'en';
-            document.documentElement.dir = 'ltr';
-          } else {
-            document.documentElement.lang = 'ar';
-            document.documentElement.dir = 'rtl';
+          var supported = ['ar', 'en', 'fr', 'nl', 'de', 'tr', 'id', 'it'];
+          var chosen = localStorage.getItem('zahed_locale_v1');
+          if (!chosen || supported.indexOf(chosen) === -1) {
+            var legacy = localStorage.getItem('zahed_lang');
+            if (legacy === 'ar' || legacy === 'en') {
+              chosen = legacy;
+            } else {
+              var navLangs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'ar']);
+              chosen = 'en';
+              for (var i = 0; i < navLangs.length; i++) {
+                var base = String(navLangs[i] || '').toLowerCase().split(/[-_]/)[0];
+                if (supported.indexOf(base) !== -1) {
+                  chosen = base;
+                  break;
+                }
+              }
+            }
           }
+          document.documentElement.lang = chosen;
+          document.documentElement.dir = chosen === 'ar' ? 'rtl' : 'ltr';
         } catch (e) {}
       })();
     </script>

@@ -122,23 +122,19 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
   return (
     <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
-      {/* Header + Name of the Day Hero */}
-      <div className="p-5 sm:p-7 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--zahed-gold)]">
-              <Sun className="w-3.5 h-3.5" />
-              <span>{copy.badge}</span>
-            </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug">
+      {/* Compact Header + Name of the Day */}
+      <div className="px-4 py-3.5 sm:px-5 sm:py-4 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5 min-w-0">
+            <h2 className="font-editorial text-lg sm:text-xl font-bold leading-snug">
               {copy.title}
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/80 leading-relaxed">
+            <p className="text-[11px] sm:text-xs text-[var(--zahed-ivory)]/80 leading-relaxed">
               {copy.subtitle}
             </p>
           </div>
 
-          <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2 shrink-0">
+          <div className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0">
             <Heart className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
             <span>
               {copy.favoritesOnly}: <strong className="tabular-nums text-[var(--zahed-gold)]">{favorites.length}</strong>
@@ -147,7 +143,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         </div>
 
         {/* Name of the Day Contemplation Card */}
-        <div className="rounded-2xl border border-[var(--zahed-gold)]/45 bg-black/20 p-4 sm:p-5 space-y-3.5">
+        <div className="rounded-xl border border-[var(--zahed-gold)]/45 bg-black/20 p-3.5 sm:p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--zahed-gold)]">
               {copy.ofTheDayLabel} · #{nameOfTheDay.number}
