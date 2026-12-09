@@ -21,6 +21,7 @@ import { SearchPage } from './pages/SearchPage';
 import { AccountPage } from './pages/AccountPage';
 import { AdminCmsPage } from './pages/AdminCmsPage';
 import { CustomCmsPage } from './pages/CustomCmsPage';
+import { ScholarEncyclopediaPage } from './pages/ScholarEncyclopediaPage';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
@@ -29,11 +30,13 @@ const AppRouter: React.FC = () => {
   const routePathKey =
     route.view === 'encyclopedia'
       ? `enc/${route.slug}`
-      : route.view === 'entry'
-        ? `entry/${route.id.slice(0, 40)}`
-        : route.view === 'custom_page'
-          ? `page/${route.slug}`
-          : route.view;
+      : route.view === 'scholar'
+        ? `scholar/${route.scholarId}`
+        : route.view === 'entry'
+          ? `entry/${route.id.slice(0, 40)}`
+          : route.view === 'custom_page'
+            ? `page/${route.slug}`
+            : route.view;
 
   // Quota-efficient batched route view tracking
   useEffect(() => {
@@ -60,6 +63,14 @@ const AppRouter: React.FC = () => {
         <EncyclopediaLandingPage
           slug={route.slug}
           initialBranchId={route.branchId}
+        />
+      );
+    case 'scholar':
+      return (
+        <ScholarEncyclopediaPage
+          scholarId={route.scholarId}
+          initialVolumeId={route.volumeId}
+          initialChapterId={route.chapterId}
         />
       );
     case 'entry':

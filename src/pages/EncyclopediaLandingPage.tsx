@@ -38,6 +38,8 @@ import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
 import { AsmaUlHusnaWorkspace } from '../components/aqidah/AsmaUlHusnaWorkspace';
 import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
+import { ScholarsDirectoryWorkspace } from '../components/scholars/ScholarsDirectoryWorkspace';
+import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -581,6 +583,37 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         <AlZahidCommunityWorkspace
           initialTab={initialBranchId === 'circles' ? 'circles' : undefined}
         />
+      )}
+      {slug === 'scholars' && <ScholarsDirectoryWorkspace />}
+      {slug === 'library' && (
+        <div
+          onClick={() => navigate({ view: 'encyclopedia', slug: 'scholars' })}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate({ view: 'encyclopedia', slug: 'scholars' });
+            }
+          }}
+          className="rounded-2xl bg-[var(--zahed-petrol)] text-white p-4 sm:p-5 border border-[var(--zahed-gold)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:opacity-95 transition-opacity shadow-xs"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="text-[11px] font-bold text-[var(--zahed-gold-soft)]">
+              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).sectionKicker}
+            </div>
+            <h3 className="text-base sm:text-lg font-bold text-white">
+              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).homeSectionTitle}
+            </h3>
+            <p className="text-xs text-white/85 leading-relaxed">
+              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).homeSectionSubtitle}
+            </p>
+          </div>
+          <span className="min-h-[40px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center">
+            <span>{(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).viewAllScholarsBtn}</span>
+            {isAr ? <ArrowLeft className="w-4 h-4 shrink-0" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
+          </span>
+        </div>
       )}
 
       {/* =====================================================================

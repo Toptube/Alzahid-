@@ -9,6 +9,7 @@ import {
   Palette,
   RotateCcw,
   ScrollText,
+  ShieldCheck,
   Smartphone,
   Sun,
 } from 'lucide-react';
@@ -17,6 +18,9 @@ import { useCms } from '../context/CmsContext';
 import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
+import { pickLoc8 } from '../data/scholarsHelpers';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
@@ -135,7 +139,7 @@ function incrementSharedTasbihToday(): number {
 }
 
 export const HomePage: React.FC = () => {
-  const { lang, uiStrings, t, navigate } = useApp();
+  const { lang, locale, uiStrings, t, navigate } = useApp();
   const { settings, getPublishedHomePage } = useCms();
   const isAr = lang === 'ar';
 
@@ -632,6 +636,68 @@ export const HomePage: React.FC = () => {
       </section>
 
       {cmsHome && cmsHome.blocks.length > 0 && <CmsBlocksRenderer blocks={cmsHome.blocks} />}
+
+      {/* =====================================================================
+          3.5. GRAND SCHOLARS' ENCYCLOPEDIAS GATEWAY (12 AL-AZHAR VERIFIED SCHOLARS)
+          ===================================================================== */}
+      {(() => {
+        const sui = SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar;
+        return (
+          <section className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-[var(--border-hairline)] pb-3.5">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{sui.sectionKicker}</span>
+                </p>
+                <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+                  {sui.homeSectionTitle}
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                  {sui.homeSectionSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'scholars' })}
+                className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-end cursor-pointer hover:opacity-95"
+              >
+                <span>{sui.viewAllScholarsBtn}</span>
+                <DirArrow className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
+              {SCHOLARS_ENCYCLOPEDIAS.map((scholar) => (
+                <button
+                  key={scholar.id}
+                  type="button"
+                  onClick={() => navigate({ view: 'scholar', scholarId: scholar.id })}
+                  className="group text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-3 flex flex-col justify-between gap-2 cursor-pointer transition-all shadow-xs"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/35 flex items-center justify-center font-bold text-sm shrink-0">
+                      {isAr ? scholar.monogramAr : scholar.monogramLatin}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold text-[var(--zahed-gold)]">
+                        {String(scholar.order).padStart(2, '0')} · {sui.categories[scholar.primaryCategory]}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors line-clamp-2">
+                        {pickLoc8(scholar.shortName, locale)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
+                    <span className="truncate">{scholar.volumes.length} {sui.volumesLabel} · {scholar.volumes.reduce((n, v) => n + v.chapters.length, 0)} {sui.chaptersLabel}</span>
+                    <DirArrow className="w-3 h-3 text-[var(--zahed-gold)] shrink-0" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* =====================================================================
           4. 21 ENCYCLOPEDIAS GATEWAY — Clean Typographic Headers (No Mid-Page Banner Clutter)

@@ -93,6 +93,14 @@ function parseHashRoute(): AppRoute {
       branchId: params.get('branch') || undefined,
     };
   }
+  if (segments[0] === 'scholar' && segments[1]) {
+    return {
+      view: 'scholar',
+      scholarId: decodeURIComponent(segments[1]),
+      volumeId: params.get('vol') || undefined,
+      chapterId: params.get('ch') || undefined,
+    };
+  }
   if (segments[0] === 'methodology') {
     const tab = params.get('tab') as 'layers' | 'review' | 'ethics' | 'design' | null;
     return { view: 'methodology', tab: tab || 'layers' };
@@ -125,6 +133,15 @@ function buildHash(route: AppRoute): string {
       return route.branchId
         ? `#/encyclopedia/${encodeURIComponent(route.slug)}?branch=${encodeURIComponent(route.branchId)}`
         : `#/encyclopedia/${encodeURIComponent(route.slug)}`;
+    case 'scholar': {
+      const qs = new URLSearchParams();
+      if (route.volumeId) qs.set('vol', route.volumeId);
+      if (route.chapterId) qs.set('ch', route.chapterId);
+      const q = qs.toString();
+      return q
+        ? `#/scholar/${encodeURIComponent(route.scholarId)}?${q}`
+        : `#/scholar/${encodeURIComponent(route.scholarId)}`;
+    }
     case 'entry':
       return `#/entry/${encodeURIComponent(route.id)}`;
     case 'custom_page':

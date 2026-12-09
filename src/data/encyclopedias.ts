@@ -870,8 +870,99 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         en: 'The title “Al-Durr al-Nazim” belongs to multiple distinct classical works by different authors. Out of scholarly integrity, no work will be listed or attributed under this title until the intended author, edition, or cover details and usage rights are confirmed.',
       },
     },
-    relatedIds: ['tafsir', 'seerah', 'my-library'],
+    relatedIds: ['tafsir', 'seerah', 'scholars', 'my-library'],
     targetPhase: 3,
+  },
+  {
+    id: 'scholars',
+    order: 9.5,
+    group: 'islamic',
+    iconKey: 'landmark',
+    title: {
+      ar: 'موسوعات العلماء الكبار (١٢ موسوعة)',
+      en: 'Grand Scholars’ Encyclopedias (12 Volumesets)',
+    },
+    shortTitle: {
+      ar: 'العلماء الكبار',
+      en: 'Grand Scholars',
+    },
+    subtitle: {
+      ar: '١٢ موسوعة علمية كاملة بالمجلدات والتصنيفات والاعتماد الأزهري — قابلة للزيادة والتوسّع بثماني لغات',
+      en: '12 complete multi-volume encyclopedias verified by Al-Azhar standards across 8 languages — architected for ongoing expansion',
+    },
+    mission: {
+      ar: 'تقديم التراث العلمي لأعلام الأزهر وأهل السنّة والجماعة في موسوعات مستقلة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة والاعتمادات الأزهرية الموثّقة.',
+      en: 'Present the scholarly heritage of leading Al-Azhar and mainstream Sunni luminaries in dedicated multi-volume encyclopedias with authenticated citations and 8-language navigation.',
+    },
+    whatYouWillFind: {
+      ar: [
+        '١٢ موسوعة مستقلة (الشعراوي، مصطفى محمود، محمد الغزالي، السيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، دراز، النووي، أبو حامد الغزالي، وزغلول النجار).',
+        'صفحة خاصة لكل عالم مع شريط تنقل كامل: رجوع، السابق، التالي، الرئيسية، وإغلاق.',
+        '٣ مجلدات و٦ أبواب موثّقة لكل عالم مع أدلة الكتاب والسنّة الصحيحة وضابط الفتوى الأزهري.',
+        'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٨ لغات مع تتبع القراءة والمحفوظات.',
+      ],
+      en: [
+        '12 dedicated encyclopedias including Al-Shaarawi, Mustafa Mahmoud, Muhammad al-Ghazali, Sayyid Sabiq, Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, and Dr. Zaghloul El-Naggar.',
+        'Dedicated full page per scholar with Back, Previous/Next Scholar, Home, and Close controls.',
+        '3 structured volumes and 6 verified chapters per scholar grounded in Quran, Sahih Hadith, and Al-Azhar standards.',
+        'Full 8-language localization with reading progress tracking, bookmarks, audio, and card studio export.',
+      ],
+    },
+    branches: [
+      {
+        id: 'scholars-tafsir',
+        title: { ar: 'موسوعات التفسير والقرآن', en: 'Tafsir & Quranic Scholars' },
+        summary: {
+          ar: 'خواطر الشعراوي، والتفسير الوسيط لطنطاوي، والنبأ العظيم ودستور الأخلاق لدراز.',
+          en: 'Al-Shaarawi’s Reflections, Tantawi’s Al-Tafsir Al-Wasit, and Draz’s Al-Naba’ al-Azim.',
+        },
+        focusTopics: {
+          ar: ['التفسير البياني', 'التفسير الموضوعي', 'إعجاز النظم القرآني'],
+          en: ['Linguistic Tafsir', 'Thematic Tafsir', 'Quranic Structural Inimitability'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'scholars-fiqh-aqidah',
+        title: { ar: 'الفقه والفتاوى والعقيدة واليقين', en: 'Fiqh, Creed & Certainty' },
+        summary: {
+          ar: 'فقه السنّة للسيد سابق، وفتاوى شلتوت، وأصول أبو زهرة، ويقينيات مصطفى محمود، والآيات الكونية لزغلول النجار.',
+          en: 'Sayyid Sabiq, Imam Shaltout, Abu Zahra, Dr. Mustafa Mahmoud, and Prof. Dr. Zaghloul El-Naggar.',
+        },
+        focusTopics: {
+          ar: ['الفقه المقارن', 'مقاصد الشريعة', 'اليقين والآيات الكونية'],
+          en: ['Comparative Fiqh', 'Maqasid al-Shariah', 'Certainty & Cosmic Signs'],
+        },
+        requiredLayers: ['fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'scholars-tazkiyah-hadith',
+        title: { ar: 'الحديث والتزكية والسيرة', en: 'Hadith, Tazkiyah & Ethics' },
+        summary: {
+          ar: 'الأربعون ورياض الصالحين للنووي، وإحياء علوم الدين والمستصفى لأبي حامد الغزالي، وتزكية عبد الحليم محمود ومحمد الغزالي.',
+          en: 'Imam al-Nawawi, Hujjat al-Islam Abu Hamid al-Ghazali, Grand Imam Abdel-Halim Mahmoud, and Sheikh Muhammad al-Ghazali.',
+        },
+        focusTopics: {
+          ar: ['رياض الصالحين', 'الأخلاق والتزكية', 'السيرة النبوية'],
+          en: ['Riyad al-Salihin', 'Heart Purification', 'Prophetic Seerah'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: {
+        ar: 'مراجعة واعتماد على منهج الأزهر الشريف ودار الإفتاء',
+        en: 'Al-Azhar & Dar al-Ifta Scholarly Verification Standard',
+      },
+      body: {
+        ar: 'جميع الموسوعات والفتاوى المختارة هنا منضبطة بالمنهج الأزهري الوسطي المعتبر وبالأدلة الصحيحة من الكتاب والسنّة، وتُحال الوقائع الفقهية الشخصية الخاصة إلى دار الإفتاء ولجان الفتوى بالأزهر الشريف.',
+        en: 'All encyclopedias and legal summaries adhere strictly to balanced Al-Azhar Sunni scholarship and authenticated citations; specific personal legal cases should always be confirmed directly with Dar al-Ifta or qualified muftis.',
+      },
+    },
+    relatedIds: ['library', 'tafsir', 'fiqh', 'yaqeen'],
+    targetPhase: 1,
+    stage1Interactive: true,
   },
 
   // =========================================================================

@@ -550,6 +550,7 @@ export interface ChatbotFeedbackRecord {
 export type AppRoute =
   | { view: 'home' }
   | { view: 'encyclopedia'; slug: string; branchId?: string }
+  | { view: 'scholar'; scholarId: string; volumeId?: string; chapterId?: string }
   | { view: 'entry'; id: string }
   | { view: 'custom_page'; slug: string }
   | { view: 'methodology'; tab?: 'layers' | 'review' | 'ethics' | 'design' }
