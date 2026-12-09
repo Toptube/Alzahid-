@@ -230,6 +230,19 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...DEFAULT_CMS_MENU,
             ...safeJsonParse<Partial<CmsMenuConfig>>(data.menuJson, {}),
           };
+          if (
+            Array.isArray(parsedMenu.encyclopediaOrder) &&
+            !parsedMenu.encyclopediaOrder.includes('yaqeen')
+          ) {
+            const nextOrder = [...parsedMenu.encyclopediaOrder];
+            const fiqhIdx = nextOrder.indexOf('fiqh');
+            if (fiqhIdx >= 0) {
+              nextOrder.splice(fiqhIdx + 1, 0, 'yaqeen');
+            } else {
+              nextOrder.splice(5, 0, 'yaqeen');
+            }
+            parsedMenu.encyclopediaOrder = nextOrder;
+          }
           const parsedButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
           setSettings({
             theme: parsedTheme,

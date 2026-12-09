@@ -4,25 +4,44 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 export const FAMILY_TREE_STORAGE_KEY = 'zahed_family_tree_v1';
 export const CHILD_MODE_STORAGE_KEY = 'zahed_child_mode_v1';
 
+export type FamilyMemberGender = 'male' | 'female';
+
 export type FamilyRelation =
-  | 'father'
-  | 'mother'
-  | 'spouse'
   | 'son'
   | 'daughter'
+  | 'spouse'
+  | 'father'
+  | 'mother'
   | 'brother'
   | 'sister'
   | 'grandfather'
   | 'grandmother'
   | 'uncle'
-  | 'aunt';
+  | 'aunt'
+  | 'sibling_spouse'
+  | 'nephew_niece'
+  | 'grandchild';
 
 export type FamilyAccessTier = 'kids' | 'youth' | 'adult';
+
+export type OwnerRoleKey =
+  | 'dad'
+  | 'mom'
+  | 'brother'
+  | 'sister'
+  | 'grandpa'
+  | 'grandma'
+  | 'husband'
+  | 'wife'
+  | 'son'
+  | 'daughter'
+  | 'relative';
 
 export interface FamilyTreeMember {
   id: string;
   name: string;
   relation: FamilyRelation;
+  gender?: FamilyMemberGender;
   birthDate?: string; // ISO YYYY-MM-DD
   manualAge?: number;
   allowedSlugs: string[];
@@ -43,8 +62,10 @@ export interface FamilyChatMessage {
 
 export interface FamilyTreeState {
   ownerName: string;
-  ownerRoleKey: 'dad' | 'mom' | 'brother' | 'sister' | 'grandpa' | 'grandma' | 'relative';
+  ownerGender: FamilyMemberGender;
+  ownerRoleKey: OwnerRoleKey;
   familyTitle: string;
+  treeDedication: string;
   members: FamilyTreeMember[];
   chatMessages: FamilyChatMessage[];
   updatedAt: number;
@@ -63,7 +84,7 @@ export interface ActiveChildModeState {
 export interface FamilyInvitePayload {
   v: 1;
   inviter: string;
-  inviterRoleKey: FamilyTreeState['ownerRoleKey'];
+  inviterRoleKey: OwnerRoleKey;
   name: string;
   rel: FamilyRelation;
   age?: number;
@@ -90,6 +111,7 @@ export const YOUTH_DEFAULT_SLUGS: string[] = [
   'quran',
   'hadith',
   'fiqh',
+  'yaqeen',
   'seerah',
   'adhkar',
   'audio',
@@ -104,6 +126,7 @@ export const PARENT_TOGGLEABLE_SLUGS: string[] = [
   'seerah',
   'hadith',
   'fiqh',
+  'yaqeen',
   'aqidah',
   'audio',
   'studio',
@@ -114,9 +137,168 @@ export const PARENT_TOGGLEABLE_SLUGS: string[] = [
   'my-library',
 ];
 
+// Dignified, respectful kinship labels across all 8 languages
 export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> = {
+  son: {
+    ar: 'ابني',
+    en: 'My Son',
+    fr: 'Mon Fils',
+    nl: 'Mijn Zoon',
+    de: 'Mein Sohn',
+    tr: 'Oğlum',
+    id: 'Putraku',
+    it: 'Mio Figlio',
+  },
+  daughter: {
+    ar: 'ابنتي',
+    en: 'My Daughter',
+    fr: 'Ma Fille',
+    nl: 'Mijn Dochter',
+    de: 'Meine Tochter',
+    tr: 'Kızım',
+    id: 'Putriku',
+    it: 'Mia Figlia',
+  },
+  spouse: {
+    ar: 'زوجي / زوجتي',
+    en: 'My Spouse',
+    fr: 'Mon Conjoint',
+    nl: 'Mijn Partner',
+    de: 'Mein Ehepartner',
+    tr: 'Eşim',
+    id: 'Pasanganku',
+    it: 'Mio Coniuge',
+  },
   father: {
-    ar: 'الأب',
+    ar: 'أبي',
+    en: 'My Father',
+    fr: 'Mon Père',
+    nl: 'Mijn Vader',
+    de: 'Mein Vater',
+    tr: 'Babam',
+    id: 'Ayahku',
+    it: 'Mio Padre',
+  },
+  mother: {
+    ar: 'أمي',
+    en: 'My Mother',
+    fr: 'Ma Mère',
+    nl: 'Mijn Moeder',
+    de: 'Meine Mutter',
+    tr: 'Annem',
+    id: 'Ibuku',
+    it: 'Mia Madre',
+  },
+  brother: {
+    ar: 'أخي',
+    en: 'My Brother',
+    fr: 'Mon Frère',
+    nl: 'Mijn Broer',
+    de: 'Mein Bruder',
+    tr: 'Erkek Kardeşim',
+    id: 'Saudaraku (Lk)',
+    it: 'Mio Fratello',
+  },
+  sister: {
+    ar: 'أختي',
+    en: 'My Sister',
+    fr: 'Ma Sœur',
+    nl: 'Mijn Zus',
+    de: 'Meine Schwester',
+    tr: 'Kız Kardeşim',
+    id: 'Saudariku (Pr)',
+    it: 'Mia Sorella',
+  },
+  grandfather: {
+    ar: 'جدي',
+    en: 'My Grandfather',
+    fr: 'Mon Grand-père',
+    nl: 'Mijn Opa',
+    de: 'Mein Großvater',
+    tr: 'Dedem',
+    id: 'Kakekku',
+    it: 'Mio Nonno',
+  },
+  grandmother: {
+    ar: 'جدتي',
+    en: 'My Grandmother',
+    fr: 'Ma Grand-mère',
+    nl: 'Mijn Oma',
+    de: 'Meine Großmutter',
+    tr: 'Ninem',
+    id: 'Nenekku',
+    it: 'Mia Nonna',
+  },
+  uncle: {
+    ar: 'عمي / خالي',
+    en: 'My Uncle',
+    fr: 'Mon Oncle',
+    nl: 'Mijn Oom',
+    de: 'Mein Onkel',
+    tr: 'Amcam / Dayım',
+    id: 'Pamanku',
+    it: 'Mio Zio',
+  },
+  aunt: {
+    ar: 'عمتي / خالتي',
+    en: 'My Aunt',
+    fr: 'Ma Tante',
+    nl: 'Mijn Tante',
+    de: 'Meine Tante',
+    tr: 'Halam / Teyzem',
+    id: 'Bibiku',
+    it: 'Mia Zia',
+  },
+  sibling_spouse: {
+    ar: 'زوجة أخي / زوج أختي',
+    en: 'Sibling’s Spouse',
+    fr: 'Conjoint du frère/sœur',
+    nl: 'Partner van broer/zus',
+    de: 'Partner von Geschwister',
+    tr: 'Kardeş Eşi',
+    id: 'Ipar',
+    it: 'Cognato/a',
+  },
+  nephew_niece: {
+    ar: 'ابن أخي / ابنة أخي',
+    en: 'Nephew / Niece',
+    fr: 'Neveu / Nièce',
+    nl: 'Neefje / Nichtje',
+    de: 'Neffe / Nichte',
+    tr: 'Yeğenim',
+    id: 'Keponakan',
+    it: 'Nipote',
+  },
+  grandchild: {
+    ar: 'حفيدي / حفيدتي',
+    en: 'My Grandchild',
+    fr: 'Mon Petit-enfant',
+    nl: 'Mijn Kleinkind',
+    de: 'Mein Enkelkind',
+    tr: 'Torunum',
+    id: 'Cucuku',
+    it: 'Mio Nipote',
+  },
+};
+
+export function getGenderedRelationLabel(
+  relation: FamilyRelation,
+  gender: FamilyMemberGender | undefined,
+  locale: AppLocale
+): string {
+  if (locale === 'ar') {
+    if (relation === 'spouse') return gender === 'male' ? 'زوجي' : gender === 'female' ? 'زوجتي' : 'زوجي / زوجتي';
+    if (relation === 'sibling_spouse') return gender === 'male' ? 'زوج أختي' : gender === 'female' ? 'زوجة أخي' : 'زوجة أخي / زوج أختي';
+    if (relation === 'nephew_niece') return gender === 'female' ? 'ابنة أخي' : 'ابن أخي';
+    if (relation === 'grandchild') return gender === 'female' ? 'حفيدتي' : 'حفيدي';
+  }
+  return RELATION_LABELS[relation]?.[locale] || RELATION_LABELS[relation]?.en || String(relation);
+}
+
+// Dignified, respectful owner role labels (NO colloquial "بابا/ماما")
+export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> = {
+  dad: {
+    ar: 'أبي',
     en: 'Father',
     fr: 'Père',
     nl: 'Vader',
@@ -125,8 +307,8 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
     id: 'Ayah',
     it: 'Padre',
   },
-  mother: {
-    ar: 'الأم',
+  mom: {
+    ar: 'أمي',
     en: 'Mother',
     fr: 'Mère',
     nl: 'Moeder',
@@ -135,18 +317,68 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
     id: 'Ibu',
     it: 'Madre',
   },
-  spouse: {
-    ar: 'الزوج / الزوجة',
-    en: 'Spouse',
-    fr: 'Conjoint(e)',
-    nl: 'Partner',
-    de: 'Ehepartner',
+  grandpa: {
+    ar: 'جدي',
+    en: 'Grandfather',
+    fr: 'Grand-père',
+    nl: 'Grootvader',
+    de: 'Großvater',
+    tr: 'Dede',
+    id: 'Kakek',
+    it: 'Nonno',
+  },
+  grandma: {
+    ar: 'جدتي',
+    en: 'Grandmother',
+    fr: 'Grand-mère',
+    nl: 'Grootmoeder',
+    de: 'Großmutter',
+    tr: 'Nine',
+    id: 'Nenek',
+    it: 'Nonna',
+  },
+  husband: {
+    ar: 'زوجي',
+    en: 'Husband',
+    fr: 'Époux',
+    nl: 'Echtgenoot',
+    de: 'Ehemann',
     tr: 'Eş',
-    id: 'Pasangan',
-    it: 'Coniuge',
+    id: 'Suami',
+    it: 'Marito',
+  },
+  wife: {
+    ar: 'زوجتي',
+    en: 'Wife',
+    fr: 'Épouse',
+    nl: 'Echtgenote',
+    de: 'Ehefrau',
+    tr: 'Eş',
+    id: 'Istri',
+    it: 'Moglie',
+  },
+  brother: {
+    ar: 'أخي',
+    en: 'Brother',
+    fr: 'Frère',
+    nl: 'Broer',
+    de: 'Bruder',
+    tr: 'Ağabey / Kardeş',
+    id: 'Saudara',
+    it: 'Fratello',
+  },
+  sister: {
+    ar: 'أختي',
+    en: 'Sister',
+    fr: 'Sœur',
+    nl: 'Zus',
+    de: 'Schwester',
+    tr: 'Abla / Kardeş',
+    id: 'Saudari',
+    it: 'Sorella',
   },
   son: {
-    ar: 'الابن',
+    ar: 'ابني',
     en: 'Son',
     fr: 'Fils',
     nl: 'Zoon',
@@ -156,7 +388,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
     it: 'Figlio',
   },
   daughter: {
-    ar: 'الابنة',
+    ar: 'ابنتي',
     en: 'Daughter',
     fr: 'Fille',
     nl: 'Dochter',
@@ -165,143 +397,30 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
     id: 'Putri',
     it: 'Figlia',
   },
-  brother: {
-    ar: 'الأخ',
-    en: 'Brother',
-    fr: 'Frère',
-    nl: 'Broer',
-    de: 'Bruder',
-    tr: 'Erkek Kardeş',
-    id: 'Saudara Laki-laki',
-    it: 'Fratello',
-  },
-  sister: {
-    ar: 'الأخت',
-    en: 'Sister',
-    fr: 'Sœur',
-    nl: 'Zus',
-    de: 'Schwester',
-    tr: 'Kız Kardeş',
-    id: 'Saudara Perempuan',
-    it: 'Sorella',
-  },
-  grandfather: {
-    ar: 'الجدّ',
-    en: 'Grandfather',
-    fr: 'Grand-père',
-    nl: 'Opa',
-    de: 'Großvater',
-    tr: 'Dede',
-    id: 'Kakek',
-    it: 'Nonno',
-  },
-  grandmother: {
-    ar: 'الجدّة',
-    en: 'Grandmother',
-    fr: 'Grand-mère',
-    nl: 'Oma',
-    de: 'Großmutter',
-    tr: 'Nine',
-    id: 'Nenek',
-    it: 'Nonna',
-  },
-  uncle: {
-    ar: 'العم / الخال',
-    en: 'Uncle',
-    fr: 'Oncle',
-    nl: 'Oom',
-    de: 'Onkel',
-    tr: 'Amca / Dayı',
-    id: 'Paman',
-    it: 'Zio',
-  },
-  aunt: {
-    ar: 'العمة / الخالة',
-    en: 'Aunt',
-    fr: 'Tante',
-    nl: 'Tante',
-    de: 'Tante',
-    tr: 'Hala / Teyze',
-    id: 'Bibi',
-    it: 'Zia',
+  relative: {
+    ar: 'أفراد عائلتك',
+    en: 'Your Family',
+    fr: 'Votre Famille',
+    nl: 'Uw Familie',
+    de: 'Ihre Familie',
+    tr: 'Aileniz',
+    id: 'Keluarga Anda',
+    it: 'La tua Famiglia',
   },
 };
 
-export const OWNER_ROLE_LABELS: Record<
-  FamilyTreeState['ownerRoleKey'],
-  Record<AppLocale, string>
-> = {
-  dad: {
-    ar: 'بابا',
-    en: 'Dad',
-    fr: 'Papa',
-    nl: 'Papa',
-    de: 'Papa',
-    tr: 'Baba',
-    id: 'Ayah',
-    it: 'Papà',
-  },
-  mom: {
-    ar: 'ماما',
-    en: 'Mom',
-    fr: 'Maman',
-    nl: 'Mama',
-    de: 'Mama',
-    tr: 'Anne',
-    id: 'Ibu',
-    it: 'Mamma',
-  },
-  brother: {
-    ar: 'أخوك',
-    en: 'Your brother',
-    fr: 'Ton frère',
-    nl: 'Je broer',
-    de: 'Dein Bruder',
-    tr: 'Abin / Kardeşin',
-    id: 'Kakakmu',
-    it: 'Tuo fratello',
-  },
-  sister: {
-    ar: 'أختك',
-    en: 'Your sister',
-    fr: 'Ta sœur',
-    nl: 'Je zus',
-    de: 'Deine Schwester',
-    tr: 'Ablan / Kardeşin',
-    id: 'Kakakmu',
-    it: 'Tua sorella',
-  },
-  grandpa: {
-    ar: 'جدّك',
-    en: 'Grandpa',
-    fr: 'Papi',
-    nl: 'Opa',
-    de: 'Opa',
-    tr: 'Deden',
-    id: 'Kakek',
-    it: 'Nonno',
-  },
-  grandma: {
-    ar: 'جدّتك',
-    en: 'Grandma',
-    fr: 'Mamie',
-    nl: 'Oma',
-    de: 'Oma',
-    tr: 'Ninen',
-    id: 'Nenek',
-    it: 'Nonna',
-  },
-  relative: {
-    ar: 'عائلتك',
-    en: 'Your family',
-    fr: 'Ta famille',
-    nl: 'Je familie',
-    de: 'Deine Familie',
-    tr: 'Ailen',
-    id: 'Keluargamu',
-    it: 'La tua famiglia',
-  },
-};
+export function inferDefaultGenderForRelation(relation: FamilyRelation): FamilyMemberGender {
+  if (
+    relation === 'daughter' ||
+    relation === 'mother' ||
+    relation === 'sister' ||
+    relation === 'grandmother' ||
+    relation === 'aunt'
+  ) {
+    return 'female';
+  }
+  return 'male';
+}
 
 export function getMemberAge(
   member: Pick<FamilyTreeMember, 'birthDate' | 'manualAge'>,
@@ -317,8 +436,7 @@ export function getMemberAge(
     if (age >= 0 && age <= 120) return age;
   }
   if (typeof member.manualAge === 'number' && Number.isFinite(member.manualAge)) {
-    const rounded = Math.max(0, Math.min(120, Math.floor(member.manualAge)));
-    return rounded;
+    return Math.max(0, Math.min(120, Math.floor(member.manualAge)));
   }
   return null;
 }
@@ -335,18 +453,19 @@ export function getDefaultSlugsForTier(tier: FamilyAccessTier): string[] {
   return [...ALL_ENCYCLOPEDIA_SLUGS];
 }
 
-export function getRelationGeneration(relation: FamilyRelation): 'elders' | 'peers' | 'children' {
-  if (
-    relation === 'grandfather' ||
-    relation === 'grandmother' ||
-    relation === 'father' ||
-    relation === 'mother' ||
-    relation === 'uncle' ||
-    relation === 'aunt'
-  ) {
-    return 'elders';
+export function getRelationGeneration(
+  relation: FamilyRelation
+): 'roots' | 'parents' | 'peers' | 'children' {
+  if (relation === 'grandfather' || relation === 'grandmother') return 'roots';
+  if (relation === 'father' || relation === 'mother' || relation === 'uncle' || relation === 'aunt') {
+    return 'parents';
   }
-  if (relation === 'son' || relation === 'daughter') {
+  if (
+    relation === 'son' ||
+    relation === 'daughter' ||
+    relation === 'nephew_niece' ||
+    relation === 'grandchild'
+  ) {
     return 'children';
   }
   return 'peers';
@@ -368,8 +487,13 @@ export function createDefaultFamilyTreeState(
   const safeOwner = ownerName.trim() || (locale === 'ar' ? 'ولي الأمر' : 'Family Host');
   return {
     ownerName: safeOwner,
+    ownerGender: 'male',
     ownerRoleKey: 'dad',
     familyTitle: locale === 'ar' ? `شجرة عائلة ${safeOwner}` : `${safeOwner}'s Family Tree`,
+    treeDedication:
+      locale === 'ar'
+        ? 'اللهم بارك في ذريتنا وألف بين قلوبنا واجمعنا على طاعتك'
+        : 'O Allah, bless our family, unite our hearts, and gather us in goodness',
     members: [],
     chatMessages: [
       {
@@ -378,8 +502,8 @@ export function createDefaultFamilyTreeState(
         senderRelation: locale === 'ar' ? 'ترحيب' : 'Welcome',
         text:
           locale === 'ar'
-            ? 'مرحباً بك في ركن «التواصل مع عائلتي» — هذه الدردشة خاصة بعائلتك فقط، ومنفصلة تماماً عن مجتمع الزاهد العام. شارك فيها التشجيع لأبنائك وخطط الختمة اليومية!'
-            : 'Welcome to your Private Family Chat — completely private to your family and separate from the public Al-Zahid Community. Share encouragement for your children and daily Quran goals here!',
+            ? 'مرحباً بك في ركن «دردشة العائلة» — مساحة خاصة ١٠٠٪ بعائلتك فقط، ومنفصلة تماماً عن مجتمع الزاهد العام. شارك فيها التشجيع لأبنائك وخطط الختمة اليومية!'
+            : 'Welcome to your Private Family Chat — 100% private to your family and completely separate from the public Al-Zahid Community. Share encouragement for your children and daily Quran goals here!',
         timestamp: Date.now(),
         kind: 'milestone',
       },
@@ -407,6 +531,7 @@ export function loadFamilyTreeState(
         typeof parsed.ownerName === 'string' && parsed.ownerName.trim()
           ? parsed.ownerName
           : defaultOwnerName?.trim() || (locale === 'ar' ? 'ولي الأمر' : 'Family Host'),
+      ownerGender: parsed.ownerGender === 'female' ? 'female' : 'male',
       ownerRoleKey:
         parsed.ownerRoleKey && parsed.ownerRoleKey in OWNER_ROLE_LABELS
           ? parsed.ownerRoleKey
@@ -417,6 +542,12 @@ export function loadFamilyTreeState(
           : locale === 'ar'
             ? 'شجرة عائلتي'
             : 'My Family Tree',
+      treeDedication:
+        typeof parsed.treeDedication === 'string'
+          ? parsed.treeDedication
+          : locale === 'ar'
+            ? 'اللهم بارك في ذريتنا وألف بين قلوبنا واجمعنا على طاعتك'
+            : 'O Allah, bless our family and unite our hearts',
       members: Array.isArray(parsed.members) ? parsed.members : [],
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
       updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
@@ -446,6 +577,7 @@ export function addFamilyMemberToState(
   input: {
     name: string;
     relation: FamilyRelation;
+    gender?: FamilyMemberGender;
     birthDate?: string;
     manualAge?: number;
     customAllowedSlugs?: string[];
@@ -462,6 +594,7 @@ export function addFamilyMemberToState(
     id: `fm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: input.name.trim(),
     relation: input.relation,
+    gender: input.gender || inferDefaultGenderForRelation(input.relation),
     birthDate: input.birthDate || undefined,
     manualAge: typeof input.manualAge === 'number' ? input.manualAge : undefined,
     allowedSlugs,
@@ -525,16 +658,17 @@ export function sendChildCheerInState(
   const member = state.members.find((m) => m.id === memberId);
   if (!member) return state;
 
-  const senderRole = OWNER_ROLE_LABELS[state.ownerRoleKey][locale] || OWNER_ROLE_LABELS[state.ownerRoleKey].en;
+  const senderRole =
+    OWNER_ROLE_LABELS[state.ownerRoleKey][locale] || OWNER_ROLE_LABELS[state.ownerRoleKey].en;
   const cheerTexts: Record<AppLocale, string> = {
-    ar: `أحسنت يا ${member.name} البطل! ${senderRole} فخور جداً بنجومك وتعلّمك في عالم جدو الزاهد — استمر يا غالي!`,
-    en: `Bravo ${member.name}! ${senderRole} is so proud of your stars and learning in Grandpa Al-Zahid's World — keep shining!`,
-    fr: `Bravo ${member.name} ! ${senderRole} est très fier de tes étoiles et de tes progrès dans le Monde de Grand-père Al-Zahid !`,
-    nl: `Knap gedaan ${member.name}! ${senderRole} is heel trots op jouw sterren in Opa Al-Zahids Wereld — ga zo door!`,
-    de: `Toll gemacht ${member.name}! ${senderRole} ist sehr stolz auf deine Sterne in Opa Al-Zahids Welt — mach weiter so!`,
-    tr: `Aferin ${member.name}! ${senderRole} Dede Ez-Zahid Dünyası'ndaki yıldızlarınla çok gurur duyuyor — böyle devam!`,
-    id: `Hebat ${member.name}! ${senderRole} sangat bangga dengan bintang-bintang belajarmu di Dunia Kakek Al-Zahid!`,
-    it: `Bravo ${member.name}! ${senderRole} è orgogliosissimo delle tue stelle nel Mondo di Nonno Al-Zahid — continua così!`,
+    ar: `أحسنت يا ${member.name}! ${senderRole} فخور جداً بنجومك وتعلّمك في عالم جدو الزاهد — استمر في التفوّق والبركة!`,
+    en: `Bravo ${member.name}! Your ${senderRole} is so proud of your stars and learning in Al-Zahid Kids World — keep shining!`,
+    fr: `Bravo ${member.name} ! Ton ${senderRole} est très fier de tes étoiles et de tes progrès !`,
+    nl: `Knap gedaan ${member.name}! Je ${senderRole} is heel trots op jouw sterren — ga zo door!`,
+    de: `Toll gemacht ${member.name}! Dein ${senderRole} ist sehr stolz auf deine Sterne — mach weiter so!`,
+    tr: `Aferin ${member.name}! ${senderRole} yıldızlarınla çok gurur duyuyor — böyle devam!`,
+    id: `Hebat ${member.name}! ${senderRole} sangat bangga dengan bintang-bintang belajarmu!`,
+    it: `Bravo ${member.name}! Il tuo ${senderRole} è orgogliosissimo delle tue stelle — continua così!`,
   };
 
   const nextMembers = state.members.map((m) =>
@@ -727,7 +861,9 @@ export function getWarmInviteGreeting(
   payload: FamilyInvitePayload,
   locale: AppLocale
 ): { title: string; body: string; cta: string } {
-  const roleLabel = OWNER_ROLE_LABELS[payload.inviterRoleKey][locale] || OWNER_ROLE_LABELS[payload.inviterRoleKey].en;
+  const roleLabel =
+    OWNER_ROLE_LABELS[payload.inviterRoleKey][locale] ||
+    OWNER_ROLE_LABELS[payload.inviterRoleKey].en;
   const senderDisplay =
     payload.inviter && payload.inviter !== roleLabel
       ? `${roleLabel} (${payload.inviter})`
@@ -736,44 +872,44 @@ export function getWarmInviteGreeting(
   if (payload.tier === 'kids') {
     const map: Record<AppLocale, { title: string; body: string; cta: string }> = {
       ar: {
-        title: `أهلاً بك يا ${payload.name} في عالم جدو الزاهد!`,
-        body: `${senderDisplay} بيسلم عليك وبيتمنى لك أوقات حلوة، وحابب تبقى معاه في عالم جدو الزاهد علشان نلعب ونتعلم سوا قصص الأنبياء والقرآن والأذكار!`,
-        cta: 'ادخل عالم جدو الزاهد الآن',
+        title: `أهلاً بك يا ${payload.name} في عالم براعم الزاهد!`,
+        body: `${senderDisplay} يسلّم عليك ويتمنى لك أوقاتاً سعيدة، ويدعوك للانضمام معه في عالم براعم الزاهد لنلعب ونتعلم معاً قصص الأنبياء والقرآن والأذكار!`,
+        cta: 'ادخل عالم البراعم الآن',
       },
       en: {
-        title: `Welcome ${payload.name} to Grandpa Al-Zahid's World!`,
-        body: `${senderDisplay} sends you warm hugs and wishes you joyful times, and invited you to join Grandpa Al-Zahid's World so we can play, watch Prophet stories, and learn together!`,
-        cta: "Enter Grandpa Al-Zahid's World",
+        title: `Welcome ${payload.name} to Al-Zahid Kids World!`,
+        body: `${senderDisplay} sends you warm love and wishes you joyful times, inviting you to play, watch Prophet stories, and learn together!`,
+        cta: 'Enter Kids World Now',
       },
       fr: {
-        title: `Bienvenue ${payload.name} dans le Monde de Grand-père Al-Zahid !`,
-        body: `${senderDisplay} t'envoie plein d'affection et t'invite dans le Monde de Grand-père Al-Zahid pour jouer, découvrir les histoires des Prophètes et apprendre ensemble !`,
+        title: `Bienvenue ${payload.name} dans le Monde des Enfants Al-Zahid !`,
+        body: `${senderDisplay} t'envoie plein d'affection et t'invite à jouer, découvrir les histoires des Prophètes et apprendre ensemble !`,
         cta: 'Entrer dans le monde des enfants',
       },
       nl: {
-        title: `Welkom ${payload.name} in Opa Al-Zahids Wereld!`,
-        body: `${senderDisplay} stuurt je lieve groetjes en nodigt je uit in Opa Al-Zahids Wereld om samen te spelen, profetenverhalen te kijken en te leren!`,
-        cta: 'Ga naar Opa Al-Zahids Wereld',
+        title: `Welkom ${payload.name} in Al-Zahids Kinderwereld!`,
+        body: `${senderDisplay} stuurt je lieve groeten en nodigt je uit om samen te spelen, profetenverhalen te kijken en te leren!`,
+        cta: 'Ga naar Kinderwereld',
       },
       de: {
-        title: `Willkommen ${payload.name} in Opa Al-Zahids Welt!`,
-        body: `${senderDisplay} schickt dir liebe Grüße und lädt dich in Opa Al-Zahids Welt ein, damit wir gemeinsam spielen, Prophetengeschichten entdecken und lernen!`,
-        cta: 'Opa Al-Zahids Welt öffnen',
+        title: `Willkommen ${payload.name} in Al-Zahids Kinderwelt!`,
+        body: `${senderDisplay} schickt dir liebe Grüße und lädt dich ein, gemeinsam zu spielen, Prophetengeschichten zu entdecken und zu lernen!`,
+        cta: 'Kinderwelt öffnen',
       },
       tr: {
-        title: `Hoş geldin ${payload.name}, Dede Ez-Zahid Dünyası'na!`,
-        body: `${senderDisplay} sana sevgilerini gönderiyor ve birlikte oynayıp Peygamber kıssalarını ve Kur'an'ı öğrenmeniz için seni Dede Ez-Zahid Dünyası'na davet ediyor!`,
-        cta: "Dede Ez-Zahid Dünyası'na Gir",
+        title: `Hoş geldin ${payload.name}, Al-Zahid Çocuk Dünyasına!`,
+        body: `${senderDisplay} sana sevgilerini gönderiyor ve birlikte oynayıp Peygamber kıssalarını ve Kur'an'ı öğrenmeye davet ediyor!`,
+        cta: 'Çocuk Dünyasına Gir',
       },
       id: {
-        title: `Selamat datang ${payload.name} di Dunia Kakek Al-Zahid!`,
-        body: `${senderDisplay} mengirim salam hangat dan mengajakmu bergabung di Dunia Kakek Al-Zahid agar kita bisa bermain, menonton kisah Nabi, dan belajar bersama!`,
-        cta: 'Masuk Dunia Kakek Al-Zahid',
+        title: `Selamat datang ${payload.name} di Dunia Anak Al-Zahid!`,
+        body: `${senderDisplay} mengirim salam hangat dan mengajakmu bermain, menonton kisah Nabi, dan belajar bersama!`,
+        cta: 'Masuk Dunia Anak',
       },
       it: {
-        title: `Benvenuto ${payload.name} nel Mondo di Nonno Al-Zahid!`,
-        body: `${senderDisplay} ti manda un grande abbraccio e ti invita nel Mondo di Nonno Al-Zahid per giocare, guardare le storie dei Profeti e imparare insieme!`,
-        cta: 'Entra nel Mondo di Nonno Al-Zahid',
+        title: `Benvenuto ${payload.name} nel Mondo Bambini di Al-Zahid!`,
+        body: `${senderDisplay} ti manda un grande abbraccio e ti invita a giocare, guardare le storie dei Profeti e imparare insieme!`,
+        cta: 'Entra nel Mondo Bambini',
       },
     };
     return map[locale] || map.en;
@@ -783,7 +919,7 @@ export function getWarmInviteGreeting(
     const map: Record<AppLocale, { title: string; body: string; cta: string }> = {
       ar: {
         title: `أهلاً بك يا ${payload.name} في شجرة عائلتك على الزاهد!`,
-        body: `${senderDisplay} يدعوك لمشاركته رحلة المعرفة والإيمان في موسوعة الزاهد، وقد جهّز لك مسار الشباب والقرآن والسيرة لتتعلما وتتنافسا في الخير معاً.`,
+        body: `${senderDisplay} يدعوك لمشاركته رحلة المعرفة واليقين في موسوعة الزاهد، وقد جهّز لك مسار الشباب والقرآن والسيرة لتتعلما وتتنافسا في الخير معاً.`,
         cta: 'ابدأ مسار الشباب الآن',
       },
       en: {

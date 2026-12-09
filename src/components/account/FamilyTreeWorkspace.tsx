@@ -9,6 +9,7 @@ import {
   Eye,
   GitBranch,
   Heart,
+  Image as ImageIcon,
   MessageCircle,
   Send,
   ShieldCheck,
@@ -29,8 +30,10 @@ import {
   buildFamilyInviteLink,
   getAccessTierForAge,
   getDefaultSlugsForTier,
+  getGenderedRelationLabel,
   getMemberAge,
   getRelationGeneration,
+  inferDefaultGenderForRelation,
   loadFamilyTreeState,
   OWNER_ROLE_LABELS,
   PARENT_TOGGLEABLE_SLUGS,
@@ -41,23 +44,28 @@ import {
   sendChildCheerInState,
   updateMemberAllowedSlugs,
   type FamilyAccessTier,
+  type FamilyMemberGender,
   type FamilyRelation,
   type FamilyTreeMember,
   type FamilyTreeState,
+  type OwnerRoleKey,
 } from '../../lib/familyTreeService';
+import { PrintableFamilyTreeCanvas } from './PrintableFamilyTreeCanvas';
 
 interface FamilyUiCopy {
   title: string;
   subtitle: string;
-  tabTree: string;
+  tabArtTree: string;
+  tabMembers: string;
   tabAdd: string;
   tabChat: string;
   familyNameLabel: string;
-  myRoleInInvites: string;
+  myRoleInTree: string;
   relativesCount: string;
   kidsStarsSummary: string;
   watchedEpisodes: string;
-  eldersRow: string;
+  rootsRow: string;
+  parentsRow: string;
   peersRow: string;
   childrenRow: string;
   selfBadge: string;
@@ -79,6 +87,9 @@ interface FamilyUiCopy {
   nameLabel: string;
   namePlaceholder: string;
   relationLabel: string;
+  genderLabel: string;
+  maleLabel: string;
+  femaleLabel: string;
   birthDateLabel: string;
   orManualAge: string;
   autoTierNotice: string;
@@ -99,23 +110,25 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   ar: {
     title: 'شجرة العائلة والتواصل الخاص',
     subtitle:
-      'أضف والديك وأبناءك وأقاربك، وأرسل لكل واحد رابط دعوة ذكي يفتح له القسم المناسب لعمره مع رسالة ترحيب دافئة باسمك.',
-    tabTree: 'شجرة العائلة',
+      'صمّم شجرة عائلتك الفنية القابلة للطباعة بأصالتها وجذورها الذهبية، وأضف أبناءك وأقاربك مع رابط دعوة ذكي لكل عمر ودردشة عائلية خاصة ١٠٠٪.',
+    tabArtTree: 'الشجرة المرسومة',
+    tabMembers: 'أفراد العائلة',
     tabAdd: 'إضافة قريب',
-    tabChat: 'التواصل مع عائلتي',
+    tabChat: 'دردشة العائلة',
     familyNameLabel: 'اسم شجرة العائلة',
-    myRoleInInvites: 'صفتك في رسائل الترحيب',
+    myRoleInTree: 'صفتك في الشجرة ورسائل الترحيب',
     relativesCount: 'أفراد الشجرة',
     kidsStarsSummary: 'نجوم البراعم',
-    watchedEpisodes: 'حلقات قصص الأنبياء',
-    eldersRow: 'الوالدان والأجداد والأعمام',
-    peersRow: 'جيلي — أنا والزوج/الزوجة والإخوة',
-    childrenRow: 'الأبناء والبراعم (متابعة النجوم والصلاحيات)',
+    watchedEpisodes: 'حلقات الأنبياء',
+    rootsRow: 'الجذور — الأجداد (جدي وجدتي)',
+    parentsRow: 'الوالدان والأعمام (أبي وأمي)',
+    peersRow: 'جيلي — أنا وزوجي/زوجتي وإخوتي',
+    childrenRow: 'أبنائي وأبناء الإخوة والأحفاد (متابعة النجوم والصلاحيات)',
     selfBadge: 'أنت — مؤسّس الشجرة',
     emptyTreeTitle: 'ابدأ بناء شجرة عائلتك الآن',
     emptyTreeDesc:
-      'أضف طفلك أو زوجك أو والديك لتصنع لكل فرد رابطاً خاصاً يرحب به بالاسم ويفتح له المحتوى المناسب لسنّه.',
-    addFirstBtn: 'أضف أول قريب في الشجرة',
+      'أضف أبناءك، زوجك أو زوجتك، والديك وأجدادك لتزهر أسماؤهم في لوحة الشجرة الذهبية مع رابط دعوة مخصص لكل عمر.',
+    addFirstBtn: 'أضف أول فرد في العائلة',
     copyInvite: 'نسخ رابط الدعوة الذكي',
     inviteCopied: 'تم نسخ الرابط!',
     sendCheer: 'أرسل تشجيع',
@@ -130,13 +143,16 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     addFormTitle: 'إضافة فرد جديد إلى شجرة العائلة',
     nameLabel: 'الاسم',
     namePlaceholder: 'مثال: عمر، مريم، الحاج أحمد...',
-    relationLabel: 'صلة القرابة',
+    relationLabel: 'صلة القرابة (أبنائي، زوجي/زوجتي، أبي/أمي، جدي/جدتي...)',
+    genderLabel: 'النوع (لضبط الصفة تلقائياً)',
+    maleLabel: 'ذكر',
+    femaleLabel: 'أنثى',
     birthDateLabel: 'تاريخ الميلاد (يحسب العمر تلقائياً)',
     orManualAge: 'أو اكتب العمر بالأرقام',
     autoTierNotice: 'سيتم توجيه هذا القريب تلقائياً عند فتح رابطه إلى:',
     selectSections: 'الأقسام المفتوحة له (يمكنك التعديل في أي وقت):',
     addMemberBtn: 'إضافة للشجرة وتوليد رابط الدعوة',
-    memberAddedMsg: 'تمت الإضافة بنجاح! يمكنك الآن نسخ رابط الدعوة الذكي ومشاركته فوراً.',
+    memberAddedMsg: 'تمت الإضافة إلى شجرة العائلة! يمكنك الآن معاينة اللوحة أو نسخ رابط الدعوة.',
     chatPrivateBanner:
       'دردشة عائلية خاصة ١٠٠٪ بعائلتك فقط — منفصلة تماماً عن مجتمع الزاهد العام.',
     chatPlaceholder: 'اكتب رسالة دافئة أو تذكيراً بالورد اليومي لعائلتك...',
@@ -154,22 +170,24 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   en: {
     title: 'Family Tree & Private Family Chat',
     subtitle:
-      'Add parents, children, and relatives, and share an age-smart invite link that greets each relative warmly and opens the right sections for their age.',
-    tabTree: 'Family Tree',
+      'Design your printable golden-and-emerald family tree, add children and relatives, send age-smart invite links, and share a 100% private family chat.',
+    tabArtTree: 'Artistic Tree',
+    tabMembers: 'Family Members',
     tabAdd: 'Add Relative',
-    tabChat: 'My Family Chat',
+    tabChat: 'Family Chat',
     familyNameLabel: 'Family Tree Title',
-    myRoleInInvites: 'Your role in welcome invites',
-    relativesCount: 'Family Members',
+    myRoleInTree: 'Your Role in the Tree & Invites',
+    relativesCount: 'Members',
     kidsStarsSummary: 'Kids Stars',
     watchedEpisodes: 'Prophet Episodes',
-    eldersRow: 'Parents, Grandparents & Elders',
+    rootsRow: 'Golden Roots — Grandparents',
+    parentsRow: 'Parents & Uncles/Aunts',
     peersRow: 'My Generation — Self, Spouse & Siblings',
-    childrenRow: 'Children & Young Buds (Stars & Access)',
-    selfBadge: 'You — Family Host',
+    childrenRow: 'My Children, Nephews & Grandchildren (Stars & Access)',
+    selfBadge: 'You — Tree Host',
     emptyTreeTitle: 'Start Building Your Family Tree',
     emptyTreeDesc:
-      'Add your children, spouse, or parents to generate personalized invite links tailored to every age.',
+      'Add your children, spouse, parents, and grandparents so their names bloom on your printable golden tree.',
     addFirstBtn: 'Add Your First Relative',
     copyInvite: 'Copy Smart Invite Link',
     inviteCopied: 'Link Copied!',
@@ -185,13 +203,16 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     addFormTitle: 'Add a New Relative to Your Family Tree',
     nameLabel: 'Name',
     namePlaceholder: 'e.g. Omar, Maryam, Ahmed...',
-    relationLabel: 'Relationship',
+    relationLabel: 'Relationship (My Children, Spouse, Parents, Grandparents...)',
+    genderLabel: 'Gender',
+    maleLabel: 'Male',
+    femaleLabel: 'Female',
     birthDateLabel: 'Date of Birth (auto-calculates age)',
     orManualAge: 'Or enter age directly',
-    autoTierNotice: 'When opening their link, this relative will automatically enter:',
+    autoTierNotice: 'When opening their link, this relative will enter:',
     selectSections: 'Enabled sections (customizable anytime):',
     addMemberBtn: 'Add to Tree & Generate Invite Link',
-    memberAddedMsg: 'Added to your Family Tree! Copy their smart invite link to share right away.',
+    memberAddedMsg: 'Added to your Family Tree! View your artistic tree or copy their invite link.',
     chatPrivateBanner:
       '100% private to your family — completely separate from the public Al-Zahid Community.',
     chatPlaceholder: 'Write a warm message or daily Quran reminder for your family...',
@@ -209,27 +230,29 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   fr: {
     title: 'Arbre Familial & Chat Privé',
     subtitle:
-      'Ajoutez vos proches et partagez un lien adapté à chaque âge avec un accueil chaleureux.',
-    tabTree: 'Arbre Familial',
-    tabAdd: 'Ajouter un proche',
+      'Créez votre arbre familial imprimable, ajoutez vos enfants et proches avec des liens adaptés à chaque âge.',
+    tabArtTree: 'Arbre Illustré',
+    tabMembers: 'Membres',
+    tabAdd: 'Ajouter',
     tabChat: 'Chat Familial',
     familyNameLabel: "Nom de l'arbre familial",
-    myRoleInInvites: 'Votre rôle dans les invitations',
+    myRoleInTree: 'Votre rôle dans l’arbre',
     relativesCount: 'Membres',
     kidsStarsSummary: 'Étoiles Enfants',
     watchedEpisodes: 'Épisodes vus',
-    eldersRow: 'Parents & Grands-parents',
-    peersRow: 'Ma génération — Moi, Conjoint(e) & Fratrie',
-    childrenRow: 'Enfants (Étoiles & Accès)',
-    selfBadge: 'Vous — Hôte familial',
+    rootsRow: 'Racines — Grands-parents',
+    parentsRow: 'Parents & Oncles/Tantes',
+    peersRow: 'Ma génération — Moi, Conjoint & Fratrie',
+    childrenRow: 'Mes Enfants & Petits-enfants',
+    selfBadge: 'Vous — Hôte',
     emptyTreeTitle: 'Créez votre Arbre Familial',
     emptyTreeDesc:
-      'Ajoutez vos enfants ou proches pour créer des liens personnalisés selon chaque âge.',
+      'Ajoutez vos enfants et proches pour voir votre arbre illustré prêt à imprimer.',
     addFirstBtn: 'Ajouter le premier proche',
     copyInvite: 'Copier le lien intelligent',
     inviteCopied: 'Lien copié !',
     sendCheer: 'Encourager',
-    cheeredToast: 'Message d’encouragement envoyé dans le chat familial !',
+    cheeredToast: 'Message d’encouragement envoyé !',
     customizeSections: 'Sections autorisées',
     previewView: 'Aperçu de sa vue',
     tierKids: 'Monde Enfants (≤ 12 ans)',
@@ -241,13 +264,16 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'Prénom',
     namePlaceholder: 'ex. Omar, Maryam...',
     relationLabel: 'Lien de parenté',
-    birthDateLabel: 'Date de naissance (calcul auto)',
+    genderLabel: 'Genre',
+    maleLabel: 'Homme',
+    femaleLabel: 'Femme',
+    birthDateLabel: 'Date de naissance',
     orManualAge: 'Ou saisir l’âge',
     autoTierNotice: 'Ce proche ouvrira automatiquement :',
     selectSections: 'Sections ouvertes :',
     addMemberBtn: 'Ajouter et créer le lien',
-    memberAddedMsg: 'Ajouté ! Copiez maintenant le lien d’invitation.',
-    chatPrivateBanner: 'Chat 100 % privé — totalement séparé de la communauté publique.',
+    memberAddedMsg: 'Ajouté ! Consultez votre arbre illustré ou copiez le lien.',
+    chatPrivateBanner: 'Chat 100 % privé — séparé de la communauté publique.',
     chatPlaceholder: 'Écrivez un message chaleureux à votre famille...',
     chatSend: 'Envoyer',
     chatPostAs: 'Envoyer en tant que :',
@@ -261,24 +287,25 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     openBudsBtn: 'Espace Enfants',
   },
   nl: {
-    title: 'Familiestamboom & Privé Familiechat',
+    title: 'Familiestamboom & Privé Chat',
     subtitle:
-      'Voeg familieleden toe en deel slimme uitnodigingslinks afgestemd op elke leeftijd.',
-    tabTree: 'Stamboom',
-    tabAdd: 'Familielid toevoegen',
-    tabChat: 'Mijn Familiechat',
+      'Ontwerp je afdrukbare gouden stamboom, voeg kinderen en familie toe en chat 100% privé.',
+    tabArtTree: 'Stamboom Poster',
+    tabMembers: 'Familieleden',
+    tabAdd: 'Toevoegen',
+    tabChat: 'Familiechat',
     familyNameLabel: 'Naam van de stamboom',
-    myRoleInInvites: 'Jouw rol in uitnodigingen',
-    relativesCount: 'Familieleden',
+    myRoleInTree: 'Jouw rol in de stamboom',
+    relativesCount: 'Leden',
     kidsStarsSummary: 'Kindersterren',
-    watchedEpisodes: 'Bekeken afleveringen',
-    eldersRow: 'Ouders & Grootouders',
+    watchedEpisodes: 'Afleveringen',
+    rootsRow: 'Gouden wortels — Grootouders',
+    parentsRow: 'Ouders & Ooms/Tantes',
     peersRow: 'Mijn generatie — Zelf, Partner & Broers/Zussen',
-    childrenRow: 'Kinderen (Sterren & Toegang)',
+    childrenRow: 'Mijn Kinderen & Kleinkinderen',
     selfBadge: 'Jij — Beheerder',
     emptyTreeTitle: 'Bouw je Familiestamboom',
-    emptyTreeDesc:
-      'Voeg je kinderen of familie toe om persoonlijke links per leeftijd te maken.',
+    emptyTreeDesc: 'Voeg je kinderen en familie toe om je gouden stamboom te zien bloeien.',
     addFirstBtn: 'Eerste familielid toevoegen',
     copyInvite: 'Slimme link kopiëren',
     inviteCopied: 'Link gekopieerd!',
@@ -286,8 +313,8 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     cheeredToast: 'Aanmoediging geplaatst in de familiechat!',
     customizeSections: 'Toegestane onderdelen',
     previewView: 'Weergave bekijken',
-    tierKids: 'Kinderwereld (≤ 12 jaar)',
-    tierYouth: 'Jongerenpad (13–22 jaar)',
+    tierKids: 'Kinderwereld (≤ 12 jr)',
+    tierYouth: 'Jongerenpad (13–22 jr)',
     tierAdult: 'Volledige toegang',
     ageYears: 'jr',
     ageNotSet: 'Leeftijd onbekend',
@@ -295,12 +322,15 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'Naam',
     namePlaceholder: 'bijv. Omar, Maryam...',
     relationLabel: 'Relatie',
-    birthDateLabel: 'Geboortedatum (automatisch)',
+    genderLabel: 'Geslacht',
+    maleLabel: 'Man',
+    femaleLabel: 'Vrouw',
+    birthDateLabel: 'Geboortedatum',
     orManualAge: 'Of vul leeftijd in',
     autoTierNotice: 'Dit familielid opent automatisch:',
     selectSections: 'Ingeschakelde secties:',
     addMemberBtn: 'Toevoegen & link maken',
-    memberAddedMsg: 'Toegevoegd! Kopieer nu de uitnodigingslink.',
+    memberAddedMsg: 'Toegevoegd aan je stamboom!',
     chatPrivateBanner: '100% privé voor jouw gezin — los van de openbare gemeenschap.',
     chatPlaceholder: 'Schrijf een warm bericht voor je familie...',
     chatSend: 'Verzenden',
@@ -315,29 +345,30 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     openBudsBtn: 'Kinderwereld openen',
   },
   de: {
-    title: 'Familienstammbaum & Privater Familienchat',
+    title: 'Familienstammbaum & Privater Chat',
     subtitle:
-      'Füge Verwandte hinzu und teile altersgerechte Einladungslinks mit persönlicher Begrüßung.',
-    tabTree: 'Stammbaum',
-    tabAdd: 'Verwandte hinzufügen',
+      'Gestalte deinen druckbaren Stammbaum, füge Kinder und Verwandte hinzu und chatte 100 % privat.',
+    tabArtTree: 'Stammbaum-Bild',
+    tabMembers: 'Mitglieder',
+    tabAdd: 'Hinzufügen',
     tabChat: 'Familienchat',
     familyNameLabel: 'Name des Stammbaums',
-    myRoleInInvites: 'Deine Rolle in Einladungen',
+    myRoleInTree: 'Deine Rolle im Stammbaum',
     relativesCount: 'Mitglieder',
     kidsStarsSummary: 'Kindersterne',
-    watchedEpisodes: 'Gesehene Folgen',
-    eldersRow: 'Eltern & Großeltern',
+    watchedEpisodes: 'Folgen gesehen',
+    rootsRow: 'Goldene Wurzeln — Großeltern',
+    parentsRow: 'Eltern & Onkel/Tanten',
     peersRow: 'Meine Generation — Ich, Partner & Geschwister',
-    childrenRow: 'Kinder (Sterne & Freigaben)',
+    childrenRow: 'Meine Kinder & Enkel',
     selfBadge: 'Du — Gastgeber',
     emptyTreeTitle: 'Erstelle deinen Stammbaum',
-    emptyTreeDesc:
-      'Füge Kinder oder Verwandte hinzu, um persönliche Links für jedes Alter zu erstellen.',
+    emptyTreeDesc: 'Füge Kinder und Verwandte hinzu, damit dein druckbarer Stammbaum erblüht.',
     addFirstBtn: 'Erstes Mitglied hinzufügen',
     copyInvite: 'Einladungslink kopieren',
     inviteCopied: 'Link kopiert!',
     sendCheer: 'Loben',
-    cheeredToast: 'Ermutigung im privaten Familienchat gesendet!',
+    cheeredToast: 'Ermutigung im Familienchat gesendet!',
     customizeSections: 'Freigegebene Bereiche',
     previewView: 'Ansicht testen',
     tierKids: 'Kinderwelt (≤ 12 J.)',
@@ -349,12 +380,15 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'Name',
     namePlaceholder: 'z.B. Omar, Maryam...',
     relationLabel: 'Verwandtschaft',
-    birthDateLabel: 'Geburtsdatum (berechnet Alter)',
+    genderLabel: 'Geschlecht',
+    maleLabel: 'Männlich',
+    femaleLabel: 'Weiblich',
+    birthDateLabel: 'Geburtsdatum',
     orManualAge: 'Oder Alter eingeben',
     autoTierNotice: 'Dieser Link öffnet automatisch:',
     selectSections: 'Freigegebene Bereiche:',
     addMemberBtn: 'Hinzufügen & Link erstellen',
-    memberAddedMsg: 'Hinzugefügt! Kopiere jetzt den Einladungslink.',
+    memberAddedMsg: 'Zum Stammbaum hinzugefügt!',
     chatPrivateBanner: '100 % privat für deine Familie — getrennt von der öffentlichen Community.',
     chatPlaceholder: 'Schreibe eine liebe Nachricht an deine Familie...',
     chatSend: 'Senden',
@@ -369,29 +403,30 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     openBudsBtn: 'Kinderwelt öffnen',
   },
   tr: {
-    title: 'Aile Ağacı ve Özel Aile Sohbeti',
+    title: 'Aile Ağacı ve Özel Sohbet',
     subtitle:
-      'Aile bireylerini ekleyin, her yaşa uygun sıcak karşılama içeren akıllı davet bağlantıları paylaşın.',
-    tabTree: 'Aile Ağacı',
-    tabAdd: 'Akraba Ekle',
-    tabChat: 'Ailemle Sohbet',
+      'Yazdırılabilir altın aile ağacınızı tasarlayın, çocuklarınızı ve yakınlarınızı ekleyip özel sohbet edin.',
+    tabArtTree: 'Görsel Ağaç',
+    tabMembers: 'Aile Üyeleri',
+    tabAdd: 'Üye Ekle',
+    tabChat: 'Aile Sohbeti',
     familyNameLabel: 'Aile Ağacı Adı',
-    myRoleInInvites: 'Davetlerdeki unvanınız',
-    relativesCount: 'Aile Üyeleri',
-    kidsStarsSummary: 'Çocuk Yıldızları',
-    watchedEpisodes: 'İzlenen Bölümler',
-    eldersRow: 'Anne, Baba ve Büyükler',
+    myRoleInTree: 'Ağaçtaki unvanınız',
+    relativesCount: 'Üyeler',
+    kidsStarsSummary: 'Yıldızlar',
+    watchedEpisodes: 'İzlenen Bölüm',
+    rootsRow: 'Altın Kökler — Büyükler',
+    parentsRow: 'Anne, Baba ve Akrabalar',
     peersRow: 'Kuşağım — Ben, Eş ve Kardeşler',
-    childrenRow: 'Çocuklar (Yıldızlar ve İzinler)',
-    selfBadge: 'Siz — Aile Yöneticisi',
+    childrenRow: 'Çocuklarım ve Torunlarım',
+    selfBadge: 'Siz — Yönetici',
     emptyTreeTitle: 'Aile Ağacınızı Oluşturun',
-    emptyTreeDesc:
-      'Çocuklarınızı ve yakınlarınızı ekleyerek her yaşa özel davet bağlantısı oluşturun.',
+    emptyTreeDesc: 'Çocuklarınızı ve yakınlarınızı ekleyerek görsel ağacınızı oluşturun.',
     addFirstBtn: 'İlk Aile Üyesini Ekle',
-    copyInvite: 'Akıllı Davet Bağlantısını Kopyala',
+    copyInvite: 'Davet Bağlantısını Kopyala',
     inviteCopied: 'Kopyalandı!',
     sendCheer: 'Tebrik Gönder',
-    cheeredToast: 'Aile sohbetine sıcak bir tebrik gönderildi!',
+    cheeredToast: 'Aile sohbetine tebrik gönderildi!',
     customizeSections: 'İzin Verilen Bölümler',
     previewView: 'Görünümü Önizle',
     tierKids: 'Çocuk Dünyası (≤ 12 yaş)',
@@ -403,14 +438,17 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'İsim',
     namePlaceholder: 'Örn: Ömer, Meryem...',
     relationLabel: 'Yakınlık',
-    birthDateLabel: 'Doğum Tarihi (yaşı hesaplar)',
+    genderLabel: 'Cinsiyet',
+    maleLabel: 'Erkek',
+    femaleLabel: 'Kadın',
+    birthDateLabel: 'Doğum Tarihi',
     orManualAge: 'Veya yaşı yazın',
     autoTierNotice: 'Bağlantı açıldığında otomatik yönlendirme:',
     selectSections: 'Açık bölümler:',
     addMemberBtn: 'Ağaca Ekle ve Bağlantı Üret',
-    memberAddedMsg: 'Eklendi! Şimdi davet bağlantısını kopyalayıp paylaşabilirsiniz.',
-    chatPrivateBanner: 'Sadece ailenize %100 özel — genel topluluktan tamamen ayrıdır.',
-    chatPlaceholder: 'Ailenize sıcak bir mesaj veya günlük Kur’an hatırlatması yazın...',
+    memberAddedMsg: 'Aile ağacına eklendi!',
+    chatPrivateBanner: 'Sadece ailenize %100 özel — genel topluluktan ayrıdır.',
+    chatPlaceholder: 'Ailenize sıcak bir mesaj yazın...',
     chatSend: 'Gönder',
     chatPostAs: 'Gönderen:',
     cheerBadge: 'Aile Tebriği',
@@ -425,28 +463,29 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   id: {
     title: 'Pohon Keluarga & Obrolan Pribadi',
     subtitle:
-      'Tambahkan keluarga dan bagikan tautan undangan ramah usia dengan sapaan hangat atas nama Anda.',
-    tabTree: 'Pohon Keluarga',
-    tabAdd: 'Tambah Kerabat',
+      'Buat poster pohon keluarga siap cetak, tambahkan anak dan kerabat dengan tautan ramah usia.',
+    tabArtTree: 'Poster Pohon',
+    tabMembers: 'Anggota',
+    tabAdd: 'Tambah',
     tabChat: 'Obrolan Keluarga',
     familyNameLabel: 'Nama Pohon Keluarga',
-    myRoleInInvites: 'Panggilan Anda di undangan',
+    myRoleInTree: 'Peran Anda di Pohon',
     relativesCount: 'Anggota',
     kidsStarsSummary: 'Bintang Anak',
-    watchedEpisodes: 'Episode Ditonton',
-    eldersRow: 'Orang Tua & Kakek-Nenek',
+    watchedEpisodes: 'Episode',
+    rootsRow: 'Akar Emas — Kakek & Nenek',
+    parentsRow: 'Orang Tua & Paman/Bibi',
     peersRow: 'Generasiku — Saya, Pasangan & Saudara',
-    childrenRow: 'Anak-Anak (Bintang & Akses)',
+    childrenRow: 'Anak-Anakku & Cucu',
     selfBadge: 'Anda — Pengelola',
     emptyTreeTitle: 'Mulai Pohon Keluarga Anda',
-    emptyTreeDesc:
-      'Tambahkan anak atau kerabat untuk membuat tautan undangan sesuai usia.',
+    emptyTreeDesc: 'Tambahkan anak dan kerabat agar pohon keluarga Anda mekar indah.',
     addFirstBtn: 'Tambah Kerabat Pertama',
     copyInvite: 'Salin Tautan Undangan',
     inviteCopied: 'Tautan Disalin!',
     sendCheer: 'Kirim Semangat',
-    cheeredToast: 'Pesan penyemangat terkirim ke obrolan keluarga!',
-    customizeSections: 'Atur Bagian yang Diizinkan',
+    cheeredToast: 'Pesan penyemangat terkirim!',
+    customizeSections: 'Atur Bagian Diizinkan',
     previewView: 'Pratinjau Tampilan',
     tierKids: 'Dunia Anak (≤ 12 thn)',
     tierYouth: 'Jalur Pemuda (13–22 thn)',
@@ -457,14 +496,17 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'Nama',
     namePlaceholder: 'mis. Umar, Maryam...',
     relationLabel: 'Hubungan',
-    birthDateLabel: 'Tanggal Lahir (hitung otomatis)',
+    genderLabel: 'Jenis Kelamin',
+    maleLabel: 'Laki-laki',
+    femaleLabel: 'Perempuan',
+    birthDateLabel: 'Tanggal Lahir',
     orManualAge: 'Atau tulis usia',
     autoTierNotice: 'Tautan ini akan otomatis membuka:',
     selectSections: 'Bagian yang diaktifkan:',
     addMemberBtn: 'Tambahkan & Buat Tautan',
-    memberAddedMsg: 'Berhasil ditambahkan! Salin tautan undangan untuk dibagikan.',
+    memberAddedMsg: 'Berhasil ditambahkan ke Pohon Keluarga!',
     chatPrivateBanner: '100% pribadi untuk keluarga Anda — terpisah dari komunitas umum.',
-    chatPlaceholder: 'Tulis pesan hangat atau pengingat tilawah untuk keluarga...',
+    chatPlaceholder: 'Tulis pesan hangat untuk keluarga...',
     chatSend: 'Kirim',
     chatPostAs: 'Kirim sebagai:',
     cheerBadge: 'Semangat Keluarga',
@@ -479,27 +521,28 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   it: {
     title: 'Albero Familiare e Chat Privata',
     subtitle:
-      'Aggiungi genitori, figli e parenti e condividi un link intelligente adatto a ogni età.',
-    tabTree: 'Albero Familiare',
-    tabAdd: 'Aggiungi Parente',
+      'Crea il tuo albero familiare illustrato pronto da stampare, aggiungi figli e parenti con link dedicati.',
+    tabArtTree: 'Albero Illustrato',
+    tabMembers: 'Membri',
+    tabAdd: 'Aggiungi',
     tabChat: 'Chat Familiare',
     familyNameLabel: "Nome dell'albero",
-    myRoleInInvites: 'Il tuo ruolo negli inviti',
+    myRoleInTree: 'Il tuo ruolo nell’albero',
     relativesCount: 'Membri',
     kidsStarsSummary: 'Stelle Bambini',
     watchedEpisodes: 'Episodi visti',
-    eldersRow: 'Genitori e Nonni',
+    rootsRow: 'Radici d’oro — Nonni',
+    parentsRow: 'Genitori e Zii',
     peersRow: 'La mia generazione — Io, Coniuge e Fratelli',
-    childrenRow: 'Figli (Stelle e Permessi)',
+    childrenRow: 'I miei Figli e Nipoti',
     selfBadge: 'Tu — Gestore',
     emptyTreeTitle: 'Costruisci il tuo Albero Familiare',
-    emptyTreeDesc:
-      'Aggiungi figli o parenti per creare link personalizzati per ogni fascia di età.',
+    emptyTreeDesc: 'Aggiungi figli e parenti per vedere fiorire il tuo albero illustrato.',
     addFirstBtn: 'Aggiungi il primo parente',
     copyInvite: 'Copia link intelligente',
     inviteCopied: 'Link copiato!',
     sendCheer: 'Incoraggia',
-    cheeredToast: 'Messaggio di incoraggiamento inviato alla chat familiare!',
+    cheeredToast: 'Incoraggiamento inviato alla chat familiare!',
     customizeSections: 'Sezioni consentite',
     previewView: 'Anteprima vista',
     tierKids: 'Mondo Bambini (≤ 12 anni)',
@@ -511,12 +554,15 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
     nameLabel: 'Nome',
     namePlaceholder: 'es. Omar, Maryam...',
     relationLabel: 'Grado di parentela',
-    birthDateLabel: 'Data di nascita (calcolo auto)',
+    genderLabel: 'Genere',
+    maleLabel: 'Uomo',
+    femaleLabel: 'Donna',
+    birthDateLabel: 'Data di nascita',
     orManualAge: "Oppure inserisci l'età",
     autoTierNotice: 'Aprendo il link, entrerà automaticamente in:',
     selectSections: 'Sezioni abilitate:',
     addMemberBtn: 'Aggiungi e genera link',
-    memberAddedMsg: 'Aggiunto! Ora copia il link di invito per condividerlo.',
+    memberAddedMsg: 'Aggiunto all’Albero Familiare!',
     chatPrivateBanner: '100% privata per la tua famiglia — separata dalla community pubblica.',
     chatPlaceholder: 'Scrivi un messaggio affettuoso per la tua famiglia...',
     chatSend: 'Invia',
@@ -532,28 +578,35 @@ const FAMILY_UI: Record<AppLocale, FamilyUiCopy> = {
   },
 };
 
+// Ordered with "أبنائي" (Sons & Daughters) proudly FIRST, followed by Spouse, Parents, Grandparents, Siblings & Extended branches
 const ALL_RELATIONS: FamilyRelation[] = [
   'son',
   'daughter',
   'spouse',
   'father',
   'mother',
-  'brother',
-  'sister',
   'grandfather',
   'grandmother',
+  'brother',
+  'sister',
+  'sibling_spouse',
+  'nephew_niece',
+  'grandchild',
   'uncle',
   'aunt',
 ];
 
-const OWNER_ROLE_KEYS: FamilyTreeState['ownerRoleKey'][] = [
+const OWNER_ROLE_KEYS: OwnerRoleKey[] = [
   'dad',
   'mom',
-  'brother',
-  'sister',
   'grandpa',
   'grandma',
-  'relative',
+  'husband',
+  'wife',
+  'brother',
+  'sister',
+  'son',
+  'daughter',
 ];
 
 interface FamilyTreeWorkspaceProps {
@@ -567,7 +620,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   const copy = FAMILY_UI[locale] || FAMILY_UI.en;
   const isAr = lang === 'ar';
 
-  const [subTab, setSubTab] = useState<'tree' | 'add' | 'chat'>('tree');
+  const [subTab, setSubTab] = useState<'art' | 'members' | 'add' | 'chat'>('art');
   const [treeState, setTreeState] = useState<FamilyTreeState>(() =>
     loadFamilyTreeState(defaultOwnerName, locale)
   );
@@ -576,6 +629,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   // Add relative form
   const [newName, setNewName] = useState('');
   const [newRelation, setNewRelation] = useState<FamilyRelation>('son');
+  const [newGender, setNewGender] = useState<FamilyMemberGender>('male');
   const [newBirthDate, setNewBirthDate] = useState('');
   const [newManualAge, setNewManualAge] = useState('');
   const [customSlugs, setCustomSlugs] = useState<string[]>(() =>
@@ -630,7 +684,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
     [draftAge]
   );
 
-  // Sync default slugs when draft tier shifts
   useEffect(() => {
     setCustomSlugs(getDefaultSlugsForTier(draftTier));
   }, [draftTier]);
@@ -645,7 +698,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // Fallback hidden textarea copy
       const ta = document.createElement('textarea');
       ta.value = url;
       ta.style.position = 'fixed';
@@ -670,6 +722,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
     const { state: next } = addFamilyMemberToState(treeState, {
       name: newName.trim(),
       relation: newRelation,
+      gender: newGender,
       birthDate: newBirthDate || undefined,
       manualAge: Number.isFinite(parsedManual) ? parsedManual : undefined,
       customAllowedSlugs: draftTier === 'adult' ? undefined : customSlugs,
@@ -679,7 +732,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
     setNewBirthDate('');
     setNewManualAge('');
     setFormFeedback(copy.memberAddedMsg);
-    setSubTab('tree');
+    setSubTab('art');
     showToast(copy.memberAddedMsg);
   };
 
@@ -701,7 +754,9 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   const handlePreviewMember = (member: FamilyTreeMember) => {
     const age = getMemberAge(member);
     const tier = getAccessTierForAge(age);
-    const roleLbl = OWNER_ROLE_LABELS[treeState.ownerRoleKey][locale] || OWNER_ROLE_LABELS[treeState.ownerRoleKey].en;
+    const roleLbl =
+      OWNER_ROLE_LABELS[treeState.ownerRoleKey][locale] ||
+      OWNER_ROLE_LABELS[treeState.ownerRoleKey].en;
     activateChildMode({
       memberId: member.id,
       memberName: member.name,
@@ -731,7 +786,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
       const found = treeState.members.find((m) => m.id === chatSenderId);
       if (found) {
         senderName = found.name;
-        senderRelation = RELATION_LABELS[found.relation][locale] || RELATION_LABELS[found.relation].en;
+        senderRelation = getGenderedRelationLabel(found.relation, found.gender, locale);
       }
     }
     const next = appendFamilyChatMessage(treeState, {
@@ -744,8 +799,12 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
     if (!textOverride) setChatText('');
   };
 
-  const elders = useMemo(
-    () => treeState.members.filter((m) => getRelationGeneration(m.relation) === 'elders'),
+  const roots = useMemo(
+    () => treeState.members.filter((m) => getRelationGeneration(m.relation) === 'roots'),
+    [treeState.members]
+  );
+  const parents = useMemo(
+    () => treeState.members.filter((m) => getRelationGeneration(m.relation) === 'parents'),
     [treeState.members]
   );
   const peers = useMemo(
@@ -768,8 +827,12 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   const renderMemberCard = (member: FamilyTreeMember) => {
     const age = getMemberAge(member);
     const tier = getAccessTierForAge(age);
-    const relLabel = RELATION_LABELS[member.relation][locale] || RELATION_LABELS[member.relation].en;
-    const isChildCard = tier === 'kids' || member.relation === 'son' || member.relation === 'daughter';
+    const relLabel = getGenderedRelationLabel(member.relation, member.gender, locale);
+    const isChildCard =
+      tier === 'kids' ||
+      member.relation === 'son' ||
+      member.relation === 'daughter' ||
+      member.relation === 'grandchild';
     const controlsOpen = expandedControlsId === member.id;
     const isCopied = copiedId === member.id;
 
@@ -793,7 +856,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h4 className="font-bold text-sm sm:text-base text-[var(--text-primary)] truncate">
+                <h4 className="font-bold text-sm sm:text-base text-[var(--text-primary)]">
                   {member.name}
                 </h4>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
@@ -895,9 +958,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             <>
               <button
                 type="button"
-                onClick={() =>
-                  setExpandedControlsId(controlsOpen ? null : member.id)
-                }
+                onClick={() => setExpandedControlsId(controlsOpen ? null : member.id)}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-gold)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sliders className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
@@ -950,7 +1011,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                     >
                       {checked && <Check className="w-3 h-3" />}
                     </span>
-                    <span className="truncate">{getEncTitle(slug)}</span>
+                    <span className="leading-tight">{getEncTitle(slug)}</span>
                   </button>
                 );
               })}
@@ -964,7 +1025,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Family Identity Strip */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-5">
+      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] flex items-center gap-2.5">
@@ -996,12 +1057,12 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Editable Family Title & Inviter Role Selector */}
+        {/* Editable Family Title & Dignified Owner Role Selector */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-hairline)]">
           <div className="space-y-1">
             <label
               htmlFor="zahed-family-title"
-              className="block text-[11px] font-semibold text-[var(--text-muted)]"
+              className="block text-xs font-semibold text-[var(--text-muted)]"
             >
               {copy.familyNameLabel}
             </label>
@@ -1015,16 +1076,16 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                   saveFamilyTreeState({ ...treeState, familyTitle: e.target.value })
                 )
               }
-              className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1">
             <label
               htmlFor="zahed-owner-role"
-              className="block text-[11px] font-semibold text-[var(--text-muted)]"
+              className="block text-xs font-semibold text-[var(--text-muted)]"
             >
-              {copy.myRoleInInvites}
+              {copy.myRoleInTree}
             </label>
             <select
               id="zahed-owner-role"
@@ -1033,11 +1094,11 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                 setTreeState(
                   saveFamilyTreeState({
                     ...treeState,
-                    ownerRoleKey: e.target.value as FamilyTreeState['ownerRoleKey'],
+                    ownerRoleKey: e.target.value as OwnerRoleKey,
                   })
                 )
               }
-              className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             >
               {OWNER_ROLE_KEYS.map((rk) => (
                 <option key={rk} value={rk}>
@@ -1048,24 +1109,39 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Sub-tabs */}
+        {/* Clean 2x2 Mobile / 4-Column Desktop Tabs — ZERO Truncation! */}
         <div
           role="tablist"
-          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === 'tree'}
-            onClick={() => setSubTab('tree')}
-            className={`min-h-[42px] px-2 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              subTab === 'tree'
+            aria-selected={subTab === 'art'}
+            onClick={() => setSubTab('art')}
+            className={`min-h-[42px] px-2.5 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              subTab === 'art'
                 ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <GitBranch className="w-4 h-4 shrink-0" />
-            <span className="truncate">{copy.tabTree}</span>
+            <ImageIcon className="w-4 h-4 shrink-0" />
+            <span>{copy.tabArtTree}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'members'}
+            onClick={() => setSubTab('members')}
+            className={`min-h-[42px] px-2.5 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              subTab === 'members'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span>{copy.tabMembers}</span>
           </button>
 
           <button
@@ -1076,14 +1152,14 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
               setSubTab('add');
               setFormFeedback(null);
             }}
-            className={`min-h-[42px] px-2 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            className={`min-h-[42px] px-2.5 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               subTab === 'add'
                 ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <UserPlus className="w-4 h-4 shrink-0" />
-            <span className="truncate">{copy.tabAdd}</span>
+            <span>{copy.tabAdd}</span>
           </button>
 
           <button
@@ -1091,14 +1167,14 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             role="tab"
             aria-selected={subTab === 'chat'}
             onClick={() => setSubTab('chat')}
-            className={`min-h-[42px] px-2 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            className={`min-h-[42px] px-2.5 py-2 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               subTab === 'chat'
                 ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <MessageCircle className="w-4 h-4 shrink-0" />
-            <span className="truncate">{copy.tabChat}</span>
+            <span>{copy.tabChat}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/25 tabular-nums">
               {treeState.chatMessages.length}
             </span>
@@ -1116,8 +1192,38 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
         )}
       </section>
 
-      {/* SUB-TAB 1: INTERACTIVE VISUAL FAMILY TREE */}
-      {subTab === 'tree' && (
+      {/* SUB-TAB 1: ARTISTIC PRINTABLE HERITAGE TREE POSTER */}
+      {subTab === 'art' && (
+        <section className="space-y-4">
+          <PrintableFamilyTreeCanvas
+            state={treeState}
+            onUpdateMeta={(patch) =>
+              setTreeState(saveFamilyTreeState({ ...treeState, ...patch }))
+            }
+          />
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSubTab('add')}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{copy.tabAdd}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('members')}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Users className="w-4 h-4" />
+              <span>{copy.tabMembers}</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* SUB-TAB 2: FAMILY MEMBERS MANAGEMENT (INVITE LINKS, KIDS STARS & PERMISSIONS) */}
+      {subTab === 'members' && (
         <section className="space-y-5">
           {treeState.members.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 text-center space-y-4">
@@ -1143,37 +1249,43 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             </div>
           ) : (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-6">
-              {/* Generation 1: Elders */}
-              {elders.length > 0 && (
+              {roots.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)]">
                     <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-gold)]" />
-                    <span>{copy.eldersRow}</span>
+                    <span>{copy.rootsRow}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {elders.map(renderMemberCard)}
-                  </div>
-                  <div className="flex justify-center" aria-hidden="true">
-                    <div className="w-0.5 h-6 bg-[var(--accent-gold-line)]" />
+                    {roots.map(renderMemberCard)}
                   </div>
                 </div>
               )}
 
-              {/* Generation 2: Self Root + Spouse & Siblings */}
+              {parents.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-700" />
+                    <span>{copy.parentsRow}</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {parents.map(renderMemberCard)}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)]">
                   <span className="w-2.5 h-2.5 rounded-full bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)]" />
                   <span>{copy.peersRow}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {/* Root Self Card */}
                   <div className="rounded-2xl border-2 border-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)] bg-[var(--zahed-petrol)]/5 dark:bg-[var(--zahed-gold)]/10 p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-12 h-12 rounded-full bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center font-editorial text-xl font-bold shrink-0">
                         {treeState.ownerName.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)] truncate">
+                        <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
                           {treeState.ownerName}
                         </h4>
                         <p className="text-xs font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
@@ -1192,18 +1304,13 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                       <span>{copy.tabAdd}</span>
                     </button>
                   </div>
-
                   {peers.map(renderMemberCard)}
                 </div>
               </div>
 
-              {/* Generation 3: Children & Young Buds */}
               {children.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex justify-center" aria-hidden="true">
-                    <div className="w-0.5 h-6 bg-[var(--accent-gold-line)]" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
                       <Baby className="w-4 h-4" />
                       <span>{copy.childrenRow}</span>
@@ -1226,11 +1333,11 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
         </section>
       )}
 
-      {/* SUB-TAB 2: ADD RELATIVE FORM */}
+      {/* SUB-TAB 3: ADD RELATIVE FORM */}
       {subTab === 'add' && (
         <form
           onSubmit={handleAddMember}
-          className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-5"
+          className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5"
         >
           <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-[var(--accent-secondary)]" />
@@ -1267,15 +1374,18 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
               <span className="block text-xs font-semibold text-[var(--text-secondary)]">
                 {copy.relationLabel}
               </span>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {ALL_RELATIONS.map((rel) => {
                   const selected = newRelation === rel;
                   return (
                     <button
                       key={rel}
                       type="button"
-                      onClick={() => setNewRelation(rel)}
-                      className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                      onClick={() => {
+                        setNewRelation(rel);
+                        setNewGender(inferDefaultGenderForRelation(rel));
+                      }}
+                      className={`min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                         selected
                           ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:border-[var(--zahed-gold)]'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
@@ -1285,6 +1395,37 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Gender Selector for precise Arabic kinship phrasing */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {copy.genderLabel}
+              </span>
+              <div className="grid grid-cols-2 gap-2 max-w-xs">
+                <button
+                  type="button"
+                  onClick={() => setNewGender('male')}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                    newGender === 'male'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {copy.maleLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewGender('female')}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                    newGender === 'female'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {copy.femaleLabel}
+                </button>
               </div>
             </div>
 
@@ -1372,7 +1513,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                         >
                           {checked && <Check className="w-3 h-3" />}
                         </span>
-                        <span className="truncate">{getEncTitle(slug)}</span>
+                        <span className="leading-tight">{getEncTitle(slug)}</span>
                       </button>
                     );
                   })}
@@ -1391,7 +1532,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
         </form>
       )}
 
-      {/* SUB-TAB 3: PRIVATE FAMILY GROUP CHAT («التواصل مع عائلتي») */}
+      {/* SUB-TAB 4: PRIVATE FAMILY GROUP CHAT */}
       {subTab === 'chat' && (
         <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4">
           <div className="rounded-xl border border-[var(--status-approved)]/35 bg-[var(--bg-canvas)] px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[var(--status-approved)]">
@@ -1399,7 +1540,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             <span>{copy.chatPrivateBanner}</span>
           </div>
 
-          {/* Messages Stream */}
           <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
             {treeState.chatMessages.map((msg) => {
               const isCheer = msg.kind === 'cheer';
@@ -1445,7 +1585,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             })}
           </div>
 
-          {/* Quick Encouraging Presets */}
           <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
             {copy.presets.map((preset) => (
               <button
@@ -1459,7 +1598,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             ))}
           </div>
 
-          {/* Compose Bar */}
           <div className="space-y-2.5">
             {treeState.members.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1479,7 +1617,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                   </option>
                   {treeState.members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name} ({RELATION_LABELS[m.relation][locale] || RELATION_LABELS[m.relation].en})
+                      {m.name} ({getGenderedRelationLabel(m.relation, m.gender, locale)})
                     </option>
                   ))}
                 </select>

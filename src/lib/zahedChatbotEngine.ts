@@ -9,6 +9,7 @@ import {
 } from '../data/hadithCuratedData';
 import { TAZKIYAH_TRACKS } from '../data/tazkiyahTracksData';
 import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
+import { YAQEEN_ARTICLES, YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
 import { HAJJ_STEPS, MIQAT_LOCATIONS, UMRAH_STEPS } from '../data/hajjUmrahData';
 import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
@@ -2543,11 +2544,11 @@ export function answerWithAlZahidEngine(params: {
         'مقصر في الصلاة', 'بكسل عن الصلاة', 'بقطع في الصلاة', 'عايز التزم بالصلاة', 'فتور في العبادة', 'قلبي قاسي',
         'lazy in prayer', 'struggling with salah', 'low iman', 'spiritually dry', 'paresse prière', 'gebet faul', 'namazda gevşeklik', 'malas shalat',
       ],
-      replyAr: `مجرد ألمك من التقصير علامة حياة في قلبك وإيمانك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! لا تنتظر الكمال لتبدأ — ابدأ الآن بوضوء هادئ وركعتين فقط، وتابع عاداتك الخمس خطوة بخطوة بدون قسوة على نفسك:`,
-      replyEn: `Feeling bothered by inconsistency is itself a sign of a living heart${addr.firstName ? `, ${addr.firstName}` : ''}! Don’t wait for perfection — make Wudu right now, pray one calm prayer, and rebuild steadily with the Five Daily Habits tracker:`,
+      replyAr: `مجرد ألمك من التقصير علامة حياة في قلبك وإيمانك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! لا تنتظر الكمال لتبدأ — ابدأ الآن بوضوء متقن وركعتين فقط، وتابع عاداتك الخمس خطوة بخطوة بدون قسوة على نفسك:`,
+      replyEn: `Feeling bothered by inconsistency is itself a sign of a living heart${addr.firstName ? `, ${addr.firstName}` : ''}! Don’t wait for perfection — make Wudu right now, pray one focused prayer, and rebuild steadily with the Five Daily Habits tracker:`,
       proofRefAr: 'مكتبتي · متتبع العادات الإيمانية الخمس',
       proofRefEn: 'My Library · Five Daily Faith Habits Tracker',
-      proofTextAr: 'قال النبي ﷺ: «أحبُّ الأعمال إلى الله أدومها وإن قلّ» (متفق عليه). ابدأ بقليل دائم وراقب تقدّمك الهادئ يوماً بيوم.',
+      proofTextAr: 'قال النبي ﷺ: «أحبُّ الأعمال إلى الله أدومها وإن قلّ» (متفق عليه). ابدأ بقليل دائم وراقب تقدّمك الثابت يوماً بيوم.',
       proofTextEn: 'The Prophet ﷺ said: "The most beloved deeds to Allah are the most consistent, even if small." (Al-Bukhari & Muslim).',
       route: { view: 'encyclopedia', slug: 'my-library' },
       destTitleAr: 'ابدأ بخطوة صغيرة في متتبع العادات الخمس',
@@ -2614,7 +2615,7 @@ export function answerWithAlZahidEngine(params: {
       proofTextAr: '«وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً» — وقال النبي ﷺ: «خيركم خيركم لأهله وأنا خيركم لأهلي» (الترمذي).',
       proofTextEn: '"And He placed between you affection and mercy." (30:21) — And the Prophet ﷺ said: "The best of you are the best to their families."',
       route: { view: 'encyclopedia', slug: 'family' },
-      destTitleAr: 'موسوعة الأسرة والتربية الهادئة',
+      destTitleAr: 'موسوعة الأسرة والتربية الواعية',
       destTitleEn: 'Family & Parenting Encyclopedia',
     },
   ];
@@ -2638,6 +2639,232 @@ export function answerWithAlZahidEngine(params: {
           route: matchedSituation.route,
         },
       ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5b-2. Deep Matching for «موسوعة اليقين والبراهين (الرد على الشبهات)» (All 7 Chapters & 13 Articles in 8 Languages)
+  const yaqeenBroadPatterns = [
+    'شبهة',
+    'شبهه',
+    'شبهات',
+    'الرد على الشبهات',
+    'رد الشبهات',
+    'اليقين والبراهين',
+    'موسوعة اليقين',
+    'موسوعه اليقين',
+    'عندي شك',
+    'عندي شبهة',
+    'عندي شبهه',
+    'اسئلة الشك',
+    'اسئله الشك',
+    'doubts about islam',
+    'have a doubt',
+    'answering doubts',
+    'certainty and proofs',
+    'yaqeen',
+    'certitude et preuves',
+    'doutes islam',
+    'zekerheid en bewijzen',
+    'twijfels islam',
+    'gewissheit und beweise',
+    'zweifel am islam',
+    'yakin ve deliller',
+    'islam suphe',
+    'keyakinan dan bukti',
+    'keraguan islam',
+    'certezza e prove',
+    'dubbi islam',
+  ];
+
+  const rawLowerForYaqeen = userMessage.trim().toLowerCase();
+  const scoredYaqeenArticles = YAQEEN_ARTICLES.map((art) => {
+    const chapter = YAQEEN_CHAPTERS.find((c) => c.id === art.chapterId);
+    let score = 0;
+
+    // 1. Direct Arabic & English keyword hits (high precision)
+    for (const kw of art.keywordsAr) {
+      const nkw = normalizeArabicText(kw);
+      if (nkw.length >= 3 && normRaw.includes(nkw)) {
+        score += nkw.includes(' ') ? 36 : 22;
+      }
+    }
+    for (const kw of art.keywordsEn) {
+      const lkw = kw.toLowerCase();
+      if (lkw.length >= 3 && rawLowerForYaqeen.includes(lkw)) {
+        score += lkw.includes(' ') ? 36 : 22;
+      }
+    }
+
+    // 2. Title & Question match in active locale + Arabic/English
+    const titleMatch = scoreDocumentAgainstQuery(userMessage, {
+      title: `${art.title.ar} ${art.title[replyLocale] || ''}`,
+      subtitle: `${art.question.ar} ${art.question[replyLocale] || ''}`,
+      tags: [...art.keywordsAr, ...art.keywordsEn],
+    });
+    if (titleMatch) {
+      score += Math.min(35, titleMatch.score * 1.4);
+    }
+
+    // 3. Chapter keywords boost
+    if (chapter) {
+      for (const kw of chapter.keywordsAr) {
+        const nkw = normalizeArabicText(kw);
+        if (nkw.length >= 3 && normRaw.includes(nkw)) score += 10;
+      }
+      for (const kw of chapter.keywordsEn) {
+        const lkw = kw.toLowerCase();
+        if (lkw.length >= 3 && rawLowerForYaqeen.includes(lkw)) score += 10;
+      }
+    }
+
+    return { art, chapter, score };
+  })
+    .filter((item) => item.score >= 22)
+    .sort((a, b) => b.score - a.score);
+
+  const asksBroadYaqeen = containsAnyPhrase(normRaw, yaqeenBroadPatterns);
+
+  if (scoredYaqeenArticles.length > 0) {
+    const top = scoredYaqeenArticles[0];
+    const second = scoredYaqeenArticles[1];
+    const loc = replyLocale;
+    const isArabicReply = replyLang === 'ar';
+    const chapterTitle = top.chapter?.title[loc] || top.chapter?.title.ar || '';
+
+    const readFullLabels: Record<AppLocale, string> = {
+      ar: `للمزيد اقرأ الباب كاملاً هنا — ${top.art.title.ar}`,
+      en: `Read the full chapter & evidence here — ${top.art.title.en}`,
+      fr: `Lire le chapitre complet ici — ${top.art.title.fr}`,
+      nl: `Lees het volledige hoofdstuk hier — ${top.art.title.nl}`,
+      de: `Vollständiges Kapitel hier lesen — ${top.art.title.de}`,
+      tr: `Bölümün tamamını buradan okuyun — ${top.art.title.tr}`,
+      id: `Baca bab lengkapnya di sini — ${top.art.title.id}`,
+      it: `Leggi il capitolo completo qui — ${top.art.title.it}`,
+    };
+
+    const replyPrefixByLocale: Record<AppLocale, string> = {
+      ar: `سؤال مهم جداً ويستحق بياناً واضحاً وموثّقاً${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! إليك خلاصة الإجابة من موسوعة «اليقين والبراهين»:`,
+      en: `That is a thoughtful question that deserves clear, grounded evidence. Here is the verified answer from our Certainty & Proofs encyclopedia:`,
+      fr: `Excellente question qui mérite une réponse claire et documentée. Voici la synthèse vérifiée de notre encyclopédie Certitude & Preuves :`,
+      nl: `Een belangrijke vraag die een helder en onderbouwd antwoord verdient. Hier is de samenvatting uit Zekerheid & Bewijzen:`,
+      de: `Eine wichtige Frage, die eine klare und fundierte Antwort verdient. Hier ist die Zusammenfassung aus Gewissheit & Beweise:`,
+      tr: `Net ve delilli bir cevabı hak eden çok değerli bir soru. Yakîn ve Deliller ansiklopedimizden özet:`,
+      id: `Pertanyaan yang sangat baik dan layak dijawab dengan dalil yang jernih. Berikut ringkasan dari ensiklopedia Keyakinan & Bukti:`,
+      it: `Una domanda importante che merita una risposta chiara e documentata. Ecco la sintesi da Certezza e Prove:`,
+    };
+
+    const findings: ChatbotFindingItem[] = [
+      {
+        id: `yaqeen:art:${top.art.id}`,
+        kind: 'entry',
+        sectionLabel: readFullLabels[loc] || readFullLabels.en,
+        reference: `${chapterTitle} · ${top.art.sourceAttribution[loc] || top.art.sourceAttribution.ar}`,
+        snippet: `${top.art.dialogueAnswer[loc] || top.art.dialogueAnswer.ar}\n\n${top.art.takeaway[loc] || top.art.takeaway.ar}`,
+        route: { view: 'encyclopedia', slug: 'yaqeen', branchId: top.art.id },
+      },
+      {
+        id: `yaqeen:quran:${top.art.id}`,
+        kind: 'quran',
+        sectionLabel: isArabicReply ? 'الشاهد القرآني' : MULTI_LOCALE_STRINGS[loc].rafiqiQuranLabel,
+        reference: top.art.quranRef[loc] || top.art.quranRef.ar,
+        snippet: `«${top.art.quranVerseAr}»`,
+        translatedSnippet: !isArabicReply ? top.art.quranMeaning[loc] || top.art.quranMeaning.en : undefined,
+        route: { view: 'encyclopedia', slug: 'yaqeen', branchId: top.art.id },
+      },
+    ];
+
+    if (second && second.score >= 22 && second.art.id !== top.art.id) {
+      findings.push({
+        id: `yaqeen:related:${second.art.id}`,
+        kind: 'encyclopedia',
+        sectionLabel: isArabicReply
+          ? `مقال ذو صلة — اقرأه كاملاً`
+          : `Related Proof — Read Full Chapter`,
+        reference: second.art.title[loc] || second.art.title.ar,
+        snippet: second.art.takeaway[loc] || second.art.takeaway.ar,
+        route: { view: 'encyclopedia', slug: 'yaqeen', branchId: second.art.id },
+      });
+    }
+
+    return {
+      replyLang,
+      replyLocale,
+      text: `${replyPrefixByLocale[loc] || replyPrefixByLocale.en}\n\n${top.art.takeaway[loc] || top.art.takeaway.ar}`,
+      findings,
+      sources: [
+        {
+          id: `src:yaqeen:${top.art.id}`,
+          kind: 'branch',
+          title: top.art.title[loc] || top.art.title.ar,
+          subtitle: chapterTitle,
+          sourceName: top.art.sourceAttribution[loc] || top.art.sourceAttribution.ar,
+          encyclopediaTitle: isArabicReply ? 'اليقين والبراهين (الرد على الشبهات)' : 'Certainty & Proofs',
+          route: { view: 'encyclopedia', slug: 'yaqeen', branchId: top.art.id },
+        },
+      ],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  if (asksBroadYaqeen) {
+    const loc = replyLocale;
+    const isArabicReply = replyLang === 'ar';
+    const clarifyPrompts: Record<AppLocale, string> = {
+      ar: 'بكل سرور! أي باب أو موضوع تحديداً تريد أن نتحاور فيه الآن من موسوعة «اليقين والبراهين»؟ اختر الموضوع الأقرب لسؤالك أو اكتب سؤالك بالتفصيل:',
+      en: 'Gladly! Which topic from Certainty & Proofs would you like to explore right now? Pick one below or type your specific question:',
+      fr: 'Avec plaisir ! Quel thème de Certitude & Preuves souhaitez-vous explorer maintenant ?',
+      nl: 'Graag! Welk onderwerp uit Zekerheid & Bewijzen wil je nu bespreken?',
+      de: 'Sehr gerne! Welches Thema aus Gewissheit & Beweise möchtest du jetzt vertiefen?',
+      tr: 'Memnuniyetle! Yakîn ve Deliller ansiklopedisinden hangi konuyu konuşmak istersin?',
+      id: 'Dengan senang hati! Topik mana dari Keyakinan & Bukti yang ingin Anda bahas sekarang?',
+      it: 'Volentieri! Quale argomento di Certezza e Prove desideri approfondire ora?',
+    };
+
+    const chapterQuickQueries: Record<string, { ar: string; en: string }> = {
+      'origin-cosmos': { ar: 'كيف نثبت وجود الله ونشأة الكون؟', en: 'How do we prove the existence of God and cosmic origins?' },
+      'adam-kaaba': { ar: 'ما هو تاريخ بناء الكعبة وإعادة بنائها؟', en: 'What is the full history of building the Kaaba?' },
+      'isa-maryam': { ar: 'ما حقيقة سيدنا عيسى والسيدة مريم وآية النساء ١٥٧؟', en: 'What is the Quranic truth about Jesus and Mary and Surah An-Nisa 4:157?' },
+      'quran-sunnah': { ar: 'كيف حُفظ القرآن الكريم والسنّة النبوية؟', en: 'How were the Quran and Sunnah preserved?' },
+      mutashabihat: { ar: 'كيف نفهم الآيات المتشابهات وسياق آيات القتال؟', en: 'How do we understand Quranic Mutashabihat and context?' },
+      'cosmic-verses': { ar: 'هل القرآن يقول إن الأرض مسطحة أم كروية؟', en: 'Does the Quran say the Earth is flat or spherical?' },
+      'ethics-society': { ar: 'لماذا نصيب الذكر مثل حظ الأنثيين في الميراث وكيف يبني الإسلام المجتمع؟', en: 'What is the justice of women’s inheritance and Islamic ethics?' },
+    };
+
+    return {
+      replyLang,
+      replyLocale,
+      text: isArabicReply
+        ? `موسوعة «اليقين والبراهين» مرتّبة زمنياً في ٧ أبواب موثّقة من الأقدم إلى المعاصر؛ اختر الموضوع الذي يشغلك وسأعرض لك الحجة والبيان فوراً مع رابط الباب كاملاً:`
+        : `Our Certainty & Proofs encyclopedia is arranged chronologically in 7 verified chapters. Choose the question on your mind below or open the full encyclopedia:`,
+      findings: [
+        {
+          id: 'yaqeen:overview',
+          kind: 'encyclopedia',
+          sectionLabel: isArabicReply ? 'افتح موسوعة اليقين والبراهين كاملة' : 'Open Certainty & Proofs Encyclopedia',
+          reference: isArabicReply ? '٧ أبواب زمنية · موثّقة على منهج الأزهر الشريف' : '7 Chronological Chapters · Verified Scholarship',
+          snippet: isArabicReply
+            ? 'نشأة الكون ووجود الله · سيدنا آدم وتاريخ الكعبة · سيدنا عيسى والسيدة مريم · حفظ القرآن والسنّة · المتشابهات · الآيات الكونية · التساؤلات المعاصرة.'
+            : 'Cosmic origins & God’s existence · Prophet Adam & Kaaba history · Jesus & Mary · Quran & Sunnah preservation · Mutashabihat · Cosmic verses · Contemporary ethics.',
+          route: { view: 'encyclopedia', slug: 'yaqeen' },
+        },
+      ],
+      clarification: {
+        prompt: clarifyPrompts[loc] || clarifyPrompts.en,
+        options: YAQEEN_CHAPTERS.map((ch) => ({
+          label: ch.title[loc] || ch.title.ar,
+          query: isArabicReply
+            ? chapterQuickQueries[ch.id]?.ar || ch.title.ar
+            : chapterQuickQueries[ch.id]?.en || ch.title.en,
+        })),
+      },
       sources: [],
       isUnanswered: false,
       expandedTerms: [],

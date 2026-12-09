@@ -16,8 +16,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       en: 'Reflective reading, Surah exploration, and verified reference linking—keeping scripture distinct from translation and commentary',
     },
     mission: {
-      ar: 'مساحة هادئة ومهيبة لقراءة كتاب الله وتدبّره والوقوف على مقاصد السور، مع حفظ موضع القراءة وربط كل آية بتفسيرها الموثّق وعرض ترجمة المعاني مستقلة تماماً عن النص القرآني.',
-      en: 'A serene sanctuary for reading and reflecting upon the Book of God, preserving reading progress, linking verses to attributed exegesis, and keeping meaning translations strictly separate from the Arabic text.',
+      ar: 'مساحة مهيبة ومريحة لقراءة كتاب الله وتدبّره والوقوف على مقاصد السور، مع حفظ موضع القراءة وربط كل آية بتفسيرها الموثّق وعرض ترجمة المعاني مستقلة تماماً عن النص القرآني.',
+      en: 'A dignified sanctuary for reading and reflecting upon the Book of God, preserving reading progress, linking verses to attributed exegesis, and keeping meaning translations strictly separate from the Arabic text.',
     },
     whatYouWillFind: {
       ar: [
@@ -51,8 +51,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'quran-tadabbur',
         title: { ar: 'مساحات التدبّر والمعاني اليومية', en: 'Guided Reflection & Daily Pondering' },
         summary: {
-          ar: 'وقفات تدبّرية هادئة تربط معاني الآيات بالقلب والسلوك والسكينة اليومية وفق التفاسير المعتبرة.',
-          en: 'Calm, grounded reflections connecting Quranic guidance to inner peace and daily conduct.',
+          ar: 'وقفات تدبّرية عميقة تربط معاني الآيات بالقلب والسلوك والسكينة اليومية وفق التفاسير المعتبرة.',
+          en: 'Grounded reflections connecting Quranic guidance to inner peace and daily conduct.',
         },
         focusTopics: {
           ar: ['محبة الله والرحمة', 'السكينة والطمأنينة', 'الرجاء والتوبة', 'الأخلاق القرآنية'],
@@ -81,8 +81,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: 'Gentle daily reading routines, bookmarks, and comfortable typography without gamified pressure.',
         },
         focusTopics: {
-          ar: ['الورد اليومي الهادئ', 'العلامات المرجعية', 'تكبير الخط والوضع الليلي'],
-          en: ['Calm daily portion', 'Personal bookmarks', 'Adjustable reading typography'],
+          ar: ['الورد اليومي المنتظم', 'العلامات المرجعية', 'تكبير الخط والوضع الليلي'],
+          en: ['Steady daily portion', 'Personal bookmarks', 'Adjustable reading typography'],
         },
         requiredLayers: ['scripture'],
       },
@@ -285,7 +285,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         'معرفة الله عبر أسمائه الحسنى ومعاني الرحمة والقرب والأنس به.',
         'أركان الإيمان الستة بتدرّج يناسب المبتدئ والباحث على حد سواء.',
         'تعريف دقيق بالمصطلحات العقدية وأثر الإيمان في الطمأنينة النفسية والسلوك.',
-        'إجابات هادئة ومحترمة للتساؤلات المعاصرة حول المعنى والقدر والابتلاء.',
+        'إجابات رصينة ومحترمة للتساؤلات المعاصرة حول المعنى والقدر والابتلاء.',
       ],
       en: [
         'Knowing God through His Beautiful Names and the lived realities of mercy, hope, and nearness.',
@@ -325,11 +325,11 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'aqidah-questions',
         title: { ar: 'أسئلة المعنى واليقين المعاصرة', en: 'Contemporary Questions of Meaning & Certainty' },
         summary: {
-          ar: 'معالجة فكرية هادئة تحترم عقل السائل وتناقش أسئلة الغاية والابتلاء والعقل والنقل.',
+          ar: 'معالجة فكرية رصينة تحترم عقل السائل وتناقش أسئلة الغاية والابتلاء والعقل والنقل.',
           en: 'Respectful intellectual explorations of purpose, suffering, reason, and revelation.',
         },
         focusTopics: {
-          ar: ['معنى الوجود', 'حكمة الابتلاء', 'التكامل بين العقل والوحي', 'التعامل مع الشك الهادئ'],
+          ar: ['معنى الوجود', 'حكمة الابتلاء', 'التكامل بين العقل والوحي', 'التعامل مع التساؤلات الصادقة'],
           en: ['Meaning of existence', 'Understanding hardship', 'Reason & revelation', 'Navigating honest doubt'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary', 'human_sciences'],
@@ -429,7 +429,140 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         en: 'This encyclopedia presents verified general jurisprudence and respected scholarly schools. Complex personal, marital, or financial cases require direct consultation with a qualified mufti or recognized fatwa council.',
       },
     },
-    relatedIds: ['hadith', 'family', 'woman'],
+    relatedIds: ['hadith', 'yaqeen', 'family', 'woman'],
+    targetPhase: 3,
+  },
+  {
+    id: 'yaqeen',
+    order: 5.5,
+    group: 'islamic',
+    iconKey: 'compass',
+    title: { ar: 'اليقين والبراهين (الرد على الشبهات)', en: 'Certainty & Proofs (Answering Doubts)' },
+    shortTitle: { ar: 'اليقين والبراهين', en: 'Certainty & Proofs' },
+    subtitle: {
+      ar: 'موسوعة حوارية موثّقة لبناء اليقين والإجابة بالحجة والعقل والعلم عن الشبهات من الأقدم إلى المعاصر',
+      en: 'A documented dialogue encyclopedia answering doubts with reason, scholarship, and evidence from earliest origins to modern questions',
+    },
+    mission: {
+      ar: 'الإجابة على التساؤلات والشبهات المثارة حول الإسلام والقرآن والأنبياء والكون والحياة المعاصرة بلسان العقل والعلم والإنصاف، بالاعتماد على كبار علماء الأزهر الشريف ودار الإفتاء المصرية.',
+      en: 'Address questions and misconceptions around Islam, revelation, the Prophets, cosmology, and contemporary life with intellectual honesty, clear evidence, and recognized Al-Azhar scholarship.',
+    },
+    whatYouWillFind: {
+      ar: [
+        '٧ أبواب مرتّبة زمنياً من نشأة الكون ووجود الله حتى التساؤلات المعاصرة وبناء المجتمع.',
+        'تاريخ بناء الكعبة وإعادة بنائها عبر العصور، وحقيقة سيدنا عيسى والسيدة مريم عليهما السلام.',
+        'براهين حفظ القرآن والسنّة النبوية وتوضيح الآيات المتشابهات والآيات الكونية.',
+        'حوار إنساني راقٍ يجمع بين آية القرآن والبرهان العقلي والعلمي ومرجعيات الأزهر الموثّقة.',
+      ],
+      en: [
+        '7 chronological chapters from cosmic origins and existence of God to contemporary ethics and society.',
+        'The complete history of building the Kaaba and the Quranic honor of Jesus and Mary (peace be upon them).',
+        'Documented preservation of the Quran and Sunnah, alongside clear context for Mutashabihat and cosmic verses.',
+        'Respectful, mature dialogue uniting Quranic evidence, reason, and recognized Al-Azhar scholarship.',
+      ],
+    },
+    branches: [
+      {
+        id: 'origin-cosmos',
+        title: { ar: '١. نشأة الكون ووجود الله', en: '1. Cosmic Origins & Existence of God' },
+        summary: {
+          ar: 'البراهين العقلية والعلمية على وجود الخالق الحكيم وغاية الحياة الإنسانية.',
+          en: 'Rational and scientific proofs of a Wise Creator and the purpose of human life.',
+        },
+        focusTopics: {
+          ar: ['الصدفة والانفجار العظيم', 'الإتقان والضبط الدقيق', 'لماذا خُلقنا؟'],
+          en: ['Big Bang & fine-tuning', 'Design & purpose', 'Why do we exist?'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'adam-kaaba',
+        title: { ar: '٢. سيدنا آدم وتاريخ بناء الكعبة', en: '2. Prophet Adam & History of the Kaaba' },
+        summary: {
+          ar: 'قصة أول إنسان والتسلسل التاريخي الموثّق لبناء الكعبة المشرفة وإعادة بنائها عبر العصور.',
+          en: 'Human dignity from Adam and the documented historical timeline of the Kaaba across the ages.',
+        },
+        focusTopics: {
+          ar: ['تكريم آدم عليه السلام', 'إبراهيم وإسماعيل عليهما السلام', 'مراحل إعادة بناء الكعبة'],
+          en: ['Honor of Adam', 'Abraham & Ishmael', 'Rebuilding stages of the Kaaba'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'isa-maryam',
+        title: { ar: '٣. سيدنا عيسى والسيدة مريم عليها السلام', en: '3. Prophet Jesus & Lady Mary' },
+        summary: {
+          ar: 'المكانة الرفيعة للسيدة مريم وسيدنا عيسى في القرآن وحقيقة آية سورة النساء (١٥٧).',
+          en: 'The exalted status of Mary and Jesus in the Quran and the clarity of Surah An-Nisa 4:157.',
+        },
+        focusTopics: {
+          ar: ['تكريم السيدة مريم', 'معجزة ميلاد عيسى', 'توضيح آية النساء ١٥٧'],
+          en: ['Honor of Mary', 'Miraculous birth of Jesus', 'Understanding Surah An-Nisa 4:157'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'quran-sunnah',
+        title: { ar: '٤. حفظ القرآن الكريم وتوثيق السنّة', en: '4. Preservation of Quran & Sunnah' },
+        summary: {
+          ar: 'كيف حُفظ القرآن الكريم بالتواتر القطعي وجمع المصحف، وكيف أسّس المسلمون علم الإسناد.',
+          en: 'How the Quran was preserved through mass transmission and how Hadith scholars built Isnad science.',
+        },
+        focusTopics: {
+          ar: ['التواتر وجمع المصحف', 'علم الجرح والتعديل', 'صحيح البخاري ومسلم'],
+          en: ['Mass transmission', 'Isnad verification science', 'Sahih Al-Bukhari & Muslim'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'mutashabihat',
+        title: { ar: '٥. توضيح الآيات المتشابهات والسياق', en: '5. Context & Mutashabihat Verses' },
+        summary: {
+          ar: 'ردّ الآيات المتشابهات إلى المحكم وبيان خطر اقتطاع الآيات من سياقها التاريخي واللغوي.',
+          en: 'Reading verses within their complete linguistic and historical context alongside clear principles.',
+        },
+        focusTopics: {
+          ar: ['المحكم والمتشابه', 'سياق آيات القتال والبرّ', 'الإحسان إلى غير المسلمين'],
+          en: ['Clear & contextual verses', 'Context of defensive verses', 'Kindness & justice to all'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'cosmic-verses',
+        title: { ar: '٦. الآيات الكونية وشكل الأرض والعلم', en: '6. Cosmic Verses, Earth & Science' },
+        summary: {
+          ar: 'توضيح آيات بسط الأرض وتكوير الليل والنهار وإجماع علماء الإسلام على كروية الأرض.',
+          en: 'Clarifying Quranic expressions on the Earth and classical Muslim consensus on Earth’s sphericity.',
+        },
+        focusTopics: {
+          ar: ['كروية الأرض عند علماء الإسلام', 'معنى دحاها وسطحت', 'التكامل بين الوحي والعلم'],
+          en: ['Classical consensus on sphericity', 'Arabic linguistic precision', 'Harmony of revelation & science'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'ethics-society',
+        title: { ar: '٧. التساؤلات المعاصرة والمرأة وبناء المجتمع', en: '7. Contemporary Ethics, Women & Society' },
+        summary: {
+          ar: 'العدالة الحقيقية في ميراث المرأة، والصدق ومكارم الأخلاق أساساً لبناء المجتمع المتكامل.',
+          en: 'True justice in Islamic inheritance law and building an integrated society upon truthfulness and noble character.',
+        },
+        focusTopics: {
+          ar: ['حالات ميراث المرأة', 'الصدق والمؤاخاة', 'بناء الإنسان والمجتمع'],
+          en: ['Women’s inheritance justice', 'Honesty & brotherhood', 'Building character & society'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'منهجية التوثيق المعتمدة في موسوعة اليقين', en: 'Verified Scholarly Standard' },
+      body: {
+        ar: 'تعتمد جميع مواد هذه الموسوعة على المنهج الأزهري الوسطي ودار الإفتاء المصرية وكبار العلماء الموثّقين، بلسان الحوار العلمي الرصين والإنصاف دون تجريح أو تعصّب.',
+        en: 'All articles draw upon mainstream Al-Azhar and recognized classical and contemporary scholarship, presented with intellectual fairness and dignity.',
+      },
+    },
+    relatedIds: ['aqidah', 'fiqh', 'quran', 'seerah'],
     targetPhase: 3,
   },
   {
@@ -517,15 +650,15 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       en: 'Authenticated daily remembrances and supplications rooted in peace, gratitude, and nearness to God',
     },
     mission: {
-      ar: 'تقديم الأذكار والأدعية المأثورة من القرآن والسنة الصحيحة، مع توثيق كل ذكر ومصدره وبيان معناه بأسلوب هادئ يساعد على حضور القلب لا مجرد التكرار الآلي.',
-      en: 'Provide verified Quranic and Prophetic supplications with exact sourcing and gentle reflections on their meanings, encouraging presence of heart rather than mechanical repetition.',
+      ar: 'تقديم الأذكار والأدعية المأثورة من القرآن والسنة الصحيحة، مع توثيق كل ذكر ومصدره وبيان معناه بأسلوب واضح يساعد على حضور القلب لا مجرد التكرار الآلي.',
+      en: 'Provide verified Quranic and Prophetic supplications with exact sourcing and clear reflections on their meanings, encouraging presence of heart rather than mechanical repetition.',
     },
     whatYouWillFind: {
       ar: [
         'أذكار الصباح والمساء والنوم والصلاة بتخريج موثّق لكل ذكر.',
         'أدعية قرآنية ونبوية لمواقف الحياة: القلق، الامتنان، الكرب، الأسرة، وطلب الهداية.',
         'شرح لطيف لمعاني الأذكار يوقظ الخشوع وحضور القلب.',
-        'واجهة قراءة هادئة ملائمة للهاتف في الصباح والمساء.',
+        'واجهة قراءة مريحة ملائمة للهاتف في الصباح والمساء.',
       ],
       en: [
         'Morning, evening, sleep, and post-prayer remembrances with authenticated citations.',
@@ -586,8 +719,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     title: { ar: 'التلاوات والتواشيح والمواد الصوتية', en: 'Recitations & Audio Library' },
     shortTitle: { ar: 'التلاوات والصوتيات', en: 'Audio & Recitations' },
     subtitle: {
-      ar: 'مكتبة سمعية هادئة تضم أكثر من ٢٤٠ قارئاً للقرآن الكريم، والتواشيح والدروس الصوتية الموثّقة',
-      en: 'A serene listening library featuring 240+ Quran reciters, spiritual chants, and curated audio',
+      ar: 'مكتبة سمعية شاملة تضم أكثر من ٢٤٠ قارئاً للقرآن الكريم، والتلاوات النادرة والابتهالات التراثية',
+      en: 'A comprehensive listening library featuring 240+ Quran reciters, rare concerts, and devotional chants',
     },
     mission: {
       ar: 'توفير تجربة استماع مريحة ونقية للتلاوات القرآنية والابتهالات الراقية والمحاضرات المعرفية بجودة عالية وتنظيم يسير حسب القارئ والرواية والسورة.',
@@ -638,8 +771,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'audio-podcasts',
         title: { ar: 'مجالس وبودكاست الزاهد المعرفي', en: 'Al-Zahid Reflective Audio Sessions' },
         summary: {
-          ar: 'حلقات صوتية قصيرة وهادئة تجمع بين المعرفة الإسلامية والحياة اليومية.',
-          en: 'Calm, thoughtful audio episodes bridging Islamic wisdom and everyday life.',
+          ar: 'حلقات صوتية قصيرة وملهمة تجمع بين المعرفة الإسلامية والحياة اليومية.',
+          en: 'Thoughtful audio episodes bridging Islamic wisdom and everyday life.',
         },
         focusTopics: {
           ar: ['خواطر إيمانية', 'حوارات شبابية', 'قصص تربوية مسموعة'],
@@ -845,7 +978,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         'القوة الحقيقية في ضبط النفس عند الغضب وتحمل المسؤولية والصدق والوفاء.',
         'ملف «القوامة» المحوري بمراجعة شرعية متخصصة تميّز الرعاية عن القهر والسيطرة.',
         'العمل والكسب الطيب والإنفاق والأبوة الحانية والمروءة في المواقف اليومية.',
-        'خطاب هادئ ومحترم يتيح للقارئ اكتشاف المعنى بنفسه دون وعظ أو وصاية.',
+        'خطاب صادق ومحترم يتيح للقارئ اكتشاف المعنى بنفسه دون وعظ أو وصاية.',
       ],
       en: [
         'True strength framed around self-control in anger, accountability, honesty, and keeping promises.',
@@ -1043,8 +1176,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'family-parenting',
         title: { ar: 'التربية الواعية والعلاقة بين الأجيال', en: 'Conscious Parenting & Generational Bridges' },
         summary: {
-          ar: 'كيف نربي أبناءنا بالقدوة والإنصات والرحمة والحزم الهادئ دون قسوة أو إهمال؟',
-          en: 'Raising children with presence, listening, calm boundaries, and living example rather than harshness.',
+          ar: 'كيف نربي أبناءنا بالقدوة والإنصات والرحمة والحزم الحكيم دون قسوة أو إهمال؟',
+          en: 'Raising children with presence, listening, wise boundaries, and living example rather than harshness.',
         },
         focusTopics: {
           ar: ['الطفولة والمراهقة', 'الحوار مع الأبناء', 'غرس القيم بالقدوة', 'التوازن الرقمي في البيت'],
@@ -1085,8 +1218,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     title: { ar: 'أنت السفير', en: 'You Are the Ambassador' },
     shortTitle: { ar: 'أنت السفير', en: 'The Ambassador' },
     subtitle: {
-      ar: 'تحويل المعرفة إلى سلوك جميل وقدوة هادئة في البيت والعمل والشارع والعالم الرقمي',
-      en: 'Turning knowledge into lived character and quiet example at home, work, in public, and online',
+      ar: 'تحويل المعرفة إلى سلوك جميل وقدوة مشرّفة في البيت والعمل والشارع والعالم الرقمي',
+      en: 'Turning knowledge into lived character and honorable example at home, work, in public, and online',
     },
     mission: {
       ar: 'مساحة عملية تفاعلية تساعد الإنسان على تمثّل القيم الإسلامية سلوكاً ورفقاً وإتقاناً في تفاصيل اليوم، دون اختزال الأخلاق في نقاط تنافسية سطحية أو مراقبة لتديّن المستخدم.',
@@ -1095,7 +1228,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     whatYouWillFind: {
       ar: [
         'مواقف أخلاقية قصيرة من واقع العمل والشارع والبيت والإنترنت تدعو للتفكير والاختيار الواعي.',
-        'تحديات اختيارية هادئة لبناء عادات الإحسان والرفق دون نظام نقاط سطحي.',
+        'تحديات عملية يومية لبناء عادات الإحسان والرفق دون نظام نقاط سطحي.',
         'قصص ملهمة من السيرة والتاريخ تُظهر أثر الخلق الحسن في القلوب.',
         'أسئلة تأملية شخصية يحتفظ بها المستخدم لنفسه دون أي رقابة أو تقييم خارجي.',
       ],
@@ -1214,7 +1347,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: 'When pressure or shortcomings weigh heavy: rising again through mercy and hope without despair.',
         },
         focusTopics: {
-          ar: ['التعامل مع القلق', 'التوبة والرجاء', 'الاستمرارية الهادئة', 'متى أطلب مساعدة مختص؟'],
+          ar: ['التعامل مع القلق', 'التوبة والرجاء', 'الاستمرارية المتوازنة', 'متى أطلب مساعدة مختص؟'],
           en: ['Navigating anxiety', 'Renewal & hope', 'Steady small steps', 'Knowing when to seek support'],
         },
         requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
@@ -1261,7 +1394,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           ar: 'قصص قصيرة دافئة عن خلق الله واللطف مع الأسرة والحيوان والأذكار اليسيرة.',
           en: 'Short, warm stories celebrating God’s creation, kindness to family and animals, and simple daily words.',
         },
-        approach: { ar: 'سرد بصري هادئ بمشاركة ولي الأمر', en: 'Calm visual storytelling read alongside a parent' },
+        approach: { ar: 'سرد بصري ممتع بمشاركة ولي الأمر', en: 'Engaging visual storytelling read alongside a parent' },
       },
       {
         id: 'buds-7-9',
@@ -1288,7 +1421,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         range: { ar: '١٣ – ١٥ سنة', en: 'Ages 13 – 15' },
         title: { ar: 'جسر الوعي نحو شباب الزاهد', en: 'Bridge of Awareness to Youth' },
         description: {
-          ar: 'الانتقال الهادئ نحو الوعي بالهوية والمشاعر والتفكير النقدي وتنظيم الوقت والقدوات.',
+          ar: 'الانتقال الواعي نحو بناء الهوية والمشاعر والتفكير النقدي وتنظيم الوقت والقدوات.',
           en: 'A thoughtful bridge into identity, emotional awareness, critical thinking, and inspiring role models.',
         },
         approach: { ar: 'أسئلة تأملية وحوار مفتوح يحترم نضجهم', en: 'Thoughtful questions respecting emerging maturity' },
@@ -1297,7 +1430,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'buds-stories',
-        title: { ar: 'مكتبة القصص التربوية الهادئة', en: 'Gentle Educational Stories' },
+        title: { ar: 'مكتبة القصص التربوية الملهمة', en: 'Inspiring Educational Stories' },
         summary: {
           ar: 'قصص مصنّفة حسب الفئة العمرية تغرس الرحمة والصدق وحب الله بأسلوب دافئ.',
           en: 'Age-tiered stories nurturing mercy, honesty, and love of God.',
@@ -1316,8 +1449,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: 'Shared parent-child reflection prompts designed away from addictive screen loops.',
         },
         focusTopics: {
-          ar: ['أسئلة قبل النوم', 'مشاريع خير صغيرة', 'ألعاب تفكير هادئة'],
-          en: ['Bedtime conversations', 'Small kindness projects', 'Calm thinking activities'],
+          ar: ['أسئلة قبل النوم', 'مشاريع خير صغيرة', 'ألعاب تفكير ممتعة'],
+          en: ['Bedtime conversations', 'Small kindness projects', 'Engaging thinking activities'],
         },
         requiredLayers: ['editorial_summary', 'human_sciences'],
       },
@@ -1457,8 +1590,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'community-reflections',
         title: { ar: 'مجالس التدبّر والمشاركة المعرفية', en: 'Reflection & Reading Circles' },
         summary: {
-          ar: 'مشاركة الفوائد والخواطر الشخصية المرتبطة بالموسوعات بلغة محترمة وهادئة.',
-          en: 'Sharing personal takeaways and book reflections in a calm, respectful tone.',
+          ar: 'مشاركة الفوائد والخواطر الشخصية المرتبطة بالموسوعات بلغة محترمة وراقية.',
+          en: 'Sharing personal takeaways and book reflections in a respectful tone.',
         },
         focusTopics: {
           ar: ['خواطر قراءة', 'تجارب حياتية ملهمة', 'أسئلة للتأمل المشترك'],
@@ -1576,8 +1709,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       en: 'Your saved encyclopedias, bookmarks, reading comfort settings, and full privacy control',
     },
     mission: {
-      ar: 'مساحة شخصية هادئة تحفظ فيها ما يهمك من الموسوعات والأقسام والمواد، وتضبط فيها مظهر القراءة وحجم الخط وإعدادات الخصوصية بكل شفافية وتحكم.',
-      en: 'A quiet personal shelf where you organize saved encyclopedias, branches, and future bookmarks while controlling reading comfort and data privacy.',
+      ar: 'مساحة شخصية منظّمة تحفظ فيها ما يهمك من الموسوعات والأقسام والمواد، وتضبط فيها مظهر القراءة وحجم الخط وإعدادات الخصوصية بكل شفافية وتحكم.',
+      en: 'An organized personal shelf where you save encyclopedias, branches, and bookmarks while controlling reading comfort and data privacy.',
     },
     whatYouWillFind: {
       ar: [

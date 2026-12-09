@@ -9,10 +9,13 @@ import {
   ChevronUp,
   Film,
   Gamepad2,
+  GitBranch,
   HeartHandshake,
   Home,
   Palette,
+  ShieldCheck,
   Star,
+  Tv,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -45,6 +48,13 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: string;
     agePrefix: string;
     minSuffix: string;
+    parentsBtn: string;
+    parentsTitle: string;
+    parentsSubtitle: string;
+    parentsStoriesDone: string;
+    parentsVideosDone: string;
+    parentsPrivacyNote: string;
+    parentsManageTree: string;
   }
 > = {
   ar: {
@@ -59,6 +69,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'محاولة جميلة! جرّب إجابة أخرى يا بطل.',
     agePrefix: 'الفئة:',
     minSuffix: 'دقائق',
+    parentsBtn: 'للوالدين',
+    parentsTitle: 'ركن متابعة الوالدين',
+    parentsSubtitle:
+      'تابع تقدّم طفلك في القصص والألعاب وحلقات الأنبياء، وتحكّم في الأقسام المسموحة له بكل أمان.',
+    parentsStoriesDone: 'قصص مكتملة',
+    parentsVideosDone: 'حلقات الأنبياء',
+    parentsPrivacyNote: 'بيئة آمنة بالكامل: بلا إعلانات، بلا محادثات مع غرباء، وبلا أي تتبع.',
+    parentsManageTree: 'إدارة صلاحيات الطفل من شجرة العائلة',
   },
   en: {
     play: "Let's Play",
@@ -72,6 +90,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Nice try! Pick another answer, hero.',
     agePrefix: 'Ages',
     minSuffix: 'min',
+    parentsBtn: 'Parents',
+    parentsTitle: 'Parent Oversight & Progress',
+    parentsSubtitle:
+      'Follow your child’s stories, games, and Prophet episodes, and customize allowed sections safely.',
+    parentsStoriesDone: 'Stories Done',
+    parentsVideosDone: 'Episodes Watched',
+    parentsPrivacyNote: '100% safe space: zero ads, zero stranger chat, zero tracking.',
+    parentsManageTree: 'Manage Child Permissions in Family Tree',
   },
   fr: {
     play: 'Jouons !',
@@ -85,6 +111,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Bel essai ! Choisis une autre réponse.',
     agePrefix: 'Âge',
     minSuffix: 'min',
+    parentsBtn: 'Parents',
+    parentsTitle: 'Espace Suivi des Parents',
+    parentsSubtitle:
+      'Suivez les progrès de votre enfant et gérez les sections autorisées en toute sécurité.',
+    parentsStoriesDone: 'Histoires lues',
+    parentsVideosDone: 'Épisodes vus',
+    parentsPrivacyNote: 'Espace 100 % sûr : sans publicité, sans chat avec des inconnus.',
+    parentsManageTree: 'Gérer les accès dans l’Arbre Familial',
   },
   nl: {
     play: 'Spelen!',
@@ -98,6 +132,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Goede poging! Probeer een ander antwoord.',
     agePrefix: 'Leeftijd',
     minSuffix: 'min',
+    parentsBtn: 'Ouders',
+    parentsTitle: 'Ouderoverzicht & Begeleiding',
+    parentsSubtitle:
+      'Volg de voortgang van je kind en stel toegestane onderdelen veilig in.',
+    parentsStoriesDone: 'Verhalen klaar',
+    parentsVideosDone: 'Afleveringen',
+    parentsPrivacyNote: '100% veilig: geen advertenties, geen chat met onbekenden.',
+    parentsManageTree: 'Beheer toegang in Stamboom',
   },
   de: {
     play: 'Spielen!',
@@ -111,6 +153,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Schöner Versuch! Probiere eine andere Antwort.',
     agePrefix: 'Alter',
     minSuffix: 'Min',
+    parentsBtn: 'Eltern',
+    parentsTitle: 'Elternbereich & Fortschritt',
+    parentsSubtitle:
+      'Verfolge den Lernfortschritt deines Kindes und passe freigegebene Bereiche sicher an.',
+    parentsStoriesDone: 'Geschichten',
+    parentsVideosDone: 'Folgen gesehen',
+    parentsPrivacyNote: '100 % sicher: keine Werbung, kein Fremd-Chat, kein Tracking.',
+    parentsManageTree: 'Freigaben im Stammbaum verwalten',
   },
   tr: {
     play: 'Oynayalım!',
@@ -124,6 +174,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Güzel deneme! Başka bir cevap seç.',
     agePrefix: 'Yaş',
     minSuffix: 'dk',
+    parentsBtn: 'Ebeveyn',
+    parentsTitle: 'Anne-Baba Takip Köşesi',
+    parentsSubtitle:
+      'Çocuğunuzun hikayelerini ve izlediği bölümleri takip edin, izin verilen bölümleri yönetin.',
+    parentsStoriesDone: 'Tamamlanan Hikaye',
+    parentsVideosDone: 'İzlenen Bölüm',
+    parentsPrivacyNote: '%100 güvenli ortam: reklamsız, yabancılarla sohbet yok.',
+    parentsManageTree: 'Aile Ağacından İzinleri Yönet',
   },
   id: {
     play: 'Ayo Bermain!',
@@ -137,6 +195,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Usaha bagus! Coba jawaban lain ya.',
     agePrefix: 'Usia',
     minSuffix: 'mnt',
+    parentsBtn: 'Orang Tua',
+    parentsTitle: 'Pantauan Orang Tua',
+    parentsSubtitle:
+      'Pantau kemajuan cerita dan video anak Anda, serta atur bagian yang diizinkan.',
+    parentsStoriesDone: 'Cerita Selesai',
+    parentsVideosDone: 'Episode Ditonton',
+    parentsPrivacyNote: '100% aman: tanpa iklan, tanpa obrolan dengan orang asing.',
+    parentsManageTree: 'Atur Izin Anak di Pohon Keluarga',
   },
   it: {
     play: 'Giochiamo!',
@@ -150,6 +216,14 @@ const BUDS_TAB_LABELS: Record<
     tryAgainLabel: 'Bel tentativo! Prova un’altra risposta.',
     agePrefix: 'Età',
     minSuffix: 'min',
+    parentsBtn: 'Genitori',
+    parentsTitle: 'Area Genitori e Progressi',
+    parentsSubtitle:
+      'Segui i progressi di tuo figlio e gestisci in sicurezza le sezioni consentite.',
+    parentsStoriesDone: 'Storie lette',
+    parentsVideosDone: 'Episodi visti',
+    parentsPrivacyNote: 'Spazio 100% sicuro: niente pubblicità, nessuna chat con estranei.',
+    parentsManageTree: 'Gestisci permessi nell’Albero Familiare',
   },
 };
 
@@ -191,6 +265,17 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({ init
   const [progress, setProgress] = useState<BudsProgress>(() => loadBudsProgress());
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showParentTip, setShowParentTip] = useState<boolean>(false);
+  const [showParentsCorner, setShowParentsCorner] = useState<boolean>(false);
+  const [watchedVideosCount] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('zahed_kids_watched_videos_v1');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  });
   const readerTopRef = useRef<HTMLDivElement | null>(null);
 
   const totalStars = progress.stars + arcadeStars;
@@ -300,8 +385,80 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({ init
               <Star className="w-4 h-4 fill-current" />
               <span>{copy.starsLabel(totalStars)}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowParentsCorner((v) => !v)}
+              aria-expanded={showParentsCorner}
+              className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showParentsCorner
+                  ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] border-[var(--zahed-gold)]'
+                  : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>{tabLabels.parentsBtn}</span>
+            </button>
           </div>
         </div>
+
+        {/* Redesigned Clean Parental Oversight Panel */}
+        {showParentsCorner && (
+          <div className="rounded-2xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-gold)] p-4 sm:p-5 space-y-4 shadow-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center gap-2">
+                  <HeartHandshake className="w-5 h-5 shrink-0" />
+                  <span>{tabLabels.parentsTitle}</span>
+                </h3>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {tabLabels.parentsSubtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-center">
+                <div className="text-lg font-bold text-amber-600 dark:text-amber-300 tabular-nums">
+                  {totalStars} ★
+                </div>
+                <div className="text-[11px] font-semibold text-[var(--text-muted)] mt-0.5">
+                  {copy.starsLabel(totalStars).replace(String(totalStars), '').trim() || '★'}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-center">
+                <div className="text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                  {progress.completedStoryIds.length}/{PROPHET_STORIES.length}
+                </div>
+                <div className="text-[11px] font-semibold text-[var(--text-muted)] mt-0.5">
+                  {tabLabels.parentsStoriesDone}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-center">
+                <div className="text-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  {watchedVideosCount}/23
+                </div>
+                <div className="text-[11px] font-semibold text-[var(--text-muted)] mt-0.5 inline-flex items-center justify-center gap-1">
+                  <Tv className="w-3 h-3 shrink-0" />
+                  <span>{tabLabels.parentsVideosDone}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/5 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>{tabLabels.parentsPrivacyNote}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'account', tab: 'family' })}
+              className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <GitBranch className="w-4 h-4 shrink-0" />
+              <span>{tabLabels.parentsManageTree}</span>
+            </button>
+          </div>
+        )}
 
         {/* Main 3-Tab Section Switcher */}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -454,26 +611,28 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({ init
                       ))}
                     </div>
 
-                    {/* Golden Moral Takeaway Box */}
-                    <div className="rounded-xl border border-[var(--zahed-gold)]/50 bg-[var(--zahed-gold)]/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1 min-w-0 flex-1">
+                    {/* Golden Moral Takeaway & Kid Appreciation Certificate Card (Clean Vertical Stack — Zero Mobile Overlap!) */}
+                    <div className="rounded-2xl border-2 border-[var(--zahed-gold)]/55 bg-[var(--zahed-gold)]/10 p-4 sm:p-5 flex flex-col gap-3.5">
+                      <div className="space-y-1.5">
                         <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                          <BookOpen className="w-4 h-4" />
+                          <BookOpen className="w-4 h-4 shrink-0" />
                           <span>{copy.moralTitle}</span>
                         </div>
-                        <p className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                        <p className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] leading-relaxed">
                           {loc.moral}
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDesignCertificate(activeStory)}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                      >
-                        <Palette className="w-3.5 h-3.5" />
-                        <span>{copy.certificateBtn}</span>
-                      </button>
+                      <div className="pt-2 border-t border-[var(--zahed-gold)]/25 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDesignCertificate(activeStory)}
+                          className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 transition-opacity"
+                        >
+                          <Palette className="w-4 h-4 shrink-0" />
+                          <span>{copy.certificateBtn}</span>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Interactive 2-Question Mini Quiz */}
@@ -545,28 +704,38 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({ init
                       </div>
                     </div>
 
-                    {/* Collapsible Parent Guide */}
-                    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+                    {/* Redesigned Dignified Parent Guidance Box */}
+                    <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
                       <button
                         type="button"
                         onClick={() => setShowParentTip((v) => !v)}
                         aria-expanded={showParentTip}
-                        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[var(--text-primary)] cursor-pointer hover:bg-[var(--bg-canvas)]/60"
+                        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-start text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer hover:bg-[var(--bg-canvas)]/70 transition-colors"
                       >
-                        <span className="inline-flex items-center gap-1.5">
-                          <HeartHandshake className="w-4 h-4 text-[var(--accent-secondary)]" />
+                        <span className="inline-flex items-center gap-2">
+                          <HeartHandshake className="w-4 h-4 shrink-0" />
                           <span>{showParentTip ? copy.parentGuideHide : copy.parentGuideShow}</span>
                         </span>
                         {showParentTip ? (
-                          <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+                          <ChevronUp className="w-4 h-4 shrink-0" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+                          <ChevronDown className="w-4 h-4 shrink-0" />
                         )}
                       </button>
                       {showParentTip && (
-                        <p className="px-4 pb-3.5 pt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-hairline)]">
-                          {loc.parentTip}
-                        </p>
+                        <div className="px-4 pb-4 pt-3 space-y-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40">
+                          <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+                            {loc.parentTip}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => navigate({ view: 'account', tab: 'family' })}
+                            className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--zahed-gold)]"
+                          >
+                            <GitBranch className="w-3.5 h-3.5" />
+                            <span>{tabLabels.parentsManageTree}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
 

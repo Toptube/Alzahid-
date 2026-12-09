@@ -37,6 +37,7 @@ import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWork
 import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
 import { AsmaUlHusnaWorkspace } from '../components/aqidah/AsmaUlHusnaWorkspace';
+import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -526,6 +527,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         </div>
       )}
 
+      {slug === 'yaqeen' && <YaqeenProofsWorkspace initialBranchId={initialBranchId} />}
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader initialBranchId={initialBranchId} />}
       {slug === 'aqidah' && (
