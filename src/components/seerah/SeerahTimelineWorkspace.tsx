@@ -6,7 +6,6 @@ import {
   Compass,
   MapPin,
   Palette,
-  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
@@ -175,7 +174,7 @@ export const SeerahTimelineWorkspace: React.FC = () => {
           {/* Practical Lessons */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2">
             <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Compass className="w-3.5 h-3.5" />
               <span>{copy.lessonsHeading}:</span>
             </div>
             <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] list-disc ps-5 leading-relaxed">

@@ -35,8 +35,8 @@ export const AssistantFloatingPreview: React.FC = () => {
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 {lang === 'ar'
-                  ? 'قيد التجهيز للمرحلة ٥ — بحث موثّق بلا أي API خارجي'
-                  : 'Scheduled for Stage 5 — Zero-API Verified Encyclopedia Search'}
+                  ? 'بحث موثّق داخل موسوعات الزاهد المعتمدة'
+                  : 'Verified search across Al-Zahid’s approved encyclopedias'}
               </p>
             </div>
             <button
@@ -51,8 +51,8 @@ export const AssistantFloatingPreview: React.FC = () => {
 
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             {lang === 'ar'
-              ? 'أهلاً بك يا صديقي! في المرحلة الخامسة سأساعدك بالبحث المباشر داخل نصوص الموسوعة المعتمدة فقط وبمصادرها دون أي ذكاء اصطناعي خارجي. وحتى ذلك الحين يمكنك استخدام البحث الشامل الآن.'
-              : 'Welcome! In Stage 5, this assistant will search directly across approved encyclopedia texts with exact citations and zero external AI APIs. In the meantime, try Comprehensive Search.'}
+              ? 'أهلاً بك يا صديقي! أساعدك في الوصول السريع إلى نصوص الموسوعة المعتمدة بمصادرها الشرعية والعلمية الموثّقة.'
+              : 'Welcome! I help you search directly across Al-Zahid’s verified encyclopedia texts with their authentic scholarly references.'}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">

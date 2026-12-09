@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Globe,
+  Home,
   LayoutDashboard,
   Menu,
   Moon,
@@ -31,6 +32,11 @@ import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
 import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
 import { WorshipOnboardingModal, openPermissionsSetupWizard } from './WorshipOnboardingModal';
 import { BackgroundQuranBar } from './BackgroundQuranBar';
+import { FamilyInviteWelcomeBanner } from './account/FamilyInviteWelcomeBanner';
+import {
+  loadActiveChildMode,
+  type ActiveChildModeState,
+} from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 
 interface LayoutShellProps {
@@ -50,6 +56,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     t,
     route,
     navigate,
+    canGoBack,
+    canGoForward,
+    goBack,
+    goForward,
+    goHome,
     bookmarks,
   } = useApp();
   const { user, isStaff } = useAuth();
@@ -104,20 +115,41 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   // CRITICAL REQUIREMENT (Section 6 & 28): All encyclopedia submenus start CLOSED by default on first entry.
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [activeChildMode, setActiveChildMode] = useState<ActiveChildModeState | null>(() =>
+    loadActiveChildMode()
+  );
+
+  useEffect(() => {
+    const syncChildMode = () => setActiveChildMode(loadActiveChildMode());
+    window.addEventListener('zahed:child-mode-changed', syncChildMode);
+    window.addEventListener('zahed:backup-restored', syncChildMode);
+    window.addEventListener('storage', syncChildMode);
+    return () => {
+      window.removeEventListener('zahed:child-mode-changed', syncChildMode);
+      window.removeEventListener('zahed:backup-restored', syncChildMode);
+      window.removeEventListener('storage', syncChildMode);
+    };
+  }, []);
 
   const groupedEncyclopedias = useMemo(() => {
     const orderMap = new Map(settings.menu.encyclopediaOrder.map((id, idx) => [id, idx]));
     const hiddenSet = new Set(settings.menu.hiddenEncyclopediaIds);
+    const childAllowed =
+      activeChildMode && activeChildMode.tier !== 'adult'
+        ? new Set(activeChildMode.allowedSlugs)
+        : null;
     const orderedAll = [...ENCYCLOPEDIAS]
-      .filter((e) => !hiddenSet.has(e.id))
+      .filter((e) => !hiddenSet.has(e.id) && (!childAllowed || childAllowed.has(e.id)))
       .sort((a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100));
 
-    return settings.menu.groupOrder.map((groupId) => ({
-      id: groupId,
-      meta: t.groups[groupId],
-      items: orderedAll.filter((e) => e.group === groupId),
-    }));
-  }, [t, settings.menu]);
+    return settings.menu.groupOrder
+      .map((groupId) => ({
+        id: groupId,
+        meta: t.groups[groupId],
+        items: orderedAll.filter((e) => e.group === groupId),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [t, settings.menu, activeChildMode]);
 
   const navCustomPages = useMemo(
     () => publishedPages.filter((p) => p.pageType === 'custom' && p.showInNav),
@@ -709,6 +741,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </div>
       )}
 
+      <FamilyInviteWelcomeBanner />
+
       {/* Main Workspace: Persistent Desktop Sidebar + Content Column */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
         <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
@@ -716,7 +750,88 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className="flex-1 px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
+          {(route.view !== 'home' || canGoForward) && (
+            <nav
+              aria-label={lang === 'ar' ? 'شريط التنقل السريع' : 'Quick Page Navigation'}
+              className="px-4 sm:px-6 lg:px-10 pt-3 pb-1 flex items-center justify-between gap-2 max-w-[1440px] w-full"
+            >
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={goBack}
+                  disabled={!canGoBack}
+                  aria-label={lang === 'ar' ? 'رجوع للصفحة السابقة' : 'Back to previous page'}
+                  className="min-h-[36px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  {lang === 'ar' ? (
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <ChevronLeft className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {locale === 'ar'
+                      ? 'رجوع'
+                      : locale === 'fr'
+                        ? 'Retour'
+                        : locale === 'nl'
+                          ? 'Terug'
+                          : locale === 'de'
+                            ? 'Zurück'
+                            : locale === 'tr'
+                              ? 'Geri'
+                              : locale === 'id'
+                                ? 'Kembali'
+                                : locale === 'it'
+                                  ? 'Indietro'
+                                  : 'Back'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={goForward}
+                  disabled={!canGoForward}
+                  aria-label={lang === 'ar' ? 'الصفحة التالية' : 'Forward'}
+                  className="min-h-[36px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <span>
+                    {locale === 'ar'
+                      ? 'للأمام'
+                      : locale === 'fr'
+                        ? 'Suivant'
+                        : locale === 'nl'
+                          ? 'Vooruit'
+                          : locale === 'de'
+                            ? 'Vor'
+                            : locale === 'tr'
+                              ? 'İleri'
+                              : locale === 'id'
+                                ? 'Maju'
+                                : locale === 'it'
+                                  ? 'Avanti'
+                                  : 'Forward'}
+                  </span>
+                  {lang === 'ar' ? (
+                    <ChevronLeft className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  )}
+                </button>
+              </div>
+
+              {route.view !== 'home' && (
+                <button
+                  type="button"
+                  onClick={goHome}
+                  aria-label={t.nav.home}
+                  className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Home className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.nav.home}</span>
+                </button>
+              )}
+            </nav>
+          )}
+          <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
             {children}
           </main>
 

@@ -6,7 +6,7 @@ import {
   Circle,
   Palette,
   RotateCcw,
-  Sparkles,
+  Compass,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
@@ -185,7 +185,7 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="text-xs font-bold text-[var(--zahed-gold)] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Compass className="w-3.5 h-3.5" />
               <span>{isAr ? 'خطة ختم القرآن الكريم' : 'Quran Khatmah Planner'}</span>
             </div>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold">

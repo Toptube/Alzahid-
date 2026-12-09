@@ -3,17 +3,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Clock,
   Compass,
   Headphones,
   MessageSquareQuote,
-  Moon,
   Palette,
   RotateCcw,
   ScrollText,
-  Search,
-  ShieldCheck,
-  Sparkles,
+  Smartphone,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -24,6 +20,7 @@ import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
+import { AlZahidInteractiveHero } from '../components/home/AlZahidInteractiveHero';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
 import { getTodayKey, loadDailyTasksState } from '../lib/dailyTasksService';
 import {
@@ -46,6 +43,10 @@ import {
   triggerGentleVibration,
   unlockAudioContext,
 } from '../lib/worshipAudioEngine';
+import {
+  loadActiveChildMode,
+  type ActiveChildModeState,
+} from '../lib/familyTreeService';
 
 const LAYER_IDS: KnowledgeLayerId[] = [
   'scripture',
@@ -145,16 +146,24 @@ export const HomePage: React.FC = () => {
   const [miniCount, setMiniCount] = useState<number>(0);
   const [progress, setProgress] = useState(() => readQuickProgress());
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  const [activeChildMode, setActiveChildMode] = useState<ActiveChildModeState | null>(() =>
+    loadActiveChildMode()
+  );
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(new Date()), 30000);
-    const onRefresh = () => setProgress(readQuickProgress());
+    const onRefresh = () => {
+      setProgress(readQuickProgress());
+      setActiveChildMode(loadActiveChildMode());
+    };
     window.addEventListener('zahed:fasting-changed', onRefresh);
+    window.addEventListener('zahed:child-mode-changed', onRefresh);
     window.addEventListener('zahed:backup-restored', onRefresh);
     window.addEventListener('storage', onRefresh);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('zahed:fasting-changed', onRefresh);
+      window.removeEventListener('zahed:child-mode-changed', onRefresh);
       window.removeEventListener('zahed:backup-restored', onRefresh);
       window.removeEventListener('storage', onRefresh);
     };
@@ -213,24 +222,25 @@ export const HomePage: React.FC = () => {
   const visibleGroups = useMemo(() => {
     const orderMap = new Map(settings.menu.encyclopediaOrder.map((id, idx) => [id, idx]));
     const hiddenSet = new Set(settings.menu.hiddenEncyclopediaIds);
+    const childAllowed =
+      activeChildMode && activeChildMode.tier !== 'adult'
+        ? new Set(activeChildMode.allowedSlugs)
+        : null;
     const orderedAll = [...ENCYCLOPEDIAS]
-      .filter((e) => !hiddenSet.has(e.id))
+      .filter((e) => !hiddenSet.has(e.id) && (!childAllowed || childAllowed.has(e.id)))
       .sort(
         (a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100)
       );
 
     const groupsToShow = activeGroup === 'all' ? settings.menu.groupOrder : [activeGroup];
-    return groupsToShow.map((groupId) => ({
-      id: groupId,
-      meta: t.groups[groupId],
-      items: orderedAll.filter((enc) => enc.group === groupId),
-    }));
-  }, [activeGroup, t, settings.menu]);
-
-  const heroHeadline =
-    (isAr ? cmsHome?.titleAr : cmsHome?.titleEn || cmsHome?.titleAr) || t.home.heroHeadline;
-  const heroLead =
-    (isAr ? cmsHome?.subtitleAr : cmsHome?.subtitleEn || cmsHome?.subtitleAr) || t.home.heroLead;
+    return groupsToShow
+      .map((groupId) => ({
+        id: groupId,
+        meta: t.groups[groupId],
+        items: orderedAll.filter((enc) => enc.group === groupId),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [activeGroup, t, settings.menu, activeChildMode]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,127 +268,26 @@ export const HomePage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-10 sm:space-y-14">
       {/* =====================================================================
-          1. HERO SECTION — Clean Editorial Sanctuary + Live Prayer & Hijri Pulse
+          1. INTERACTIVE STORYTELLING HERO — Warm Welcome + 5-Stop Guided Tour
           ===================================================================== */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-7 sm:px-9 sm:py-10 space-y-7">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
-            <div>
-              <span>{t.home.heroKicker}</span>
-              <span aria-hidden="true" className="mx-2 text-[var(--zahed-gold)]">·</span>
-              <span>{t.brand.tagline}</span>
-            </div>
-            <span className="font-scripture text-sm text-[var(--text-muted)]">
-              {t.brand.motto}
-            </span>
-          </div>
-
-          <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] max-w-3xl">
-            {heroHeadline}
-          </h1>
-
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl leading-relaxed">
-            {heroLead}
-          </p>
-
-          {/* Working Global Search Entry */}
-          <form onSubmit={handleSearchSubmit} className="max-w-3xl">
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search
-                  className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder={t.home.searchPlaceholder}
-                  aria-label={t.nav.search}
-                  className="w-full min-h-[46px] ps-10 pe-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors"
-                />
-              </div>
-              <button
-                type="submit"
-                className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {t.home.searchButton}
-              </button>
-            </div>
-          </form>
-
-          {/* Secondary Actions */}
-          <div className="flex flex-wrap items-center gap-4 text-sm">
-            <button
-              type="button"
-              onClick={() =>
-                document
-                  .getElementById('encyclopedias-gateway')
-                  ?.scrollIntoView({ behavior: 'smooth' })
-              }
-              className="inline-flex items-center gap-1.5 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer py-1"
-            >
-              <span>{t.home.exploreEncyclopedias}</span>
-              <DirArrow className="w-4 h-4" />
-            </button>
-            <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
-              className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer py-1"
-            >
-              <ShieldCheck className="w-4 h-4 text-[var(--accent-secondary)]" />
-              <span>{t.home.readMethodology}</span>
-            </button>
-          </div>
-
-          {heroGlobalButtons.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2.5">
+      <AlZahidInteractiveHero
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        onSearchSubmit={handleSearchSubmit}
+        searchPlaceholder={t.home.searchPlaceholder}
+        searchButtonLabel={t.home.searchButton}
+        livePrayer={livePrayer}
+        hijriFormatted={isAr ? hijri.formattedAr : hijri.formattedEn}
+        extraHeroButtons={
+          heroGlobalButtons.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {heroGlobalButtons.map((btn) => (
                 <CmsActionButton key={btn.id} btn={btn} />
               ))}
             </div>
-          )}
-        </div>
-
-        {/* Live Prayer Countdown & Hijri Date Interactive Bar */}
-        <div className="pt-5 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm">
-            <span className="inline-flex items-center gap-1.5 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-              <Clock className="w-4 h-4 shrink-0" />
-              <span>
-                {isAr
-                  ? `الصلاة القادمة: ${livePrayer.nextName} (${livePrayer.nextTime}) · ${livePrayer.countdown}`
-                  : `Next Prayer: ${livePrayer.nextName} (${livePrayer.nextTime}) · ${livePrayer.countdown}`}
-              </span>
-            </span>
-            <span className="text-[var(--text-muted)] hidden sm:inline" aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] tabular-nums">
-              <Moon className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
-              <span>
-                {isAr ? hijri.formattedAr : hijri.formattedEn} · {livePrayer.cityLabel}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
-            >
-              {isAr ? 'المواقيت والقبلة' : 'Prayer & Qibla'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
-            >
-              {isAr ? 'متابع الصيام ورمضان' : 'Fasting & Ramadan'}
-            </button>
-          </div>
-        </div>
-      </section>
+          ) : undefined
+        }
+      />
 
       {/* =====================================================================
           2. INTERACTIVE DAILY SANCTUARY («وردك التفاعلي اليوم»)
@@ -403,7 +312,7 @@ export const HomePage: React.FC = () => {
           <div className="lg:col-span-4 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
+                <Compass className="w-3.5 h-3.5" />
                 <span>{isAr ? 'سبحة سريعة فورية' : 'Instant Mini Tasbih'}</span>
               </span>
               <span className="text-xs text-white/80 tabular-nums">
@@ -568,6 +477,14 @@ export const HomePage: React.FC = () => {
                 >
                   <Palette className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
                   <span>{isAr ? 'صمّم كبطاقة' : 'Design Card'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'studio' })}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isAr ? 'حالة واتساب 9:16' : '9:16 Status'}</span>
                 </button>
               </div>
 

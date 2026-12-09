@@ -7,7 +7,7 @@ import {
   Palette,
   Plus,
   Share2,
-  Sparkles,
+  Heart,
   Trash2,
   UserPlus,
   Users,
@@ -784,7 +784,7 @@ export const FamilyCirclesPanel: React.FC = () => {
                         onClick={() => handleAddDhikr(33)}
                         className="min-h-[44px] px-5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <Sparkles className="w-4 h-4" />
+                        <Heart className="w-4 h-4" />
                         <span>{copy.dhikrAdd33}</span>
                       </button>
                       <button

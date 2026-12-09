@@ -163,6 +163,11 @@ interface AppContextValue {
   uiStrings: MultiLocaleShellStrings;
   route: AppRoute;
   navigate: (route: AppRoute) => void;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  goBack: () => void;
+  goForward: () => void;
+  goHome: () => void;
   // Bookmarks (Cloud for verified members, Local for guests)
   bookmarks: LocalBookmark[];
   isCloudSynced: boolean;
@@ -236,6 +241,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cloudReminders, setCloudReminders] = useState<ReminderItem[]>([]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
+  const [navHistory, setNavHistory] = useState<{ stack: AppRoute[]; index: number }>(() => ({
+    stack: [parseHashRoute()],
+    index: 0,
+  }));
+  const isHistoryTraverseRef = React.useRef(false);
 
   // Sync HTML lang, dir, title across all 8 locales
   useEffect(() => {
@@ -373,7 +383,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Listen to browser hash navigation
   useEffect(() => {
     const handleHashChange = () => {
-      setRoute(parseHashRoute());
+      const next = parseHashRoute();
+      setRoute(next);
+      if (isHistoryTraverseRef.current) {
+        isHistoryTraverseRef.current = false;
+        return;
+      }
+      const nextHash = buildHash(next);
+      setNavHistory((prev) => {
+        const current = prev.stack[prev.index];
+        if (current && buildHash(current) === nextHash) return prev;
+        const sliced = prev.stack.slice(0, prev.index + 1);
+        const updated = [...sliced, next].slice(-40);
+        return { stack: updated, index: updated.length - 1 };
+      });
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -388,6 +411,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const canGoBack = navHistory.index > 0 || route.view !== 'home';
+  const canGoForward = navHistory.index < navHistory.stack.length - 1;
+
+  const goBack = useCallback(() => {
+    if (navHistory.index > 0) {
+      const targetIndex = navHistory.index - 1;
+      const targetRoute = navHistory.stack[targetIndex];
+      isHistoryTraverseRef.current = true;
+      setNavHistory((prev) => ({ ...prev, index: targetIndex }));
+      const targetHash = buildHash(targetRoute);
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      } else {
+        setRoute(targetRoute);
+        isHistoryTraverseRef.current = false;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (route.view !== 'home') {
+      navigate({ view: 'home' });
+    }
+  }, [navHistory, route.view, navigate]);
+
+  const goForward = useCallback(() => {
+    if (navHistory.index < navHistory.stack.length - 1) {
+      const targetIndex = navHistory.index + 1;
+      const targetRoute = navHistory.stack[targetIndex];
+      isHistoryTraverseRef.current = true;
+      setNavHistory((prev) => ({ ...prev, index: targetIndex }));
+      const targetHash = buildHash(targetRoute);
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      } else {
+        setRoute(targetRoute);
+        isHistoryTraverseRef.current = false;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [navHistory]);
+
+  const goHome = useCallback(() => {
+    navigate({ view: 'home' });
+  }, [navigate]);
 
   const setLocale = useCallback(
     (next: AppLocale) => {
@@ -734,6 +802,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       uiStrings: MULTI_LOCALE_STRINGS[locale],
       route,
       navigate,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+      goHome,
       bookmarks,
       isCloudSynced,
       pendingLocalMigrationCount,
@@ -760,6 +833,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setReadingScale,
       route,
       navigate,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+      goHome,
       bookmarks,
       isCloudSynced,
       pendingLocalMigrationCount,

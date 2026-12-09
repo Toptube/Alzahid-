@@ -37,6 +37,7 @@ import {
   consumePendingStudioCard,
   type StudioCardTransferPayload,
 } from '../../lib/studioBridge';
+import { DailyStatusCardPanel } from './DailyStatusCardPanel';
 
 type EditorTab = 'content' | 'design' | 'typography';
 
@@ -366,10 +367,14 @@ export const AlZahidStudioWorkspace: React.FC = () => {
   };
 
   return (
-    <section
-      aria-label={isAr ? 'استوديو الزاهد لتصميم البطاقات المعرفية' : 'Al-Zahid Knowledge Card Studio'}
-      className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
-    >
+    <div className="space-y-6">
+      {/* Proposal #2: Instant 9:16 Daily WhatsApp Status Card Generator */}
+      <DailyStatusCardPanel />
+
+      <section
+        aria-label={isAr ? 'استوديو الزاهد لتصميم البطاقات المعرفية' : 'Al-Zahid Knowledge Card Studio'}
+        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
+      >
       {/* Clean Studio Header Bar */}
       <div className="px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -488,50 +493,50 @@ export const AlZahidStudioWorkspace: React.FC = () => {
         <div className="lg:col-span-5 flex flex-col">
           {/* Segmented Control Tabs */}
           <div className="p-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
               <button
                 type="button"
                 onClick={() => setActiveTab('content')}
-                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[40px] min-w-0 px-1.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
                   activeTab === 'content'
                     ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAr ? 'النص والمصدر' : 'Content'}</span>
+                <span>{isAr ? 'النص' : 'Text'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('design')}
-                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[40px] min-w-0 px-1.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
                   activeTab === 'design'
                     ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Palette className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAr ? 'التصميم والمقاس' : 'Design'}</span>
+                <span>{isAr ? 'التصميم' : 'Design'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('typography')}
-                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[40px] min-w-0 px-1.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
                   activeTab === 'typography'
                     ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Type className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAr ? 'الخط والمحفوظات' : 'Type & Saved'}</span>
+                <span>{isAr ? 'الخط والحفظ' : 'Type'}</span>
               </button>
             </div>
           </div>
 
           {/* Tab Panel Body */}
-          <div className="p-4 sm:p-5 space-y-5 overflow-y-auto max-h-[640px]">
+          <div className="p-4 sm:p-5 space-y-5 lg:overflow-y-auto lg:max-h-[680px]">
             {/* ==================== TAB 1: CONTENT ==================== */}
             {activeTab === 'content' && (
               <>
@@ -735,8 +740,8 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                             </span>
                           </div>
                           <div
-                            className={`text-[10px] mt-1 truncate ${
-                              active ? 'text-white/75' : 'text-[var(--text-muted)]'
+                            className={`text-[11px] mt-1 leading-snug ${
+                              active ? 'text-white/80' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {isAr ? fmt.useAr : fmt.useEn}
@@ -752,7 +757,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                   <div className="text-xs font-bold text-[var(--text-primary)]">
                     {isAr ? 'السمة اللونية (٧ لوحات تراثية)' : 'Color Theme (7 Curatorial Palettes)'}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {STUDIO_THEMES.map((th) => {
                       const active = !customBgImg && config.themeId === th.id;
                       return (
@@ -776,7 +781,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                               boxShadow: `inset 0 0 0 2px ${th.accentColor}`,
                             }}
                           />
-                          <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                          <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                             {isAr ? th.nameAr : th.nameEn}
                           </span>
                         </button>
@@ -1052,5 +1057,6 @@ export const AlZahidStudioWorkspace: React.FC = () => {
         </div>
       </div>
     </section>
+    </div>
   );
 };

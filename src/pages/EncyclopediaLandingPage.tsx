@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
 import { useContent } from '../context/ContentContext';
 import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { NEW_FEATURES_LOCALES } from '../i18n/newFeaturesLocales';
 import { scoreDocumentAgainstQuery } from '../lib/arabicSearch';
 import type { HadithGrade } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
@@ -26,8 +27,12 @@ import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
 import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
 import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommunityWorkspace';
 import { QuranKhatmahPlanner } from '../components/quran/QuranKhatmahPlanner';
+import { QuranThematicTree } from '../components/quran/QuranThematicTree';
 import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihStudio';
+import { RareConcertsWorkspace } from '../components/audio/RareConcertsWorkspace';
 import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWorkspace';
+import { FiqhSunnahWorkspace } from '../components/fiqh/FiqhSunnahWorkspace';
+import { TravelerFiqhGuidePanel } from '../components/fiqh/TravelerFiqhGuidePanel';
 import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
 import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
@@ -60,19 +65,22 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   slug,
   initialBranchId,
 }) => {
-  const { lang, uiStrings, t, navigate, isBookmarked, toggleBookmark } = useApp();
+  const { lang, locale, uiStrings, t, navigate, isBookmarked, toggleBookmark } = useApp();
   const { isStaff } = useAuth();
   const { getPublishedEncyclopediaPage } = useCms();
   const { publishedEntries } = useContent();
 
   const isAr = lang === 'ar';
+  const nf = NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar;
   const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId || 'all');
   const [entrySearch, setEntrySearch] = useState('');
   const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
   const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
-  const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'khatmah'>('mushaf');
+  const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'thematic' | 'khatmah'>('mushaf');
   const [quranJumpTarget, setQuranJumpTarget] = useState<{ surah: number; ayah: number } | null>(null);
-  const [audioSubTab, setAudioSubTab] = useState<'recitations' | 'ibtihalat'>('recitations');
+  const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat' | 'mushaf'>('rare-concerts');
+  const [fiqhSubTab, setFiqhSubTab] = useState<'fiqh-sunnah' | 'tools' | 'traveler'>('fiqh-sunnah');
+  const [aqidahSubTab, setAqidahSubTab] = useState<'asma' | 'fiqh-sunnah'>('asma');
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
   const encyclopedia = ENCYCLOPEDIA_MAP[slug];
@@ -83,10 +91,36 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setEntrySearch('');
     setShowOverviewDrawer(false);
     if (slug === 'quran') {
-      setQuranSubTab(initialBranchId === 'khatmah' ? 'khatmah' : 'mushaf');
+      setQuranSubTab(
+        initialBranchId === 'khatmah'
+          ? 'khatmah'
+          : initialBranchId === 'thematic'
+            ? 'thematic'
+            : 'mushaf'
+      );
     }
     if (slug === 'audio') {
-      setAudioSubTab(initialBranchId === 'ibtihalat' ? 'ibtihalat' : 'recitations');
+      setAudioSubTab(
+        initialBranchId === 'ibtihalat'
+          ? 'ibtihalat'
+          : initialBranchId === 'mushaf'
+            ? 'mushaf'
+            : 'rare-concerts'
+      );
+    }
+    if (slug === 'fiqh') {
+      setFiqhSubTab(
+        initialBranchId === 'traveler-fiqh'
+          ? 'traveler'
+          : initialBranchId === 'hajj-umrah' ||
+              initialBranchId === 'inheritance-calc' ||
+              initialBranchId === 'zakah-calc'
+            ? 'tools'
+            : 'fiqh-sunnah'
+      );
+    }
+    if (slug === 'aqidah') {
+      setAqidahSubTab(initialBranchId === 'fiqh-sunnah' ? 'fiqh-sunnah' : 'asma');
     }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
       setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
@@ -183,7 +217,11 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             <EncyclopediaIcon iconKey={encyclopedia.iconKey} className="w-4 h-4" />
           </div>
           <h1 className="font-editorial text-lg sm:text-xl font-bold text-[var(--zahed-ivory)] leading-tight truncate">
-            {(isAr ? cmsOverride?.titleAr : cmsOverride?.titleEn) || encyclopedia.title[lang]}
+            {isAr
+              ? cmsOverride?.titleAr || encyclopedia.title.ar
+              : uiStrings.encyclopediaTitles[encyclopedia.id] ||
+                cmsOverride?.titleEn ||
+                encyclopedia.title.en}
           </h1>
         </div>
 
@@ -234,28 +272,67 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           ===================================================================== */}
       {slug === 'quran' && (
         <div className="space-y-4">
-          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+          <div className="grid grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
             <button
               type="button"
               onClick={() => setQuranSubTab('mushaf')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
                 quranSubTab === 'mushaf'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isAr ? 'المصحف الشريف' : 'Noble Mushaf'}
+              {nf.mushafShort}
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuranSubTab('thematic')}
+              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+                quranSubTab === 'thematic'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'الموضوعات'
+                : locale === 'fr'
+                  ? 'Thèmes'
+                  : locale === 'nl'
+                    ? 'Thema’s'
+                    : locale === 'de'
+                      ? 'Themen'
+                      : locale === 'tr'
+                        ? 'Konular'
+                        : locale === 'id'
+                          ? 'Tematik'
+                          : locale === 'it'
+                            ? 'Temi'
+                            : 'Topics'}
             </button>
             <button
               type="button"
               onClick={() => setQuranSubTab('khatmah')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
                 quranSubTab === 'khatmah'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isAr ? 'خطة ختم القرآن' : 'Quran Khatmah Plan'}
+              {locale === 'ar'
+                ? 'خطة الختم'
+                : locale === 'fr'
+                  ? 'Khatmah'
+                  : locale === 'nl'
+                    ? 'Khatmah'
+                    : locale === 'de'
+                      ? 'Khatmah'
+                      : locale === 'tr'
+                        ? 'Hatim Planı'
+                        : locale === 'id'
+                          ? 'Khatam'
+                          : locale === 'it'
+                            ? 'Khatmah'
+                            : 'Khatmah'}
             </button>
           </div>
 
@@ -265,6 +342,13 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               initialSurah={quranJumpTarget?.surah}
               initialAyah={quranJumpTarget?.ayah}
               initialOpenHifz={initialBranchId === 'hifz'}
+            />
+          ) : quranSubTab === 'thematic' ? (
+            <QuranThematicTree
+              onJumpToMushaf={(surah, ayah) => {
+                setQuranJumpTarget({ surah, ayah });
+                setQuranSubTab('mushaf');
+              }}
             />
           ) : (
             <QuranKhatmahPlanner
@@ -281,60 +365,215 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'audio' && (
         <div className="space-y-4">
-          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+          <div className="grid grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
             <button
               type="button"
-              onClick={() => setAudioSubTab('recitations')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-                audioSubTab === 'recitations'
+              onClick={() => setAudioSubTab('rare-concerts')}
+              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+                audioSubTab === 'rare-concerts'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isAr ? 'تلاوات القرآن والتلاوات النادرة' : 'Quran & Rare Recitations'}
+              {locale === 'ar'
+                ? 'نوادر الحفلات'
+                : locale === 'fr'
+                  ? 'Concerts Rares'
+                  : locale === 'nl'
+                    ? 'Zeldzaam'
+                    : locale === 'de'
+                      ? 'Seltenheiten'
+                      : locale === 'tr'
+                        ? 'Nadir Kayıtlar'
+                        : locale === 'id'
+                          ? 'Rekaman Langka'
+                          : locale === 'it'
+                            ? 'Concerti Rari'
+                            : 'Rare Concerts'}
             </button>
             <button
               type="button"
               onClick={() => setAudioSubTab('ibtihalat')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
                 audioSubTab === 'ibtihalat'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isAr ? 'الابتهالات والتواشيح' : 'Ibtihalat & Tawashih'}
+              {locale === 'ar'
+                ? 'ابتهالات وأدعية'
+                : locale === 'fr'
+                  ? 'Ibtihalat & Douas'
+                  : locale === 'nl'
+                    ? 'Ibtihalat & Dua'
+                    : locale === 'de'
+                      ? 'Ibtihalat & Dua'
+                      : locale === 'tr'
+                        ? 'İbtihal & Dua'
+                        : locale === 'id'
+                          ? 'Ibtihal & Doa'
+                          : locale === 'it'
+                            ? 'Ibtihalat & Dua'
+                            : 'Ibtihalat & Duas'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAudioSubTab('mushaf')}
+              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+                audioSubTab === 'mushaf'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'المصحف الصوتي'
+                : locale === 'fr'
+                  ? 'Coran Audio'
+                  : locale === 'nl'
+                    ? 'Audio Koran'
+                    : locale === 'de'
+                      ? 'Audio-Koran'
+                      : locale === 'tr'
+                        ? 'Sesli Mushaf'
+                        : locale === 'id'
+                          ? 'Mushaf Audio'
+                          : locale === 'it'
+                            ? 'Corano Audio'
+                            : 'Full Audio Quran'}
             </button>
           </div>
 
-          {audioSubTab === 'recitations' ? (
-            <LiveQuranReader
-              mode="audio"
-              initialSchool={initialBranchId === 'rare' ? 'rare' : undefined}
-            />
-          ) : (
+          {audioSubTab === 'rare-concerts' ? (
+            <RareConcertsWorkspace />
+          ) : audioSubTab === 'ibtihalat' ? (
             <IbtihalatTawashihStudio />
+          ) : (
+            <LiveQuranReader mode="audio" initialSchool="rare" />
           )}
         </div>
       )}
 
       {slug === 'fiqh' && (
-        <FiqhCalculatorsWorkspace
-          initialTab={
-            initialBranchId === 'hajj-umrah'
-              ? 'hajj-umrah'
-              : initialBranchId === 'inheritance-calc'
-                ? 'inheritance'
-                : 'zakah'
-          }
-        />
+        <div className="space-y-4">
+          {/* Dedicated Top-Level 3-Tab Switch: Fiqh al-Sunnah | Calculators & Hajj | Traveler & Expat Guide */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setFiqhSubTab('fiqh-sunnah')}
+              className={`min-h-[42px] px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                fiqhSubTab === 'fiqh-sunnah'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {nf.fiqhSunnahTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiqhSubTab('tools')}
+              className={`min-h-[42px] px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                fiqhSubTab === 'tools'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {nf.fiqhToolsTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiqhSubTab('traveler')}
+              className={`min-h-[42px] px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                fiqhSubTab === 'traveler'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'المسافر والمغترب'
+                : locale === 'fr'
+                  ? 'Voyageur & Expat'
+                  : locale === 'nl'
+                    ? 'Reiziger & Buitenland'
+                    : locale === 'de'
+                      ? 'Reisende & Ausland'
+                      : locale === 'tr'
+                        ? 'Yolcu & Gurbet'
+                        : locale === 'id'
+                          ? 'Musafir & Rantau'
+                          : locale === 'it'
+                            ? 'Viaggiatore & Estero'
+                            : 'Traveler & Abroad'}
+            </button>
+          </div>
+
+          {fiqhSubTab === 'fiqh-sunnah' ? (
+            <FiqhSunnahWorkspace
+              initialMode={initialBranchId === 'fiqh-quiz' ? 'quiz' : 'index'}
+            />
+          ) : fiqhSubTab === 'traveler' ? (
+            <TravelerFiqhGuidePanel />
+          ) : (
+            <FiqhCalculatorsWorkspace
+              initialTab={
+                initialBranchId === 'hajj-umrah'
+                  ? 'hajj-umrah'
+                  : initialBranchId === 'inheritance-calc'
+                    ? 'inheritance'
+                    : 'zakah'
+              }
+            />
+          )}
+        </div>
       )}
 
       {slug === 'hadith' && <LiveHadithReader />}
       {slug === 'adhkar' && <LiveAdhkarReader initialBranchId={initialBranchId} />}
-      {slug === 'aqidah' && <AsmaUlHusnaWorkspace />}
+      {slug === 'aqidah' && (
+        <div className="space-y-4">
+          <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setAqidahSubTab('asma')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                aqidahSubTab === 'asma'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isAr ? 'أسماء الله الحسنى والعقيدة' : '99 Names & Aqidah'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAqidahSubTab('fiqh-sunnah')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                aqidahSubTab === 'fiqh-sunnah'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {nf.fiqhSunnahTab}
+            </button>
+          </div>
+          {aqidahSubTab === 'asma' ? (
+            <AsmaUlHusnaWorkspace />
+          ) : (
+            <FiqhSunnahWorkspace />
+          )}
+        </div>
+      )}
       {slug === 'seerah' && <SeerahTimelineWorkspace />}
       {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}
-      {slug === 'buds' && <AlZahidBudsWorkspace />}
+      {slug === 'buds' && (
+        <AlZahidBudsWorkspace
+          initialTab={
+            initialBranchId === 'videos'
+              ? 'videos'
+              : initialBranchId === 'stories'
+                ? 'stories'
+                : 'play'
+          }
+        />
+      )}
       {slug === 'studio' && <AlZahidStudioWorkspace />}
       {slug === 'community' && (
         <AlZahidCommunityWorkspace

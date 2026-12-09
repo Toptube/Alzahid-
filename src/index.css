@@ -142,6 +142,10 @@ html.dark[data-reading-scale="senior"] {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     scroll-behavior: smooth;
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -162,11 +166,19 @@ html.dark[data-reading-scale="senior"] {
     letter-spacing: 0.008em;
   }
 
-  body {
+  body,
+  #root {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
+  }
+
+  .overflow-x-auto {
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
   }
 
   :focus-visible {

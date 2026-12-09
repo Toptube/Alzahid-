@@ -23,6 +23,8 @@ export interface BackgroundQuranTrack {
   availableSurahs?: number[];
 }
 
+export type SleepTimerMode = 'off' | '15' | '30' | '45' | '60' | 'end_of_surah';
+
 interface BackgroundAudioContextValue {
   track: BackgroundQuranTrack | null;
   isPlaying: boolean;
@@ -31,6 +33,9 @@ interface BackgroundAudioContextValue {
   currentTime: number;
   duration: number;
   errorMsg: string | null;
+  sleepTimerMode: SleepTimerMode;
+  sleepRemainingSec: number | null;
+  setSleepTimer: (mode: SleepTimerMode) => void;
   setAutoContinue: (next: boolean) => void;
   startTrack: (track: BackgroundQuranTrack) => void;
   togglePlayPause: () => void;
@@ -72,9 +77,12 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sleepTimerMode, setSleepTimerMode] = useState<SleepTimerMode>('off');
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
 
   const trackRef = useRef<BackgroundQuranTrack | null>(null);
   const autoContinueRef = useRef<boolean>(true);
+  const sleepModeRef = useRef<SleepTimerMode>('off');
   const candidatesRef = useRef<string[]>([]);
   const candidateIdxRef = useRef<number>(0);
 
@@ -85,6 +93,52 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   useEffect(() => {
     autoContinueRef.current = autoContinue;
   }, [autoContinue]);
+
+  useEffect(() => {
+    sleepModeRef.current = sleepTimerMode;
+  }, [sleepTimerMode]);
+
+  const setSleepTimer = useCallback((mode: SleepTimerMode) => {
+    setSleepTimerMode(mode);
+    sleepModeRef.current = mode;
+    if (audioRef.current) {
+      audioRef.current.volume = 1;
+    }
+    if (mode === 'off' || mode === 'end_of_surah') {
+      setSleepRemainingSec(null);
+    } else {
+      setSleepRemainingSec(Number(mode) * 60);
+    }
+  }, []);
+
+  // Countdown tick & gentle 10-second fade-out before pausing for Sleep Timer
+  useEffect(() => {
+    if (sleepRemainingSec === null) return;
+    if (sleepRemainingSec <= 0) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.volume = 1;
+      }
+      setIsPlaying(false);
+      setSleepTimerMode('off');
+      sleepModeRef.current = 'off';
+      setSleepRemainingSec(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      const nextSec = Math.max(0, sleepRemainingSec - 1);
+      const audio = audioRef.current;
+      if (audio && nextSec <= 10 && nextSec > 0) {
+        // Gentle linear fade-out over the last 10 seconds
+        audio.volume = Math.max(0.05, nextSec / 10);
+      }
+      setSleepRemainingSec(nextSec);
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [sleepRemainingSec]);
 
   const loadAndPlayTrack = useCallback(async (nextTrack: BackgroundQuranTrack) => {
     const audio = audioRef.current;
@@ -190,6 +244,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
+      audio.volume = 1;
       audio.removeAttribute('src');
       audio.load();
     }
@@ -200,6 +255,9 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     setCurrentTime(0);
     setDuration(0);
     setErrorMsg(null);
+    setSleepTimerMode('off');
+    sleepModeRef.current = 'off';
+    setSleepRemainingSec(null);
     updateQuranMediaSession({
       title: 'الزاهد | القرآن الكريم',
       artist: 'موسوعة الزاهد',
@@ -243,6 +301,9 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         currentTime,
         duration,
         errorMsg,
+        sleepTimerMode,
+        sleepRemainingSec,
+        setSleepTimer,
         setAutoContinue,
         startTrack: (t) => void loadAndPlayTrack(t),
         togglePlayPause,
@@ -280,6 +341,14 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
           }
         }}
         onEnded={() => {
+          if (sleepModeRef.current === 'end_of_surah') {
+            setIsPlaying(false);
+            setSleepTimerMode('off');
+            sleepModeRef.current = 'off';
+            setSleepRemainingSec(null);
+            if (audioRef.current) audioRef.current.volume = 1;
+            return;
+          }
           if (autoContinueRef.current) {
             stepSurah(1);
           } else {

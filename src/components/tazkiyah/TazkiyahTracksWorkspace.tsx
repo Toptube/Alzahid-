@@ -7,7 +7,7 @@ import {
   HeartHandshake,
   Palette,
   RotateCcw,
-  Sparkles,
+  Heart,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
@@ -289,7 +289,7 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
 
                   <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--accent-gold-line)] p-3 space-y-1">
                     <div className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Heart className="w-3.5 h-3.5" />
                       <span>{isAr ? 'التدريب العملي لليوم' : 'Today’s Practical Action'}</span>
                     </div>
                     <p className="text-[var(--text-primary)] font-medium">

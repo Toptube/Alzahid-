@@ -20,6 +20,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useChatbot } from '../context/ChatbotContext';
+import { useBackgroundAudio } from '../context/BackgroundAudioContext';
 import { DEFAULT_SUGGESTED_BY_ENC } from '../data/egyptianGlossary';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { calculateAgeFromBirthDate } from '../lib/demographics';
@@ -35,6 +36,7 @@ import type { AppRoute, Language } from '../types/zahed';
 
 const ASSISTANT_AVATAR_URL = '/assets/aistudio/____________________951f89fb.png';
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
+const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';
 
 interface ChatMessageItem {
   id: string;
@@ -80,6 +82,103 @@ export const ZahedChatbotWidget: React.FC = () => {
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Free drag-and-drop position for the floating Rafiqi avatar (saved offline)
+  const [avatarPos, setAvatarPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem(RAFIQI_POS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { x?: number; y?: number };
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        return { x: parsed.x, y: parsed.y };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+  const dragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const [isDraggingAvatar, setIsDraggingAvatar] = useState(false);
+
+  const clampAvatarPos = useCallback((x: number, y: number) => {
+    if (typeof window === 'undefined') return { x, y };
+    const size = window.innerWidth < 640 ? 72 : 98;
+    const minX = 8;
+    const minY = 70;
+    const maxX = Math.max(minX, window.innerWidth - size - 8);
+    const maxY = Math.max(minY, window.innerHeight - size - 12);
+    return {
+      x: Math.min(maxX, Math.max(minX, x)),
+      y: Math.min(maxY, Math.max(minY, y)),
+    };
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      setAvatarPos((prev) => (prev ? clampAvatarPos(prev.x, prev.y) : prev));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [clampAvatarPos]);
+
+  const handleAvatarPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleAvatarPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startClientX;
+    const dy = e.clientY - d.startClientY;
+    if (!d.moved && Math.hypot(dx, dy) > 6) {
+      d.moved = true;
+      setIsDraggingAvatar(true);
+    }
+    if (d.moved) {
+      const next = clampAvatarPos(d.origX + dx, d.origY + dy);
+      setAvatarPos(next);
+    }
+  };
+
+  const handleAvatarPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    if (d.moved) {
+      setIsDraggingAvatar(false);
+      const finalPos = clampAvatarPos(d.origX + (e.clientX - d.startClientX), d.origY + (e.clientY - d.startClientY));
+      setAvatarPos(finalPos);
+      try {
+        localStorage.setItem(RAFIQI_POS_KEY, JSON.stringify(finalPos));
+      } catch {
+        // ignore
+      }
+    } else {
+      setIsOpen(true);
+      setTimeout(() => inputRef.current?.focus(), 120);
+    }
+  };
+
   useEffect(() => {
     const handleOpenEvent = () => {
       setIsOpen(true);
@@ -102,6 +201,12 @@ export const ZahedChatbotWidget: React.FC = () => {
       listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [messages, isThinking, isOpen]);
+
+  useEffect(() => {
+    const onOpenRafiqi = () => setIsOpen(true);
+    window.addEventListener('zahed:open-rafiqi', onOpenRafiqi);
+    return () => window.removeEventListener('zahed:open-rafiqi', onOpenRafiqi);
+  }, []);
 
   const activeEncyclopediaId = useMemo(() => {
     if (route.view === 'encyclopedia') return route.slug;
@@ -271,10 +376,19 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
   };
 
+  const { track: bgTrack, isPlaying: bgPlaying, isLoading: bgLoading } = useBackgroundAudio();
+  const isAudioRoute =
+    route.view === 'encyclopedia' && (route.slug === 'quran' || route.slug === 'audio');
+  const bgBarVisible = Boolean(bgTrack && (bgPlaying || bgLoading || isAudioRoute));
+
   const OpenArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
   return (
-    <div className="fixed bottom-3 end-3 sm:bottom-5 sm:end-5 z-40 flex flex-col items-end">
+    <div
+      className={`fixed end-3 sm:bottom-5 sm:end-5 z-40 flex flex-col items-end transition-all duration-200 ${
+        bgBarVisible ? 'bottom-28' : 'bottom-3'
+      }`}
+    >
       {isOpen && (
         <section
           role="dialog"
@@ -613,22 +727,42 @@ export const ZahedChatbotWidget: React.FC = () => {
         </section>
       )}
 
-      {/* Floating Transparent Avatar Trigger */}
+      {/* Floating Transparent Draggable Avatar Trigger */}
       {!isOpen && (
         <button
           type="button"
-          onClick={() => {
-            setIsOpen(true);
-            setTimeout(() => inputRef.current?.focus(), 120);
+          data-no-global-tick
+          onPointerDown={handleAvatarPointerDown}
+          onPointerMove={handleAvatarPointerMove}
+          onPointerUp={handleAvatarPointerUp}
+          onPointerCancel={() => {
+            dragRef.current = null;
+            setIsDraggingAvatar(false);
           }}
-          aria-label={isAr ? 'رفيقي' : 'Rafiqi'}
-          title={isAr ? 'رفيقي' : 'Rafiqi'}
-          className="zahed-floating-avatar group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)]"
+          style={
+            avatarPos
+              ? {
+                  position: 'fixed',
+                  left: `${avatarPos.x}px`,
+                  top: `${avatarPos.y}px`,
+                  right: 'auto',
+                  bottom: 'auto',
+                  touchAction: 'none',
+                  zIndex: 60,
+                }
+              : { touchAction: 'none' }
+          }
+          aria-label={isAr ? 'رفيقي — اسحب للتحريك أو اضغط للفتح' : 'Rafiqi — Drag to move or tap to open'}
+          title={isAr ? 'اسحب رفيقي لأي مكان أو اضغط للتحدث' : 'Drag Rafiqi anywhere or click to chat'}
+          className={`zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
+            isDraggingAvatar ? 'cursor-grabbing scale-105 opacity-95' : 'cursor-grab'
+          }`}
         >
           <img
             src={ASSISTANT_AVATAR_URL}
             alt={isAr ? 'رفيقي' : 'Rafiqi'}
-            className="h-16 sm:h-24 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-105"
+            draggable={false}
+            className="h-16 sm:h-24 w-auto object-contain select-none pointer-events-none transition-transform duration-200 group-hover:scale-105"
           />
         </button>
       )}

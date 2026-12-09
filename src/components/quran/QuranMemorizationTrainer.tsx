@@ -12,7 +12,9 @@ import {
   Repeat,
   RotateCcw,
   Shuffle,
+  Award,
   Square,
+  Trophy,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
@@ -367,6 +369,10 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   const [hideMode, setHideMode] = useState<HideMode>('random_medium');
   const [seed, setSeed] = useState<number>(1);
   const [revealedIndices, setRevealedIndices] = useState<number[]>([]);
+  const [challengeMode, setChallengeMode] = useState<boolean>(false);
+  const [challengeWrongIdx, setChallengeWrongIdx] = useState<string | null>(null);
+  const [challengeHits, setChallengeHits] = useState<number>(0);
+  const [challengeMistakes, setChallengeMistakes] = useState<number>(0);
   const [hifzState, setHifzState] = useState<HifzProgressState>(() => loadHifzProgress());
 
   // Audio loop repeat state (x3 / x5 / x7)
@@ -382,6 +388,9 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   // Reset reveals & repeat when switching verse
   useEffect(() => {
     setRevealedIndices([]);
+    setChallengeWrongIdx(null);
+    setChallengeHits(0);
+    setChallengeMistakes(0);
     setRepeatTarget(0);
     setRepeatDone(0);
   }, [surahNumber, ayahNumber]);
@@ -453,6 +462,54 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   const revealNextWord = () => {
     if (unrevealedHiddenIndices.length === 0) return;
     revealIndex(unrevealedHiddenIndices[0]);
+  };
+
+  // Build 4 smart word options for the next unrevealed blank in Challenge Mode
+  const activeBlankIdx = unrevealedHiddenIndices.length > 0 ? unrevealedHiddenIndices[0] : null;
+  const challengeChoices = useMemo(() => {
+    if (activeBlankIdx === null) return [];
+    const correctWord = words[activeBlankIdx];
+    const fallbackPool = ['اللَّهِ', 'رَبِّ', 'الْعَالَمِينَ', 'الرَّحْمَٰنِ', 'الْمُسْتَقِيمَ', 'الْحَمْدُ', 'إِيَّاكَ', 'نَعْبُدُ', 'يَوْمِ', 'الدِّينِ'];
+    const distractorCandidates = Array.from(
+      new Set([...words.filter((w) => w !== correctWord), ...fallbackPool.filter((w) => w !== correctWord)])
+    );
+    const picked: string[] = [correctWord];
+    let step = (activeBlankIdx * 7 + seed * 3 + ayahNumber) % Math.max(1, distractorCandidates.length);
+    for (let i = 0; i < distractorCandidates.length && picked.length < 4; i++) {
+      const candidate = distractorCandidates[(step + i) % distractorCandidates.length];
+      if (!picked.includes(candidate)) picked.push(candidate);
+    }
+    return picked
+      .map((w, i) => ({
+        w,
+        order: ((i + 1) * 1103515245 + activeBlankIdx * 12345 + seed * 97) >>> 0,
+      }))
+      .sort((a, b) => a.order - b.order)
+      .map((x) => x.w);
+  }, [activeBlankIdx, words, seed, ayahNumber]);
+
+  const handlePickChallengeWord = (pickedWord: string) => {
+    if (activeBlankIdx === null) return;
+    const correctWord = words[activeBlankIdx];
+    const prefs = loadWorshipPrefs();
+    unlockAudioContext();
+    if (pickedWord === correctWord) {
+      setChallengeWrongIdx(null);
+      setChallengeHits((c) => c + 1);
+      const nextRevealed = [...revealedIndices, activeBlankIdx];
+      setRevealedIndices(nextRevealed);
+      if (nextRevealed.length >= hiddenSet.size) {
+        if (prefs.soundEnabled) playCompletionChime();
+        triggerGentleVibration(prefs.vibrateEnabled, [20, 40, 20]);
+      } else {
+        if (prefs.soundEnabled) playBeadTick('bead');
+        triggerGentleVibration(prefs.vibrateEnabled, 14);
+      }
+    } else {
+      setChallengeMistakes((m) => m + 1);
+      setChallengeWrongIdx(pickedWord);
+      triggerGentleVibration(prefs.vibrateEnabled, [35, 25, 35]);
+    }
   };
 
   const startRepeatLoop = (times: number) => {
@@ -567,7 +624,44 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
         </div>
       )}
 
-      {/* Mode Switcher */}
+      {/* Mode Switcher: Tap-to-Reveal vs Interactive Missing-Word Recitation Challenge */}
+      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)]">
+        <button
+          type="button"
+          onClick={() => {
+            setChallengeMode(false);
+            setChallengeWrongIdx(null);
+          }}
+          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            !challengeMode
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'كشف الكلمات' : 'Tap to Reveal'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setChallengeMode(true);
+            setRevealedIndices([]);
+            setChallengeHits(0);
+            setChallengeMistakes(0);
+            setChallengeWrongIdx(null);
+          }}
+          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            challengeMode
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Trophy className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'تحدّي الكلمة المخفية' : 'Word Challenge'}</span>
+        </button>
+      </div>
+
+      {/* Difficulty Switcher (Zero Truncation) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
         {[
           { id: 'random_easy' as HideMode, label: copy.modeEasy },
@@ -581,8 +675,11 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
             onClick={() => {
               setHideMode(m.id);
               setRevealedIndices([]);
+              setChallengeHits(0);
+              setChallengeMistakes(0);
+              setChallengeWrongIdx(null);
             }}
-            className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold cursor-pointer transition-colors truncate ${
+            className={`min-h-[38px] px-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
               hideMode === m.id
                 ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -596,7 +693,7 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
       {/* Interactive Word-Hide Verse Canvas */}
       <div
         dir="rtl"
-        className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-4 sm:p-5 text-center space-y-2"
+        className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-4 sm:p-5 text-center space-y-3"
       >
         <div className="font-scripture text-2xl sm:text-3xl leading-[2.4] flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
           {words.map((word, idx) => {
@@ -616,21 +713,74 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
                 </span>
               );
             }
+            const isCurrentTarget = challengeMode && idx === activeBlankIdx;
             return (
               <button
                 key={`${idx}_blank`}
                 type="button"
                 data-no-global-tick="true"
-                onClick={() => revealIndex(idx)}
+                onClick={() => {
+                  if (!challengeMode) revealIndex(idx);
+                }}
                 aria-label={copy.revealNextWord}
-                className="min-w-[56px] min-h-[40px] px-3 rounded-lg border-2 border-dashed border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 hover:bg-[var(--zahed-gold)]/25 text-xs font-sans font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer transition-colors"
+                className={`min-w-[56px] min-h-[40px] px-3 rounded-lg border-2 border-dashed text-xs font-sans font-bold inline-flex items-center justify-center transition-all ${
+                  isCurrentTarget
+                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 ring-2 ring-emerald-500/40 scale-105'
+                    : 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 hover:bg-[var(--zahed-gold)]/25 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer'
+                }`}
               >
-                •••
+                {isCurrentTarget ? '؟' : '•••'}
               </button>
             );
           })}
         </div>
-        <p className="text-[11px] text-[var(--text-muted)] font-sans">{copy.tapBlankHint}</p>
+
+        {/* Interactive 4-Choice Missing Word Picker when Challenge Mode is Active */}
+        {challengeMode ? (
+          activeBlankIdx !== null ? (
+            <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2.5 font-sans">
+              <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                  <Award className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'اختر الكلمة الصحيحة للفراغ المظلّل (؟):' : 'Pick the missing word for (?):'}</span>
+                </span>
+                <span className="tabular-nums">
+                  {challengeHits}/{hiddenSet.size} ✓
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {challengeChoices.map((choice, cIdx) => {
+                  const isWrong = challengeWrongIdx === choice;
+                  return (
+                    <button
+                      key={`${activeBlankIdx}_${cIdx}_${choice}`}
+                      type="button"
+                      onClick={() => handlePickChallengeWord(choice)}
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border font-scripture text-lg font-bold cursor-pointer transition-all ${
+                        isWrong
+                          ? 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] hover:bg-[var(--accent-gold-soft)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="pt-2 border-t border-emerald-500/30 font-sans flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              <Trophy className="w-4 h-4" />
+              <span>
+                {isAr
+                  ? `أحسنت! أتممت تسميع الآية بنجاح (${challengeHits} صحيحة${challengeMistakes > 0 ? ` · ${challengeMistakes} محاولة` : ' بدون أخطاء!'})`
+                  : `Excellent! Verse completed (${challengeHits} right${challengeMistakes > 0 ? ` · ${challengeMistakes} retries` : ' — flawless!'})`}
+              </span>
+            </div>
+          )
+        ) : (
+          <p className="text-[11px] text-[var(--text-muted)] font-sans">{copy.tapBlankHint}</p>
+        )}
       </div>
 
       {/* Controls: Reveal Next / Reveal All / Hide Again / Shuffle */}

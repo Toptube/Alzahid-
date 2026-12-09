@@ -9,7 +9,6 @@ import {
   Heart,
   Moon,
   Palette,
-  Sparkles,
   Star,
   Sun,
 } from 'lucide-react';
@@ -450,7 +449,7 @@ export const DailyWorshipSummary: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
-                <Sparkles className="w-4 h-4" />
+                <Sun className="w-4 h-4" />
                 <span>{copy.tazkiyahLabel}</span>
               </span>
               <span className="text-xs font-bold tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  GitBranch,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -28,9 +29,11 @@ import {
 } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { mapAuthErrorMessage, useAuth } from '../context/AuthContext';
+import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
+import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
+import { loadFamilyTreeState } from '../lib/familyTreeService';
 import {
   db,
-  FIREBASE_PROJECT_ID,
   handleFirestoreError,
   isBootstrappedSuperAdminEmail,
   OperationType,
@@ -93,7 +96,7 @@ interface AccountPageProps {
 }
 
 export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const {
     authReady,
     user,
@@ -116,8 +119,31 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
 
   const isAr = lang === 'ar';
 
+  const familyTabLabel =
+    locale === 'ar'
+      ? 'شجرة العائلة'
+      : locale === 'fr'
+        ? 'Arbre Familial'
+        : locale === 'nl'
+          ? 'Stamboom'
+          : locale === 'de'
+            ? 'Stammbaum'
+            : locale === 'tr'
+              ? 'Aile Ağacı'
+              : locale === 'id'
+                ? 'Pohon Keluarga'
+                : locale === 'it'
+                  ? 'Albero Familiare'
+                  : 'Family Tree';
+
   // Auth form mode
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'reset'>('login');
+  const [guestSection, setGuestSection] = useState<'auth' | 'family'>(
+    initialTab === 'family' ? 'family' : 'auth'
+  );
+  const [familyMembersCount, setFamilyMembersCount] = useState<number>(
+    () => loadFamilyTreeState('', locale).members.length
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -157,8 +183,21 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   const [securityResults, setSecurityResults] = useState<SecurityTestResult[] | null>(null);
 
   useEffect(() => {
+    const syncFamilyCount = () =>
+      setFamilyMembersCount(loadFamilyTreeState('', locale).members.length);
+    window.addEventListener('zahed:family-tree-updated', syncFamilyCount);
+    window.addEventListener('zahed:backup-restored', syncFamilyCount);
+    return () => {
+      window.removeEventListener('zahed:family-tree-updated', syncFamilyCount);
+      window.removeEventListener('zahed:backup-restored', syncFamilyCount);
+    };
+  }, [locale]);
+
+  useEffect(() => {
     if (initialTab) {
       setActiveTab(initialTab);
+      if (initialTab === 'family') setGuestSection('family');
+      else if (initialTab === 'auth') setGuestSection('auth');
     } else if (user) {
       setActiveTab('profile');
     }
@@ -617,11 +656,50 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   }
 
   // =========================================================================
-  // GUEST VIEW: SIGN IN / SIGN UP / PASSWORD RESET + LIVE SECURITY TEST TAB
+  // GUEST VIEW: SIGN IN / SIGN UP + IMMEDIATE FAMILY TREE & PRIVATE CHAT ACCESS
   // =========================================================================
   if (!user) {
     return (
-      <div className="max-w-xl mx-auto space-y-8">
+      <div className={guestSection === 'family' ? 'max-w-4xl mx-auto space-y-6' : 'max-w-xl mx-auto space-y-6'}>
+        {/* Top Guest Switcher: Account Sign-In | Family Tree & Private Chat */}
+        <div
+          role="tablist"
+          className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={guestSection === 'auth'}
+            onClick={() => setGuestSection('auth')}
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+              guestSection === 'auth'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <UserIcon className="w-4 h-4 shrink-0" />
+            <span>{isAr ? 'تسجيل الدخول والحساب' : 'Sign In & Account'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={guestSection === 'family'}
+            onClick={() => setGuestSection('family')}
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+              guestSection === 'family'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" />
+            <span>{familyTabLabel}</span>
+          </button>
+        </div>
+
+        {guestSection === 'family' ? (
+          <FamilyTreeWorkspace />
+        ) : (
+        <>
         <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
           <div className="space-y-2 text-center">
             <h1 className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
@@ -992,6 +1070,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </div>
           )}
         </section>
+
+        <AutoCacheAudioSettingCard />
+        </>
+        )}
       </div>
     );
   }
@@ -1004,6 +1086,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
       id: 'profile',
       label: isAr ? 'ملفي الشخصي' : 'My Profile',
       icon: <UserIcon className="w-4 h-4" />,
+    },
+    {
+      id: 'family',
+      label: familyTabLabel,
+      icon: <GitBranch className="w-4 h-4" />,
     },
     ...(isSuperAdmin
       ? [
@@ -1369,7 +1456,36 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </button>
           </form>
 
-          <div className="lg:col-span-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
+          <div className="lg:col-span-5 space-y-5">
+          {familyMembersCount === 0 && (
+            <div className="rounded-2xl border border-[var(--accent-gold)] bg-[var(--bg-surface)] p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+                  <GitBranch className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                    {isAr ? 'ابدأ شجرة عائلتك على الزاهد' : 'Start Your Family Tree on Al-Zahid'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {isAr
+                      ? 'أضف أبناءك وأقاربك وأرسل لكل واحد رابط دعوة ذكي يناسب عمره، مع دردشة عائلية خاصة ١٠٠٪ ومتابعة نجوم البراعم.'
+                      : 'Add children and relatives, send age-smart invite links, track Kids Stars, and enjoy a 100% private family chat.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('family')}
+                className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <GitBranch className="w-4 h-4" />
+                <span>{isAr ? 'افتح شجرة العائلة الآن' : 'Open Family Tree Now'}</span>
+              </button>
+            </div>
+          )}
+          <AutoCacheAudioSettingCard />
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
             <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               {isAr ? 'ملخص الحساب والصلاحية' : 'Account & Access Summary'}
             </h2>
@@ -1426,27 +1542,25 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                   {getCountryLabel(profile?.country, lang)}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+              <div className="flex items-center justify-between gap-2">
                 <dt className="text-[var(--text-muted)]">
                   {isAr ? 'ضغط الصور التلقائي' : 'Auto Image Compression'}
                 </dt>
                 <dd className="font-medium text-[var(--status-approved)]">
-                  {isAr ? 'مفعّل (WebP ≤ 28 KB)' : 'Active (WebP ≤ 28 KB)'}
+                  {isAr ? 'مفعّل تلقائياً' : 'Active'}
                 </dd>
               </div>
-              {isSuperAdmin && (
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[var(--text-muted)]">
-                    {isAr ? 'معرّف مشروع Firebase' : 'Firebase Project ID'}
-                  </dt>
-                  <dd className="font-mono text-xs text-[var(--text-secondary)]">
-                    {FIREBASE_PROJECT_ID}
-                  </dd>
-                </div>
-              )}
             </dl>
           </div>
+          </div>
         </section>
+      )}
+
+      {/* TAB: INTERACTIVE FAMILY TREE & PRIVATE FAMILY CHAT */}
+      {activeTab === 'family' && (
+        <FamilyTreeWorkspace
+          defaultOwnerName={profile?.displayName || user.displayName || ''}
+        />
       )}
 
       {/* TAB: SUPER ADMIN ROLE MANAGEMENT */}
@@ -1624,13 +1738,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           <div className="space-y-2">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
               {isAr
-                ? 'اختبار الأمان الحيّ لقواعد قاعدة البيانات'
-                : 'Live Firestore Security Rules Verification'}
+                ? 'اختبار الأمان الحيّ لحماية الحساب والبيانات'
+                : 'Live Account & Data Protection Verification'}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] max-w-3xl leading-relaxed">
               {isAr
-                ? 'يجري هذا الاختبار محاولات كتابة مخالفة حقيقية ضد خادم Firestore مباشرة للتحقق من أن الحماية مطبّقة في قواعد السيرفر نفسها وليس فقط في أزرار الواجهة.'
-                : 'Executes live unauthorized write probes directly against Firestore to prove server-side enforcement independent of UI buttons.'}
+                ? 'يجري هذا الاختبار فحصاً فورياً للتأكد من أن صلاحيات الحساب وقواعد حماية البيانات تمنع أي تعديل غير مصرح به.'
+                : 'Runs live protection probes to verify that account permissions and data security rules block unauthorized changes.'}
             </p>
           </div>
 

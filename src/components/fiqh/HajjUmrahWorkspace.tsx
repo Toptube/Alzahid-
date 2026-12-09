@@ -8,7 +8,6 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -417,7 +416,7 @@ export const HajjUmrahWorkspace: React.FC = () => {
           <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
+                <Compass className="w-3.5 h-3.5" />
                 <span>{isAr ? activeRoundDua.titleAr : activeRoundDua.titleEn}</span>
               </span>
               <div className="flex flex-wrap items-center gap-2 shrink-0">

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
+  Feather,
   History,
   List,
   Loader2,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { QuickTadabburDrawer } from '../library/QuickTadabburDrawer';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import {
   fetchCollectionChaptersCached,
@@ -163,6 +165,7 @@ export const LiveHadithReader: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<HadithBookmark[]>(() => loadHadithBookmarks());
   const [showBookmarksPanel, setShowBookmarksPanel] = useState<boolean>(false);
   const [showIndexPanel, setShowIndexPanel] = useState<boolean>(false);
+  const [tadabburOpen, setTadabburOpen] = useState<boolean>(false);
 
   // Fullscreen Calm Reading Modal state
   const [focusModalOpen, setFocusModalOpen] = useState<boolean>(false);
@@ -170,6 +173,7 @@ export const LiveHadithReader: React.FC = () => {
   const focusStageRef = useRef<HTMLDivElement | null>(null);
   const enteredNativeFsRef = useRef<boolean>(false);
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   const initialPrefs = useMemo(() => loadMushafPrefs(), []);
   const [paperTheme, setPaperTheme] = useState<MushafPaperTheme>(initialPrefs.paper);
@@ -905,28 +909,19 @@ export const LiveHadithReader: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleToggleSpeech(currentHadith)}
-                      title={isAr ? 'استماع صوتي للحديث' : 'Read Aloud'}
-                      aria-label={isAr ? 'استماع صوتي للحديث' : 'Read Aloud'}
-                      className={`h-11 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                      title={isAr ? 'تشغيل الصوت' : 'Play Audio'}
+                      aria-label={isAr ? 'تشغيل الصوت' : 'Play Audio'}
+                      className={`w-11 h-11 rounded-xl border inline-flex items-center justify-center shrink-0 cursor-pointer ${
                         speakingHadithNum === currentHadith.hadithnumber
                           ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
                       }`}
                     >
                       {speakingHadithNum === currentHadith.hadithnumber ? (
-                        <Square className="w-3.5 h-3.5 fill-current" />
+                        <Square className="w-4 h-4 fill-current" />
                       ) : (
                         <Volume2 className="w-4 h-4" />
                       )}
-                      <span className="hidden sm:inline">
-                        {speakingHadithNum === currentHadith.hadithnumber
-                          ? isAr
-                            ? 'إيقاف'
-                            : 'Stop'
-                          : isAr
-                            ? 'استماع'
-                            : 'Listen'}
-                      </span>
                     </button>
                   )}
 
@@ -997,6 +992,22 @@ export const LiveHadithReader: React.FC = () => {
                       {isAr ? 'صمّم كبطاقة' : 'Card'}
                     </span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTadabburOpen((v) => !v)}
+                    aria-expanded={tadabburOpen}
+                    title={isAr ? 'دوّن خاطرة أو فائدة على هذا الحديث' : 'Reflect on this Hadith'}
+                    aria-label={isAr ? 'خاطرة' : 'Reflect'}
+                    className={`h-11 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      tadabburOpen
+                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    <Feather className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">{isAr ? 'خاطرة' : 'Reflect'}</span>
+                  </button>
                 </div>
 
                 {/* Prev / Next Clean Icon Navigation */}
@@ -1029,6 +1040,19 @@ export const LiveHadithReader: React.FC = () => {
                 </div>
               </div>
             </article>
+
+            {tadabburOpen && (
+              <QuickTadabburDrawer
+                kind="hadith"
+                anchorKey={`hadith:${activeCollection.id}:${currentHadith.hadithnumber}`}
+                referenceAr={`${activeCollection.titleAr} · حديث ${currentHadith.hadithnumber}`}
+                referenceEn={`${activeCollection.titleEn} · Hadith #${currentHadith.hadithnumber}`}
+                excerpt={currentHadith.text}
+                hadithCollectionId={activeCollection.id}
+                hadithNumber={currentHadith.hadithnumber}
+                onClose={() => setTadabburOpen(false)}
+              />
+            )}
 
             {/* Collapsible Chapter Hadith Index (Keeps Page Clean & Short on Mobile!) */}
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 overflow-hidden">
@@ -1201,14 +1225,19 @@ export const LiveHadithReader: React.FC = () => {
               <div
                 onTouchStart={(e) => {
                   touchStartXRef.current = e.touches[0]?.clientX ?? null;
+                  touchStartYRef.current = e.touches[0]?.clientY ?? null;
                 }}
                 onTouchEnd={(e) => {
                   const startX = touchStartXRef.current;
+                  const startY = touchStartYRef.current;
                   const endX = e.changedTouches[0]?.clientX ?? null;
+                  const endY = e.changedTouches[0]?.clientY ?? null;
                   touchStartXRef.current = null;
-                  if (startX === null || endX === null) return;
+                  touchStartYRef.current = null;
+                  if (startX === null || endX === null || startY === null || endY === null) return;
                   const dx = endX - startX;
-                  if (Math.abs(dx) < 60) return;
+                  const dy = endY - startY;
+                  if (Math.abs(dx) < 75 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
                   const goNext = isAr ? dx > 0 : dx < 0;
                   if (goNext) goNextHadith();
                   else goPrevHadith();

@@ -8,7 +8,7 @@ import {
   Heart,
   Palette,
   Search,
-  Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -127,7 +127,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--zahed-gold)]">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sun className="w-3.5 h-3.5" />
               <span>{copy.badge}</span>
             </div>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug">
@@ -274,128 +274,182 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
           )}
         </div>
 
-        {/* Focused Selected Name Contemplation Panel (inline above grid for zero friction) */}
-        {selectedName && (
-          <div className="rounded-2xl border-2 border-[var(--zahed-gold)] bg-[var(--bg-canvas)] p-5 space-y-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-xs font-bold text-[var(--accent-secondary)]">
-                  #{selectedName.number} · {ASMA_CATEGORY_LABELS[selectedName.category][locale]}
-                </div>
-                <div className="flex flex-wrap items-baseline gap-3">
-                  <h3 className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" dir="rtl">
-                    {selectedName.arabic}
-                  </h3>
-                  <span className="text-sm font-semibold text-[var(--text-secondary)]">
-                    {selectedName.transliteration}
+        {/* Focused Full-Page Selected Name Contemplation View (Opens immediately on tap!) */}
+        {selectedName && (() => {
+          const idxInList = filteredNames.findIndex((n) => n.number === selectedName.number);
+          const prevName = idxInList > 0 ? filteredNames[idxInList - 1] : null;
+          const nextName =
+            idxInList >= 0 && idxInList < filteredNames.length - 1
+              ? filteredNames[idxInList + 1]
+              : null;
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedName.arabic}
+              className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto flex flex-col"
+            >
+              <div className="sticky top-0 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
+                <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedName(null)}
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <X className="w-4 h-4 shrink-0" />
+                    <span>{copy.close}</span>
+                  </button>
+                  <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+                    #{selectedName.number} / {ASMA_UL_HUSNA.length}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedName(null);
+                      navigate({ view: 'home' });
+                    }}
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] cursor-pointer hover:border-[var(--zahed-gold)]"
+                  >
+                    {isAr ? 'الرئيسية' : 'Home'}
+                  </button>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedName(null)}
-                aria-label={copy.close}
-                className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-sm sm:text-base text-[var(--text-primary)] leading-relaxed">
-              {isAr ? selectedName.meaningAr : selectedName.meaningEn}
-            </p>
-            {!isAr && (
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed" dir="rtl">
-                {selectedName.meaningAr}
-              </p>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>{copy.quranEvidence}</span>
+              <div className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                    #{selectedName.number} · {ASMA_CATEGORY_LABELS[selectedName.category][locale]}
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-3">
+                    <h3 className="font-editorial text-4xl sm:text-5xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" dir="rtl">
+                      {selectedName.arabic}
+                    </h3>
+                    <span className="text-base font-semibold text-[var(--text-secondary)]">
+                      {selectedName.transliteration}
+                    </span>
+                  </div>
                 </div>
-                <p className="font-editorial text-sm sm:text-base text-[var(--text-primary)] leading-relaxed" dir="rtl">
-                  {selectedName.quranRefAr}
-                </p>
-              </div>
 
-              <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3.5 space-y-1">
-                <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
-                  {copy.duaLabel}
-                </div>
-                <p className="text-sm text-[var(--text-primary)] leading-relaxed">
-                  {isAr ? selectedName.duaAr : selectedName.duaEn}
+                <p className="text-base sm:text-lg text-[var(--text-primary)] leading-relaxed">
+                  {isAr ? selectedName.meaningAr : selectedName.meaningEn}
                 </p>
                 {!isAr && (
-                  <p className="text-xs text-[var(--text-muted)]" dir="rtl">
-                    {selectedName.duaAr}
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed" dir="rtl">
+                    {selectedName.meaningAr}
                   </p>
                 )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-1.5">
+                    <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+                      <BookOpen className="w-4 h-4" />
+                      <span>{copy.quranEvidence}</span>
+                    </div>
+                    <p className="font-editorial text-base text-[var(--text-primary)] leading-relaxed" dir="rtl">
+                      {selectedName.quranRefAr}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 space-y-1.5">
+                    <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                      {copy.duaLabel}
+                    </div>
+                    <p className="text-sm sm:text-base text-[var(--text-primary)] leading-relaxed">
+                      {isAr ? selectedName.duaAr : selectedName.duaEn}
+                    </p>
+                    {!isAr && (
+                      <p className="text-xs text-[var(--text-muted)]" dir="rtl">
+                        {selectedName.duaAr}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFavorite(selectedName.number)}
+                    className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                      justSavedNum === selectedName.number
+                        ? 'border-emerald-500 bg-emerald-600 text-white'
+                        : favorites.includes(selectedName.number)
+                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {justSavedNum === selectedName.number ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{copy.savedToast}</span>
+                      </>
+                    ) : favorites.includes(selectedName.number) ? (
+                      <>
+                        <BookmarkCheck className="w-3.5 h-3.5" />
+                        <span>{copy.savedFavorite}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Bookmark className="w-3.5 h-3.5" />
+                        <span>{copy.saveFavorite}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyDua(selectedName)}
+                    className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-gold)]"
+                  >
+                    {copiedNum === selectedName.number ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>{copy.copied}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>{copy.copyDua}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedName;
+                      setSelectedName(null);
+                      handleDesignCard(target);
+                    }}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    <span>{copy.designCard}</span>
+                  </button>
+                </div>
+
+                {/* Prev / Next Name Navigation */}
+                <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={!prevName}
+                    onClick={() => prevName && setSelectedName(prevName)}
+                    className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+                  >
+                    {prevName ? `${isAr ? 'السابق:' : 'Prev:'} ${prevName.arabic}` : isAr ? 'السابق' : 'Prev'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextName}
+                    onClick={() => nextName && setSelectedName(nextName)}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    {nextName ? `${isAr ? 'التالي:' : 'Next:'} ${nextName.arabic}` : isAr ? 'التالي' : 'Next'}
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => handleToggleFavorite(selectedName.number)}
-                className={`min-h-[38px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                  justSavedNum === selectedName.number
-                    ? 'border-emerald-500 bg-emerald-600 text-white'
-                    : favorites.includes(selectedName.number)
-                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                }`}
-              >
-                {justSavedNum === selectedName.number ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>{copy.savedToast}</span>
-                  </>
-                ) : favorites.includes(selectedName.number) ? (
-                  <>
-                    <BookmarkCheck className="w-3.5 h-3.5" />
-                    <span>{copy.savedFavorite}</span>
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="w-3.5 h-3.5" />
-                    <span>{copy.saveFavorite}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCopyDua(selectedName)}
-                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-gold)]"
-              >
-                {copiedNum === selectedName.number ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{copy.copied}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>{copy.copyDua}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDesignCard(selectedName)}
-                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Palette className="w-3.5 h-3.5" />
-                <span>{copy.designCard}</span>
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 99 Names Grid */}
         {filteredNames.length > 0 ? (

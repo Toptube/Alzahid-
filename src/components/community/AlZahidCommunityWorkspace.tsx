@@ -10,7 +10,7 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
+  Heart,
   Trophy,
   XCircle,
 } from 'lucide-react';
@@ -517,7 +517,7 @@ export const AlZahidCommunityWorkspace: React.FC<AlZahidCommunityWorkspaceProps>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Heart className="w-3.5 h-3.5" />
               <span>
                 {isAr
                   ? '٤٠ سؤالاً موثّقاً بالآيات والصحاح · تحدٍ يومي متجدد ومسابقات تخصصية'

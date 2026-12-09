@@ -1643,7 +1643,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                         <option value="book">Book</option>
                         <option value="search">Search</option>
                         <option value="shield">Shield</option>
-                        <option value="sparkles">Sparkles</option>
+                        <option value="sparkles">Star / Highlight</option>
                         <option value="play">Play</option>
                         <option value="user">User</option>
                       </select>

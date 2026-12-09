@@ -9,7 +9,6 @@ import {
   Search,
   Share2,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -93,7 +92,7 @@ export const HadithInsightsPanel: React.FC = () => {
       <section className="rounded-2xl border border-[var(--zahed-gold)]/55 bg-gradient-to-br from-[var(--zahed-petrol)] to-[#0a232e] text-[var(--zahed-ivory)] p-5 sm:p-6 space-y-4 shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-[var(--zahed-gold)]">
-            <Sparkles className="w-4 h-4 shrink-0" />
+            <BookOpen className="w-4 h-4 shrink-0" />
             <span>{isAr ? 'حديث اليوم الموثّق' : 'Verified Hadith of the Day'}</span>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">

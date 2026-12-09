@@ -13,6 +13,8 @@ import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { fetchShaarawyWrittenTafsir } from './shaarawyService';
 
 const DATA_CACHE_NAME = 'zahed-quran-data-v1';
+import { isAutoCacheAudioEnabled } from './audioAutoCacheService';
+
 const AUDIO_CACHE_NAME = 'zahed-quran-audio-v1';
 
 const LAST_POS_KEY = 'zahed_quran_last_position_v1';
@@ -601,9 +603,11 @@ export async function getCachedAudioObjectUrl(audioUrl: string): Promise<string 
 
 export async function cacheAudioUrlInBackground(
   audioUrl: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  forceDownload = false
 ): Promise<{ ok: boolean; bytes: number }> {
   if (!audioUrl || !hasCacheStorage()) return { ok: false, bytes: 0 };
+  if (!forceDownload && !isAutoCacheAudioEnabled()) return { ok: false, bytes: 0 };
   try {
     const cache = await window.caches.open(AUDIO_CACHE_NAME);
     const already = await cache.match(audioUrl);
@@ -961,7 +965,7 @@ export async function downloadQuranOfflineBundle(
         for (let aNum = 1; aNum <= sMeta.ayahCount; aNum++) {
           if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
           const lightUrl = `https://everyayah.com/data/${rec.lightFolder}/${surahPad}${pad3(aNum)}.mp3`;
-          const res = await cacheAudioUrlInBackground(lightUrl, signal);
+          const res = await cacheAudioUrlInBackground(lightUrl, signal, true);
           bytesDownloaded += res.bytes;
           completedUnits += 1;
           if (aNum % 2 === 0 || aNum === sMeta.ayahCount) {

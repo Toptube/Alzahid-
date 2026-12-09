@@ -12,6 +12,7 @@ import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { HAJJ_STEPS, MIQAT_LOCATIONS, UMRAH_STEPS } from '../data/hajjUmrahData';
 import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
+import { NEW_FEATURES_LOCALES } from '../i18n/newFeaturesLocales';
 import {
   buildExcerptSnippet,
   findDidYouMeanSuggestion,
@@ -651,10 +652,87 @@ export function expandEgyptianColloquial(
   };
 }
 
+function foldTypoOrthography(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ظ/g, 'ض')
+    .replace(/ذ/g, 'ز')
+    .replace(/ؤ/g, 'و')
+    .replace(/[^\u0621-\u064Aa-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function boundedEditDistance(a: string, b: string, maxDist: number): number {
+  if (a === b) return 0;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  let prev = new Array<number>(lb + 1);
+  let curr = new Array<number>(lb + 1);
+  for (let j = 0; j <= lb; j += 1) prev[j] = j;
+  for (let i = 1; i <= la; i += 1) {
+    curr[0] = i;
+    let rowMin = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= lb; j += 1) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[lb];
+}
+
+function stripArabicPrefix(tok: string): string {
+  if (tok.length >= 6 && tok.startsWith('وال')) return tok.slice(3);
+  if (tok.length >= 6 && tok.startsWith('ال')) return tok.slice(2);
+  if (tok.length >= 5 && tok.startsWith('و')) return tok.slice(1);
+  return tok;
+}
+
+function fuzzyTokenMatch(queryTokens: string[], phraseToken: string): boolean {
+  const pStem = stripArabicPrefix(phraseToken);
+  if (pStem.length < 4) {
+    return queryTokens.some((t) => t === phraseToken || stripArabicPrefix(t) === pStem);
+  }
+  const maxDist = pStem.length >= 6 ? 2 : 1;
+  return queryTokens.some((t) => {
+    const qStem = stripArabicPrefix(t);
+    if (qStem === pStem || t === phraseToken) return true;
+    if (qStem.length < 4) return false;
+    return boundedEditDistance(qStem, pStem, maxDist) <= maxDist;
+  });
+}
+
 function containsAnyPhrase(normText: string, phrases: string[]): boolean {
+  const foldedText = foldTypoOrthography(normText);
+  const queryTokens = foldedText.split(' ').filter(Boolean);
+
   return phrases.some((p) => {
     const np = normalizeArabicText(p);
-    return np.length >= 2 && normText.includes(np);
+    if (np.length < 2) return false;
+    // 1. Exact fast path
+    if (normText.includes(np)) return true;
+    // 2. Arabic orthographic folding (catches ض/ظ, ذ/ز, ة/ه, ى/ي, أ/ا)
+    const fp = foldTypoOrthography(np);
+    if (fp.length >= 2 && foldedText.includes(fp)) return true;
+    // 3. Typo-tolerant token match for words/phrases >= 4 chars (up to 4 tokens)
+    const pTokens = fp.split(' ').filter(Boolean);
+    if (pTokens.length >= 1 && pTokens.length <= 4 && fp.length >= 4) {
+      // Single-word phrases require >= 5 chars for Levenshtein to prevent false hits on short words
+      if (pTokens.length === 1 && pTokens[0].length < 5) return false;
+      return pTokens.every((pt) => fuzzyTokenMatch(queryTokens, pt));
+    }
+    return false;
   });
 }
 
@@ -853,19 +931,815 @@ export function answerWithAlZahidEngine(params: {
 
   // 5. Direct concise tool shortcuts (خطة ختم القرآن، حاسبة الزكاة، علم المواريث، الابتهالات، التلاوات، التشغيل في الخلفية، الترجمات والتفاسير)
   const focusedQuery = extractFocusedSearchQuery(userMessage);
+  const nfReply = NEW_FEATURES_LOCALES[replyLocale] || NEW_FEATURES_LOCALES.ar;
   const toolShortcuts: Array<{
     patterns: string[];
     id: string;
     sectionAr: string;
     sectionEn: string;
+    sectionByLocale?: Partial<Record<AppLocale, string>>;
     refAr: string;
     refEn: string;
     snippetAr: string;
     snippetEn: string;
     replyAr: string;
     replyEn: string;
+    replyByLocale?: Partial<Record<AppLocale, string>>;
     route: AppRoute;
   }> = [
+    {
+      patterns: [
+        'يلا نلعب',
+        'يلا نصلي',
+        'ألعاب الأطفال',
+        'العاب الاطفال',
+        'لعبة الصلاة',
+        'سباق الوضوء',
+        'شجرة الحسنات',
+        'صليت النهاردة',
+        'صليت النهارده',
+        'بطاقات الذكر',
+        'تحدي الركعات',
+        'اكمل السورة',
+        'أكمل السورة',
+        'مغامرة الانبياء',
+        'مغامرة الأنبياء',
+        'شهادة بطل',
+        'شهادة الاطفال',
+        'yalla nalab',
+        "let's play",
+        'kids games',
+        'kids certificate',
+        'islamic kids arcade',
+        'jeux islamiques',
+        'kinderspiele',
+        'çocuk oyunları',
+        'permainan anak',
+        'giochi islamici',
+      ],
+      id: 'tool:yalla-nalab',
+      sectionAr: 'عالم «يلا نلعب» التفاعلي داخل براعم الزاهد (٧ ألعاب + شهادة HD)',
+      sectionEn: 'Interactive "Let’s Play" Kids Arcade inside Al-Zahid Buds (7 Games + HD Certificate)',
+      refAr: 'براعم الزاهد · ٧ ألعاب ناطقة بالتصفيق والنجوم + شهادة بطل قابلة للتحميل والمشاركة',
+      refEn: 'Al-Zahid Buds · 7 Voice-Guided Games with Applause, Stars & Printable HD Certificate',
+      snippetAr: 'ألعاب تفاعلية ممتعة للأطفال بالصوت والتصفيق باسم الطفل: يلا نصلي، صليت النهاردة، سباق الوضوء، شجرة الحسنات، بطاقات الذكر، أكمل السورة القصيرة، ومغامرة الأنبياء مع شهادة تقدير فاخرة HD.',
+      snippetEn: '7 joyful voice-guided Islamic games personalized by your child’s name—including Short Surah completion, Prophets Adventure, and a printable/shareable HD Hero Certificate.',
+      replyAr: 'افتح عالم «يلا نلعب» داخل «براعم الزاهد» مباشرة! أصبح فيه ٧ ألعاب تفاعلية ناطقة بالتصفيق باسم طفلك (بما فيها أكمل السورة ومغامرة الأنبياء) بالإضافة لزر استخراج «شهادة بطل يلا نلعب HD» للتحميل والمشاركة:',
+      replyEn: 'Open the upgraded "Let’s Play" arcade inside Al-Zahid Buds — now with 7 interactive voice-guided games (including Short Surah & Prophets Adventure) plus a printable HD Hero Certificate:',
+      replyByLocale: {
+        fr: 'Ouvrez « Jouons ! » dans Bourgeons d’Al-Zahid : désormais 7 jeux islamiques animés et un certificat HD téléchargeable :',
+        nl: 'Open "Spelen!" in Al-Zahid Knoppen: nu met 7 interactieve kinderspellen en een deelbaar HD-certificaat:',
+        de: 'Öffne „Spielen!“ in Al-Zahid Knospen: jetzt mit 7 interaktiven Kinderspielen und druckbarer HD-Urkunde:',
+        tr: 'Ez-Zahid Filizleri içindeki «Oynayalım!» dünyasını açın: artık 7 sesli oyun ve indirilebilir HD başarı sertifikası ile:',
+        id: 'Buka "Ayo Bermain!" di Tunas Al-Zahid: kini hadir 7 permainan Islami anak dan Sertifikat Juara HD:',
+        it: 'Apri «Giochiamo!» in Germogli di Al-Zahid: ora con 7 giochi islamici interattivi e attestato HD scaricabile:',
+      },
+      route: { view: 'encyclopedia', slug: 'buds' },
+    },
+    {
+      patterns: [
+        'فيديوهات قصص الانبياء',
+        'فيديوهات قصص الأنبياء',
+        'فيديوهات الانبياء',
+        'فيديوهات الأنبياء',
+        'كرتون قصص الانبياء',
+        'كرتون قصص الأنبياء',
+        'قصص الانبياء بالصلصال',
+        'قصص الأنبياء بالصلصال',
+        'قصص الانبياء صلصال',
+        'سينما براعم',
+        'prophet videos',
+        'prophet cartoons',
+        'claymation prophets',
+        'vidéos prophètes',
+        'profetenvideos',
+        'propheten videos',
+        'peygamber videoları',
+        'video kisah nabi',
+        'video profeti',
+      ],
+      id: 'tool:kids-prophet-videos',
+      sectionAr: 'فيديوهات قصص الأنبياء بالصلصال (٢٣ حلقة مرتّبة)',
+      sectionEn: 'Animated Prophet Stories Cinema (23 Chronological Episodes)',
+      refAr: 'براعم الزاهد · ٢٣ حلقة من سيدنا آدم إلى سيدنا محمد ﷺ مع ملخص مترجم بـ ٨ لغات',
+      refEn: 'Al-Zahid Buds · 23 Episodes from Adam (AS) to Muhammad ﷺ with 8-Language Summaries',
+      snippetAr: 'جميع حلقات مسلسل قصص الأنبياء بالصلصال مراجعة الأزهر الشريف، مرتبة برقم الحلقة واسم النبي وتعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص تربوي بكل اللغات.',
+      snippetEn: 'Complete chronological Claymation Prophet Story episodes playing directly inline with landscape fullscreen and kid-friendly translated story summaries & morals.',
+      replyAr: 'افتح قسم «فيديوهات الأنبياء» داخل «براعم الزاهد» — فيه ٢٣ حلقة مرتبة من سيدنا آدم إلى سيدنا محمد ﷺ تعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص مترجم تحت كل حلقة:',
+      replyEn: 'Open Prophet Videos inside Al-Zahid Buds — 23 chronological animated episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ with inline playback, landscape fullscreen, and translated summaries:',
+      replyByLocale: {
+        fr: 'Ouvrez « Vidéos Prophètes » dans Bourgeons d’Al-Zahid : 23 épisodes chronologiques avec plein écran et résumés traduits :',
+        nl: 'Open Profetenvideo’s in Al-Zahid Knoppen: 23 chronologische afleveringen met volledig scherm en vertaalde samenvattingen:',
+        de: 'Öffne Propheten-Videos in Al-Zahid Knospen: 23 chronologische Folgen im Vollbild mit übersetzter Zusammenfassung:',
+        tr: 'Ez-Zahid Filizleri içindeki Peygamber Videoları bölümünü açın: 23 kronolojik bölüm ve Türkçe özetler:',
+        id: 'Buka Video Nabi di Tunas Al-Zahid: 23 episode kartun kisah para nabi berurutan dengan ringkasan bahasa Indonesia:',
+        it: 'Apri Video Profeti in Germogli di Al-Zahid: 23 episodi cronologici con schermo intero e riassunti in italiano:',
+      },
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'videos' },
+    },
+    {
+      patterns: [
+        'نوادر الحفلات',
+        'حفلات نادرة',
+        'حفلات نادره',
+        'تلاوات نادرة',
+        'تلاوات نادره',
+        'حفلات عبد الباسط',
+        'حفلة عبد الباسط',
+        'مصطفى اسماعيل',
+        'مصطفى إسماعيل',
+        'محمد رفعت',
+        'احمد نعينع',
+        'أحمد نعينع',
+        'الشحات انور',
+        'الشحات أنور',
+        'ابو العينين شعيشع',
+        'أبو العينين شعيشع',
+        'اسطوانات فيليبس',
+        'محمد الليثي',
+        'محمود علي البنا',
+        'rare concerts',
+        'rare recitations',
+        'vintage quran',
+        'abdul basit live',
+        'mustafa ismail',
+        'muhammad rifaat',
+        'concerts rares',
+        'nadir tilavetler',
+        'rekaman langka',
+      ],
+      id: 'tool:rare-concerts',
+      sectionAr: 'مكتبة نوادر الحفلات والتسجيلات التاريخية (١٩٣٠–١٩٩٩)',
+      sectionEn: 'Authentic Rare Live Concerts & Vintage Broadcast Archive (1930–1999)',
+      refAr: 'موسوعة التلاوات النادرة · عبد الباسط، رفعت، مصطفى إسماعيل، المنشاوي، البنا، شعيشع، نعينع، الشحات أنور، الليثي',
+      refEn: 'Rare Recitations · Golden-Age Live Concerts & Original Philips Vintage Recordings',
+      snippetAr: 'حفلات خارجية حية وتسجيلات الأسطوانات الأصلية لعمالقة المدرسة المصرية — منفصلة تماماً عن المصحف الإذاعي العادي، مع الحفظ التلقائي أوفلاين ومؤقت النوم.',
+      snippetEn: 'Authentic live concerts and vintage broadcasts by Egypt’s Golden-Age masters, completely separate from the standard Mushaf, with auto-offline caching and sleep timer.',
+      replyAr: 'افتح مكتبة «نوادر الحفلات» الحقيقية — فيها حفلات خارجية وتسجيلات أسطوانات أصلية للشيخ عبد الباسط، محمد رفعت، مصطفى إسماعيل، المنشاوي، البنا، شعيشع، أحمد نعينع، الشحات أنور، والليثي:',
+      replyEn: 'Open the authentic Rare Concerts archive — real historic live concerts and vintage broadcasts by Abdul Basit, Rifaat, Mustafa Ismail, Al-Minshawi, Al-Banna, Shuaisha, Nuinaa, and more:',
+      replyByLocale: {
+        fr: 'Ouvrez les Concerts Rares historiques : enregistrements authentiques d’Abdul Basit, Rifaat, Mustafa Ismail, Al-Minshawi et leurs pairs :',
+        nl: 'Open het archief Zeldzame Concerten met authentieke historische live-opnames van grote Koran-meesters:',
+        de: 'Öffne das Archiv Seltene Konzerte mit authentischen historischen Live-Aufnahmen der großen ägyptischen Rezitatoren:',
+        tr: 'Gerçek Nadir Canlı Tilavetler arşivini açın: Abdülbasit, Rıfat, Mustafa İsmail, Minşavi ve altın çağın büyük hafızları:',
+        id: 'Buka arsip Rekaman Langka & Konser Bersejarah dari para qari legendaris Mesir:',
+        it: 'Apri l’archivio Concerti Rari con autentiche registrazioni storiche dei grandi maestri egiziani:',
+      },
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'rare-concerts' },
+    },
+    {
+      patterns: [
+        'محمد جبريل',
+        'ادعية محمد جبريل',
+        'أدعية محمد جبريل',
+        'دعاء محمد جبريل',
+        'دعاء ليلة القدر',
+        'دعاء ختم القران',
+        'دعاء ختم القرآن',
+        'ادعية ختم القران',
+        'ابتهالات رمضان',
+        '٣٠ ابتهال رمضان',
+        '30 ابتهال رمضان',
+        'ليالي رمضان',
+        'تواشيح رمضان',
+        'muhammad jibril',
+        'jibril dua',
+        'khatm dua',
+        'khatm al quran dua',
+        'ramadan ibtihalat',
+        '30 ramadan nights',
+        'doua khatm',
+        'hatim duası',
+        'doa khatam quran',
+      ],
+      id: 'tool:jibril-ramadan-ibtihalat',
+      sectionAr: '٣٠ ليالي رمضان · موسوعة أدعية محمد جبريل · أدعية ختم القرآن',
+      sectionEn: '30 Ramadan Nights Ibtihalat · Sheikh Muhammad Jibril Duas · Khatm al-Quran Duas',
+      refAr: 'الابتهالات والأدعية · أدعية مسجد عمرو بن العاص والتسعينات + ٣٠ ابتهالاً رمضانياً + أدعية ختم القرآن',
+      refEn: 'Ibtihalat & Duas · Classic 1990s Jibril Qunoot, 30 Ramadan Nights & Makkah/Madinah Khatm Duas',
+      snippetAr: 'مكتبة روحانية متكاملة تضم أدعية الشيخ محمد جبريل الشهيرة من التسعينات ومسجد عمرو بن العاص، و٣٠ ابتهالاً وتوشيحاً لليالي رمضان كاملة، وأدعية ختم القرآن للسديس والحذيفي وكبار القراء.',
+      snippetEn: 'Complete spiritual audio collection featuring Sheikh Muhammad Jibril’s iconic 1990s Laylatul Qadr duas, 30 Ramadan Nights ibtihalat, and Khatm al-Quran duas from Makkah & Madinah.',
+      replyAr: 'افتح استوديو «ابتهالات وأدعية» الآن — يضم موسوعة أدعية الشيخ محمد جبريل الشهيرة، و٣٠ ابتهالاً مرتّبة لليالي رمضان، وأدعية ختم القرآن لكبار القراء، مع الحفظ التلقائي أوفلاين:',
+      replyEn: 'Open the expanded Ibtihalat & Duas Studio — featuring Sheikh Muhammad Jibril’s classic duas, 30 Ramadan Nights Ibtihalat, and Khatm al-Quran duas with automatic offline caching:',
+      replyByLocale: {
+        fr: 'Ouvrez le studio Ibtihalat & Douas : les douas de Cheikh Muhammad Jibril, 30 nuits de Ramadan et les douas du Khatm al-Quran :',
+        nl: 'Open de Ibtihalat & Dua Studio met de smeekbeden van Sheikh Muhammad Jibril, 30 Ramadannachten en Khatm al-Quran:',
+        de: 'Öffne das Ibtihalat & Dua Studio mit den Bittgebeten von Scheich Muhammad Jibril, 30 Ramadan-Nächten und Khatm-Duas:',
+        tr: 'İbtihal & Dua Stüdyosunu açın: Şeyh Muhammed Cibril duaları, 30 Ramazan gecesi ibtihalleri ve Hatim duaları:',
+        id: 'Buka Studio Ibtihal & Doa: koleksi doa Syekh Muhammad Jibril, 30 Malam Ramadan, dan doa Khatam Al-Qur’an:',
+        it: 'Apri lo Studio Ibtihalat & Dua con le suppliche di Sheikh Muhammad Jibril, 30 Notti di Ramadan e Dua del Khatm:',
+      },
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'ibtihalat' },
+    },
+    {
+      patterns: [
+        'التحميل التلقائي',
+        'الحفظ التلقائي للصوت',
+        'توفير باقة الانترنت',
+        'توفير الباقة',
+        'مسح الصوتيات المحفوظة',
+        'حفظ الصوتيات عند الاستماع',
+        'auto save audio',
+        'auto cache audio',
+        'offline audio setting',
+        'clear cached audio',
+        'save mobile data',
+      ],
+      id: 'tool:auto-cache-audio',
+      sectionAr: 'الحفظ التلقائي للصوتيات عند الاستماع (توفير الباقة)',
+      sectionEn: 'Auto-Save Audio on Listen (Offline & Data Saver Setting)',
+      refAr: 'الصفحة الشخصية · تشغيل/إيقاف الحفظ التلقائي وإدارة مساحة الصوتيات المحفوظة',
+      refEn: 'Profile Settings · Toggle Auto-Save Audio & Clear Cached Files',
+      snippetAr: 'أي تلاوة أو ابتهال أو دعاء تستمع إليه يُحفظ تلقائياً على جهازك لتشغيله لاحقاً بدون إنترنت وبدون استهلاك باقة — ويمكنك إيقاف الميزة أو تفريغ المساحة في أي لحظة من صفحتك الشخصية.',
+      snippetEn: 'Every audio recitation, rare concert, or dua you listen to automatically saves for offline replay with zero extra data—toggle it ON/OFF or clear storage anytime in your Profile.',
+      replyAr: 'يمكنك التحكم في ميزة «الحفظ التلقائي للصوتيات عند الاستماع» (تشغيل/إيقاف أو مسح الصوتيات لتوفير المساحة) من صفحتك الشخصية مباشرة:',
+      replyEn: 'Manage the "Auto-Save Audio on Listen" setting (toggle ON/OFF or clear cached audio to free device storage) right from your Profile page:',
+      replyByLocale: {
+        fr: 'Gérez l’enregistrement automatique hors ligne de l’audio directement depuis votre profil :',
+        nl: 'Beheer automatisch offline opslaan van audio direct vanuit je profiel:',
+        de: 'Verwalte das automatische Offline-Speichern von Audio direkt in deinem Profil:',
+        tr: 'Dinlerken otomatik ses kaydetme ayarını profil sayfandan kolayca yönetebilirsin:',
+        id: 'Atur fitur Simpan Audio Otomatis saat diputar langsung dari halaman Profil:',
+        it: 'Gestisci il salvataggio automatico offline dell’audio direttamente dal tuo profilo:',
+      },
+      route: { view: 'account', tab: 'profile' },
+    },
+    {
+      patterns: [
+        'شجرة العائلة',
+        'شجرة العائله',
+        'شجرة عائلتي',
+        'دعوة عائلتي',
+        'دعوة ابنائي',
+        'دعوة اولادي',
+        'رابط دعوة',
+        'التواصل مع عائلتي',
+        'دردشة العائلة',
+        'عالم جدو الزاهد',
+        'family tree',
+        'invite family',
+        'private family chat',
+        'arbre familial',
+        'familiestamboom',
+        'stammbaum',
+        'aile agaci',
+        'pohon keluarga',
+        'albero familiare',
+      ],
+      id: 'tool:family-tree',
+      sectionAr: 'شجرة العائلة والتواصل الخاص',
+      sectionEn: 'Family Tree & Private Family Chat',
+      refAr: 'الحساب الشخصي · شجرة العائلة، روابط الدعوة الذكية حسب العمر، نجوم البراعم، والدردشة العائلية الخاصة ١٠٠٪',
+      refEn: 'Account · Interactive Family Tree, Age-Smart Invite Links, Kids Stars & Private Family Chat',
+      snippetAr: 'أضف والديك وأبناءك وأقاربك، وأرسل لكل فرد رابط دعوة ذكي يرحّب به باسمك ويفتح له القسم المناسب لعمره مع تحكم كامل للأهل ودردشة عائلية خاصة منفصلة تماماً عن المجتمع العام.',
+      snippetEn: 'Add parents, children, and relatives, share personalized age-smart invite links, track Kids Stars, customize allowed sections, and chat privately with your family.',
+      replyAr: 'افتح «شجرة العائلة والتواصل مع عائلتي» مباشرة من صفحتك الشخصية لإنشاء شجرتك وتوليد روابط الدعوة الذكية لكل عمر:',
+      replyEn: 'Open your Interactive Family Tree & Private Family Chat right from your Account page to add relatives and create age-smart invite links:',
+      replyByLocale: {
+        fr: 'Ouvrez votre Arbre Familial et Chat Privé depuis votre espace compte pour inviter vos proches selon leur âge :',
+        nl: 'Open je Familiestamboom en Privé Familiechat om familieleden toe te voegen met slimme links per leeftijd:',
+        de: 'Öffne deinen Familienstammbaum und den privaten Familienchat, um Verwandte altersgerecht einzuladen:',
+        tr: 'Aile Ağacını ve Özel Aile Sohbetini açarak her yaşa uygun akıllı davet bağlantıları oluştur:',
+        id: 'Buka Pohon Keluarga & Obrolan Pribadi untuk mengundang kerabat dengan tautan ramah usia:',
+        it: 'Apri il tuo Albero Familiare e la Chat Privata per invitare i tuoi cari con link adatti a ogni età:',
+      },
+      route: { view: 'account', tab: 'family' },
+    },
+    {
+      patterns: [
+        'وضع السيارة',
+        'وضع القيادة',
+        'تشغيل في السيارة',
+        'القيادة',
+        'سواقة',
+        'driving mode',
+        'car mode',
+        'car audio',
+        'mode voiture',
+        'automodus',
+        'fahrmodus',
+        'surus modu',
+        'mode berkendara',
+        'modalita guida',
+      ],
+      id: 'tool:driving-audio-mode',
+      sectionAr: 'وضع السيارة والقيادة الصوتي',
+      sectionEn: 'Car & Driving Audio Mode',
+      refAr: 'الصوتيات · مشغّل شاشة كاملة بأزرار كبيرة واضحة ومؤقت نوم للقيادة الآمنة',
+      refEn: 'Audio · Distraction-Free Full-Screen Player with Oversized Touch Controls & Sleep Timer',
+      snippetAr: 'شاشة صوتية داكنة عالية التباين بأزرار كبيرة للتشغيل والتنقل بين النوادر والابتهالات وقائمتك المفضّلة بأمان كامل أثناء القيادة.',
+      snippetEn: 'High-contrast full-screen driving player with oversized controls to switch between your playlist, rare concerts, and ibtihalat safely.',
+      replyAr: 'افتح قسم الصوتيات واضغط على زر «وضع السيارة» في أعلى المشغّل للاستماع الآمن بأزرار كبيرة ومؤقت نوم:',
+      replyEn: 'Open the Audio library and tap "Driving Mode" at the top of the player for a distraction-free car listening experience:',
+      replyByLocale: {
+        fr: 'Ouvrez la médiathèque audio et appuyez sur « Mode Voiture » pour une écoute sécurisée :',
+        nl: 'Open de audiobibliotheek en tik op "Automodus" voor veilig luisteren onderweg:',
+        de: 'Öffne die Audiothek und tippe auf „Fahrmodus“ für sicheres Hören im Auto:',
+        tr: 'Ses kütüphanesini aç ve güvenli sürüş için üstteki "Sürüş Modu" düğmesine dokun:',
+        id: 'Buka perpustakaan audio dan ketuk "Mode Berkendara" untuk mendengarkan dengan aman:',
+        it: 'Apri la libreria audio e tocca "Modalità Guida" per ascoltare in sicurezza:',
+      },
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'rare-concerts' },
+    },
+    {
+      patterns: [
+        'قائمتي المفضلة',
+        'قائمتي الصوتية',
+        'قائمة التشغيل',
+        'المفضلة الصوتية',
+        'my playlist',
+        'audio playlist',
+        'favorite recitations',
+        'ma playlist',
+        'mijn afspeellijst',
+        'meine wiedergabeliste',
+        'calma listem',
+        'daftar putar saya',
+        'la mia playlist',
+      ],
+      id: 'tool:custom-audio-playlist',
+      sectionAr: 'قائمتي الصوتية المفضّلة',
+      sectionEn: 'My Custom Audio Playlist',
+      refAr: 'الصوتيات · اجمع نوادرك المفضلة وابتهالات رمضان وأدعية الشيخ محمد جبريل في قائمة واحدة متواصلة',
+      refEn: 'Audio · Combine Your Favorite Rare Concerts, Ramadan Ibtihalat & Duas into One Continuous Playlist',
+      snippetAr: 'اضغط على أيقونة النجمة ★ بجانب أي تلاوة نادرة أو ابتهال أو دعاء لإضافته فوراً إلى «قائمتي المفضّلة» وتشغيلها متواصلة حتى في وضع السيارة.',
+      snippetEn: 'Tap the star ★ on any rare concert, Ramadan ibtihal, or dua to add it to your custom playlist and play continuously—even in Driving Mode.',
+      replyAr: 'افتح مكتبة التلاوات النادرة أو الابتهالات واضغط على زر «قائمتي» لتشغيل مقاطعك المختارة بتسلسل متواصل:',
+      replyEn: 'Open Rare Concerts or Ibtihalat & Duas and tap "My Playlist" to listen to your starred favorites continuously:',
+      replyByLocale: {
+        fr: 'Ouvrez la médiathèque et appuyez sur « Ma Playlist » pour écouter vos favoris en continu :',
+        nl: 'Open de audiobibliotheek en tik op "Mijn lijst" om je favorieten achter elkaar af te spelen:',
+        de: 'Öffne die Audiothek und tippe auf „Meine Liste“, um deine Favoriten fortlaufend zu hören:',
+        tr: 'Ses kütüphanesini aç ve favorilerini kesintisiz dinlemek için "Listem" düğmesine dokun:',
+        id: 'Buka perpustakaan audio dan ketuk "Daftar Saya" untuk memutar favorit Anda berurutan:',
+        it: 'Apri la libreria audio e tocca "La mia lista" per ascoltare i tuoi preferiti di seguito:',
+      },
+      route: { view: 'encyclopedia', slug: 'audio', branchId: 'rare-concerts' },
+    },
+    {
+      patterns: [
+        'تحدي الكلمة المخفية',
+        'تحدي الكلمه المخفيه',
+        'الكلمة المخفية',
+        'تسميع بالكلمة المخفية',
+        'المدرب',
+        'مدرب الحفظ',
+        'اختبار الحفظ',
+        'hidden word',
+        'word challenge',
+        'memorization trainer',
+        'mot caché',
+        'verborgen woord',
+        'verstecktes wort',
+        'gizli kelime',
+        'kata tersembunyi',
+        'parola nascosta',
+      ],
+      id: 'tool:hidden-word-hifz',
+      sectionAr: 'المدرّب التفاعلي وتحدّي الكلمة المخفية',
+      sectionEn: 'Interactive Hifz Trainer & Hidden-Word Challenge',
+      refAr: 'موسوعة القرآن الكريم · تسميع ذكي بـ ٤ اختيارات قرآنية ونسبة دقة فورية',
+      refEn: 'Noble Quran · Smart Recitation Quiz with 4 Choices & Live Accuracy',
+      snippetAr: 'اختبر حفظك بأسلوبين: إخفاء تدريجي باللمس أو «تحدّي الكلمة المخفية» الذكي الذي يختبرك بكلمات قرآنية متقاربة ويحسب دقتك لحظياً.',
+      snippetEn: 'Test your Quran memorization with progressive tap-to-reveal or the smart Hidden-Word Challenge with 4 choices and instant accuracy scoring.',
+      replyAr: 'إليك «المدرّب» التفاعلي في موسوعة القرآن الكريم مع وضع «تحدّي الكلمة المخفية» الجديد لاختبار حفظك فوراً:',
+      replyEn: 'Here is the interactive Quran Hifz Trainer with the new Hidden-Word Recitation Challenge:',
+      replyByLocale: {
+        fr: 'Voici l’entraîneur interactif de mémorisation du Coran avec le nouveau défi du mot caché :',
+        nl: 'Hier is de interactieve Koran-memoriseertrainer met de nieuwe Verborgen Woord-uitdaging:',
+        de: 'Hier ist der interaktive Koran-Auswendiglern-Trainer mit der neuen Verstecktes-Wort-Challenge:',
+        tr: 'İşte yeni Gizli Kelime Meydan Okuması ile etkileşimli Kur’an Hıfz Eğitmeni:',
+        id: 'Berikut Pelatih Hafalan Al-Qur’an interaktif dengan Tantangan Kata Tersembunyi yang baru:',
+        it: 'Ecco il Trainer interattivo di memorizzazione del Corano con la nuova sfida della Parola Nascosta:',
+      },
+      route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+    },
+    {
+      patterns: [
+        'حصاد الشهر',
+        'بطاقة حصاد الشهر',
+        'حصادي الشهري',
+        'تقرير الشهر الايماني',
+        'انجازاتي الشهرية',
+        'monthly harvest',
+        'spiritual harvest',
+        'bilan mensuel',
+        'maandoogst',
+        'monatsbilanz',
+        'aylık hasat',
+        'panen bulanan',
+        'bilancio mensile',
+      ],
+      id: 'tool:monthly-harvest',
+      sectionAr: 'بطاقة حصاد الشهر الإيماني القابلة للمشاركة',
+      sectionEn: 'Shareable Monthly Spiritual Harvest Card',
+      refAr: 'مكتبتي · ملخص مصوّر عالي الدقة لإنجازك في القرآن والعبادات وفقه السنّة',
+      refEn: 'My Library · High-Res Shareable Card of Your Monthly Quran, Habits & Fiqh Progress',
+      snippetAr: 'تجمع تلقائياً إنجازاتك الشهرية من العادات الخمس والختمة وفقه السنّة والتدبّر في بطاقة بصرية فاخرة قابلة للحفظ والمشاركة بضغطة واحدة.',
+      snippetEn: 'Automatically summarizes your Five Habits, Quran Khatmah, Fiqh chapters, and reflections into a high-resolution shareable image card.',
+      replyAr: 'تجد «بطاقة حصاد الشهر الإيماني» جاهزة داخل «مكتبتي» — تجمع إنجازك الشهري تلقائياً مع زر تحميل ومشاركة فورية:',
+      replyEn: 'Your Shareable Monthly Spiritual Harvest Card is ready inside My Library — download or share it with one tap:',
+      replyByLocale: {
+        fr: 'Votre carte Bilan Spirituel Mensuel partageable vous attend dans Ma Bibliothèque :',
+        nl: 'Je deelbare Maandelijks Spiritueel Overzicht staat klaar in Mijn Bibliotheek:',
+        de: 'Deine teilbare Monatliche Spirituelle Bilanz wartet in Meiner Bibliothek:',
+        tr: 'Paylaşılabilir Aylık Manevi Hasat Kartın Kitaplığım bölümünde hazır:',
+        id: 'Kartu Panen Ibadah Bulanan yang dapat dibagikan sudah siap di Perpustakaanku:',
+        it: 'La tua scheda Bilancio Spirituale Mensile condivisibile è pronta nella Mia Biblioteca:',
+      },
+      route: { view: 'encyclopedia', slug: 'my-library' },
+    },
+    {
+      patterns: [
+        'المسافر والمغترب',
+        'فقه المسافر',
+        'فقه المغترب',
+        'فتاوى المسافر',
+        'الصلاة في الطائرة',
+        'الصلاة في القطار',
+        'صيام اوروبا',
+        'صيام النهار الطويل',
+        'الجيلاتين',
+        'الاكل الحلال في اوروبا',
+        'حلال في الغربة',
+        'المسلمين في الغرب',
+        'traveler fiqh',
+        'muslims abroad',
+        'prayer on plane',
+        'gelatin halal',
+        'voyageur musulman',
+        'reiziger fiqh',
+        'reisende fiqh',
+        'yolcu fıkhı',
+        'fikih musafir',
+        'fiqh viaggiatore',
+      ],
+      id: 'tool:traveler-fiqh',
+      sectionAr: 'دليل فقه المسافر والمغترب العملي',
+      sectionEn: 'Practical Fiqh Guide for Travelers & Muslims Abroad',
+      refAr: 'الفقه والشريعة · تبويب المسافر والمغترب (السفر، الطائرة، الصيام، الحلال، العمل والأسرة)',
+      refEn: 'Fiqh & Shariah · Traveler & Abroad Tab (Flights, Long Fasting Days, Halal, Work & Family)',
+      snippetAr: 'أحكام عملية ميسّرة للمسافر والمغترب في الصلاة بالطائرة والعمل، القصر والجمع، الصيام في البلاد ذات النهار الطويل، الجيلاتين واللحوم، الضرائب والزكاة بمرجعية الأزهر ودار الإفتاء والمجلس الأوروبي.',
+      snippetEn: 'Verified practical rulings on praying during flights/work, shortening prayers, long-day fasting, halal food/gelatin, taxes & Zakah, and family life abroad.',
+      replyAr: 'دليل «المسافر والمغترب» له تبويبه المستقل داخل «الفقه والشريعة» بأحكام عملية موثّقة للسفر والغربة:',
+      replyEn: 'The Practical Guide for Travelers & Muslims Abroad has its own dedicated tab inside Fiqh & Shariah:',
+      replyByLocale: {
+        fr: 'Le Guide pratique du Voyageur et des Musulmans à l’étranger dispose de son onglet dédié sous Fiqh et Charia :',
+        nl: 'De Praktische Gids voor Reizigers & Moslims in het Buitenland heeft een eigen tabblad onder Fiqh:',
+        de: 'Der Praktische Leitfaden für Reisende & Muslime im Ausland hat einen eigenen Tab unter Fiqh:',
+        tr: 'Yolcu ve Gurbetçiler İçin Pratik Fıkıh Rehberi, Fıkıh bölümünde kendi sekmesinde hazırdır:',
+        id: 'Panduan Praktis Fikih Musafir & Rantau tersedia di tab khusus dalam bagian Fikih:',
+        it: 'La Guida Pratica per Viaggiatori e Musulmani all’Estero ha una scheda dedicata nella sezione Fiqh:',
+      },
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'traveler-fiqh' },
+    },
+    {
+      patterns: [
+        'اختبار فقه السنة',
+        'اختبار فقه السنه',
+        'مسابقة فقه السنة',
+        'مسابقة فقه السنه',
+        'اختبر نفسك في الفقه',
+        'اختبار الفقه',
+        'fiqh quiz',
+        'fiqh al-sunnah quiz',
+        'quiz fiqh',
+        'fiqh-quiz',
+        'fıkıh testi',
+        'kuis fikih',
+      ],
+      id: 'tool:fiqh-quiz',
+      sectionAr: 'اختبار ومسابقة فقه السنّة التفاعلي',
+      sectionEn: 'Interactive Fiqh al-Sunnah Quiz',
+      sectionByLocale: {
+        ar: nfReply.quizTitle,
+        en: nfReply.quizTitle,
+        fr: nfReply.quizTitle,
+        nl: nfReply.quizTitle,
+        de: nfReply.quizTitle,
+        tr: nfReply.quizTitle,
+        id: nfReply.quizTitle,
+        it: nfReply.quizTitle,
+      },
+      refAr: 'فقه السنّة · ١٥ سؤالاً عملياً مع الدليل الفوري من القرآن والسنّة',
+      refEn: 'Fiqh al-Sunnah · 15 Practical Questions with Instant Quran & Hadith Proofs',
+      snippetAr: 'اختبر معلوماتك الفقهية في الطهارة والصلاة والزكاة والصيام والأسرة والمعاملات مع تصحيح فوري بالدليل الشرعي وحفظ لأعلى نتيجة أوفلاين.',
+      snippetEn: 'Test your practical Fiqh knowledge across worship, family, and transactions with instant scriptural proofs and offline score tracking.',
+      replyAr: 'إليك «اختبار فقه السنّة» التفاعلي مباشرة (١٥ سؤالاً عملياً مع الدليل الفوري من الكتاب والسنّة وحفظ أفضل نتيجة أوفلاين):',
+      replyEn: 'Here is the interactive Fiqh al-Sunnah Quiz (15 practical questions with instant Quran & Hadith proofs and offline score tracking):',
+      replyByLocale: {
+        fr: 'Voici le Quiz interactif Fiqh al-Sunnah (15 questions pratiques avec preuves du Coran et de la Sunnah, sauvegardé hors ligne) :',
+        nl: 'Hier is de interactieve Fiqh al-Sunnah Quiz (15 praktische vragen met directe bewijzen uit Koran en Sunnah, offline opgeslagen):',
+        de: 'Hier ist das interaktive Fiqh al-Sunnah Quiz (15 praktische Fragen mit sofortigen Koran- & Hadith-Belegen, offline gespeichert):',
+        tr: 'İşte etkileşimli Fıkhü’s-Sünne Testi (Kur’an ve Sünnet delilleriyle 15 pratik soru, çevrimdışı skor kaydıyla):',
+        id: 'Berikut Kuis Interaktif Fiqh as-Sunnah (15 soal praktis dengan dalil Al-Qur’an & Hadis serta skor tersimpan offline):',
+        it: 'Ecco il Quiz interattivo di Fiqh al-Sunnah (15 domande pratiche con prove dal Corano e dalla Sunnah, salvato offline):',
+      },
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-quiz' },
+    },
+    {
+      patterns: [
+        'فقه السنة',
+        'فقه السنه',
+        'السيد سابق',
+        'موسوعة فقه السنة',
+        'موسوعه فقه السنه',
+        'كتاب الطهارة',
+        'كتاب البيوع',
+        'سجود السهو',
+        'كفارة اليمين',
+        'fiqh al-sunnah',
+        'fiqh sunnah',
+        'sayyid sabiq',
+        'fıkhüs sünne',
+        'fiqh as-sunnah',
+      ],
+      id: 'tool:fiqh-sunnah',
+      sectionAr: 'موسوعة فقه السنّة الكاملة (٣ مجلدات)',
+      sectionEn: 'Complete Fiqh al-Sunnah Encyclopedia (3 Volumes)',
+      sectionByLocale: {
+        ar: nfReply.fiqhBookTitle,
+        en: nfReply.fiqhBookTitle,
+        fr: nfReply.fiqhBookTitle,
+        nl: nfReply.fiqhBookTitle,
+        de: nfReply.fiqhBookTitle,
+        tr: nfReply.fiqhBookTitle,
+        id: nfReply.fiqhBookTitle,
+        it: nfReply.fiqhBookTitle,
+      },
+      refAr: 'تبويب مستقل تحت الفقه والشريعة · فهرس منسدل للمجلدات والكتب والأبواب',
+      refEn: 'Dedicated Tab under Fiqh & Shariah · Nested Collapsible Volumes, Books & Chapters',
+      snippetAr: 'تصفح المجلدات الثلاثة و١٢ كتاباً بنظام القوائم المنسدلة، وافتح كل باب في صفحة قراءة مستقلة بالأدلة وأقوال المذاهب الأربعة مع اختبار تفاعلي.',
+      snippetEn: 'Browse all 3 volumes and 12 books via nested collapsible menus, and open any chapter in a dedicated reading page with proofs and an interactive quiz.',
+      replyAr: 'موسوعة «فقه السنّة» الكاملة لها تبويبها المستقل في أعلى «الفقه والشريعة» بفهرس منسدل للمجلدات والكتب وصفحة قراءة مستقلة لكل باب واختبار تفاعلي:',
+      replyEn: 'The complete 3-volume Fiqh al-Sunnah encyclopedia now has its own dedicated tab under Fiqh & Shariah with nested collapsible indexes and full chapter reading pages:',
+      replyByLocale: {
+        fr: 'L’encyclopédie complète Fiqh al-Sunnah (3 volumes, 12 livres) dispose de son onglet dédié sous Fiqh avec un index déroulant et une page de lecture par chapitre :',
+        nl: 'De complete Fiqh al-Sunnah encyclopedie (3 delen, 12 boeken) heeft een eigen tabblad onder Fiqh met uitklapbare inhoudsopgave en volledige leespagina per hoofdstuk:',
+        de: 'Die vollständige Fiqh al-Sunnah Enzyklopädie (3 Bände, 12 Bücher) hat einen eigenen Tab unter Fiqh mit aufklappbarem Index und eigener Leseseite pro Kapitel:',
+        tr: 'Tam Fıkhü’s-Sünne Ansiklopedisi (3 cilt, 12 kitap) Fıkıh bölümünde kendi sekmesi, açılır fihristi ve bağımsız bölüm okuma sayfasıyla hazırdır:',
+        id: 'Ensiklopedia Fiqh as-Sunnah lengkap (3 jilid, 12 kitab) kini memiliki tab khusus di bawah Fikih dengan daftar isi lipat dan halaman baca khusus tiap bab:',
+        it: 'L’enciclopedia completa Fiqh al-Sunnah (3 volumi, 12 libri) ha una scheda dedicata sotto Fiqh con indice espandibile e pagina di lettura per capitolo:',
+      },
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
+    },
+    {
+      patterns: [
+        'حالة واتساب',
+        'حاله واتساب',
+        'حالات واتساب',
+        'بطاقة اليوم',
+        'بطاقة آية اليوم',
+        'بطاقة اية اليوم',
+        '9:16',
+        'واتساب 9:16',
+        'whatsapp status',
+        'status card',
+        'daily status',
+        'statut whatsapp',
+        'durum kartı',
+        'status whatsapp',
+        'stato whatsapp',
+      ],
+      id: 'tool:whatsapp-status-card',
+      sectionAr: 'بطاقة آية وموعظة اليوم — حالة واتساب 9:16',
+      sectionEn: 'Daily Verse & Reminder Card — 9:16 WhatsApp Status',
+      sectionByLocale: {
+        ar: nfReply.statusCardTitle,
+        en: nfReply.statusCardTitle,
+        fr: nfReply.statusCardTitle,
+        nl: nfReply.statusCardTitle,
+        de: nfReply.statusCardTitle,
+        tr: nfReply.statusCardTitle,
+        id: nfReply.statusCardTitle,
+        it: nfReply.statusCardTitle,
+      },
+      refAr: 'استوديو الزاهد · تصميم عمودي فوري HD (1080×1920) جاهز للمشاركة',
+      refEn: 'Al-Zahid Studio · Instant Vertical HD (1080×1920) Ready to Share',
+      snippetAr: 'اختر آية اليوم أو حديث اليوم أو فائدة من فقه السنّة بثلاث ألوان هادئة، وحمّلها أو شاركها كحالة واتساب عمودية 9:16 بضغطة واحدة.',
+      snippetEn: 'Pick Today’s Verse, Hadith, or Fiqh Gem in 3 serene themes and download or share as a crisp 9:16 vertical WhatsApp Status in one tap.',
+      replyAr: 'إليك مولّد «بطاقة آية وموعظة اليوم» بحالة واتساب عمودية 9:16 في أعلى استوديو الزاهد للتنزيل والمشاركة الفورية:',
+      replyEn: 'Here is the 9:16 Daily WhatsApp Status Card generator at the top of Al-Zahid Studio for instant HD download and sharing:',
+      replyByLocale: {
+        fr: 'Voici le générateur de carte quotidienne Statut WhatsApp 9:16 en haut du Studio Al-Zahid pour un téléchargement ou partage HD en un clic :',
+        nl: 'Hier is de dagelijkse 9:16 WhatsApp Status kaartgenerator bovenaan Al-Zahid Studio voor direct HD downloaden en delen:',
+        de: 'Hier ist der tägliche 9:16 WhatsApp-Status-Kartengenerator oben im Al-Zahid Studio zum sofortigen HD-Download und Teilen:',
+        tr: 'İşte Al-Zahid Stüdyosu’nun üst kısmındaki günlük 9:16 WhatsApp Durum Kartı oluşturucu — tek dokunuşla HD indirin veya paylaşın:',
+        id: 'Berikut pembuat Kartu Status WhatsApp 9:16 Harian di bagian atas Studio Al-Zahid untuk unduh dan bagikan HD sekali ketuk:',
+        it: 'Ecco il generatore giornaliero di Card Stato WhatsApp 9:16 in cima allo Studio Al-Zahid per scaricare o condividere in HD con un tocco:',
+      },
+      route: { view: 'encyclopedia', slug: 'studio' },
+    },
+    {
+      patterns: [
+        'العادات الخمس',
+        'العادات الإيمانية',
+        'العادات الايمانية',
+        'متتبع العادات',
+        'مُتتبّع العادات',
+        'عادات اليوم',
+        'عاداتي الإيمانية',
+        'عاداتي الايمانية',
+        'جدول ٣٠ يوم',
+        'جدول 30 يوم',
+        'five habits',
+        'daily habits',
+        'worship habits',
+        '5 habitudes',
+        '5 gewoonten',
+        '5 gewohnheiten',
+        '5 alışkanlık',
+        '5 kebiasaan',
+        '5 abitudini',
+      ],
+      id: 'tool:five-habits',
+      sectionAr: 'مُتتبّع العادات الإيمانية الخمس اليومية',
+      sectionEn: 'Five Daily Worship Habits Tracker',
+      sectionByLocale: {
+        ar: nfReply.habitsTitle,
+        en: nfReply.habitsTitle,
+        fr: nfReply.habitsTitle,
+        nl: nfReply.habitsTitle,
+        de: nfReply.habitsTitle,
+        tr: nfReply.habitsTitle,
+        id: nfReply.habitsTitle,
+        it: nfReply.habitsTitle,
+      },
+      refAr: 'مكتبتي · الصلوات، السنن، ورد القرآن، الأذكار، قيام الليل/الصدقة + تقويم ٣٠ يوماً',
+      refEn: 'My Library · 5 Daily Worship Habits + 30-Day Calendar & Streak',
+      snippetAr: 'تابع عاداتك الإيمانية الخمس يومياً مع خريطة التزام هادئة لآخر ٣٠ يوماً وعدّاد أيام الاستمرار، ومحفوظة تلقائياً في النسخة الاحتياطية.',
+      snippetEn: 'Track your 5 core daily worship habits with a calm 30-day calendar strip and active streak counter, included automatically in offline backups.',
+      replyAr: 'إليك «مُتتبّع العادات الإيمانية الخمس اليومية» داخل «مكتبتي» مع تقويم ٣٠ يوماً وعدّاد الاستمرار:',
+      replyEn: 'Here is your Five Daily Worship Habits Tracker inside My Library with a calm 30-day calendar strip and streak counter:',
+      replyByLocale: {
+        fr: 'Voici votre Suivi des 5 Habitudes Quotidiennes dans Ma Bibliothèque, avec calendrier sur 30 jours et série active :',
+        nl: 'Hier is uw 5 Dagelijkse Gewoonten-tracker in Mijn Bibliotheek met een rustige 30-dagenkalender en reeksteller:',
+        de: 'Hier ist Ihr Tracker für die 5 täglichen Gewohnheiten in Meine Bibliothek mit 30-Tage-Kalender und Serien-Zähler:',
+        tr: 'İşte Kitaplığım içindeki 5 Günlük İbadet Alışkanlığı Takipçisi (30 günlük takvim ve seri sayacıyla):',
+        id: 'Berikut Pelacak 5 Kebiasaan Ibadah Harian Anda di Perpustakaan Saya lengkap dengan kalender 30 hari dan penghitung rentetan:',
+        it: 'Ecco il Tracker delle 5 Abitudini Quotidiane nella Mia Biblioteca con calendario di 30 giorni e serie attiva:',
+      },
+      route: { view: 'encyclopedia', slug: 'my-library' },
+    },
+    {
+      patterns: [
+        'البحث الموضوعي',
+        'شجرة موضوعات',
+        'موضوعات القران',
+        'موضوعات القرآن',
+        'آيات الصبر',
+        'ايات الصبر',
+        'آيات الرزق',
+        'ايات الرزق',
+        'آيات السكينة',
+        'ايات السكينة',
+        'آيات بر الوالدين',
+        'ايات بر الوالدين',
+        'thematic quran',
+        'thematic search',
+        'quran themes',
+        'verses by topic',
+        'recherche thématique',
+        'thematisch zoeken',
+        'themensuche',
+        'konulu arama',
+        'pencarian tematis',
+        'ricerca tematica',
+      ],
+      id: 'tool:quran-thematic',
+      sectionAr: 'البحث الموضوعي في القرآن الكريم',
+      sectionEn: 'Thematic Search Tree of the Noble Quran',
+      sectionByLocale: {
+        ar: nfReply.thematicTitle,
+        en: nfReply.thematicTitle,
+        fr: nfReply.thematicTitle,
+        nl: nfReply.thematicTitle,
+        de: nfReply.thematicTitle,
+        tr: nfReply.thematicTitle,
+        id: nfReply.thematicTitle,
+        it: nfReply.thematicTitle,
+      },
+      refAr: 'موسوعة القرآن · ١٣ محوراً و٦١ آية منتقاة',
+      refEn: 'Quran Encyclopedia · 13 Core Themes & Curated Verses',
+      snippetAr: 'تصفح آيات القرآن حسب الموضوع (الصبر، السكينة، الرزق، بر الوالدين، التوكل، التوبة...) وانتقل مباشرة للآية في المصحف.',
+      snippetEn: 'Explore verses by life theme (patience, peace, provision, parents, reliance, repentance) and jump straight to the Mushaf.',
+      replyAr: 'إليك «البحث الموضوعي في القرآن الكريم» (شجرة موضوعات الآيات) داخل قسم القرآن الكريم للوصول السريع لآيات الصبر والرزق والسكينة وغيرها:',
+      replyEn: 'Here is the Thematic Search Tree inside the Noble Quran section to browse verses by topic and jump straight to the Mushaf:',
+      replyByLocale: {
+        fr: 'Voici l’Arbre Thématique du Saint Coran pour explorer les versets par thème et ouvrir directement le Mushaf :',
+        nl: 'Hier is de Thematische Koran-boom om verzen per thema te verkennen en direct naar de Mushaf te gaan:',
+        de: 'Hier ist der Themenbaum des Edlen Korans, um Verse nach Themen zu erkunden und direkt zum Mushaf zu springen:',
+        tr: 'İşte ayetleri konularına göre keşfetmek ve doğrudan Mushaf’a geçmek için Kur’an Konu Ağacı:',
+        id: 'Berikut Pohon Tema Al-Qur’an untuk menjelajahi ayat berdasarkan tema dan langsung menuju Mushaf:',
+        it: 'Ecco l’Albero Tematico del Nobile Corano per esplorare i versetti per tema e aprire subito il Mushaf:',
+      },
+      route: { view: 'encyclopedia', slug: 'quran', branchId: 'thematic' },
+    },
+    {
+      patterns: [
+        'دفتر الخواطر',
+        'دفتر التدبر',
+        'خواطر التدبر',
+        'خواطري',
+        'ملاحظات الايات',
+        'ملاحظات الآيات',
+        'tadabbur journal',
+        'reflection journal',
+        'my reflections',
+        'journal de méditation',
+        'reflectiedagboek',
+        'reflexionstagebuch',
+        'tefekkür günlüğü',
+        'jurnal tadabbur',
+        'diario di riflessione',
+      ],
+      id: 'tool:tadabbur-journal',
+      sectionAr: 'دفتر الخواطر والتدبّر الشخصي',
+      sectionEn: 'Personal Tadabbur & Reflection Journal',
+      sectionByLocale: {
+        ar: nfReply.journalTitle,
+        en: nfReply.journalTitle,
+        fr: nfReply.journalTitle,
+        nl: nfReply.journalTitle,
+        de: nfReply.journalTitle,
+        tr: nfReply.journalTitle,
+        id: nfReply.journalTitle,
+        it: nfReply.journalTitle,
+      },
+      refAr: 'مكتبتي · مرتبط بآيات القرآن والأحاديث وفقه السنّة',
+      refEn: 'My Library · Linked to Quran Verses, Hadiths & Fiqh',
+      snippetAr: 'دوّن خواطرك الإيمانية بضغطة على زر «خاطرة» بجانب أي آية أو حديث أو مسألة فقهية وارجع إليها كلها مجتمعة في مكتبتك.',
+      snippetEn: 'Record personal reflections on any Quran verse, Hadith, or Fiqh chapter and browse them all together inside My Library.',
+      replyAr: 'يمكنك تدوين خواطرك الإيمانية مباشرة من زر «خاطرة» بجانب أي آية أو حديث أو مسألة في فقه السنّة، والرجوع لكل خواطرك مجتمعة في «دفتر الخواطر والتدبّر» داخل مكتبتك:',
+      replyEn: 'Tap Reflect next to any Quran verse, Hadith, or Fiqh chapter — all your reflections are gathered offline inside your Personal Tadabbur Journal in My Library:',
+      replyByLocale: {
+        fr: 'Appuyez sur Méditer à côté de tout verset, hadith ou chapitre de Fiqh : toutes vos notes sont réunies hors ligne dans votre Journal de Méditation :',
+        nl: 'Tik op Reflecteer naast elk vers, hadith of Fiqh-hoofdstuk — al uw notities worden offline verzameld in uw Reflectiedagboek:',
+        de: 'Tippen Sie auf Reflexion neben jedem Vers, Hadith oder Fiqh-Kapitel — alle Notizen werden offline in Ihrem Reflexionstagebuch gesammelt:',
+        tr: 'Herhangi bir ayet, hadis veya Fıkıh bölümünün yanındaki Tefekkür düğmesine dokunun — tüm notlarınız Kitaplığım’da çevrimdışı saklanır:',
+        id: 'Ketuk Tadabbur di samping ayat, hadis, atau bab Fikih mana pun — semua catatan tersimpan offline di Jurnal Tadabbur Anda:',
+        it: 'Tocca Rifletti accanto a qualsiasi versetto, hadith o capitolo di Fiqh: tutte le note sono salvate offline nel tuo Diario di Riflessione:',
+      },
+      route: { view: 'encyclopedia', slug: 'my-library' },
+    },
+    {
+      patterns: [
+        'مؤقت النوم',
+        'مؤقّت النوم',
+        'تلاوة قبل النوم',
+        'ايقاف التلاوة تلقائيا',
+        'إيقاف التلاوة تلقائيا',
+        'sleep timer',
+        'audio timer',
+        'fade out',
+        'minuterie',
+        'slaaptimer',
+        'schlaf-timer',
+        'uyku zamanlayıcı',
+        'timer tidur',
+        'timer sonno',
+      ],
+      id: 'tool:sleep-timer',
+      sectionAr: 'مؤقّت النوم الذكي للتلاوة الصوتية',
+      sectionEn: 'Smart Audio Recitation Sleep Timer',
+      refAr: 'المصحف الصوتي · ١٥ / ٣٠ / ٤٥ / ٦٠ د أو نهاية السورة',
+      refEn: 'Quran Audio · 15 / 30 / 45 / 60 min or End of Surah',
+      snippetAr: 'اضبط مؤقّت النوم من مشغّل التلاوة أو الشريط العائم ليخفض الصوت تدريجياً بنعومة خلال آخر ١٠ ثوانٍ ثم يتوقف تلقائياً.',
+      snippetEn: 'Set a sleep timer in the Quran audio player or floating bar to gently fade out volume over the final 10 seconds and pause automatically.',
+      replyAr: 'أضفنا «مؤقّت النوم الذكي» في مشغّل التلاوة والشريط الصوتي العائم: اختر ١٥ أو ٣٠ أو ٤٥ أو ٦٠ دقيقة أو «نهاية السورة»، فيخفض الصوت بنعومة تدريجية قبل الإيقاف التلقائي:',
+      replyEn: 'The Smart Sleep Timer is built right into the Quran audio player and floating playback bar: pick 15, 30, 45, 60 min, or End of Surah with a smooth 10-second gentle fade-out:',
+      route: { view: 'encyclopedia', slug: 'audio' },
+    },
+    {
+      patterns: [
+        'ختمة العائلة',
+        'ختمه العائله',
+        'حلقات العائلة',
+        'حلقات العائله',
+        'حلقة عائلية',
+        'حلقه عائليه',
+        'ختمة جماعية',
+        'ختمه جماعيه',
+        'كود دعوة',
+        'كود الختمة',
+        'دعوة واتساب',
+        'family khatmah',
+        'family circle',
+        'family circles',
+        'group khatmah',
+        'invite code',
+      ],
+      id: 'tool:family-circles',
+      sectionAr: 'حلقات العائلة والختمة المشتركة',
+      sectionEn: 'Family Khatmah & Dhikr Circles',
+      refAr: 'مجتمع الزاهد · ٣٠ جزءاً وكود دعوة واتساب',
+      refEn: 'Al-Zahid Community · 30-Juz Grid & Invite Codes',
+      snippetAr: 'أنشئ ختمة عائلية مشتركة (٣٠ جزءاً) أو تحدي ذكر أسبوعي وشارك كود الدعوة عبر واتساب أوفلاين.',
+      snippetEn: 'Create a 30-Juz family Khatmah or weekly Dhikr challenge and share a WhatsApp invite code offline.',
+      replyAr: 'في «مجتمع الزاهد ← حلقات العائلة» يمكنك إنشاء ختمة عائلية مشتركة (٣٠ جزءاً) أو تحدي ذكر أسبوعي مع أهلك وأصدقائك، وتوليد كود دعوة ورسالة واتساب جاهزة بضغطة واحدة:',
+      replyEn: 'Inside Al-Zahid Community -> Family Circles you can create a 30-Juz Family Quran Khatmah or weekly Dhikr challenge and share a WhatsApp invite code in one tap:',
+      route: { view: 'encyclopedia', slug: 'community', branchId: 'circles' },
+    },
     {
       patterns: ['ختم القران', 'ختمة', 'ختمه', 'خطة ختم', 'ورد يومي', 'khatmah', 'khatma'],
       id: 'tool:khatmah',
@@ -987,15 +1861,23 @@ export function answerWithAlZahidEngine(params: {
 
   for (const tool of toolShortcuts) {
     if (containsAnyPhrase(normRaw, tool.patterns)) {
+      const localizedReply =
+        replyLocale === 'ar'
+          ? tool.replyAr
+          : tool.replyByLocale?.[replyLocale] || tool.replyEn;
+      const localizedSection =
+        replyLocale === 'ar'
+          ? tool.sectionAr
+          : tool.sectionByLocale?.[replyLocale] || tool.sectionEn;
       return {
         replyLang,
         replyLocale,
-        text: replyLang === 'ar' ? tool.replyAr : tool.replyEn,
+        text: localizedReply,
         findings: [
           {
             id: tool.id,
             kind: 'encyclopedia',
-            sectionLabel: replyLang === 'ar' ? tool.sectionAr : tool.sectionEn,
+            sectionLabel: localizedSection,
             reference: replyLang === 'ar' ? tool.refAr : tool.refEn,
             snippet: replyLang === 'ar' ? tool.snippetAr : tool.snippetEn,
             route: tool.route,
@@ -1349,6 +2231,55 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 5c-4b. Spaced-Repetition Smart Hifz Review Reminders (المراجعة المتباعدة وتذكير تثبيت الحفظ — checked before generic Hifz)
+  if (
+    containsAnyPhrase(normRaw, [
+      'المراجعة المتباعدة',
+      'مراجعة متباعدة',
+      'المراجعه المتباعده',
+      'تذكير الحفظ',
+      'تذكير المراجعة',
+      'مراجعات اليوم',
+      'جدول المراجعة',
+      'تثبيت الحفظ',
+      'spaced repetition',
+      'hifz reminder',
+      'review schedule',
+      'due reviews',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'أضفنا نظام «المراجعة المتباعدة» الذكي داخل «مدرّب الحفظ»: كل آية تُتمّ مراجعتها تُجدول تلقائياً للتثبيت بعد ٣ أيام، ثم ٧ أيام، ثم ١٤ يوماً، ثم ٣٠ يوماً (مع زر «أعد غداً» لو احتاجت تثبيتاً إضافياً)، ويصلك تذكير لطيف يومياً بالآيات المستحقة:'
+          : 'We added smart Spaced-Repetition scheduling inside the Quran Hifz Trainer: each mastered verse is automatically scheduled for review at 3, 7, 14, and 30 days (plus a 1-tap Review Tomorrow button), with gentle daily due-review alerts:',
+      findings: [
+        {
+          id: 'tool:spaced-hifz',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'المراجعة المتباعدة لورد الحفظ' : 'Spaced-Repetition Hifz Review Reminders',
+          reference:
+            replyLang === 'ar'
+              ? 'مدرّب الحفظ · جدول ١ · ٣ · ٧ · ١٤ · ٣٠ يوماً'
+              : 'Hifz Trainer · 1 · 3 · 7 · 14 · 30-Day Intervals',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح «مدرّب الحفظ» لمراجعة الآيات المستحقة اليوم بضغطة واحدة والتحكم في تنبيهات المراجعة.'
+              : 'Open the Hifz Trainer to jump straight to today’s due verses and manage review reminders.',
+          route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
   // 5c-5. Quran Memorization & Word-Hide Revision Trainer (مدرّب حفظ ومراجعة القرآن الكريم)
   if (
     containsAnyPhrase(normRaw, [
@@ -1446,6 +2377,265 @@ export function answerWithAlZahidEngine(params: {
               ? 'استعرض نشاطك اليومي خلال الأسبوع واضغط «صمّم بطاقة الحصاد» لمشاركة إنجازك من الاستوديو.'
               : 'Inspect your 7-day worship breakdown and tap Design Harvest Card to share it via the Studio.',
           route: { view: 'encyclopedia', slug: 'my-library' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5c-7. Warm Sepia Paper & Calm Night Reading Mode (وضع الورق الدافئ / السيبيا للقراءة الطويلة)
+  if (
+    containsAnyPhrase(normRaw, [
+      'ورق دافئ',
+      'الورق الدافئ',
+      'سيبيا',
+      'السيبيا',
+      'لون الورق',
+      'مريح للعين',
+      'ورق المصحف',
+      'sepia',
+      'warm paper',
+      'paper tone',
+      'eye comfort',
+    ])
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? 'يمكنك تفعيل وضع «الورق الدافئ (سيبيا)» أو «الليلي الهادئ» المريح للعين مباشرة من أعلى بطاقة الآية في المصحف، ومن أعلى بطاقة الحديث في دواوين السنة، وكذلك داخل وضع القراءة الكامل — ويُحفظ اختيارك تلقائياً:'
+          : 'You can switch to the eye-comfort Warm Sepia Paper or Calm Night surface directly from the top of the Quran verse card, the Hadith reader card, or fullscreen Mushaf mode — your preference syncs automatically:',
+      findings: [
+        {
+          id: 'tool:sepia-paper',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'الورق الدافئ (سيبيا) في المصحف الكريم' : 'Warm Sepia Paper in Noble Quran',
+          reference:
+            replyLang === 'ar'
+              ? 'موسوعة القرآن · عادي / ورق دافئ / ليلي هادئ'
+              : 'Quran Reader · Standard / Warm Sepia / Calm Night',
+          snippet:
+            replyLang === 'ar'
+              ? 'افتح المصحف واختر «ورق دافئ» لتجربة قراءة هادئة بدون إجهاد للعين في الجلسات الطويلة.'
+              : 'Open the Quran reader and pick Sepia for warm, glare-free long reading sessions.',
+          route: { view: 'encyclopedia', slug: 'quran' },
+        },
+        {
+          id: 'tool:sepia-paper:hadith',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar' ? 'الورق الدافئ (سيبيا) في الحديث الشريف' : 'Warm Sepia Paper in Hadith Books',
+          reference:
+            replyLang === 'ar'
+              ? 'موسوعة الحديث · قراءة هادئة لدواوين السنة'
+              : 'Hadith Reader · Calm Sepia Reading',
+          snippet:
+            replyLang === 'ar'
+              ? 'نفس وضع الورق الدافئ والليلي الهادئ يعمل متزامناً داخل دواوين السنة النبوية التسعة.'
+              : 'The same Warm Sepia and Calm Night tones sync seamlessly across all nine Hadith collections.',
+          route: { view: 'encyclopedia', slug: 'hadith' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5b-Human: Empathetic Human Emotional & Situational Intelligence (All 8 Languages)
+  const humanSituations: Array<{
+    id: string;
+    patterns: string[];
+    replyAr: string;
+    replyEn: string;
+    replyByLocale?: Partial<Record<AppLocale, string>>;
+    proofRefAr: string;
+    proofRefEn: string;
+    proofTextAr: string;
+    proofTextEn: string;
+    route: AppRoute;
+    destTitleAr: string;
+    destTitleEn: string;
+  }> = [
+    {
+      id: 'human:anxiety',
+      patterns: [
+        'حاسس بضيق', 'مخنوق', 'قلقان', 'عندي هم', 'مهموم', 'خايف', 'توتر نفسي', 'تعبان نفسيا', 'صدري ضايق',
+        'feeling anxious', 'stressed out', 'overwhelmed', 'worried sick', 'anxieux', 'gestrest', 'ängstlich', 'kaygılı', 'cemas', 'ansioso',
+      ],
+      replyAr: `هوّن على قلبك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}، فالله أرحم بك من نفسك، وكل ضيق له مخرج وفرج قريب. ابدأ بالتنفّس بهدوء واستحضر هذا الدعاء النبوي العظيم:`,
+      replyEn: `Take a deep breath${addr.firstName ? `, ${addr.firstName}` : ''} — Allah is nearer and more merciful to you than any worry. Anchor your heart with this verified Quranic reminder and Prophetic supplication:`,
+      replyByLocale: {
+        fr: `Apaisez votre cœur${addr.firstName ? ` ${addr.firstName}` : ''} — Allah est plus proche et plus miséricordieux que toute inquiétude. Voici un rappel apaisant vérifié :`,
+        nl: `Kom tot rust${addr.firstName ? `, ${addr.firstName}` : ''} — Allah is dichterbij en barmhartiger dan elke zorg. Vind kalmte in deze geverifieerde herinnering:`,
+        de: `Beruhige dein Herz${addr.firstName ? `, ${addr.firstName}` : ''} — Allah ist dir näher als jede Sorge. Hier ist eine bewährte Erinnerung für inneren Frieden:`,
+        tr: `Gönlünü ferah tut${addr.firstName ? ` ${addr.firstName}` : ''} — Allah sana her kaygıdan daha yakındır. İşte kalbine huzur verecek sahih bir zikir:`,
+        id: `Tenangkan hatimu${addr.firstName ? `, ${addr.firstName}` : ''} — Allah lebih dekat dan lebih penyayang dari segala gelisah. Ini pengingat dan doa sahih untukmu:`,
+        it: `Rasserena il tuo cuore${addr.firstName ? `, ${addr.firstName}` : ''} — Allah è più vicino e misericordioso di ogni preoccupazione. Ecco un conforto autentico:`,
+      },
+      proofRefAr: 'سورة الشرح (٥-٦) · وأذكار الكرب والهمّ',
+      proofRefEn: 'Surah Ash-Sharh (94:5–6) · Adhkar for Relief',
+      proofTextAr: '«فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا» — ومن دعاء النبي ﷺ عند الكرب: «لا إله إلا الله العظيم الحليم، لا إله إلا الله رب العرش العظيم».',
+      proofTextEn: '"Indeed, with hardship comes ease. Indeed, with hardship comes ease." (94:5–6) — And open the verified Adhkar of relief for calm.',
+      route: { view: 'encyclopedia', slug: 'adhkar' },
+      destTitleAr: 'أذكار السكينة وتفريج الكرب',
+      destTitleEn: 'Adhkar for Peace & Relief',
+    },
+    {
+      id: 'human:grief',
+      patterns: [
+        'زعلان', 'حزين', 'فقدت غالي', 'مات شخص', 'وفاة', 'مكسور الخاطر', 'قلبي وجعني', 'ابكي',
+        'grieving', 'lost someone', 'heartbroken', 'deep sadness', 'en deuil', 'verdrietig', 'trauer', 'üzgünüm', 'berduka', 'lutto',
+      ],
+      replyAr: `جبر الله قلبك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''} وربط عليه بالصبر والسكينة. الحزن والدمع رحمة إنسانية بكى بها النبي ﷺ نفسه، ومع الصبر والاحتساب يبدّل الله الكسر جبراً:`,
+      replyEn: `May Allah comfort and heal your heart${addr.firstName ? `, ${addr.firstName}` : ''}. Tears and grief are human mercy — even the Prophet ﷺ wept — and with patience Allah grants strength and reunion in His mercy:`,
+      proofRefAr: 'سورة البقرة (١٥٥-١٥٧) · مسار التزكية والسكينة',
+      proofRefEn: 'Surah Al-Baqarah (2:155–157) · Tazkiyah & Inner Peace',
+      proofTextAr: '«وَبَشِّرِ الصَّابِرِينَ ۝ الَّذِينَ إِذَا أَصَابَتْهُم مُّصِيبَةٌ قَالُوا إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ» — ردد «اللهم أجرني في مصيبتي واخلف لي خيراً منها».',
+      proofTextEn: '"Give good tidings to the patient, who say: Indeed we belong to Allah, and to Him we return." (2:155–156).',
+      route: { view: 'encyclopedia', slug: 'tazkiyah' },
+      destTitleAr: 'التزكية والأخلاق · جبر الخاطر والصبر',
+      destTitleEn: 'Tazkiyah · Patience & Healing',
+    },
+    {
+      id: 'human:rizq',
+      patterns: [
+        'ضيق الرزق', 'ضايق عليا الرزق', 'عندي ديون', 'مش لاقي شغل', 'ازمة مالية', 'الفلوس مش مكفية', 'قلة الرزق',
+        'financial stress', 'in debt', 'need rizq', 'lost my job', 'difficultés financières', 'geldsorgen', 'borç', 'rezeki sempit',
+      ],
+      replyAr: `وسّع الله رزقك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''} وقضى عنك كل دين وهمّ. اجمع دائماً بين الأخذ بالأسباب العملية بهدوء وبين الاستغفار وصلة الرحم ودعاء قضاء الدَّين المأثور:`,
+      replyEn: `May Allah expand your provision and relieve every financial burden${addr.firstName ? `, ${addr.firstName}` : ''}. Pair practical effort with Istighfar and this authentic Prophetic supplication for debt and sufficiency:`,
+      proofRefAr: 'سورة الطلاق (٢-٣) · ودعاء قضاء الدَّين (الترمذي)',
+      proofRefEn: 'Surah At-Talaq (65:2–3) · Dua for Sufficiency',
+      proofTextAr: '«وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا ۝ وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ» — والدعاء النبوي: «اللهم اكفني بحلالك عن حرامك وأغنني بفضلك عمن سواك».',
+      proofTextEn: '"Whoever fears Allah — He will make a way out and provide from where they never expected." (65:2–3).',
+      route: { view: 'encyclopedia', slug: 'adhkar' },
+      destTitleAr: 'أدعية الرزق وقضاء الدَّين المأثورة',
+      destTitleEn: 'Verified Duas for Rizq & Relief',
+    },
+    {
+      id: 'human:parenting_kids',
+      patterns: [
+        'اطفالي يحبوا الصلاة', 'ابني ما بيصليش', 'بنتي تحب الصلاة', 'اعلم طفلي الصلاة', 'تربية الاطفال على الاسلام', 'تحبيب الاطفال في الدين',
+        'teach kids to pray', 'kids love islam', 'raising muslim kids', 'apprendre la prière aux enfants', 'kinder beten lernen', 'çocuğuma namaz',
+      ],
+      replyAr: `أجمل طريق لتحبيب طفلك في الصلاة والدين هو اللعب والقدوة الحنونة بدون ضغط أو توبيخ! جهّزنا لك داخل «براعم الزاهد» عالم «يلا نلعب» التفاعلي اللي بيعلّم الطفل الصلاة والوضوء والأخلاق بالتصفيق وباسمه:`,
+      replyEn: `The most effective way to help children love Salah is gentle modeling and joyful play — never harsh pressure! Open the "Let’s Play" interactive arcade inside Al-Zahid Buds to teach prayer poses, Rakaat, and Wudu with voice cheers:`,
+      proofRefAr: 'براعم الزاهد · عالم يلا نلعب وقصص الأنبياء',
+      proofRefEn: 'Al-Zahid Buds · Interactive Let’s Play Arcade & Stories',
+      proofTextAr: 'لعبة «يلا نصلي» لترتيب حركات الصلاة + تحدّي «صليت النهاردة؟» بالصوت والتصفيق + شجرة الحسنات وقصص الأنبياء المصوّرة.',
+      proofTextEn: 'Includes the shuffled Prayer Poses puzzle, voice-guided Rakaat challenge, Wudu race, blooming Good Deeds Tree, and illustrated Prophet stories.',
+      route: { view: 'encyclopedia', slug: 'buds' },
+      destTitleAr: 'افتح عالم «يلا نلعب» للأطفال الآن',
+      destTitleEn: 'Open Kids "Let’s Play" Arcade',
+    },
+    {
+      id: 'human:prayer_consistency',
+      patterns: [
+        'مقصر في الصلاة', 'بكسل عن الصلاة', 'بقطع في الصلاة', 'عايز التزم بالصلاة', 'فتور في العبادة', 'قلبي قاسي',
+        'lazy in prayer', 'struggling with salah', 'low iman', 'spiritually dry', 'paresse prière', 'gebet faul', 'namazda gevşeklik', 'malas shalat',
+      ],
+      replyAr: `مجرد ألمك من التقصير علامة حياة في قلبك وإيمانك${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! لا تنتظر الكمال لتبدأ — ابدأ الآن بوضوء هادئ وركعتين فقط، وتابع عاداتك الخمس خطوة بخطوة بدون قسوة على نفسك:`,
+      replyEn: `Feeling bothered by inconsistency is itself a sign of a living heart${addr.firstName ? `, ${addr.firstName}` : ''}! Don’t wait for perfection — make Wudu right now, pray one calm prayer, and rebuild steadily with the Five Daily Habits tracker:`,
+      proofRefAr: 'مكتبتي · متتبع العادات الإيمانية الخمس',
+      proofRefEn: 'My Library · Five Daily Faith Habits Tracker',
+      proofTextAr: 'قال النبي ﷺ: «أحبُّ الأعمال إلى الله أدومها وإن قلّ» (متفق عليه). ابدأ بقليل دائم وراقب تقدّمك الهادئ يوماً بيوم.',
+      proofTextEn: 'The Prophet ﷺ said: "The most beloved deeds to Allah are the most consistent, even if small." (Al-Bukhari & Muslim).',
+      route: { view: 'encyclopedia', slug: 'my-library' },
+      destTitleAr: 'ابدأ بخطوة صغيرة في متتبع العادات الخمس',
+      destTitleEn: 'Start Small in Five Habits Tracker',
+    },
+    {
+      id: 'human:abroad_loneliness',
+      patterns: [
+        'مغترب وحاسس بوحدة', 'الغربة صعبة', 'وحيد في الغربة', 'غربة في اوروبا', 'مشتاق لاهلي', 'حاسس بوحدة',
+        'homesick abroad', 'lonely muslim abroad', 'feeling lonely', 'seul à l’étranger', 'einsam im ausland', 'gurbette yalnız', 'merantau sedih',
+      ],
+      replyAr: `الغربة اختبار صعب على القلب، ولكن الله معك أينما كنت، وكل خطوة تصبر فيها على دينك ورزقك الحلال في الغربة لها أجر عظيم. إليك دليل المسافر والمغترب العملي ليسهّل عبادتك يومياً:`,
+      replyEn: `Living far from home can feel heavy, yet Allah is with you wherever you are, and staying grounded in faith abroad carries immense reward. Explore our practical guide built specifically for Muslims living or traveling abroad:`,
+      proofRefAr: 'الفقه والشريعة · دليل المسافر والمغترب',
+      proofRefEn: 'Fiqh & Shariah · Practical Guide for Travelers & Muslims Abroad',
+      proofTextAr: '«وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ» (الحديد: ٤) — وتجد هنا أحكام الصلاة في العمل والسفر والصيام والحلال وحياة الأسرة في الغربة بمرجعية ميسّرة.',
+      proofTextEn: '"And He is with you wherever you are." (57:4) — Includes practical rulings on prayer at work/flights, fasting, halal food, and family balance.',
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'traveler-fiqh' },
+      destTitleAr: 'دليل فقه المسافر والمغترب',
+      destTitleEn: 'Traveler & Muslims Abroad Guide',
+    },
+    {
+      id: 'human:repentance',
+      patterns: [
+        'عملت ذنب', 'ندمان', 'ربنا هيسامحني', 'عايز اتوب', 'حاسس بالذنب', 'ذنوب كتير',
+        'will allah forgive me', 'feel guilty', 'want to repent', 'committed a sin', 'repentir', 'reue', 'tövbe etmek', 'ingin taubat',
+      ],
+      replyAr: `باب التوبة مفتوح الآن ورحمة الله أوسع من كل ذنب مهما عظُم${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! أقبل على الله بندم صادق وعزم على البداية الجديدة، وتذكّر هذه الآية التي هي أرجى آية في كتاب الله:`,
+      replyEn: `Allah’s door of mercy is wide open right now — no sin is greater than His forgiveness${addr.firstName ? `, ${addr.firstName}` : ''}. Turn back sincerely and let this most hopeful verse in the Quran lift your heart:`,
+      proofRefAr: 'سورة الزمر (٥٣) · باب التوبة وتجديد القلب',
+      proofRefEn: 'Surah Az-Zumar (39:53) · Mercy & Renewal',
+      proofTextAr: '«قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا».',
+      proofTextEn: '"Say: O My servants who have transgressed against themselves, do not despair of the mercy of Allah. Indeed, Allah forgives all sins." (39:53).',
+      route: { view: 'encyclopedia', slug: 'tazkiyah' },
+      destTitleAr: 'مسار التوبة وتزكية القلب',
+      destTitleEn: 'Tazkiyah & Heart Renewal Track',
+    },
+    {
+      id: 'human:indecision',
+      patterns: [
+        'متردد', 'محتار اختار', 'مش عارف اخد قرار', 'صلاة الاستخارة', 'الاستخاره', 'محتار في قرار',
+        'confused decision', 'istikhara', 'cannot decide', 'indécis', 'unentschlossen', 'istihare', 'bingung memilih',
+      ],
+      replyAr: `عند الحيرة في قرار مهم، اجمع بين استشارة أهل الخبرة وبين «صلاة الاستخارة» بركعتين خفيفتين ودعائها المأثور، ثم امضِ فيما ينشرح له صدرك متوكلاً على الله:`,
+      replyEn: `When facing an important choice, combine wise consultation (Shura) with two calm Rakaat of Salat al-Istikhara and its Prophetic supplication, then move forward trusting Allah:`,
+      proofRefAr: 'صحيح البخاري (١١٦٢) · دعاء الاستخارة',
+      proofRefEn: 'Sahih al-Bukhari (1162) · Prayer of Istikhara',
+      proofTextAr: '«اللهم إني أستخيرك بعلمك وأستقدرك بقدرتك وأسألك من فضلك العظيم…» — فإن كان خيراً يسّره الله لك، وإن كان غير ذلك صرفه عنك وقدّر لك الخير.',
+      proofTextEn: '"O Allah, I seek Your counsel through Your knowledge and strength through Your power…" — Ask Allah to ease what is good and turn away what is not.',
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
+      destTitleAr: 'أحكام صلاة الاستخارة في فقه السنّة',
+      destTitleEn: 'Istikhara Guide in Fiqh al-Sunnah',
+    },
+    {
+      id: 'human:family_peace',
+      patterns: [
+        'مشاكل زوجية', 'مشاكل زوجيه', 'خلاف مع زوجي', 'خلاف مع زوجتي', 'مشاكل في البيت', 'عصبية في البيت',
+        'marriage problem', 'family conflict', 'arguing with spouse', 'conflit conjugal', 'eheprobleme', 'evlilik sorunu', 'masalah rumah tangga',
+      ],
+      replyAr: `البيت السعيد يُبنى بالمودّة والرحمة والكلمة الطيبة عند الغضب قبل أي شيء. خذ لحظة هدوء، تذكّر الفضل المشترك بينكما، وارجع لإرشادات الأسرة والسكينة الموثّقة في الزاهد:`,
+      replyEn: `A peaceful home is built on mercy, calm listening, and gentle words especially during disagreement. Pause to let anger cool and revisit verified Prophetic guidance on family harmony:`,
+      proofRefAr: 'سورة الروم (٢١) · الأسرة والمودة والرحمة',
+      proofRefEn: 'Surah Ar-Rum (30:21) · Family Mercy & Harmony',
+      proofTextAr: '«وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً» — وقال النبي ﷺ: «خيركم خيركم لأهله وأنا خيركم لأهلي» (الترمذي).',
+      proofTextEn: '"And He placed between you affection and mercy." (30:21) — And the Prophet ﷺ said: "The best of you are the best to their families."',
+      route: { view: 'encyclopedia', slug: 'family' },
+      destTitleAr: 'موسوعة الأسرة والتربية الهادئة',
+      destTitleEn: 'Family & Parenting Encyclopedia',
+    },
+  ];
+
+  const matchedSituation = humanSituations.find((s) => containsAnyPhrase(normRaw, s.patterns));
+  if (matchedSituation) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLocale === 'ar'
+          ? matchedSituation.replyAr
+          : matchedSituation.replyByLocale?.[replyLocale] || matchedSituation.replyEn,
+      findings: [
+        {
+          id: matchedSituation.id,
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? matchedSituation.destTitleAr : matchedSituation.destTitleEn,
+          reference: replyLang === 'ar' ? matchedSituation.proofRefAr : matchedSituation.proofRefEn,
+          snippet: replyLang === 'ar' ? matchedSituation.proofTextAr : matchedSituation.proofTextEn,
+          route: matchedSituation.route,
         },
       ],
       sources: [],

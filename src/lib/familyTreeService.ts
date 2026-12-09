@@ -1,0 +1,928 @@
+import type { AppLocale } from '../i18n/languages';
+import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+
+export const FAMILY_TREE_STORAGE_KEY = 'zahed_family_tree_v1';
+export const CHILD_MODE_STORAGE_KEY = 'zahed_child_mode_v1';
+
+export type FamilyRelation =
+  | 'father'
+  | 'mother'
+  | 'spouse'
+  | 'son'
+  | 'daughter'
+  | 'brother'
+  | 'sister'
+  | 'grandfather'
+  | 'grandmother'
+  | 'uncle'
+  | 'aunt';
+
+export type FamilyAccessTier = 'kids' | 'youth' | 'adult';
+
+export interface FamilyTreeMember {
+  id: string;
+  name: string;
+  relation: FamilyRelation;
+  birthDate?: string; // ISO YYYY-MM-DD
+  manualAge?: number;
+  allowedSlugs: string[];
+  inviteCode: string;
+  joined: boolean;
+  cheersCount: number;
+  createdAt: number;
+}
+
+export interface FamilyChatMessage {
+  id: string;
+  senderName: string;
+  senderRelation: string;
+  text: string;
+  timestamp: number;
+  kind: 'message' | 'cheer' | 'milestone';
+}
+
+export interface FamilyTreeState {
+  ownerName: string;
+  ownerRoleKey: 'dad' | 'mom' | 'brother' | 'sister' | 'grandpa' | 'grandma' | 'relative';
+  familyTitle: string;
+  members: FamilyTreeMember[];
+  chatMessages: FamilyChatMessage[];
+  updatedAt: number;
+}
+
+export interface ActiveChildModeState {
+  memberId: string;
+  memberName: string;
+  inviterName: string;
+  inviterRoleLabel: string;
+  tier: FamilyAccessTier;
+  allowedSlugs: string[];
+  activatedAt: number;
+}
+
+export interface FamilyInvitePayload {
+  v: 1;
+  inviter: string;
+  inviterRoleKey: FamilyTreeState['ownerRoleKey'];
+  name: string;
+  rel: FamilyRelation;
+  age?: number;
+  tier: FamilyAccessTier;
+  slugs: string[];
+  code: string;
+}
+
+export interface KidsProgressSnapshot {
+  storyStars: number;
+  completedStoriesCount: number;
+  arcadeStars: number;
+  totalStars: number;
+  watchedVideosCount: number;
+}
+
+export const ALL_ENCYCLOPEDIA_SLUGS: string[] = ENCYCLOPEDIAS.map((e) => e.id);
+
+export const KIDS_DEFAULT_SLUGS: string[] = ['buds', 'quran', 'adhkar'];
+
+export const YOUTH_DEFAULT_SLUGS: string[] = [
+  'buds',
+  'youth',
+  'quran',
+  'hadith',
+  'fiqh',
+  'seerah',
+  'adhkar',
+  'audio',
+  'studio',
+  'my-library',
+];
+
+export const PARENT_TOGGLEABLE_SLUGS: string[] = [
+  'buds',
+  'quran',
+  'adhkar',
+  'seerah',
+  'hadith',
+  'fiqh',
+  'aqidah',
+  'audio',
+  'studio',
+  'youth',
+  'manhood',
+  'woman',
+  'family',
+  'my-library',
+];
+
+export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> = {
+  father: {
+    ar: 'الأب',
+    en: 'Father',
+    fr: 'Père',
+    nl: 'Vader',
+    de: 'Vater',
+    tr: 'Baba',
+    id: 'Ayah',
+    it: 'Padre',
+  },
+  mother: {
+    ar: 'الأم',
+    en: 'Mother',
+    fr: 'Mère',
+    nl: 'Moeder',
+    de: 'Mutter',
+    tr: 'Anne',
+    id: 'Ibu',
+    it: 'Madre',
+  },
+  spouse: {
+    ar: 'الزوج / الزوجة',
+    en: 'Spouse',
+    fr: 'Conjoint(e)',
+    nl: 'Partner',
+    de: 'Ehepartner',
+    tr: 'Eş',
+    id: 'Pasangan',
+    it: 'Coniuge',
+  },
+  son: {
+    ar: 'الابن',
+    en: 'Son',
+    fr: 'Fils',
+    nl: 'Zoon',
+    de: 'Sohn',
+    tr: 'Oğul',
+    id: 'Putra',
+    it: 'Figlio',
+  },
+  daughter: {
+    ar: 'الابنة',
+    en: 'Daughter',
+    fr: 'Fille',
+    nl: 'Dochter',
+    de: 'Tochter',
+    tr: 'Kız',
+    id: 'Putri',
+    it: 'Figlia',
+  },
+  brother: {
+    ar: 'الأخ',
+    en: 'Brother',
+    fr: 'Frère',
+    nl: 'Broer',
+    de: 'Bruder',
+    tr: 'Erkek Kardeş',
+    id: 'Saudara Laki-laki',
+    it: 'Fratello',
+  },
+  sister: {
+    ar: 'الأخت',
+    en: 'Sister',
+    fr: 'Sœur',
+    nl: 'Zus',
+    de: 'Schwester',
+    tr: 'Kız Kardeş',
+    id: 'Saudara Perempuan',
+    it: 'Sorella',
+  },
+  grandfather: {
+    ar: 'الجدّ',
+    en: 'Grandfather',
+    fr: 'Grand-père',
+    nl: 'Opa',
+    de: 'Großvater',
+    tr: 'Dede',
+    id: 'Kakek',
+    it: 'Nonno',
+  },
+  grandmother: {
+    ar: 'الجدّة',
+    en: 'Grandmother',
+    fr: 'Grand-mère',
+    nl: 'Oma',
+    de: 'Großmutter',
+    tr: 'Nine',
+    id: 'Nenek',
+    it: 'Nonna',
+  },
+  uncle: {
+    ar: 'العم / الخال',
+    en: 'Uncle',
+    fr: 'Oncle',
+    nl: 'Oom',
+    de: 'Onkel',
+    tr: 'Amca / Dayı',
+    id: 'Paman',
+    it: 'Zio',
+  },
+  aunt: {
+    ar: 'العمة / الخالة',
+    en: 'Aunt',
+    fr: 'Tante',
+    nl: 'Tante',
+    de: 'Tante',
+    tr: 'Hala / Teyze',
+    id: 'Bibi',
+    it: 'Zia',
+  },
+};
+
+export const OWNER_ROLE_LABELS: Record<
+  FamilyTreeState['ownerRoleKey'],
+  Record<AppLocale, string>
+> = {
+  dad: {
+    ar: 'بابا',
+    en: 'Dad',
+    fr: 'Papa',
+    nl: 'Papa',
+    de: 'Papa',
+    tr: 'Baba',
+    id: 'Ayah',
+    it: 'Papà',
+  },
+  mom: {
+    ar: 'ماما',
+    en: 'Mom',
+    fr: 'Maman',
+    nl: 'Mama',
+    de: 'Mama',
+    tr: 'Anne',
+    id: 'Ibu',
+    it: 'Mamma',
+  },
+  brother: {
+    ar: 'أخوك',
+    en: 'Your brother',
+    fr: 'Ton frère',
+    nl: 'Je broer',
+    de: 'Dein Bruder',
+    tr: 'Abin / Kardeşin',
+    id: 'Kakakmu',
+    it: 'Tuo fratello',
+  },
+  sister: {
+    ar: 'أختك',
+    en: 'Your sister',
+    fr: 'Ta sœur',
+    nl: 'Je zus',
+    de: 'Deine Schwester',
+    tr: 'Ablan / Kardeşin',
+    id: 'Kakakmu',
+    it: 'Tua sorella',
+  },
+  grandpa: {
+    ar: 'جدّك',
+    en: 'Grandpa',
+    fr: 'Papi',
+    nl: 'Opa',
+    de: 'Opa',
+    tr: 'Deden',
+    id: 'Kakek',
+    it: 'Nonno',
+  },
+  grandma: {
+    ar: 'جدّتك',
+    en: 'Grandma',
+    fr: 'Mamie',
+    nl: 'Oma',
+    de: 'Oma',
+    tr: 'Ninen',
+    id: 'Nenek',
+    it: 'Nonna',
+  },
+  relative: {
+    ar: 'عائلتك',
+    en: 'Your family',
+    fr: 'Ta famille',
+    nl: 'Je familie',
+    de: 'Deine Familie',
+    tr: 'Ailen',
+    id: 'Keluargamu',
+    it: 'La tua famiglia',
+  },
+};
+
+export function getMemberAge(
+  member: Pick<FamilyTreeMember, 'birthDate' | 'manualAge'>,
+  now: Date = new Date()
+): number | null {
+  if (member.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(member.birthDate)) {
+    const [y, m, d] = member.birthDate.split('-').map(Number);
+    let age = now.getFullYear() - y;
+    const monthDiff = now.getMonth() + 1 - m;
+    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d)) {
+      age -= 1;
+    }
+    if (age >= 0 && age <= 120) return age;
+  }
+  if (typeof member.manualAge === 'number' && Number.isFinite(member.manualAge)) {
+    const rounded = Math.max(0, Math.min(120, Math.floor(member.manualAge)));
+    return rounded;
+  }
+  return null;
+}
+
+export function getAccessTierForAge(age: number | null): FamilyAccessTier {
+  if (age !== null && age <= 12) return 'kids';
+  if (age !== null && age <= 22) return 'youth';
+  return 'adult';
+}
+
+export function getDefaultSlugsForTier(tier: FamilyAccessTier): string[] {
+  if (tier === 'kids') return [...KIDS_DEFAULT_SLUGS];
+  if (tier === 'youth') return [...YOUTH_DEFAULT_SLUGS];
+  return [...ALL_ENCYCLOPEDIA_SLUGS];
+}
+
+export function getRelationGeneration(relation: FamilyRelation): 'elders' | 'peers' | 'children' {
+  if (
+    relation === 'grandfather' ||
+    relation === 'grandmother' ||
+    relation === 'father' ||
+    relation === 'mother' ||
+    relation === 'uncle' ||
+    relation === 'aunt'
+  ) {
+    return 'elders';
+  }
+  if (relation === 'son' || relation === 'daughter') {
+    return 'children';
+  }
+  return 'peers';
+}
+
+function generateShortInviteCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = 'ZHD-';
+  for (let i = 0; i < 6; i += 1) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export function createDefaultFamilyTreeState(
+  ownerName = '',
+  locale: AppLocale = 'ar'
+): FamilyTreeState {
+  const safeOwner = ownerName.trim() || (locale === 'ar' ? 'ولي الأمر' : 'Family Host');
+  return {
+    ownerName: safeOwner,
+    ownerRoleKey: 'dad',
+    familyTitle: locale === 'ar' ? `شجرة عائلة ${safeOwner}` : `${safeOwner}'s Family Tree`,
+    members: [],
+    chatMessages: [
+      {
+        id: 'welcome-family-chat',
+        senderName: locale === 'ar' ? 'مساحة عائلتك الخاصة' : 'Your Private Family Space',
+        senderRelation: locale === 'ar' ? 'ترحيب' : 'Welcome',
+        text:
+          locale === 'ar'
+            ? 'مرحباً بك في ركن «التواصل مع عائلتي» — هذه الدردشة خاصة بعائلتك فقط، ومنفصلة تماماً عن مجتمع الزاهد العام. شارك فيها التشجيع لأبنائك وخطط الختمة اليومية!'
+            : 'Welcome to your Private Family Chat — completely private to your family and separate from the public Al-Zahid Community. Share encouragement for your children and daily Quran goals here!',
+        timestamp: Date.now(),
+        kind: 'milestone',
+      },
+    ],
+    updatedAt: Date.now(),
+  };
+}
+
+export function loadFamilyTreeState(
+  defaultOwnerName?: string,
+  locale: AppLocale = 'ar'
+): FamilyTreeState {
+  if (typeof localStorage === 'undefined') {
+    return createDefaultFamilyTreeState(defaultOwnerName, locale);
+  }
+  try {
+    const raw = localStorage.getItem(FAMILY_TREE_STORAGE_KEY);
+    if (!raw) return createDefaultFamilyTreeState(defaultOwnerName, locale);
+    const parsed = JSON.parse(raw) as Partial<FamilyTreeState>;
+    if (!parsed || typeof parsed !== 'object') {
+      return createDefaultFamilyTreeState(defaultOwnerName, locale);
+    }
+    return {
+      ownerName:
+        typeof parsed.ownerName === 'string' && parsed.ownerName.trim()
+          ? parsed.ownerName
+          : defaultOwnerName?.trim() || (locale === 'ar' ? 'ولي الأمر' : 'Family Host'),
+      ownerRoleKey:
+        parsed.ownerRoleKey && parsed.ownerRoleKey in OWNER_ROLE_LABELS
+          ? parsed.ownerRoleKey
+          : 'dad',
+      familyTitle:
+        typeof parsed.familyTitle === 'string' && parsed.familyTitle.trim()
+          ? parsed.familyTitle
+          : locale === 'ar'
+            ? 'شجرة عائلتي'
+            : 'My Family Tree',
+      members: Array.isArray(parsed.members) ? parsed.members : [],
+      chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+    };
+  } catch {
+    return createDefaultFamilyTreeState(defaultOwnerName, locale);
+  }
+}
+
+export function saveFamilyTreeState(state: FamilyTreeState): FamilyTreeState {
+  const next: FamilyTreeState = { ...state, updatedAt: Date.now() };
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(FAMILY_TREE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota edge cases
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zahed:family-tree-updated', { detail: next }));
+  }
+  return next;
+}
+
+export function addFamilyMemberToState(
+  state: FamilyTreeState,
+  input: {
+    name: string;
+    relation: FamilyRelation;
+    birthDate?: string;
+    manualAge?: number;
+    customAllowedSlugs?: string[];
+  }
+): { state: FamilyTreeState; member: FamilyTreeMember } {
+  const age = getMemberAge({ birthDate: input.birthDate, manualAge: input.manualAge });
+  const tier = getAccessTierForAge(age);
+  const allowedSlugs =
+    input.customAllowedSlugs && input.customAllowedSlugs.length > 0
+      ? Array.from(new Set(input.customAllowedSlugs))
+      : getDefaultSlugsForTier(tier);
+
+  const member: FamilyTreeMember = {
+    id: `fm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: input.name.trim(),
+    relation: input.relation,
+    birthDate: input.birthDate || undefined,
+    manualAge: typeof input.manualAge === 'number' ? input.manualAge : undefined,
+    allowedSlugs,
+    inviteCode: generateShortInviteCode(),
+    joined: false,
+    cheersCount: 0,
+    createdAt: Date.now(),
+  };
+
+  const next = saveFamilyTreeState({
+    ...state,
+    members: [...state.members, member],
+  });
+  return { state: next, member };
+}
+
+export function updateMemberAllowedSlugs(
+  state: FamilyTreeState,
+  memberId: string,
+  allowedSlugs: string[]
+): FamilyTreeState {
+  const cleaned = allowedSlugs.length > 0 ? Array.from(new Set(allowedSlugs)) : ['buds'];
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) =>
+      m.id === memberId ? { ...m, allowedSlugs: cleaned } : m
+    ),
+  });
+}
+
+export function removeFamilyMemberFromState(
+  state: FamilyTreeState,
+  memberId: string
+): FamilyTreeState {
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.filter((m) => m.id !== memberId),
+  });
+}
+
+export function appendFamilyChatMessage(
+  state: FamilyTreeState,
+  msg: Omit<FamilyChatMessage, 'id' | 'timestamp'>
+): FamilyTreeState {
+  const entry: FamilyChatMessage = {
+    ...msg,
+    id: `fmsg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: Date.now(),
+  };
+  return saveFamilyTreeState({
+    ...state,
+    chatMessages: [...state.chatMessages.slice(-119), entry],
+  });
+}
+
+export function sendChildCheerInState(
+  state: FamilyTreeState,
+  memberId: string,
+  locale: AppLocale
+): FamilyTreeState {
+  const member = state.members.find((m) => m.id === memberId);
+  if (!member) return state;
+
+  const senderRole = OWNER_ROLE_LABELS[state.ownerRoleKey][locale] || OWNER_ROLE_LABELS[state.ownerRoleKey].en;
+  const cheerTexts: Record<AppLocale, string> = {
+    ar: `أحسنت يا ${member.name} البطل! ${senderRole} فخور جداً بنجومك وتعلّمك في عالم جدو الزاهد — استمر يا غالي!`,
+    en: `Bravo ${member.name}! ${senderRole} is so proud of your stars and learning in Grandpa Al-Zahid's World — keep shining!`,
+    fr: `Bravo ${member.name} ! ${senderRole} est très fier de tes étoiles et de tes progrès dans le Monde de Grand-père Al-Zahid !`,
+    nl: `Knap gedaan ${member.name}! ${senderRole} is heel trots op jouw sterren in Opa Al-Zahids Wereld — ga zo door!`,
+    de: `Toll gemacht ${member.name}! ${senderRole} ist sehr stolz auf deine Sterne in Opa Al-Zahids Welt — mach weiter so!`,
+    tr: `Aferin ${member.name}! ${senderRole} Dede Ez-Zahid Dünyası'ndaki yıldızlarınla çok gurur duyuyor — böyle devam!`,
+    id: `Hebat ${member.name}! ${senderRole} sangat bangga dengan bintang-bintang belajarmu di Dunia Kakek Al-Zahid!`,
+    it: `Bravo ${member.name}! ${senderRole} è orgogliosissimo delle tue stelle nel Mondo di Nonno Al-Zahid — continua così!`,
+  };
+
+  const nextMembers = state.members.map((m) =>
+    m.id === memberId ? { ...m, cheersCount: m.cheersCount + 1 } : m
+  );
+  const cheerMsg: FamilyChatMessage = {
+    id: `fcheer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    senderName: state.ownerName,
+    senderRelation: senderRole,
+    text: cheerTexts[locale] || cheerTexts.en,
+    timestamp: Date.now(),
+    kind: 'cheer',
+  };
+
+  return saveFamilyTreeState({
+    ...state,
+    members: nextMembers,
+    chatMessages: [...state.chatMessages.slice(-119), cheerMsg],
+  });
+}
+
+export function readLocalKidsProgressSnapshot(): KidsProgressSnapshot {
+  let storyStars = 0;
+  let completedStoriesCount = 0;
+  let arcadeStars = 0;
+  let watchedVideosCount = 0;
+
+  if (typeof localStorage === 'undefined') {
+    return {
+      storyStars: 0,
+      completedStoriesCount: 0,
+      arcadeStars: 0,
+      totalStars: 0,
+      watchedVideosCount: 0,
+    };
+  }
+
+  try {
+    const rawBuds = localStorage.getItem('zahed_buds_stars_v1');
+    if (rawBuds) {
+      const parsed = JSON.parse(rawBuds) as { stars?: number; completedStoryIds?: string[] };
+      storyStars = Number(parsed.stars || 0);
+      completedStoriesCount = Array.isArray(parsed.completedStoryIds)
+        ? parsed.completedStoryIds.length
+        : 0;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const rawArcade = localStorage.getItem('zahed_kids_arcade_v1');
+    if (rawArcade) {
+      const parsed = JSON.parse(rawArcade) as { stars?: number; totalStars?: number };
+      arcadeStars = Number(parsed.stars ?? parsed.totalStars ?? 0);
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const rawVideos = localStorage.getItem('zahed_kids_watched_videos_v1');
+    if (rawVideos) {
+      const parsed = JSON.parse(rawVideos);
+      if (Array.isArray(parsed)) watchedVideosCount = parsed.length;
+    }
+  } catch {
+    // ignore
+  }
+
+  return {
+    storyStars,
+    completedStoriesCount,
+    arcadeStars,
+    totalStars: storyStars + arcadeStars,
+    watchedVideosCount,
+  };
+}
+
+// ============================================================================
+// SELF-CONTAINED UTF-8 SAFE BASE64URL INVITE LINK ENCODER / DECODER
+// ============================================================================
+
+function toBase64UrlUtf8(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const b64 =
+    typeof btoa === 'function'
+      ? btoa(binary)
+      : Buffer.from(bytes).toString('base64');
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64UrlUtf8(token: string): string {
+  const normalized = token.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  const b64 = normalized + pad;
+  if (typeof atob === 'function') {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+export function encodeFamilyInvitePayload(payload: FamilyInvitePayload): string {
+  return toBase64UrlUtf8(JSON.stringify(payload));
+}
+
+export function decodeFamilyInvitePayload(token: string): FamilyInvitePayload | null {
+  try {
+    if (!token || token.length > 4096) return null;
+    const raw = fromBase64UrlUtf8(token);
+    const parsed = JSON.parse(raw) as Partial<FamilyInvitePayload>;
+    if (!parsed || parsed.v !== 1 || typeof parsed.name !== 'string' || typeof parsed.inviter !== 'string') {
+      return null;
+    }
+    const tier: FamilyAccessTier =
+      parsed.tier === 'kids' || parsed.tier === 'youth' || parsed.tier === 'adult'
+        ? parsed.tier
+        : 'adult';
+    const slugs = Array.isArray(parsed.slugs)
+      ? parsed.slugs.filter((s): s is string => typeof s === 'string')
+      : getDefaultSlugsForTier(tier);
+    return {
+      v: 1,
+      inviter: parsed.inviter.slice(0, 80),
+      inviterRoleKey:
+        parsed.inviterRoleKey && parsed.inviterRoleKey in OWNER_ROLE_LABELS
+          ? parsed.inviterRoleKey
+          : 'dad',
+      name: parsed.name.slice(0, 80),
+      rel: parsed.rel && parsed.rel in RELATION_LABELS ? parsed.rel : 'son',
+      age: typeof parsed.age === 'number' ? parsed.age : undefined,
+      tier,
+      slugs: slugs.length > 0 ? slugs : getDefaultSlugsForTier(tier),
+      code: typeof parsed.code === 'string' ? parsed.code.slice(0, 20) : 'ZHD-FAM',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildFamilyInviteLink(
+  state: FamilyTreeState,
+  member: FamilyTreeMember,
+  originOverride?: string
+): string {
+  const age = getMemberAge(member);
+  const tier = getAccessTierForAge(age);
+  const payload: FamilyInvitePayload = {
+    v: 1,
+    inviter: state.ownerName,
+    inviterRoleKey: state.ownerRoleKey,
+    name: member.name,
+    rel: member.relation,
+    age: age ?? undefined,
+    tier,
+    slugs: member.allowedSlugs.length > 0 ? member.allowedSlugs : getDefaultSlugsForTier(tier),
+    code: member.inviteCode,
+  };
+  const encoded = encodeFamilyInvitePayload(payload);
+  const base =
+    originOverride ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://al-zahid.app/');
+  return `${base}?familyInvite=${encoded}`;
+}
+
+export function parseFamilyInviteFromUrl(): FamilyInvitePayload | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('familyInvite');
+    if (!token) return null;
+    return decodeFamilyInvitePayload(token);
+  } catch {
+    return null;
+  }
+}
+
+export function getWarmInviteGreeting(
+  payload: FamilyInvitePayload,
+  locale: AppLocale
+): { title: string; body: string; cta: string } {
+  const roleLabel = OWNER_ROLE_LABELS[payload.inviterRoleKey][locale] || OWNER_ROLE_LABELS[payload.inviterRoleKey].en;
+  const senderDisplay =
+    payload.inviter && payload.inviter !== roleLabel
+      ? `${roleLabel} (${payload.inviter})`
+      : roleLabel;
+
+  if (payload.tier === 'kids') {
+    const map: Record<AppLocale, { title: string; body: string; cta: string }> = {
+      ar: {
+        title: `أهلاً بك يا ${payload.name} في عالم جدو الزاهد!`,
+        body: `${senderDisplay} بيسلم عليك وبيتمنى لك أوقات حلوة، وحابب تبقى معاه في عالم جدو الزاهد علشان نلعب ونتعلم سوا قصص الأنبياء والقرآن والأذكار!`,
+        cta: 'ادخل عالم جدو الزاهد الآن',
+      },
+      en: {
+        title: `Welcome ${payload.name} to Grandpa Al-Zahid's World!`,
+        body: `${senderDisplay} sends you warm hugs and wishes you joyful times, and invited you to join Grandpa Al-Zahid's World so we can play, watch Prophet stories, and learn together!`,
+        cta: "Enter Grandpa Al-Zahid's World",
+      },
+      fr: {
+        title: `Bienvenue ${payload.name} dans le Monde de Grand-père Al-Zahid !`,
+        body: `${senderDisplay} t'envoie plein d'affection et t'invite dans le Monde de Grand-père Al-Zahid pour jouer, découvrir les histoires des Prophètes et apprendre ensemble !`,
+        cta: 'Entrer dans le monde des enfants',
+      },
+      nl: {
+        title: `Welkom ${payload.name} in Opa Al-Zahids Wereld!`,
+        body: `${senderDisplay} stuurt je lieve groetjes en nodigt je uit in Opa Al-Zahids Wereld om samen te spelen, profetenverhalen te kijken en te leren!`,
+        cta: 'Ga naar Opa Al-Zahids Wereld',
+      },
+      de: {
+        title: `Willkommen ${payload.name} in Opa Al-Zahids Welt!`,
+        body: `${senderDisplay} schickt dir liebe Grüße und lädt dich in Opa Al-Zahids Welt ein, damit wir gemeinsam spielen, Prophetengeschichten entdecken und lernen!`,
+        cta: 'Opa Al-Zahids Welt öffnen',
+      },
+      tr: {
+        title: `Hoş geldin ${payload.name}, Dede Ez-Zahid Dünyası'na!`,
+        body: `${senderDisplay} sana sevgilerini gönderiyor ve birlikte oynayıp Peygamber kıssalarını ve Kur'an'ı öğrenmeniz için seni Dede Ez-Zahid Dünyası'na davet ediyor!`,
+        cta: "Dede Ez-Zahid Dünyası'na Gir",
+      },
+      id: {
+        title: `Selamat datang ${payload.name} di Dunia Kakek Al-Zahid!`,
+        body: `${senderDisplay} mengirim salam hangat dan mengajakmu bergabung di Dunia Kakek Al-Zahid agar kita bisa bermain, menonton kisah Nabi, dan belajar bersama!`,
+        cta: 'Masuk Dunia Kakek Al-Zahid',
+      },
+      it: {
+        title: `Benvenuto ${payload.name} nel Mondo di Nonno Al-Zahid!`,
+        body: `${senderDisplay} ti manda un grande abbraccio e ti invita nel Mondo di Nonno Al-Zahid per giocare, guardare le storie dei Profeti e imparare insieme!`,
+        cta: 'Entra nel Mondo di Nonno Al-Zahid',
+      },
+    };
+    return map[locale] || map.en;
+  }
+
+  if (payload.tier === 'youth') {
+    const map: Record<AppLocale, { title: string; body: string; cta: string }> = {
+      ar: {
+        title: `أهلاً بك يا ${payload.name} في شجرة عائلتك على الزاهد!`,
+        body: `${senderDisplay} يدعوك لمشاركته رحلة المعرفة والإيمان في موسوعة الزاهد، وقد جهّز لك مسار الشباب والقرآن والسيرة لتتعلما وتتنافسا في الخير معاً.`,
+        cta: 'ابدأ مسار الشباب الآن',
+      },
+      en: {
+        title: `Welcome ${payload.name} to Your Family Circle on Al-Zahid!`,
+        body: `${senderDisplay} invited you to share a journey of faith and knowledge on Al-Zahid, with the Youth Track, Quran, and Seerah ready for you.`,
+        cta: 'Start My Youth Journey',
+      },
+      fr: {
+        title: `Bienvenue ${payload.name} dans ton cercle familial sur Al-Zahid !`,
+        body: `${senderDisplay} t'invite à partager un parcours de foi et de savoir avec l'Espace Jeunes, le Coran et la Sîrah.`,
+        cta: 'Commencer mon parcours',
+      },
+      nl: {
+        title: `Welkom ${payload.name} in jouw familiekring op Al-Zahid!`,
+        body: `${senderDisplay} nodigt je uit voor een reis van kennis en geloof met het Jongerenpad, de Koran en de Sierah.`,
+        cta: 'Start mijn jongerenpad',
+      },
+      de: {
+        title: `Willkommen ${payload.name} im Familienkreis von Al-Zahid!`,
+        body: `${senderDisplay} lädt dich auf eine Reise des Wissens und Glaubens ein – mit Jugendbereich, Koran und Sira.`,
+        cta: 'Jugendbereich öffnen',
+      },
+      tr: {
+        title: `Al-Zahid Aile Çemberine hoş geldin ${payload.name}!`,
+        body: `${senderDisplay} seni Gençlik Yolu, Kur'an ve Siyer ile bilgi ve iman yolculuğunu paylaşmaya davet etti.`,
+        cta: 'Gençlik Yoluna Başla',
+      },
+      id: {
+        title: `Selamat datang ${payload.name} di Lingkar Keluarga Al-Zahid!`,
+        body: `${senderDisplay} mengajakmu berbagi perjalanan ilmu dan iman dengan Jalur Pemuda, Al-Qur'an, dan Sirah.`,
+        cta: 'Mulai Jalur Pemuda',
+      },
+      it: {
+        title: `Benvenuto ${payload.name} nel cerchio familiare di Al-Zahid!`,
+        body: `${senderDisplay} ti invita a condividere un percorso di fede e conoscenza con la sezione Giovani, il Corano e la Sira.`,
+        cta: 'Inizia il percorso giovani',
+      },
+    };
+    return map[locale] || map.en;
+  }
+
+  const adultMap: Record<AppLocale, { title: string; body: string; cta: string }> = {
+    ar: {
+      title: `أهلاً بك يا ${payload.name} — دعوة عائلية إلى موسوعة الزاهد`,
+      body: `${senderDisplay} يسلّم عليك ويدعوك للانضمام إلى شجرة العائلة في موسوعة الزاهد، لتتشاركا الختمة اليومية والمعرفة الشرعية الموثّقة والتواصل العائلي الخاص.`,
+      cta: 'انضم وابدأ التصفح الآن',
+    },
+    en: {
+      title: `Welcome ${payload.name} — Family Invitation to Al-Zahid`,
+      body: `${senderDisplay} sends warm greetings and invites you to join the family tree on Al-Zahid Encyclopedia to share Quran Khatmah, verified Islamic knowledge, and private family moments.`,
+      cta: 'Join & Explore Al-Zahid',
+    },
+    fr: {
+      title: `Bienvenue ${payload.name} — Invitation familiale sur Al-Zahid`,
+      body: `${senderDisplay} vous salue chaleureusement et vous invite à rejoindre l'arbre familial d'Al-Zahid pour partager la lecture du Coran et le savoir authentique.`,
+      cta: 'Rejoindre et explorer',
+    },
+    nl: {
+      title: `Welkom ${payload.name} — Familie-uitnodiging voor Al-Zahid`,
+      body: `${senderDisplay} groet je hartelijk en nodigt je uit voor de familiestamboom van Al-Zahid om samen Koran en kennis te delen.`,
+      cta: 'Deelnemen en verkennen',
+    },
+    de: {
+      title: `Willkommen ${payload.name} — Familieneinladung zu Al-Zahid`,
+      body: `${senderDisplay} grüßt dich herzlich und lädt dich zum Familienstammbaum auf Al-Zahid ein, um Koran und fundiertes Wissen zu teilen.`,
+      cta: 'Beitreten und entdecken',
+    },
+    tr: {
+      title: `Hoş geldiniz ${payload.name} — Al-Zahid Aile Daveti`,
+      body: `${senderDisplay} selamlarını iletiyor ve hatim ile güvenilir İslami bilgiyi paylaşmak için sizi Al-Zahid aile ağacına davet ediyor.`,
+      cta: 'Katıl ve Keşfet',
+    },
+    id: {
+      title: `Selamat datang ${payload.name} — Undangan Keluarga Al-Zahid`,
+      body: `${senderDisplay} mengirim salam hangat dan mengundang Anda bergabung di Pohon Keluarga Al-Zahid untuk berbagi khatam Al-Qur'an dan ilmu terpercaya.`,
+      cta: 'Gabung & Jelajahi',
+    },
+    it: {
+      title: `Benvenuto ${payload.name} — Invito familiare ad Al-Zahid`,
+      body: `${senderDisplay} ti saluta calorosamente e ti invita nell'albero familiare di Al-Zahid per condividere il Corano e la conoscenza autentica.`,
+      cta: 'Unisciti ed esplora',
+    },
+  };
+  return adultMap[locale] || adultMap.en;
+}
+
+// ============================================================================
+// ACTIVE CHILD / YOUTH MODE PERSISTENCE
+// ============================================================================
+
+export function loadActiveChildMode(): ActiveChildModeState | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CHILD_MODE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveChildModeState>;
+    if (!parsed || typeof parsed.memberName !== 'string' || !Array.isArray(parsed.allowedSlugs)) {
+      return null;
+    }
+    return {
+      memberId: String(parsed.memberId || 'invited'),
+      memberName: parsed.memberName,
+      inviterName: String(parsed.inviterName || ''),
+      inviterRoleLabel: String(parsed.inviterRoleLabel || ''),
+      tier:
+        parsed.tier === 'kids' || parsed.tier === 'youth' || parsed.tier === 'adult'
+          ? parsed.tier
+          : 'kids',
+      allowedSlugs: parsed.allowedSlugs.filter((s): s is string => typeof s === 'string'),
+      activatedAt: typeof parsed.activatedAt === 'number' ? parsed.activatedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function activateChildMode(mode: ActiveChildModeState): ActiveChildModeState {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(CHILD_MODE_STORAGE_KEY, JSON.stringify(mode));
+    } catch {
+      // ignore
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zahed:child-mode-changed', { detail: mode }));
+  }
+  return mode;
+}
+
+export function clearActiveChildMode(): void {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(CHILD_MODE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zahed:child-mode-changed', { detail: null }));
+  }
+}

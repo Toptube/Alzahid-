@@ -482,7 +482,7 @@ export interface QuranDatasetValidationReport {
   isCompleteMushaf: boolean;
 }
 
-export type AccountTab = 'profile' | 'auth' | 'roles' | 'audit' | 'security';
+export type AccountTab = 'profile' | 'family' | 'auth' | 'roles' | 'audit' | 'security';
 
 export type AdminTab =
   | 'overview'

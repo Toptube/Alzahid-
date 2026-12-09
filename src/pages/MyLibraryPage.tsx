@@ -21,7 +21,10 @@ import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { DailyWorshipSummary } from '../components/library/DailyWorshipSummary';
+import { FiveHabitsTrackerPanel } from '../components/library/FiveHabitsTrackerPanel';
+import { MonthlyHarvestCardPanel } from '../components/library/MonthlyHarvestCardPanel';
 import { WeeklyHarvestPanel } from '../components/library/WeeklyHarvestPanel';
+import { TadabburJournalPanel } from '../components/library/TadabburJournalPanel';
 import { OfflineBackupPanel } from '../components/library/OfflineBackupPanel';
 
 export const MyLibraryPage: React.FC = () => {
@@ -198,8 +201,17 @@ export const MyLibraryPage: React.FC = () => {
       {/* Unified Daily Worship & Achievements Dashboard */}
       <DailyWorshipSummary />
 
+      {/* Proposal #3: Five Daily Worship Habits Tracker */}
+      <FiveHabitsTrackerPanel />
+
+      {/* Shareable Monthly Faith Harvest Card */}
+      <MonthlyHarvestCardPanel />
+
       {/* Weekly Achievement Statistics & Harvest Card */}
       <WeeklyHarvestPanel />
+
+      {/* Personal Tadabbur & Reflection Journal */}
+      <TadabburJournalPanel />
 
       {/* Single-File Offline Backup & Restore */}
       <OfflineBackupPanel />

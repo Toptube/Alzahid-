@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Copy,
   Download,
+  Feather,
   Film,
   Globe,
   GraduationCap,
@@ -19,6 +20,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Moon,
   Palette,
   Pause,
   Play,
@@ -33,10 +35,12 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
+import { useBackgroundAudio, type SleepTimerMode } from '../../context/BackgroundAudioContext';
 import { useContent } from '../../context/ContentContext';
+import { QuickTadabburDrawer } from '../library/QuickTadabburDrawer';
 import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
 import { LOCALE_MAP, type AppLocale } from '../../i18n/languages';
+import { NEW_FEATURES_LOCALES } from '../../i18n/newFeaturesLocales';
 import { matchesArabicNameSmart, normalizeArabicText } from '../../lib/arabicSearch';
 import {
   ARABIC_ALPHABET_LETTERS,
@@ -485,8 +489,13 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 }) => {
   const { lang, locale, navigate } = useApp();
   const { publishedEntries } = useContent();
-  const { startTrack: startBgQuranTrack, track: activeBgTrack, isPlaying: isBgPlaying } =
-    useBackgroundAudio();
+  const {
+    startTrack: startBgQuranTrack,
+    track: activeBgTrack,
+    isPlaying: isBgPlaying,
+    sleepTimerMode,
+    setSleepTimer,
+  } = useBackgroundAudio();
   const isAr = lang === 'ar';
 
   // Translation & Tafsir language syncs automatically with the global app language (top Globe menu or Account/Library)
@@ -505,6 +514,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   const [tafsirDrawerOpen, setTafsirDrawerOpen] = useState<boolean>(true);
   const [fullSurahDrawerOpen, setFullSurahDrawerOpen] = useState<boolean>(false);
   const [hifzTrainerOpen, setHifzTrainerOpen] = useState<boolean>(initialOpenHifz);
+  const [tadabburOpen, setTadabburOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialOpenHifz) setHifzTrainerOpen(true);
@@ -2088,28 +2098,32 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
           </div>
 
           {/* Row 2: Three Balanced Crisp Primary Mode Buttons (استماع | مشاهدة | المصحف) */}
-          <div className={`grid ${mode === 'audio' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-3'} gap-2`}>
+          <div className={`grid ${mode === 'audio' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-3'} gap-1.5 sm:gap-2`}>
             <button
               type="button"
               onClick={() => {
                 positionDirtyRef.current = true;
                 toggleSurahPlay();
               }}
-              className={`min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
                 isSurahPlaying
                   ? 'bg-white text-[var(--zahed-petrol)]'
                   : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
               }`}
             >
-              {isSurahPlaying ? <Pause className="w-4 h-4 shrink-0" /> : <Headphones className="w-4 h-4 shrink-0" />}
-              <span className="truncate">
+              {isSurahPlaying ? <Pause className="w-3.5 h-3.5 shrink-0" /> : <Headphones className="w-3.5 h-3.5 shrink-0" />}
+              <span>
                 {isSurahPlaying
-                  ? isAr
+                  ? locale === 'ar'
                     ? 'إيقاف'
-                    : 'Pause'
-                  : isAr
-                    ? 'استماع'
-                    : 'Listen'}
+                    : locale === 'tr'
+                      ? 'Duraklat'
+                      : locale === 'id'
+                        ? 'Jeda'
+                        : locale === 'it'
+                          ? 'Pausa'
+                          : 'Pause'
+                  : (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).listenShort}
               </span>
             </button>
 
@@ -2124,10 +2138,10 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       playAyahAtIndex(activeAyahIndex, true);
                     }
                   }}
-                  className="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shadow-xs"
+                  className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:opacity-95 cursor-pointer shadow-xs"
                 >
-                  <Film className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{isAr ? 'مشاهدة' : 'Watch'}</span>
+                  <Film className="w-3.5 h-3.5 shrink-0" />
+                  <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).watchShort}</span>
                 </button>
 
                 <button
@@ -2136,10 +2150,10 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     positionDirtyRef.current = true;
                     setMushafOpen(true);
                   }}
-                  className="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-white text-[var(--zahed-petrol)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:bg-white/95 cursor-pointer shadow-xs"
+                  className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-white text-[var(--zahed-petrol)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-white/95 cursor-pointer shadow-xs"
                 >
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{isAr ? 'المصحف' : 'Mushaf'}</span>
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).mushafShort}</span>
                 </button>
               </>
             ) : (
@@ -2238,12 +2252,13 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
           {/* Persistent Audio Elements (NEVER display:none so mobile browsers always allow playback!) */}
           <audio ref={ayahAudioRef} preload="auto" playsInline className="sr-only" />
-          <div className="rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2.5 space-y-2">
+            {/* Row 1: Background Play + Sleep Timer side-by-side cleanly on 1 line */}
+            <div className="grid grid-cols-2 gap-2 items-center">
               <button
                 type="button"
                 onClick={launchContinuousBackgroundAudio}
-                className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
                     ? 'bg-emerald-600 text-white'
                     : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95'
@@ -2252,23 +2267,57 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                 <Radio className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {activeBgTrack?.surahNumber === selectedSurah && isBgPlaying
-                    ? isAr
-                      ? 'يعمل في الخلفية'
-                      : 'Playing in Background'
-                    : isAr
-                      ? 'تشغيل في الخلفية'
-                      : 'Background Play'}
+                    ? (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).bgPlayingShort
+                    : (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).bgPlayShort}
                 </span>
               </button>
 
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-white/80 cursor-pointer select-none">
+              <div className="min-h-[38px] px-2 rounded-lg border border-white/20 bg-[#0d2736] flex items-center gap-1.5">
+                <Moon className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                <select
+                  value={sleepTimerMode}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as SleepTimerMode;
+                    setSleepTimer(nextMode);
+                    if (nextMode !== 'off' && !isBgPlaying) {
+                      launchContinuousBackgroundAudio();
+                    }
+                  }}
+                  aria-label={(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).sleepTimerShort}
+                  className="w-full min-w-0 bg-transparent text-xs font-bold text-white cursor-pointer focus:outline-none"
+                >
+                  <option value="off" className="bg-[#0d2736] text-white">
+                    {(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).sleepOff}
+                  </option>
+                  <option value="15" className="bg-[#0d2736] text-white">
+                    {isAr ? '١٥ دقيقة' : '15 min'}
+                  </option>
+                  <option value="30" className="bg-[#0d2736] text-white">
+                    {isAr ? '٣٠ دقيقة' : '30 min'}
+                  </option>
+                  <option value="45" className="bg-[#0d2736] text-white">
+                    {isAr ? '٤٥ دقيقة' : '45 min'}
+                  </option>
+                  <option value="60" className="bg-[#0d2736] text-white">
+                    {isAr ? '٦٠ دقيقة' : '60 min'}
+                  </option>
+                  <option value="end_of_surah" className="bg-[#0d2736] text-white">
+                    {(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).sleepEndSurah}
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            {/* Row 2: Auto-Next Surah cleanly underneath */}
+            <div className="flex items-center justify-start">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-white/85 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={autoContinueSurah}
                   onChange={(e) => setAutoContinueSurah(e.target.checked)}
                   className="accent-[var(--zahed-gold)] w-3.5 h-3.5 rounded"
                 />
-                <span>{isAr ? 'الانتقال التلقائي للسورة التالية' : 'Auto-next Surah'}</span>
+                <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).autoNextSurah}</span>
               </label>
             </div>
 
@@ -2767,13 +2816,13 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleToggleAyahBookmark(activeAyah, activeAyahIndex)}
                         title={isAr ? 'وضع أو إزالة علامة وقف عند هذه الآية' : 'Toggle stopping bookmark'}
                         aria-label={isAr ? 'علامة وقف' : 'Bookmark'}
-                        className={`h-8 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                        className={`h-8 min-w-[34px] px-2 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
                           isAyahBookmarked(selectedSurah, activeAyah.numberInSurah)
                             ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
@@ -2798,26 +2847,35 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       <button
                         type="button"
                         onClick={() => playAyahAtIndex(activeAyahIndex, false)}
-                        className={`h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                        aria-label={
+                          playingAyahGlobal === activeAyah.number
+                            ? isAr
+                              ? 'إيقاف التلاوة'
+                              : 'Pause'
+                            : isAr
+                              ? 'تشغيل الآية'
+                              : 'Play verse'
+                        }
+                        title={
+                          playingAyahGlobal === activeAyah.number
+                            ? isAr
+                              ? 'إيقاف'
+                              : 'Pause'
+                            : isAr
+                              ? 'تشغيل الآية'
+                              : 'Play verse'
+                        }
+                        className={`w-8 h-8 rounded-lg border text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer ${
                           playingAyahGlobal === activeAyah.number
                             ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
                         }`}
                       >
                         {playingAyahGlobal === activeAyah.number ? (
-                          <Pause className="w-3.5 h-3.5" />
+                          <Pause className="w-3.5 h-3.5 fill-current" />
                         ) : (
-                          <Play className="w-3.5 h-3.5" />
+                          <Play className="w-3.5 h-3.5 fill-current" />
                         )}
-                        <span>
-                          {playingAyahGlobal === activeAyah.number
-                            ? isAr
-                              ? 'إيقاف'
-                              : 'Pause'
-                            : isAr
-                              ? 'استماع'
-                              : 'Listen'}
-                        </span>
                       </button>
 
                       <button
@@ -2839,10 +2897,25 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                           )
                         }
                         title={isAr ? 'صمّم هذه الآية كبطاقة في استوديو الزاهد' : 'Design this verse as a card'}
-                        className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                        className="h-8 min-w-[34px] px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <Palette className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
                         <span className="hidden sm:inline">{isAr ? 'صمّم كبطاقة' : 'Card'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setTadabburOpen((v) => !v)}
+                        aria-expanded={tadabburOpen}
+                        title={isAr ? 'دوّن خاطرة تدبّر على هذه الآية' : 'Add personal reflection on this verse'}
+                        className={`h-8 min-w-[34px] px-2 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                          tadabburOpen
+                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
+                        }`}
+                      >
+                        <Feather className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">{isAr ? 'خاطرة' : 'Reflect'}</span>
                       </button>
 
                       <button
@@ -2856,7 +2929,17 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                         }`}
                       >
                         <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isAr ? 'مدرّب الحفظ' : 'Hifz Trainer'}</span>
+                        <span>
+                          {locale === 'ar'
+                            ? 'المدرّب'
+                            : locale === 'fr'
+                              ? 'Coach'
+                              : locale === 'tr'
+                                ? 'Eğitmen'
+                                : locale === 'id'
+                                  ? 'Pelatih'
+                                  : 'Trainer'}
+                        </span>
                       </button>
 
                       <button
@@ -2865,10 +2948,10 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                           positionDirtyRef.current = true;
                           setMushafOpen(true);
                         }}
-                        className="h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                       >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>{isAr ? 'المصحف' : 'Mushaf'}</span>
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).mushafShort}</span>
                       </button>
                     </div>
                   </div>
@@ -2977,6 +3060,19 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     </button>
                   </div>
                 </article>
+
+                {tadabburOpen && (
+                  <QuickTadabburDrawer
+                    kind="quran"
+                    anchorKey={`quran:${selectedSurah}:${activeAyah.numberInSurah}`}
+                    referenceAr={`سورة ${currentSurahMeta.nameAr} · الآية ${activeAyah.numberInSurah}`}
+                    referenceEn={`Surah ${currentSurahMeta.nameEn} · Ayah ${activeAyah.numberInSurah}`}
+                    excerpt={activeAyah.text}
+                    surah={selectedSurah}
+                    ayah={activeAyah.numberInSurah}
+                    onClose={() => setTadabburOpen(false)}
+                  />
+                )}
 
                 {hifzTrainerOpen && (
                   <QuranMemorizationTrainer

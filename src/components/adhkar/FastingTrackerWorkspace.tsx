@@ -10,7 +10,6 @@ import {
   Palette,
   Plus,
   RotateCcw,
-  Sparkles,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -443,7 +442,7 @@ export const FastingTrackerWorkspace: React.FC = () => {
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4" />
+                <Moon className="w-4 h-4" />
                 <span>{copy.logTodayBtn}</span>
               </>
             )}

@@ -228,6 +228,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
   const isAr = lang === 'ar';
   const stageRef = useRef<HTMLDivElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
   const verseSpanRefs = useRef<Record<number, HTMLSpanElement | null>>({});
 
   const initialPrefs = useMemo(() => loadMushafPrefs(), []);
@@ -548,14 +549,19 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
           }}
           onTouchStart={(e) => {
             touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            touchStartYRef.current = e.touches[0]?.clientY ?? null;
           }}
           onTouchEnd={(e) => {
             const startX = touchStartXRef.current;
+            const startY = touchStartYRef.current;
             const endX = e.changedTouches[0]?.clientX ?? null;
+            const endY = e.changedTouches[0]?.clientY ?? null;
             touchStartXRef.current = null;
-            if (startX === null || endX === null) return;
+            touchStartYRef.current = null;
+            if (startX === null || endX === null || startY === null || endY === null) return;
             const dx = endX - startX;
-            if (Math.abs(dx) < 60) return;
+            const dy = endY - startY;
+            if (Math.abs(dx) < 75 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
             const goNext = isAr ? dx > 0 : dx < 0;
             if (goNext && currentPageIdx < pages.length - 1) {
               goToPage(currentPageIdx + 1);

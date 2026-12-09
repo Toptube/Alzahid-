@@ -369,6 +369,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     branches: [
       {
+        id: 'fiqh-sunnah',
+        title: { ar: 'موسوعة فقه السنّة الكاملة', en: 'Complete Fiqh al-Sunnah Encyclopedia' },
+        summary: {
+          ar: 'الموسوعة الفقهية الميسّرة للشيخ السيد سابق (عالم الأزهر) في ٣ مجلدات و١٢ كتاباً بالأدلة من الكتاب والسنّة.',
+          en: 'Sheikh Sayyid Sabiq’s structured 3-volume, 12-book encyclopedia of Islamic jurisprudence grounded in Quran and authentic Sunnah.',
+        },
+        focusTopics: {
+          ar: ['المجلد الأول: العبادات', 'المجلد الثاني: الأسرة والحدود', 'المجلد الثالث: المعاملات والقضاء', 'اختبار فقه السنّة'],
+          en: ['Vol 1: Worship', 'Vol 2: Family & Legal Safeguards', 'Vol 3: Finance & Judiciary', 'Interactive Fiqh Quiz'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
         id: 'fiqh-worship',
         title: { ar: 'فقه العبادات الميسّر', en: 'Accessible Jurisprudence of Worship' },
         summary: {
