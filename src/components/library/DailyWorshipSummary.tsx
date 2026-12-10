@@ -88,6 +88,27 @@ const ACHIEVEMENTS_COPY: Record<AppLocale, AchievementsCopy> = {
       `Quran: ${s} Surahs · Hadith: ${h} sections · Adhkar Pack: ${a ? 'Ready ✓' : 'Not saved yet'}`,
     resumeBtn: 'Resume',
   },
+  es: {
+    badge: 'Panel Personal de Adoración y Logros',
+    title: 'Mis Logros Diarios y Wird',
+    subtitle: 'Resumen en vivo de tu Khatmah del Corán, rutas de Tazkiyah, Adhkar, estrellas infantiles y Nombres de Allah.',
+    designCardBtn: 'Diseñar tarjeta de progreso',
+    khatmahLabel: 'Plan de Khatmah del Corán',
+    khatmahUnit: (done) => `${done} de 30 Juz completados`,
+    tazkiyahLabel: 'Rutas de Tazkiyah (7 días)',
+    tazkiyahUnit: (done) => `${done} de 35 días completados`,
+    adhkarLabel: 'Adhkar, Tasbih y Tareas diarias',
+    adhkarUnit: (tasbih, dhikrDone, tasksDone, tasksTotal) =>
+      `${tasbih} Tasbih · ${dhikrDone} Adhkar · ${tasksDone}/${tasksTotal} tareas`,
+    budsLabel: 'Estrellas de Brotes Al-Zahid',
+    budsUnit: (stars, stories) => `${stars} estrellas · ${stories} historias`,
+    asmaLabel: '99 Nombres de Allah guardados',
+    asmaUnit: (count) => `${count} de 99 Nombres guardados`,
+    offlineLabel: 'Disponibilidad sin conexión en este dispositivo',
+    offlineSummary: (s, h, a) =>
+      `Corán: ${s} Suras · Hadiz: ${h} secciones · Adhkar: ${a ? 'Listo ✓' : 'Aún no guardado'}`,
+    resumeBtn: 'Continuar',
+  },
   fr: {
     badge: 'Tableau de Bord Spirituel Unifié',
     title: 'Mes Accomplissements & Wird Quotidien',

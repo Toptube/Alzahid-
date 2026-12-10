@@ -1,0 +1,349 @@
+import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import type { AppLocale } from '../i18n/languages';
+import type { AccountTab, AdminTab, AppRoute } from '../types/zahed';
+
+const ENCYCLOPEDIA_SLUG_SET = new Set<string>([
+  ...Object.keys(ENCYCLOPEDIA_MAP),
+  'scholars',
+  'my-library',
+  'global-search',
+]);
+
+const VALID_METHODOLOGY_TABS = new Set(['layers', 'review', 'ethics', 'design']);
+const VALID_ACCOUNT_TABS = new Set<AccountTab>([
+  'profile',
+  'family',
+  'auth',
+  'roles',
+  'audit',
+  'security',
+]);
+const VALID_ADMIN_TABS = new Set<AdminTab>([
+  'overview',
+  'entries',
+  'import',
+  'chatbot',
+  'pages',
+  'drafts',
+  'buttons',
+  'media',
+  'visuals',
+  'menus',
+  'members',
+  'analytics',
+  'revisions',
+  'backup',
+  'audit',
+]);
+
+/**
+ * Parse a clean path string (or legacy hash/query route) into a typed AppRoute.
+ * Supports:
+ *  - Clean paths: /quran, /quran/khatmah, /radio, /radio/cairo-quran-official,
+ *    /inheritance, /zakah, /yaqeen/tracks, /scholar/shaarawi, /hadith, etc.
+ *  - Legacy hash links: #/encyclopedia/quran?branch=khatmah (automatically normalized!)
+ */
+export function parseHrefToRoute(rawInput: string): AppRoute {
+  const trimmed = (rawInput || '/').trim();
+  const withoutHash = trimmed.replace(/^#/, '') || '/';
+  const [rawPath, queryPart] = withoutHash.split('?');
+  const params = new URLSearchParams(queryPart || '');
+  const segments = rawPath
+    .split('/')
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    });
+
+  if (segments.length === 0) {
+    return { view: 'home' };
+  }
+
+  const first = segments[0].toLowerCase();
+
+  // Standalone top-level features with clean shareable URLs
+  if (first === 'radio') {
+    const stationId = segments[1] || params.get('station') || undefined;
+    return { view: 'radio', stationId };
+  }
+  if (first === 'memorization' || first === 'hifz' || first === 'itqan') {
+    const surahNum = segments[1] ? Number(segments[1]) : undefined;
+    const ayahNum = segments[2] ? Number(segments[2]) : undefined;
+    return {
+      view: 'memorization',
+      surah: surahNum && Number.isFinite(surahNum) ? surahNum : undefined,
+      ayah: ayahNum && Number.isFinite(ayahNum) ? ayahNum : undefined,
+    };
+  }
+  if (first === 'inheritance' || first === 'mawarith') {
+    return { view: 'inheritance' };
+  }
+  if (first === 'zakah' || first === 'zakat') {
+    return { view: 'zakah' };
+  }
+
+  // Legacy /encyclopedia/:slug support -> maps seamlessly to clean encyclopedia route
+  if (first === 'encyclopedia' && segments[1]) {
+    const encSlug = segments[1].toLowerCase();
+    const branch = segments[2] || params.get('branch') || undefined;
+    if (encSlug === 'quran' && (branch === 'hifz' || branch === 'quran-memorization')) {
+      return { view: 'memorization' };
+    }
+    if (encSlug === 'fiqh' && branch === 'inheritance-calc') {
+      return { view: 'inheritance' };
+    }
+    if (encSlug === 'fiqh' && branch === 'zakah-calc') {
+      return { view: 'zakah' };
+    }
+    return {
+      view: 'encyclopedia',
+      slug: encSlug === 'scholars' ? 'library' : encSlug,
+      branchId: branch,
+    };
+  }
+
+  // Scholar encyclopedias: /scholar/:scholarId or /scholar/:scholarId/:volumeId/:chapterId
+  if (first === 'scholar' && segments[1]) {
+    return {
+      view: 'scholar',
+      scholarId: segments[1],
+      volumeId: segments[2] || params.get('vol') || undefined,
+      chapterId: segments[3] || params.get('ch') || undefined,
+    };
+  }
+
+  if (first === 'entry' && segments[1]) {
+    return { view: 'entry', id: segments[1] };
+  }
+
+  if (first === 'page' && segments[1]) {
+    return { view: 'custom_page', slug: segments[1] };
+  }
+
+  if (first === 'methodology') {
+    const rawTab = (segments[1] || params.get('tab') || 'layers').toLowerCase();
+    const tab = VALID_METHODOLOGY_TABS.has(rawTab)
+      ? (rawTab as 'layers' | 'review' | 'ethics' | 'design')
+      : 'layers';
+    return { view: 'methodology', tab };
+  }
+
+  if (first === 'search') {
+    return { view: 'search', query: segments[1] || params.get('q') || '' };
+  }
+
+  if (first === 'account') {
+    const rawTab = (segments[1] || params.get('tab') || '').toLowerCase() as AccountTab;
+    return {
+      view: 'account',
+      tab: VALID_ACCOUNT_TABS.has(rawTab) ? rawTab : undefined,
+    };
+  }
+
+  if (first === 'admin') {
+    const rawTab = (segments[1] || params.get('tab') || '').toLowerCase() as AdminTab;
+    return {
+      view: 'admin',
+      tab: VALID_ADMIN_TABS.has(rawTab) ? rawTab : undefined,
+    };
+  }
+
+  // Direct clean encyclopedia slugs: /quran, /hadith, /tafsir, /fiqh, /yaqeen/tracks, /library, /buds, etc.
+  if (ENCYCLOPEDIA_SLUG_SET.has(first)) {
+    const branch = segments[1] || params.get('branch') || undefined;
+    if (first === 'quran' && (branch === 'hifz' || branch === 'quran-memorization')) {
+      return { view: 'memorization' };
+    }
+    if (first === 'fiqh' && branch === 'inheritance-calc') {
+      return { view: 'inheritance' };
+    }
+    if (first === 'fiqh' && branch === 'zakah-calc') {
+      return { view: 'zakah' };
+    }
+    return {
+      view: 'encyclopedia',
+      slug: first === 'scholars' ? 'library' : first,
+      branchId: branch,
+    };
+  }
+
+  // Convenient clean aliases for worship tools inside Adhkar
+  if (first === 'prayer-times' || first === 'prayer') {
+    return { view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer-times' };
+  }
+  if (first === 'qibla') {
+    return { view: 'encyclopedia', slug: 'adhkar', branchId: 'qibla' };
+  }
+  if (first === 'calendar' || first === 'hijri') {
+    return { view: 'encyclopedia', slug: 'adhkar', branchId: 'hijri-calendar' };
+  }
+  if (first === 'bookmarks' || first === 'reminders') {
+    return { view: 'encyclopedia', slug: 'my-library' };
+  }
+
+  return { view: 'home' };
+}
+
+/**
+ * Parse current browser location (prioritizes legacy hash if present, otherwise clean pathname).
+ */
+export function parseCurrentLocationRoute(): {
+  route: AppRoute;
+  wasLegacyHash: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { route: { view: 'home' }, wasLegacyHash: false };
+  }
+  const hash = window.location.hash;
+  if (hash && hash.startsWith('#/')) {
+    return {
+      route: parseHrefToRoute(hash),
+      wasLegacyHash: true,
+    };
+  }
+  const combined = `${window.location.pathname}${window.location.search || ''}`;
+  return {
+    route: parseHrefToRoute(combined),
+    wasLegacyHash: Boolean(window.location.search),
+  };
+}
+
+/**
+ * Build a 100% clean path-based URL (NO '#' and NO '?') for any AppRoute.
+ */
+export function buildCleanPath(route: AppRoute): string {
+  switch (route.view) {
+    case 'home':
+      return '/';
+    case 'radio':
+      return route.stationId
+        ? `/radio/${encodeURIComponent(route.stationId)}`
+        : '/radio';
+    case 'memorization':
+      if (route.surah && route.ayah) return `/memorization/${route.surah}/${route.ayah}`;
+      if (route.surah) return `/memorization/${route.surah}`;
+      return '/memorization';
+    case 'inheritance':
+      return '/inheritance';
+    case 'zakah':
+      return '/zakah';
+    case 'encyclopedia': {
+      const slug = route.slug === 'scholars' ? 'library' : route.slug;
+      if (slug === 'quran' && (route.branchId === 'hifz' || route.branchId === 'quran-memorization')) {
+        return '/memorization';
+      }
+      if (slug === 'fiqh' && route.branchId === 'inheritance-calc') {
+        return '/inheritance';
+      }
+      if (slug === 'fiqh' && route.branchId === 'zakah-calc') {
+        return '/zakah';
+      }
+      return route.branchId
+        ? `/${encodeURIComponent(slug)}/${encodeURIComponent(route.branchId)}`
+        : `/${encodeURIComponent(slug)}`;
+    }
+    case 'scholar': {
+      let p = `/scholar/${encodeURIComponent(route.scholarId)}`;
+      if (route.volumeId) {
+        p += `/${encodeURIComponent(route.volumeId)}`;
+        if (route.chapterId) {
+          p += `/${encodeURIComponent(route.chapterId)}`;
+        }
+      }
+      return p;
+    }
+    case 'entry':
+      return `/entry/${encodeURIComponent(route.id)}`;
+    case 'custom_page':
+      return `/page/${encodeURIComponent(route.slug)}`;
+    case 'methodology':
+      return route.tab && route.tab !== 'layers'
+        ? `/methodology/${encodeURIComponent(route.tab)}`
+        : '/methodology';
+    case 'search':
+      return route.query?.trim()
+        ? `/search/${encodeURIComponent(route.query.trim())}`
+        : '/search';
+    case 'account':
+      return route.tab
+        ? `/account/${encodeURIComponent(route.tab)}`
+        : '/account';
+    case 'admin':
+      return route.tab
+        ? `/admin/${encodeURIComponent(route.tab)}`
+        : '/admin';
+  }
+}
+
+export function buildAbsoluteShareUrl(route: AppRoute): string {
+  const path = buildCleanPath(route);
+  if (typeof window === 'undefined') return path;
+  return `${window.location.origin}${path}`;
+}
+
+export function getDocumentTitleForRoute(
+  route: AppRoute,
+  locale: AppLocale,
+  brandName: string,
+  brandSubtitle: string
+): string {
+  const isAr = locale === 'ar';
+  switch (route.view) {
+    case 'home':
+      return `${brandName} | ${brandSubtitle}`;
+    case 'radio':
+      return isAr
+        ? `الراديو الإسلامي المباشر | ${brandName}`
+        : `Islamic Radio Live | ${brandName}`;
+    case 'memorization':
+      return isAr
+        ? `مدرّب الحفظ والتكرار والتسميع (إتقان) | ${brandName}`
+        : `Quran Memorization & Voice Recitation Trainer | ${brandName}`;
+    case 'inheritance':
+      return isAr
+        ? `حاسبة المواريث الشرعية | ${brandName}`
+        : `Islamic Inheritance Calculator | ${brandName}`;
+    case 'zakah':
+      return isAr
+        ? `حاسبة الزكاة الشرعية | ${brandName}`
+        : `Islamic Zakah Calculator | ${brandName}`;
+    case 'scholar': {
+      const sch = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === route.scholarId);
+      if (sch) {
+        const name = sch.shortName[locale] || sch.shortName.ar;
+        return `${name} | ${brandName}`;
+      }
+      return isAr ? `مكتبة كبار العلماء | ${brandName}` : `Grand Scholars Library | ${brandName}`;
+    }
+    case 'encyclopedia': {
+      if (route.slug === 'yaqeen' && route.branchId === 'tracks') {
+        return isAr
+          ? `مسارات اليقين وشهادات الإتمام | ${brandName}`
+          : `Yaqeen Tracks & Certificates | ${brandName}`;
+      }
+      if (route.slug === 'library' && route.branchId === 'compare') {
+        return isAr
+          ? `المقارنة المنهجية بين كبار العلماء | ${brandName}`
+          : `Grand Scholars Comparison | ${brandName}`;
+      }
+      const enc = ENCYCLOPEDIA_MAP[route.slug];
+      if (enc) {
+        return `${isAr ? enc.title.ar : enc.title.en} | ${brandName}`;
+      }
+      return `${brandName} | ${brandSubtitle}`;
+    }
+    case 'search':
+      return isAr ? `البحث الشامل | ${brandName}` : `Global Search | ${brandName}`;
+    case 'methodology':
+      return isAr ? `منهجية التوثيق والأمانة | ${brandName}` : `Verification Methodology | ${brandName}`;
+    case 'account':
+      return isAr ? `حسابي وشجرة العائلة | ${brandName}` : `My Account | ${brandName}`;
+    default:
+      return `${brandName} | ${brandSubtitle}`;
+  }
+}

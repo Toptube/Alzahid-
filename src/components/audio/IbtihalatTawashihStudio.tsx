@@ -62,6 +62,14 @@ const CATEGORY_TABS: Record<
     tawshih: 'Tawashih & Ibtihalat',
     autoSavedHint: 'Auto-saves offline as you listen',
   },
+  es: {
+    all: 'Todos',
+    ramadan: '30 Noches Ramadán',
+    jibril: 'Duas M. Jibril',
+    khatm: 'Khatm del Corán',
+    tawshih: 'Tawashih e Ibtihalat',
+    autoSavedHint: 'Se guarda automáticamente sin conexión',
+  },
   fr: {
     all: 'Tout',
     ramadan: '30 Nuits Ramadan',

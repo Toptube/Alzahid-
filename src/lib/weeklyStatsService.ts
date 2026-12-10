@@ -142,6 +142,7 @@ function getShortWeekday(d: Date, locale: AppLocale): string {
   const localeMap: Record<AppLocale, string> = {
     ar: 'ar-EG',
     en: 'en-US',
+    es: 'es-ES',
     fr: 'fr-FR',
     nl: 'nl-NL',
     de: 'de-DE',

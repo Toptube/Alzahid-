@@ -23,8 +23,34 @@ export interface LocalizedProphetStory {
 
 type ExtraLocale = Exclude<AppLocale, 'ar' | 'en'>;
 
-const EXTRA_STORY_TRANSLATIONS: Record<string, Record<ExtraLocale, LocalizedProphetStory>> = {
+const EXTRA_STORY_TRANSLATIONS: Record<string, Partial<Record<ExtraLocale, LocalizedProphetStory>>> = {
   nuh_ark: {
+    es: {
+      title: 'El Profeta Nuh y el Arca de la Salvación',
+      subtitle: 'Una historia de paciencia, trabajo honesto y confianza en Allah',
+      paragraphs: [
+        'El Profeta Nuh (la paz sea con él) invitó a su pueblo con dulzura y paciencia a adorar solo a Allah durante largos años.',
+        'Allah le ordenó construir una gran arca de madera. Nuh obedeció con cuidado y serenidad, incluso cuando algunos se burlaban de él.',
+        'Cuando subieron las aguas, los creyentes y parejas de animales subieron a salvo. Allah protegió el arca hasta que reposó en paz sobre el monte Yudi.',
+      ],
+      moral: 'La paciencia, el buen trabajo y la obediencia a Allah siempre traen seguridad y paz.',
+      quranRef: 'Sura Hud (11:37–48) y Sura Nuh',
+      parentTip: 'Pregunta a tu hijo: ¿cómo podemos ser pacientes como el Profeta Nuh al aprender algo nuevo?',
+      quiz: [
+        {
+          question: '¿Qué le ordenó Allah construir al Profeta Nuh?',
+          options: ['Una gran arca de madera', 'Un castillo de arena', 'Un puente de hierro'],
+          correctIndex: 0,
+          praise: '¡Bravo! El Profeta Nuh construyó el arca con esmero y obediencia.',
+        },
+        {
+          question: '¿Qué hermosa cualidad aprendemos del Profeta Nuh?',
+          options: ['La ira', 'La hermosa paciencia y la confianza en Allah', 'Rendirse rápido'],
+          correctIndex: 1,
+          praise: '¡Maravilloso! La paciencia y la confianza en Allah llevan al éxito.',
+        },
+      ],
+    },
     fr: {
       title: 'Le Prophète Nouh et l’Arche du Salut',
       subtitle: 'Une histoire de patience, de travail sérieux et de confiance en Allah',
@@ -994,8 +1020,9 @@ export function getLocalizedProphetStory(
       })),
     };
   }
-  if (locale !== 'en' && EXTRA_STORY_TRANSLATIONS[story.id]?.[locale]) {
-    return EXTRA_STORY_TRANSLATIONS[story.id][locale];
+  const translated = locale !== 'en' ? EXTRA_STORY_TRANSLATIONS[story.id]?.[locale] : undefined;
+  if (translated) {
+    return translated;
   }
   return {
     title: story.titleEn,

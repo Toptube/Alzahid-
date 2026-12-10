@@ -7,17 +7,19 @@ import {
   subscribeOfflineSpeech,
   toggleSpeakArabicOffline,
   type OfflineSpeechSnapshot,
+  type SpeakArabicOptions,
 } from '../../lib/offlineSpeechService';
 
 const BUTTON_LABELS: Record<AppLocale, { listen: string; stop: string }> = {
-  ar: { listen: 'تشغيل الصوت', stop: 'إيقاف الصوت' },
-  en: { listen: 'Play audio', stop: 'Stop audio' },
-  fr: { listen: 'Lire l’audio', stop: 'Arrêter' },
+  ar: { listen: 'استماع بصوت بشري', stop: 'إيقاف الصوت' },
+  en: { listen: 'Play human audio', stop: 'Stop audio' },
+  es: { listen: 'Escuchar voz humana', stop: 'Detener' },
+  fr: { listen: 'Écouter la voix', stop: 'Arrêter' },
   nl: { listen: 'Afspelen', stop: 'Stop' },
   de: { listen: 'Abspielen', stop: 'Stopp' },
-  tr: { listen: 'Oynat', stop: 'Durdur' },
-  id: { listen: 'Putar', stop: 'Henti' },
-  it: { listen: 'Riproduci', stop: 'Ferma' },
+  tr: { listen: 'Dinle', stop: 'Durdur' },
+  id: { listen: 'Putar suara', stop: 'Henti' },
+  it: { listen: 'Ascolta', stop: 'Ferma' },
 };
 
 interface SpeakArabicButtonProps {
@@ -25,20 +27,24 @@ interface SpeakArabicButtonProps {
   textAr: string;
   compact?: boolean;
   className?: string;
+  quranRef?: SpeakArabicOptions['quranRef'];
+  humanAudioUrls?: string[];
+  noRobotFallback?: boolean;
 }
 
 export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
   id,
   textAr,
   className = '',
+  quranRef,
+  humanAudioUrls,
+  noRobotFallback,
 }) => {
   const { locale } = useApp();
   const labels = BUTTON_LABELS[locale] || BUTTON_LABELS.ar;
   const [snap, setSnap] = useState<OfflineSpeechSnapshot>(() => getOfflineSpeechSnapshot());
 
   useEffect(() => subscribeOfflineSpeech(setSnap), []);
-
-  if (!snap.supported) return null;
 
   const isSpeaking = snap.speakingId === id;
 
@@ -49,7 +55,11 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
-        toggleSpeakArabicOffline(id, textAr);
+        toggleSpeakArabicOffline(id, textAr, {
+          quranRef,
+          humanAudioUrls,
+          noRobotFallback,
+        });
       }}
       aria-label={isSpeaking ? labels.stop : labels.listen}
       title={isSpeaking ? labels.stop : labels.listen}

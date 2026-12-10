@@ -16,10 +16,14 @@ import { TRANSLATIONS, type UITranslations } from '../i18n/translations';
 import { isSupportedLocale, LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS, type MultiLocaleShellStrings } from '../i18n/localeStrings';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  buildCleanPath,
+  getDocumentTitleForRoute,
+  parseCurrentLocationRoute,
+  parseHrefToRoute,
+} from '../lib/cleanRoutes';
 import { useAuth } from './AuthContext';
 import type {
-  AccountTab,
-  AdminTab,
   AppRoute,
   Language,
   LocalBookmark,
@@ -77,91 +81,18 @@ function loadLocalReminders(): ReminderItem[] {
   }
 }
 
-function parseHashRoute(): AppRoute {
-  const raw = window.location.hash.replace(/^#/, '') || '/';
-  const [pathPart, queryPart] = raw.split('?');
-  const params = new URLSearchParams(queryPart || '');
-  const segments = pathPart.split('/').filter(Boolean);
-
-  if (segments.length === 0) {
-    return { view: 'home' };
-  }
-  if (segments[0] === 'encyclopedia' && segments[1]) {
-    return {
-      view: 'encyclopedia',
-      slug: decodeURIComponent(segments[1]),
-      branchId: params.get('branch') || undefined,
-    };
-  }
-  if (segments[0] === 'scholar' && segments[1]) {
-    return {
-      view: 'scholar',
-      scholarId: decodeURIComponent(segments[1]),
-      volumeId: params.get('vol') || undefined,
-      chapterId: params.get('ch') || undefined,
-    };
-  }
-  if (segments[0] === 'methodology') {
-    const tab = params.get('tab') as 'layers' | 'review' | 'ethics' | 'design' | null;
-    return { view: 'methodology', tab: tab || 'layers' };
-  }
-  if (segments[0] === 'search') {
-    return { view: 'search', query: params.get('q') || '' };
-  }
-  if (segments[0] === 'account') {
-    const tab = params.get('tab') as AccountTab | null;
-    return { view: 'account', tab: tab || undefined };
-  }
-  if (segments[0] === 'admin') {
-    const tab = params.get('tab') as AdminTab | null;
-    return { view: 'admin', tab: tab || undefined };
-  }
-  if (segments[0] === 'page' && segments[1]) {
-    return { view: 'custom_page', slug: decodeURIComponent(segments[1]) };
-  }
-  if (segments[0] === 'entry' && segments[1]) {
-    return { view: 'entry', id: decodeURIComponent(segments[1]) };
-  }
-  return { view: 'home' };
-}
-
-function buildHash(route: AppRoute): string {
-  switch (route.view) {
-    case 'home':
-      return '#/';
-    case 'encyclopedia':
-      return route.branchId
-        ? `#/encyclopedia/${encodeURIComponent(route.slug)}?branch=${encodeURIComponent(route.branchId)}`
-        : `#/encyclopedia/${encodeURIComponent(route.slug)}`;
-    case 'scholar': {
-      const qs = new URLSearchParams();
-      if (route.volumeId) qs.set('vol', route.volumeId);
-      if (route.chapterId) qs.set('ch', route.chapterId);
-      const q = qs.toString();
-      return q
-        ? `#/scholar/${encodeURIComponent(route.scholarId)}?${q}`
-        : `#/scholar/${encodeURIComponent(route.scholarId)}`;
+function pushCleanHistoryPath(targetPath: string, replace = false): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (current === targetPath) return;
+    if (replace) {
+      window.history.replaceState(null, '', targetPath);
+    } else {
+      window.history.pushState(null, '', targetPath);
     }
-    case 'entry':
-      return `#/entry/${encodeURIComponent(route.id)}`;
-    case 'custom_page':
-      return `#/page/${encodeURIComponent(route.slug)}`;
-    case 'methodology':
-      return route.tab && route.tab !== 'layers'
-        ? `#/methodology?tab=${encodeURIComponent(route.tab)}`
-        : '#/methodology';
-    case 'search':
-      return route.query
-        ? `#/search?q=${encodeURIComponent(route.query)}`
-        : '#/search';
-    case 'account':
-      return route.tab
-        ? `#/account?tab=${encodeURIComponent(route.tab)}`
-        : '#/account';
-    case 'admin':
-      return route.tab
-        ? `#/admin?tab=${encodeURIComponent(route.tab)}`
-        : '#/admin';
+  } catch {
+    // Fallback gracefully in restricted environments
   }
 }
 
@@ -180,6 +111,7 @@ interface AppContextValue {
   uiStrings: MultiLocaleShellStrings;
   route: AppRoute;
   navigate: (route: AppRoute) => void;
+  navigateByHref: (href: string) => void;
   canGoBack: boolean;
   canGoForward: boolean;
   goBack: () => void;
@@ -277,28 +209,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [localReminders, setLocalReminders] = useState<ReminderItem[]>(() => loadLocalReminders());
   const [cloudReminders, setCloudReminders] = useState<ReminderItem[]>([]);
 
-  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
-  const [navHistory, setNavHistory] = useState<{ stack: AppRoute[]; index: number }>(() => ({
-    stack: [parseHashRoute()],
-    index: 0,
-  }));
-  const isHistoryTraverseRef = React.useRef(false);
+  const [route, setRoute] = useState<AppRoute>(() => parseCurrentLocationRoute().route);
+  const [navHistory, setNavHistory] = useState<{ stack: AppRoute[]; index: number }>(() => {
+    const initial = parseCurrentLocationRoute().route;
+    return { stack: [initial], index: 0 };
+  });
 
-  // Sync HTML lang, dir, title across all 8 locales
+  // Normalize any legacy #/... or ?query URL on initial load to clean path URL
+  useEffect(() => {
+    const { route: initialRoute, wasLegacyHash } = parseCurrentLocationRoute();
+    const clean = buildCleanPath(initialRoute);
+    if (wasLegacyHash || window.location.pathname !== clean) {
+      pushCleanHistoryPath(clean, true);
+    }
+  }, []);
+
+  // Sync HTML lang, dir, dynamic per-route title & canonical across all 9 locales
   useEffect(() => {
     const html = document.documentElement;
     const def = LOCALE_MAP[locale];
     const strings = MULTI_LOCALE_STRINGS[locale];
     html.lang = locale;
     html.dir = def.dir;
-    document.title = `${strings.brandName} | ${strings.brandSubtitle}`;
+    const pageTitle = getDocumentTitleForRoute(
+      route,
+      locale,
+      strings.brandName,
+      strings.brandSubtitle
+    );
+    document.title = pageTitle;
+
+    // Keep canonical & og:url in sync on SPA transitions
+    try {
+      const canonicalHref = `${window.location.origin}${buildCleanPath(route)}`;
+      let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!canonicalEl) {
+        canonicalEl = document.createElement('link');
+        canonicalEl.rel = 'canonical';
+        document.head.appendChild(canonicalEl);
+      }
+      canonicalEl.href = canonicalHref;
+
+      const ogTitleEl = document.querySelector('meta[property="og:title"]');
+      if (ogTitleEl) ogTitleEl.setAttribute('content', pageTitle);
+      let ogUrlEl = document.querySelector('meta[property="og:url"]');
+      if (!ogUrlEl) {
+        ogUrlEl = document.createElement('meta');
+        ogUrlEl.setAttribute('property', 'og:url');
+        document.head.appendChild(ogUrlEl);
+      }
+      ogUrlEl.setAttribute('content', canonicalHref);
+    } catch {
+      // ignore
+    }
+
     try {
       localStorage.setItem(STORAGE_KEYS.locale, locale);
       localStorage.setItem(STORAGE_KEYS.lang, locale === 'ar' ? 'ar' : 'en');
     } catch {
       // ignore
     }
-  }, [locale]);
+  }, [locale, route]);
 
   // Sync HTML dark class
   useEffect(() => {
@@ -417,37 +388,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [isCloudSynced, uid]);
 
-  // Listen to browser hash navigation
+  // Listen to browser popstate (clean path navigation) + legacy hashchange fallback
   useEffect(() => {
-    const handleHashChange = () => {
-      const next = parseHashRoute();
-      setRoute(next);
-      if (isHistoryTraverseRef.current) {
-        isHistoryTraverseRef.current = false;
-        return;
+    const syncFromBrowserLocation = () => {
+      const { route: next, wasLegacyHash } = parseCurrentLocationRoute();
+      const nextPath = buildCleanPath(next);
+      if (wasLegacyHash) {
+        pushCleanHistoryPath(nextPath, true);
       }
-      const nextHash = buildHash(next);
+      setRoute(next);
       setNavHistory((prev) => {
         const current = prev.stack[prev.index];
-        if (current && buildHash(current) === nextHash) return prev;
+        if (current && buildCleanPath(current) === nextPath) return prev;
         const sliced = prev.stack.slice(0, prev.index + 1);
         const updated = [...sliced, next].slice(-40);
         return { stack: updated, index: updated.length - 1 };
       });
     };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', syncFromBrowserLocation);
+    window.addEventListener('hashchange', syncFromBrowserLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromBrowserLocation);
+      window.removeEventListener('hashchange', syncFromBrowserLocation);
+    };
   }, []);
 
   const navigate = useCallback((nextRoute: AppRoute) => {
-    const targetHash = buildHash(nextRoute);
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    } else {
-      setRoute(nextRoute);
-    }
+    const targetPath = buildCleanPath(nextRoute);
+    pushCleanHistoryPath(targetPath, false);
+    setRoute(nextRoute);
+    setNavHistory((prev) => {
+      const current = prev.stack[prev.index];
+      if (current && buildCleanPath(current) === targetPath) return prev;
+      const sliced = prev.stack.slice(0, prev.index + 1);
+      const updated = [...sliced, nextRoute].slice(-40);
+      return { stack: updated, index: updated.length - 1 };
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const navigateByHref = useCallback(
+    (href: string) => {
+      const trimmed = (href || '/').trim();
+      if (/^https?:\/\//i.test(trimmed)) {
+        window.location.href = trimmed;
+        return;
+      }
+      navigate(parseHrefToRoute(trimmed));
+    },
+    [navigate]
+  );
 
   const canGoBack = navHistory.index > 0 || route.view !== 'home';
   const canGoForward = navHistory.index < navHistory.stack.length - 1;
@@ -456,15 +446,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index > 0) {
       const targetIndex = navHistory.index - 1;
       const targetRoute = navHistory.stack[targetIndex];
-      isHistoryTraverseRef.current = true;
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
-      const targetHash = buildHash(targetRoute);
-      if (window.location.hash !== targetHash) {
-        window.location.hash = targetHash;
-      } else {
-        setRoute(targetRoute);
-        isHistoryTraverseRef.current = false;
-      }
+      pushCleanHistoryPath(buildCleanPath(targetRoute), false);
+      setRoute(targetRoute);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -477,15 +461,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index < navHistory.stack.length - 1) {
       const targetIndex = navHistory.index + 1;
       const targetRoute = navHistory.stack[targetIndex];
-      isHistoryTraverseRef.current = true;
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
-      const targetHash = buildHash(targetRoute);
-      if (window.location.hash !== targetHash) {
-        window.location.hash = targetHash;
-      } else {
-        setRoute(targetRoute);
-        isHistoryTraverseRef.current = false;
-      }
+      pushCleanHistoryPath(buildCleanPath(targetRoute), false);
+      setRoute(targetRoute);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [navHistory]);
@@ -839,6 +817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       uiStrings: MULTI_LOCALE_STRINGS[locale],
       route,
       navigate,
+      navigateByHref,
       canGoBack,
       canGoForward,
       goBack,
@@ -870,6 +849,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setReadingScale,
       route,
       navigate,
+      navigateByHref,
       canGoBack,
       canGoForward,
       goBack,

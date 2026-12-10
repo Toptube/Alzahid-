@@ -28,6 +28,7 @@ export type FiqhWorkspaceTab = 'zakah' | 'inheritance' | 'hajj-umrah';
 
 interface FiqhCalculatorsWorkspaceProps {
   initialTab?: FiqhWorkspaceTab;
+  standaloneMode?: 'zakah' | 'inheritance';
 }
 
 function formatMoney(amount: number, currencyAr: string, isAr: boolean): string {
@@ -39,17 +40,18 @@ function formatMoney(amount: number, currencyAr: string, isAr: boolean): string 
 
 export const FiqhCalculatorsWorkspace: React.FC<FiqhCalculatorsWorkspaceProps> = ({
   initialTab = 'zakah',
+  standaloneMode,
 }) => {
   const { lang, locale } = useApp();
   const isAr = lang === 'ar';
   const fiqhCopy = WORKSPACE_LOCALES[locale].fiqh;
   const nf = NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar;
 
-  const [activeTab, setActiveTab] = useState<FiqhWorkspaceTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<FiqhWorkspaceTab>(standaloneMode || initialTab);
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    setActiveTab(standaloneMode || initialTab);
+  }, [initialTab, standaloneMode]);
 
   // =========================================================================
   // 1. Country-Linked Zakah Calculator State (Auto-Synced With Prayer City!)
@@ -150,62 +152,64 @@ export const FiqhCalculatorsWorkspace: React.FC<FiqhCalculatorsWorkspaceProps> =
 
   return (
     <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
-      {/* Clean 3-Tab Switcher Header (Zakah | Inheritance | Hajj & Umrah Offline) */}
-      <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-4 sm:px-6 space-y-3.5">
-        <div className="space-y-1">
-          <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
-            {fiqhCopy.badge}
+      {/* Clean 3-Tab Switcher Header (hidden when opened as standalone /zakah or /inheritance page) */}
+      {!standaloneMode && (
+        <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-4 sm:px-6 space-y-3.5">
+          <div className="space-y-1">
+            <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
+              {fiqhCopy.badge}
+            </div>
+            <h2 className="font-editorial text-lg sm:text-xl font-bold flex items-center gap-2">
+              <Calculator className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
+              <span>{fiqhCopy.title}</span>
+            </h2>
+            <p className="text-xs text-[var(--zahed-ivory)]/80 leading-relaxed">
+              {fiqhCopy.subtitle}
+            </p>
           </div>
-          <h2 className="font-editorial text-lg sm:text-xl font-bold flex items-center gap-2">
-            <Calculator className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
-            <span>{fiqhCopy.title}</span>
-          </h2>
-          <p className="text-xs text-[var(--zahed-ivory)]/80 leading-relaxed">
-            {fiqhCopy.subtitle}
-          </p>
+
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-black/25 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('zakah')}
+              className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
+                activeTab === 'zakah'
+                  ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'text-[var(--zahed-ivory)]/85 hover:text-white'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5 shrink-0" />
+              <span>{nf.zakahShortTab}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('inheritance')}
+              className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
+                activeTab === 'inheritance'
+                  ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'text-[var(--zahed-ivory)]/85 hover:text-white'
+              }`}
+            >
+              <Scale className="w-3.5 h-3.5 shrink-0" />
+              <span>{nf.inheritanceShortTab}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('hajj-umrah')}
+              className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
+                activeTab === 'hajj-umrah'
+                  ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                  : 'text-[var(--zahed-ivory)]/85 hover:text-white'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>{nf.hajjShortTab}</span>
+            </button>
+          </div>
         </div>
-
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-black/25 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('zakah')}
-            className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
-              activeTab === 'zakah'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                : 'text-[var(--zahed-ivory)]/85 hover:text-white'
-            }`}
-          >
-            <Coins className="w-3.5 h-3.5 shrink-0" />
-            <span>{nf.zakahShortTab}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('inheritance')}
-            className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
-              activeTab === 'inheritance'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                : 'text-[var(--zahed-ivory)]/85 hover:text-white'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5 shrink-0" />
-            <span>{nf.inheritanceShortTab}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('hajj-umrah')}
-            className={`min-h-[42px] min-w-0 px-1.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 leading-tight text-center cursor-pointer transition-colors ${
-              activeTab === 'hajj-umrah'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                : 'text-[var(--zahed-ivory)]/85 hover:text-white'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5 shrink-0" />
-            <span>{nf.hajjShortTab}</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* ===================================================================
           TAB 1: ZAKAH CALCULATOR

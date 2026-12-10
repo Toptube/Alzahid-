@@ -9,7 +9,9 @@ import {
 } from '../data/hadithCuratedData';
 import { TAZKIYAH_TRACKS } from '../data/tazkiyahTracksData';
 import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
-import { YAQEEN_ARTICLES, YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
+import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
+import { ALL_YAQEEN_ARTICLES } from '../data/yaqeenDeepExpansion';
+import { searchRafiqiEncyclopediaBrain } from './rafiqiEncyclopediaBrain';
 import { HAJJ_STEPS, MIQAT_LOCATIONS, UMRAH_STEPS } from '../data/hajjUmrahData';
 import { LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS } from '../i18n/localeStrings';
@@ -400,12 +402,12 @@ const MULTILINGUAL_TOPIC_TO_ENGLISH: Array<{ pattern: RegExp; englishTerm: strin
   { pattern: /\b(fasting|jeûne|jeune|fasten|vasten|oruç|oruc|puasa|digiuno|ramadan|ramazan)\b/i, englishTerm: 'fasting', arabicTerm: 'الصيام' },
   { pattern: /\b(charity|zakat|zakah|aumône|aumone|spende|zekat|sedekah|elemosina)\b/i, englishTerm: 'charity', arabicTerm: 'الصدقة' },
   { pattern: /\b(forgiveness|pardon|vergebung|vergeving|bağışlanma|ampun|perdono)\b/i, englishTerm: 'forgiveness', arabicTerm: 'المغفرة' },
-  { pattern: /\b(parents|mère|père|eltern|ouders|anne|baba|orang tua|genitori)\b/i, englishTerm: 'parents', arabicTerm: 'الوالدين' },
-  { pattern: /\b(gratitude|thankful|reconnaissance|dankbarkeit|dankbaarheid|şükür|syukur|gratitudine)\b/i, englishTerm: 'grateful', arabicTerm: 'الشكر' },
-  { pattern: /\b(paradise|paradis|paradies|paradijs|cennet|surga|paradiso|jannah)\b/i, englishTerm: 'Paradise', arabicTerm: 'الجنة' },
-  { pattern: /\b(peace|paix|frieden|vrede|barış|damai|pace)\b/i, englishTerm: 'peace', arabicTerm: 'السلام' },
-  { pattern: /\b(justice|gerechtigkeit|rechtvaardigheid|adalet|keadilan|giustizia)\b/i, englishTerm: 'justice', arabicTerm: 'العدل' },
-  { pattern: /\b(truth|vérité|wahrheit|waarheid|doğruluk|kebenaran|verità)\b/i, englishTerm: 'truth', arabicTerm: 'الصدق' },
+  { pattern: /\b(parents|padres|madre|padre|mère|père|eltern|ouders|anne|baba|orang tua|genitori)\b/i, englishTerm: 'parents', arabicTerm: 'الوالدين' },
+  { pattern: /\b(gratitude|thankful|gratitud|agradecido|reconnaissance|dankbarkeit|dankbaarheid|şükür|syukur|gratitudine)\b/i, englishTerm: 'grateful', arabicTerm: 'الشكر' },
+  { pattern: /\b(paradise|paraíso|paraiso|paradis|paradies|paradijs|cennet|surga|paradiso|jannah)\b/i, englishTerm: 'Paradise', arabicTerm: 'الجنة' },
+  { pattern: /\b(peace|paz|paix|frieden|vrede|barış|damai|pace)\b/i, englishTerm: 'peace', arabicTerm: 'السلام' },
+  { pattern: /\b(justice|justicia|gerechtigkeit|rechtvaardigheid|adalet|keadilan|giustizia)\b/i, englishTerm: 'justice', arabicTerm: 'العدل' },
+  { pattern: /\b(truth|verdad|vérité|wahrheit|waarheid|doğruluk|kebenaran|verità)\b/i, englishTerm: 'truth', arabicTerm: 'الصدق' },
 ];
 
 const NATIVE_CHAT_COPY: Record<
@@ -445,6 +447,18 @@ const NATIVE_CHAT_COPY: Record<
     optQuran: 'Quran only',
     optSunnah: 'Sunnah only',
     optBoth: 'Both together',
+  },
+  es: {
+    greeting: (name) =>
+      `¡La paz sea contigo${name ? `, ${name}` : ''}! Soy tu compañero Rafiqi — ¿en qué puedo ayudarte hoy?`,
+    thanks: '¡Con mucho gusto! Siempre estoy aquí como tu compañero para cualquier consulta.',
+    vague: '¿Qué estás buscando exactamente?',
+    intro: (topic) => `Resultados verificados sobre «${topic}»:`,
+    noMatch: (topic) => `No encontré una coincidencia directa para «${topic}». ¿Podrías precisar tu pregunta?`,
+    narrowPrompt: '¿Deseas acotar la búsqueda?',
+    optQuran: 'Solo en el Corán',
+    optSunnah: 'Solo en la Sunnah',
+    optBoth: 'Corán y Sunnah juntos',
   },
   fr: {
     greeting: (name) =>
@@ -1022,13 +1036,14 @@ export function answerWithAlZahidEngine(params: {
       id: 'tool:kids-prophet-videos',
       sectionAr: 'فيديوهات قصص الأنبياء بالصلصال (٢٣ حلقة مرتّبة)',
       sectionEn: 'Animated Prophet Stories Cinema (23 Chronological Episodes)',
-      refAr: 'براعم الزاهد · ٢٣ حلقة من سيدنا آدم إلى سيدنا محمد ﷺ مع ملخص مترجم بـ ٨ لغات',
-      refEn: 'Al-Zahid Buds · 23 Episodes from Adam (AS) to Muhammad ﷺ with 8-Language Summaries',
+      refAr: 'براعم الزاهد · ٢٣ حلقة من سيدنا آدم إلى سيدنا محمد ﷺ مع ملخص مترجم بـ ٩ لغات',
+      refEn: 'Al-Zahid Buds · 23 Episodes from Adam (AS) to Muhammad ﷺ with 9-Language Summaries',
       snippetAr: 'جميع حلقات مسلسل قصص الأنبياء بالصلصال مراجعة الأزهر الشريف، مرتبة برقم الحلقة واسم النبي وتعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص تربوي بكل اللغات.',
       snippetEn: 'Complete chronological Claymation Prophet Story episodes playing directly inline with landscape fullscreen and kid-friendly translated story summaries & morals.',
       replyAr: 'افتح قسم «فيديوهات الأنبياء» داخل «براعم الزاهد» — فيه ٢٣ حلقة مرتبة من سيدنا آدم إلى سيدنا محمد ﷺ تعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص مترجم تحت كل حلقة:',
       replyEn: 'Open Prophet Videos inside Al-Zahid Buds — 23 chronological animated episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ with inline playback, landscape fullscreen, and translated summaries:',
       replyByLocale: {
+        es: 'Abre «Videos de Profetas» en Mundo Infantil Al-Zahid: 23 episodios cronológicos con pantalla completa y resúmenes traducidos:',
         fr: 'Ouvrez « Vidéos Prophètes » dans Bourgeons d’Al-Zahid : 23 épisodes chronologiques avec plein écran et résumés traduits :',
         nl: 'Open Profetenvideo’s in Al-Zahid Knoppen: 23 chronologische afleveringen met volledig scherm en vertaalde samenvattingen:',
         de: 'Öffne Propheten-Videos in Al-Zahid Knospen: 23 chronologische Folgen im Vollbild mit übersetzter Zusammenfassung:',
@@ -1313,7 +1328,7 @@ export function answerWithAlZahidEngine(params: {
         id: 'Berikut Pelatih Hafalan Al-Qur’an interaktif dengan Tantangan Kata Tersembunyi yang baru:',
         it: 'Ecco il Trainer interattivo di memorizzazione del Corano con la nuova sfida della Parola Nascosta:',
       },
-      route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+      route: { view: 'memorization' },
     },
     {
       patterns: [
@@ -1763,9 +1778,9 @@ export function answerWithAlZahidEngine(params: {
       refEn: 'Country-Linked Zakah Calculator',
       snippetAr: 'حساب دقيق لنصاب الذهب والمال والتجارة وفق الجهة الشرعية لبلدك (الأزهر ودار الإفتاء بمصر، هيئة كبار العلماء بالسعودية، وغيرها).',
       snippetEn: 'Calculates cash, gold, and trade Zakah according to your country’s official fatwa authority.',
-      replyAr: 'تفضل حاسبة الزكاة الشرعية المرتبطة ببلدك والجهة الشرعية المعتمدة:',
-      replyEn: 'Here is the country-linked Islamic Zakah calculator:',
-      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'zakah-calc' },
+      replyAr: 'تفضل حاسبة الزكاة الشرعية المستقلة المرتبطة ببلدك والجهة الشرعية المعتمدة (مع رابط مباشر سهل المشاركة):',
+      replyEn: 'Here is the standalone Islamic Zakah calculator with a direct shareable link:',
+      route: { view: 'zakah' },
     },
     {
       patterns: ['مواريث', 'ميراث', 'الميراث', 'حاسبة المواريث', 'حاسبه الميراث', 'قسمة التركة', 'الفرائض', 'inheritance'],
@@ -1776,9 +1791,9 @@ export function answerWithAlZahidEngine(params: {
       refEn: 'Islamic Inheritance Calculator',
       snippetAr: 'توزيع التركة الشرعي بأصحاب الفروض والعصبات والحجب والعول والرد مع الآيات القرآنية.',
       snippetEn: 'Authentic Quranic estate distribution covering fixed shares, residuaries, exclusion, Awl, and Radd.',
-      replyAr: 'تفضل حاسبة علم المواريث (الفرائض) داخل قسم الفقه:',
-      replyEn: 'Here is the Islamic Inheritance Calculator inside the Fiqh section:',
-      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'inheritance-calc' },
+      replyAr: 'تفضل حاسبة علم المواريث الشرعية المستقلة (الفرائض) برابط مباشر جاهز للمشاركة:',
+      replyEn: 'Here is the standalone Islamic Inheritance Calculator with a direct shareable link:',
+      route: { view: 'inheritance' },
     },
     {
       patterns: ['ابتهالات', 'ابتهال', 'تواشيح', 'النقشبندي', 'طوبار', 'محمد عمران', 'طه الفشني', 'عبد السميع بيومي', 'ibtihalat', 'tawashih'],
@@ -1837,26 +1852,194 @@ export function answerWithAlZahidEngine(params: {
         'ترجمه التفسير',
         'التفاسير المترجمة',
         'التفاسير المترجمه',
+        'تفسير بالاسبانية',
+        'تفسير بالإسبانية',
+        'اللغة الاسبانية',
+        'اللغه الاسبانيه',
+        'اسباني',
+        'إسباني',
         'تفسير بالفرنسية',
         'تفسير بالانجليزية',
         'تفسير بالتركية',
         'تفسير بالالمانية',
         'تفسير بالايطالية',
+        'spanish',
+        'español',
+        'espanol',
         'translated tafsir',
         'tafsir translation',
       ],
       id: 'tool:multilingual-tafsir',
-      sectionAr: 'التفسير وعلوم القرآن',
-      sectionEn: 'Tafsir & Certified Translations',
-      refAr: 'التفاسير والترجمات المعتمدة بـ ٨ لغات',
-      refEn: 'Certified Quran Translations & Translated Tafsirs (8 Languages)',
+      sectionAr: 'التفسير وعلوم القرآن (٩ لغات)',
+      sectionEn: 'Tafsir & Certified Translations (9 Languages)',
+      refAr: 'التفاسير والترجمات المعتمدة بـ ٩ لغات (بما فيها الإسبانية)',
+      refEn: 'Certified Quran Translations & Translated Tafsirs (9 Languages incl. Spanish)',
       snippetAr:
-        'يدعم المصحف والتفسير الآن ٨ لغات (العربية، الإنجليزية، الفرنسية، الهولندية، الألمانية، التركية، الإندونيسية، الإيطالية) مع عرض النص العربي وتحته الترجمة والتفسير المختصر المعتمد.',
+        'يدعم المصحف والتفسير الآن ٩ لغات عالمية (العربية، الإنجليزية، الإسبانية، الفرنسية، الهولندية، الألمانية، التركية، الإندونيسية، الإيطالية) مع عرض النص العربي وتحته الترجمة والتفسير المعتمد.',
       snippetEn:
-        'Both the Quran reader and Tafsir panel support 8 certified languages (AR, EN, FR, NL, DE, TR, ID, IT) showing Arabic script alongside certified translation and localized Tafsir.',
-      replyAr: 'يمكنك اختيار أي لغة من اللغات الـ ٨ مباشرة من قائمة الترجمة والتفسير داخل المصحف أو قسم التفسير:',
-      replyEn: 'Choose any of the 8 certified languages directly from the Translation & Tafsir selector:',
+        'Both the Quran reader and Tafsir panel support 9 certified languages (AR, EN, ES, FR, NL, DE, TR, ID, IT) showing Arabic script alongside certified translation and localized Tafsir.',
+      replyAr: 'يمكنك اختيار أي لغة من اللغات الـ ٩ (بما فيها الإسبانية) مباشرة من قائمة الترجمة والتفسير داخل المصحف أو قسم التفسير:',
+      replyEn: 'Choose any of the 9 certified languages (including Spanish) directly from the Translation & Tafsir selector:',
+      replyByLocale: {
+        es: 'Elige cualquiera de los 9 idiomas certificados (incluido el español) directamente en el lector del Corán y Tafsir:',
+      },
       route: { view: 'encyclopedia', slug: 'tafsir' },
+    },
+    {
+      patterns: [
+        'رسالة حسام',
+        'رساله حسام',
+        'رسالة الزاهد',
+        'رساله الزاهد',
+        'مصطفى بسيوني',
+        'مصطفي بسيوني',
+        'حسام بسيوني',
+        'المدينة الفاضلة',
+        'المدينه الفاضله',
+        'صاحب التطبيق',
+        'مؤسس الزاهد',
+        'mustafa basuony',
+        'hossam basuony',
+        'founder letter',
+        'founder message',
+        'carta del fundador',
+      ],
+      id: 'tool:founder-message',
+      sectionAr: 'رسالة حسام بسيوني (الزاهد) والإهداء',
+      sectionEn: 'Letter from Hossam Basuony (Al-Zahid)',
+      refAr: 'إهداء إلى روح المرحوم مصطفى بسيوني · رسالة خالصة لوجه الله',
+      refEn: 'Dedicated to the Late Mustafa Basuony · Al-Zahid Manifesto',
+      snippetAr:
+        'أُهديت موسوعة الزاهد صدقةً جاريةً لروح المرحوم مصطفى بسيوني رحمه الله، وتجسّد رسالة حسام بسيوني (الزاهد) في بناء «المدينة الفاضلة» القائمة على المحبة والتسامح والرحمة والصدق — وتُفتح بملء الشاشة مع تكبير وتصغير الخط والترجمة إلى ٩ لغات.',
+      snippetEn:
+        'Dedicated in loving memory of Mustafa Basuony as ongoing charity (Sadaqah Jariyah), Hossam Basuony (Al-Zahid)’s letter shares a heartfelt vision of kindness, honesty, and brotherhood—readable full-screen with zoom controls in 9 languages.',
+      replyAr: 'تجد رسالة حسام بسيوني (الزاهد) وإهداءه المؤثّر إلى روح والده المرحوم مصطفى بسيوني من أيقونة الرسالة في أعلى الصفحة الرئيسية، وتفتح بملء الشاشة مع تكبير وتصغير الخط والترجمة للغات الـ ٩:',
+      replyEn: 'Read Hossam Basuony (Al-Zahid)’s full-screen heartfelt letter dedicated to his late father Mustafa Basuony directly from the Home page letter icon (with zoom & 9 languages):',
+      replyByLocale: {
+        es: 'Lee la carta completa de Hossam Basuony (Al-Zahid), dedicada a la memoria de su padre Mustafa Basuony, desde el icono de la carta en la página de inicio (en pantalla completa y 9 idiomas):',
+      },
+      route: { view: 'home' },
+    },
+    {
+      patterns: [
+        'مقارنة العلماء',
+        'مقارنه العلماء',
+        'مقارنة الآراء',
+        'مقارنه الاراء',
+        'قارن بين العلماء',
+        'مقارنة كبار العلماء',
+        'compare scholars',
+        'scholar comparison',
+        'comparar sabios',
+      ],
+      id: 'tool:scholars-comparison',
+      sectionAr: 'مقارنة الآراء والمنهج بين كبار العلماء',
+      sectionEn: 'Grand Scholars Side-by-Side Comparison',
+      refAr: 'مكتبة كبار العلماء · قارن ٢ إلى ٣ من كبار العلماء جنباً إلى جنب',
+      refEn: 'Grand Scholars Library · Compare 2–3 Scholars Side-by-Side',
+      snippetAr:
+        'اختر من بين ٦ محاور علمية (العقيدة والوسطية، الفقه المقارن والمقاصد، التزكية والأخلاق، التفسير والإعجاز، السنّة والسيرة، الأسرة والمجتمع) وقارن بين أي ٢ أو ٣ من كبار العلماء الـ ١٣ جنباً إلى جنب مع الأدلة والضوابط الأزهرية.',
+      snippetEn:
+        'Select from 6 scholarly themes and compare any 2 or 3 of the 13 Grand Scholars side by side with Quran/Hadith proofs, key rulings, Al-Azhar verification, and direct links to full chapters.',
+      replyAr: 'أداة «مقارنة الآراء والمنهج» جاهزة داخل «مكتبة كبار العلماء»! افتح المكتبة واضغط تبويب «مقارنة الآراء والمنهج» لتقارن ٢ إلى ٣ من كبار العلماء الـ ١٣ جنباً إلى جنب:',
+      replyEn: 'Open the Grand Scholars Library and switch to the "Compare Scholars" tab to compare 2–3 of the 13 Grand Scholars side by side across 6 themes:',
+      replyByLocale: {
+        es: 'Abre la Biblioteca de Grandes Sabios y selecciona la pestaña «Comparar Sabios» para comparar entre 2 y 3 sabios lado a lado en 6 ejes temáticos:',
+      },
+      route: { view: 'encyclopedia', slug: 'library', branchId: 'compare' },
+    },
+    {
+      patterns: [
+        'بطاقة اقتباس',
+        'بطاقات اقتباسات',
+        'اقتباسات العلماء',
+        'اقتباسات كبار العلماء',
+        'صوتيات كبار العلماء',
+        'quote card',
+        'scholar quote',
+        'tarjeta de cita',
+      ],
+      id: 'tool:scholar-quote-cards',
+      sectionAr: 'بطاقات اقتباسات وصوتيات كبار العلماء',
+      sectionEn: 'Grand Scholars HD Quote Cards & Audio',
+      refAr: 'مكتبة كبار العلماء · بطاقات PNG فورية واستماع صوتي للأبواب',
+      refEn: 'Grand Scholars Library · Instant HD PNG Cards & Chapter Audio',
+      snippetAr:
+        'داخل صفحة كل عالم من كبار العلماء الـ ١٣ يمكنك الآن الاستماع الصوتي لكلمته المضيئة وللباب كاملاً أوفلاين، وتحويل أي اقتباس أو دليل إلى بطاقة PNG عالية الدقة بتصميم بترولي وذهبي أو ورقي تراثي.',
+      snippetEn:
+        'Inside every Grand Scholar’s dedicated page you can play offline audio for their signature quote and full chapters, and generate instant HD PNG Quote Cards in Emerald-Gold or Archival Ivory.',
+      replyAr: 'افتح أي موسوعة في «مكتبة كبار العلماء» لتجد زر «بطاقة اقتباس (PNG)» وزر الاستماع الصوتي المباشر على كلمة العالِم وفي كل باب من أبوابه:',
+      replyEn: 'Open any of the 13 encyclopedias inside the Grand Scholars Library to generate instant HD Quote Cards (PNG) and listen to chapter audio:',
+      replyByLocale: {
+        es: 'Abre cualquiera de las 13 enciclopedias en la Biblioteca de Grandes Sabios para crear tarjetas de cita PNG en alta definición y escuchar cada capítulo:',
+      },
+      route: { view: 'encyclopedia', slug: 'library' },
+    },
+    {
+      patterns: [
+        'مسارات اليقين',
+        'مسار اليقين',
+        'شهادة اليقين',
+        'شهاده اليقين',
+        'مسارات القراءة',
+        'مسارات القراءه',
+        'شهادة اتمام',
+        'شهادة إتمام',
+        'yaqeen tracks',
+        'guided tracks',
+        'yaqeen certificate',
+        'rutas guiadas',
+        'certificado',
+      ],
+      id: 'tool:yaqeen-tracks',
+      sectionAr: 'مسارات القراءة الموجّهة وشهادات الإتمام',
+      sectionEn: 'Yaqeen Guided Reading Tracks & HD Certificates',
+      refAr: 'اليقين والبراهين · ٣ مسارات متدرّجة مع شهادة إتمام باسمك',
+      refEn: 'Certainty & Proofs · 3 Structured Tracks + Completion Certificate',
+      snippetAr:
+        'تضم موسوعة «اليقين والبراهين» ٣ مسارات موجّهة (للشباب والجامعيين، للأسرة والمربّين، وللتحقيق العلمي والمتشابهات)؛ ومع إتمام مقالات أي مسار يمكنك إصدار وتنزيل شهادة إتمام عالية الدقة باسمك.',
+      snippetEn:
+        'Certainty & Proofs offers 3 guided reading tracks (Youth & University, Family & Educators, Advanced Proofs & Textual Rigor). Completing a track unlocks a personalized HD Completion Certificate PNG.',
+      replyAr: 'افتح «مسارات اليقين وشهادات الإتمام» مباشرةً لمتابعة المسارات الثلاثة ومعاينة أو إصدار شهادتك المعتمدة باسمك:',
+      replyEn: 'Open Yaqeen Guided Tracks & Certificates directly to follow the 3 reading tracks and preview or download your HD certificate:',
+      replyByLocale: {
+        es: 'Abre directamente las Rutas Guiadas y Certificados de Certeza y Pruebas para seguir las 3 rutas y descargar tu certificado HD:',
+      },
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' },
+    },
+    {
+      patterns: [
+        'الراديو',
+        'راديو',
+        'الراديو الاسلامي',
+        'الراديو الإسلامي',
+        'اذاعة القران',
+        'إذاعة القرآن',
+        'اذاعه القران',
+        'اذاعات اسلامية',
+        'إذاعات إسلامية',
+        'اذاعات القران',
+        'بث مباشر القران',
+        'islamic radio',
+        'quran radio',
+        'radio islamica',
+        'radio islamique',
+      ],
+      id: 'tool:islamic-radio',
+      sectionAr: 'الراديو الإسلامي',
+      sectionEn: 'Islamic Radio',
+      refAr: 'الراديو الإسلامي · +١٥٣ إذاعة مصرية وسعودية وعالمية',
+      refEn: 'Islamic Radio · 153+ Verified Egyptian, Saudi & Global Stations',
+      snippetAr:
+        'استمع إلى إذاعة القرآن الكريم من القاهرة والرياض، والفتاوى والابتهالات والتفسير مع تسجيل البث المباشر بصيغة MP3 والتفريغ النصي المباشر بدون ميكروفون.',
+      snippetEn:
+        'Stream Quran Radio Cairo, Saudi Quran Radio, Fatwa, Tafsir & Ibtihalat live with direct MP3 stream recording and mic-free live transcription.',
+      replyAr: 'تفضل صفحة «الراديو الإسلامي» المباشرة (+١٥٣ إذاعة مع التسجيل المباشر والتفريغ النصي):',
+      replyEn: 'Open the live Islamic Radio page (153+ stations with direct MP3 recording and mic-free live transcription):',
+      replyByLocale: {
+        es: 'Abre la Radio Islámica en vivo (+153 emisoras verificadas con grabación MP3 directa y transcripción en vivo):',
+      },
+      route: { view: 'radio' },
     },
   ];
 
@@ -2270,7 +2453,7 @@ export function answerWithAlZahidEngine(params: {
             replyLang === 'ar'
               ? 'افتح «مدرّب الحفظ» لمراجعة الآيات المستحقة اليوم بضغطة واحدة والتحكم في تنبيهات المراجعة.'
               : 'Open the Hifz Trainer to jump straight to today’s due verses and manage review reminders.',
-          route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+          route: { view: 'memorization' },
         },
       ],
       sources: [],
@@ -2325,7 +2508,7 @@ export function answerWithAlZahidEngine(params: {
             replyLang === 'ar'
               ? 'افتح «مدرّب الحفظ» مباشرة لبدء التسميع الذاتي وحفظ سجل الآيات المُتقَنة تلقائياً.'
               : 'Open the Hifz Trainer directly to practice self-recitation and save your mastered verses automatically.',
-          route: { view: 'encyclopedia', slug: 'quran', branchId: 'hifz' },
+          route: { view: 'memorization' },
         },
       ],
       sources: [],
@@ -2681,8 +2864,19 @@ export function answerWithAlZahidEngine(params: {
     'dubbi islam',
   ];
 
+  // Supercharged 8-Language Encyclopedia Brain (13 Grand Scholars, Fiqh al-Sunnah, Yaqeen Q&A)
+  const highPriorityBrainHit = searchRafiqiEncyclopediaBrain({
+    userMessage,
+    replyLocale,
+    replyLang,
+    mode: 'high_priority',
+  });
+  if (highPriorityBrainHit) {
+    return highPriorityBrainHit;
+  }
+
   const rawLowerForYaqeen = userMessage.trim().toLowerCase();
-  const scoredYaqeenArticles = YAQEEN_ARTICLES.map((art) => {
+  const scoredYaqeenArticles = ALL_YAQEEN_ARTICLES.map((art) => {
     const chapter = YAQEEN_CHAPTERS.find((c) => c.id === art.chapterId);
     let score = 0;
 
@@ -2739,6 +2933,7 @@ export function answerWithAlZahidEngine(params: {
     const readFullLabels: Record<AppLocale, string> = {
       ar: `للمزيد اقرأ الباب كاملاً هنا — ${top.art.title.ar}`,
       en: `Read the full chapter & evidence here — ${top.art.title.en}`,
+      es: `Lee el capítulo completo y sus pruebas aquí — ${top.art.title.es}`,
       fr: `Lire le chapitre complet ici — ${top.art.title.fr}`,
       nl: `Lees het volledige hoofdstuk hier — ${top.art.title.nl}`,
       de: `Vollständiges Kapitel hier lesen — ${top.art.title.de}`,
@@ -2750,6 +2945,7 @@ export function answerWithAlZahidEngine(params: {
     const replyPrefixByLocale: Record<AppLocale, string> = {
       ar: `سؤال مهم جداً ويستحق بياناً واضحاً وموثّقاً${addr.vocativeAr ? ` ${addr.vocativeAr}` : ''}! إليك خلاصة الإجابة من موسوعة «اليقين والبراهين»:`,
       en: `That is a thoughtful question that deserves clear, grounded evidence. Here is the verified answer from our Certainty & Proofs encyclopedia:`,
+      es: `Es una pregunta muy valiosa que merece evidencia clara y fundamentada. Aquí tienes la respuesta verificada de nuestra enciclopedia Certeza y Pruebas:`,
       fr: `Excellente question qui mérite une réponse claire et documentée. Voici la synthèse vérifiée de notre encyclopédie Certitude & Preuves :`,
       nl: `Een belangrijke vraag die een helder en onderbouwd antwoord verdient. Hier is de samenvatting uit Zekerheid & Bewijzen:`,
       de: `Eine wichtige Frage, die eine klare und fundierte Antwort verdient. Hier ist die Zusammenfassung aus Gewissheit & Beweise:`,
@@ -2820,6 +3016,7 @@ export function answerWithAlZahidEngine(params: {
     const clarifyPrompts: Record<AppLocale, string> = {
       ar: 'بكل سرور! أي باب أو موضوع تحديداً تريد أن نتحاور فيه الآن من موسوعة «اليقين والبراهين»؟ اختر الموضوع الأقرب لسؤالك أو اكتب سؤالك بالتفصيل:',
       en: 'Gladly! Which topic from Certainty & Proofs would you like to explore right now? Pick one below or type your specific question:',
+      es: '¡Con gusto! ¿Qué tema de Certeza y Pruebas te gustaría explorar ahora? Elige uno abajo o escribe tu pregunta:',
       fr: 'Avec plaisir ! Quel thème de Certitude & Preuves souhaitez-vous explorer maintenant ?',
       nl: 'Graag! Welk onderwerp uit Zekerheid & Bewijzen wil je nu bespreken?',
       de: 'Sehr gerne! Welches Thema aus Gewissheit & Beweise möchtest du jetzt vertiefen?',
@@ -3396,6 +3593,17 @@ export function answerWithAlZahidEngine(params: {
   });
 
   if (findings.length === 0) {
+    // Deep typo-tolerant rescue across all 13 Grand Scholars (78 chapters), Fiqh al-Sunnah & Deep Yaqeen Q&A
+    const rescueBrainHit = searchRafiqiEncyclopediaBrain({
+      userMessage,
+      replyLocale,
+      replyLang,
+      mode: 'deep_rescue',
+    });
+    if (rescueBrainHit) {
+      return rescueBrainHit;
+    }
+
     const vocabulary = [
       ...searchableEntries.map((e) => (replyLang === 'ar' ? e.titleAr : e.titleEn || e.titleAr)),
       ...ENCYCLOPEDIAS.map((e) => e.shortTitle[replyLang]),

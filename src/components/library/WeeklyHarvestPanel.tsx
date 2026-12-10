@@ -48,6 +48,19 @@ const HARVEST_COPY: Record<AppLocale, HarvestCopy> = {
     dayDetails: (ts, ad, tk, hf, fs) =>
       `${ts} Tasbih · ${ad} Adhkar · ${tk} tasks · ${hf} Hifz${fs ? ' · Fasted ✓' : ''}`,
   },
+  es: {
+    badge: 'Estadísticas semanales (Últimos 7 días)',
+    title: 'Cosecha Espiritual Semanal',
+    subtitle: 'Resumen visual de tu constancia en Tasbih, Adhkar, repaso del Corán y ayuno.',
+    designHarvestBtn: 'Diseñar tarjeta semanal',
+    activeDaysLabel: (n) => `${n} / 7 días activos esta semana`,
+    tasbihLabel: 'Tasbih',
+    adhkarTasksLabel: 'Adhkar y Tareas',
+    hifzLabel: 'Versículos repasados',
+    fastingLabel: 'Días de ayuno',
+    dayDetails: (ts, ad, tk, hf, fs) =>
+      `${ts} Tasbih · ${ad} Adhkar · ${tk} tareas · ${hf} Hifz${fs ? ' · Ayuno ✓' : ''}`,
+  },
   fr: {
     badge: 'Statistiques Hebdomadaires (7 derniers jours)',
     title: 'Récolte Spirituelle de la Semaine',

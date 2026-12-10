@@ -253,6 +253,14 @@ const EXTRA_GAME_UI: Record<
     hearClue: 'Hear Clue',
     nextProphet: 'Next Prophet →',
   },
+  es: {
+    hearAyah: 'Escuchar aleya',
+    pickWord: 'Elige la palabra correcta para completar la aleya:',
+    nextSurah: 'Siguiente sura →',
+    prophetTitle: 'Aventura de los Profetas',
+    hearClue: 'Escuchar pista',
+    nextProphet: 'Siguiente Profeta →',
+  },
   fr: {
     hearAyah: 'Écouter le verset',
     pickWord: 'Choisis le bon mot pour compléter le verset :',

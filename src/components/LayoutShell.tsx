@@ -1,17 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   Bookmark,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Coins,
   Download,
   FileText,
   Globe,
+  GraduationCap,
   Home,
   LayoutDashboard,
   Menu,
   Moon,
+  Radio,
+  Scale,
   ShieldCheck,
   Sun,
   User,
@@ -21,6 +26,9 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+import { pickLoc8 } from '../data/scholarsHelpers';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
 import { LOCALE_MAP, SUPPORTED_LOCALES } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
@@ -113,8 +121,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     return () => document.removeEventListener('pointerdown', onGlobalPointerDown);
   }, []);
 
-  // CRITICAL REQUIREMENT (Section 6 & 28): All encyclopedia submenus start CLOSED by default on first entry.
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  // Single-open accordion: all encyclopedia submenus start CLOSED, and opening one closes any other.
+  const [openAccordionId, setOpenAccordionId] = useState<string | null>(null);
   const [activeChildMode, setActiveChildMode] = useState<ActiveChildModeState | null>(() =>
     loadActiveChildMode()
   );
@@ -162,37 +170,36 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   );
 
   const toggleSubmenu = (id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const expandAll = () => {
-    setExpandedIds(new Set(ENCYCLOPEDIAS.map((e) => e.id)));
+    setOpenAccordionId((prev) => (prev === id ? null : id));
   };
 
   const collapseAll = () => {
-    setExpandedIds(new Set());
+    setOpenAccordionId(null);
   };
 
   const handleGoToEncyclopedia = (slug: string, branchId?: string) => {
+    if (slug === 'quran' && (branchId === 'hifz' || branchId === 'quran-memorization')) {
+      navigate({ view: 'memorization' });
+      setMobileDrawerOpen(false);
+      return;
+    }
+    if (slug === 'fiqh' && branchId === 'inheritance-calc') {
+      navigate({ view: 'inheritance' });
+      setMobileDrawerOpen(false);
+      return;
+    }
+    if (slug === 'fiqh' && branchId === 'zakah-calc') {
+      navigate({ view: 'zakah' });
+      setMobileDrawerOpen(false);
+      return;
+    }
+
     const isAlreadyActiveEnc =
       !branchId && route.view === 'encyclopedia' && route.slug === slug;
 
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (isAlreadyActiveEnc && next.has(slug)) {
-        next.delete(slug);
-      } else {
-        next.add(slug);
-      }
-      return next;
+    setOpenAccordionId((prev) => {
+      if (isAlreadyActiveEnc && prev === slug) return null;
+      return slug;
     });
 
     navigate({ view: 'encyclopedia', slug, branchId });
@@ -221,13 +228,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           {uiStrings.sidebarTitle}
         </span>
         <div className="flex items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={expandedIds.size > 0 ? collapseAll : expandAll}
-            className="text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0 py-1 px-1.5 rounded transition-colors cursor-pointer"
-          >
-            {expandedIds.size > 0 ? t.nav.collapseAll : t.nav.expandAll}
-          </button>
+          {openAccordionId !== null && (
+            <button
+              type="button"
+              onClick={collapseAll}
+              className="text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0 py-1 px-1.5 rounded transition-colors cursor-pointer"
+            >
+              {t.nav.collapseAll}
+            </button>
+          )}
         </div>
       </div>
 
@@ -249,111 +258,374 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             <ul className="space-y-0.5">
               {group.items.map((enc) => {
                 const isActive =
-                  (route.view === 'encyclopedia' && route.slug === enc.id) ||
+                  (route.view === 'encyclopedia' &&
+                    (route.slug === enc.id || (route.slug === 'scholars' && enc.id === 'library'))) ||
+                  (route.view === 'scholar' && enc.id === 'library') ||
                   (route.view === 'search' && enc.id === 'global-search');
-                const isExpanded = expandedIds.has(enc.id);
-                const hasBranches = enc.branches.length > 0;
+                const isExpanded = openAccordionId === enc.id;
+                const hasBranches =
+                  enc.branches.length > 0 || enc.id === 'library' || enc.id === 'yaqeen';
+
+                const radioLabel =
+                  locale === 'ar'
+                    ? 'الراديو الإسلامي'
+                    : locale === 'es'
+                      ? 'Radio Islámica'
+                      : locale === 'fr'
+                        ? 'Radio Islamique'
+                        : locale === 'nl'
+                          ? 'Islamitische Radio'
+                          : locale === 'de'
+                            ? 'Islamisches Radio'
+                            : locale === 'tr'
+                              ? 'İslami Radyo'
+                              : locale === 'id'
+                                ? 'Radio Islami'
+                                : locale === 'it'
+                                  ? 'Radio Islamica'
+                                  : 'Islamic Radio';
+
+                const inheritanceLabel =
+                  locale === 'ar'
+                    ? 'حاسبة المواريث الشرعية'
+                    : locale === 'es'
+                      ? 'Calculadora de Herencia'
+                      : locale === 'fr'
+                        ? 'Calculateur d’Héritage'
+                        : locale === 'nl'
+                          ? 'Erfenis Calculator'
+                          : locale === 'de'
+                            ? 'Erbrechtsrechner'
+                            : locale === 'tr'
+                              ? 'Miras Hesaplayıcı'
+                              : locale === 'id'
+                                ? 'Kalkulator Waris'
+                                : locale === 'it'
+                                  ? 'Calcolatore Eredità'
+                                  : 'Inheritance Calculator';
+
+                const zakahLabel =
+                  locale === 'ar'
+                    ? 'حاسبة الزكاة الشرعية'
+                    : locale === 'es'
+                      ? 'Calculadora de Zakah'
+                      : locale === 'fr'
+                        ? 'Calculateur de Zakat'
+                        : locale === 'nl'
+                          ? 'Zakaat Calculator'
+                          : locale === 'de'
+                            ? 'Zakah-Rechner'
+                            : locale === 'tr'
+                              ? 'Zekat Hesaplayıcı'
+                              : locale === 'id'
+                                ? 'Kalkulator Zakat'
+                                : locale === 'it'
+                                  ? 'Calcolatore Zakah'
+                                  : 'Zakah Calculator';
+
+                const yaqeenTracksLabel =
+                  locale === 'ar'
+                    ? 'مسارات اليقين وشهادات الإتمام'
+                    : locale === 'es'
+                      ? 'Rutas y Certificados de Yaqeen'
+                      : locale === 'fr'
+                        ? 'Parcours & Certificats Yaqeen'
+                        : locale === 'nl'
+                          ? 'Yaqeen-trajecten & Certificaten'
+                          : locale === 'de'
+                            ? 'Yaqeen-Pfade & Zertifikate'
+                            : locale === 'tr'
+                              ? 'Yakin Yolları & Sertifikalar'
+                              : locale === 'id'
+                                ? 'Jalur Yaqeen & Sertifikat'
+                                : locale === 'it'
+                                  ? 'Percorsi e Certificati Yaqeen'
+                                  : 'Yaqeen Tracks & Certificates';
 
                 return (
-                  <li key={enc.id}>
-                    <div
-                      className={`group flex items-center justify-between rounded-lg transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--bg-surface-elevated)] dark:text-[var(--zahed-gold)]'
-                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleGoToEncyclopedia(enc.id)}
-                        className="flex-1 flex items-center gap-2.5 min-h-[40px] px-2.5 py-2 text-start text-sm font-medium cursor-pointer min-w-0"
+                  <React.Fragment key={enc.id}>
+                    <li>
+                      <div
+                        className={`group flex items-center justify-between rounded-lg transition-colors duration-150 ${
+                          isActive
+                            ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--bg-surface-elevated)] dark:text-[var(--zahed-gold)]'
+                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+                        }`}
                       >
-                        <EncyclopediaIcon
-                          iconKey={enc.iconKey}
-                          className={`w-4 h-4 shrink-0 ${
-                            isActive
-                              ? 'text-[var(--zahed-gold)]'
-                              : 'text-[var(--accent-secondary)]'
-                          }`}
-                        />
-                        <span className="truncate">
-                          {uiStrings.encyclopediaTitles[enc.id] || enc.shortTitle[lang]}
-                        </span>
-                      </button>
-
-                      {hasBranches && (
                         <button
                           type="button"
-                          onClick={() => toggleSubmenu(enc.id)}
-                          aria-expanded={isExpanded}
-                          aria-label={
-                            isExpanded
-                              ? `${t.nav.collapseSection}: ${enc.shortTitle[lang]}`
-                              : `${t.nav.expandSection}: ${enc.shortTitle[lang]}`
-                          }
-                          className={`min-w-[36px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
-                            isActive
-                              ? 'text-[var(--zahed-ivory)]/80 hover:text-[var(--zahed-gold)] dark:text-[var(--zahed-gold)]'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          }`}
+                          onClick={() => handleGoToEncyclopedia(enc.id)}
+                          className="flex-1 flex items-center gap-2.5 min-h-[40px] px-2.5 py-2 text-start text-sm font-medium cursor-pointer min-w-0"
                         >
-                          {isExpanded ? (
-                            <ChevronDown className="w-4 h-4" />
-                          ) : (
-                            <ClosedChevron className="w-4 h-4" />
-                          )}
+                          <EncyclopediaIcon
+                            iconKey={enc.iconKey}
+                            className={`w-4 h-4 shrink-0 ${
+                              isActive
+                                ? 'text-[var(--zahed-gold)]'
+                                : 'text-[var(--accent-secondary)]'
+                            }`}
+                          />
+                          <span className="truncate">
+                            {uiStrings.encyclopediaTitles[enc.id] || enc.shortTitle[lang]}
+                          </span>
                         </button>
-                      )}
-                    </div>
 
-                    {hasBranches && isExpanded && (
-                      <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
-                        {enc.branches.map((branch) => {
-                          const isBranchActive =
-                            route.view === 'encyclopedia' &&
-                            route.slug === enc.id &&
-                            route.branchId === branch.id;
+                        {hasBranches && (
+                          <button
+                            type="button"
+                            onClick={() => toggleSubmenu(enc.id)}
+                            aria-expanded={isExpanded}
+                            aria-label={
+                              isExpanded
+                                ? `${t.nav.collapseSection}: ${enc.shortTitle[lang]}`
+                                : `${t.nav.expandSection}: ${enc.shortTitle[lang]}`
+                            }
+                            className={`min-w-[36px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
+                              isActive
+                                ? 'text-[var(--zahed-ivory)]/80 hover:text-[var(--zahed-gold)] dark:text-[var(--zahed-gold)]'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="w-4 h-4" />
+                            ) : (
+                              <ClosedChevron className="w-4 h-4" />
+                            )}
+                          </button>
+                        )}
+                      </div>
 
-                          return (
-                            <li key={branch.id}>
+                      {hasBranches && isExpanded && (
+                        <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
+                          {/* Direct Islamic Radio & Memorization Trainer inside Quran submenu */}
+                          {enc.id === 'quran' && (
+                            <>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'radio' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'radio'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Radio className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{radioLabel}</span>
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'memorization' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'memorization'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'مدرّب الحفظ والتكرار والتسميع (إتقان)'
+                                      : 'Memorization & Voice Recitation Trainer'}
+                                  </span>
+                                </button>
+                              </li>
+                            </>
+                          )}
+
+                          {/* Direct standalone calculators at top of Fiqh submenu */}
+                          {enc.id === 'fiqh' && (
+                            <>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'inheritance' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'inheritance'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Scale className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{inheritanceLabel}</span>
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'zakah' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'zakah'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Coins className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{zakahLabel}</span>
+                                </button>
+                              </li>
+                            </>
+                          )}
+
+                          {/* Direct Yaqeen Guided Tracks & Certificates link at top of Yaqeen submenu */}
+                          {enc.id === 'yaqeen' && (
+                            <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70">
                               <button
                                 type="button"
-                                onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
-                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
-                                  isBranchActive
-                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
-                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'tracks')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'tracks'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                 }`}
                               >
-                                {branch.title[lang]}
+                                <Award className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>{yaqeenTracksLabel}</span>
                               </button>
                             </li>
-                          );
-                        })}
+                          )}
 
-                        {/* Offline Quran Download Manager as the LAST item inside the Quran submenu */}
-                        {enc.id === 'quran' && (
-                          <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMobileDrawerOpen(false);
-                                setOfflineModalOpen(true);
-                              }}
-                              className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
-                            >
-                              <Download className="w-3.5 h-3.5 shrink-0" />
-                              <span>
-                                {lang === 'ar'
-                                  ? 'التحميل أوفلاين (المصحف والتلاوات)'
-                                  : 'Offline Quran Downloads'}
-                              </span>
-                            </button>
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                  </li>
+                          {enc.id === 'library' ? (
+                            <>
+                              <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70">
+                                <button
+                                  type="button"
+                                  onClick={() => handleGoToEncyclopedia('library', 'compare')}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                    route.view === 'encyclopedia' &&
+                                    route.slug === 'library' &&
+                                    route.branchId === 'compare'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Scale className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'مقارنة الآراء والمنهج بين العلماء'
+                                      : 'Compare Grand Scholars'}
+                                  </span>
+                                </button>
+                              </li>
+                              {SCHOLARS_ENCYCLOPEDIAS.map((scholar) => {
+                              const isScholarActive =
+                                route.view === 'scholar' && route.scholarId === scholar.id;
+                              const shortLabel = pickLoc8(scholar.shortName, locale);
+                              return (
+                                <li key={scholar.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigate({ view: 'scholar', scholarId: scholar.id });
+                                      setMobileDrawerOpen(false);
+                                    }}
+                                    className={`w-full text-start text-xs py-1.5 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                      isScholarActive
+                                        ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                    }`}
+                                  >
+                                    {shortLabel}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                            </>
+                          ) : enc.id === 'yaqeen' ? (
+                            YAQEEN_CHAPTERS.map((chapter) => {
+                              const isChapterActive =
+                                route.view === 'encyclopedia' &&
+                                route.slug === 'yaqeen' &&
+                                route.branchId === chapter.id;
+                              return (
+                                <li key={chapter.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGoToEncyclopedia('yaqeen', chapter.id)}
+                                    className={`w-full text-start text-xs py-1.5 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                      isChapterActive
+                                        ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                    }`}
+                                  >
+                                    {chapter.title[locale] || chapter.title.ar}
+                                  </button>
+                                </li>
+                              );
+                            })
+                          ) : (
+                            enc.branches.map((branch) => {
+                              if (
+                                (enc.id === 'fiqh' &&
+                                  (branch.id === 'inheritance-calc' || branch.id === 'zakah-calc')) ||
+                                (enc.id === 'quran' &&
+                                  (branch.id === 'hifz' || branch.id === 'quran-memorization'))
+                              ) {
+                                return null;
+                              }
+                              const isBranchActive =
+                                route.view === 'encyclopedia' &&
+                                route.slug === enc.id &&
+                                route.branchId === branch.id;
+
+                              return (
+                                <li key={branch.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
+                                    className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                      isBranchActive
+                                        ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                    }`}
+                                  >
+                                    {branch.title[lang]}
+                                  </button>
+                                </li>
+                              );
+                            })
+                          )}
+
+                          {/* Offline Quran Download Manager as the LAST item inside the Quran submenu */}
+                          {enc.id === 'quran' && (
+                            <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMobileDrawerOpen(false);
+                                  setOfflineModalOpen(true);
+                                }}
+                                className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
+                              >
+                                <Download className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'التحميل أوفلاين (المصحف والتلاوات)'
+                                    : 'Offline Quran Downloads'}
+                                </span>
+                              </button>
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                    </li>
+                  </React.Fragment>
                 );
               })}
             </ul>
@@ -771,19 +1043,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   <span>
                     {locale === 'ar'
                       ? 'رجوع'
-                      : locale === 'fr'
-                        ? 'Retour'
-                        : locale === 'nl'
-                          ? 'Terug'
-                          : locale === 'de'
-                            ? 'Zurück'
-                            : locale === 'tr'
-                              ? 'Geri'
-                              : locale === 'id'
-                                ? 'Kembali'
-                                : locale === 'it'
-                                  ? 'Indietro'
-                                  : 'Back'}
+                      : locale === 'es'
+                        ? 'Atrás'
+                        : locale === 'fr'
+                          ? 'Retour'
+                          : locale === 'nl'
+                            ? 'Terug'
+                            : locale === 'de'
+                              ? 'Zurück'
+                              : locale === 'tr'
+                                ? 'Geri'
+                                : locale === 'id'
+                                  ? 'Kembali'
+                                  : locale === 'it'
+                                    ? 'Indietro'
+                                    : 'Back'}
                   </span>
                 </button>
                 <button
@@ -796,19 +1070,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   <span>
                     {locale === 'ar'
                       ? 'للأمام'
-                      : locale === 'fr'
-                        ? 'Suivant'
-                        : locale === 'nl'
-                          ? 'Vooruit'
-                          : locale === 'de'
-                            ? 'Vor'
-                            : locale === 'tr'
-                              ? 'İleri'
-                              : locale === 'id'
-                                ? 'Maju'
-                                : locale === 'it'
-                                  ? 'Avanti'
-                                  : 'Forward'}
+                      : locale === 'es'
+                        ? 'Adelante'
+                        : locale === 'fr'
+                          ? 'Suivant'
+                          : locale === 'nl'
+                            ? 'Vooruit'
+                            : locale === 'de'
+                              ? 'Vor'
+                              : locale === 'tr'
+                                ? 'İleri'
+                                : locale === 'id'
+                                  ? 'Maju'
+                                  : locale === 'it'
+                                    ? 'Avanti'
+                                    : 'Forward'}
                   </span>
                   {lang === 'ar' ? (
                     <ChevronLeft className="w-4 h-4 shrink-0" />

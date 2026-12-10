@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Library,
+  Scale,
   Search,
   ShieldCheck,
   X,
@@ -18,16 +19,43 @@ import {
   SCHOLARS_ENCYCLOPEDIAS,
 } from '../../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../../data/scholarsUiI18n';
+import type { AppLocale } from '../../i18n/languages';
 import type { ScholarCategoryId } from '../../types/scholars';
+import { PageBriefTipCard } from '../common/PageBriefTipCard';
+import { ScholarsComparisonPanel } from './ScholarsComparisonPanel';
 
-export const ScholarsDirectoryWorkspace: React.FC = () => {
+const DIRECTORY_MODE_TABS: Record<AppLocale, { directory: string; compare: string }> = {
+  ar: { directory: 'موسوعات كبار العلماء', compare: 'مقارنة الآراء والمنهج' },
+  en: { directory: 'Grand Scholars Directory', compare: 'Compare Scholars' },
+  es: { directory: 'Enciclopedias de Sabios', compare: 'Comparar Sabios' },
+  fr: { directory: 'Annuaire des Savants', compare: 'Comparer les Savants' },
+  nl: { directory: 'Overzicht Geleerden', compare: 'Vergelijk Geleerden' },
+  de: { directory: 'Gelehrten-Verzeichnis', compare: 'Gelehrte Vergleichen' },
+  tr: { directory: 'Büyük Âlimler Rehberi', compare: 'Âlimleri Karşılaştır' },
+  id: { directory: 'Direktori Ulama Besar', compare: 'Bandingkan Ulama' },
+  it: { directory: 'Elenco Grandi Studiosi', compare: 'Confronta Studiosi' },
+};
+
+interface ScholarsDirectoryWorkspaceProps {
+  initialMode?: 'directory' | 'compare';
+}
+
+export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProps> = ({
+  initialMode = 'directory',
+}) => {
   const { locale, navigate } = useApp();
   const isRtl = locale === 'ar';
   const ui = SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar;
 
+  const [viewMode, setViewMode] = useState<'directory' | 'compare'>(initialMode);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ScholarCategoryId | 'all'>('all');
   const [readChapters] = useState<string[]>(() => loadScholarReadChapters());
+  const modeTabs = DIRECTORY_MODE_TABS[locale] || DIRECTORY_MODE_TABS.en;
+
+  useEffect(() => {
+    setViewMode(initialMode);
+  }, [initialMode]);
 
   const totalChapters = useMemo(() => getTotalScholarChaptersCount(), []);
   const totalVolumes = useMemo(
@@ -117,8 +145,56 @@ export const ScholarsDirectoryWorkspace: React.FC = () => {
         </div>
       </section>
 
-      {/* Search & Category Filters */}
-      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 sm:p-4 space-y-3">
+      <PageBriefTipCard
+        pageKey="scholars_directory"
+        titleAr="مكتبة كبار العلماء والمقارنة المنهجية"
+        titleEn="Grand Scholars Library & Methodology Comparison"
+        bodyAr="تصفّح ١٣ موسوعة أزهرية كاملة بالمجلدات والأدلة، أو اضغط «مقارنة الآراء والمنهج» لمقارنة أي عالمَين جنباً إلى جنب في العقيدة والفقه والتفسير."
+        bodyEn="Browse 13 complete Al-Azhar scholar encyclopedias or tap Compare Scholars to inspect two scholars side-by-side."
+      />
+
+      {/* Mode Switch: 13 Encyclopedias Directory | Side-by-Side Comparison */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode('directory');
+            navigate({ view: 'encyclopedia', slug: 'library' });
+          }}
+          className={`min-h-[40px] px-3 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+            viewMode === 'directory'
+              ? 'bg-[var(--zahed-petrol)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Library className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            {modeTabs.directory} ({SCHOLARS_ENCYCLOPEDIAS.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode('compare');
+            navigate({ view: 'encyclopedia', slug: 'library', branchId: 'compare' });
+          }}
+          className={`min-h-[40px] px-3 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+            viewMode === 'compare'
+              ? 'bg-[var(--zahed-petrol)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Scale className="w-4 h-4 shrink-0" />
+          <span className="truncate">{modeTabs.compare}</span>
+        </button>
+      </div>
+
+      {viewMode === 'compare' ? (
+        <ScholarsComparisonPanel />
+      ) : (
+        <>
+          {/* Search & Category Filters */}
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 sm:p-4 space-y-3">
         <div className="relative">
           <Search
             className={`w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 ${
@@ -198,14 +274,22 @@ export const ScholarsDirectoryWorkspace: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredScholars.map((scholar) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {filteredScholars.map((scholar, idx) => {
             const scholarChapters = scholar.volumes.reduce((sum, v) => sum + v.chapters.length, 0);
             const scholarRead = scholar.volumes.reduce(
               (sum, v) => sum + v.chapters.filter((c) => readSet.has(c.id)).length,
               0
             );
-            const orderStr = String(scholar.order).padStart(2, '0');
+            const orderStr = String(idx + 1).padStart(2, '0');
+            const classicalIds = new Set(['nawawi', 'abu-hamid-ghazali']);
+            const rawDisplayName = pickLoc8(scholar.name, locale);
+            const displayName =
+              locale === 'ar' &&
+              !rawDisplayName.startsWith('فضيلة ') &&
+              !classicalIds.has(scholar.id)
+                ? `فضيلة ${rawDisplayName}`
+                : rawDisplayName;
 
             return (
               <article
@@ -219,56 +303,34 @@ export const ScholarsDirectoryWorkspace: React.FC = () => {
                     navigate({ view: 'scholar', scholarId: scholar.id });
                   }
                 }}
-                className="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-all shadow-xs hover:shadow-md"
+                className="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 flex flex-col justify-between gap-3 cursor-pointer transition-all shadow-xs hover:shadow-md"
               >
-                <div className="space-y-2.5">
-                  {/* Top Row: Monogram + Number + Category */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/40 flex items-center justify-center shrink-0 font-bold text-lg shadow-xs">
-                        {isRtl ? scholar.monogramAr : scholar.monogramLatin}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
-                          {orderStr} · {ui.categories[scholar.primaryCategory]}
-                        </div>
-                        <h3 className="text-base font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
-                          {pickLoc8(scholar.name, locale)}
-                        </h3>
-                      </div>
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/40 flex items-center justify-center shrink-0 font-bold text-lg shadow-xs">
+                    {isRtl ? scholar.monogramAr : scholar.monogramLatin}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
+                      {orderStr} · {ui.categories[scholar.primaryCategory]}
                     </div>
-                  </div>
-
-                  {/* Epithet */}
-                  <p className="text-xs font-medium text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                    {pickLoc8(scholar.epithet, locale)}
-                  </p>
-
-                  {/* Era + Volumes/Chapters unboxed meta */}
-                  <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span>{isRtl ? scholar.eraAr : scholar.eraEn}</span>
-                    <span>·</span>
-                    <span className="font-semibold text-[var(--text-secondary)]">
-                      {scholar.volumes.length} {ui.volumesLabel} · {scholarChapters}{' '}
-                      {ui.chaptersLabel}
-                    </span>
-                    {scholarRead > 0 && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="w-3 h-3" />
-                          {scholarRead}/{scholarChapters}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Compact Al-Azhar Seal Line */}
-                  <div className="flex items-start gap-1.5 pt-1 text-[11px] text-[var(--text-secondary)] leading-snug">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <span className="line-clamp-2">
-                      {pickLoc8(scholar.azharAccreditation, locale)}
-                    </span>
+                    <h3 className="text-base font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
+                      {displayName}
+                    </h3>
+                    <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+                      <span className="font-semibold text-[var(--text-secondary)]">
+                        {scholar.volumes.length} {ui.volumesLabel} · {scholarChapters}{' '}
+                        {ui.chaptersLabel}
+                      </span>
+                      {scholarRead > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {scholarRead}/{scholarChapters}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -284,6 +346,8 @@ export const ScholarsDirectoryWorkspace: React.FC = () => {
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* Al-Azhar Accreditation & Extensibility Footer Card */}

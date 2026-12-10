@@ -9,9 +9,10 @@ export function loc8(
   de: string,
   tr: string,
   id: string,
-  it: string
+  it: string,
+  es?: string
 ): Localized8 {
-  return { ar, en, fr, nl, de, tr, id, it };
+  return { ar, en, es: es || en, fr, nl, de, tr, id, it };
 }
 
 export function pickLoc8(map: Localized8, locale: AppLocale): string {

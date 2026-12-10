@@ -26,6 +26,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   mercy_love: {
     ar: 'أسماء الرحمة والودّ واللطف',
     en: 'Mercy, Love & Gentleness',
+    es: 'Misericordia, Amor y Dulzura',
     fr: 'Miséricorde, Amour et Douceur',
     nl: 'Barmhartigheid, Liefde & Zachtheid',
     de: 'Barmherzigkeit, Liebe & Güte',
@@ -36,6 +37,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   majesty_power: {
     ar: 'أسماء الجلال والعظمة والقدرة',
     en: 'Majesty, Greatness & Power',
+    es: 'Majestad, Grandeza y Poder',
     fr: 'Majesté, Grandeur et Puissance',
     nl: 'Majesteit, Grootheid & Macht',
     de: 'Majestät, Größe & Allmacht',
@@ -46,6 +48,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   knowledge_wisdom: {
     ar: 'أسماء العلم والحكمة والهدى',
     en: 'Knowledge, Wisdom & Guidance',
+    es: 'Conocimiento, Sabiduría y Guía',
     fr: 'Science, Sagesse et Guidance',
     nl: 'Kennis, Wijsheid & Leiding',
     de: 'Wissen, Weisheit & Rechtleitung',
@@ -56,6 +59,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   provision_care: {
     ar: 'أسماء الرزق والكفاية والرعاية',
     en: 'Provision, Care & Sufficiency',
+    es: 'Provisión, Cuidado y Suficiencia',
     fr: 'Subsistance, Soin et Suffisance',
     nl: 'Voorziening, Zorg & Genoegzaamheid',
     de: 'Versorgung, Fürsorge & Schutz',
@@ -66,6 +70,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   forgiveness_peace: {
     ar: 'أسماء المغفرة والعفو والسلام',
     en: 'Forgiveness, Pardon & Peace',
+    es: 'Perdón, Clemencia y Paz',
     fr: 'Pardon, Clémence et Paix',
     nl: 'Vergeving, Genade & Vrede',
     de: 'Vergebung, Nachsicht & Frieden',
@@ -76,6 +81,7 @@ export const ASMA_CATEGORY_LABELS: Record<AsmaCategory, Record<AppLocale, string
   creation_sovereignty: {
     ar: 'أسماء الخلق والمُلك والبقاء',
     en: 'Creation, Sovereignty & Eternity',
+    es: 'Creación, Soberanía y Eternidad',
     fr: 'Création, Souveraineté et Éternité',
     nl: 'Schepping, Heerschappij & Eeuwigheid',
     de: 'Schöpfung, Herrschaft & Ewigkeit',
@@ -152,6 +158,28 @@ export const ASMA_UI_COPY: Record<AppLocale, AsmaUiCopy> = {
     noResults: 'No Names match your current filter.',
     resetFilter: 'Show All 99 Names',
     tapToContemplate: 'Tap to reflect & pray',
+  },
+  es: {
+    badge: 'Credo Islámico · 99 Bellos Nombres',
+    title: 'Enciclopedia Interactiva de los 99 Nombres de Allah',
+    subtitle: 'Explora los 99 Nombres de Allah vocalizados con sus significados auténticos, referencias coránicas y súplicas.',
+    ofTheDayLabel: 'Nombre de Allah para meditar hoy',
+    searchPlaceholder: 'Busca por Nombre o significado (ej.: Al-Wadud, Ar-Razzaq, Misericordia)...',
+    allCategories: 'Todos los 99 Nombres de Allah',
+    favoritesOnly: 'Mis Nombres guardados',
+    quranEvidence: 'Referencia coránica',
+    duaLabel: 'Súplica con este Nombre',
+    saveFavorite: 'Guardar',
+    savedFavorite: 'Guardado',
+    savedToast: 'Guardado ✓',
+    designCard: 'Diseñar tarjeta',
+    copyDua: 'Copiar súplica',
+    copied: 'Copiado ✓',
+    close: 'Cerrar',
+    showingCount: (shown, total) => `Mostrando ${shown} de ${total} Nombres`,
+    noResults: 'Ningún Nombre coincide con tu búsqueda actual.',
+    resetFilter: 'Mostrar los 99 Nombres',
+    tapToContemplate: 'Toca para meditar y suplicar',
   },
   fr: {
     badge: 'Croyance Islamique · 99 Beaux Noms',

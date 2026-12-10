@@ -1,0 +1,697 @@
+import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
+import { pickLoc8 } from '../data/scholarsHelpers';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
+import { ALL_YAQEEN_ARTICLES, YAQEEN_DEEP_MODULES } from '../data/yaqeenDeepExpansion';
+import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
+import type { AppLocale } from '../i18n/languages';
+import {
+  damerauLevenshtein,
+  normalizeArabicText,
+  scoreDocumentAgainstQuery,
+} from './arabicSearch';
+import type { ChatbotEngineReply, ChatbotFindingItem } from './zahedChatbotEngine';
+import type { Language } from '../types/zahed';
+
+interface ScholarAliasEntry {
+  scholarId: string;
+  aliases: string[];
+}
+
+const SCHOLAR_ALIASES: ScholarAliasEntry[] = [
+  {
+    scholarId: 'ahmed-el-tayeb',
+    aliases: [
+      'احمد الطيب', 'أحمد الطيب', 'الامام الطيب', 'الامام الاكبر', 'شيخ الازهر', 'دكتور احمد الطيب',
+      'الطيب', 'وثيقة الاخوة الانسانية', 'القول الطيب', 'التراث والتجديد',
+      'ahmed al-tayeb', 'ahmed el-tayeb', 'grand imam', 'al-tayeb', 'tayeb', 'tayyib', 'sheikh al-azhar',
+    ],
+  },
+  {
+    scholarId: 'shaarawi',
+    aliases: [
+      'الشعراوي', 'الشعراوى', 'شعراوي', 'شعراوى', 'متولي الشعراوي', 'الشيخ الشعراوي', 'خواطر الشعراوي',
+      'shaarawi', 'shaarawy', 'sharawi', 'mutawalli', 'khawatir',
+    ],
+  },
+  {
+    scholarId: 'mustafa-mahmoud',
+    aliases: [
+      'مصطفى محمود', 'مصطفي محمود', 'دكتور مصطفى محمود', 'رحلتي من الشك الى الايمان', 'حوار مع صديقي الملحد', 'العلم والايمان',
+      'mustafa mahmoud', 'mostafa mahmoud', 'mustapha mahmoud', 'mustafa mahmud',
+    ],
+  },
+  {
+    scholarId: 'sayyid-sabiq',
+    aliases: [
+      'سيد سابق', 'السيد سابق', 'الشيخ سيد سابق', 'مؤلف فقه السنة',
+      'sayyid sabiq', 'sayed sabiq', 'sabiq', 'fiqh al-sunnah', 'fiqh us-sunnah',
+    ],
+  },
+  {
+    scholarId: 'shaltout',
+    aliases: [
+      'محمود شلتوت', 'الامام شلتوت', 'شلتوت', 'الاسلام عقيدة وشريعة', 'فتاوى شلتوت',
+      'shaltout', 'shaltut', 'mahmoud shaltout', 'mahmud shaltut',
+    ],
+  },
+  {
+    scholarId: 'abu-zahra',
+    aliases: [
+      'ابو زهرة', 'أبو زهرة', 'محمد ابو زهرة', 'اصول الفقه ابو زهرة', 'خاتم النبيين ابو زهرة',
+      'abu zahra', 'abu zahrah', 'abou zahra',
+    ],
+  },
+  {
+    scholarId: 'abdel-halim-mahmoud',
+    aliases: [
+      'عبد الحليم محمود', 'عبدالحليم محمود', 'الامام عبد الحليم محمود', 'العارف بالله عبد الحليم',
+      'abdel-halim mahmoud', 'abdul halim mahmoud', 'abdel halim mahmud',
+    ],
+  },
+  {
+    scholarId: 'tantawi',
+    aliases: [
+      'سيد طنطاوي', 'محمد سيد طنطاوي', 'طنطاوي', 'طنطاوى', 'التفسير الوسيط',
+      'tantawi', 'tantawy', 'tafsir wasit',
+    ],
+  },
+  {
+    scholarId: 'draz',
+    aliases: [
+      'عبد الله دراز', 'عبدالله دراز', 'محمد عبد الله دراز', 'دراز', 'النبأ العظيم', 'دستور الاخلاق في القران',
+      'draz', 'abdullah draz', 'naba azim',
+    ],
+  },
+  {
+    scholarId: 'nawawi',
+    aliases: [
+      'النووي', 'النووى', 'الامام النووي', 'رياض الصالحين', 'الاربعون النووية', 'الاذكار للنووي', 'المجموع شرح المهذب',
+      'nawawi', 'an-nawawi', 'riyad al-salihin', 'forty hadith',
+    ],
+  },
+  {
+    scholarId: 'abu-hamid-ghazali',
+    aliases: [
+      'ابو حامد الغزالي', 'أبو حامد الغزالي', 'حجة الاسلام الغزالي', 'احياء علوم الدين', 'المنقذ من الضلال', 'المستصفى',
+      'abu hamid al-ghazali', 'imam al-ghazali', 'ihya ulum', 'ghazali classical',
+    ],
+  },
+  {
+    scholarId: 'muhammad-al-ghazali',
+    aliases: [
+      'محمد الغزالي', 'الشيخ محمد الغزالي', 'جدد حياتك', 'خلق المسلم', 'فقه السيرة الغزالي', 'السنة النبوية بين اهل الفقه',
+      'muhammad al-ghazali', 'sheikh mohammed al-ghazali', 'renew your life',
+    ],
+  },
+  {
+    scholarId: 'zaghloul-el-naggar',
+    aliases: [
+      'زغلول النجار', 'ذغلول النجار', 'زغلول', 'النجار', 'دكتور زغلول النجار', 'الاعجاز العلمي زغلول',
+      'zaghloul', 'el-naggar', 'naggar', 'an-najjar', 'zaghlul',
+    ],
+  },
+];
+
+const LIBRARY_DIRECTORY_TRIGGERS = [
+  'مكتبة كبار العلماء', 'كبار العلماء', 'العلماء الكبار', 'موسوعات العلماء', 'موسوعات كبار العلماء',
+  'المكتبة الاسلامية', 'العلماء الازهر', 'علماء الازهر', 'كم عالم', 'مين العلماء', 'قائمة العلماء',
+  'grand scholars', 'scholars library', 'grands savants', 'grote geleerden', 'grosse gelehrte',
+  'buyuk alimler', 'ulama besar', 'grandi sapienti',
+];
+
+const FIQH_BROAD_TRIGGERS = [
+  'فقه السنة', 'فقه السنه', 'فقة السنه', 'موسوعة فقه السنة', 'كتاب فقه السنة',
+  'fiqh al-sunnah', 'fiqh sunnah', 'fiqh us-sunnah', 'fiqh de la sunna', 'fikih sunnah',
+];
+
+const COLLOQUIAL_FIQH_ALIASES: Array<{ patterns: string[]; searchTerms: string[] }> = [
+  { patterns: ['اتوضا', 'اتوضأ', 'الوضوء', 'نواقض الوضوء', 'ازاي اتوضا', 'طريقة الوضوء', 'wudu', 'ablution', 'abdest'], searchTerms: ['الوضوء', 'الطهارة', 'wudu'] },
+  { patterns: ['تيمم', 'التيمم', 'مافيش ميه', 'مفيش مية', 'tayammum'], searchTerms: ['التيمم', 'tayammum'] },
+  { patterns: ['المسح على الخفين', 'المسح على الشراب', 'امسح على الشراب', 'الشراب في الوضوء', 'wiping socks', 'khuff'], searchTerms: ['المسح على الخفين', 'socks'] },
+  { patterns: ['الغسل', 'الجنابة', 'طريقة الغسل', 'ghusl'], searchTerms: ['الغسل', 'ghusl'] },
+  { patterns: ['صلاة المسافر', 'قصر الصلاة', 'جمع الصلاة', 'انا مسافر اصلي ازاي', 'traveler prayer', 'qasr'], searchTerms: ['صلاة المسافر', 'القصر', 'traveler'] },
+  { patterns: ['صلاة الجماعة', 'الجمعة', 'صلاة الجمعة', 'صلاة الوتر', 'قيام الليل', 'التراويح', 'friday prayer', 'witr'], searchTerms: ['الصلاة', 'الجمعة', 'الجماعة', 'الوتر'] },
+  { patterns: ['زكاة الذهب', 'زكاة المال', 'نصاب الزكاة', 'زكاة الفطر', 'ازاي احسب الزكاة', 'zakah', 'zakat'], searchTerms: ['الزكاة', 'نصاب', 'zakah'] },
+  { patterns: ['مبطلات الصيام', 'الصيام', 'يفطر الصائم', 'قضاء رمضان', 'الكفارة', 'fasting', 'ramadan', 'oruç', 'puasa'], searchTerms: ['الصيام', 'رمضان', 'fasting'] },
+  { patterns: ['مناسك الحج', 'العمرة', 'الاحرام', 'الطواف', 'السعي', 'الميقات', 'hajj', 'umrah'], searchTerms: ['الحج', 'العمرة', 'hajj'] },
+  { patterns: ['الطلاق', 'العدة', 'الخلع', 'الزواج', 'النكاح', 'المهر', 'النفقة', 'الرضاع', 'marriage', 'divorce', 'nikah', 'iddah'], searchTerms: ['الزواج', 'الطلاق', 'العدة', 'الأسرة'] },
+  { patterns: ['البيع والشراء', 'الربا', 'القرض', 'التجارة الحلال', 'البيوع', 'المعاملات', 'riba', 'trade', 'halal business'], searchTerms: ['البيوع', 'المعاملات', 'الربا'] },
+  { patterns: ['الحلف بالله', 'اليمين', 'كفارة اليمين', 'النذر', 'الاطعمة', 'الذبح', 'oath', 'kaffarah', 'halal food'], searchTerms: ['الأيمان', 'النذور', 'الأطعمة'] },
+];
+
+const LOCALIZED_REPLIES: Record<
+  AppLocale,
+  {
+    libraryIntro: string;
+    scholarIntro: (name: string) => string;
+    scholarChapterIntro: (name: string) => string;
+    fiqhIntro: string;
+    yaqeenQaIntro: string;
+    scholarSection: string;
+    fiqhSection: string;
+    yaqeenSection: string;
+    librarySection: string;
+    volumesWords: (v: number, c: number) => string;
+  }
+> = {
+  ar: {
+    libraryIntro: 'تضم «مكتبة كبار العلماء» ١٣ موسوعة علمية كاملة بالمجلدات والأدلة المعتمدة من الأزهر الشريف (تبدأ بفضيلة الإمام الأكبر أ.د. أحمد الطيب، والإمام الشعراوي، ود. مصطفى محمود، والشيخ سيد سابق، ود. زغلول النجار وغيرهم). افتحها مباشرة:',
+    scholarIntro: (name) => `إليك موسوعة ${name} الكاملة بالمجلدات والأبواب والأدلة الموثّقة على منهج الأزهر الشريف:`,
+    scholarChapterIntro: (name) => `إليك ما ورد في موسوعة ${name} حول سؤالك مع الدليل والمصدر الموثّق:`,
+    fiqhIntro: 'إليك الحكم الشرعي والأدلة الموثّقة من موسوعة «فقه السنّة» (وفق منهج الأزهر الشريف ودار الإفتاء):',
+    yaqeenQaIntro: 'سؤال وجيه جداً! إليك الإجابة العلمية الموثّقة مباشرةً من موسوعة «اليقين والبراهين»:',
+    scholarSection: 'مكتبة كبار العلماء',
+    fiqhSection: 'فقه السنّة الموثّق',
+    yaqeenSection: 'اليقين والبراهين (س وج)',
+    librarySection: '١٣ موسوعة · الأزهر الشريف',
+    volumesWords: (v, c) => `${v} مجلدات · ${c} أبواب موثّقة`,
+  },
+  en: {
+    libraryIntro: 'Our Grand Scholars Library unites 13 complete Al-Azhar verified encyclopedias—led by Grand Imam Prof. Dr. Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar, and more:',
+    scholarIntro: (name) => `Here is the complete multi-volume encyclopedia of ${name} verified by Al-Azhar standards:`,
+    scholarChapterIntro: (name) => `Here is the verified chapter from ${name}’s encyclopedia answering your question:`,
+    fiqhIntro: 'Here is the verified ruling and evidence from our Fiqh al-Sunnah Encyclopedia (Al-Azhar standard):',
+    yaqeenQaIntro: 'Great question! Here is the direct rational and scriptural answer from Certainty & Proofs:',
+    scholarSection: 'Grand Scholars Library',
+    fiqhSection: 'Fiqh al-Sunnah',
+    yaqeenSection: 'Certainty & Proofs (Q&A)',
+    librarySection: '13 Encyclopedias · Al-Azhar',
+    volumesWords: (v, c) => `${v} volumes · ${c} verified chapters`,
+  },
+  es: {
+    libraryIntro: 'Nuestra Biblioteca de Grandes Sabios reúne 13 enciclopedias verificadas por Al-Azhar (Gran Imán Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar y más):',
+    scholarIntro: (name) => `Aquí tienes la enciclopedia completa de ${name} verificada según el método de Al-Azhar:`,
+    scholarChapterIntro: (name) => `Aquí tienes el capítulo verificado de la enciclopedia de ${name} que responde a tu pregunta:`,
+    fiqhIntro: 'Aquí tienes el dictamen y las pruebas de nuestra enciclopedia Fiqh al-Sunnah (estándar Al-Azhar):',
+    yaqeenQaIntro: '¡Excelente pregunta! Aquí tienes la respuesta racional y documentada de Certeza y Pruebas:',
+    scholarSection: 'Biblioteca de Grandes Sabios',
+    fiqhSection: 'Fiqh al-Sunnah',
+    yaqeenSection: 'Certeza y Pruebas (P y R)',
+    librarySection: '13 Enciclopedias · Al-Azhar',
+    volumesWords: (v, c) => `${v} volúmenes · ${c} capítulos verificados`,
+  },
+  fr: {
+    libraryIntro: 'La Bibliothèque des Grands Savants réunit 13 encyclopédies complètes selon Al-Azhar (Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr Mustafa Mahmoud, Dr Zaghloul El-Naggar...) :',
+    scholarIntro: (name) => `Voici l’encyclopédie complète de ${name} vérifiée selon Al-Azhar :`,
+    scholarChapterIntro: (name) => `Voici le chapitre vérifié issu de l’encyclopédie de ${name} :`,
+    fiqhIntro: 'Voici l’avis juridique et ses preuves tirés de l’encyclopédie Fiqh de la Sunna :',
+    yaqeenQaIntro: 'Excellente question ! Voici la réponse directe de l’encyclopédie Certitude & Preuves :',
+    scholarSection: 'Bibliothèque des Grands Savants',
+    fiqhSection: 'Fiqh de la Sunna',
+    yaqeenSection: 'Certitude & Preuves (Q&R)',
+    librarySection: '13 Encyclopédies · Al-Azhar',
+    volumesWords: (v, c) => `${v} volumes · ${c} chapitres`,
+  },
+  nl: {
+    libraryIntro: 'De Bibliotheek van Grote Geleerden bevat 13 volledige encyclopedieën (Grootimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar e.a.):',
+    scholarIntro: (name) => `Hier is de volledige encyclopedie van ${name} (Al-Azhar-standaard):`,
+    scholarChapterIntro: (name) => `Hier is het relevante hoofdstuk uit de encyclopedie van ${name}:`,
+    fiqhIntro: 'Hier is de onderbouwde samenvatting uit de Fiqh al-Sunnah Encyclopedie:',
+    yaqeenQaIntro: 'Een sterke vraag! Hier is het directe antwoord uit Zekerheid & Bewijzen:',
+    scholarSection: 'Bibliotheek Grote Geleerden',
+    fiqhSection: 'Fiqh al-Sunnah',
+    yaqeenSection: 'Zekerheid & Bewijzen (V&A)',
+    librarySection: '13 Encyclopedieën · Al-Azhar',
+    volumesWords: (v, c) => `${v} delen · ${c} hoofdstukken`,
+  },
+  de: {
+    libraryIntro: 'Die Bibliothek Großer Gelehrter umfasst 13 vollständige Enzyklopädien nach Al-Azhar-Standard (Großimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar u. a.):',
+    scholarIntro: (name) => `Hier ist die vollständige Enzyklopädie von ${name}:`,
+    scholarChapterIntro: (name) => `Hier ist das passende Kapitel aus der Enzyklopädie von ${name}:`,
+    fiqhIntro: 'Hier ist die belegte Antwort aus der Fiqh-as-Sunna-Enzyklopädie:',
+    yaqeenQaIntro: 'Eine wichtige Frage! Hier ist die fundierte Antwort aus Gewissheit & Beweise:',
+    scholarSection: 'Bibliothek Großer Gelehrter',
+    fiqhSection: 'Fiqh as-Sunna',
+    yaqeenSection: 'Gewissheit & Beweise (F&A)',
+    librarySection: '13 Enzyklopädien · Al-Azhar',
+    volumesWords: (v, c) => `${v} Bände · ${c} Kapitel`,
+  },
+  tr: {
+    libraryIntro: 'Büyük Âlimler Kütüphanesi, El-Ezher standardında 13 tam ansiklopediyi bir araya getirir (Büyük İmam Ahmed et-Tayyib, İmam Şa‘râvî, Dr. Mustafa Mahmud, Prof. Dr. Zağlul en-Neccar vd.):',
+    scholarIntro: (name) => `${name} için eksiksiz ansiklopedi sayfası:`,
+    scholarChapterIntro: (name) => `${name} ansiklopedisinden sorunuzun delilli cevabı:`,
+    fiqhIntro: 'Fıkhü’s-Sünne Ansiklopedisi’nden delilli fıkıh özeti:',
+    yaqeenQaIntro: 'Çok yerinde bir soru! Yakîn ve Deliller ansiklopedisinden doğrudan cevap:',
+    scholarSection: 'Büyük Âlimler Kütüphanesi',
+    fiqhSection: 'Fıkhü’s-Sünne',
+    yaqeenSection: 'Yakîn ve Deliller (S&C)',
+    librarySection: '13 Ansiklopedi · El-Ezher',
+    volumesWords: (v, c) => `${v} cilt · ${c} bölüm`,
+  },
+  id: {
+    libraryIntro: 'Perpustakaan Ulama Besar menghimpun 13 ensiklopedia lengkap berstandar Al-Azhar (Imam Besar Ahmad Ath-Thayyib, Imam Asy-Sya’rawi, Dr. Musthafa Mahmud, Prof. Dr. Zaghlul An-Najjar, dll.):',
+    scholarIntro: (name) => `Berikut ensiklopedia lengkap ${name} berstandar Al-Azhar:`,
+    scholarChapterIntro: (name) => `Berikut bab sahih dari ensiklopedia ${name} untuk pertanyaan Anda:`,
+    fiqhIntro: 'Berikut ringkasan hukum dan dalil dari Ensiklopedia Fikih Sunnah:',
+    yaqeenQaIntro: 'Pertanyaan yang sangat baik! Berikut jawaban langsung dari Keyakinan & Bukti:',
+    scholarSection: 'Perpustakaan Ulama Besar',
+    fiqhSection: 'Fikih Sunnah',
+    yaqeenSection: 'Keyakinan & Bukti (Tanya Jawab)',
+    librarySection: '13 Ensiklopedia · Al-Azhar',
+    volumesWords: (v, c) => `${v} jilid · ${c} bab`,
+  },
+  it: {
+    libraryIntro: 'La Biblioteca dei Grandi Sapienti raccoglie 13 enciclopedie complete secondo Al-Azhar (Grande Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar e altri):',
+    scholarIntro: (name) => `Ecco l’enciclopedia completa di ${name} verificata secondo Al-Azhar:`,
+    scholarChapterIntro: (name) => `Ecco il capitolo pertinente dall’enciclopedia di ${name}:`,
+    fiqhIntro: 'Ecco il chiarimento giuridico con prove da Fiqh della Sunna:',
+    yaqeenQaIntro: 'Ottima domanda! Ecco la risposta documentata da Certezza e Prove:',
+    scholarSection: 'Biblioteca dei Grandi Sapienti',
+    fiqhSection: 'Fiqh della Sunna',
+    yaqeenSection: 'Certezza e Prove (D&R)',
+    librarySection: '13 Enciclopedie · Al-Azhar',
+    volumesWords: (v, c) => `${v} volumi · ${c} capitoli`,
+  },
+};
+
+function fuzzyContainsPhrase(normalizedText: string, phrase: string): boolean {
+  const normPhrase = normalizeArabicText(phrase);
+  if (normPhrase.length < 3) return false;
+  if (normalizedText.includes(normPhrase)) return true;
+
+  // Typo-tolerant token comparison (Damerau-Levenshtein <= 1 for 4-6 chars, <= 2 for 7+ chars)
+  const queryWords = normalizedText.split(' ').filter((w) => w.length >= 3);
+  const phraseWords = normPhrase.split(' ').filter((w) => w.length >= 3);
+  if (phraseWords.length === 0 || queryWords.length === 0) return false;
+
+  return phraseWords.every((pw) => {
+    const maxDist = pw.length >= 7 ? 2 : pw.length >= 4 ? 1 : 0;
+    return queryWords.some((qw) => {
+      if (qw === pw || qw.includes(pw) || pw.includes(qw)) return true;
+      if (maxDist === 0 || Math.abs(qw.length - pw.length) > maxDist) return false;
+      return damerauLevenshtein(qw, pw) <= maxDist;
+    });
+  });
+}
+
+function trimClean(text: string, max = 230): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1).trim()}…`;
+}
+
+/**
+ * Supercharged 8-language knowledge brain for Rafiqi:
+ * Covers all 13 Grand Scholars (39 volumes / 78 chapters), full Fiqh al-Sunnah (12 books),
+ * and all 17 Deep Yaqeen articles + their follow-up Q&A objections with typo tolerance.
+ */
+export function searchRafiqiEncyclopediaBrain(params: {
+  userMessage: string;
+  replyLocale: AppLocale;
+  replyLang: Language;
+  mode: 'high_priority' | 'deep_rescue';
+}): ChatbotEngineReply | null {
+  const { userMessage, replyLocale, replyLang, mode } = params;
+  const normRaw = normalizeArabicText(userMessage);
+  const rawLower = userMessage.trim().toLowerCase();
+  if (normRaw.length < 2) return null;
+
+  const isAr = replyLang === 'ar';
+  const copy = LOCALIZED_REPLIES[replyLocale] || LOCALIZED_REPLIES.en;
+  const scholarsUi = SCHOLARS_UI_I18N[replyLocale] || SCHOLARS_UI_I18N.en;
+
+  // 1. Direct Grand Scholars Library directory inquiry ("مكتبة كبار العلماء", "مين العلماء", etc.)
+  if (
+    mode === 'high_priority' &&
+    LIBRARY_DIRECTORY_TRIGGERS.some((p) => fuzzyContainsPhrase(normRaw, p) || rawLower.includes(p))
+  ) {
+    const featured = SCHOLARS_ENCYCLOPEDIAS.slice(0, 4);
+    const findings: ChatbotFindingItem[] = [
+      {
+        id: 'tool:grand-scholars-library',
+        kind: 'encyclopedia',
+        sectionLabel: copy.librarySection,
+        reference: scholarsUi.sectionTitle,
+        snippet: scholarsUi.sectionSubtitle,
+        route: { view: 'encyclopedia', slug: 'library' },
+      },
+      ...featured.map((s) => ({
+        id: `tool:scholar:${s.id}`,
+        kind: 'entry' as const,
+        sectionLabel: copy.scholarSection,
+        reference: pickLoc8(s.name, replyLocale),
+        snippet: `${pickLoc8(s.epithet, replyLocale)} — ${copy.volumesWords(
+          s.volumes.length,
+          s.volumes.reduce((sum, v) => sum + v.chapters.length, 0)
+        )}`,
+        route: { view: 'scholar' as const, scholarId: s.id },
+      })),
+    ];
+
+    return {
+      replyLang,
+      replyLocale,
+      text: copy.libraryIntro,
+      findings,
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 2. Direct Grand Scholar match (by name, honorific, landmark book, or typo-tolerant alias!)
+  let matchedScholarId: string | null = null;
+  let bestScholarAliasScore = 0;
+
+  for (const entry of SCHOLAR_ALIASES) {
+    for (const alias of entry.aliases) {
+      const normAlias = normalizeArabicText(alias);
+      if (normRaw.includes(normAlias) || rawLower.includes(alias.toLowerCase())) {
+        const sScore = normAlias.includes(' ') ? 48 : 34;
+        if (sScore > bestScholarAliasScore) {
+          bestScholarAliasScore = sScore;
+          matchedScholarId = entry.scholarId;
+        }
+      } else if (normAlias.length >= 4 && fuzzyContainsPhrase(normRaw, alias)) {
+        const sScore = normAlias.includes(' ') ? 36 : 26;
+        if (sScore > bestScholarAliasScore) {
+          bestScholarAliasScore = sScore;
+          matchedScholarId = entry.scholarId;
+        }
+      }
+    }
+  }
+
+  if (matchedScholarId) {
+    const scholar = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === matchedScholarId);
+    if (scholar) {
+      const scholarName = pickLoc8(scholar.name, replyLocale);
+      // Also check if user asked about a specific chapter inside that scholar's encyclopedia
+      const scoredChapters = scholar.volumes
+        .flatMap((v) =>
+          v.chapters.map((ch) => {
+            const match = scoreDocumentAgainstQuery(userMessage, {
+              title: `${ch.title.ar} ${pickLoc8(ch.title, replyLocale)}`,
+              subtitle: `${ch.summary.ar} ${pickLoc8(ch.summary, replyLocale)}`,
+              body: isAr ? ch.bodyAr : ch.bodyEn,
+              tags: ch.keywords,
+            });
+            return { vol: v, ch, score: match?.score || 0 };
+          })
+        )
+        .sort((a, b) => b.score - a.score);
+
+      const topCh = scoredChapters[0];
+      const findings: ChatbotFindingItem[] = [];
+
+      if (topCh && topCh.score >= 16) {
+        findings.push({
+          id: `tool:scholar:${scholar.id}:${topCh.ch.id}`,
+          kind: 'entry',
+          sectionLabel: `${scholarName} · ${pickLoc8(topCh.vol.title, replyLocale)}`,
+          reference: pickLoc8(topCh.ch.title, replyLocale),
+          snippet: trimClean(isAr ? topCh.ch.bodyAr : topCh.ch.bodyEn, 250),
+          route: {
+            view: 'scholar',
+            scholarId: scholar.id,
+            volumeId: topCh.vol.id,
+            chapterId: topCh.ch.id,
+          },
+        });
+      }
+
+      findings.push({
+        id: `tool:scholar:${scholar.id}`,
+        kind: 'encyclopedia',
+        sectionLabel: copy.scholarSection,
+        reference: scholarName,
+        snippet: `${pickLoc8(scholar.biography, replyLocale)} (${copy.volumesWords(
+          scholar.volumes.length,
+          scholar.volumes.reduce((sum, v) => sum + v.chapters.length, 0)
+        )})`,
+        route: { view: 'scholar', scholarId: scholar.id },
+      });
+
+      // Add up to 2 chapter shortcuts from this scholar
+      for (const item of scoredChapters.slice(topCh && topCh.score >= 16 ? 1 : 0, 3)) {
+        findings.push({
+          id: `tool:scholar-ch:${item.ch.id}`,
+          kind: 'entry',
+          sectionLabel: pickLoc8(item.vol.title, replyLocale),
+          reference: pickLoc8(item.ch.title, replyLocale),
+          snippet: trimClean(pickLoc8(item.ch.summary, replyLocale), 180),
+          route: {
+            view: 'scholar',
+            scholarId: scholar.id,
+            volumeId: item.vol.id,
+            chapterId: item.ch.id,
+          },
+        });
+      }
+
+      return {
+        replyLang,
+        replyLocale,
+        text: topCh && topCh.score >= 16 ? copy.scholarChapterIntro(scholarName) : copy.scholarIntro(scholarName),
+        findings,
+        sources: [],
+        isUnanswered: false,
+        expandedTerms: [],
+        fatwaDisclaimer: scholar.primaryCategory === 'fiqh',
+        distressSupportNote: false,
+      };
+    }
+  }
+
+  // 3. Direct Yaqeen Follow-Up Sub-Objections Q&A Match ("من خلق الله", "مسير ام مخير", "انتشار الاسلام بالسيف", etc.)
+  const yaqeenQaMatches: Array<{
+    articleId: string;
+    articleTitle: string;
+    chapterTitle: string;
+    q: string;
+    a: string;
+    score: number;
+  }> = [];
+
+  for (const art of ALL_YAQEEN_ARTICLES) {
+    const deep = YAQEEN_DEEP_MODULES[art.id];
+    if (!deep) continue;
+    const chapter = YAQEEN_CHAPTERS.find((c) => c.id === art.chapterId);
+    for (const qa of deep.subObjections) {
+      const m = scoreDocumentAgainstQuery(userMessage, {
+        title: `${qa.qAr} ${qa.qEn}`,
+        body: `${qa.aAr} ${qa.aEn}`,
+        tags: [...art.keywordsAr, ...art.keywordsEn],
+      });
+      const directHit =
+        fuzzyContainsPhrase(normRaw, qa.qAr) ||
+        rawLower.includes(qa.qEn.toLowerCase().replace('?', ''));
+      const score = (m?.score || 0) + (directHit ? 42 : 0);
+      if (score >= 28) {
+        yaqeenQaMatches.push({
+          articleId: art.id,
+          articleTitle: art.title[replyLocale] || art.title.ar,
+          chapterTitle: chapter ? chapter.title[replyLocale] || chapter.title.ar : copy.yaqeenSection,
+          q: isAr ? qa.qAr : qa.qEn,
+          a: isAr ? qa.aAr : qa.aEn,
+          score,
+        });
+      }
+    }
+  }
+
+  yaqeenQaMatches.sort((a, b) => b.score - a.score);
+  if (yaqeenQaMatches.length > 0 && yaqeenQaMatches[0].score >= (mode === 'high_priority' ? 36 : 28)) {
+    const topQa = yaqeenQaMatches[0];
+    return {
+      replyLang,
+      replyLocale,
+      text: copy.yaqeenQaIntro,
+      findings: [
+        {
+          id: `tool:yaqeen-qa:${topQa.articleId}`,
+          kind: 'entry',
+          sectionLabel: copy.yaqeenSection,
+          reference: topQa.q,
+          snippet: trimClean(topQa.a, 290),
+          route: { view: 'encyclopedia', slug: 'yaqeen', branchId: topQa.articleId },
+        },
+        {
+          id: `tool:yaqeen-full:${topQa.articleId}`,
+          kind: 'encyclopedia',
+          sectionLabel: topQa.chapterTitle,
+          reference: topQa.articleTitle,
+          snippet: isAr
+            ? 'افتح المقال الموسوعي الكامل بالأدلة القرآنية والنبوية وأقوال كبار العلماء.'
+            : 'Open the full encyclopedic article with Quranic, Hadith, and Al-Azhar proofs.',
+          route: { view: 'encyclopedia', slug: 'yaqeen', branchId: topQa.articleId },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 4. Fiqh al-Sunnah Deep Search (all 12 books & chapters + Egyptian colloquial aliases + typo tolerance)
+  const asksBroadFiqhSunnah = FIQH_BROAD_TRIGGERS.some(
+    (p) => fuzzyContainsPhrase(normRaw, p) || rawLower.includes(p)
+  );
+  const expandedFiqhTerms: string[] = [];
+  for (const alias of COLLOQUIAL_FIQH_ALIASES) {
+    if (alias.patterns.some((p) => fuzzyContainsPhrase(normRaw, p) || rawLower.includes(p))) {
+      expandedFiqhTerms.push(...alias.searchTerms);
+    }
+  }
+
+  const effectiveFiqhQuery =
+    expandedFiqhTerms.length > 0 ? `${userMessage} ${expandedFiqhTerms.join(' ')}` : userMessage;
+
+  const fiqhHits: Array<{
+    bookTitle: string;
+    chapterId: string;
+    title: string;
+    summary: string;
+    firstRuling: string;
+    evidenceText?: string;
+    score: number;
+  }> = [];
+
+  for (const book of FIQH_SUNNAH_BOOKS) {
+    for (const ch of book.chapters) {
+      let score = 0;
+      const m = scoreDocumentAgainstQuery(effectiveFiqhQuery, {
+        title: `${ch.titleAr} ${ch.titleEn} ${book.titleAr} ${book.titleEn}`,
+        subtitle: `${ch.summaryAr} ${ch.summaryEn}`,
+        tags: ch.keywords,
+      });
+      if (m) score += m.score;
+      for (const kw of ch.keywords) {
+        if (fuzzyContainsPhrase(normRaw, kw)) score += 16;
+      }
+      if (score >= 22) {
+        const firstEv = ch.evidences[0];
+        fiqhHits.push({
+          bookTitle: isAr ? book.titleAr : book.titleEn,
+          chapterId: ch.id,
+          title: isAr ? ch.titleAr : ch.titleEn,
+          summary: isAr ? ch.summaryAr : ch.summaryEn,
+          firstRuling: isAr ? ch.rulingsAr[0] || '' : ch.rulingsEn[0] || '',
+          evidenceText: firstEv
+            ? `${isAr ? firstEv.textAr : firstEv.textEn} (${isAr ? firstEv.sourceAr : firstEv.sourceEn})`
+            : undefined,
+          score,
+        });
+      }
+    }
+  }
+
+  fiqhHits.sort((a, b) => b.score - a.score);
+
+  const fiqhThreshold = mode === 'high_priority' ? 30 : 22;
+  if (asksBroadFiqhSunnah || (fiqhHits.length > 0 && fiqhHits[0].score >= fiqhThreshold)) {
+    const topFiqh = fiqhHits.slice(0, 3);
+    const findings: ChatbotFindingItem[] = topFiqh.map((hit) => ({
+      id: `tool:fiqh-sunnah:${hit.chapterId}`,
+      kind: 'entry',
+      sectionLabel: `${copy.fiqhSection} · ${hit.bookTitle}`,
+      reference: hit.title,
+      snippet: trimClean(
+        `${hit.summary}${hit.firstRuling ? ` — ${hit.firstRuling}` : ''}${hit.evidenceText ? ` · ${hit.evidenceText}` : ''}`,
+        270
+      ),
+      route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
+    }));
+
+    if (findings.length === 0) {
+      findings.push({
+        id: 'tool:fiqh-sunnah:directory',
+        kind: 'encyclopedia',
+        sectionLabel: copy.fiqhSection,
+        reference: isAr ? 'موسوعة فقه السنّة الكاملة (٣ مجلدات · ١٢ كتاباً)' : 'Complete Fiqh al-Sunnah Encyclopedia (3 Volumes · 12 Books)',
+        snippet: isAr
+          ? 'الطهارة، الصلاة، الزكاة، الصيام، الحج، الأسرة، المعاملات والبيوع بالأدلة الصحيحة ومنهج الأزهر.'
+          : 'Purification, Prayer, Zakah, Fasting, Hajj, Family Law, and Transactions with verified evidences.',
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
+      });
+    }
+
+    return {
+      replyLang,
+      replyLocale,
+      text: copy.fiqhIntro,
+      findings,
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: expandedFiqhTerms,
+      fatwaDisclaimer: true,
+      distressSupportNote: false,
+    };
+  }
+
+  // 5. Deep rescue across ALL 78 Grand Scholar chapters (even when user didn't name the scholar!)
+  if (mode === 'deep_rescue') {
+    const chapterHits: Array<{
+      scholarId: string;
+      scholarName: string;
+      volId: string;
+      volTitle: string;
+      chId: string;
+      chTitle: string;
+      snippet: string;
+      score: number;
+    }> = [];
+
+    for (const scholar of SCHOLARS_ENCYCLOPEDIAS) {
+      const sName = pickLoc8(scholar.name, replyLocale);
+      for (const vol of scholar.volumes) {
+        const vTitle = pickLoc8(vol.title, replyLocale);
+        for (const ch of vol.chapters) {
+          const m = scoreDocumentAgainstQuery(userMessage, {
+            title: `${ch.title.ar} ${pickLoc8(ch.title, replyLocale)}`,
+            subtitle: `${ch.summary.ar} ${pickLoc8(ch.summary, replyLocale)}`,
+            body: isAr ? ch.bodyAr : ch.bodyEn,
+            tags: ch.keywords,
+          });
+          if (m && m.score >= 18) {
+            chapterHits.push({
+              scholarId: scholar.id,
+              scholarName: sName,
+              volId: vol.id,
+              volTitle: vTitle,
+              chId: ch.id,
+              chTitle: pickLoc8(ch.title, replyLocale),
+              snippet: trimClean(isAr ? ch.bodyAr : ch.bodyEn, 230),
+              score: m.score,
+            });
+          }
+        }
+      }
+    }
+
+    chapterHits.sort((a, b) => b.score - a.score);
+    if (chapterHits.length > 0) {
+      const top = chapterHits[0];
+      return {
+        replyLang,
+        replyLocale,
+        text: copy.scholarChapterIntro(top.scholarName),
+        findings: chapterHits.slice(0, 3).map((hit) => ({
+          id: `tool:scholar-rescue:${hit.chId}`,
+          kind: 'entry',
+          sectionLabel: `${hit.scholarName} · ${hit.volTitle}`,
+          reference: hit.chTitle,
+          snippet: hit.snippet,
+          route: {
+            view: 'scholar',
+            scholarId: hit.scholarId,
+            volumeId: hit.volId,
+            chapterId: hit.chId,
+          },
+        })),
+        sources: [],
+        isUnanswered: false,
+        expandedTerms: [],
+        fatwaDisclaimer: false,
+        distressSupportNote: false,
+      };
+    }
+  }
+
+  return null;
+}

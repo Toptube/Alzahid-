@@ -41,6 +41,14 @@ const BANNER_COPY: Record<
     sectionsReady: 'Sections ready for you:',
     later: 'Later',
   },
+  es: {
+    activeKids: 'Mundo Infantil activo para',
+    activeYouth: 'Ruta Juvenil activa para',
+    preparedBy: 'preparado con cariño por',
+    exitParent: 'Salida para padres',
+    sectionsReady: 'Secciones preparadas para ti:',
+    later: 'Más tarde',
+  },
   fr: {
     activeKids: 'Mode Enfants actif pour',
     activeYouth: 'Espace Jeunes actif pour',

@@ -27,6 +27,7 @@ import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
 import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
 import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommunityWorkspace';
 import { QuranKhatmahPlanner } from '../components/quran/QuranKhatmahPlanner';
+import { QuranSurahIndexPanel } from '../components/quran/QuranSurahIndexPanel';
 import { QuranThematicTree } from '../components/quran/QuranThematicTree';
 import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihStudio';
 import { RareConcertsWorkspace } from '../components/audio/RareConcertsWorkspace';
@@ -39,7 +40,7 @@ import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWo
 import { AsmaUlHusnaWorkspace } from '../components/aqidah/AsmaUlHusnaWorkspace';
 import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
 import { ScholarsDirectoryWorkspace } from '../components/scholars/ScholarsDirectoryWorkspace';
-import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
+import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
 import { MyLibraryPage } from './MyLibraryPage';
 import { SearchPage } from './SearchPage';
 
@@ -79,30 +80,37 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const [entrySearch, setEntrySearch] = useState('');
   const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
   const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
-  const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'thematic' | 'khatmah'>('mushaf');
-  const [quranJumpTarget, setQuranJumpTarget] = useState<{ surah: number; ayah: number } | null>(null);
+  const effectiveSlug = slug === 'scholars' ? 'library' : slug;
+  const [quranSubTab, setQuranSubTab] = useState<'mushaf' | 'surah-index' | 'thematic' | 'khatmah'>('mushaf');
+  const [quranJumpTarget, setQuranJumpTarget] = useState<{
+    surah: number;
+    ayah: number;
+    launchMode?: 'read_only' | 'read_and_listen';
+  } | null>(null);
   const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat' | 'mushaf'>('rare-concerts');
   const [fiqhSubTab, setFiqhSubTab] = useState<'fiqh-sunnah' | 'tools' | 'traveler'>('fiqh-sunnah');
   const [aqidahSubTab, setAqidahSubTab] = useState<'asma' | 'fiqh-sunnah'>('asma');
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
-  const encyclopedia = ENCYCLOPEDIA_MAP[slug];
+  const encyclopedia = ENCYCLOPEDIA_MAP[effectiveSlug];
   const cmsOverride = encyclopedia ? getPublishedEncyclopediaPage(encyclopedia.id) : undefined;
 
   useEffect(() => {
     setSelectedBranchId(initialBranchId || 'all');
     setEntrySearch('');
     setShowOverviewDrawer(false);
-    if (slug === 'quran') {
+    if (effectiveSlug === 'quran') {
       setQuranSubTab(
         initialBranchId === 'khatmah'
           ? 'khatmah'
-          : initialBranchId === 'thematic'
+          : initialBranchId === 'thematic' || initialBranchId === 'quran-tadabbur'
             ? 'thematic'
-            : 'mushaf'
+            : initialBranchId === 'surah-index' || initialBranchId === 'quran-surahs'
+              ? 'surah-index'
+              : 'mushaf'
       );
     }
-    if (slug === 'audio') {
+    if (effectiveSlug === 'audio') {
       setAudioSubTab(
         initialBranchId === 'ibtihalat'
           ? 'ibtihalat'
@@ -111,7 +119,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             : 'rare-concerts'
       );
     }
-    if (slug === 'fiqh') {
+    if (effectiveSlug === 'fiqh') {
       setFiqhSubTab(
         initialBranchId === 'traveler-fiqh'
           ? 'traveler'
@@ -122,7 +130,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             : 'fiqh-sunnah'
       );
     }
-    if (slug === 'aqidah') {
+    if (effectiveSlug === 'aqidah') {
       setAqidahSubTab(initialBranchId === 'fiqh-sunnah' ? 'fiqh-sunnah' : 'asma');
     }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
@@ -130,7 +138,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     } else {
       setSelectedAgeTrackId(null);
     }
-  }, [slug, initialBranchId, encyclopedia]);
+  }, [effectiveSlug, initialBranchId, encyclopedia]);
 
   const allEncEntries = useMemo(() => {
     if (!encyclopedia) return [];
@@ -229,6 +237,21 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <ShareDirectLinkButton
+            route={{
+              view: 'encyclopedia',
+              slug: effectiveSlug,
+              branchId: selectedBranchId !== 'all' ? selectedBranchId : undefined,
+            }}
+            title={
+              isAr
+                ? `${cmsOverride?.titleAr || encyclopedia.title.ar} — الزاهد`
+                : `${uiStrings.encyclopediaTitles[encyclopedia.id] || encyclopedia.title.en} — Al-Zahid`
+            }
+            description={encyclopedia.subtitle[lang]}
+            compact
+            variant="onDark"
+          />
           {isSuperAdmin && (
             <button
               type="button"
@@ -273,13 +296,13 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {/* =====================================================================
           1. LIVE INTERACTIVE CORE WORKSPACES (IMMEDIATELY ABOVE THE FOLD!)
           ===================================================================== */}
-      {slug === 'quran' && (
+      {effectiveSlug === 'quran' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+          <div className="grid grid-cols-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
             <button
               type="button"
               onClick={() => setQuranSubTab('mushaf')}
-              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+              className={`min-h-[34px] sm:min-h-[38px] min-w-0 px-1 sm:px-2 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold text-center leading-tight whitespace-nowrap truncate cursor-pointer transition-colors ${
                 quranSubTab === 'mushaf'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -289,8 +312,35 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             </button>
             <button
               type="button"
+              onClick={() => setQuranSubTab('surah-index')}
+              className={`min-h-[34px] sm:min-h-[38px] min-w-0 px-1 sm:px-2 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold text-center leading-tight whitespace-nowrap truncate cursor-pointer transition-colors ${
+                quranSubTab === 'surah-index'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'الفهرس'
+                : locale === 'es'
+                  ? 'Índice'
+                  : locale === 'fr'
+                    ? 'Index'
+                    : locale === 'nl'
+                      ? 'Index'
+                      : locale === 'de'
+                        ? 'Index'
+                        : locale === 'tr'
+                          ? 'Fihrist'
+                          : locale === 'id'
+                            ? 'Daftar'
+                            : locale === 'it'
+                              ? 'Indice'
+                              : 'Index'}
+            </button>
+            <button
+              type="button"
               onClick={() => setQuranSubTab('thematic')}
-              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+              className={`min-h-[34px] sm:min-h-[38px] min-w-0 px-1 sm:px-2 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold text-center leading-tight whitespace-nowrap truncate cursor-pointer transition-colors ${
                 quranSubTab === 'thematic'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -298,44 +348,48 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             >
               {locale === 'ar'
                 ? 'الموضوعات'
-                : locale === 'fr'
-                  ? 'Thèmes'
-                  : locale === 'nl'
-                    ? 'Thema’s'
-                    : locale === 'de'
-                      ? 'Themen'
-                      : locale === 'tr'
-                        ? 'Konular'
-                        : locale === 'id'
-                          ? 'Tematik'
-                          : locale === 'it'
-                            ? 'Temi'
-                            : 'Topics'}
+                : locale === 'es'
+                  ? 'Temas'
+                  : locale === 'fr'
+                    ? 'Thèmes'
+                    : locale === 'nl'
+                      ? 'Thema’s'
+                      : locale === 'de'
+                        ? 'Themen'
+                        : locale === 'tr'
+                          ? 'Konular'
+                          : locale === 'id'
+                            ? 'Tematik'
+                            : locale === 'it'
+                              ? 'Temi'
+                              : 'Topics'}
             </button>
             <button
               type="button"
               onClick={() => setQuranSubTab('khatmah')}
-              className={`min-h-[40px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+              className={`min-h-[34px] sm:min-h-[38px] min-w-0 px-1 sm:px-2 py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold text-center leading-tight whitespace-nowrap truncate cursor-pointer transition-colors ${
                 quranSubTab === 'khatmah'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {locale === 'ar'
-                ? 'خطة الختم'
-                : locale === 'fr'
+                ? 'ختم القرآن'
+                : locale === 'es'
                   ? 'Khatmah'
-                  : locale === 'nl'
+                  : locale === 'fr'
                     ? 'Khatmah'
-                    : locale === 'de'
+                    : locale === 'nl'
                       ? 'Khatmah'
-                      : locale === 'tr'
-                        ? 'Hatim Planı'
-                        : locale === 'id'
-                          ? 'Khatam'
-                          : locale === 'it'
-                            ? 'Khatmah'
-                            : 'Khatmah'}
+                      : locale === 'de'
+                        ? 'Khatmah'
+                        : locale === 'tr'
+                          ? 'Hatim'
+                          : locale === 'id'
+                            ? 'Khatam'
+                            : locale === 'it'
+                              ? 'Khatmah'
+                              : 'Khatmah'}
             </button>
           </div>
 
@@ -344,7 +398,15 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               mode="mushaf"
               initialSurah={quranJumpTarget?.surah}
               initialAyah={quranJumpTarget?.ayah}
-              initialOpenHifz={initialBranchId === 'hifz'}
+              initialLaunchMode={quranJumpTarget?.launchMode}
+              initialOpenHifz={initialBranchId === 'hifz' || initialBranchId === 'quran-memorization'}
+            />
+          ) : quranSubTab === 'surah-index' ? (
+            <QuranSurahIndexPanel
+              onSelectSurah={(surah) => {
+                setQuranJumpTarget({ surah, ayah: 1 });
+                setQuranSubTab('mushaf');
+              }}
             />
           ) : quranSubTab === 'thematic' ? (
             <QuranThematicTree
@@ -355,8 +417,8 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             />
           ) : (
             <QuranKhatmahPlanner
-              onJumpToMushaf={(surah, ayah) => {
-                setQuranJumpTarget({ surah, ayah });
+              onJumpToMushaf={(surah, ayah, launchMode) => {
+                setQuranJumpTarget({ surah, ayah, launchMode });
                 setQuranSubTab('mushaf');
               }}
             />
@@ -584,36 +646,10 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           initialTab={initialBranchId === 'circles' ? 'circles' : undefined}
         />
       )}
-      {slug === 'scholars' && <ScholarsDirectoryWorkspace />}
-      {slug === 'library' && (
-        <div
-          onClick={() => navigate({ view: 'encyclopedia', slug: 'scholars' })}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate({ view: 'encyclopedia', slug: 'scholars' });
-            }
-          }}
-          className="rounded-2xl bg-[var(--zahed-petrol)] text-white p-4 sm:p-5 border border-[var(--zahed-gold)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:opacity-95 transition-opacity shadow-xs"
-        >
-          <div className="space-y-1 min-w-0">
-            <div className="text-[11px] font-bold text-[var(--zahed-gold-soft)]">
-              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).sectionKicker}
-            </div>
-            <h3 className="text-base sm:text-lg font-bold text-white">
-              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).homeSectionTitle}
-            </h3>
-            <p className="text-xs text-white/85 leading-relaxed">
-              {(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).homeSectionSubtitle}
-            </p>
-          </div>
-          <span className="min-h-[40px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center">
-            <span>{(SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar).viewAllScholarsBtn}</span>
-            {isAr ? <ArrowLeft className="w-4 h-4 shrink-0" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
-          </span>
-        </div>
+      {effectiveSlug === 'library' && (
+        <ScholarsDirectoryWorkspace
+          initialMode={initialBranchId === 'compare' ? 'compare' : 'directory'}
+        />
       )}
 
       {/* =====================================================================
@@ -681,7 +717,36 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                 <button
                   key={branch.id}
                   type="button"
-                  onClick={() => setSelectedBranchId(branch.id)}
+                  onClick={() => {
+                    setSelectedBranchId(branch.id);
+                    if (effectiveSlug === 'quran') {
+                      if (branch.id === 'khatmah') setQuranSubTab('khatmah');
+                      else if (branch.id === 'thematic' || branch.id === 'quran-tadabbur') setQuranSubTab('thematic');
+                      else if (branch.id === 'surah-index' || branch.id === 'quran-surahs') setQuranSubTab('surah-index');
+                      else setQuranSubTab('mushaf');
+                    } else if (effectiveSlug === 'audio') {
+                      if (branch.id === 'ibtihalat') setAudioSubTab('ibtihalat');
+                      else if (branch.id === 'mushaf') setAudioSubTab('mushaf');
+                      else setAudioSubTab('rare-concerts');
+                    } else if (effectiveSlug === 'fiqh') {
+                      if (branch.id === 'inheritance-calc') {
+                        navigate({ view: 'inheritance' });
+                        return;
+                      }
+                      if (branch.id === 'zakah-calc') {
+                        navigate({ view: 'zakah' });
+                        return;
+                      }
+                      if (branch.id === 'traveler-fiqh') setFiqhSubTab('traveler');
+                      else if (branch.id === 'hajj-umrah') {
+                        setFiqhSubTab('tools');
+                      } else {
+                        setFiqhSubTab('fiqh-sunnah');
+                      }
+                    } else if (effectiveSlug === 'aqidah') {
+                      setAqidahSubTab(branch.id === 'fiqh-sunnah' ? 'fiqh-sunnah' : 'asma');
+                    }
+                  }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                     active
                       ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'

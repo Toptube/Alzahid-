@@ -35,54 +35,67 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     branches: [
       {
-        id: 'quran-surahs',
-        title: { ar: 'فهرس السور وتصفح المصحف', en: 'Surah Index & Mushaf Reading' },
+        id: 'mushaf',
+        title: { ar: 'المصحف الشريف والقراءة المباشرة', en: 'Noble Mushaf & Direct Reading' },
         summary: {
-          ar: 'استعراض السور الـ ١١٤ مع بطاقة تعريفية لكل سورة ومقاصدها وموضوعاتها الرئيسة.',
-          en: 'Browse all 114 Surahs with verified contextual overviews and primary themes.',
+          ar: 'تلاوة مريحة بالرسم العثماني مع الاستماع، التفسير، العلامات المرجعية، والوضع الليلي.',
+          en: 'Comfortable Uthmani script reading with verse audio, attributed Tafsir, bookmarks, and night mode.',
         },
         focusTopics: {
-          ar: ['السور المكية والمدنية', 'عدد الآيات والترتيب', 'مقاصد السور', 'موضع التوقف'],
-          en: ['Makki & Madani context', 'Verse counts & sequence', 'Core themes', 'Reading position'],
+          ar: ['القراءة بالرسم العثماني', 'تفسير الآيات الموثّق', 'العلامات المرجعية', 'حفظ موضع التوقف'],
+          en: ['Uthmani Mushaf script', 'Attributed verse Tafsir', 'Personal bookmarks', 'Auto-saved position'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },
       {
-        id: 'quran-tadabbur',
-        title: { ar: 'مساحات التدبّر والمعاني اليومية', en: 'Guided Reflection & Daily Pondering' },
+        id: 'surah-index',
+        title: { ar: 'فهرس السور الـ ١١٤ والبحث الفوري', en: '114 Surahs Directory & Quick Search' },
         summary: {
-          ar: 'وقفات تدبّرية عميقة تربط معاني الآيات بالقلب والسلوك والسكينة اليومية وفق التفاسير المعتبرة.',
-          en: 'Grounded reflections connecting Quranic guidance to inner peace and daily conduct.',
+          ar: 'تصفح جميع سور القرآن الكريم الـ ١١٤ مصنّفة بالمكي والمدني وعدد الآيات مع فتح أي سورة فوراً.',
+          en: 'Browse all 114 Surahs by Makki/Madani classification and verse counts with instant navigation.',
         },
         focusTopics: {
-          ar: ['محبة الله والرحمة', 'السكينة والطمأنينة', 'الرجاء والتوبة', 'الأخلاق القرآنية'],
-          en: ['Divine mercy & love', 'Inner serenity', 'Hope & renewal', 'Quranic ethics'],
+          ar: ['السور المكية والمدنية', 'عدد الآيات والترتيب', 'البحث السريع بالاسم أو الرقم'],
+          en: ['Makki & Madani filter', 'Verse counts & order', 'Instant Surah jump'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'hifz',
+        title: { ar: 'مدرّب الحفظ والتكرار والمراجعة', en: 'Hifz Memorization & Repetition Trainer' },
+        summary: {
+          ar: 'أدوات عملية للحفظ بالتكرار، وإخفاء الكلمات للاختبار الذاتي، ومراجعة الورد اليومي بتركيز.',
+          en: 'Structured verse repetition, self-testing blur drills, and steady daily memorization review.',
+        },
+        focusTopics: {
+          ar: ['تكرار الآيات', 'اختبار الإخفاء الذاتي', 'تثبيت الحفظ'],
+          en: ['Verse repetition loops', 'Self-test word masking', 'Retention drills'],
+        },
+        requiredLayers: ['scripture'],
+      },
+      {
+        id: 'thematic',
+        title: { ar: 'الشجرة الموضوعية والتدبّر القرآني', en: 'Quranic Thematic Tree & Tadabbur' },
+        summary: {
+          ar: 'استكشاف موضوعات القرآن الكبرى كالتوحيد والرحمة والأسرة والأخلاق مرتبطةً بآياتها المباشرة.',
+          en: 'Explore major Quranic themes—mercy, certainty, family, and ethics—linked directly to their verses.',
+        },
+        focusTopics: {
+          ar: ['العقيدة واليقين', 'الأخلاق والرحمة', 'السكينة والطمأنينة', 'القصص القرآني'],
+          en: ['Creed & certainty', 'Mercy & ethics', 'Inner serenity', 'Quranic narratives'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
       {
-        id: 'quran-translations',
-        title: { ar: 'ترجمات المعاني الموثّقة', en: 'Verified Meaning Translations' },
+        id: 'khatmah',
+        title: { ar: 'خطة ختم القرآن الذكية', en: 'Smart Quran Khatmah Planner' },
         summary: {
-          ar: 'عرض ترجمة المعاني بوصفها فهماً لغوياً منفصلاً عن النص العربي مع توثيق المترجم والطبعة.',
-          en: 'Present English meaning translations explicitly labeled as interpretive translations with translator attribution.',
+          ar: 'تنظيم وردك اليومي لختم القرآن الكريم في ٣٠ أو ٦٠ يوماً أو حسب وقتك مع تتبع الأجزاء.',
+          en: 'Plan a personalized 30-day, 60-day, or custom Quran completion schedule with Juz tracking.',
         },
         focusTopics: {
-          ar: ['بيان المترجم والطبعة', 'فصل الترجمة عن النص', 'ضوابط المصطلح القرآني'],
-          en: ['Translator & edition details', 'Separation from Arabic text', 'Terminology accuracy'],
-        },
-        requiredLayers: ['scripture', 'editorial_summary'],
-      },
-      {
-        id: 'quran-memorization',
-        title: { ar: 'مفاتيح القراءة والحفظ والتكرار', en: 'Reading Comfort & Memorization Aids' },
-        summary: {
-          ar: 'أدوات عملية مريحة لتنظيم الورد اليومي والعلامات المرجعية دون ضغط أو مقارنات رقمية.',
-          en: 'Gentle daily reading routines, bookmarks, and comfortable typography without gamified pressure.',
-        },
-        focusTopics: {
-          ar: ['الورد اليومي المنتظم', 'العلامات المرجعية', 'تكبير الخط والوضع الليلي'],
-          en: ['Steady daily portion', 'Personal bookmarks', 'Adjustable reading typography'],
+          ar: ['جدول الأجزاء الثلاثين', 'الورد اليومي المنتظم', 'تتبع نسبة الختمة'],
+          en: ['30-Juz tracker', 'Daily reading target', 'Completion progress'],
         },
         requiredLayers: ['scripture'],
       },
@@ -796,116 +809,35 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     id: 'library',
     order: 9,
     group: 'islamic',
-    iconKey: 'library',
-    title: { ar: 'المكتبة الإسلامية العامة', en: 'General Islamic Library' },
-    shortTitle: { ar: 'المكتبة الإسلامية', en: 'Islamic Library' },
-    subtitle: {
-      ar: 'مكتبة مصنّفة ومفهرسة للكتب والرسائل الموثّقة مع بطاقة الطبعة والمحقق وحقوق النشر',
-      en: 'A curated, cataloged library of verified Islamic books with edition, editor, and copyright records',
-    },
-    mission: {
-      ar: 'بناء مكتبة رقمية منضبطة تحترم حقوق التأليف والنشر والتحقيق العلمي، وتوفر بطاقة ببليوغرافية دقيقة لكل كتاب مع تصفح وبحث واقتباس موثّق.',
-      en: 'Build a disciplined digital library that honors copyright and critical scholarship, equipping every title with full bibliographic provenance and verified citation tools.',
-    },
-    whatYouWillFind: {
-      ar: [
-        'تصنيف موضوعي واضح يغطي علوم القرآن والحديث والفقه والتزكية والفكر والتاريخ.',
-        'بطاقة كاملة لكل كتاب: المؤلف، المحقق، دار النشر، الطبعة، وحالة حقوق الاستخدام.',
-        'فصل تام بين الكتب المتاحة ضمن الملكية العامة أو الترخيص المفتوح والكتب التعريفية فقط.',
-        'توثيق دقيق لطلبات الكتب الخاصة قبل إدراجها لتفادي أي تشابه في العناوين.',
-      ],
-      en: [
-        'Clear thematic shelving across Quranic studies, Hadith, Fiqh, spirituality, history, and ethics.',
-        'Full bibliographic cards: author, critical editor, publisher, edition, and licensing status.',
-        'Clear distinction between public-domain/licensed full texts and reference catalog entries.',
-        'Careful verification of specific requested titles before inclusion to prevent title ambiguity.',
-      ],
-    },
-    branches: [
-      {
-        id: 'library-classics',
-        title: { ar: 'أمهات التراث الإسلامي', en: 'Classical Heritage Works' },
-        summary: {
-          ar: 'كتب التراث المعتمدة ذات الطبعات المحققة والمصرح بإتاحتها للقراءة والدراسة.',
-          en: 'Foundational heritage books in critically verified, rights-cleared editions.',
-        },
-        focusTopics: {
-          ar: ['التزكية والرقائق', 'الأدب والأخلاق', 'أصول العلوم الشرعية'],
-          en: ['Spirituality & refinement', 'Literature & ethics', 'Foundational sciences'],
-        },
-        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
-      },
-      {
-        id: 'library-contemporary',
-        title: { ar: 'الدراسات المعاصرة والفكر الإسلامي', en: 'Contemporary Islamic Studies' },
-        summary: {
-          ar: 'دراسات معاصرة معتدلة تعالج قضايا الإنسان والمجتمع بتراخيص نشر نظامية.',
-          en: 'Balanced modern works addressing human and civic life under explicit publishing licenses.',
-        },
-        focusTopics: {
-          ar: ['الفكر الحضاري', 'التربية المعاصرة', 'قراءات مرجعية مختارة'],
-          en: ['Civilizational thought', 'Modern pedagogy', 'Selected reference guides'],
-        },
-        requiredLayers: ['editorial_summary', 'human_sciences'],
-      },
-      {
-        id: 'library-catalog-verification',
-        title: { ar: 'قائمة التثبّت من الطبعات والكتب المقترحة', en: 'Edition Verification Queue' },
-        summary: {
-          ar: 'سجل شفاف للكتب المقترح إضافتها والتي تنتظر تحديد النسخة الدقيقة أو التحقق من حقوقها.',
-          en: 'Transparent register of proposed titles awaiting edition confirmation or rights clearance.',
-        },
-        focusTopics: {
-          ar: ['تأكيد المؤلف والطبعة', 'مراجعة حقوق النشر', 'تجنب تشابه العناوين'],
-          en: ['Author & edition check', 'Copyright audit', 'Disambiguating shared titles'],
-        },
-        requiredLayers: ['editorial_summary'],
-      },
-    ],
-    specialNotice: {
-      type: 'licensing',
-      title: { ar: 'توضيح خاص بكتاب «الدر النظيم»', en: 'Verification Note Regarding “Al-Durr al-Nazim”' },
-      body: {
-        ar: 'يشترك عنوان «الدر النظيم» بين أكثر من مؤلف وكتاب في التراث الإسلامي. التزاماً بالأمانة العلمية، لن يُدرج أي كتاب تحت هذا الاسم أو يُنسب لمؤلف قبل تأكيد النسخة المقصودة (المؤلف أو صورة الغلاف أو بيانات الطبعة) والتحقق من حقوق الاستخدام.',
-        en: 'The title “Al-Durr al-Nazim” belongs to multiple distinct classical works by different authors. Out of scholarly integrity, no work will be listed or attributed under this title until the intended author, edition, or cover details and usage rights are confirmed.',
-      },
-    },
-    relatedIds: ['tafsir', 'seerah', 'scholars', 'my-library'],
-    targetPhase: 3,
-  },
-  {
-    id: 'scholars',
-    order: 9.5,
-    group: 'islamic',
     iconKey: 'landmark',
     title: {
-      ar: 'موسوعات العلماء الكبار (١٢ موسوعة)',
-      en: 'Grand Scholars’ Encyclopedias (12 Volumesets)',
+      ar: 'مكتبة كبار العلماء (١٣ موسوعة)',
+      en: 'Grand Scholars Library (13 Encyclopedias)',
     },
     shortTitle: {
-      ar: 'العلماء الكبار',
-      en: 'Grand Scholars',
+      ar: 'مكتبة كبار العلماء',
+      en: 'Grand Scholars Library',
     },
     subtitle: {
-      ar: '١٢ موسوعة علمية كاملة بالمجلدات والتصنيفات والاعتماد الأزهري — قابلة للزيادة والتوسّع بثماني لغات',
-      en: '12 complete multi-volume encyclopedias verified by Al-Azhar standards across 8 languages — architected for ongoing expansion',
+      ar: '١٣ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة بالمجلدات والأدلة الموثّقة بتسع لغات — مع أداة المقارنة وبطاقات الاقتباس',
+      en: '13 complete multi-volume encyclopedias of leading Al-Azhar & Sunni scholars across 9 languages — with side-by-side comparison & quote cards',
     },
     mission: {
-      ar: 'تقديم التراث العلمي لأعلام الأزهر وأهل السنّة والجماعة في موسوعات مستقلة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة والاعتمادات الأزهرية الموثّقة.',
-      en: 'Present the scholarly heritage of leading Al-Azhar and mainstream Sunni luminaries in dedicated multi-volume encyclopedias with authenticated citations and 8-language navigation.',
+      ar: 'جمع التراث العلمي الموثّق لكبار علماء الأزهر وأهل السنّة والجماعة في مكتبة واحدة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة من الكتاب والسنّة، مع مقارنة الآراء وصفحة مستقلة لكل عالم ومراجعة منهجية كاملة.',
+      en: 'Unite the verified scholarly heritage of leading Al-Azhar and mainstream Sunni luminaries into one structured library of dedicated multi-volume encyclopedias with side-by-side comparison, authenticated citations, and 9-language support.',
     },
     whatYouWillFind: {
       ar: [
-        '١٢ موسوعة مستقلة (الشعراوي، مصطفى محمود، محمد الغزالي، السيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، دراز، النووي، أبو حامد الغزالي، وزغلول النجار).',
-        'صفحة خاصة لكل عالم مع شريط تنقل كامل: رجوع، السابق، التالي، الرئيسية، وإغلاق.',
-        '٣ مجلدات و٦ أبواب موثّقة لكل عالم مع أدلة الكتاب والسنّة الصحيحة وضابط الفتوى الأزهري.',
-        'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٨ لغات مع تتبع القراءة والمحفوظات.',
+        '١٣ موسوعة مستقلة لكبار العلماء: الإمام الأكبر أحمد الطيب، الإمام الشعراوي، د. مصطفى محمود، الشيخ سيد سابق، الإمام محمود شلتوت، الإمام محمد أبو زهرة، الإمام عبد الحليم محمود، الإمام محمد سيد طنطاوي، د. محمد عبد الله دراز، الإمام النووي، الإمام أبو حامد الغزالي، الشيخ محمد الغزالي، ود. زغلول النجار.',
+        'أداة «مقارنة الآراء والمنهج» لمقارنة ٢ إلى ٣ من كبار العلماء جنباً إلى جنب في القضايا الفكرية والفقهية والتربوية.',
+        'بطاقات اقتباسات قابلة للتحميل بدقة عالية وتشغيل صوتي للأبواب مع صفحة خاصة لكل عالم وشريط تنقل كامل.',
+        'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٩ لغات (بما فيها الإسبانية) مع تتبع القراءة والمحفوظات.',
       ],
       en: [
-        '12 dedicated encyclopedias including Al-Shaarawi, Mustafa Mahmoud, Muhammad al-Ghazali, Sayyid Sabiq, Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, and Dr. Zaghloul El-Naggar.',
-        'Dedicated full page per scholar with Back, Previous/Next Scholar, Home, and Close controls.',
-        '3 structured volumes and 6 verified chapters per scholar grounded in Quran, Sahih Hadith, and Al-Azhar standards.',
-        'Full 8-language localization with reading progress tracking, bookmarks, audio, and card studio export.',
+        '13 dedicated encyclopedias including Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, Muhammad al-Ghazali, and Dr. Zaghloul El-Naggar.',
+        'Side-by-side Scholar Comparison tool across creed, family, ethics, Maqasid, Tafsir, and Sunnah.',
+        'HD downloadable Scholar Quote Cards, offline chapter audio playback, and dedicated pages with Back/Next/Home controls.',
+        'Full 9-language localization (including Spanish) with reading progress tracking, bookmarks, and card studio export.',
       ],
     },
     branches: [
@@ -926,12 +858,12 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'scholars-fiqh-aqidah',
         title: { ar: 'الفقه والفتاوى والعقيدة واليقين', en: 'Fiqh, Creed & Certainty' },
         summary: {
-          ar: 'فقه السنّة للسيد سابق، وفتاوى شلتوت، وأصول أبو زهرة، ويقينيات مصطفى محمود، والآيات الكونية لزغلول النجار.',
-          en: 'Sayyid Sabiq, Imam Shaltout, Abu Zahra, Dr. Mustafa Mahmoud, and Prof. Dr. Zaghloul El-Naggar.',
+          ar: 'الإمام الأكبر أحمد الطيب، فقه السنّة للسيد سابق، وفتاوى شلتوت، وأصول أبو زهرة، ويقينيات مصطفى محمود، والآيات الكونية لزغلول النجار.',
+          en: 'Grand Imam Ahmed Al-Tayeb, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Dr. Mustafa Mahmoud, and Prof. Dr. Zaghloul El-Naggar.',
         },
         focusTopics: {
-          ar: ['الفقه المقارن', 'مقاصد الشريعة', 'اليقين والآيات الكونية'],
-          en: ['Comparative Fiqh', 'Maqasid al-Shariah', 'Certainty & Cosmic Signs'],
+          ar: ['الوسطية والعقيدة الأزهرية', 'الفقه المقارن', 'مقاصد الشريعة', 'اليقين والآيات الكونية'],
+          en: ['Al-Azhar Moderation', 'Comparative Fiqh', 'Maqasid al-Shariah', 'Certainty & Cosmic Signs'],
         },
         requiredLayers: ['fiqh_opinion', 'editorial_summary'],
       },
@@ -960,7 +892,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         en: 'All encyclopedias and legal summaries adhere strictly to balanced Al-Azhar Sunni scholarship and authenticated citations; specific personal legal cases should always be confirmed directly with Dar al-Ifta or qualified muftis.',
       },
     },
-    relatedIds: ['library', 'tafsir', 'fiqh', 'yaqeen'],
+    relatedIds: ['tafsir', 'fiqh', 'yaqeen', 'my-library'],
     targetPhase: 1,
     stage1Interactive: true,
   },

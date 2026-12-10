@@ -11,8 +11,9 @@ export interface KidsProphetVideoEpisode {
   quranRefEn: string;
   archiveId: string;
   fileName: string;
-  summary: Record<AppLocale, string>;
-  moral: Record<AppLocale, string>;
+  youtubeId?: string;
+  summary: Partial<Record<AppLocale, string>> & { ar: string; en: string };
+  moral: Partial<Record<AppLocale, string>> & { ar: string; en: string };
 }
 
 const ARCHIVE_ID = 'qessas-alanbiyaa-cartoon';
@@ -23,7 +24,7 @@ export const KIDS_PROPHET_VIDEOS: KidsProphetVideoEpisode[] = [
     episodeNumber: 1,
     prophetAr: 'سيدنا آدم عليه السلام',
     prophetEn: 'Prophet Adam (AS)',
-    prophetNames: { fr: 'Prophète Adam', nl: 'Profeet Adam', de: 'Prophet Adam', tr: 'Hz. Âdem', id: 'Nabi Adam AS', it: 'Profeta Adamo' },
+    prophetNames: { es: 'Profeta Adán (AS)', fr: 'Prophète Adam', nl: 'Profeet Adam', de: 'Prophet Adam', tr: 'Hz. Âdem', id: 'Nabi Adam AS', it: 'Profeta Adamo' },
     duration: '15:44',
     quranRefAr: 'سورة البقرة (٣٠–٣٧)',
     quranRefEn: 'Surah Al-Baqarah (2:30–37)',
@@ -32,6 +33,7 @@ export const KIDS_PROPHET_VIDEOS: KidsProphetVideoEpisode[] = [
     summary: {
       ar: 'خلق الله سيدنا آدم عليه السلام بيديه الكريمتين، وعلّمه أسماء كل شيء، وأسكنه الجنة مع أمنا حواء، وعلّمنا من قصته كيف نعتذر ونتوب إلى الله بسرعة إذا أخطأنا.',
       en: 'Allah created Prophet Adam (AS), taught him the names of all things, and placed him in Paradise. His story teaches children to always seek forgiveness quickly and trust Allah’s mercy.',
+      es: 'Allah creó al Profeta Adán (AS), le enseñó los nombres de todas las cosas y lo colocó en el Paraíso. Su historia nos enseña a pedir perdón con sinceridad y confiar en la misericordia de Allah.',
       fr: 'Allah créa le Prophète Adam, lui enseigna les noms de toute chose et le plaça au Paradis. Son histoire nous apprend à demander pardon avec sincérité.',
       nl: 'Allah schiep Profeet Adam, leerde hem alle namen en plaatste hem in het Paradijs. Zijn verhaal leert ons snel vergeving te vragen.',
       de: 'Allah erschuf den Propheten Adam und lehrte ihn alle Namen. Seine Geschichte zeigt uns, wie wichtig schnelle Reue und Vergebung sind.',
@@ -756,62 +758,56 @@ export const KIDS_PROPHET_VIDEOS: KidsProphetVideoEpisode[] = [
   },
 ];
 
-// Verified h.264 IA fast-start (moov-at-byte-0) derivative files for instant browser streaming.
-// Episodes not in this set already have moov at byte 0 in their original .mp4 file.
-const EPISODES_WITH_IA_FASTSTART = new Set<string>([
-  'ep-01-adam',
-  'ep-03-nuh',
-  'ep-04-hud',
-  'ep-05-salih',
-  'ep-06-ibrahim',
-  'ep-08-ismail',
-  'ep-09-ishaq',
-  'ep-10-yaqub',
-  'ep-11-yusuf',
-  'ep-12-ayyub',
-  'ep-14-shuayb',
-  'ep-15-musa',
-  'ep-17-dawud',
-  'ep-20-yunus',
-  'ep-22-isa',
-  'ep-23-muhammad',
-]);
+// Verified embeddable YouTube IDs (validated via youtube.com/oembed) for all 23 Claymation Prophet Stories
+export const PROPHET_EPISODE_YOUTUBE_IDS: Record<string, string> = {
+  'ep-01-adam': '0xThzWOsIwE',
+  'ep-02-idris': 'JNLz48tNvn8',
+  'ep-03-nuh': 'N0g0cQ7PnSM',
+  'ep-04-hud': 'dgN9RaQr6X4',
+  'ep-05-salih': 'rksrwt4qn90',
+  'ep-06-ibrahim': 'ZtR93K4ASxE',
+  'ep-07-lut': 'QzJ2aH2KBlA',
+  'ep-08-ismail': '71whxfmDaew',
+  'ep-09-ishaq': 'sTQKNuZv3YU',
+  'ep-10-yaqub': 'ts2-q1UnXdI',
+  'ep-11-yusuf': 'tNdhGGwgJIw',
+  'ep-12-ayyub': 'NJjYYlNRyNU',
+  'ep-13-dhulkifl': 'cO33_9hWzVM',
+  'ep-14-shuayb': 'tqOjfblXFbs',
+  'ep-15-musa': '5olbxpYEsiE',
+  'ep-16-harun': 'L7DmxpqSBUM',
+  'ep-17-dawud': 'G8FN-9-dNOU',
+  'ep-18-sulaiman': 'omoJxf4BPXw',
+  'ep-19-ilyas': 'j0bxxWb2ltI',
+  'ep-20-yunus': 'zRkZaFTfhUU',
+  'ep-21-zakariyya-yahya': 'hSGwJqiNVJY',
+  'ep-22-isa': 'FYUe9tv6Igg',
+  'ep-23-muhammad': 'NCt6pThKHlY',
+};
 
-export function getProphetFastStartFileName(ep: KidsProphetVideoEpisode): string {
-  if (EPISODES_WITH_IA_FASTSTART.has(ep.id) && ep.fileName.endsWith('.mp4')) {
-    return `${ep.fileName.slice(0, -4)}.ia.mp4`;
-  }
-  return ep.fileName;
+export function getProphetYouTubeId(ep: KidsProphetVideoEpisode): string {
+  return ep.youtubeId || PROPHET_EPISODE_YOUTUBE_IDS[ep.id] || '0xThzWOsIwE';
 }
 
-export function getProphetVideoSources(ep: KidsProphetVideoEpisode): string[] {
-  const fastFile = encodeURIComponent(getProphetFastStartFileName(ep));
-  const origFile = encodeURIComponent(ep.fileName);
-  return [
-    // 1. Direct fast-start primary mirror (zero 302 redirect latency, moov at byte 0)
-    `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${fastFile}`,
-    // 2. Direct fast-start secondary mirror
-    `https://ia801008.us.archive.org/9/items/${ep.archiveId}/${fastFile}`,
-    // 3. Canonical archive download with fast-start file
-    `https://archive.org/download/${ep.archiveId}/${fastFile}`,
-    // 4. Original file fallback on direct mirror
-    `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${origFile}`,
-  ];
+/**
+ * Fast, lightweight privacy-enhanced YouTube embed URL:
+ * Starts at adaptive medium/lightweight quality (vq=medium) for instant playback without buffering,
+ * while letting viewers raise resolution anytime via YouTube's built-in settings gear icon.
+ */
+export function getProphetVideoEmbedUrl(ep: KidsProphetVideoEpisode, autoplay = true): string {
+  const ytId = getProphetYouTubeId(ep);
+  const autoParam = autoplay ? '1' : '0';
+  return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${autoParam}&rel=0&modestbranding=1&playsinline=1&vq=medium&iv_load_policy=3`;
 }
 
-export function getProphetVideoStreamUrl(ep: KidsProphetVideoEpisode): string {
-  return getProphetVideoSources(ep)[0];
-}
-
-export function getProphetVideoEmbedUrl(ep: KidsProphetVideoEpisode): string {
-  const fastFile = encodeURIComponent(getProphetFastStartFileName(ep));
-  return `https://archive.org/embed/${ep.archiveId}/${fastFile}?autoplay=1`;
+export function getProphetVideoWatchUrl(ep: KidsProphetVideoEpisode): string {
+  const ytId = getProphetYouTubeId(ep);
+  return `https://www.youtube.com/watch?v=${ytId}`;
 }
 
 export function getProphetVideoPosterUrl(ep: KidsProphetVideoEpisode): string {
-  const baseName = ep.fileName.replace(/\.mp4$/i, '');
-  const thumbFile = encodeURIComponent(`${baseName}_000030.jpg`);
-  return `https://ia601008.us.archive.org/9/items/${ep.archiveId}/${ep.archiveId}.thumbs/${thumbFile}`;
+  const ytId = getProphetYouTubeId(ep);
+  return `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`;
 }
 
 export function getLocalizedProphetName(ep: KidsProphetVideoEpisode, locale: AppLocale): string {

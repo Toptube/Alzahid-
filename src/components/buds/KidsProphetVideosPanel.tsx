@@ -4,10 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
-  Loader2,
-  Maximize2,
   Play,
-  RefreshCw,
   Star,
   Subtitles,
 } from 'lucide-react';
@@ -17,7 +14,6 @@ import {
   getLocalizedProphetName,
   getProphetVideoEmbedUrl,
   getProphetVideoPosterUrl,
-  getProphetVideoSources,
   KIDS_PROPHET_VIDEOS,
   type KidsProphetVideoEpisode,
 } from '../../data/kidsProphetVideos';
@@ -32,7 +28,6 @@ const VIDEO_UI_COPY: Record<
     heading: string;
     subtitle: string;
     episodePrefix: string;
-    fullscreenLandscape: string;
     subtitlesOn: string;
     subtitlesOff: string;
     storySummaryTitle: string;
@@ -40,137 +35,154 @@ const VIDEO_UI_COPY: Record<
     prevEpisode: string;
     nextEpisode: string;
     watchedBadge: string;
+    markWatchedBtn: string;
     catalogTitle: string;
-    languageCaptionHint: string;
+    qualityTip: string;
   }
 > = {
   ar: {
     badge: 'مسلسل قصص الأنبياء بالصلصال · مراجعة الأزهر الشريف',
     heading: 'سينما براعم الزاهد — قصص الأنبياء كاملة بالترتيب',
-    subtitle: '٢٣ حلقة كرتونية هادفة مرتّبة من سيدنا آدم إلى سيدنا محمد ﷺ — تعمل مباشرة داخل الصفحة مع ملء الشاشة والوضع العرضي.',
+    subtitle: '٢٣ حلقة كرتونية هادفة مرتّبة من سيدنا آدم إلى سيدنا محمد ﷺ — بث سريع وخفيف مباشرة داخل الصفحة.',
     episodePrefix: 'الحلقة',
-    fullscreenLandscape: 'ملء الشاشة بالعرض',
-    subtitlesOn: 'الشرح المصاحب مفعل',
-    subtitlesOff: 'الشرح المصاحب مخفي',
+    subtitlesOn: 'العبرة مفعلة',
+    subtitlesOff: 'العبرة مخفية',
     storySummaryTitle: 'حكاية الحلقة بلغة بسيطة للأبطال',
     moralTitle: 'ماذا تعلّمنا من هذه القصة؟',
     prevEpisode: 'الحلقة السابقة',
     nextEpisode: 'الحلقة التالية',
     watchedBadge: 'شاهدتها ✓',
+    markWatchedBtn: 'أتممت المشاهدة (+٢ نجمة)',
     catalogTitle: 'قائمة الحلقات بالترتيب الزمني (٢٣ حلقة)',
-    languageCaptionHint: 'مترجمة تلقائياً حسب لغتك المختارة في التطبيق',
+    qualityTip: 'تعمل بجودة خفيفة وسريعة تلقائياً ويمكنك رفع الجودة من ترس الإعدادات داخل الفيديو',
   },
   en: {
     badge: 'Classic Claymation Prophet Stories · Al-Azhar Reviewed',
     heading: 'Al-Zahid Buds Cinema — Complete Prophet Stories in Order',
-    subtitle: '23 chronological animated episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ — plays directly inline with fullscreen & landscape support.',
+    subtitle: '23 chronological animated episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ — fast, lightweight streaming directly inline.',
     episodePrefix: 'Episode',
-    fullscreenLandscape: 'Fullscreen Landscape',
-    subtitlesOn: 'Caption Banner ON',
-    subtitlesOff: 'Caption Banner OFF',
+    subtitlesOn: 'Moral Banner ON',
+    subtitlesOff: 'Moral Banner OFF',
     storySummaryTitle: 'Kid-Friendly Story Summary',
     moralTitle: 'What Did We Learn?',
     prevEpisode: 'Previous Episode',
     nextEpisode: 'Next Episode',
     watchedBadge: 'Watched ✓',
+    markWatchedBtn: 'Mark Watched (+2 Stars)',
     catalogTitle: 'All Episodes in Chronological Order (23)',
-    languageCaptionHint: 'Automatically translated into your selected language',
+    qualityTip: 'Starts in lightweight smooth quality — adjust resolution anytime via the player gear icon',
+  },
+  es: {
+    badge: 'Historias de los Profetas en Animación · Revisadas por Al-Azhar',
+    heading: 'Cine Infantil Al-Zahid — 23 Historias de los Profetas en Orden',
+    subtitle: '23 episodios animados cronológicos desde el Profeta Adán (AS) hasta el Profeta Muhammad ﷺ — reproducción rápida y ligera.',
+    episodePrefix: 'Episodio',
+    subtitlesOn: 'Moraleja ACTIVA',
+    subtitlesOff: 'Moraleja OCULTA',
+    storySummaryTitle: 'Resumen sencillo para los niños',
+    moralTitle: '¿Qué aprendimos de esta historia?',
+    prevEpisode: 'Episodio anterior',
+    nextEpisode: 'Siguiente episodio',
+    watchedBadge: 'Visto ✓',
+    markWatchedBtn: 'Marcar como visto (+2 estrellas)',
+    catalogTitle: 'Todos los episodios en orden cronológico (23)',
+    qualityTip: 'Comienza en calidad ligera y fluida — puedes ajustar la resolución en el icono de ajustes del video',
   },
   fr: {
     badge: 'Histoires des Prophètes en Pâte à Modeler · Revues par Al-Azhar',
     heading: 'Cinéma des Enfants — 23 Histoires des Prophètes',
-    subtitle: '23 épisodes chronologiques d’Adam à Mohammed ﷺ, lecture directe avec plein écran.',
+    subtitle: '23 épisodes chronologiques d’Adam à Mohammed ﷺ, lecture rapide et fluide directement ici.',
     episodePrefix: 'Épisode',
-    fullscreenLandscape: 'Plein écran paysage',
-    subtitlesOn: 'Sous-titres activés',
-    subtitlesOff: 'Sous-titres masqués',
+    subtitlesOn: 'Leçon activée',
+    subtitlesOff: 'Leçon masquée',
     storySummaryTitle: 'Résumé de l’épisode pour les enfants',
     moralTitle: 'La leçon du jour',
     prevEpisode: 'Précédent',
     nextEpisode: 'Suivant',
     watchedBadge: 'Vu ✓',
+    markWatchedBtn: 'Marquer vu (+2 étoiles)',
     catalogTitle: 'Tous les épisodes dans l’ordre (23)',
-    languageCaptionHint: 'Traduit automatiquement selon votre langue',
+    qualityTip: 'Qualité légère et fluide — modifiable dans les paramètres du lecteur',
   },
   nl: {
     badge: 'Profetenverhalen Animatie · Al-Azhar Gekeurd',
     heading: 'Al-Zahid Kinderbioscoop — 23 Profetenverhalen',
-    subtitle: '23 chronologische afleveringen van Profeet Adam tot Profeet Mohammed ﷺ.',
+    subtitle: '23 chronologische afleveringen van Profeet Adam tot Profeet Mohammed ﷺ, snel en soepel afgespeeld.',
     episodePrefix: 'Aflevering',
-    fullscreenLandscape: 'Volledig scherm',
-    subtitlesOn: 'Ondertiteling AAN',
-    subtitlesOff: 'Ondertiteling UIT',
+    subtitlesOn: 'Les AAN',
+    subtitlesOff: 'Les UIT',
     storySummaryTitle: 'Kindvriendelijke samenvatting',
     moralTitle: 'Wat leren we hiervan?',
     prevEpisode: 'Vorige',
     nextEpisode: 'Volgende',
     watchedBadge: 'Bekeken ✓',
+    markWatchedBtn: 'Bekeken (+2 sterren)',
     catalogTitle: 'Alle 23 afleveringen op volgorde',
-    languageCaptionHint: 'Automatisch vertaald naar jouw taal',
+    qualityTip: 'Start snel in lichte kwaliteit — aanpasbaar via het tandwielicoon',
   },
   de: {
     badge: 'Prophetengeschichten Knet-Animation · Al-Azhar Geprüft',
     heading: 'Kinderkino — 23 Prophetengeschichten der Reihe nach',
-    subtitle: '23 chronologische Folgen von Prophet Adam bis Prophet Muhammad ﷺ.',
+    subtitle: '23 chronologische Folgen von Prophet Adam bis Prophet Muhammad ﷺ — schnell und flüssig abspielbar.',
     episodePrefix: 'Folge',
-    fullscreenLandscape: 'Vollbild Querformat',
-    subtitlesOn: 'Untertitel AN',
-    subtitlesOff: 'Untertitel AUS',
+    subtitlesOn: 'Lehre AN',
+    subtitlesOff: 'Lehre AUS',
     storySummaryTitle: 'Kinderfreundliche Zusammenfassung',
     moralTitle: 'Was lernen wir daraus?',
     prevEpisode: 'Vorherige',
     nextEpisode: 'Nächste',
     watchedBadge: 'Gesehen ✓',
+    markWatchedBtn: 'Als gesehen markieren (+2 Sterne)',
     catalogTitle: 'Alle 23 Folgen in Reihenfolge',
-    languageCaptionHint: 'Automatisch in deiner Sprache übersetzt',
+    qualityTip: 'Startet leicht & flüssig — Qualität jederzeit im Player-Menü anpassbar',
   },
   tr: {
     badge: 'Peygamber Hikayeleri Çizgi Film · Ezher Onaylı',
     heading: 'Çocuk Sineması — Sıralı 23 Peygamber Kıssası',
-    subtitle: 'Hz. Âdem’den Hz. Muhammed’e ﷺ kronolojik 23 bölüm, tam ekran destekli.',
+    subtitle: 'Hz. Âdem’den Hz. Muhammed’e ﷺ kronolojik 23 bölüm, hızlı ve kesintisiz izleme.',
     episodePrefix: 'Bölüm',
-    fullscreenLandscape: 'Tam Ekran Yatay',
-    subtitlesOn: 'Altyazı Açık',
-    subtitlesOff: 'Altyazı Kapalı',
+    subtitlesOn: 'Ders Açık',
+    subtitlesOff: 'Ders Kapalı',
     storySummaryTitle: 'Çocuklar İçin Bölüm Özeti',
     moralTitle: 'Bu Kıssadan Ne Öğrendik?',
     prevEpisode: 'Önceki',
     nextEpisode: 'Sonraki',
     watchedBadge: 'İzlendi ✓',
+    markWatchedBtn: 'İzledim (+2 Yıldız)',
     catalogTitle: 'Kronolojik Tüm Bölümler (23)',
-    languageCaptionHint: 'Seçtiğiniz dile otomatik çevrilir',
+    qualityTip: 'Hızlı ve hafif kalitede açılır — ayarlardan çözünürlüğü yükseltebilirsiniz',
   },
   id: {
     badge: 'Kartun Kisah Para Nabi · Tinjauan Al-Azhar',
     heading: 'Bioskop Anak — 23 Kisah Para Nabi Berurutan',
-    subtitle: '23 episode kronologis dari Nabi Adam AS hingga Nabi Muhammad ﷺ langsung di dalam aplikasi.',
+    subtitle: '23 episode kronologis dari Nabi Adam AS hingga Nabi Muhammad ﷺ, cepat dan lancar.',
     episodePrefix: 'Episode',
-    fullscreenLandscape: 'Layar Penuh Lanskap',
-    subtitlesOn: 'Teks Terjemahan AKTIF',
-    subtitlesOff: 'Teks Terjemahan MATI',
+    subtitlesOn: 'Hikmah AKTIF',
+    subtitlesOff: 'Hikmah MATI',
     storySummaryTitle: 'Ringkasan Cerita untuk Anak',
     moralTitle: 'Pelajaran yang Kita Ambil',
     prevEpisode: 'Sebelumnya',
     nextEpisode: 'Berikutnya',
     watchedBadge: 'Ditonton ✓',
+    markWatchedBtn: 'Selesai Ditonton (+2 Bintang)',
     catalogTitle: 'Daftar 23 Episode Berurutan',
-    languageCaptionHint: 'Otomatis diterjemahkan sesuai bahasamu',
+    qualityTip: 'Memutar ringan dan cepat — kualitas dapat diubah lewat ikon pengaturan video',
   },
   it: {
     badge: 'Storie dei Profeti Animate · Revisionate da Al-Azhar',
     heading: 'Cinema dei Bambini — 23 Storie dei Profeti in Ordine',
-    subtitle: '23 episodi cronologici da Adamo al Profeta Muhammad ﷺ con schermo intero.',
+    subtitle: '23 episodi cronologici da Adamo al Profeta Muhammad ﷺ con riproduzione rapida e leggera.',
     episodePrefix: 'Episodio',
-    fullscreenLandscape: 'Schermo intero',
-    subtitlesOn: 'Sottotitoli ON',
-    subtitlesOff: 'Sottotitoli OFF',
+    subtitlesOn: 'Morale ON',
+    subtitlesOff: 'Morale OFF',
     storySummaryTitle: 'Riassunto semplice per bambini',
     moralTitle: 'Cosa impariamo da questa storia?',
     prevEpisode: 'Precedente',
     nextEpisode: 'Successivo',
     watchedBadge: 'Visto ✓',
+    markWatchedBtn: 'Segna visto (+2 stelle)',
     catalogTitle: 'Tutti i 23 episodi in ordine',
-    languageCaptionHint: 'Tradotto automaticamente nella tua lingua',
+    qualityTip: 'Avvio leggero e fluido — puoi regolare la qualità dal menu del player',
   },
 };
 
@@ -197,19 +209,10 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
   const [activeEp, setActiveEp] = useState<KidsProphetVideoEpisode | null>(null);
   const [watchedIds, setWatchedIds] = useState<string[]>(() => loadWatchedIds());
   const [showCaptions, setShowCaptions] = useState<boolean>(true);
-  const [mirrorIdx, setMirrorIdx] = useState<number>(0);
-  const [useEmbedPlayer, setUseEmbedPlayer] = useState<boolean>(false);
-  const [isBuffering, setIsBuffering] = useState<boolean>(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const activeIdx = useMemo(
     () => (activeEp ? KIDS_PROPHET_VIDEOS.findIndex((e) => e.id === activeEp.id) : -1),
-    [activeEp]
-  );
-
-  const activeSources = useMemo(
-    () => (activeEp ? getProphetVideoSources(activeEp) : []),
     [activeEp]
   );
 
@@ -221,43 +224,6 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
     }
   }, [watchedIds]);
 
-  // Reset mirror/embed state cleanly whenever episode changes
-  useEffect(() => {
-    if (!activeEp) return;
-    setMirrorIdx(0);
-    setUseEmbedPlayer(false);
-    setIsBuffering(true);
-  }, [activeEp?.id]);
-
-  // Smart stall guard: if direct HTML5 stream hasn't become playable in 9s, auto-advance mirror or switch to embed player
-  useEffect(() => {
-    if (!activeEp || useEmbedPlayer || !isBuffering) return;
-    const timer = window.setTimeout(() => {
-      const vid = videoRef.current;
-      if (vid && vid.readyState >= 2) {
-        setIsBuffering(false);
-        return;
-      }
-      if (mirrorIdx < activeSources.length - 1) {
-        setMirrorIdx((prev) => prev + 1);
-      } else {
-        setUseEmbedPlayer(true);
-        setIsBuffering(false);
-      }
-    }, 9000);
-    return () => window.clearTimeout(timer);
-  }, [activeEp, mirrorIdx, useEmbedPlayer, isBuffering, activeSources.length]);
-
-  const handleVideoSourceError = () => {
-    if (mirrorIdx < activeSources.length - 1) {
-      setMirrorIdx((prev) => prev + 1);
-      setIsBuffering(true);
-    } else {
-      setUseEmbedPlayer(true);
-      setIsBuffering(false);
-    }
-  };
-
   const selectEpisode = (ep: KidsProphetVideoEpisode) => {
     setActiveEp(ep);
     requestAnimationFrame(() => {
@@ -265,34 +231,13 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
     });
   };
 
-  const handleVideoEnded = () => {
-    if (activeEp && !watchedIds.includes(activeEp.id)) {
-      setWatchedIds((prev) => [...prev, activeEp.id]);
+  const handleMarkWatched = (epId: string) => {
+    if (!watchedIds.includes(epId)) {
+      setWatchedIds((prev) => [...prev, epId]);
       if (loadWorshipPrefs().soundEnabled) {
         playCompletionChime();
       }
       onEarnStars?.(2);
-    }
-  };
-
-  const handleFullscreenLandscape = async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      const webkitVideo = video as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-      if (video.requestFullscreen) {
-        await video.requestFullscreen();
-      } else if (webkitVideo.webkitEnterFullscreen) {
-        webkitVideo.webkitEnterFullscreen();
-      }
-      const orientation = screen.orientation as ScreenOrientation & {
-        lock?: (mode: string) => Promise<void>;
-      };
-      if (orientation?.lock) {
-        await orientation.lock('landscape').catch(() => {});
-      }
-    } catch {
-      // ignore if browser blocks orientation lock
     }
   };
 
@@ -305,6 +250,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
   const backToListLabel: Record<AppLocale, string> = {
     ar: 'رجوع لقائمة الحلقات',
     en: 'Back to Episodes',
+    es: 'Volver a los episodios',
     fr: 'Retour aux épisodes',
     nl: 'Terug naar afleveringen',
     de: 'Zurück zu den Folgen',
@@ -316,6 +262,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
   const homeLabel: Record<AppLocale, string> = {
     ar: 'الرئيسية',
     en: 'Home',
+    es: 'Inicio',
     fr: 'Accueil',
     nl: 'Start',
     de: 'Startseite',
@@ -324,8 +271,9 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
     it: 'Home',
   };
 
-  // FULL-PAGE FOCUSED EPISODE THEATER VIEW (opens immediately when user taps any episode!)
+  // FULL-PAGE FOCUSED FAST YOUTUBE EPISODE THEATER VIEW
   if (activeEp) {
+    const isWatched = watchedIds.includes(activeEp.id);
     return (
       <div ref={stageRef} className="space-y-4 animate-fadeIn">
         {/* Top Back / Home / Episode Counter Bar */}
@@ -334,7 +282,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
             <button
               type="button"
               onClick={() => setActiveEp(null)}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <PrevIcon className="w-4 h-4 shrink-0" />
               <span>{backToListLabel[locale] || backToListLabel.en}</span>
@@ -342,7 +290,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer hover:border-[var(--zahed-gold)]"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer hover:border-[var(--zahed-gold)]"
             >
               <span>{homeLabel[locale] || homeLabel.en}</span>
             </button>
@@ -352,7 +300,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
           </span>
         </div>
 
-        {/* Focused Video Theater */}
+        {/* Focused Fast YouTube Video Theater (Single Reliable Player — Zero Black Screen) */}
         <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] overflow-hidden shadow-sm">
           <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -377,31 +325,6 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (useEmbedPlayer) {
-                      setUseEmbedPlayer(false);
-                      setMirrorIdx(0);
-                      setIsBuffering(true);
-                    } else {
-                      setUseEmbedPlayer(true);
-                      setIsBuffering(false);
-                    }
-                  }}
-                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>
-                    {useEmbedPlayer
-                      ? isAr
-                        ? 'المشغّل السريع'
-                        : 'Direct Player'
-                      : isAr
-                        ? 'مشغّل بديل'
-                        : 'Alt Player'}
-                  </span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => setShowCaptions((v) => !v)}
                   className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                     showCaptions
@@ -412,58 +335,34 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
                   <Subtitles className="w-3.5 h-3.5" />
                   <span>{showCaptions ? copy.subtitlesOn : copy.subtitlesOff}</span>
                 </button>
-                {!useEmbedPlayer && (
-                  <button
-                    type="button"
-                    onClick={() => void handleFullscreenLandscape()}
-                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span>{copy.fullscreenLandscape}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleMarkWatched(activeEp.id)}
+                  disabled={isWatched}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    isWatched
+                      ? 'bg-emerald-500/25 text-emerald-200 cursor-default'
+                      : 'bg-white/15 hover:bg-white/25 text-white'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{isWatched ? copy.watchedBadge : copy.markWatchedBtn}</span>
+                </button>
               </div>
             </div>
           </div>
 
+          {/* Direct Lightweight YouTube Privacy-Enhanced Embed */}
           <div className="relative bg-black">
-            {useEmbedPlayer ? (
-              <iframe
-                key={`embed-${activeEp.id}`}
-                src={getProphetVideoEmbedUrl(activeEp)}
-                title={episodeTitle(activeEp)}
-                allow="autoplay; fullscreen; picture-in-picture"
-                allowFullScreen
-                className="w-full aspect-video max-h-[520px] border-0 bg-black"
-              />
-            ) : (
-              <>
-                <video
-                  key={`${activeEp.id}-m${mirrorIdx}`}
-                  ref={videoRef}
-                  src={activeSources[mirrorIdx] || activeSources[0]}
-                  poster={getProphetVideoPosterUrl(activeEp)}
-                  controls
-                  autoPlay
-                  playsInline
-                  preload="auto"
-                  onLoadStart={() => setIsBuffering(true)}
-                  onLoadedData={() => setIsBuffering(false)}
-                  onCanPlay={() => setIsBuffering(false)}
-                  onPlaying={() => setIsBuffering(false)}
-                  onWaiting={() => setIsBuffering(true)}
-                  onError={handleVideoSourceError}
-                  onEnded={handleVideoEnded}
-                  className="w-full aspect-video max-h-[520px] bg-black"
-                />
-                {isBuffering && (
-                  <div className="pointer-events-none absolute top-3 end-3 rounded-lg bg-black/75 border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white inline-flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--zahed-gold)]" />
-                    <span>{isAr ? 'جارٍ تحميل الحلقة...' : 'Loading episode...'}</span>
-                  </div>
-                )}
-              </>
-            )}
+            <iframe
+              key={`yt-${activeEp.id}`}
+              src={getProphetVideoEmbedUrl(activeEp, true)}
+              title={episodeTitle(activeEp)}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="w-full aspect-video max-h-[540px] border-0 bg-black"
+            />
             {showCaptions && (
               <div className="bg-[var(--zahed-midnight)]/95 text-[var(--zahed-ivory)] px-4 py-2.5 border-t border-[var(--zahed-gold)]/30">
                 <p className="text-xs sm:text-sm font-semibold leading-relaxed text-center">
@@ -473,7 +372,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
             )}
           </div>
 
-          {/* Prev / Next Episode Controls */}
+          {/* Prev / Next Episode Controls + Quality Tip */}
           <div className="p-3 sm:p-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2">
             <button
               type="button"
@@ -481,14 +380,14 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
               onClick={() => {
                 if (activeIdx > 0) selectEpisode(KIDS_PROPHET_VIDEOS[activeIdx - 1]);
               }}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <PrevIcon className="w-4 h-4" />
               <span>{copy.prevEpisode}</span>
             </button>
 
-            <span className="text-[11px] font-semibold text-[var(--text-muted)] text-center hidden sm:inline">
-              {copy.languageCaptionHint}
+            <span className="text-[11px] font-medium text-[var(--text-muted)] text-center hidden md:inline">
+              {copy.qualityTip}
             </span>
 
             <button
@@ -499,7 +398,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
                   selectEpisode(KIDS_PROPHET_VIDEOS[activeIdx + 1]);
                 }
               }}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{copy.nextEpisode}</span>
               <NextIcon className="w-4 h-4" />
@@ -530,7 +429,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
     );
   }
 
-  // CHRONOLOGICAL 23-EPISODE CATALOG VIEW (Tap any episode to open full-page theater!)
+  // CHRONOLOGICAL 23-EPISODE CATALOG VIEW WITH FAST YOUTUBE THUMBNAILS
   return (
     <div ref={stageRef} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -548,7 +447,7 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {KIDS_PROPHET_VIDEOS.map((ep) => {
           const isWatched = watchedIds.includes(ep.id);
           return (
@@ -556,30 +455,44 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
               key={ep.id}
               type="button"
               onClick={() => selectEpisode(ep)}
-              className="p-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)] hover:bg-[var(--bg-canvas)] text-[var(--text-primary)] text-start transition-colors cursor-pointer flex items-center justify-between gap-3"
+              className="group rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)] hover:bg-[var(--bg-canvas)] text-[var(--text-primary)] text-start transition-all cursor-pointer overflow-hidden flex flex-col"
             >
-              <div className="min-w-0 space-y-1">
-                <div className="text-[11px] font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                  <span>
-                    {copy.episodePrefix} {ep.episodeNumber}
+              {/* Lightweight YouTube Thumbnail Preview */}
+              <div className="relative aspect-video w-full bg-[var(--zahed-midnight)] overflow-hidden">
+                <img
+                  src={getProphetVideoPosterUrl(ep)}
+                  alt={getLocalizedProphetName(ep, locale)}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent flex items-center justify-center">
+                  <span className="w-11 h-11 rounded-full bg-[var(--zahed-petrol)]/90 text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/70 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                    <Play className="w-5 h-5 fill-current ms-0.5" />
                   </span>
-                  <span>·</span>
-                  <span className="tabular-nums">{ep.duration}</span>
                 </div>
-                <div className="font-editorial text-sm font-bold leading-snug">
-                  {getLocalizedProphetName(ep, locale)}
-                </div>
-                {isWatched && (
-                  <div className="text-[10px] font-bold inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>{copy.watchedBadge}</span>
-                  </div>
-                )}
+                <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold tabular-nums">
+                  {ep.duration}
+                </span>
+                <span className="absolute top-2 start-2 px-2 py-0.5 rounded-md bg-[var(--zahed-petrol)]/90 text-[var(--zahed-gold-soft)] text-[10px] font-bold">
+                  {copy.episodePrefix} {ep.episodeNumber}
+                </span>
               </div>
 
-              <span className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]">
-                <Play className="w-4 h-4 fill-current" />
-              </span>
+              <div className="p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-editorial text-sm font-bold leading-snug truncate">
+                    {getLocalizedProphetName(ep, locale)}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] truncate">
+                    {isAr ? ep.quranRefAr : ep.quranRefEn}
+                  </div>
+                </div>
+                {isWatched && (
+                  <span className="text-[10px] font-bold inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </span>
+                )}
+              </div>
             </button>
           );
         })}

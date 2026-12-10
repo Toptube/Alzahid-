@@ -85,6 +85,7 @@ import { MushafPageModal } from './MushafPageModal';
 import { QuranOfflineDownloadModal } from './QuranOfflineDownloadModal';
 import { ShaarawyInAppPlayer } from './ShaarawyInAppPlayer';
 import { QuranMemorizationTrainer } from '../quran/QuranMemorizationTrainer';
+import { PageBriefTipCard } from '../common/PageBriefTipCard';
 import islamicSciencesBannerImg from '../../assets/images/zahed_islamic_sciences_banner_1796695457997.jpg';
 import sanctuaryBannerImg from '../../assets/images/zahed_library_sanctuary_banner_1796695457708.jpg';
 
@@ -94,6 +95,7 @@ interface LiveQuranReaderProps {
   initialSurah?: number;
   initialAyah?: number;
   initialOpenHifz?: boolean;
+  initialLaunchMode?: 'read_only' | 'read_and_listen';
 }
 
 type TafsirBookId =
@@ -486,6 +488,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   initialSurah,
   initialAyah,
   initialOpenHifz = false,
+  initialLaunchMode,
 }) => {
   const { lang, locale, navigate } = useApp();
   const { publishedEntries } = useContent();
@@ -538,6 +541,13 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   const [cinemaBackdrop, setCinemaBackdrop] = useState<'sanctuary' | 'emerald' | 'parchment' | 'midnight'>('sanctuary');
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
   const [repeatAyah, setRepeatAyah] = useState<boolean>(false);
+  const [wirdReadOnlyMode, setWirdReadOnlyMode] = useState<boolean>(
+    initialLaunchMode === 'read_only'
+  );
+  const [echoPauseEnabled, setEchoPauseEnabled] = useState<boolean>(
+    initialLaunchMode === 'read_and_listen'
+  );
+  const [echoCountdownSec, setEchoCountdownSec] = useState<number | null>(null);
   const [cinemaFontScale, setCinemaFontScale] = useState<'md' | 'lg' | 'xl'>('lg');
   const [shareMenuOpen, setShareMenuOpen] = useState<boolean>(false);
   const [copiedShare, setCopiedShare] = useState<boolean>(false);
@@ -631,6 +641,8 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
   const touchStartXRef = useRef<number | null>(null);
   const autoAdvanceRef = useRef(autoAdvance);
   const repeatAyahRef = useRef(repeatAyah);
+  const echoPauseEnabledRef = useRef(echoPauseEnabled);
+  const echoTimerRef = useRef<number | null>(null);
   const ayahsRef = useRef(ayahs);
   const selectedSurahRef = useRef(selectedSurah);
   const verseReciterRef = useRef(verseReciterId);
@@ -639,6 +651,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
   autoAdvanceRef.current = autoAdvance;
   repeatAyahRef.current = repeatAyah;
+  echoPauseEnabledRef.current = echoPauseEnabled;
   ayahsRef.current = ayahs;
   selectedSurahRef.current = selectedSurah;
   verseReciterRef.current = verseReciterId;
@@ -1483,6 +1496,39 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
           if (autoAdvanceRef.current) {
             const curList = ayahsRef.current;
             if (idx + 1 < curList.length) {
+              if (echoPauseEnabledRef.current) {
+                const verseDurSec =
+                  Number.isFinite(audio.duration) && audio.duration > 0.8
+                    ? Math.min(25, Math.max(1.8, audio.duration))
+                    : 3.5;
+                const deadline = Date.now() + Math.round(verseDurSec * 1000);
+                setEchoCountdownSec(Number(verseDurSec.toFixed(1)));
+                if (echoTimerRef.current !== null) {
+                  window.clearInterval(echoTimerRef.current);
+                }
+                echoTimerRef.current = window.setInterval(() => {
+                  if (sessionId !== playSessionIdRef.current) {
+                    if (echoTimerRef.current !== null) {
+                      window.clearInterval(echoTimerRef.current);
+                      echoTimerRef.current = null;
+                    }
+                    setEchoCountdownSec(null);
+                    return;
+                  }
+                  const leftMs = deadline - Date.now();
+                  if (leftMs <= 0) {
+                    if (echoTimerRef.current !== null) {
+                      window.clearInterval(echoTimerRef.current);
+                      echoTimerRef.current = null;
+                    }
+                    setEchoCountdownSec(null);
+                    playAyahAtIndex(idx + 1, true);
+                  } else {
+                    setEchoCountdownSec(Math.max(0.1, Number((leftMs / 1000).toFixed(1))));
+                  }
+                }, 150);
+                return;
+              }
               playAyahAtIndex(idx + 1, true);
               return;
             }
@@ -1515,6 +1561,11 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
   const stopAyahAudio = useCallback(() => {
     playSessionIdRef.current += 1;
+    if (echoTimerRef.current !== null) {
+      window.clearInterval(echoTimerRef.current);
+      echoTimerRef.current = null;
+    }
+    setEchoCountdownSec(null);
     if (ayahAudioRef.current) {
       ayahAudioRef.current.onended = null;
       ayahAudioRef.current.onerror = null;
@@ -1524,6 +1575,16 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
     setPlayingAyahGlobal(null);
     setAyahAudioStatus('idle');
   }, []);
+
+  useEffect(() => {
+    if (initialLaunchMode === 'read_only') {
+      stopAyahAudio();
+      setWirdReadOnlyMode(true);
+    } else if (initialLaunchMode === 'read_and_listen') {
+      setWirdReadOnlyMode(false);
+      setEchoPauseEnabled(true);
+    }
+  }, [initialLaunchMode, stopAyahAudio]);
 
   // Clean, leak-free body scroll lock for ALL modals (ALWAYS restores scrolling when closed!)
   useEffect(() => {
@@ -1812,7 +1873,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
         ? getTafsirTextForAyah(ayah) || ayah.tafsirMuyassar
         : getLocalizedTafsirForAyah(ayah)
     ).slice(0, 260);
-    const appLink = `${window.location.origin}${window.location.pathname}#/encyclopedia/quran`;
+    const appLink = `${window.location.origin}/quran`;
     const fullText = isAr
       ? `${ayahBody}\n\n${tafsirSnippet ? `التفسير: ${tafsirSnippet}\n\n` : ''}من موسوعة الزاهد للمعرفة الإسلامية\n${appLink}`
       : `${ayahBody}\n\n${tafsirSnippet ? `${activeLocaleDef.tafsirNameNative}: ${tafsirSnippet}\n\n` : ''}Al-Zahid Islamic Knowledge Encyclopedia\n${appLink}`;
@@ -2037,6 +2098,17 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
   return (
     <>
+      {mode !== 'audio' && (
+        <div className="mb-3">
+          <PageBriefTipCard
+            pageKey="quran_mushaf"
+            titleAr="المصحف التفاعلي والتفسير والترديد"
+            titleEn="Interactive Mushaf, Tafsir & Echo Recitation"
+            bodyAr="يمكنك تفعيل «الترديد خلف القارئ» ليمنحك المصحف مهلة صمت مساوية لطول كل آية لترديدها، أو استخدام «مدرّب الحفظ» للتسميع الصوتي."
+            bodyEn="Enable 'Echo Repeat' for an automatic silent pause matching each verse's duration so you can repeat after the reciter, or launch the Memorization Trainer."
+          />
+        </div>
+      )}
       <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden shadow-xs">
         {/* =================================================================
             UNIFIED SINGLE CLEAN CONTROL SCREEN (Listen vs Watch & Listen)
@@ -2097,79 +2169,112 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Three Balanced Crisp Primary Mode Buttons (استماع | مشاهدة | المصحف) */}
-          <div className={`grid ${mode === 'audio' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-3'} gap-1.5 sm:gap-2`}>
-            <button
-              type="button"
-              onClick={() => {
-                positionDirtyRef.current = true;
-                toggleSurahPlay();
-              }}
-              className={`min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
-                isSurahPlaying
-                  ? 'bg-white text-[var(--zahed-petrol)]'
-                  : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
-              }`}
-            >
-              {isSurahPlaying ? <Pause className="w-3.5 h-3.5 shrink-0" /> : <Headphones className="w-3.5 h-3.5 shrink-0" />}
-              <span>
-                {isSurahPlaying
-                  ? locale === 'ar'
-                    ? 'إيقاف'
-                    : locale === 'tr'
-                      ? 'Duraklat'
-                      : locale === 'id'
-                        ? 'Jeda'
-                        : locale === 'it'
-                          ? 'Pausa'
-                          : 'Pause'
-                  : (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).listenShort}
-              </span>
-            </button>
-
-            {mode !== 'audio' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    positionDirtyRef.current = true;
-                    setCinemaOpen(true);
-                    if (ayahs.length > 0 && playingAyahGlobal === null) {
-                      playAyahAtIndex(activeAyahIndex, true);
-                    }
-                  }}
-                  className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:opacity-95 cursor-pointer shadow-xs"
-                >
-                  <Film className="w-3.5 h-3.5 shrink-0" />
-                  <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).watchShort}</span>
-                </button>
-
+          {/* Row 2: Pure Reading Wird Banner OR Balanced Primary Mode Buttons (استماع | مشاهدة | المصحف) */}
+          {wirdReadOnlyMode && mode !== 'audio' ? (
+            <div className="rounded-xl bg-white/10 border border-[var(--zahed-gold)]/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--zahed-gold)]">
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>
+                  {isAr
+                    ? 'وضع قراءة الورد اليومي الهادئ (قراءة فقط بلا صوتيات — يتم حفظ موضعك تلقائياً)'
+                    : 'Calm Daily Wird Reading Mode (Audio hidden — position saved automatically)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     positionDirtyRef.current = true;
                     setMushafOpen(true);
                   }}
-                  className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-white text-[var(--zahed-petrol)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-white/95 cursor-pointer shadow-xs"
+                  className="h-8 px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                  <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).mushafShort}</span>
+                  {isAr ? 'فتح صفحات المصحف' : 'Open Mushaf Pages'}
                 </button>
-              </>
-            ) : (
+                <button
+                  type="button"
+                  onClick={() => setWirdReadOnlyMode(false)}
+                  className="h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'قراءة واستماع' : 'Read & Listen'}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={`grid ${mode === 'audio' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-3'} gap-1.5 sm:gap-2`}>
               <button
                 type="button"
-                onClick={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
-                className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                onClick={() => {
+                  positionDirtyRef.current = true;
+                  toggleSurahPlay();
+                }}
+                className={`min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  isSurahPlaying
+                    ? 'bg-white text-[var(--zahed-petrol)]'
+                    : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
+                }`}
               >
-                <BookOpen className="w-4 h-4 shrink-0" />
-                <span>{isAr ? 'فتح المصحف والتفسير' : 'Open Mushaf & Tafsir'}</span>
+                {isSurahPlaying ? <Pause className="w-3.5 h-3.5 shrink-0" /> : <Headphones className="w-3.5 h-3.5 shrink-0" />}
+                <span>
+                  {isSurahPlaying
+                    ? locale === 'ar'
+                      ? 'إيقاف'
+                      : locale === 'tr'
+                        ? 'Duraklat'
+                        : locale === 'id'
+                          ? 'Jeda'
+                          : locale === 'it'
+                            ? 'Pausa'
+                            : 'Pause'
+                    : (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).listenShort}
+                </span>
               </button>
-            )}
-          </div>
+
+              {mode !== 'audio' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      positionDirtyRef.current = true;
+                      setCinemaOpen(true);
+                      if (ayahs.length > 0 && playingAyahGlobal === null) {
+                        playAyahAtIndex(activeAyahIndex, true);
+                      }
+                    }}
+                    className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:opacity-95 cursor-pointer shadow-xs"
+                  >
+                    <Film className="w-3.5 h-3.5 shrink-0" />
+                    <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).watchShort}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      positionDirtyRef.current = true;
+                      setMushafOpen(true);
+                    }}
+                    className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-white text-[var(--zahed-petrol)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-white/95 cursor-pointer shadow-xs"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).mushafShort}</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+                  className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span>{isAr ? 'فتح المصحف والتفسير' : 'Open Mushaf & Tafsir'}</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Row 3: Clean Unified Selectors Right Underneath (Surah + Reciter + Tafsir) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className={`grid grid-cols-1 ${wirdReadOnlyMode && mode !== 'audio' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-2`}>
             {/* Quick Surah Picker */}
             <select
               value={selectedSurah}
@@ -2187,32 +2292,34 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               ))}
             </select>
 
-            {/* Searchable 244+ Reciter Picker Trigger (works in Mushaf, Tafsir & Audio!) */}
+            {/* Searchable 244+ Reciter Picker Trigger (hidden in Pure Reading Wird mode) */}
             {mode !== 'audio' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMp3Search('');
-                  setReciterPickerOpen(true);
-                }}
-                aria-label={isAr ? 'اختر القارئ وابحث بين 244+ قارئ' : 'Search & Select from 244+ Reciters'}
-                className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/25 hover:border-[var(--zahed-gold)] text-xs sm:text-sm text-white font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <Volume2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
-                  <span className="truncate">
-                    {customSurahReciter
-                      ? customSurahReciter.name
-                      : isAr
-                        ? currentVerseReciter.nameAr
-                        : currentVerseReciter.nameEn}
+              !wirdReadOnlyMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMp3Search('');
+                    setReciterPickerOpen(true);
+                  }}
+                  aria-label={isAr ? 'اختر القارئ وابحث بين 244+ قارئ' : 'Search & Select from 244+ Reciters'}
+                  className="w-full h-10 px-3 rounded-xl bg-[#0b202d] border border-white/25 hover:border-[var(--zahed-gold)] text-xs sm:text-sm text-white font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                    <span className="truncate">
+                      {customSurahReciter
+                        ? customSurahReciter.name
+                        : isAr
+                          ? currentVerseReciter.nameAr
+                          : currentVerseReciter.nameEn}
+                    </span>
                   </span>
-                </span>
-                <span className="text-[10px] text-[var(--zahed-gold)] shrink-0 inline-flex items-center gap-1 tabular-nums">
-                  <Search className="w-3 h-3" />
-                  <span>{mp3Reciters.length > 0 ? mp3Reciters.length : 244}+</span>
-                </span>
-              </button>
+                  <span className="text-[10px] text-[var(--zahed-gold)] shrink-0 inline-flex items-center gap-1 tabular-nums">
+                    <Search className="w-3 h-3" />
+                    <span>{mp3Reciters.length > 0 ? mp3Reciters.length : 244}+</span>
+                  </span>
+                </button>
+              )
             ) : (
               <div className="h-10 px-3 rounded-xl bg-[#0b202d] border border-white/20 text-xs text-white/95 font-semibold inline-flex items-center gap-2 truncate sm:col-span-2">
                 <Volume2 className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
@@ -2252,7 +2359,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
           {/* Persistent Audio Elements (NEVER display:none so mobile browsers always allow playback!) */}
           <audio ref={ayahAudioRef} preload="auto" playsInline className="sr-only" />
-          <div className="rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2.5 space-y-2">
+          <div className={wirdReadOnlyMode && mode !== 'audio' ? 'sr-only' : 'rounded-xl bg-[#0b202d]/90 border border-white/15 px-3 py-2.5 space-y-2'}>
             {/* Row 1: Background Play + Sleep Timer side-by-side cleanly on 1 line */}
             <div className="grid grid-cols-2 gap-2 items-center">
               <button
@@ -2844,39 +2951,67 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => playAyahAtIndex(activeAyahIndex, false)}
-                        aria-label={
-                          playingAyahGlobal === activeAyah.number
-                            ? isAr
-                              ? 'إيقاف التلاوة'
-                              : 'Pause'
-                            : isAr
-                              ? 'تشغيل الآية'
-                              : 'Play verse'
-                        }
-                        title={
-                          playingAyahGlobal === activeAyah.number
-                            ? isAr
-                              ? 'إيقاف'
-                              : 'Pause'
-                            : isAr
-                              ? 'تشغيل الآية'
-                              : 'Play verse'
-                        }
-                        className={`w-8 h-8 rounded-lg border text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer ${
-                          playingAyahGlobal === activeAyah.number
-                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
-                        }`}
-                      >
-                        {playingAyahGlobal === activeAyah.number ? (
-                          <Pause className="w-3.5 h-3.5 fill-current" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                        )}
-                      </button>
+                      {!wirdReadOnlyMode && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => playAyahAtIndex(activeAyahIndex, false)}
+                            aria-label={
+                              playingAyahGlobal === activeAyah.number
+                                ? isAr
+                                  ? 'إيقاف التلاوة'
+                                  : 'Pause'
+                                : isAr
+                                  ? 'تشغيل الآية'
+                                  : 'Play verse'
+                            }
+                            title={
+                              playingAyahGlobal === activeAyah.number
+                                ? isAr
+                                  ? 'إيقاف'
+                                  : 'Pause'
+                                : isAr
+                                  ? 'تشغيل الآية'
+                                  : 'Play verse'
+                            }
+                            className={`w-8 h-8 rounded-lg border text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer ${
+                              playingAyahGlobal === activeAyah.number
+                                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
+                            }`}
+                          >
+                            {playingAyahGlobal === activeAyah.number ? (
+                              <Pause className="w-3.5 h-3.5 fill-current" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEchoPauseEnabled((v) => {
+                                const next = !v;
+                                if (next) setAutoAdvance(true);
+                                return next;
+                              });
+                            }}
+                            title={
+                              isAr
+                                ? 'تأخير تلقائي بعد كل آية بنفس مدتها لتردّد خلف القارئ'
+                                : 'Auto-pause after each verse for the same duration so you can repeat after the reciter'
+                            }
+                            className={`h-8 px-2 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                              echoPauseEnabled
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
+                            }`}
+                          >
+                            <Repeat className="w-3.5 h-3.5 shrink-0" />
+                            <span>{isAr ? 'ترديد خلف القارئ' : 'Echo Repeat'}</span>
+                          </button>
+                        </>
+                      )}
 
                       <button
                         type="button"
@@ -2955,6 +3090,36 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {/* Live Echo Repeat-After-Reciter Countdown Banner */}
+                  {echoCountdownSec !== null && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200"
+                    >
+                      <span>
+                        {isAr
+                          ? `ردّد الآية الآن بصوتك خلف القارئ... (${echoCountdownSec.toFixed(1)} ث)`
+                          : `Repeat the verse now after the reciter... (${echoCountdownSec.toFixed(1)}s)`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (echoTimerRef.current !== null) {
+                            window.clearInterval(echoTimerRef.current);
+                            echoTimerRef.current = null;
+                          }
+                          setEchoCountdownSec(null);
+                          if (activeAyahIndex + 1 < ayahs.length) {
+                            playAyahAtIndex(activeAyahIndex + 1, true);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                      >
+                        {isAr ? 'الآية التالية الآن' : 'Next Now'}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Active Verse Script (Arabic Primary + Certified Localized Translation Underneath for Non-Arabic Languages) */}
                   {translationLocale === 'ar' ? (
@@ -4142,6 +4307,30 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                     }`}
                   >
                     {isAr ? 'تلقائي' : 'Auto'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEchoPauseEnabled((v) => {
+                        const next = !v;
+                        if (next) setAutoAdvance(true);
+                        return next;
+                      });
+                    }}
+                    className={`h-9 px-2.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer ${
+                      echoPauseEnabled
+                        ? 'border-emerald-500 bg-emerald-600 text-white'
+                        : 'border-current/25 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {echoCountdownSec !== null
+                      ? isAr
+                        ? `ردّد (${echoCountdownSec.toFixed(1)}ث)`
+                        : `Repeat (${echoCountdownSec.toFixed(1)}s)`
+                      : isAr
+                        ? 'ترديد خلف القارئ'
+                        : 'Echo Repeat'}
                   </button>
                 </div>
               ) : (

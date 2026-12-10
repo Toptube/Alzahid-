@@ -45,6 +45,17 @@ const COPY: Record<
     clearBtn: 'Clear Saved Audio',
     clearedMsg: 'Cached audio storage cleared successfully.',
   },
+  es: {
+    title: 'Guardado automático de audio al escuchar (Sin conexión)',
+    subtitle: 'Ahorra datos: cada recitación o súplica que escuches se guarda automáticamente para reproducirla sin conexión.',
+    onLabel: 'Activado — Guardar automáticamente al escuchar',
+    offLabel: 'Desactivado — Solo reproducción en línea',
+    onDesc: 'Cada audio que escuches queda guardado en tu dispositivo para no gastar datos dos veces.',
+    offDesc: 'Ideal para dispositivos con poco espacio: reproduce solo en línea sin guardar copias.',
+    savedCount: (n) => `Archivos de audio guardados sin conexión: ${n}`,
+    clearBtn: 'Borrar audios guardados',
+    clearedMsg: 'Caché de audio borrada correctamente.',
+  },
   fr: {
     title: 'Sauvegarde audio automatique à l’écoute (Hors ligne)',
     subtitle: 'Économisez vos données : chaque récitation ou invocation écoutée est automatiquement enregistrée pour être réécoutée hors ligne.',

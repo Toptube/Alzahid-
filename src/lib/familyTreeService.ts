@@ -142,6 +142,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   son: {
     ar: 'ابني',
     en: 'My Son',
+    es: 'Mi Hijo',
     fr: 'Mon Fils',
     nl: 'Mijn Zoon',
     de: 'Mein Sohn',
@@ -152,6 +153,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   daughter: {
     ar: 'ابنتي',
     en: 'My Daughter',
+    es: 'Mi Hija',
     fr: 'Ma Fille',
     nl: 'Mijn Dochter',
     de: 'Meine Tochter',
@@ -162,6 +164,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   spouse: {
     ar: 'زوجي / زوجتي',
     en: 'My Spouse',
+    es: 'Mi Cónyuge',
     fr: 'Mon Conjoint',
     nl: 'Mijn Partner',
     de: 'Mein Ehepartner',
@@ -172,6 +175,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   father: {
     ar: 'أبي',
     en: 'My Father',
+    es: 'Mi Padre',
     fr: 'Mon Père',
     nl: 'Mijn Vader',
     de: 'Mein Vater',
@@ -182,6 +186,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   mother: {
     ar: 'أمي',
     en: 'My Mother',
+    es: 'Mi Madre',
     fr: 'Ma Mère',
     nl: 'Mijn Moeder',
     de: 'Meine Mutter',
@@ -192,6 +197,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   brother: {
     ar: 'أخي',
     en: 'My Brother',
+    es: 'Mi Hermano',
     fr: 'Mon Frère',
     nl: 'Mijn Broer',
     de: 'Mein Bruder',
@@ -202,6 +208,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   sister: {
     ar: 'أختي',
     en: 'My Sister',
+    es: 'Mi Hermana',
     fr: 'Ma Sœur',
     nl: 'Mijn Zus',
     de: 'Meine Schwester',
@@ -212,6 +219,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   grandfather: {
     ar: 'جدي',
     en: 'My Grandfather',
+    es: 'Mi Abuelo',
     fr: 'Mon Grand-père',
     nl: 'Mijn Opa',
     de: 'Mein Großvater',
@@ -222,6 +230,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   grandmother: {
     ar: 'جدتي',
     en: 'My Grandmother',
+    es: 'Mi Abuela',
     fr: 'Ma Grand-mère',
     nl: 'Mijn Oma',
     de: 'Meine Großmutter',
@@ -232,6 +241,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   uncle: {
     ar: 'عمي / خالي',
     en: 'My Uncle',
+    es: 'Mi Tío',
     fr: 'Mon Oncle',
     nl: 'Mijn Oom',
     de: 'Mein Onkel',
@@ -242,6 +252,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   aunt: {
     ar: 'عمتي / خالتي',
     en: 'My Aunt',
+    es: 'Mi Tía',
     fr: 'Ma Tante',
     nl: 'Mijn Tante',
     de: 'Meine Tante',
@@ -252,6 +263,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   sibling_spouse: {
     ar: 'زوجة أخي / زوج أختي',
     en: 'Sibling’s Spouse',
+    es: 'Cuñado / Cuñada',
     fr: 'Conjoint du frère/sœur',
     nl: 'Partner van broer/zus',
     de: 'Partner von Geschwister',
@@ -262,6 +274,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   nephew_niece: {
     ar: 'ابن أخي / ابنة أخي',
     en: 'Nephew / Niece',
+    es: 'Sobrino / Sobrina',
     fr: 'Neveu / Nièce',
     nl: 'Neefje / Nichtje',
     de: 'Neffe / Nichte',
@@ -272,6 +285,7 @@ export const RELATION_LABELS: Record<FamilyRelation, Record<AppLocale, string>> 
   grandchild: {
     ar: 'حفيدي / حفيدتي',
     en: 'My Grandchild',
+    es: 'Mi Nieto / Nieta',
     fr: 'Mon Petit-enfant',
     nl: 'Mijn Kleinkind',
     de: 'Mein Enkelkind',
@@ -300,6 +314,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   dad: {
     ar: 'أبي',
     en: 'Father',
+    es: 'Padre',
     fr: 'Père',
     nl: 'Vader',
     de: 'Vater',
@@ -310,6 +325,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   mom: {
     ar: 'أمي',
     en: 'Mother',
+    es: 'Madre',
     fr: 'Mère',
     nl: 'Moeder',
     de: 'Mutter',
@@ -320,6 +336,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   grandpa: {
     ar: 'جدي',
     en: 'Grandfather',
+    es: 'Abuelo',
     fr: 'Grand-père',
     nl: 'Grootvader',
     de: 'Großvater',
@@ -330,6 +347,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   grandma: {
     ar: 'جدتي',
     en: 'Grandmother',
+    es: 'Abuela',
     fr: 'Grand-mère',
     nl: 'Grootmoeder',
     de: 'Großmutter',
@@ -340,6 +358,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   husband: {
     ar: 'زوجي',
     en: 'Husband',
+    es: 'Esposo',
     fr: 'Époux',
     nl: 'Echtgenoot',
     de: 'Ehemann',
@@ -350,6 +369,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   wife: {
     ar: 'زوجتي',
     en: 'Wife',
+    es: 'Esposa',
     fr: 'Épouse',
     nl: 'Echtgenote',
     de: 'Ehefrau',
@@ -360,6 +380,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   brother: {
     ar: 'أخي',
     en: 'Brother',
+    es: 'Hermano',
     fr: 'Frère',
     nl: 'Broer',
     de: 'Bruder',
@@ -370,6 +391,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   sister: {
     ar: 'أختي',
     en: 'Sister',
+    es: 'Hermana',
     fr: 'Sœur',
     nl: 'Zus',
     de: 'Schwester',
@@ -380,6 +402,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   son: {
     ar: 'ابني',
     en: 'Son',
+    es: 'Hijo',
     fr: 'Fils',
     nl: 'Zoon',
     de: 'Sohn',
@@ -390,6 +413,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   daughter: {
     ar: 'ابنتي',
     en: 'Daughter',
+    es: 'Hija',
     fr: 'Fille',
     nl: 'Dochter',
     de: 'Tochter',
@@ -400,6 +424,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
   relative: {
     ar: 'أفراد عائلتك',
     en: 'Your Family',
+    es: 'Tu Familia',
     fr: 'Votre Famille',
     nl: 'Uw Familie',
     de: 'Ihre Familie',
@@ -663,6 +688,7 @@ export function sendChildCheerInState(
   const cheerTexts: Record<AppLocale, string> = {
     ar: `أحسنت يا ${member.name}! ${senderRole} فخور جداً بنجومك وتعلّمك في عالم جدو الزاهد — استمر في التفوّق والبركة!`,
     en: `Bravo ${member.name}! Your ${senderRole} is so proud of your stars and learning in Al-Zahid Kids World — keep shining!`,
+    es: `¡Bravo ${member.name}! Tu ${senderRole} está muy orgulloso de tus estrellas y aprendizajes en el Mundo Infantil Al-Zahid — ¡sigue brillando!`,
     fr: `Bravo ${member.name} ! Ton ${senderRole} est très fier de tes étoiles et de tes progrès !`,
     nl: `Knap gedaan ${member.name}! Je ${senderRole} is heel trots op jouw sterren — ga zo door!`,
     de: `Toll gemacht ${member.name}! Dein ${senderRole} ist sehr stolz auf deine Sterne — mach weiter so!`,
@@ -881,6 +907,11 @@ export function getWarmInviteGreeting(
         body: `${senderDisplay} sends you warm love and wishes you joyful times, inviting you to play, watch Prophet stories, and learn together!`,
         cta: 'Enter Kids World Now',
       },
+      es: {
+        title: `¡Bienvenido ${payload.name} al Mundo Infantil Al-Zahid!`,
+        body: `${senderDisplay} te envía mucho cariño y te invita a jugar, ver las historias de los Profetas y aprender juntos.`,
+        cta: 'Entrar al Mundo Infantil',
+      },
       fr: {
         title: `Bienvenue ${payload.name} dans le Monde des Enfants Al-Zahid !`,
         body: `${senderDisplay} t'envoie plein d'affection et t'invite à jouer, découvrir les histoires des Prophètes et apprendre ensemble !`,
@@ -927,6 +958,11 @@ export function getWarmInviteGreeting(
         body: `${senderDisplay} invited you to share a journey of faith and knowledge on Al-Zahid, with the Youth Track, Quran, and Seerah ready for you.`,
         cta: 'Start My Youth Journey',
       },
+      es: {
+        title: `¡Bienvenido ${payload.name} a tu círculo familiar en Al-Zahid!`,
+        body: `${senderDisplay} te invita a compartir un camino de fe y conocimiento con la Ruta Juvenil, el Corán y la Sirah.`,
+        cta: 'Comenzar mi Ruta Juvenil',
+      },
       fr: {
         title: `Bienvenue ${payload.name} dans ton cercle familial sur Al-Zahid !`,
         body: `${senderDisplay} t'invite à partager un parcours de foi et de savoir avec l'Espace Jeunes, le Coran et la Sîrah.`,
@@ -971,6 +1007,11 @@ export function getWarmInviteGreeting(
       title: `Welcome ${payload.name} — Family Invitation to Al-Zahid`,
       body: `${senderDisplay} sends warm greetings and invites you to join the family tree on Al-Zahid Encyclopedia to share Quran Khatmah, verified Islamic knowledge, and private family moments.`,
       cta: 'Join & Explore Al-Zahid',
+    },
+    es: {
+      title: `Bienvenido ${payload.name} — Invitación familiar a Al-Zahid`,
+      body: `${senderDisplay} te envía un cálido saludo y te invita a unirte al árbol familiar de la Enciclopedia Al-Zahid para compartir el Corán y el conocimiento auténtico.`,
+      cta: 'Unirse y explorar Al-Zahid',
     },
     fr: {
       title: `Bienvenue ${payload.name} — Invitation familiale sur Al-Zahid`,

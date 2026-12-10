@@ -180,7 +180,7 @@ export interface CmsButtonConfig {
   id: string;
   labelAr: string;
   labelEn: string;
-  href: string; // e.g. "#/encyclopedia/quran", "#/search", "#/account", "#/page/about", or https://...
+  href: string; // e.g. "/quran", "/radio", "/inheritance", "/zakah", "/search", "/account", "/page/about", or https://...
   color: CmsButtonColor;
   variant: CmsButtonVariant;
   icon: CmsButtonIcon;
@@ -549,6 +549,10 @@ export interface ChatbotFeedbackRecord {
 
 export type AppRoute =
   | { view: 'home' }
+  | { view: 'radio'; stationId?: string }
+  | { view: 'memorization'; surah?: number; ayah?: number }
+  | { view: 'inheritance' }
+  | { view: 'zakah' }
   | { view: 'encyclopedia'; slug: string; branchId?: string }
   | { view: 'scholar'; scholarId: string; volumeId?: string; chapterId?: string }
   | { view: 'entry'; id: string }

@@ -235,6 +235,22 @@ const GUIDE_LOCALES: Record<
     evidenceLabel: 'Scriptural Evidence',
     referenceLabel: 'Reference',
   },
+  es: {
+    badge: 'Fiqh de la facilidad · Al-Azhar y Consejo Europeo de Fatwa',
+    title: 'Guía Práctica de Fiqh para Viajeros y Musulmanes en el Extranjero',
+    subtitle: 'Respuestas claras sobre oración en vuelo/trabajo, ayuno en días largos, comida Halal, finanzas y familia.',
+    searchPlaceholder: 'Buscar: vuelo, calcetines, Ramadán, halal, vecinos...',
+    categories: {
+      all: 'Todos',
+      prayer: 'Oración y Wudu',
+      fasting: 'Ayuno',
+      food: 'Comida Halal',
+      finance: 'Trabajo y Finanzas',
+      family: 'Familia y Sociedad',
+    },
+    evidenceLabel: 'Prueba escritural',
+    referenceLabel: 'Referencia',
+  },
   fr: {
     badge: 'Fiqh de la facilité · Al-Azhar & Conseil Européen de la Fatwa',
     title: 'Guide Pratique du Voyageur et du Musulman à l’Étranger',

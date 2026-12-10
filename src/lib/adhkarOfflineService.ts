@@ -48,6 +48,17 @@ export const ADHKAR_OFFLINE_UI_COPY: Record<AppLocale, AdhkarOfflineUiCopy> = {
     readySummary: (a, s, kb, adhanOk) =>
       `Saved offline: ${a} Adhkar & Duas · ${s} Hijri Seasons${adhanOk ? ' · Adhan ready' : ''} (${kb} KB)`,
   },
+  es: {
+    title: 'Paquete sin conexión: Adhkar, Estaciones Hégira y Adhan',
+    subtitle: 'Guarda Adhkar verificados, súplicas, 12 estaciones Hégira y tu voz de Adhan en un toque.',
+    saveBtn: 'Guardar Adhkar sin conexión',
+    savingBtn: 'Guardando...',
+    refreshBtn: 'Actualizar paquete',
+    savedToast: 'Guardado ✓',
+    clearBtn: 'Borrar',
+    readySummary: (a, s, kb, adhanOk) =>
+      `Guardado sin conexión: ${a} Adhkar · ${s} estaciones${adhanOk ? ' · Adhan listo' : ''} (${kb} KB)`,
+  },
   fr: {
     title: 'Pack Hors-Ligne : Adhkar, Saisons Hégiriennes & Adhan',
     subtitle: 'Enregistrez les invocations, le calendrier hégirien et la voix de l’Adhan en un clic.',

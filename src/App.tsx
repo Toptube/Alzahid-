@@ -22,6 +22,9 @@ import { AccountPage } from './pages/AccountPage';
 import { AdminCmsPage } from './pages/AdminCmsPage';
 import { CustomCmsPage } from './pages/CustomCmsPage';
 import { ScholarEncyclopediaPage } from './pages/ScholarEncyclopediaPage';
+import { IslamicRadioPage } from './pages/IslamicRadioPage';
+import { StandaloneCalculatorPage } from './pages/StandaloneCalculatorPage';
+import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
@@ -30,13 +33,17 @@ const AppRouter: React.FC = () => {
   const routePathKey =
     route.view === 'encyclopedia'
       ? `enc/${route.slug}`
-      : route.view === 'scholar'
-        ? `scholar/${route.scholarId}`
-        : route.view === 'entry'
-          ? `entry/${route.id.slice(0, 40)}`
-          : route.view === 'custom_page'
-            ? `page/${route.slug}`
-            : route.view;
+      : route.view === 'radio'
+        ? route.stationId
+          ? `radio/${route.stationId}`
+          : 'radio'
+        : route.view === 'scholar'
+          ? `scholar/${route.scholarId}`
+          : route.view === 'entry'
+            ? `entry/${route.id.slice(0, 40)}`
+            : route.view === 'custom_page'
+              ? `page/${route.slug}`
+              : route.view;
 
   // Quota-efficient batched route view tracking
   useEffect(() => {
@@ -58,6 +65,14 @@ const AppRouter: React.FC = () => {
   switch (route.view) {
     case 'home':
       return <HomePage />;
+    case 'radio':
+      return <IslamicRadioPage initialStationId={route.stationId} />;
+    case 'inheritance':
+      return <StandaloneCalculatorPage mode="inheritance" />;
+    case 'zakah':
+      return <StandaloneCalculatorPage mode="zakah" />;
+    case 'memorization':
+      return <QuranMemorizationPage initialSurah={route.surah} initialAyah={route.ayah} />;
     case 'encyclopedia':
       return (
         <EncyclopediaLandingPage

@@ -26,13 +26,18 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../../data/scholarsRegistry';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
 import { openFounderLetterModal } from './FounderMessageModal';
 
+const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length;
+const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
   ar: 'رسالتي لكم',
   en: 'My Letter to You',
+  es: 'Mi carta',
   fr: 'Ma lettre',
   nl: 'Mijn brief',
   de: 'Mein Brief',
@@ -62,16 +67,16 @@ interface HeroShellCopy {
 const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   ar: {
     welcomeTitle: 'مرحباً بك في عالم الزاهد',
-    welcomeSubline: 'أكثر من ٢٣ موسوعة إسلامية وإنسانية موثّقة · بالـ ٨ لغات · وتعمل أوفلاين',
+    welcomeSubline: `أكثر من ${TOTAL_COUNT_AR} موسوعة إسلامية وإنسانية موثّقة · بالـ ٩ لغات · وتعمل أوفلاين`,
     welcomeBody:
-      'هنا لا تجد مجرد صفحات تقرؤها وتغادر، بل بيتاً معرفياً دافئاً يجمع لك القرآن والسنّة والتلاوات النادرة وفقه الحياة والتواشيح، مع أدوات يومية تعينك على العبادة، وعالم ألعاب وفيديوهات محبّب لأطفالك، ورفيق ذكي يمشي معك خطوة بخطوة.',
+      'هنا لا تجد مجرد صفحات تقرؤها وتغادر، بل بيتاً معرفياً دافئاً يجمع لك المصحف والختمة ومدرّب الحفظ والتسميع والراديو الإسلامي وكبار العلماء والسنّة وفقه الحياة وحاسبات المواريث والزكاة، مع عالم براعم الزاهد للأطفال ورفيق ذكي يمشي معك خطوة بخطوة.',
     tourHeading: 'جولة تفاعلية في كل أقسام عالم الزاهد',
     tourHint: 'اضغط على أي قسم لفتحه مباشرة في صفحة كاملة مع التنقّل بين الأقسام',
     prevBtn: 'السابق',
     nextBtn: 'التالي',
     backBtn: 'رجوع للجولة',
     homeBtn: 'الرئيسية',
-    exploreAllBtn: 'تصفّح كل الموسوعات (٢٣+)',
+    exploreAllBtn: `تصفّح كل الموسوعات (${TOTAL_COUNT_AR}+)`,
     methodologyBtn: 'منهجية التوثيق والأمانة',
     includedLabel: 'الأقسام المرتبطة في هذه المحطة:',
     prayerBtn: 'المواقيت والقبلة',
@@ -80,34 +85,52 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   en: {
     welcomeTitle: 'Welcome to the World of Al-Zahid',
-    welcomeSubline: '23+ Verified Islamic & Human Encyclopedias · 8 Languages · Offline Ready',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Verified Islamic & Human Encyclopedias · 9 Languages · Offline Ready`,
     welcomeBody:
-      'More than pages to browse — a calm, living sanctuary bringing together the Quran, authentic Sunnah, rare classic recitations, practical jurisprudence, daily worship trackers, joyful kids games & prophet cartoons, and your smart companion Rafiqi.',
+      'More than pages to browse — a calm, living sanctuary bringing together the Quran, Khatmah, Memorization & Voice Check, Live Islamic Radio, Grand Scholars, authentic Sunnah, Zakah & Inheritance calculators, joyful kids games, and your companion Rafiqi.',
     tourHeading: 'Interactive Tour of Every World in Al-Zahid',
     tourHint: 'Tap any section to open its full focused guide with Previous / Next navigation',
     prevBtn: 'Previous',
     nextBtn: 'Next',
     backBtn: 'Back to Tour',
     homeBtn: 'Home',
-    exploreAllBtn: 'Browse All 23+ Encyclopedias',
+    exploreAllBtn: `Browse All ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Encyclopedias`,
     methodologyBtn: 'Verification Methodology',
     includedLabel: 'Encyclopedias in this world:',
     prayerBtn: 'Prayer & Qibla',
     fastingBtn: 'Fasting & Ramadan',
     nextPrayerPrefix: 'Next Prayer:',
   },
+  es: {
+    welcomeTitle: 'Bienvenido al mundo de Al-Zahid',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enciclopedias verificadas · 9 Idiomas · Listo sin conexión`,
+    welcomeBody:
+      'Más que páginas para leer: un hogar sereno que reúne el Sagrado Corán, Radio Islámica, memorización, Sunnah auténtica, Fiqh y calculadoras de Zakah y Herencia, juegos infantiles y tu compañero Rafiqi.',
+    tourHeading: 'Recorrido interactivo por cada sección de Al-Zahid',
+    tourHint: 'Toca cualquier sección para abrir su guía completa con navegación Anterior / Siguiente',
+    prevBtn: 'Anterior',
+    nextBtn: 'Siguiente',
+    backBtn: 'Volver al recorrido',
+    homeBtn: 'Inicio',
+    exploreAllBtn: `Explorar las ${TOTAL_ENCYCLOPEDIAS_COUNT}+ enciclopedias`,
+    methodologyBtn: 'Metodología verificada',
+    includedLabel: 'Enciclopedias en esta sección:',
+    prayerBtn: 'Oración y Qibla',
+    fastingBtn: 'Ayuno y Ramadán',
+    nextPrayerPrefix: 'Próxima oración:',
+  },
   fr: {
     welcomeTitle: 'Bienvenue dans l’univers d’Al-Zahid',
-    welcomeSubline: '23+ Encyclopédies vérifiées · 8 Langues · Hors ligne',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Encyclopédies vérifiées · 9 Langues · Hors ligne`,
     welcomeBody:
-      'Un espace apaisant réunissant le Saint Coran, la Sunnah, les récitations rares, le Fiqh pratique, les invocations, des jeux & dessins animés pour enfants et votre compagnon Rafiqi.',
+      'Un espace apaisant réunissant le Saint Coran, la Radio Islamique, la mémorisation, la Sunnah, les calculateurs de Zakat et d’Héritage, les jeux pour enfants et votre compagnon Rafiqi.',
     tourHeading: 'Visite interactive de tous les espaces d’Al-Zahid',
     tourHint: 'Touchez une rubrique pour ouvrir son aperçu complet avec navigation Précédent / Suivant',
     prevBtn: 'Précédent',
     nextBtn: 'Suivant',
     backBtn: 'Retour',
     homeBtn: 'Accueil',
-    exploreAllBtn: 'Explorer les 23+ encyclopédies',
+    exploreAllBtn: `Explorer les ${TOTAL_ENCYCLOPEDIAS_COUNT}+ encyclopédies`,
     methodologyBtn: 'Méthodologie vérifiée',
     includedLabel: 'Sections incluses :',
     prayerBtn: 'Prières & Qibla',
@@ -116,16 +139,16 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   nl: {
     welcomeTitle: 'Welkom in de wereld van Al-Zahid',
-    welcomeSubline: '23+ Geverifieerde Encyclopedieën · 8 Talen · Offline klaar',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Geverifieerde Encyclopedieën · 9 Talen · Offline klaar`,
     welcomeBody:
-      'Een rustige kennisomgeving met de Edele Koran, authentieke Sunnah, zeldzame recitaties, praktisch Fiqh, kinderspellen & profetenverhalen en uw metgezel Rafiqi.',
+      'Een rustige kennisomgeving met de Edele Koran, Islamitische Radio, memorisatie, authentieke Sunnah, Zakaat- & Erfeniscalculators, kinderspellen en uw metgezel Rafiqi.',
     tourHeading: 'Interactieve rondleiding door alle onderdelen van Al-Zahid',
     tourHint: 'Tik op een onderdeel om direct het volledige overzicht te openen',
     prevBtn: 'Vorige',
     nextBtn: 'Volgende',
     backBtn: 'Terug',
     homeBtn: 'Start',
-    exploreAllBtn: 'Bekijk alle 23+ encyclopedieën',
+    exploreAllBtn: `Bekijk alle ${TOTAL_ENCYCLOPEDIAS_COUNT}+ encyclopedieën`,
     methodologyBtn: 'Verificatiemethodologie',
     includedLabel: 'Onderdelen in dit gedeelte:',
     prayerBtn: 'Gebed & Qibla',
@@ -134,16 +157,16 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   de: {
     welcomeTitle: 'Willkommen in der Welt von Al-Zahid',
-    welcomeSubline: '23+ Geprüfte Enzyklopädien · 8 Sprachen · Offline bereit',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Geprüfte Enzyklopädien · 9 Sprachen · Offline bereit`,
     welcomeBody:
-      'Ein ruhiger Wissensraum für Koran, authentische Sunnah, seltene Rezitationen, praktisches Fiqh, Kinderspiele & Propheten-Videos sowie Ihren klugen Begleiter Rafiqi.',
+      'Ein ruhiger Wissensraum für Koran, Islamisches Radio, Auswendiglernen, authentische Sunnah, Zakah- & Erbrechtsrechner, Kinderspiele sowie Ihren Begleiter Rafiqi.',
     tourHeading: 'Interaktive Tour durch alle Bereiche von Al-Zahid',
     tourHint: 'Tippen Sie auf einen Bereich, um die vollständige Übersicht direkt zu öffnen',
     prevBtn: 'Zurück',
     nextBtn: 'Weiter',
     backBtn: 'Zurück',
     homeBtn: 'Startseite',
-    exploreAllBtn: 'Alle 23+ Enzyklopädien entdecken',
+    exploreAllBtn: `Alle ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enzyklopädien entdecken`,
     methodologyBtn: 'Prüfmethodik',
     includedLabel: 'Enthaltene Bereiche:',
     prayerBtn: 'Gebet & Qibla',
@@ -152,16 +175,16 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   tr: {
     welcomeTitle: 'Al-Zahid Dünyasına Hoş Geldiniz',
-    welcomeSubline: '23+ Doğrulanmış Ansiklopedi · 8 Dil · Çevrimdışı Hazır',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Doğrulanmış Ansiklopedi · 9 Dil · Çevrimdışı Hazır`,
     welcomeBody:
-      'Kur’an, sahih Sünnet, nadir tilavetler, pratik Fıkıh, Ramazan ibtihalleri, çocuk oyunları ve peygamber çizgi filmleri ile akıllı yol arkadaşınız Rafiqi tek çatıda.',
+      'Kur’an, İslami Radyo, ezber eğitmeni, sahih Sünnet, Zekat ve Miras hesaplayıcıları, çocuk oyunları ve yol arkadaşınız Rafiqi tek çatıda.',
     tourHeading: 'Al-Zahid’in Tüm Bölümlerinde Etkileşimli Tur',
     tourHint: 'Tam sayfa rehberini açmak için herhangi bir bölüme dokunun',
     prevBtn: 'Önceki',
     nextBtn: 'Sonraki',
     backBtn: 'Geri',
     homeBtn: 'Ana Sayfa',
-    exploreAllBtn: 'Tüm 23+ Ansiklopediyi Keşfet',
+    exploreAllBtn: `Tüm ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ansiklopediyi Keşfet`,
     methodologyBtn: 'Doğrulama Metodolojisi',
     includedLabel: 'Bu bölümdeki ansiklopediler:',
     prayerBtn: 'Namaz & Kıble',
@@ -170,16 +193,16 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   id: {
     welcomeTitle: 'Selamat Datang di Dunia Al-Zahid',
-    welcomeSubline: '23+ Ensiklopedia Terverifikasi · 8 Bahasa · Siap Offline',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ensiklopedia Terverifikasi · 9 Bahasa · Siap Offline`,
     welcomeBody:
-      'Rumah ilmu tenang yang memadukan Al-Qur’an, Sunnah shahih, tilawah langka, Fikih praktis, permainan & video kisah nabi anak, serta sahabat cerdas Rafiqi.',
+      'Rumah ilmu tenang yang memadukan Al-Qur’an, Radio Islami, pelatih hafalan, Sunnah shahih, kalkulator Zakat & Waris, permainan anak, serta sahabat Rafiqi.',
     tourHeading: 'Tur Interaktif Lengkap di Dunia Al-Zahid',
     tourHint: 'Ketuk bagian mana saja untuk membuka tampilan penuh dengan tombol Sebelumnya / Berikutnya',
     prevBtn: 'Sebelumnya',
     nextBtn: 'Berikutnya',
     backBtn: 'Kembali',
     homeBtn: 'Beranda',
-    exploreAllBtn: 'Jelajahi 23+ Ensiklopedia',
+    exploreAllBtn: `Jelajahi ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ensiklopedia`,
     methodologyBtn: 'Metodologi Verifikasi',
     includedLabel: 'Bagian terkait:',
     prayerBtn: 'Shalat & Kiblat',
@@ -188,16 +211,16 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   it: {
     welcomeTitle: 'Benvenuto nel mondo di Al-Zahid',
-    welcomeSubline: '23+ Enciclopedie Verificate · 8 Lingue · Pronto Offline',
+    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enciclopedie Verificate · 9 Lingue · Pronto Offline`,
     welcomeBody:
-      'Una casa serena che unisce Corano, Sunnah autentica, recitazioni rare, Fiqh pratico, giochi e cartoni dei Profeti per bambini e il compagno Rafiqi.',
+      'Una casa serena che unisce Corano, Radio Islamica, memorizzazione, Sunnah autentica, calcolatori Zakah ed Eredità, giochi per bambini e il compagno Rafiqi.',
     tourHeading: 'Tour interattivo di tutti i mondi di Al-Zahid',
     tourHint: 'Tocca una sezione per aprirla a schermo intero con navigazione Indietro / Avanti',
     prevBtn: 'Indietro',
     nextBtn: 'Avanti',
     backBtn: 'Torna al Tour',
     homeBtn: 'Home',
-    exploreAllBtn: 'Esplora tutte le 23+ enciclopedie',
+    exploreAllBtn: `Esplora tutte le ${TOTAL_ENCYCLOPEDIAS_COUNT}+ enciclopedie`,
     methodologyBtn: 'Metodologia di verifica',
     includedLabel: 'Sezioni incluse:',
     prayerBtn: 'Preghiera & Qibla',
@@ -208,18 +231,97 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
 
 const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   quran: {
-    ar: 'القرآن والتفسير',
-    en: 'Quran & Tafsir',
-    fr: 'Coran & Tafsir',
-    nl: 'Koran & Tafsir',
-    de: 'Koran & Tafsir',
-    tr: 'Kur’an & Tefsir',
-    id: 'Al-Qur’an & Tafsir',
-    it: 'Corano & Tafsir',
+    ar: 'المصحف الشريف',
+    en: 'Noble Mushaf',
+    es: 'Sagrado Corán',
+    fr: 'Saint Coran',
+    nl: 'Edele Koran',
+    de: 'Edler Koran',
+    tr: 'Mushaf-ı Şerif',
+    id: 'Mushaf Al-Qur’an',
+    it: 'Sacro Corano',
+  },
+  radio: {
+    ar: 'الراديو الإسلامي',
+    en: 'Islamic Radio',
+    es: 'Radio Islámica',
+    fr: 'Radio Islamique',
+    nl: 'Islamitische Radio',
+    de: 'Islamisches Radio',
+    tr: 'İslami Radyo',
+    id: 'Radio Islami',
+    it: 'Radio Islamica',
+  },
+  khatmah: {
+    ar: 'ختمة القرآن',
+    en: 'Quran Khatmah',
+    es: 'Plan Khatmah',
+    fr: 'Plan Khatmah',
+    nl: 'Koran Khatmah',
+    de: 'Koran-Khatmah',
+    tr: 'Kur’an Hatmi',
+    id: 'Khatam Al-Qur’an',
+    it: 'Piano Khatmah',
+  },
+  memorization: {
+    ar: 'مدرّب الحفظ والتسميع',
+    en: 'Memorization & Voice',
+    es: 'Memorización',
+    fr: 'Mémorisation',
+    nl: 'Memorisatie',
+    de: 'Auswendiglernen',
+    tr: 'Ezber Eğitmeni',
+    id: 'Pelatih Hafalan',
+    it: 'Memorizzazione',
+  },
+  inheritance: {
+    ar: 'حاسبة المواريث',
+    en: 'Inheritance Calc',
+    es: 'Herencia Islámica',
+    fr: 'Calcul Héritage',
+    nl: 'Erfenis Calculator',
+    de: 'Erbrechtsrechner',
+    tr: 'Miras Hesaplayıcı',
+    id: 'Kalkulator Waris',
+    it: 'Calcolo Eredità',
+  },
+  zakah: {
+    ar: 'حاسبة الزكاة',
+    en: 'Zakah Calculator',
+    es: 'Calculadora Zakah',
+    fr: 'Calcul Zakat',
+    nl: 'Zakaat Calculator',
+    de: 'Zakah-Rechner',
+    tr: 'Zekat Hesaplayıcı',
+    id: 'Kalkulator Zakat',
+    it: 'Calcolo Zakah',
+  },
+  'scholars-compare': {
+    ar: 'مقارنة كبار العلماء',
+    en: 'Compare Scholars',
+    es: 'Comparar Sabios',
+    fr: 'Comparer Savants',
+    nl: 'Geleerden Vergelijk',
+    de: 'Gelehrte Vergl.',
+    tr: 'Alimler Kıyaslama',
+    id: 'Bandingkan Ulama',
+    it: 'Confronta Sapienti',
+  },
+  'yaqeen-tracks': {
+    ar: 'اليقين والشهادات',
+    en: 'Yaqeen & Certificates',
+    es: 'Yaqeen y Certif.',
+    fr: 'Yaqeen & Certificats',
+    nl: 'Yaqeen & Certif.',
+    de: 'Yaqeen & Zertif.',
+    tr: 'Yakin & Sertifika',
+    id: 'Yaqin & Sertifikat',
+    it: 'Yaqeen & Certificati',
   },
   'rare-audio': {
     ar: 'النوادر والتواشيح',
     en: 'Rare & Ibtihalat',
+    es: 'Recitaciones Raras',
     fr: 'Récitations rares',
     nl: 'Zeldzame Audio',
     de: 'Seltene Rezitation',
@@ -230,6 +332,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   hadith: {
     ar: 'الحديث الشريف',
     en: 'Hadith Books',
+    es: 'Libros de Hadiz',
     fr: 'Hadith Authentique',
     nl: 'Hadith-boeken',
     de: 'Hadith-Werke',
@@ -240,6 +343,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   fiqh: {
     ar: 'فقه السنّة والمغترب',
     en: 'Fiqh & Traveler',
+    es: 'Fiqh y Viajero',
     fr: 'Fiqh & Voyageur',
     nl: 'Fiqh & Reiziger',
     de: 'Fiqh & Reisende',
@@ -250,6 +354,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   aqidah: {
     ar: 'العقيدة وأسماء الله',
     en: 'Aqidah & 99 Names',
+    es: 'Credo y 99 Nombres',
     fr: 'Foi & 99 Noms',
     nl: 'Geloofsleer & 99',
     de: 'Glaube & 99 Namen',
@@ -260,6 +365,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   seerah: {
     ar: 'السيرة والتاريخ',
     en: 'Seerah & History',
+    es: 'Sira e Historia',
     fr: 'Sîra & Histoire',
     nl: 'Sira & Geschiedenis',
     de: 'Sira & Geschichte',
@@ -270,6 +376,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   adhkar: {
     ar: 'الأذكار والمواقيت',
     en: 'Adhkar & Prayer',
+    es: 'Adhkar y Oración',
     fr: 'Adhkar & Prières',
     nl: 'Adhkar & Gebed',
     de: 'Adhkar & Gebet',
@@ -280,6 +387,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   tazkiyah: {
     ar: 'التزكية والأخلاق',
     en: 'Tazkiyah & Ethics',
+    es: 'Tazkiyah y Ética',
     fr: 'Tazkiyah & Éthique',
     nl: 'Tazkiyah & Ethiek',
     de: 'Tazkiyah & Ethik',
@@ -290,6 +398,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   kids: {
     ar: 'براعم الزاهد',
     en: 'Kids: Play & Videos',
+    es: 'Niños y Videos',
     fr: 'Enfants & Vidéos',
     nl: 'Kinderen & Video’s',
     de: 'Kinder & Videos',
@@ -300,6 +409,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   'family-community': {
     ar: 'الأسرة والمجتمع',
     en: 'Family & Community',
+    es: 'Familia y Comunidad',
     fr: 'Famille & Communauté',
     nl: 'Familie & Gemeenschap',
     de: 'Familie & Gemeinschaft',
@@ -310,6 +420,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   'library-studio': {
     ar: 'مكتبتي والاستوديو',
     en: 'Library & Studio',
+    es: 'Biblioteca y Estudio',
     fr: 'Bibliothèque & Studio',
     nl: 'Bibliotheek & Studio',
     de: 'Bibliothek & Studio',
@@ -320,6 +431,7 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   rafiqi: {
     ar: 'رفيقي والتنقل',
     en: 'Rafiqi & Navigation',
+    es: 'Rafiqi y Navegación',
     fr: 'Rafiqi & Navigation',
     nl: 'Rafiqi & Navigatie',
     de: 'Rafiqi & Navigation',
@@ -333,6 +445,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   quran: {
     ar: 'افتح المصحف الشريف',
     en: 'Open Noble Mushaf',
+    es: 'Abrir el Sagrado Corán',
     fr: 'Ouvrir le Saint Coran',
     nl: 'Open de Edele Koran',
     de: 'Edlen Koran öffnen',
@@ -340,9 +453,87 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Buka Mushaf Al-Qur’an',
     it: 'Apri il Sacro Corano',
   },
+  radio: {
+    ar: 'افتح الراديو الإسلامي المباشر',
+    en: 'Open Live Islamic Radio',
+    es: 'Abrir Radio Islámica en vivo',
+    fr: 'Ouvrir la Radio Islamique',
+    nl: 'Open Islamitische Radio',
+    de: 'Islamisches Radio öffnen',
+    tr: 'İslami Radyoyu Aç',
+    id: 'Buka Radio Islami',
+    it: 'Apri Radio Islamica',
+  },
+  khatmah: {
+    ar: 'ابدأ خطة ختم القرآن',
+    en: 'Start Quran Khatmah Plan',
+    es: 'Iniciar Plan Khatmah',
+    fr: 'Démarrer le Plan Khatmah',
+    nl: 'Start Koran Khatmah',
+    de: 'Khatmah-Plan starten',
+    tr: 'Hatim Planını Başlat',
+    id: 'Mulai Rencana Khatam',
+    it: 'Avvia Piano Khatmah',
+  },
+  memorization: {
+    ar: 'افتح مدرّب الحفظ والتسميع',
+    en: 'Open Memorization & Voice Check',
+    es: 'Abrir Entrenador de Memorización',
+    fr: 'Ouvrir l’Entraîneur de Mémorisation',
+    nl: 'Open Memorisatie Trainer',
+    de: 'Auswendiglern-Trainer öffnen',
+    tr: 'Ezber Eğitmenini Aç',
+    id: 'Buka Pelatih Hafalan',
+    it: 'Apri Allenatore Memorizzazione',
+  },
+  inheritance: {
+    ar: 'افتح حاسبة المواريث الشرعية',
+    en: 'Open Inheritance Calculator',
+    es: 'Abrir Calculadora de Herencia',
+    fr: 'Ouvrir le Calculateur d’Héritage',
+    nl: 'Open Erfenis Calculator',
+    de: 'Erbrechtsrechner öffnen',
+    tr: 'Miras Hesaplayıcıyı Aç',
+    id: 'Buka Kalkulator Waris',
+    it: 'Apri Calcolatore Eredità',
+  },
+  zakah: {
+    ar: 'افتح حاسبة الزكاة الشرعية',
+    en: 'Open Zakah Calculator',
+    es: 'Abrir Calculadora de Zakah',
+    fr: 'Ouvrir le Calculateur de Zakat',
+    nl: 'Open Zakaat Calculator',
+    de: 'Zakah-Rechner öffnen',
+    tr: 'Zekat Hesaplayıcıyı Aç',
+    id: 'Buka Kalkulator Zakat',
+    it: 'Apri Calcolatore Zakah',
+  },
+  'scholars-compare': {
+    ar: 'افتح مقارنة كبار العلماء',
+    en: 'Open Scholars Comparison',
+    es: 'Abrir Comparación de Sabios',
+    fr: 'Ouvrir Comparaison des Savants',
+    nl: 'Open Geleerden Vergelijker',
+    de: 'Gelehrten-Vergleich öffnen',
+    tr: 'Alimler Kıyaslamayı Aç',
+    id: 'Buka Perbandingan Ulama',
+    it: 'Apri Confronto Sapienti',
+  },
+  'yaqeen-tracks': {
+    ar: 'افتح مسارات اليقين والشهادات',
+    en: 'Open Yaqeen Tracks & Certificates',
+    es: 'Abrir Rutas Yaqeen y Certificados',
+    fr: 'Ouvrir Parcours Yaqeen & Certificats',
+    nl: 'Open Yaqeen & Certificaten',
+    de: 'Yaqeen-Pfade & Zertifikate öffnen',
+    tr: 'Yakin Yolları ve Sertifikaları Aç',
+    id: 'Buka Jalur Yaqin & Sertifikat',
+    it: 'Apri Percorsi Yaqeen e Certificati',
+  },
   'rare-audio': {
     ar: 'ادخل النوادر والابتهالات',
     en: 'Open Rare Audio & Ibtihalat',
+    es: 'Abrir Recitaciones Raras',
     fr: 'Ouvrir les récitations rares',
     nl: 'Open Zeldzame Audio',
     de: 'Seltene Rezitationen öffnen',
@@ -353,6 +544,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   hadith: {
     ar: 'تصفّح موسوعة الحديث',
     en: 'Open Hadith Encyclopedia',
+    es: 'Abrir Enciclopedia de Hadiz',
     fr: 'Ouvrir l’Encyclopédie Hadith',
     nl: 'Open Hadith Encyclopedie',
     de: 'Hadith-Enzyklopädie öffnen',
@@ -363,6 +555,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   fiqh: {
     ar: 'ادخل الفقه والشريعة',
     en: 'Open Fiqh & Shariah',
+    es: 'Abrir Fiqh y Shariah',
     fr: 'Ouvrir Fiqh & Charia',
     nl: 'Open Fiqh & Shariah',
     de: 'Fiqh & Scharia öffnen',
@@ -373,6 +566,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   aqidah: {
     ar: 'افتح العقيدة وأسماء الله',
     en: 'Open Aqidah & 99 Names',
+    es: 'Abrir Credo y 99 Nombres',
     fr: 'Ouvrir Foi & 99 Noms',
     nl: 'Open Geloofsleer & 99 Namen',
     de: 'Glaube & 99 Namen öffnen',
@@ -383,6 +577,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   seerah: {
     ar: 'تصفّح السيرة النبوية',
     en: 'Explore Seerah Timeline',
+    es: 'Explorar la Sira Profética',
     fr: 'Explorer la Sîra',
     nl: 'Verken de Sira-tijdlijn',
     de: 'Sira-Zeitstrahl öffnen',
@@ -393,6 +588,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   adhkar: {
     ar: 'افتح الأذكار والمواقيت',
     en: 'Open Adhkar & Prayer Times',
+    es: 'Abrir Adhkar y Horarios',
     fr: 'Ouvrir Adhkar & Prières',
     nl: 'Open Adhkar & Gebedstijden',
     de: 'Adhkar & Gebetszeiten öffnen',
@@ -403,6 +599,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   tazkiyah: {
     ar: 'ابدأ مسار التزكية',
     en: 'Start Tazkiyah Track',
+    es: 'Iniciar Ruta de Tazkiyah',
     fr: 'Commencer Tazkiyah',
     nl: 'Start Tazkiyah-pad',
     de: 'Tazkiyah-Pfad starten',
@@ -413,6 +610,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   kids: {
     ar: 'افتح عالم براعم الزاهد',
     en: 'Launch Al-Zahid Buds',
+    es: 'Abrir Mundo Infantil',
     fr: 'Ouvrir l’Espace Enfants',
     nl: 'Open Kinderwereld',
     de: 'Kinderwelt öffnen',
@@ -423,6 +621,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   'family-community': {
     ar: 'افتح الأسرة والمجتمع',
     en: 'Open Family & Community',
+    es: 'Abrir Familia y Comunidad',
     fr: 'Ouvrir Famille & Communauté',
     nl: 'Open Familie & Gemeenschap',
     de: 'Familie & Gemeinschaft öffnen',
@@ -433,6 +632,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   'library-studio': {
     ar: 'افتح مكتبتي والاستوديو',
     en: 'Open My Library & Studio',
+    es: 'Abrir Biblioteca y Estudio',
     fr: 'Ouvrir Bibliothèque & Studio',
     nl: 'Open Bibliotheek & Studio',
     de: 'Bibliothek & Studio öffnen',
@@ -443,6 +643,7 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   rafiqi: {
     ar: 'تحدّث مع «رفيقي» الآن',
     en: 'Chat With Rafiqi Now',
+    es: 'Hablar con Rafiqi ahora',
     fr: 'Parler avec Rafiqi',
     nl: 'Praat met Rafiqi',
     de: 'Mit Rafiqi sprechen',
@@ -470,14 +671,98 @@ const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'quran',
     emoji: '📖',
-    titleAr: 'المصحف الشريف، التفسير بـ ٨ لغات، ومدرّب الكلمة المخفية',
-    titleEn: 'Noble Mushaf, 8-Language Tafsir & Hidden-Word Hifz',
-    storyAr: 'اقرأ المصحف بأوراق مريحة للعين مع بقاء الشاشة مضيئة أثناء القراءة، واستمع في الخلفية لأكثر من ٢٧٠ قارئاً مع حفظ تلقائي أوفلاين ومؤقّت النوم وتفسير الشعراوي والميسّر.',
-    storyEn: 'Read the Mushaf on warm sepia pages with Wake-Lock, listen to 270+ reciters in the background with auto-offline caching, sleep timer, thematic index, and Hidden-Word Hifz.',
-    highlightsAr: ['المصحف والتفسير بـ ٨ لغات', 'حفظ صوتي تلقائي أوفلاين', 'تحدّي الكلمة المخفية للحفظ'],
-    highlightsEn: ['Certified Tafsir in 8 languages', 'Auto-save audio offline', 'Hidden-Word Hifz Challenge'],
+    titleAr: 'المصحف الشريف، التفسير بـ ٩ لغات، والترديد خلف القارئ',
+    titleEn: 'Noble Mushaf, 9-Language Tafsir & Echo Repeat Recitation',
+    storyAr: 'اقرأ المصحف بأوراق مريحة للعين، واستمع لأكثر من ٢٧٠ قارئاً مع ميزة الترديد خلف القارئ (تأخير تلقائي مساوٍ لطول الآية) والحفظ التلقائي أوفلاين وتفسير الشعراوي والميسّر.',
+    storyEn: 'Read the Mushaf on warm sepia pages, listen to 270+ reciters with automatic Echo Repeat-After-Reciter pause, auto-offline caching, sleep timer, and 9-language Tafsir.',
+    highlightsAr: ['المصحف والتفسير بـ ٩ لغات', 'تأخير للترديد خلف القارئ', 'حفظ صوتي تلقائي أوفلاين'],
+    highlightsEn: ['Certified Tafsir in 9 languages', 'Echo Repeat-After-Reciter Pause', 'Auto-save audio offline'],
     route: { view: 'encyclopedia', slug: 'quran' },
     slugs: ['quran', 'tafsir'],
+  },
+  {
+    id: 'radio',
+    emoji: '📻',
+    titleAr: 'الراديو الإسلامي المباشر — ٨٩+ محطة قرآنية وإذاعية على مدار الساعة',
+    titleEn: 'Live Islamic Radio — 89+ Quran, Tafsir & Adhkar Stations 24/7',
+    storyAr: 'استمع مباشرة لإذاعة القرآن الكريم من القاهرة ومكة والمدينة وأشهر القراء والابتهالات والتفسير مع تسجيل MP3 مباشر وتفريغ نصي فوري بلا ميكروفون.',
+    storyEn: 'Stream Cairo, Makkah & Madinah Quran radio stations, classic reciters, Tafsir, and Adhkar 24/7 with direct MP3 recording and mic-free live transcription.',
+    highlightsAr: ['إذاعات القاهرة ومكة والمدينة', 'تسجيل MP3 مباشر بدون ميكروفون', 'رابط مباشر ومشاركة فورية'],
+    highlightsEn: ['Cairo, Makkah & Madinah streams', 'Direct MP3 stream recording', 'Clean direct shareable link'],
+    route: { view: 'radio' },
+    slugs: ['audio'],
+  },
+  {
+    id: 'khatmah',
+    emoji: '🌙',
+    titleAr: 'خطة ختم القرآن — قراءة فقط أو قراءة واستماع مع الترديد',
+    titleEn: 'Quran Khatmah Planner — Calm Reading or Read & Listen with Echo',
+    storyAr: 'حدّد مدة ختمتك (١٥ أو ٣٠ أو ٦٠ يوماً) وتابع الأجزاء الثلاثين، مع زر «اقرأ وردك اليومي» للقراءة الهادئة بلا صوتيات وزر «اقرأ واستمع» مع التوقف للترديد خلف القارئ.',
+    storyEn: 'Customize your 15, 30, or 60-day Khatmah across all 30 Juz with dedicated Pure Reading Wird mode or Read & Listen mode with Echo Repeat-After-Reciter pauses.',
+    highlightsAr: ['اقرأ وردك اليومي (قراءة هادئة فقط)', 'اقرأ واستمع مع الترديد خلف القارئ', 'حفظ موضع توقّفك تلقائياً'],
+    highlightsEn: ['Pure Reading Daily Wird mode', 'Read & Listen with Echo Pause', 'Automatic stopping-point tracking'],
+    route: { view: 'encyclopedia', slug: 'quran', branchId: 'khatmah' },
+    slugs: ['quran'],
+  },
+  {
+    id: 'memorization',
+    emoji: '🎙️',
+    titleAr: 'مدرّب الحفظ والتكرار والتسميع الصوتي المجاني (إتقان)',
+    titleEn: 'Standalone Memorization Trainer & Free Voice Check (Itqan)',
+    storyAr: 'صفحة مستقلة لحفظ القرآن: سمّع بصوتك مجاناً ١٠٠٪ لتحصل على تقييم الكلمات والمخارج وأحكام التجويد، أو تدرّب بإخفاء الكلمات وتحدّي الاختيارات وتكرار الآية (×٣، ×٥، ×٧).',
+    storyEn: 'A dedicated memorization workspace: recite aloud for 100% free word, articulation & Tajweed scoring, or drill with word-hide, 4-choice quiz, and audio repetition loops.',
+    highlightsAr: ['تسميع صوتي مجاني بتقييم التجويد', 'إخفاء الكلمات وتحدّي الاختيارات', 'مراجعة متباعدة ذكية (١·٣·٧·١٤·٣٠ ي)'],
+    highlightsEn: ['Free voice check with Tajweed score', 'Word-hide & 4-choice drills', 'Spaced repetition review schedule'],
+    route: { view: 'memorization' },
+    slugs: ['quran'],
+  },
+  {
+    id: 'inheritance',
+    emoji: '⚖️',
+    titleAr: 'حاسبة المواريث الشرعية — أنصبة دقيقة مع الحجب والعول والرد',
+    titleEn: 'Islamic Inheritance Calculator — Accurate Quranic Shares',
+    storyAr: 'احسب أنصبة الورثة الشرعية وفق الكتاب والسنة بضغطة واحدة مع توضيح أسباب الحجب والعول والرد والأسهم لكل وارث ورابط مباشر سهل المشاركة.',
+    storyEn: 'Compute exact Islamic heir shares with full explanations of Hijab (exclusion), Awl, and Radd, in a standalone clean-URL page ready to share.',
+    highlightsAr: ['توزيع الأنصبة بدقة شرعية', 'بيان الحجب والعول والرد', 'رابط مستقل قابل للمشاركة المباشرة'],
+    highlightsEn: ['Exact Quranic heir shares', 'Hijab, Awl & Radd breakdown', 'Standalone direct shareable URL'],
+    route: { view: 'inheritance' },
+    slugs: ['fiqh'],
+  },
+  {
+    id: 'zakah',
+    emoji: '🪙',
+    titleAr: 'حاسبة الزكاة الشرعية — مربوطة بنصاب الذهب وعملة بلدك',
+    titleEn: 'Islamic Zakah Calculator — Synced to Your Country’s Nisab',
+    storyAr: 'احسب زكاة المال والذهب والفضة والتجارة والزروع وفق نصاب بلدك المعتمد والجهة الإفتائية الرسمية مع رابط مباشر مستقل وسهل المشاركة.',
+    storyEn: 'Calculate Zakah on cash, gold, silver, and business assets tailored to your country’s Nisab standard in a dedicated standalone shareable page.',
+    highlightsAr: ['مربوطة بعملة ونصاب بلدك', 'زكاة المال والذهب والتجارة', 'رابط مستقل قابل للمشاركة المباشرة'],
+    highlightsEn: ['Synced to local Nisab & currency', 'Cash, gold & business Zakah', 'Standalone direct shareable URL'],
+    route: { view: 'zakah' },
+    slugs: ['fiqh'],
+  },
+  {
+    id: 'scholars-compare',
+    emoji: '📚',
+    titleAr: 'مقارنة الآراء والمنهج بين ١٣ من كبار العلماء الأزهريين',
+    titleEn: 'Side-by-Side Comparison Across 13 Al-Azhar Grand Scholars',
+    storyAr: 'اختر ٢ أو ٣ من كبار العلماء (الشعراوي، الغزالي، متولي، القرضاوي، زغلول النجار، حسنين مخلوف، علي جمعة وغيرهم) وقارن آراءهم وأدلتهم جنباً إلى جنب في ٦ محاور علمية.',
+    storyEn: 'Compare 2–3 of our 13 Al-Azhar Grand Scholars side by side across 6 scholarly themes with Quran/Hadith proofs and direct links to full volumes.',
+    highlightsAr: ['١٣ موسوعة كاملة لكبار العلماء', 'مقارنة ٢–٣ علماء جنباً إلى جنب', 'توثيق أزهري معتمد بـ ٩ لغات'],
+    highlightsEn: ['13 complete Grand Scholar volumes', 'Compare 2–3 scholars side by side', 'Al-Azhar verified in 9 languages'],
+    route: { view: 'encyclopedia', slug: 'library', branchId: 'compare' },
+    slugs: ['library'],
+  },
+  {
+    id: 'yaqeen-tracks',
+    emoji: '🏆',
+    titleAr: 'مسارات القراءة الموجهة في اليقين والبراهين + شهادات الإتمام',
+    titleEn: 'Guided Reading Tracks in Yaqeen & Completion Certificates',
+    storyAr: 'اتبع مسارات قراءة منهجية في الرد على الشبهات وبناء اليقين الإيماني، واحصل فور إتمامها على شهادة تقدير باسمك قابلة للمعاينة والحفظ والمشاركة.',
+    storyEn: 'Follow structured reading paths answering modern doubts and earn a personalized printable completion certificate ready to preview and share.',
+    highlightsAr: ['مسارات قراءة منهجية مرتّبة', 'شهادة إتمام رسمية باسمك', '١٧ مقالاً موسوعياً موثّقاً'],
+    highlightsEn: ['Structured reading tracks', 'Personalized completion certificate', '17 deep verified articles'],
+    route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' },
+    slugs: ['yaqeen'],
   },
   {
     id: 'rare-audio',
@@ -604,8 +889,8 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     emoji: '🧭',
     titleAr: 'رفيقك الذكي القابل للسحب لأي مكان + تنقّل سهل في كل الصفحات',
     titleEn: 'Draggable Smart Companion Rafiqi + Smooth Page Navigation',
-    storyAr: 'اسحب أيقونة «رفيقي» بحرية لأي ركن في الشاشة عشان ما تغطيش على أي كلمة، واسأله حتى لو فيه أخطاء إملائية أو موقف إنساني — وبيرد عليك من داخل الموسوعات بالـ ٨ لغات مع شريط رجوع وللأمام في كل صفحة.',
-    storyEn: 'Drag Rafiqi freely to any corner of the screen, ask even with typos or life feelings for instant verified answers in 8 languages, and move smoothly with Back/Forward/Home on every page.',
+    storyAr: 'اسحب أيقونة «رفيقي» بحرية لأي ركن في الشاشة عشان ما تغطيش على أي كلمة، واسأله حتى لو فيه أخطاء إملائية أو موقف إنساني — وبيرد عليك من داخل الموسوعات بالـ ٩ لغات مع شريط رجوع وللأمام في كل صفحة.',
+    storyEn: 'Drag Rafiqi freely to any corner of the screen, ask even with typos or life feelings for instant verified answers in 9 languages, and move smoothly with Back/Forward/Home on every page.',
     highlightsAr: ['اسحب رفيقي بحرية في أي مكان', 'يفهم المشاعر والأخطاء الإملائية', 'أزرار رجوع وللأمام بكل صفحة'],
     highlightsEn: ['Freely draggable Rafiqi icon', 'Understands typos & life feelings', 'Back, Forward & Home everywhere'],
     openRafiqi: true,
@@ -692,7 +977,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           <div className="flex items-center justify-between text-[11px] font-bold text-[var(--zahed-gold)]">
             <span className="inline-flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              <span>{isAr ? 'سورة الفاتحة · ٨ لغات' : 'Surah Al-Fatihah · 8 Languages'}</span>
+              <span>{isAr ? 'سورة الفاتحة · ٩ لغات' : 'Surah Al-Fatihah · 9 Languages'}</span>
             </span>
             <span className="inline-flex items-center gap-1 text-emerald-300">
               <Headphones className="w-3.5 h-3.5" />
@@ -861,16 +1146,16 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
     <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-5 sm:px-7 sm:py-7 space-y-6">
       {/* 1. Warm Story Welcome + Compact Delicate Founder's Letter Trigger */}
       <div className="space-y-2">
-        <div className="flex flex-nowrap items-center justify-between gap-2">
+        <div className="flex flex-nowrap items-center justify-between gap-2.5">
           <h1 className="font-editorial text-[15px] sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight min-w-0 truncate">
             {copy.welcomeTitle}
           </h1>
           <button
             type="button"
             onClick={openFounderLetterModal}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 hover:border-[var(--zahed-gold)] text-[10.5px] sm:text-xs font-normal text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 rounded-xl border-2 border-[var(--zahed-gold)]/75 bg-[var(--zahed-gold)]/12 hover:bg-[var(--zahed-gold)]/22 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
           >
-            <MailOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--zahed-gold)] shrink-0" />
+            <MailOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--zahed-gold)] shrink-0" />
             <span>{FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.en}</span>
           </button>
         </div>

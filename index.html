@@ -6,15 +6,23 @@
     <title>الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية</title>
     <meta
       name="description"
-      content="الزاهد — موسوعة المعرفة الإسلامية الإنسانية. اقرأ • تدبّر • تعلّم • شارك. Read • Reflect • Learn • Share."
+      content="الزاهد — موسوعة المعرفة الإسلامية بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي المباشر، التفسير، السنة النبوية، حاسبة المواريث والزكاة، ومكتبة كبار العلماء."
     />
+    <meta property="og:site_name" content="الزاهد | Al-Zahid" />
     <meta property="og:title" content="الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية" />
     <meta
       property="og:description"
-      content="عالم معرفي وإنساني إسلامي موثّق باللغتين العربية والإنجليزية. اقرأ • تدبّر • تعلّم • شارك."
+      content="موسوعة إسلامية ومعرفية موثّقة بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي، التفسير، الحديث، حاسبة المواريث والزكاة، ومكتبة كبار العلماء."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/pwa-512x512.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية" />
+    <meta
+      name="twitter:description"
+      content="المصحف الشريف، الراديو الإسلامي المباشر، حاسبة المواريث والزكاة، ومكتبة كبار العلماء بـ ٩ لغات."
+    />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
     <meta name="theme-color" content="#0d2f3b" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -22,6 +30,17 @@
     <meta name="apple-mobile-web-app-title" content="الزاهد" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="/pwa-192x192.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["ar", "en", "es", "fr", "nl", "de", "tr", "id", "it"],
+        "description": "موسوعة المعرفة الإسلامية بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي المباشر، التفسير، السنة النبوية، حاسبة المواريث والزكاة، اليقين والبراهين، ومكتبة كبار العلماء."
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -41,7 +60,7 @@
           if (savedScale === 'senior' || savedScale === 'large') {
             document.documentElement.dataset.readingScale = savedScale;
           }
-          var supported = ['ar', 'en', 'fr', 'nl', 'de', 'tr', 'id', 'it'];
+          var supported = ['ar', 'en', 'es', 'fr', 'nl', 'de', 'tr', 'id', 'it'];
           var chosen = localStorage.getItem('zahed_locale_v1');
           if (!chosen || supported.indexOf(chosen) === -1) {
             var legacy = localStorage.getItem('zahed_lang');

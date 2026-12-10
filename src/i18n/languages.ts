@@ -1,13 +1,13 @@
 /**
- * Al-Zahid 8-Language Registry & Certified Quran/Tafsir Translation Mapping
+ * Al-Zahid 9-Language Registry & Certified Quran/Tafsir Translation Mapping
  * -------------------------------------------------------------------------
- * Order requested by owner:
- * AR (Primary) -> EN -> FR -> NL -> DE -> TR -> ID -> IT
+ * Supported locales:
+ * AR (Primary) -> EN -> ES -> FR -> NL -> DE -> TR -> ID -> IT
  * Every Quran translation maps to an officially recognized scholarly edition
- * (Al-Azhar / King Fahd Complex / Diyanet / Kemenag RI / UCOII).
+ * (Al-Azhar / King Fahd Complex / Diyanet / Kemenag RI / UCOII / Isa García).
  */
 
-export type AppLocale = 'ar' | 'en' | 'fr' | 'nl' | 'de' | 'tr' | 'id' | 'it';
+export type AppLocale = 'ar' | 'en' | 'es' | 'fr' | 'nl' | 'de' | 'tr' | 'id' | 'it';
 
 export interface LocaleDefinition {
   code: AppLocale;
@@ -62,6 +62,22 @@ export const SUPPORTED_LOCALES: LocaleDefinition[] = [
     tafsirApiSlug: 'en-tafsir-al-mukhtasar',
     tafsirNameAr: 'المختصر في تفسير القرآن الكريم (مترجم للإنجليزية)',
     tafsirNameNative: 'Al-Mukhtasar fi Tafsir Al-Quran (English)',
+  },
+  {
+    code: 'es',
+    shortCode: 'ES',
+    flag: '🇪🇸',
+    nativeName: 'Español',
+    arabicName: 'الإسبانية',
+    dir: 'ltr',
+    quranEditionId: 'es.garcia',
+    quranTranslatorAr: 'ترجمة الشيخ محمد عيسى غارسيا لمعاني القرآن الكريم (معتمدة)',
+    quranTranslatorNative: 'Sheikh Muhammad Isa García (Traducción Reconocida)',
+    authorityAr: 'ترجمة إسلامية معاصرة معتمدة بالإسبانية',
+    authorityNative: 'Traducción Islámica Contemporánea Reconocida',
+    tafsirEditionId: 'es.asad',
+    tafsirNameAr: 'بيان معاني القرآن الكريم بالإسبانية (غارسيا ومحمد أسد)',
+    tafsirNameNative: 'Significado y Explicación del Corán (García & Asad)',
   },
   {
     code: 'fr',
@@ -181,6 +197,9 @@ export function suggestLocaleFromCityId(cityId: string): AppLocale {
   const c = cityId.toLowerCase();
   if (c === 'paris') return 'fr';
   if (c === 'istanbul') return 'tr';
+  if (c === 'madrid' || c === 'barcelona' || c === 'mexico' || c === 'bogota' || c === 'buenosaires') {
+    return 'es';
+  }
   if (c === 'london' || c === 'newyork') return 'en';
   return 'ar';
 }

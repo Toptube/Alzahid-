@@ -74,23 +74,12 @@ export function getCmsButtonClass(btn: CmsButtonConfig): string {
 }
 
 export const CmsActionButton: React.FC<{ btn: CmsButtonConfig }> = ({ btn }) => {
-  const { lang } = useApp();
+  const { lang, navigateByHref } = useApp();
   const label = (lang === 'ar' ? btn.labelAr : btn.labelEn) || btn.labelAr || btn.labelEn;
-  const href = (btn.href || '#/').trim();
-  const isExternal = /^https?:\/\//i.test(href);
+  const href = (btn.href || '/').trim();
 
   const handleClick = () => {
-    if (isExternal) {
-      window.location.href = href;
-      return;
-    }
-    if (href.startsWith('#')) {
-      window.location.hash = href;
-    } else if (href.startsWith('/')) {
-      window.location.hash = `#${href}`;
-    } else {
-      window.location.hash = `#/${href}`;
-    }
+    navigateByHref(href);
   };
 
   return (
@@ -110,7 +99,7 @@ export const CmsBlocksRenderer: React.FC<CmsBlocksRendererProps> = ({
   blocks,
   previewLang,
 }) => {
-  const { lang: activeLang } = useApp();
+  const { lang: activeLang, navigateByHref } = useApp();
   const lang = previewLang || activeLang;
   const [openFaqIds, setOpenFaqIds] = useState<Set<string>>(() => new Set());
 
@@ -322,10 +311,8 @@ export const CmsBlocksRenderer: React.FC<CmsBlocksRendererProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            if (card.link?.startsWith('#')) {
-                              window.location.hash = card.link;
-                            } else if (card.link) {
-                              window.location.href = card.link;
+                            if (card.link) {
+                              navigateByHref(card.link);
                             }
                           }}
                           className="text-xs font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline self-start cursor-pointer"

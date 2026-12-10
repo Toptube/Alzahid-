@@ -5,12 +5,14 @@ import { SCHOLARS_05_06 } from './scholars05_06';
 import { SCHOLARS_07_08 } from './scholars07_08';
 import { SCHOLARS_09_10 } from './scholars09_10';
 import { SCHOLARS_11_12 } from './scholars11_12';
+import { SCHOLAR_13_TAYEB } from './scholar13_tayeb';
 
 /**
- * Extensible Grand Scholars' Encyclopedias Registry (12 Al-Azhar / Sunni verified encyclopedias).
- * Additional scholar modules (e.g., SCHOLARS_13_14) can be appended here cleanly at any time.
+ * Extensible Grand Scholars' Library Registry (13 Al-Azhar / Sunni verified encyclopedias).
+ * Additional scholar modules (e.g., SCHOLARS_14_15) can be appended here cleanly at any time.
  */
 export const SCHOLARS_ENCYCLOPEDIAS: ScholarEncyclopedia[] = [
+  ...SCHOLAR_13_TAYEB,
   ...SCHOLARS_01_02,
   ...SCHOLARS_03_04,
   ...SCHOLARS_05_06,

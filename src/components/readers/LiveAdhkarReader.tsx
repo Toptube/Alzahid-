@@ -1319,13 +1319,12 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                       </span>
 
                       <div className="flex items-center gap-1 shrink-0">
-                        {canSpeak && (
-                          <SpeakArabicButton
-                            id={`dhikr_${item.id}`}
-                            textAr={item.textAr}
-                            compact
-                          />
-                        )}
+                        <SpeakArabicButton
+                          id={`dhikr_${item.id}`}
+                          textAr={item.textAr}
+                          noRobotFallback
+                          compact
+                        />
                         <button
                           type="button"
                           onPointerDown={(e) => e.stopPropagation()}

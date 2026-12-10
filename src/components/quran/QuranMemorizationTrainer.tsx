@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -8,6 +8,8 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
+  Loader2,
+  Mic,
   Play,
   Repeat,
   RotateCcw,
@@ -15,6 +17,7 @@ import {
   Award,
   Square,
   Trophy,
+  Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
@@ -26,6 +29,12 @@ import {
   triggerGentleVibration,
   unlockAudioContext,
 } from '../../lib/worshipAudioEngine';
+import {
+  scoreQuranRecitation,
+  TAJWEED_RULES,
+  type ItqanRecitationScore,
+  type WordRecitationResult,
+} from '../../lib/itqanRecitationScorer';
 
 export const HIFZ_PROGRESS_STORAGE_KEY = 'zahed_hifz_progress_v1';
 
@@ -229,6 +238,25 @@ const HIFZ_COPY: Record<AppLocale, HifzCopy> = {
     totalReviewed: (n) => `Total verses reviewed: ${n}`,
     tapBlankHint: 'Tap any golden blank slot to reveal the hidden word',
   },
+  es: {
+    title: 'Entrenador de Memorización del Corán (Palabras Ocultas)',
+    subtitle: 'Pon a prueba tu memorización ocultando palabras o repitiendo la recitación.',
+    modeEasy: 'Suave (35%)',
+    modeMedium: 'Medio (60%)',
+    modeHard: 'Avanzado (85%)',
+    modeOpening: 'Solo inicio del versículo',
+    revealNextWord: 'Mostrar siguiente palabra',
+    revealAll: 'Mostrar versículo completo',
+    hideAgain: 'Ocultar de nuevo',
+    shuffle: 'Mezclar huecos',
+    repeatLabel: 'Repetir recitación',
+    stopRepeat: 'Detener repetición',
+    repeatProgress: (c, t) => `Repetición ${c} de ${t}`,
+    markReviewed: 'Marcar versículo repasado ✓',
+    reviewedDone: 'Versículo repasado ✓',
+    totalReviewed: (n) => `Total de versículos repasados: ${n}`,
+    tapBlankHint: 'Toca cualquier espacio dorado para revelar la palabra oculta',
+  },
   fr: {
     title: 'Entraîneur de Mémorisation du Coran (Mots Masqués)',
     subtitle: 'Testez votre mémorisation en masquant des mots ou en répétant la récitation.',
@@ -352,6 +380,7 @@ interface QuranMemorizationTrainerProps {
   isAyahPlaying: boolean;
   onPlayActiveAyah: () => void;
   onJumpToAyah?: (surahNumber: number, ayahNumber: number) => void;
+  defaultTab?: 'reveal' | 'challenge' | 'voice';
 }
 
 export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> = ({
@@ -361,19 +390,38 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   isAyahPlaying,
   onPlayActiveAyah,
   onJumpToAyah,
+  defaultTab = 'reveal',
 }) => {
   const { lang, locale } = useApp();
   const isAr = lang === 'ar';
   const copy = HIFZ_COPY[locale] || HIFZ_COPY.ar;
 
+  const [activeTab, setActiveTab] = useState<'reveal' | 'challenge' | 'voice'>(defaultTab);
+  const challengeMode = activeTab === 'challenge';
   const [hideMode, setHideMode] = useState<HideMode>('random_medium');
   const [seed, setSeed] = useState<number>(1);
   const [revealedIndices, setRevealedIndices] = useState<number[]>([]);
-  const [challengeMode, setChallengeMode] = useState<boolean>(false);
   const [challengeWrongIdx, setChallengeWrongIdx] = useState<string | null>(null);
   const [challengeHits, setChallengeHits] = useState<number>(0);
   const [challengeMistakes, setChallengeMistakes] = useState<number>(0);
   const [hifzState, setHifzState] = useState<HifzProgressState>(() => loadHifzProgress());
+
+  // Itqan Free Voice Recitation Check state
+  const [voicePhase, setVoicePhase] = useState<'idle' | 'recording' | 'analyzing' | 'result'>('idle');
+  const [voiceHideVerse, setVoiceHideVerse] = useState<boolean>(false);
+  const [voiceLiveTranscript, setVoiceLiveTranscript] = useState<string>('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceScore, setVoiceScore] = useState<ItqanRecitationScore | null>(null);
+  const [selectedWordTip, setSelectedWordTip] = useState<WordRecitationResult | null>(null);
+  const [recordingSec, setRecordingSec] = useState<number>(0);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const speechRecRef = useRef<{ stop?: () => void } | null>(null);
+  const liveTranscriptRef = useRef<string>('');
+  const recStartMsRef = useRef<number>(0);
+  const recTimerRef = useRef<number | null>(null);
 
   // Audio loop repeat state (x3 / x5 / x7)
   const [repeatTarget, setRepeatTarget] = useState<number>(0);
@@ -385,7 +433,30 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
     [ayahText]
   );
 
-  // Reset reveals & repeat when switching verse
+  const cleanupVoiceResources = useCallback(() => {
+    if (recTimerRef.current !== null) {
+      window.clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    try {
+      speechRecRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+    speechRecRef.current = null;
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupVoiceResources();
+    };
+  }, [cleanupVoiceResources]);
+
+  // Reset reveals, voice score & repeat when switching verse
   useEffect(() => {
     setRevealedIndices([]);
     setChallengeWrongIdx(null);
@@ -393,7 +464,185 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
     setChallengeMistakes(0);
     setRepeatTarget(0);
     setRepeatDone(0);
-  }, [surahNumber, ayahNumber]);
+    setVoicePhase('idle');
+    setVoiceScore(null);
+    setVoiceLiveTranscript('');
+    setVoiceError(null);
+    setSelectedWordTip(null);
+    liveTranscriptRef.current = '';
+    cleanupVoiceResources();
+  }, [surahNumber, ayahNumber, cleanupVoiceResources]);
+
+  const startVoiceRecitation = async () => {
+    setVoiceError(null);
+    setVoiceScore(null);
+    setSelectedWordTip(null);
+    setVoiceLiveTranscript('');
+    liveTranscriptRef.current = '';
+    recordedChunksRef.current = [];
+    setRecordingSec(0);
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setVoiceError(
+          isAr
+            ? 'المتصفح لا يدعم الوصول للميكروفون في هذا الوضع. جرّب فتح الموقع في متصفح Chrome أو Safari.'
+            : 'Microphone access is unavailable in this browser.'
+        );
+        return;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const supportedMime =
+        typeof MediaRecorder !== 'undefined'
+          ? mimeCandidates.find((m) => MediaRecorder.isTypeSupported?.(m)) || ''
+          : '';
+
+      if (typeof MediaRecorder !== 'undefined') {
+        const recorder = supportedMime
+          ? new MediaRecorder(stream, { mimeType: supportedMime })
+          : new MediaRecorder(stream);
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            recordedChunksRef.current.push(ev.data);
+          }
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start(250);
+      }
+
+      // Parallel free browser SpeechRecognition (ar-SA) for instant live Arabic preview & fallback
+      const SpeechRecognitionCtor =
+        (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+          .SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+
+      if (SpeechRecognitionCtor) {
+        try {
+          const sr = new SpeechRecognitionCtor() as {
+            lang: string;
+            continuous: boolean;
+            interimResults: boolean;
+            onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+            onerror: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+          };
+          sr.lang = 'ar-SA';
+          sr.continuous = true;
+          sr.interimResults = true;
+          sr.onresult = (event) => {
+            const parts: string[] = [];
+            for (let i = 0; i < event.results.length; i++) {
+              const seg = event.results[i]?.[0]?.transcript;
+              if (seg) parts.push(seg.trim());
+            }
+            const joined = parts.join(' ').trim();
+            liveTranscriptRef.current = joined;
+            setVoiceLiveTranscript(joined);
+          };
+          sr.onerror = () => {
+            // Silently ignore — local Whisper ONNX server will transcribe recorded audio
+          };
+          sr.start();
+          speechRecRef.current = sr;
+        } catch {
+          // ignore
+        }
+      }
+
+      recStartMsRef.current = Date.now();
+      setVoicePhase('recording');
+      recTimerRef.current = window.setInterval(() => {
+        setRecordingSec(Math.floor((Date.now() - recStartMsRef.current) / 1000));
+      }, 300);
+    } catch {
+      cleanupVoiceResources();
+      setVoicePhase('idle');
+      setVoiceError(
+        isAr
+          ? 'يرجى السماح بصلاحية الميكروفون من شريط المتصفح لتشغيل التسميع الصوتي.'
+          : 'Please allow microphone access in your browser to use voice recitation check.'
+      );
+    }
+  };
+
+  const stopAndScoreVoiceRecitation = async () => {
+    const durationSec = Math.max(0.8, (Date.now() - recStartMsRef.current) / 1000);
+    setVoicePhase('analyzing');
+
+    try {
+      speechRecRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+
+    const recorder = mediaRecorderRef.current;
+    const blobPromise = new Promise<Blob | null>((resolve) => {
+      if (!recorder || recorder.state === 'inactive') {
+        const b = recordedChunksRef.current.length
+          ? new Blob(recordedChunksRef.current, { type: recorder?.mimeType || 'audio/webm' })
+          : null;
+        resolve(b);
+        return;
+      }
+      recorder.onstop = () => {
+        const b = recordedChunksRef.current.length
+          ? new Blob(recordedChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+          : null;
+        resolve(b);
+      };
+      try {
+        recorder.stop();
+      } catch {
+        resolve(null);
+      }
+    });
+
+    const audioBlob = await blobPromise;
+    cleanupVoiceResources();
+
+    let finalTranscript = liveTranscriptRef.current.trim();
+
+    // Send recorded audio to 100% FREE local Whisper ONNX server (/api/verify-recitation)
+    if (audioBlob && audioBlob.size > 400) {
+      try {
+        const res = await fetch('/api/verify-recitation', {
+          method: 'POST',
+          headers: { 'Content-Type': audioBlob.type || 'audio/webm' },
+          body: audioBlob,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { ok?: boolean; transcript?: string };
+          if (data.ok && typeof data.transcript === 'string' && data.transcript.trim().length > 0) {
+            // Prefer Whisper transcript if longer or browser SpeechRecognition was empty
+            const whisperText = data.transcript.trim();
+            if (!finalTranscript || whisperText.length >= finalTranscript.length * 0.6) {
+              finalTranscript = whisperText;
+            }
+          }
+        }
+      } catch {
+        // Fallback smoothly to browser SpeechRecognition transcript if available
+      }
+    }
+
+    const scored = scoreQuranRecitation(ayahText, finalTranscript, durationSec);
+    setVoiceScore(scored);
+    setVoicePhase('result');
+
+    const prefs = loadWorshipPrefs();
+    unlockAudioContext();
+    if (scored.overall >= 80) {
+      if (prefs.soundEnabled) playCompletionChime();
+      triggerGentleVibration(prefs.vibrateEnabled, [20, 40, 20]);
+    } else if (prefs.soundEnabled) {
+      playBeadTick('soft');
+    }
+  };
 
   // Trigger next repeat cycle cleanly when ayah audio finishes playing
   useEffect(() => {
@@ -624,16 +873,31 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
         </div>
       )}
 
-      {/* Mode Switcher: Tap-to-Reveal vs Interactive Missing-Word Recitation Challenge */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)]">
+      {/* Mode Switcher: Tap-to-Reveal | Missing-Word Challenge | Itqan Free Voice Recitation Check */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)]">
         <button
           type="button"
           onClick={() => {
-            setChallengeMode(false);
+            setActiveTab('voice');
             setChallengeWrongIdx(null);
           }}
-          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-            !challengeMode
+          className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            activeTab === 'voice'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Mic className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'التسميع الصوتي (إتقان)' : 'Voice Check (Itqan)'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('reveal');
+            setChallengeWrongIdx(null);
+          }}
+          className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            activeTab === 'reveal'
               ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
@@ -644,14 +908,14 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
         <button
           type="button"
           onClick={() => {
-            setChallengeMode(true);
+            setActiveTab('challenge');
             setRevealedIndices([]);
             setChallengeHits(0);
             setChallengeMistakes(0);
             setChallengeWrongIdx(null);
           }}
-          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-            challengeMode
+          className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            activeTab === 'challenge'
               ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
@@ -661,8 +925,260 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
         </button>
       </div>
 
-      {/* Difficulty Switcher (Zero Truncation) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+      {activeTab === 'voice' ? (
+        <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-4 sm:p-5 space-y-4">
+          {/* Reference Ayah Display (Optionally Hidden for Blind Recitation Test!) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+              {isAr
+                ? 'تسميع صوتي مجاني ١٠٠٪ بتقييم الكلمات والمخارج وأحكام التجويد'
+                : '100% Free Voice Recitation Check (Words, Articulation & Tajweed)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setVoiceHideVerse((v) => !v)}
+              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {voiceHideVerse ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span>
+                {voiceHideVerse
+                  ? isAr
+                    ? 'إظهار الآية'
+                    : 'Show Verse'
+                  : isAr
+                    ? 'إخفاء الآية للتسميع غيباً'
+                    : 'Hide Verse (Recite from Memory)'}
+              </span>
+            </button>
+          </div>
+
+          <div
+            dir="rtl"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-center"
+          >
+            {voiceHideVerse && voicePhase !== 'result' ? (
+              <p className="text-sm text-[var(--text-secondary)] py-3">
+                {isAr
+                  ? 'الآية مخفية الآن لاختبار الحفظ غيباً — ابدأ التسميع بصوتك وستظهر نتيجتك كلمة بكلمة.'
+                  : 'Verse hidden for blind recitation — start reciting and your word-by-word score will appear.'}
+              </p>
+            ) : voicePhase === 'result' && voiceScore ? (
+              <div className="space-y-3">
+                <div className="font-scripture text-2xl sm:text-3xl leading-[2.4] flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
+                  {voiceScore.wordResults.map((wr) => {
+                    const toneCls =
+                      wr.status === 'correct'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/45'
+                        : wr.status === 'close'
+                          ? 'bg-amber-500/20 text-amber-900 dark:text-amber-200 border-amber-500/50'
+                          : 'bg-rose-500/15 text-rose-800 dark:text-rose-200 border-rose-500/45';
+                    const isSelected = selectedWordTip?.index === wr.index;
+                    return (
+                      <button
+                        key={wr.index}
+                        type="button"
+                        onClick={() => setSelectedWordTip(wr)}
+                        className={`px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${toneCls} ${
+                          isSelected ? 'ring-2 ring-[var(--zahed-gold)] scale-105' : ''
+                        }`}
+                      >
+                        {wr.expectedWord}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] font-sans">
+                  {isAr
+                    ? 'اضغط على أي كلمة لمعرفة درجة ضبطها وأحكام التجويد فيها (أخضر: متقن · أصفر: قريب · أحمر: أعد قراءتها)'
+                    : 'Tap any word for accuracy & Tajweed guidance (Green: Accurate · Amber: Close · Red: Retry)'}
+                </p>
+              </div>
+            ) : (
+              <p className="font-scripture text-2xl sm:text-3xl leading-[2.3] text-[var(--text-primary)]">
+                {ayahText}
+              </p>
+            )}
+          </div>
+
+          {/* Primary Voice Controls: Listen to Reference | Start/Stop Recitation */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onPlayActiveAyah}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" />
+              <span>{isAr ? 'استمع للقارئ أولاً' : 'Listen First'}</span>
+            </button>
+
+            {voicePhase === 'recording' ? (
+              <button
+                type="button"
+                onClick={() => void stopAndScoreVoiceRecitation()}
+                className="min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Square className="w-4 h-4 fill-current" />
+                <span>
+                  {isAr
+                    ? `إيقاف وتقييم التلاوة (${recordingSec} ث)`
+                    : `Stop & Score Recitation (${recordingSec}s)`}
+                </span>
+              </button>
+            ) : voicePhase === 'analyzing' ? (
+              <div className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs sm:text-sm font-bold inline-flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--zahed-gold)]" />
+                <span>{isAr ? 'جارٍ تحليل تلاوتك ومطابقة الكلمات والتجويد...' : 'Analyzing your recitation...'}</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void startVoiceRecitation()}
+                className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[var(--zahed-petrol)] hover:opacity-95 text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Mic className="w-4 h-4" />
+                <span>
+                  {voicePhase === 'result'
+                    ? isAr
+                      ? 'إعادة التسميع بصوتك'
+                      : 'Recite Again'
+                    : isAr
+                      ? 'ابدأ التسميع بصوتك'
+                      : 'Start Voice Recitation'}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Live Transcript Preview While Recording */}
+          {voicePhase === 'recording' && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 text-center space-y-1">
+              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                {isAr ? 'جارٍ الاستماع لتلاوتك الآن... اقرأ الآية بوضوح' : 'Listening now... recite the verse clearly'}
+              </div>
+              {voiceLiveTranscript && (
+                <p dir="rtl" className="text-sm font-semibold text-[var(--text-primary)]">
+                  «{voiceLiveTranscript}»
+                </p>
+              )}
+            </div>
+          )}
+
+          {voiceError && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200 text-center">
+              {voiceError}
+            </div>
+          )}
+
+          {/* Itqan Score Ring + 4-Metric Breakdown + Word Tip Inspector */}
+          {voicePhase === 'result' && voiceScore && (
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                {/* Circular Score Ring */}
+                <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                  <svg className="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="42"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="9"
+                      className="text-[var(--border-hairline)]"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="42"
+                      fill="none"
+                      stroke={
+                        voiceScore.overall >= 85
+                          ? '#10b981'
+                          : voiceScore.overall >= 60
+                            ? '#d97706'
+                            : '#e11d48'
+                      }
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={264}
+                      strokeDashoffset={264 - (264 * voiceScore.overall) / 100}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
+                    <span className="text-xl font-black text-[var(--text-primary)]">
+                      {voiceScore.overall}%
+                    </span>
+                    <span className="text-[10px] font-bold text-[var(--text-muted)]">
+                      {isAr ? 'الإتقان' : 'Itqan'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Summary + 4 Sub-Metrics */}
+                <div className="flex-1 space-y-2.5 w-full">
+                  <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                    {isAr ? voiceScore.summaryAr : voiceScore.summaryEn}
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { ar: 'دقة الكلمات', en: 'Words', val: voiceScore.wordAccuracy },
+                      { ar: 'المخارج والحروف', en: 'Letters', val: voiceScore.letterAccuracy },
+                      { ar: 'أحكام التجويد', en: 'Tajweed', val: voiceScore.tajweedScore },
+                      { ar: 'الطلاقة', en: 'Fluency', val: voiceScore.fluencyScore },
+                    ].map((m) => (
+                      <div
+                        key={m.en}
+                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2 text-center"
+                      >
+                        <div className="text-sm font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                          {m.val}%
+                        </div>
+                        <div className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                          {isAr ? m.ar : m.en}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Selected Word Detailed Feedback & Tajweed Rule Pills */}
+              {selectedWordTip && (
+                <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-scripture text-xl font-bold text-[var(--text-primary)]">
+                      {selectedWordTip.expectedWord}
+                    </span>
+                    <span className="text-xs font-bold tabular-nums text-[var(--accent-secondary)]">
+                      {isAr ? `الدقة: ${selectedWordTip.score}٪` : `Match: ${selectedWordTip.score}%`}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {isAr ? selectedWordTip.hintAr : selectedWordTip.hintEn}
+                  </p>
+                  {selectedWordTip.tajweedRules.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {selectedWordTip.tajweedRules.map((rid) => {
+                        const r = TAJWEED_RULES[rid];
+                        return (
+                          <span
+                            key={rid}
+                            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${r.colorClass}`}
+                          >
+                            {isAr ? `${r.nameAr}: ${r.tipAr}` : `${r.nameEn}: ${r.tipEn}`}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Difficulty Switcher (Zero Truncation) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
         {[
           { id: 'random_easy' as HideMode, label: copy.modeEasy },
           { id: 'random_medium' as HideMode, label: copy.modeMedium },
@@ -829,6 +1345,8 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
           </button>
         )}
       </div>
+        </>
+      )}
 
       {/* Audio Repetition Loop + Mark Verse Reviewed */}
       <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">

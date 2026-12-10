@@ -4,12 +4,16 @@ import {
   Calendar,
   CheckCircle2,
   Circle,
+  Headphones,
+  History,
   Palette,
   RotateCcw,
   Compass,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { loadLastQuranPosition } from '../../lib/quranOfflineService';
+import { PageBriefTipCard } from '../common/PageBriefTipCard';
 
 const KHATMAH_STORAGE_KEY = 'zahed_khatmah_plan_v1';
 const TOTAL_MUSHAF_PAGES = 604;
@@ -88,7 +92,7 @@ function loadKhatmahState(): SavedKhatmahState {
 }
 
 interface QuranKhatmahPlannerProps {
-  onJumpToMushaf: (surah: number, ayah: number) => void;
+  onJumpToMushaf: (surah: number, ayah: number, launchMode?: 'read_only' | 'read_and_listen') => void;
 }
 
 export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
@@ -98,6 +102,7 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
   const isAr = lang === 'ar';
 
   const [state, setState] = useState<SavedKhatmahState>(() => loadKhatmahState());
+  const lastSavedPos = useMemo(() => loadLastQuranPosition(), []);
 
   useEffect(() => {
     try {
@@ -179,46 +184,94 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
   ];
 
   return (
-    <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
-      {/* Emerald Progress Banner */}
-      <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-[var(--zahed-gold)] flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5" />
-              <span>{isAr ? 'خطة ختم القرآن الكريم' : 'Quran Khatmah Planner'}</span>
+    <div className="space-y-3">
+      <PageBriefTipCard
+        pageKey="quran_khatmah"
+        titleAr="كيف تستخدم خطة ختم القرآن؟"
+        titleEn="How to use the Khatmah Planner"
+        bodyAr="اختر «اقرأ وردك اليومي» للقراءة الهادئة بلا صوتيات مع حفظ موضع توقفك تلقائياً، أو «اقرأ واستمع» للتلاوة مع خاصية التوقف للترديد خلف القارئ."
+        bodyEn="Choose 'Read Daily Wird' for calm reading without audio clutter, or 'Read & Listen' to recite along with automatic Echo Repeat-After-Reciter pauses."
+      />
+
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
+        {/* Emerald Progress Banner */}
+        <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-bold text-[var(--zahed-gold)] flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5" />
+                <span>{isAr ? 'خطة ختم القرآن الكريم' : 'Quran Khatmah Planner'}</span>
+              </div>
+              <h2 className="font-editorial text-xl sm:text-2xl font-bold">
+                {completedJuzCount === 30
+                  ? isAr
+                    ? 'مبارك! أتممت الختمة كاملة بفضل الله'
+                    : 'Mubarak! You completed the full Khatmah'
+                  : isAr
+                    ? `وردك القادم: ${nextJuz.nameAr} (بداية من سورة ${nextJuz.surahNameAr})`
+                    : `Next Portion: Juz ${nextJuz.juz} (Surah ${nextJuz.surahNameAr})`}
+              </h2>
             </div>
-            <h2 className="font-editorial text-xl sm:text-2xl font-bold">
-              {completedJuzCount === 30
-                ? isAr
-                  ? 'مبارك! أتممت الختمة كاملة بفضل الله'
-                  : 'Mubarak! You completed the full Khatmah'
-                : isAr
-                  ? `وردك القادم: ${nextJuz.nameAr} (بداية من سورة ${nextJuz.surahNameAr})`
-                  : `Next Portion: Juz ${nextJuz.juz} (Surah ${nextJuz.surahNameAr})`}
-            </h2>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onJumpToMushaf(nextJuz.surah, nextJuz.ayah)}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>{isAr ? 'اقرأ ورد اليوم الآن' : 'Read Today’s Wird'}</span>
-            </button>
+            {/* Dual Daily Wird Launch Modes: Pure Reading vs Read & Listen with Echo Repeat Pause */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => onJumpToMushaf(nextJuz.surah, nextJuz.ayah, 'read_only')}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 shadow-xs"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>{isAr ? 'اقرأ وردك اليومي (قراءة فقط)' : 'Read Daily Wird (Reading Only)'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleDesignAchievementCard}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Palette className="w-3.5 h-3.5" />
-              <span>{isAr ? 'صمّم إنجازك كبطاقة' : 'Share Card'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => onJumpToMushaf(nextJuz.surah, nextJuz.ayah, 'read_and_listen')}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white text-[var(--zahed-petrol)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-white/95 shadow-xs"
+              >
+                <Headphones className="w-4 h-4 shrink-0" />
+                <span>{isAr ? 'اقرأ واستمع (مع الترديد)' : 'Read & Listen (Echo Pause)'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDesignAchievementCard}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Palette className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'صمّم إنجازك كبطاقة' : 'Share Achievement Card'}</span>
+              </button>
+            </div>
+
+            {lastSavedPos && (
+              <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-[var(--zahed-ivory)]/95">
+                  <History className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                  <span>
+                    {isAr
+                      ? `آخر موضع توقّف محفوظ: سورة ${lastSavedPos.surahNameAr} · الآية ${lastSavedPos.ayahNumber}`
+                      : `Last saved spot: Surah ${lastSavedPos.surahNameEn} · Ayah ${lastSavedPos.ayahNumber}`}
+                  </span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onJumpToMushaf(lastSavedPos.surahNumber, lastSavedPos.ayahNumber, 'read_only')}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-bold cursor-pointer"
+                  >
+                    {isAr ? 'أكمل قراءة' : 'Resume Reading'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onJumpToMushaf(lastSavedPos.surahNumber, lastSavedPos.ayahNumber, 'read_and_listen')}
+                    className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
+                  >
+                    {isAr ? 'قراءة واستماع' : 'Listen'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
 
         {/* Visual Progress Bar */}
         <div className="space-y-1.5">
@@ -358,13 +411,24 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onJumpToMushaf(item.surah, item.ayah)}
-                    className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] text-start truncate cursor-pointer"
-                  >
-                    {isAr ? `${item.surahNameAr} (${item.ayah})` : `${item.surahNameAr} : ${item.ayah}`}
-                  </button>
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onJumpToMushaf(item.surah, item.ayah, 'read_only')}
+                      className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] text-start truncate cursor-pointer"
+                    >
+                      {isAr ? `${item.surahNameAr} (${item.ayah})` : `${item.surahNameAr} : ${item.ayah}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onJumpToMushaf(item.surah, item.ayah, 'read_and_listen')}
+                      title={isAr ? 'قراءة واستماع مع الترديد' : 'Read & Listen with Echo'}
+                      aria-label={isAr ? 'قراءة واستماع' : 'Read & Listen'}
+                      className="w-6 h-6 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-secondary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Headphones className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -372,5 +436,6 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
         </div>
       </div>
     </section>
+    </div>
   );
 };

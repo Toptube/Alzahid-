@@ -4,10 +4,13 @@ import {
   ArrowRight,
   BookOpen,
   Compass,
+  Film,
   Headphones,
+  Library,
   MessageSquareQuote,
   Palette,
   RotateCcw,
+  Scale,
   ScrollText,
   ShieldCheck,
   Smartphone,
@@ -568,35 +571,66 @@ export const HomePage: React.FC = () => {
           ===================================================================== */}
       <section className="space-y-3">
         <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
-          {isAr ? 'ابدأ القراءة والاستماع مباشرة' : 'Start Reading & Listening Immediately'}
+          {isAr ? 'ابدأ القراءة والاستماع والمشاهدة مباشرة' : 'Start Reading, Listening & Watching Immediately'}
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
           {[
             {
+              key: 'quran',
               slug: 'quran',
               icon: <BookOpen className="w-5 h-5" />,
-              ar: 'المصحف ومدرّب الحفظ',
-              arSub: '١١٤ سورة بالرسم العثماني',
-              en: 'Noble Quran & Hifz',
-              enSub: 'All 114 Surahs + memorization',
+              ar: 'المصحف وفهرس السور',
+              arSub: '١١٤ سورة ومدرّب الحفظ والختمة',
+              en: 'Noble Quran & 114 Surahs',
+              enSub: 'Mushaf, index, Hifz & Khatmah',
             },
             {
+              key: 'library',
+              slug: 'library',
+              icon: <Library className="w-5 h-5" />,
+              ar: 'مكتبة كبار العلماء',
+              arSub: '١٣ موسوعة أزهرية كاملة',
+              en: 'Grand Scholars Library',
+              enSub: '13 complete Al-Azhar encyclopedias',
+            },
+            {
+              key: 'fiqh',
+              slug: 'fiqh',
+              icon: <Scale className="w-5 h-5" />,
+              ar: 'فقه السنّة والحاسبات',
+              arSub: '١٢ كتاباً والزكاة والمواريث',
+              en: 'Fiqh al-Sunnah & Tools',
+              enSub: '12 books, Zakah & Inheritance',
+            },
+            {
+              key: 'yaqeen',
+              slug: 'yaqeen',
+              icon: <ShieldCheck className="w-5 h-5" />,
+              ar: 'اليقين والبراهين',
+              arSub: '١٧ مقالاً موسوعياً ورد الشبهات',
+              en: 'Yaqeen & Rational Proofs',
+              enSub: '17 deep encyclopedic articles',
+            },
+            {
+              key: 'audio',
               slug: 'audio',
               icon: <Headphones className="w-5 h-5" />,
-              ar: 'التلاوات الصوتية',
-              arSub: '٢٤٩+ قارئاً والمصحف المعلم',
-              en: 'Audio Recitations',
-              enSub: '249+ reciters & Muallim',
+              ar: 'نوادر الحفلات والابتهالات',
+              arSub: 'تلاوات نادرة و٢٤٩+ قارئاً',
+              en: 'Rare Concerts & Reciters',
+              enSub: 'Rare live recitations & Ibtihalat',
             },
             {
+              key: 'tafsir',
               slug: 'tafsir',
               icon: <BookOpen className="w-5 h-5" />,
-              ar: 'التفسير والـ ٨ لغات',
+              ar: 'التفسير والـ ٩ لغات',
               arSub: '٦ تفاسير معتمدة وترجمات حية',
-              en: 'Tafsir & 8 Languages',
+              en: 'Tafsir & 9 Languages',
               enSub: '6 authentic Tafsirs live',
             },
             {
+              key: 'hadith',
               slug: 'hadith',
               icon: <ScrollText className="w-5 h-5" />,
               ar: 'الحديث والسنة',
@@ -605,28 +639,36 @@ export const HomePage: React.FC = () => {
               enSub: 'Bukhari, Muslim & Nawawi',
             },
             {
-              slug: 'adhkar',
-              icon: <Sun className="w-5 h-5" />,
-              ar: 'الأذكار والصيام',
-              arSub: 'الصباح والمساء والمواقيت',
-              en: 'Adhkar & Fasting',
-              enSub: 'Daily Adhkar, Qibla & Ramadan',
+              key: 'buds-videos',
+              slug: 'buds',
+              branchId: 'videos',
+              icon: <Film className="w-5 h-5" />,
+              ar: 'سينما براعم الزاهد',
+              arSub: '٢٣ حلقة مرئية لقصص الأنبياء',
+              en: 'Al-Zahid Buds Cinema',
+              enSub: '23 claymation Prophet episodes',
             },
           ].map((item) => (
             <button
-              key={item.slug}
+              key={item.key}
               type="button"
-              onClick={() => navigate({ view: 'encyclopedia', slug: item.slug })}
-              className="text-start p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-2"
+              onClick={() =>
+                navigate({
+                  view: 'encyclopedia',
+                  slug: item.slug,
+                  ...(item.branchId ? { branchId: item.branchId } : {}),
+                })
+              }
+              className="text-start p-3.5 sm:p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-2"
             >
               <div className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                 {item.icon}
               </div>
               <div>
-                <div className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                <div className="font-editorial text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
                   {isAr ? item.ar : item.en}
                 </div>
-                <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
+                <div className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
                   {isAr ? item.arSub : item.enSub}
                 </div>
               </div>
@@ -638,7 +680,7 @@ export const HomePage: React.FC = () => {
       {cmsHome && cmsHome.blocks.length > 0 && <CmsBlocksRenderer blocks={cmsHome.blocks} />}
 
       {/* =====================================================================
-          3.5. GRAND SCHOLARS' ENCYCLOPEDIAS GATEWAY (12 AL-AZHAR VERIFIED SCHOLARS)
+          3.5. GRAND SCHOLARS' LIBRARY GATEWAY (13 AL-AZHAR VERIFIED SCHOLARS)
           ===================================================================== */}
       {(() => {
         const sui = SCHOLARS_UI_I18N[locale] || SCHOLARS_UI_I18N.ar;
@@ -659,7 +701,7 @@ export const HomePage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => navigate({ view: 'encyclopedia', slug: 'scholars' })}
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'library' })}
                 className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-end cursor-pointer hover:opacity-95"
               >
                 <span>{sui.viewAllScholarsBtn}</span>
@@ -668,32 +710,46 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
-              {SCHOLARS_ENCYCLOPEDIAS.map((scholar) => (
-                <button
-                  key={scholar.id}
-                  type="button"
-                  onClick={() => navigate({ view: 'scholar', scholarId: scholar.id })}
-                  className="group text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-3 flex flex-col justify-between gap-2 cursor-pointer transition-all shadow-xs"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/35 flex items-center justify-center font-bold text-sm shrink-0">
-                      {isAr ? scholar.monogramAr : scholar.monogramLatin}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-bold text-[var(--zahed-gold)]">
-                        {String(scholar.order).padStart(2, '0')} · {sui.categories[scholar.primaryCategory]}
+              {SCHOLARS_ENCYCLOPEDIAS.map((scholar, idx) => {
+                const rawName = pickLoc8(scholar.shortName, locale);
+                const displayName = isAr
+                  ? scholar.id === 'imam-al-nawawi' ||
+                    scholar.id === 'abu-hamid-al-ghazali' ||
+                    rawName.startsWith('فضيلة')
+                    ? rawName
+                    : `فضيلة ${rawName}`
+                  : rawName;
+
+                return (
+                  <button
+                    key={scholar.id}
+                    type="button"
+                    onClick={() => navigate({ view: 'scholar', scholarId: scholar.id })}
+                    className="group text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-3 flex flex-col justify-between gap-2 cursor-pointer transition-all shadow-xs"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold-soft)] border border-[var(--zahed-gold)]/35 flex items-center justify-center font-bold text-sm shrink-0">
+                        {isAr ? scholar.monogramAr : scholar.monogramLatin}
                       </div>
-                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors line-clamp-2">
-                        {pickLoc8(scholar.shortName, locale)}
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold text-[var(--zahed-gold)]">
+                          {String(idx + 1).padStart(2, '0')} · {sui.categories[scholar.primaryCategory]}
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors line-clamp-2">
+                          {displayName}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
-                    <span className="truncate">{scholar.volumes.length} {sui.volumesLabel} · {scholar.volumes.reduce((n, v) => n + v.chapters.length, 0)} {sui.chaptersLabel}</span>
-                    <DirArrow className="w-3 h-3 text-[var(--zahed-gold)] shrink-0" />
-                  </div>
-                </button>
-              ))}
+                    <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
+                      <span className="truncate">
+                        {scholar.volumes.length} {sui.volumesLabel} ·{' '}
+                        {scholar.volumes.reduce((n, v) => n + v.chapters.length, 0)} {sui.chaptersLabel}
+                      </span>
+                      <DirArrow className="w-3 h-3 text-[var(--zahed-gold)] shrink-0" />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
         );

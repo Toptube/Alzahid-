@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ChevronUp,
   Home,
+  ImageDown,
   Palette,
   Scale,
   Search,
@@ -18,8 +19,13 @@ import {
   X,
 } from 'lucide-react';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
+import {
+  ScholarQuoteCardModal,
+  type ScholarQuoteCardPayload,
+} from '../components/scholars/ScholarQuoteCardModal';
 import { useApp } from '../context/AppContext';
 import { pickLoc8 } from '../data/scholarsHelpers';
+import type { AppLocale } from '../i18n/languages';
 import {
   getScholarAdjacent,
   getScholarAllChapters,
@@ -39,6 +45,21 @@ interface ScholarEncyclopediaPageProps {
   initialVolumeId?: string;
   initialChapterId?: string;
 }
+
+const SCHOLAR_MEDIA_COPY: Record<
+  AppLocale,
+  { quoteCard: string; signatureCard: string; fullAudio: string }
+> = {
+  ar: { quoteCard: 'بطاقة اقتباس (PNG)', signatureCard: 'بطاقة كلمة العالِم', fullAudio: 'استماع للباب كاملاً' },
+  en: { quoteCard: 'Quote Card (PNG)', signatureCard: 'Scholar Quote Card', fullAudio: 'Listen Full Chapter' },
+  es: { quoteCard: 'Tarjeta de Cita (PNG)', signatureCard: 'Tarjeta del Sabio', fullAudio: 'Escuchar capítulo' },
+  fr: { quoteCard: 'Carte Citation (PNG)', signatureCard: 'Carte du Savant', fullAudio: 'Écouter le chapitre' },
+  nl: { quoteCard: 'Citaatkaart (PNG)', signatureCard: 'Citaatkaart Geleerde', fullAudio: 'Hoofdstuk luisteren' },
+  de: { quoteCard: 'Zitatkarte (PNG)', signatureCard: 'Gelehrten-Zitatkarte', fullAudio: 'Kapitel anhören' },
+  tr: { quoteCard: 'Alıntı Kartı (PNG)', signatureCard: 'Âlim Alıntı Kartı', fullAudio: 'Bölümü Dinle' },
+  id: { quoteCard: 'Kartu Kutipan (PNG)', signatureCard: 'Kartu Kutipan Ulama', fullAudio: 'Dengar Bab Penuh' },
+  it: { quoteCard: 'Scheda Citazione (PNG)', signatureCard: 'Scheda dello Studioso', fullAudio: 'Ascolta capitolo' },
+};
 
 export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = ({
   scholarId,
@@ -66,6 +87,8 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
   const [categoryFilter, setCategoryFilter] = useState<ScholarCategoryId | 'all'>('all');
   const [savedOnly, setSavedOnly] = useState(false);
   const [showArabicOriginal, setShowArabicOriginal] = useState(false);
+  const [quoteModalPayload, setQuoteModalPayload] = useState<ScholarQuoteCardPayload | null>(null);
+  const mediaUi = SCHOLAR_MEDIA_COPY[locale] || SCHOLAR_MEDIA_COPY.en;
 
   const [readChapters, setReadChapters] = useState<string[]>(() => loadScholarReadChapters());
   const [bookmarkedChapters, setBookmarkedChapters] = useState<string[]>(() =>
@@ -144,12 +167,12 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
     if (canGoBack) {
       goBack();
     } else {
-      navigate({ view: 'encyclopedia', slug: 'scholars' });
+      navigate({ view: 'encyclopedia', slug: 'library' });
     }
   };
 
   const handleCloseToDirectory = () => {
-    navigate({ view: 'encyclopedia', slug: 'scholars' });
+    navigate({ view: 'encyclopedia', slug: 'library' });
   };
 
   const activeChapterIndex = useMemo(
@@ -288,7 +311,30 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
             </div>
           </div>
 
-          <div className="shrink-0 flex flex-col sm:items-end gap-1.5 border-t sm:border-t-0 border-white/15 pt-2.5 sm:pt-0">
+          <div className="shrink-0 flex flex-col sm:items-end gap-2 border-t sm:border-t-0 border-white/15 pt-2.5 sm:pt-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setQuoteModalPayload({
+                    scholarName: pickLoc8(scholar.name, locale),
+                    scholarEpithet: pickLoc8(scholar.epithet, locale),
+                    quoteText: isRtl ? scholar.signatureQuoteAr : scholar.signatureQuoteEn,
+                    quoteTextAr: scholar.signatureQuoteAr,
+                    sourceLine: pickLoc8(scholar.azharAccreditation, locale),
+                  })
+                }
+                className="min-h-[32px] px-2.5 rounded-lg bg-white/12 hover:bg-white/20 border border-[var(--zahed-gold)]/45 text-[11px] font-bold text-[var(--zahed-gold-soft)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <ImageDown className="w-3.5 h-3.5 shrink-0" />
+                <span>{mediaUi.signatureCard}</span>
+              </button>
+              <SpeakArabicButton
+                id={`scholar-sig-header-${scholar.id}`}
+                textAr={`${scholar.name.ar}. ${scholar.signatureQuoteAr}`}
+                compact
+              />
+            </div>
             <div className="text-xs font-bold text-[var(--zahed-gold-soft)] whitespace-nowrap">
               {scholar.volumes.length} {ui.volumesLabel} · {allChapters.length} {ui.chaptersLabel}
             </div>
@@ -337,11 +383,34 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
 
         {showOverview && (
           <div className="px-4 pb-4 pt-2 border-t border-[var(--border-hairline)] space-y-4">
-            {/* Signature Quote */}
-            <blockquote className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)] px-4 py-3 text-center">
+            {/* Signature Quote with Audio & Quote Card */}
+            <blockquote className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)] px-4 py-3 text-center space-y-2.5">
               <p className="text-sm sm:text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold-soft)] leading-relaxed">
                 {isRtl ? scholar.signatureQuoteAr : scholar.signatureQuoteEn}
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <SpeakArabicButton
+                  id={`scholar-sig-${scholar.id}`}
+                  textAr={`${scholar.name.ar}. ${scholar.signatureQuoteAr}`}
+                  compact
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setQuoteModalPayload({
+                      scholarName: pickLoc8(scholar.name, locale),
+                      scholarEpithet: pickLoc8(scholar.epithet, locale),
+                      quoteText: isRtl ? scholar.signatureQuoteAr : scholar.signatureQuoteEn,
+                      quoteTextAr: scholar.signatureQuoteAr,
+                      sourceLine: pickLoc8(scholar.azharAccreditation, locale),
+                    })
+                  }
+                  className="min-h-[32px] px-3 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ImageDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>{mediaUi.quoteCard}</span>
+                </button>
+              </div>
             </blockquote>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -412,7 +481,18 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
               <span>{ui.backToVolumes}</span>
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <SpeakArabicButton
+                id={`scholar-full-chapter-${activeEntry.chapter.id}`}
+                textAr={[
+                  activeEntry.chapter.title.ar,
+                  activeEntry.chapter.summary.ar,
+                  activeEntry.chapter.proof.textAr,
+                  activeEntry.chapter.bodyAr,
+                  ...activeEntry.chapter.keyRulingsAr,
+                ].join('. ')}
+                compact
+              />
               <button
                 type="button"
                 onClick={() => toggleBookmark(activeEntry.chapter.id)}
@@ -578,26 +658,50 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
 
             {/* Action & Chapter Navigation Footer */}
             <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
-              <button
-                type="button"
-                onClick={() =>
-                  queueStudioCardAndNavigate(
-                    {
-                      kicker: isRtl ? scholar.name.ar : pickLoc8(scholar.name, locale),
-                      mainText: activeEntry.chapter.proof.textAr,
-                      source: `${
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setQuoteModalPayload({
+                      scholarName: pickLoc8(scholar.name, locale),
+                      scholarEpithet: pickLoc8(scholar.epithet, locale),
+                      quoteText: isRtl
+                        ? activeEntry.chapter.proof.textAr
+                        : activeEntry.chapter.proof.translationEn,
+                      quoteTextAr: activeEntry.chapter.proof.textAr,
+                      sourceLine: `${
                         isRtl ? activeEntry.chapter.proof.sourceAr : activeEntry.chapter.proof.sourceEn
-                      } — ${isRtl ? activeEntry.chapter.sourceCitationAr : activeEntry.chapter.sourceCitationEn}`,
+                      } · ${isRtl ? activeEntry.chapter.sourceCitationAr : activeEntry.chapter.sourceCitationEn}`,
                       isQuranText: activeEntry.chapter.proof.type === 'quran',
-                    },
-                    navigate
-                  )
-                }
-                className="min-h-[40px] px-3.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Palette className="w-3.5 h-3.5 shrink-0" />
-                <span>{ui.designCardBtn}</span>
-              </button>
+                    })
+                  }
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95"
+                >
+                  <ImageDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>{mediaUi.quoteCard}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    queueStudioCardAndNavigate(
+                      {
+                        kicker: isRtl ? scholar.name.ar : pickLoc8(scholar.name, locale),
+                        mainText: activeEntry.chapter.proof.textAr,
+                        source: `${
+                          isRtl ? activeEntry.chapter.proof.sourceAr : activeEntry.chapter.proof.sourceEn
+                        } — ${isRtl ? activeEntry.chapter.sourceCitationAr : activeEntry.chapter.sourceCitationEn}`,
+                        isQuranText: activeEntry.chapter.proof.type === 'quran',
+                      },
+                      navigate
+                    )
+                  }
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5 shrink-0" />
+                  <span>{ui.designCardBtn}</span>
+                </button>
+              </div>
 
               <div className="flex items-center gap-2">
                 {prevChapterEntry && (
@@ -841,6 +945,12 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
           </div>
         </div>
       )}
+
+      {/* Instant HD Scholar Quote Card Modal */}
+      <ScholarQuoteCardModal
+        payload={quoteModalPayload}
+        onClose={() => setQuoteModalPayload(null)}
+      />
     </div>
   );
 };

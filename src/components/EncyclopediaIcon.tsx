@@ -13,6 +13,7 @@ import {
   Library,
   MessageSquareQuote,
   Palette,
+  Radio,
   Scale,
   ScrollText,
   Search,
@@ -33,6 +34,8 @@ export const EncyclopediaIcon: React.FC<EncyclopediaIconProps> = ({
   className = 'w-4 h-4',
 }) => {
   switch (iconKey) {
+    case 'radio':
+      return <Radio className={className} aria-hidden="true" />;
     case 'book-open':
       return <BookOpen className={className} aria-hidden="true" />;
     case 'scroll-text':
