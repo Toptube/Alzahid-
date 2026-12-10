@@ -236,7 +236,18 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           </h1>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'admin', tab: 'entries' })}
+              title={isAr ? 'إضافة مادة جديدة' : 'Add New Entry'}
+              className="h-8 px-2 sm:px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold whitespace-nowrap cursor-pointer"
+            >
+              <span className="sm:hidden">{isAr ? '+ مادة' : '+ Add'}</span>
+              <span className="hidden sm:inline">{isAr ? '+ إضافة مادة' : '+ Add Entry'}</span>
+            </button>
+          )}
           <ShareDirectLinkButton
             route={{
               view: 'encyclopedia',
@@ -252,15 +263,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             compact
             variant="onDark"
           />
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'admin', tab: 'entries' })}
-              className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold whitespace-nowrap cursor-pointer"
-            >
-              {isAr ? '+ إضافة مادة' : '+ Add Entry'}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -273,7 +275,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             }}
             aria-label={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
             title={savedEnc ? t.encyclopedia.savedInLibrary : t.encyclopedia.saveEncyclopedia}
-            className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
+            className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 ${
               justSavedEnc
                 ? 'border-emerald-400 bg-emerald-600 text-white scale-105 shadow-md'
                 : savedEnc
@@ -282,13 +284,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             }`}
           >
             {savedEnc ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
-            <span className={justSavedEnc ? 'inline' : 'hidden sm:inline'}>
-              {justSavedEnc
-                ? uiStrings.savedLabel
-                : savedEnc
-                  ? t.encyclopedia.savedInLibrary
-                  : t.encyclopedia.saveEncyclopedia}
-            </span>
           </button>
         </div>
       </section>

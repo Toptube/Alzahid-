@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
+import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
 import {
   ScholarQuoteCardModal,
   type ScholarQuoteCardPayload,
@@ -333,6 +334,13 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                 id={`scholar-sig-header-${scholar.id}`}
                 textAr={`${scholar.name.ar}. ${scholar.signatureQuoteAr}`}
                 compact
+              />
+              <ShareDirectLinkButton
+                route={{ view: 'scholar', scholarId: scholar.id }}
+                title={`${pickLoc8(scholar.name, locale)} — الزاهد`}
+                description={pickLoc8(scholar.epithet, locale)}
+                compact
+                variant="onDark"
               />
             </div>
             <div className="text-xs font-bold text-[var(--zahed-gold-soft)] whitespace-nowrap">

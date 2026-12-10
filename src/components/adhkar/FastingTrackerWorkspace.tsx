@@ -17,6 +17,7 @@ import type { AppLocale } from '../../i18n/languages';
 import { getTodayKey } from '../../lib/dailyTasksService';
 import {
   FASTING_DUAS,
+  getTodayFastingContext,
   getTotalFastingDaysCount,
   isFastingTodayLogged,
   loadFastingTrackerState,
@@ -341,8 +342,12 @@ export const FastingTrackerWorkspace: React.FC = () => {
   }, []);
 
   const hijri = useMemo(() => getHijriDateInfo(nowTick), [nowTick]);
+  const todayFastingCtx = useMemo(
+    () => getTodayFastingContext(state, nowTick),
+    [state, nowTick]
+  );
 
-  // Live Suhoor (Fajr) & Iftar (Maghrib) from offline astronomy engine
+  // Live Fajr & Maghrib from offline astronomy engine — only shown as Suhoor/Iftar on actual fasting days
   const fastingTimes = useMemo(() => {
     const loc = loadSavedPrayerLocation();
     const ctx = resolveActivePrayerContext(loc, nowTick);
@@ -367,11 +372,15 @@ export const FastingTrackerWorkspace: React.FC = () => {
       fajrFormatted: formatPrayerHour(schedule.fajr, isAr),
       maghribFormatted: formatPrayerHour(schedule.maghrib, isAr),
       isDaytimeFast,
-      countdownLabel: isAr
-        ? `${isDaytimeFast ? 'متبقي على الإفطار' : 'متبقي على الفجر'}: ${remH} س ${remM} د`
-        : `${isDaytimeFast ? 'Until Iftar' : 'Until Fajr'}: ${remH}h ${remM}m`,
+      countdownLabel: todayFastingCtx.isFastingDay
+        ? isAr
+          ? `${isDaytimeFast ? 'متبقي على الإفطار' : 'متبقي على الفجر'}: ${remH} س ${remM} د`
+          : `${isDaytimeFast ? 'Until Iftar' : 'Until Fajr'}: ${remH}h ${remM}m`
+        : isAr
+          ? 'اليوم يوم عادي (لا يوجد تنبيه إفطار)'
+          : 'Regular day (no Iftar alert)',
     };
-  }, [nowTick, isAr]);
+  }, [nowTick, isAr, todayFastingCtx.isFastingDay]);
 
   const commitState = (updater: (prev: FastingTrackerState) => FastingTrackerState, toastTag?: string) => {
     const prefs = loadWorshipPrefs();
@@ -476,12 +485,18 @@ export const FastingTrackerWorkspace: React.FC = () => {
           </button>
         </div>
 
-        {/* Live Suhoor / Iftar Timing Strip */}
+        {/* Live Fajr / Maghrib Timing Strip (adapts labels to actual fasting days vs ordinary days) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="rounded-xl bg-black/25 border border-white/10 p-3 space-y-0.5">
             <div className="text-[11px] text-white/75 inline-flex items-center gap-1">
               <Moon className="w-3 h-3 text-[var(--zahed-gold)]" />
-              <span>{copy.suhoorEnds}</span>
+              <span>
+                {todayFastingCtx.isFastingDay
+                  ? copy.suhoorEnds
+                  : isAr
+                    ? 'أذان الفجر'
+                    : 'Fajr Prayer'}
+              </span>
             </div>
             <div className="font-editorial text-lg font-bold tabular-nums text-[var(--zahed-gold)]">
               {fastingTimes.fajrFormatted}
@@ -491,7 +506,13 @@ export const FastingTrackerWorkspace: React.FC = () => {
           <div className="rounded-xl bg-black/25 border border-white/10 p-3 space-y-0.5">
             <div className="text-[11px] text-white/75 inline-flex items-center gap-1">
               <Sun className="w-3 h-3 text-[var(--zahed-gold)]" />
-              <span>{copy.iftarAt}</span>
+              <span>
+                {todayFastingCtx.isFastingDay
+                  ? copy.iftarAt
+                  : isAr
+                    ? 'أذان المغرب'
+                    : 'Maghrib Prayer'}
+              </span>
             </div>
             <div className="font-editorial text-lg font-bold tabular-nums text-[var(--zahed-gold)]">
               {fastingTimes.maghribFormatted}
@@ -501,7 +522,15 @@ export const FastingTrackerWorkspace: React.FC = () => {
           <div className="rounded-xl bg-black/25 border border-white/10 p-3 space-y-0.5">
             <div className="text-[11px] text-white/75 inline-flex items-center gap-1">
               <Clock className="w-3 h-3 text-emerald-300" />
-              <span>{isAr ? `إجمالي صيامك المسجّل: ${totalLogged}` : `Total logged: ${totalLogged}`}</span>
+              <span>
+                {todayFastingCtx.isFastingDay
+                  ? isAr
+                    ? todayFastingCtx.reasonAr
+                    : todayFastingCtx.reasonEn
+                  : isAr
+                    ? `إجمالي صيامك المسجّل: ${totalLogged}`
+                    : `Total logged: ${totalLogged}`}
+              </span>
             </div>
             <div className="text-xs sm:text-sm font-bold tabular-nums text-white">
               {fastingTimes.countdownLabel}
@@ -509,37 +538,89 @@ export const FastingTrackerWorkspace: React.FC = () => {
           </div>
         </div>
 
-        {/* Suhoor & Iftar Smart Alert Toggles */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() =>
-              commitState((p) => ({ ...p, suhoorAlertEnabled: !p.suhoorAlertEnabled }), 'suhoor')
-            }
-            className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              state.suhoorAlertEnabled
-                ? 'border-[var(--zahed-gold)] bg-white/15 text-[var(--zahed-gold)]'
-                : 'border-white/20 bg-transparent text-white/70'
-            }`}
-          >
-            {state.suhoorAlertEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-            <span>{copy.suhoorAlert}</span>
-          </button>
+        {/* User Fasting Schedule & Smart Alert Toggles (only fire on actual fasting days) */}
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                commitState((p) => ({ ...p, monThuEnabled: !p.monThuEnabled }), 'mon_thu')
+              }
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                state.monThuEnabled
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/20 bg-transparent text-white/75'
+              }`}
+            >
+              {state.monThuEnabled ? <Check className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{isAr ? 'أصوم الاثنين والخميس' : 'I Fast Mon & Thu'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              commitState((p) => ({ ...p, iftarAlertEnabled: !p.iftarAlertEnabled }), 'iftar')
-            }
-            className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              state.iftarAlertEnabled
-                ? 'border-[var(--zahed-gold)] bg-white/15 text-[var(--zahed-gold)]'
-                : 'border-white/20 bg-transparent text-white/70'
-            }`}
-          >
-            {state.iftarAlertEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-            <span>{copy.iftarAlert}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                commitState(
+                  (p) => ({
+                    ...p,
+                    seasonsEnabled: !p.seasonsEnabled,
+                    whiteDaysEnabled: !p.seasonsEnabled,
+                  }),
+                  'seasons'
+                )
+              }
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                state.seasonsEnabled || state.whiteDaysEnabled
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/20 bg-transparent text-white/75'
+              }`}
+            >
+              {state.seasonsEnabled || state.whiteDaysEnabled ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Moon className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isAr
+                  ? 'المواسم والأيام البيض (رمضان، شوال، رجب، عرفة)'
+                  : 'Seasons & White Days (Ramadan, Shawwal, Rajab, Arafah)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                commitState((p) => ({ ...p, suhoorAlertEnabled: !p.suhoorAlertEnabled }), 'suhoor')
+              }
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                state.suhoorAlertEnabled
+                  ? 'border-[var(--zahed-gold)] bg-white/15 text-[var(--zahed-gold)]'
+                  : 'border-white/20 bg-transparent text-white/70'
+              }`}
+            >
+              {state.suhoorAlertEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              <span>{copy.suhoorAlert}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                commitState((p) => ({ ...p, iftarAlertEnabled: !p.iftarAlertEnabled }), 'iftar')
+              }
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                state.iftarAlertEnabled
+                  ? 'border-[var(--zahed-gold)] bg-white/15 text-[var(--zahed-gold)]'
+                  : 'border-white/20 bg-transparent text-white/70'
+              }`}
+            >
+              {state.iftarAlertEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              <span>{copy.iftarAlert}</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-white/70 leading-relaxed">
+            {isAr
+              ? 'تنبيهات السحور (قبل الفجر) والإفطار (عند أذان المغرب) تعمل فقط في أيام الصيام الفعلية (رمضان، الست من شوال، أول رجب، الأيام البيض، عرفة وعاشوراء، أو الاثنين والخميس عند تفعيلها) ولا تظهر في الأيام العادية.'
+              : 'Suhoor and Maghrib Iftar alerts only trigger on actual fasting days (Ramadan, Shawwal 6, 1st Rajab, White Days, Arafah/Ashura, or Mon/Thu when opted in) — never on ordinary days.'}
+          </p>
         </div>
 
         {/* 4-Mode Segmented Control */}

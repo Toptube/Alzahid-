@@ -20,6 +20,9 @@ export interface FastingTrackerState {
   qadaCompleted: number;
   suhoorAlertEnabled: boolean;
   iftarAlertEnabled: boolean;
+  monThuEnabled: boolean;
+  whiteDaysEnabled: boolean;
+  seasonsEnabled: boolean;
   updatedAt: number;
 }
 
@@ -142,6 +145,117 @@ export const FASTING_DUAS: FastingDuaItem[] = [
   },
 ];
 
+export interface TodayFastingContext {
+  isFastingDay: boolean;
+  reasonAr: string;
+  reasonEn: string;
+}
+
+export function isForbiddenFastingDay(hijriMonth: number, hijriDay: number): boolean {
+  // Eid al-Fitr (1 Shawwal) & Eid al-Adha + Days of Tashreeq (10-13 Dhul-Hijjah)
+  if (hijriMonth === 10 && hijriDay === 1) return true;
+  if (hijriMonth === 12 && hijriDay >= 10 && hijriDay <= 13) return true;
+  return false;
+}
+
+/**
+ * Determines whether today is an actual fasting day based on:
+ *  - Obligatory Ramadan (Hijri month 9)
+ *  - Explicitly logged fast for today
+ *  - Recognized Islamic fasting seasons (6 of Shawwal, 1st Rajab, Arafah & 1-9 Dhul-Hijjah, Tasu'a & Ashura)
+ *  - The Three White Days (13, 14, 15 Hijri)
+ *  - User's opted-in weekly Monday & Thursday schedule
+ * Never triggers on forbidden days (Eid al-Fitr, Eid al-Adha, Tashreeq) or ordinary non-fasting days.
+ */
+export function getTodayFastingContext(
+  state: FastingTrackerState,
+  now: Date = new Date()
+): TodayFastingContext {
+  const hijri = getHijriDateInfo(now);
+
+  if (isForbiddenFastingDay(hijri.month, hijri.day)) {
+    return { isFastingDay: false, reasonAr: '', reasonEn: '' };
+  }
+
+  // 1. Month of Ramadan (always a fasting day)
+  if (hijri.month === 9) {
+    return {
+      isFastingDay: true,
+      reasonAr: `شهر رمضان المبارك (${hijri.day} رمضان)`,
+      reasonEn: `Blessed Month of Ramadan (Day ${hijri.day})`,
+    };
+  }
+
+  // 2. User manually marked today as fasting
+  if (isFastingTodayLogged(state)) {
+    return {
+      isFastingDay: true,
+      reasonAr: 'صيامك المسجّل اليوم',
+      reasonEn: 'Your logged fast today',
+    };
+  }
+
+  // 3. Recognized Islamic fasting seasons
+  if (state.seasonsEnabled) {
+    if (hijri.month === 10 && hijri.day >= 2 && hijri.day <= 7) {
+      return {
+        isFastingDay: true,
+        reasonAr: 'الست من شوال',
+        reasonEn: 'Six Days of Shawwal',
+      };
+    }
+    if (hijri.month === 12 && hijri.day === 9) {
+      return {
+        isFastingDay: true,
+        reasonAr: 'يوم عرفة المبارك',
+        reasonEn: 'Day of Arafah',
+      };
+    }
+    if (hijri.month === 12 && hijri.day >= 1 && hijri.day <= 8) {
+      return {
+        isFastingDay: true,
+        reasonAr: 'عشر ذي الحجة المباركة',
+        reasonEn: 'First Ten Days of Dhul-Hijjah',
+      };
+    }
+    if (hijri.month === 1 && (hijri.day === 9 || hijri.day === 10)) {
+      return {
+        isFastingDay: true,
+        reasonAr: hijri.day === 10 ? 'يوم عاشوراء' : 'يوم تاسوعاء',
+        reasonEn: hijri.day === 10 ? 'Day of Ashura' : 'Day of Tasu’a',
+      };
+    }
+    if (hijri.month === 7 && hijri.day === 1) {
+      return {
+        isFastingDay: true,
+        reasonAr: 'أول شهر رجب الحرام',
+        reasonEn: 'First Day of Rajab',
+      };
+    }
+  }
+
+  // 4. Three White Days (13, 14, 15 of every Hijri month)
+  if (state.whiteDaysEnabled && (hijri.day === 13 || hijri.day === 14 || hijri.day === 15)) {
+    return {
+      isFastingDay: true,
+      reasonAr: `الأيام البيض (${hijri.day} ${hijri.monthNameAr})`,
+      reasonEn: `White Days (${hijri.day} ${hijri.monthNameEn})`,
+    };
+  }
+
+  // 5. User opted-in Monday & Thursday Sunnah schedule
+  const dow = now.getDay(); // 1 = Monday, 4 = Thursday
+  if (state.monThuEnabled && (dow === 1 || dow === 4)) {
+    return {
+      isFastingDay: true,
+      reasonAr: dow === 1 ? 'صيام يوم الاثنين (حسب جدولك)' : 'صيام يوم الخميس (حسب جدولك)',
+      reasonEn: dow === 1 ? 'Monday Sunnah Fast (Your Schedule)' : 'Thursday Sunnah Fast (Your Schedule)',
+    };
+  }
+
+  return { isFastingDay: false, reasonAr: '', reasonEn: '' };
+}
+
 export function createDefaultFastingState(): FastingTrackerState {
   const hijri = getHijriDateInfo(new Date());
   return {
@@ -153,6 +267,9 @@ export function createDefaultFastingState(): FastingTrackerState {
     qadaCompleted: 0,
     suhoorAlertEnabled: true,
     iftarAlertEnabled: true,
+    monThuEnabled: false,
+    whiteDaysEnabled: true,
+    seasonsEnabled: true,
     updatedAt: Date.now(),
   };
 }
@@ -190,6 +307,12 @@ export function loadFastingTrackerState(): FastingTrackerState {
         typeof parsed.suhoorAlertEnabled === 'boolean' ? parsed.suhoorAlertEnabled : true,
       iftarAlertEnabled:
         typeof parsed.iftarAlertEnabled === 'boolean' ? parsed.iftarAlertEnabled : true,
+      monThuEnabled:
+        typeof parsed.monThuEnabled === 'boolean' ? parsed.monThuEnabled : false,
+      whiteDaysEnabled:
+        typeof parsed.whiteDaysEnabled === 'boolean' ? parsed.whiteDaysEnabled : true,
+      seasonsEnabled:
+        typeof parsed.seasonsEnabled === 'boolean' ? parsed.seasonsEnabled : true,
       updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
     };
   } catch {

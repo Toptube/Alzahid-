@@ -819,44 +819,55 @@ async function startServer() {
     }
   );
 
-  // Mount Vite in dev or static dist in production with per-route OG meta injection
+  // Mount static dist in production (or automatically if vite dev server is not installed), else Vite dev middleware
   const distDir = path.resolve(process.cwd(), 'dist');
-  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
+  const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
+  let serveStaticDist = process.env.NODE_ENV === 'production' && hasDist;
 
-  if (isProd) {
+  if (!serveStaticDist) {
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'custom',
+      });
+      app.use(vite.middlewares);
+      app.get('*', async (req, res, next) => {
+        if (req.originalUrl.startsWith('/api/')) {
+          next();
+          return;
+        }
+        try {
+          const rawHtml = fs.readFileSync(
+            path.resolve(process.cwd(), 'index.html'),
+            'utf-8'
+          );
+          const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
+          const transformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
+          res
+            .status(200)
+            .setHeader('Content-Type', 'text/html; charset=utf-8')
+            .send(transformed);
+        } catch (err) {
+          vite.ssrFixStacktrace(err as Error);
+          next(err);
+        }
+      });
+    } catch {
+      if (hasDist) {
+        serveStaticDist = true;
+      } else {
+        throw new Error('Production dist/ directory is missing and Vite is not installed.');
+      }
+    }
+  }
+
+  if (serveStaticDist) {
     const templateHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
-    app.use(express.static(distDir, { index: false }));
+    app.use(express.static(distDir, { index: false, maxAge: '7d' }));
     app.get('*', (req, res) => {
       const html = injectRouteSeoIntoHtml(templateHtml, req);
       res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
-    });
-  } else {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'custom',
-    });
-    app.use(vite.middlewares);
-    app.get('*', async (req, res, next) => {
-      if (req.originalUrl.startsWith('/api/')) {
-        next();
-        return;
-      }
-      try {
-        const rawHtml = fs.readFileSync(
-          path.resolve(process.cwd(), 'index.html'),
-          'utf-8'
-        );
-        const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
-        const transformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .send(transformed);
-      } catch (err) {
-        vite.ssrFixStacktrace(err as Error);
-        next(err);
-      }
     });
   }
 

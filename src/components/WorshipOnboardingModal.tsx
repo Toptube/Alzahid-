@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Loader2,
   MapPin,
+  Mic,
   ShieldCheck,
   Volume2,
   X,
@@ -63,6 +64,9 @@ export const WorshipOnboardingModal: React.FC = () => {
   const [compassStatus, setCompassStatus] = useState<StepStatus>('idle');
   const [compassDetail, setCompassDetail] = useState<string>('');
 
+  const [micStatus, setMicStatus] = useState<StepStatus>('idle');
+  const [micDetail, setMicDetail] = useState<string>('');
+
   // Sync current permissions whenever the modal opens
   const refreshStatuses = () => {
     const savedLoc = loadSavedPrayerLocation();
@@ -110,6 +114,25 @@ export const WorshipOnboardingModal: React.FC = () => {
           ? 'تحتاج فتح التطبيق في المتصفح الكامل'
           : 'Requires opening in the full mobile browser'
       );
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .then((permStatus) => {
+          if (permStatus.state === 'granted') {
+            setMicStatus('done');
+            setMicDetail(
+              isAr ? 'الميكروفون مفعّل للتسميع والتسجيل الصوتي ✓' : 'Microphone ready for recitation ✓'
+            );
+          } else if (permStatus.state === 'denied') {
+            setMicStatus('limited');
+            setMicDetail(
+              isAr ? 'محجوب من المتصفح — فعّله من إعدادات الموقع' : 'Blocked in browser site settings'
+            );
+          }
+        })
+        .catch(() => {});
     }
   };
 
@@ -253,16 +276,51 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
   };
 
+  const activateMicrophone = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setMicStatus('limited');
+      setMicDetail(
+        isAr
+          ? 'الميكروفون غير متاح في هذا العرض — افتح التطبيق في المتصفح الكامل'
+          : 'Microphone unavailable here — open in full browser'
+      );
+      return;
+    }
+    setMicStatus('working');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setMicStatus('done');
+      setMicDetail(
+        isAr
+          ? 'تم تفعيل الميكروفون للتسميع الصوتي والتسجيل الداخلي ✓'
+          : 'Microphone enabled for recitation & audio recording ✓'
+      );
+    } catch {
+      setMicStatus('limited');
+      setMicDetail(
+        inIframe
+          ? isAr
+            ? 'افتح التطبيق في المتصفح الكامل لمنح إذن الميكروفون'
+            : 'Open in full browser to grant microphone access'
+          : isAr
+            ? 'لم يُمنح إذن الميكروفون — فعّله من إعدادات الموقع في المتصفح'
+            : 'Microphone permission denied — enable in site settings'
+      );
+    }
+  };
+
   const handleEnableAll = async () => {
     setBusyAll(true);
     // Run user-gesture-sensitive permissions synchronously first
     unlockAudioContext();
     const audioPromise = activateAudioAndAdhan();
     const notifPromise = activateNotifications();
+    const micPromise = activateMicrophone();
     const compassPromise = activateCompass();
     const locPromise = activateLocation();
 
-    await Promise.allSettled([audioPromise, notifPromise, compassPromise, locPromise]);
+    await Promise.allSettled([audioPromise, notifPromise, micPromise, compassPromise, locPromise]);
     playCompletionChime();
     setBusyAll(false);
     try {
@@ -291,13 +349,24 @@ export const WorshipOnboardingModal: React.FC = () => {
     {
       id: 'notif',
       icon: Bell,
-      title: isAr ? 'الإشعارات وتنبيهات الأذان' : 'Adhan & Daily Task Notifications',
+      title: isAr ? 'الإشعارات والتشغيل في الخلفية والأذان' : 'Background Alerts, Adhan & Adhkar',
       desc: isAr
-        ? 'لتنبيهك قبل الصلاة وعند دخول الوقت ومواعيد مهامك اليومية.'
-        : 'Alerts you before prayer, at Adhan time, and for scheduled tasks.',
+        ? 'لتنبيهك بالأذان والأذكار ومهامك اليومية وأيام الصيام الفعلية حتى والتطبيق في الخلفية بعد التثبيت.'
+        : 'Delivers Adhan, Adhkar, daily tasks, and fasting reminders in the background after install.',
       status: notifStatus,
       detail: notifDetail,
       onRun: activateNotifications,
+    },
+    {
+      id: 'mic',
+      icon: Mic,
+      title: isAr ? 'الميكروفون والتسميع الصوتي والتسجيل' : 'Microphone & Voice Recitation',
+      desc: isAr
+        ? 'لتشغيل مدرّب الحفظ والتسميع الصوتي (إتقان) والتسجيل الصوتي الداخلي بسلاسة.'
+        : 'Enables Itqan Quran voice recitation checking and audio recording smoothly.',
+      status: micStatus,
+      detail: micDetail,
+      onRun: activateMicrophone,
     },
     {
       id: 'audio',
@@ -343,8 +412,8 @@ export const WorshipOnboardingModal: React.FC = () => {
               </h2>
               <p className="text-xs text-[var(--zahed-ivory)]/80 mt-0.5 leading-relaxed">
                 {isAr
-                  ? 'فعّل الموقع والإشعارات والأصوات والبوصلة من البداية ليعمل الأذان والقبلة ومواقيت الصلاة بأعلى دقة.'
-                  : 'Enable location, alerts, audio, and compass upfront for accurate prayer times, Adhan, and Qibla.'}
+                  ? 'فعّل الموقع والميكروفون والإشعارات بالخلفية والأصوات والبوصلة من البداية ليعمل الأذان والتسميع والقبلة بأعلى دقة.'
+                  : 'Enable location, microphone, background alerts, audio, and compass upfront for accurate Adhan, recitation, and Qibla.'}
               </p>
             </div>
           </div>

@@ -126,6 +126,31 @@ export default defineConfig(() => {
     ],
     build: {
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'vendor-firebase';
+            }
+            if (id.includes('node_modules/xlsx') || id.includes('node_modules/codepage')) {
+              return 'vendor-xlsx';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('node_modules/react')) {
+              return 'vendor-react';
+            }
+            if (id.includes('/src/data/scholars')) {
+              return 'data-scholars';
+            }
+            if (id.includes('/src/data/yaqeen')) {
+              return 'data-yaqeen';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     resolve: {
       alias: {
