@@ -32,6 +32,7 @@ import { DEFAULT_SUGGESTED_BY_ENC } from '../data/egyptianGlossary';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import {
   detectSchoolStageFromAge,
+  fetchSchoolRadioQuranPassage,
   generateSchoolRadioEpisode,
   getTodaySchoolRadioDayNumber,
   SCHOOL_STAGES,
@@ -284,9 +285,33 @@ const SchoolRadioPreviewCard: React.FC<{
   const [copied, setCopied] = useState(false);
   const srCopy = SCHOOL_RADIO_I18N[locale] || SCHOOL_RADIO_I18N.ar;
 
-  const episode = useMemo(
+  const baseEpisode = useMemo(
     () => generateSchoolRadioEpisode(dayNumber, stage),
     [dayNumber, stage]
+  );
+
+  const [fullQuranPassage, setFullQuranPassage] = useState<string | null>(null);
+  const [loadingPassage, setLoadingPassage] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFullQuranPassage(null);
+    setLoadingPassage(true);
+    fetchSchoolRadioQuranPassage(baseEpisode.quranPassage)
+      .then((text) => {
+        if (active && text) setFullQuranPassage(text);
+      })
+      .finally(() => {
+        if (active) setLoadingPassage(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [baseEpisode.quranPassage.surahNumber, baseEpisode.quranPassage.fromAyah, baseEpisode.quranPassage.toAyah]);
+
+  const episode = useMemo(
+    () => (fullQuranPassage ? { ...baseEpisode, quranAyahAr: fullQuranPassage } : baseEpisode),
+    [baseEpisode, fullQuranPassage]
   );
 
   const handleStageChange = (nextStage: SchoolStage) => {
@@ -389,7 +414,14 @@ const SchoolRadioPreviewCard: React.FC<{
           <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-1">
             📖 القرآن الكريم ({episode.quranRefAr}):
           </p>
-          <p className="font-scripture text-base leading-[1.9]">{episode.quranAyahAr}</p>
+          <p className="font-scripture text-base leading-[2.05] whitespace-pre-line">
+            {episode.quranAyahAr}
+          </p>
+          {loadingPassage && !fullQuranPassage && (
+            <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+              جارٍ تحميل التلاوة الكاملة بالرسم العثماني…
+            </p>
+          )}
         </div>
 
         <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">

@@ -86,6 +86,15 @@ export function parseHrefToRoute(rawInput: string): AppRoute {
   if (first === 'zakah' || first === 'zakat') {
     return { view: 'zakah' };
   }
+  if (first === 'companion' || first === 'sleep-mode' || first === 'morning-sleep') {
+    return { view: 'companion' };
+  }
+  if (first === 'family-challenge' || first === 'family-quiz') {
+    return { view: 'family_challenge' };
+  }
+  if (first === 'promo-cards' || first === 'promo') {
+    return { view: 'promo_cards' };
+  }
 
   // Legacy /encyclopedia/:slug support -> maps seamlessly to clean encyclopedia route
   if (first === 'encyclopedia' && segments[1]) {
@@ -232,6 +241,12 @@ export function buildCleanPath(route: AppRoute): string {
       return '/inheritance';
     case 'zakah':
       return '/zakah';
+    case 'companion':
+      return '/companion';
+    case 'family_challenge':
+      return '/family-challenge';
+    case 'promo_cards':
+      return '/promo-cards';
     case 'encyclopedia': {
       const slug = route.slug === 'scholars' ? 'library' : route.slug;
       if (slug === 'quran' && (route.branchId === 'hifz' || route.branchId === 'quran-memorization')) {
@@ -312,6 +327,18 @@ export function getDocumentTitleForRoute(
       return isAr
         ? `حاسبة الزكاة الشرعية | ${brandName}`
         : `Islamic Zakah Calculator | ${brandName}`;
+    case 'companion':
+      return isAr
+        ? `رفيق الصباح والنوم | ${brandName}`
+        : `Morning & Sleep Companion | ${brandName}`;
+    case 'family_challenge':
+      return isAr
+        ? `تحدّي الأسرة الأسبوعي | ${brandName}`
+        : `Weekly Family Challenge | ${brandName}`;
+    case 'promo_cards':
+      return isAr
+        ? `بطاقات الدعاية الجاهزة للنشر | ${brandName}`
+        : `Promo Social Cards | ${brandName}`;
     case 'scholar': {
       const sch = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === route.scholarId);
       if (sch) {

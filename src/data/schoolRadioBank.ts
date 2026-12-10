@@ -9,6 +9,12 @@
  * pick any of the 3 school stages manually.
  */
 
+import {
+  getCachedJson,
+  getSurahOfflineCacheKey,
+  putCachedJson,
+} from '../lib/quranOfflineService';
+
 export type SchoolStage = 'primary' | 'preparatory' | 'secondary';
 
 export interface SchoolStageMeta {
@@ -33,6 +39,12 @@ export function detectSchoolStageFromAge(age?: number | null): SchoolStage | nul
   return null; // University (19+) or adult — let user/parent choose manually
 }
 
+export interface SchoolRadioQuranPassageRef {
+  surahNumber: number;
+  fromAyah: number;
+  toAyah: number;
+}
+
 export interface SchoolRadioEpisode {
   dayNumber: number; // 1..90
   stage: SchoolStage;
@@ -41,6 +53,7 @@ export interface SchoolRadioEpisode {
   introAr: string;
   quranAyahAr: string;
   quranRefAr: string;
+  quranPassage: SchoolRadioQuranPassageRef;
   hadithAr: string;
   hadithRefAr: string;
   wisdomAr: string;
@@ -53,6 +66,7 @@ interface RawRadioTopic {
   title: string;
   quran: string;
   quranRef: string;
+  quranPassage: SchoolRadioQuranPassageRef;
   hadith: string;
   hadithRef: string;
   wisdom: string;
@@ -60,8 +74,45 @@ interface RawRadioTopic {
   nasheed: string;
 }
 
-// 30 deeply curated verified foundations × 3 distinct school-term thematic angles = 90 unique daily episodes!
-const CORE_30_TOPICS: RawRadioTopic[] = [
+const CORE_30_PASSAGES: Array<{
+  surahNumber: number;
+  fromAyah: number;
+  toAyah: number;
+  refAr: string;
+}> = [
+  { surahNumber: 9, fromAyah: 119, toAyah: 122, refAr: 'سورة التوبة: ١١٩–١٢٢' },
+  { surahNumber: 17, fromAyah: 23, toAyah: 26, refAr: 'سورة الإسراء: ٢٣–٢٦' },
+  { surahNumber: 96, fromAyah: 1, toAyah: 5, refAr: 'سورة العلق: ١–٥' },
+  { surahNumber: 4, fromAyah: 58, toAyah: 60, refAr: 'سورة النساء: ٥٨–٦٠' },
+  { surahNumber: 5, fromAyah: 6, toAyah: 8, refAr: 'سورة المائدة: ٦–٨' },
+  { surahNumber: 103, fromAyah: 1, toAyah: 3, refAr: 'سورة العصر: ١–٣ (كاملة)' },
+  { surahNumber: 58, fromAyah: 11, toAyah: 13, refAr: 'سورة المجادلة: ١١–١٣' },
+  { surahNumber: 21, fromAyah: 105, toAyah: 109, refAr: 'سورة الأنبياء: ١٠٥–١٠٩' },
+  { surahNumber: 5, fromAyah: 2, toAyah: 4, refAr: 'سورة المائدة: ٢–٤' },
+  { surahNumber: 14, fromAyah: 24, toAyah: 27, refAr: 'سورة إبراهيم: ٢٤–٢٧' },
+  { surahNumber: 23, fromAyah: 1, toAyah: 5, refAr: 'سورة المؤمنون: ١–٥' },
+  { surahNumber: 17, fromAyah: 9, toAyah: 12, refAr: 'سورة الإسراء: ٩–١٢' },
+  { surahNumber: 49, fromAyah: 11, toAyah: 13, refAr: 'سورة الحجرات: ١١–١٣' },
+  { surahNumber: 14, fromAyah: 5, toAyah: 8, refAr: 'سورة إبراهيم: ٥–٨' },
+  { surahNumber: 68, fromAyah: 1, toAyah: 6, refAr: 'سورة القلم: ١–٦' },
+  { surahNumber: 18, fromAyah: 27, toAyah: 30, refAr: 'سورة الكهف: ٢٧–٣٠' },
+  { surahNumber: 9, fromAyah: 105, toAyah: 108, refAr: 'سورة التوبة: ١٠٥–١٠٨' },
+  { surahNumber: 14, fromAyah: 35, toAyah: 38, refAr: 'سورة إبراهيم: ٣٥–٣٨' },
+  { surahNumber: 94, fromAyah: 1, toAyah: 8, refAr: 'سورة الشرح: ١–٨ (كاملة)' },
+  { surahNumber: 31, fromAyah: 17, toAyah: 19, refAr: 'سورة لقمان: ١٧–١٩' },
+  { surahNumber: 7, fromAyah: 31, toAyah: 33, refAr: 'سورة الأعراف: ٣١–٣٣' },
+  { surahNumber: 7, fromAyah: 56, toAyah: 58, refAr: 'سورة الأعراف: ٥٦–٥٨' },
+  { surahNumber: 3, fromAyah: 133, toAyah: 136, refAr: 'سورة آل عمران: ١٣٣–١٣٦' },
+  { surahNumber: 3, fromAyah: 190, toAyah: 194, refAr: 'سورة آل عمران: ١٩٠–١٩٤' },
+  { surahNumber: 17, fromAyah: 35, toAyah: 38, refAr: 'سورة الإسراء: ٣٥–٣٨' },
+  { surahNumber: 25, fromAyah: 63, toAyah: 67, refAr: 'سورة الفرقان: ٦٣–٦٧' },
+  { surahNumber: 16, fromAyah: 90, toAyah: 93, refAr: 'سورة النحل: ٩٠–٩٣' },
+  { surahNumber: 2, fromAyah: 261, toAyah: 263, refAr: 'سورة البقرة: ٢٦١–٢٦٣' },
+  { surahNumber: 93, fromAyah: 1, toAyah: 8, refAr: 'سورة الضحى: ١–٨' },
+  { surahNumber: 59, fromAyah: 18, toAyah: 21, refAr: 'سورة الحشر: ١٨–٢١' },
+];
+
+const CORE_30_TOPICS: Omit<RawRadioTopic, 'quranPassage'>[] = [
   {
     title: 'الصدق طريق النجاة وبناء الثقة',
     quran: '﴿يَا أَيُّهَا الَّذِينَ آمَنُوا اتَّقُوا اللَّهَ وَكُونُوا مَعَ الصَّادِقِينَ﴾',
@@ -455,6 +506,7 @@ export function generateSchoolRadioEpisode(
   const cycleIndex = Math.floor((safeDay - 1) / CORE_30_TOPICS.length) % TERM_CYCLE_ANGLES.length;
 
   const topic = CORE_30_TOPICS[topicIndex];
+  const passageMeta = CORE_30_PASSAGES[topicIndex] || CORE_30_PASSAGES[0];
   const cycle = TERM_CYCLE_ANGLES[cycleIndex];
   const stageMeta = SCHOOL_STAGES.find((s) => s.id === stage) || SCHOOL_STAGES[0];
 
@@ -480,7 +532,12 @@ export function generateSchoolRadioEpisode(
     themeTitleAr,
     introAr: buildStageIntro(stage, themeTitleAr, cycleFocus, safeDay),
     quranAyahAr: topic.quran,
-    quranRefAr: topic.quranRef,
+    quranRefAr: passageMeta.refAr,
+    quranPassage: {
+      surahNumber: passageMeta.surahNumber,
+      fromAyah: passageMeta.fromAyah,
+      toAyah: passageMeta.toAyah,
+    },
     hadithAr: topic.hadith,
     hadithRefAr: topic.hadithRef,
     wisdomAr: `${wisdomPrefix}${topic.wisdom}`,
@@ -488,6 +545,77 @@ export function generateSchoolRadioEpisode(
     nasheedAr: topic.nasheed,
     closingAr: buildStageClosing(stage, topic.title),
   };
+}
+
+function toArabicDigits(num: number): string {
+  const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(num)
+    .split('')
+    .map((ch) => (ch >= '0' && ch <= '9' ? digits[Number(ch)] : ch))
+    .join('');
+}
+
+const BASMALAH_PREFIX_RE = /^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/;
+
+const MEMORY_PASSAGE_CACHE = new Map<string, string>();
+
+/**
+ * Loads the complete authentic multi-Ayah Uthmani passage (3 to 8 consecutive verses)
+ * directly from Al-Zahid's offline Mushaf cache or verified api.alquran.cloud endpoint.
+ */
+export async function fetchSchoolRadioQuranPassage(
+  passage: SchoolRadioQuranPassageRef
+): Promise<string | null> {
+  const memKey = `${passage.surahNumber}:${passage.fromAyah}-${passage.toAyah}`;
+  const inMem = MEMORY_PASSAGE_CACHE.get(memKey);
+  if (inMem) return inMem;
+
+  type SurahApiShape = {
+    data?: {
+      ayahs?: Array<{ numberInSurah: number; text: string }>;
+    };
+  };
+
+  const cacheKey = getSurahOfflineCacheKey(passage.surahNumber, 'quran-uthmani');
+  let payload = await getCachedJson<SurahApiShape>(cacheKey);
+
+  if (!payload?.data?.ayahs?.length) {
+    try {
+      const res = await fetch(
+        `https://api.alquran.cloud/v1/surah/${passage.surahNumber}/quran-uthmani`
+      );
+      if (res.ok) {
+        payload = (await res.json()) as SurahApiShape;
+        if (payload?.data?.ayahs?.length) {
+          void putCachedJson(cacheKey, payload);
+        }
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  const ayahs = payload?.data?.ayahs;
+  if (!ayahs?.length) return null;
+
+  const selected = ayahs.filter(
+    (a) => a.numberInSurah >= passage.fromAyah && a.numberInSurah <= passage.toAyah
+  );
+  if (!selected.length) return null;
+
+  const formatted = selected
+    .map((a) => {
+      let text = a.text.trim();
+      if (passage.surahNumber !== 1 && a.numberInSurah === 1) {
+        text = text.replace(BASMALAH_PREFIX_RE, '').trim();
+      }
+      return `${text} ﴿${toArabicDigits(a.numberInSurah)}﴾`;
+    })
+    .join(' ');
+
+  const fullText = `أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n${formatted}\nصَدَقَ اللَّهُ الْعَظِيمُ`;
+  MEMORY_PASSAGE_CACHE.set(memKey, fullText);
+  return fullText;
 }
 
 /**

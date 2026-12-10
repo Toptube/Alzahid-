@@ -7,8 +7,8 @@ import {
   Coins,
   Gamepad2,
   Heart,
+  Layers,
   RotateCcw,
-  Sparkles,
   Star,
   Trophy,
   Volume2,
@@ -1891,7 +1891,7 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
                 >
                   {item.isNew && (
                     <span className="absolute top-2.5 inset-inline-end-2.5 px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 text-[10px] font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-0.5">
-                      <Sparkles className="w-2.5 h-2.5" />
+                      <Layers className="w-2.5 h-2.5" />
                       {isAr ? 'مراحل' : '3 Stages'}
                     </span>
                   )}

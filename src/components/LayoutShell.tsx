@@ -11,6 +11,7 @@ import {
   Coins,
   Download,
   FileText,
+  GitBranch,
   Globe,
   GraduationCap,
   Home,
@@ -21,8 +22,8 @@ import {
   Moon,
   Radio,
   Scale,
+  Share2,
   ShieldCheck,
-  Sparkles,
   Sun,
   User,
   X,
@@ -555,7 +556,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                     : branch.id === 'surah-index'
                                       ? <ListOrdered className="w-3.5 h-3.5 shrink-0" />
                                       : branch.id === 'thematic'
-                                        ? <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                        ? <GitBranch className="w-3.5 h-3.5 shrink-0" />
                                         : branch.id === 'khatmah'
                                           ? <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
                                           : null
@@ -647,39 +648,137 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             </>
                           )}
 
-                          {/* School Radio («الإذاعة المدرسية») nested inside Buds submenu — opens Rafiqi directly on School Radio */}
-                          {enc.id === 'buds' && (
+                          {/* Morning & Sleep Companion nested neatly inside Adhkar submenu */}
+                          {enc.id === 'adhkar' && (
                             <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
                               <button
                                 type="button"
                                 onClick={() => {
+                                  navigate({ view: 'companion' });
                                   setMobileDrawerOpen(false);
-                                  window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
                                 }}
-                                className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  route.view === 'companion'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]'
+                                }`}
                               >
-                                <Mic className="w-3.5 h-3.5 shrink-0" />
+                                <Moon className="w-3.5 h-3.5 shrink-0" />
                                 <span>
-                                  {locale === 'ar'
-                                    ? 'الإذاعة المدرسية'
-                                    : locale === 'es'
-                                      ? 'Radio Escolar'
-                                      : locale === 'fr'
-                                        ? 'Radio Scolaire'
-                                        : locale === 'nl'
-                                          ? 'Schoolradio'
-                                          : locale === 'de'
-                                            ? 'Schulradio'
-                                            : locale === 'tr'
-                                              ? 'Okul Radyosu'
-                                              : locale === 'id'
-                                                ? 'Radio Sekolah'
-                                                : locale === 'it'
-                                                  ? 'Radio Scolastica'
-                                                  : 'School Radio'}
+                                  {lang === 'ar'
+                                    ? 'رفيق الصباح والنوم (ومؤقّت النوم)'
+                                    : 'Morning & Sleep Companion'}
                                 </span>
                               </button>
                             </li>
+                          )}
+
+                          {/* Weekly Family Challenge nested neatly inside Family submenu */}
+                          {enc.id === 'family' && (
+                            <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigate({ view: 'family_challenge' });
+                                  setMobileDrawerOpen(false);
+                                }}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  route.view === 'family_challenge'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]'
+                                }`}
+                              >
+                                <Award className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'تحدّي الأسرة الأسبوعي'
+                                    : 'Weekly Family Challenge'}
+                                </span>
+                              </button>
+                            </li>
+                          )}
+
+                          {/* Promo Social Cards nested neatly inside Studio submenu */}
+                          {enc.id === 'studio' && (
+                            <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigate({ view: 'promo_cards' });
+                                  setMobileDrawerOpen(false);
+                                }}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  route.view === 'promo_cards'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]'
+                                }`}
+                              >
+                                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'بطاقات الدعاية الجاهزة للنشر'
+                                    : 'Promo Social Cards'}
+                                </span>
+                              </button>
+                            </li>
+                          )}
+
+                          {/* School Radio & Family Challenge nested inside Buds submenu */}
+                          {enc.id === 'buds' && (
+                            <>
+                              <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileDrawerOpen(false);
+                                    window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
+                                  }}
+                                  className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
+                                >
+                                  <Mic className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {locale === 'ar'
+                                      ? 'الإذاعة المدرسية'
+                                      : locale === 'es'
+                                        ? 'Radio Escolar'
+                                        : locale === 'fr'
+                                          ? 'Radio Scolaire'
+                                          : locale === 'nl'
+                                            ? 'Schoolradio'
+                                            : locale === 'de'
+                                              ? 'Schulradio'
+                                              : locale === 'tr'
+                                                ? 'Okul Radyosu'
+                                                : locale === 'id'
+                                                  ? 'Radio Sekolah'
+                                                  : locale === 'it'
+                                                    ? 'Radio Scolastica'
+                                                    : 'School Radio'}
+                                  </span>
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'family_challenge' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'family_challenge'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]'
+                                  }`}
+                                >
+                                  <Award className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'تحدّي الأسرة الأسبوعي'
+                                      : 'Weekly Family Challenge'}
+                                  </span>
+                                </button>
+                              </li>
+                            </>
                           )}
                         </ul>
                       )}
@@ -727,8 +826,25 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </div>
         )}
 
-        {/* Permissions Setup & PWA App Install at Bottom of Sidebar */}
+        {/* Permissions Setup, Promo Cards & PWA App Install at Bottom of Sidebar */}
         <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              navigate({ view: 'promo_cards' });
+              setMobileDrawerOpen(false);
+            }}
+            className={`w-full flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold border transition-colors cursor-pointer ${
+              route.view === 'promo_cards'
+                ? 'border-[var(--accent-gold)] bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+            }`}
+          >
+            <Share2 className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
+            <span className="truncate">
+              {lang === 'ar' ? 'بطاقات الدعاية الجاهزة للنشر' : 'Promo Social Cards'}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => {

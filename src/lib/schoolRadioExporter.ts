@@ -162,7 +162,7 @@ export function renderSchoolRadioCanvas(ep: SchoolRadioEpisode): HTMLCanvasEleme
       accent: '#15803d',
       bg: '#f0fdf4',
       body: ep.quranAyahAr,
-      fontSize: 27,
+      fontSize: ep.quranAyahAr.length > 320 ? 19 : ep.quranAyahAr.length > 200 ? 21 : 25,
     },
     {
       badge: `📜 الحديث الشريف (${ep.hadithRefAr})`,

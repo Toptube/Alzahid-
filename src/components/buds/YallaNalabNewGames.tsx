@@ -11,7 +11,6 @@ import {
   Play,
   RotateCcw,
   Shield,
-  Sparkles,
   Star,
   Trophy,
   Volume2,
@@ -507,7 +506,7 @@ export const LightRacerGamePanel: React.FC<NewKidsGameCommonProps> = ({
                 }}
                 className="min-h-[40px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
+                <Trophy className="w-4 h-4" />
                 <span>{isAr ? `انتقل للمرحلة ${stage + 1}` : `Next: Stage ${stage + 1}`}</span>
               </button>
             )}
@@ -660,7 +659,7 @@ export const TajweedGuardianGamePanel: React.FC<NewKidsGameCommonProps> = ({
               onClick={() => resetStage((stage + 1) as KidsGameStage)}
               className="min-h-[40px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" />
+              <Trophy className="w-4 h-4" />
               <span>{isAr ? `المرحلة ${stage + 1}` : `Stage ${stage + 1}`}</span>
             </button>
           )}
@@ -762,7 +761,7 @@ export const MutashabihatArenaGamePanel: React.FC<NewKidsGameCommonProps> = ({
 
       {memorizedSurahs.length > 0 && (
         <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/35 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>
             {isAr
               ? `مربوط بحفظك الفعلي! لديك ${memorizedSurahs.length} سورة مسجّلة في مدرب الحفظ.`

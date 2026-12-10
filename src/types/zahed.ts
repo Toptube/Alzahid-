@@ -557,6 +557,9 @@ export type AppRoute =
   | { view: 'memorization'; surah?: number; ayah?: number }
   | { view: 'inheritance' }
   | { view: 'zakah' }
+  | { view: 'companion' }
+  | { view: 'family_challenge' }
+  | { view: 'promo_cards' }
   | { view: 'encyclopedia'; slug: string; branchId?: string }
   | { view: 'scholar'; scholarId: string; volumeId?: string; chapterId?: string }
   | { view: 'entry'; id: string }

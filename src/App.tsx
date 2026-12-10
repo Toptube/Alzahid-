@@ -25,6 +25,9 @@ import { ScholarEncyclopediaPage } from './pages/ScholarEncyclopediaPage';
 import { IslamicRadioPage } from './pages/IslamicRadioPage';
 import { StandaloneCalculatorPage } from './pages/StandaloneCalculatorPage';
 import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
+import { CompanionModePage } from './pages/CompanionModePage';
+import { FamilyChallengePage } from './pages/FamilyChallengePage';
+import { PromoCardsPage } from './pages/PromoCardsPage';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
@@ -73,6 +76,12 @@ const AppRouter: React.FC = () => {
       return <StandaloneCalculatorPage mode="zakah" />;
     case 'memorization':
       return <QuranMemorizationPage initialSurah={route.surah} initialAyah={route.ayah} />;
+    case 'companion':
+      return <CompanionModePage />;
+    case 'family_challenge':
+      return <FamilyChallengePage />;
+    case 'promo_cards':
+      return <PromoCardsPage />;
     case 'encyclopedia':
       return (
         <EncyclopediaLandingPage
