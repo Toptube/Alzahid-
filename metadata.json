@@ -1,6 +1,6 @@
 {
   "name": "الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية",
   "description": "موسوعة معرفية وإنسانية إسلامية متكاملة تجمع بين الأمانة العلمية الشرعية والخطاب الإنساني الهادئ باللغتين العربية والإنجليزية. اقرأ • تدبّر • تعلّم • شارك.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone", "geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

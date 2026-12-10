@@ -46,6 +46,8 @@ import {
   type ActiveChildModeState,
 } from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
+import { getDocumentTitleForRoute } from '../lib/cleanRoutes';
+import { QuickShareButtons, QuickShareSheetModal } from './common/QuickShareControls';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -370,6 +372,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                           </span>
                         </button>
 
+                        <QuickShareButtons
+                          route={{ view: 'encyclopedia', slug: enc.id }}
+                          title={uiStrings.encyclopediaTitles[enc.id] || enc.shortTitle[lang]}
+                          isAr={lang === 'ar'}
+                          variant="sidebar"
+                          activeOnDark={isActive}
+                        />
+
                         {hasBranches && (
                           <button
                             type="button"
@@ -380,7 +390,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 ? `${t.nav.collapseSection}: ${enc.shortTitle[lang]}`
                                 : `${t.nav.expandSection}: ${enc.shortTitle[lang]}`
                             }
-                            className={`min-w-[36px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
+                            className={`min-w-[32px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer shrink-0 ${
                               isActive
                                 ? 'text-[var(--zahed-ivory)]/80 hover:text-[var(--zahed-gold)] dark:text-[var(--zahed-gold)]'
                                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -396,47 +406,63 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                       </div>
 
                       {hasBranches && isExpanded && (
-                        <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
+                        <ul className="mt-1 mb-2 ps-4 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
                           {/* Direct Islamic Radio & Memorization Trainer inside Quran submenu */}
                           {enc.id === 'quran' && (
                             <>
-                              <li>
+                              <li className="flex items-center gap-0.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     navigate({ view: 'radio' });
                                     setMobileDrawerOpen(false);
                                   }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
                                     route.view === 'radio'
                                       ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
                                       : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                   }`}
                                 >
                                   <Radio className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{radioLabel}</span>
+                                  <span className="truncate">{radioLabel}</span>
                                 </button>
+                                <QuickShareButtons
+                                  route={{ view: 'radio' }}
+                                  title={radioLabel}
+                                  isAr={lang === 'ar'}
+                                  variant="sidebar"
+                                />
                               </li>
-                              <li>
+                              <li className="flex items-center gap-0.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     navigate({ view: 'memorization' });
                                     setMobileDrawerOpen(false);
                                   }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
                                     route.view === 'memorization'
                                       ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
                                       : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                   }`}
                                 >
                                   <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                                  <span>
+                                  <span className="truncate">
                                     {lang === 'ar'
                                       ? 'مدرّب الحفظ والتكرار والتسميع (إتقان)'
                                       : 'Memorization & Voice Recitation Trainer'}
                                   </span>
                                 </button>
+                                <QuickShareButtons
+                                  route={{ view: 'memorization' }}
+                                  title={
+                                    lang === 'ar'
+                                      ? 'مدرّب الحفظ والتكرار والتسميع (إتقان)'
+                                      : 'Memorization & Voice Recitation Trainer'
+                                  }
+                                  isAr={lang === 'ar'}
+                                  variant="sidebar"
+                                />
                               </li>
                             </>
                           )}
@@ -444,50 +470,62 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                           {/* Direct standalone calculators at top of Fiqh submenu */}
                           {enc.id === 'fiqh' && (
                             <>
-                              <li>
+                              <li className="flex items-center gap-0.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     navigate({ view: 'inheritance' });
                                     setMobileDrawerOpen(false);
                                   }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
                                     route.view === 'inheritance'
                                       ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
                                       : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                   }`}
                                 >
                                   <Scale className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{inheritanceLabel}</span>
+                                  <span className="truncate">{inheritanceLabel}</span>
                                 </button>
+                                <QuickShareButtons
+                                  route={{ view: 'inheritance' }}
+                                  title={inheritanceLabel}
+                                  isAr={lang === 'ar'}
+                                  variant="sidebar"
+                                />
                               </li>
-                              <li>
+                              <li className="flex items-center gap-0.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     navigate({ view: 'zakah' });
                                     setMobileDrawerOpen(false);
                                   }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                  className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
                                     route.view === 'zakah'
                                       ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
                                       : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                   }`}
                                 >
                                   <Coins className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{zakahLabel}</span>
+                                  <span className="truncate">{zakahLabel}</span>
                                 </button>
+                                <QuickShareButtons
+                                  route={{ view: 'zakah' }}
+                                  title={zakahLabel}
+                                  isAr={lang === 'ar'}
+                                  variant="sidebar"
+                                />
                               </li>
                             </>
                           )}
 
                           {/* Direct Yaqeen Guided Tracks & Certificates link at top of Yaqeen submenu */}
                           {enc.id === 'yaqeen' && (
-                            <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70">
+                            <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70 flex items-center gap-0.5">
                               <button
                                 type="button"
                                 onClick={() => handleGoToEncyclopedia('yaqeen', 'tracks')}
-                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
                                   route.view === 'encyclopedia' &&
                                   route.slug === 'yaqeen' &&
                                   route.branchId === 'tracks'
@@ -496,18 +534,24 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 }`}
                               >
                                 <Award className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
-                                <span>{yaqeenTracksLabel}</span>
+                                <span className="truncate">{yaqeenTracksLabel}</span>
                               </button>
+                              <QuickShareButtons
+                                route={{ view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' }}
+                                title={yaqeenTracksLabel}
+                                isAr={lang === 'ar'}
+                                variant="sidebar"
+                              />
                             </li>
                           )}
 
                           {enc.id === 'library' ? (
                             <>
-                              <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70">
+                              <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70 flex items-center gap-0.5">
                                 <button
                                   type="button"
                                   onClick={() => handleGoToEncyclopedia('library', 'compare')}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
                                     route.view === 'encyclopedia' &&
                                     route.slug === 'library' &&
                                     route.branchId === 'compare'
@@ -516,26 +560,36 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   }`}
                                 >
                                   <Scale className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
-                                  <span>
+                                  <span className="truncate">
                                     {lang === 'ar'
                                       ? 'مقارنة الآراء والمنهج بين العلماء'
                                       : 'Compare Grand Scholars'}
                                   </span>
                                 </button>
+                                <QuickShareButtons
+                                  route={{ view: 'encyclopedia', slug: 'library', branchId: 'compare' }}
+                                  title={
+                                    lang === 'ar'
+                                      ? 'مقارنة الآراء والمنهج بين العلماء'
+                                      : 'Compare Grand Scholars'
+                                  }
+                                  isAr={lang === 'ar'}
+                                  variant="sidebar"
+                                />
                               </li>
                               {SCHOLARS_ENCYCLOPEDIAS.map((scholar) => {
                               const isScholarActive =
                                 route.view === 'scholar' && route.scholarId === scholar.id;
                               const shortLabel = pickLoc8(scholar.shortName, locale);
                               return (
-                                <li key={scholar.id}>
+                                <li key={scholar.id} className="flex items-center gap-0.5">
                                   <button
                                     type="button"
                                     onClick={() => {
                                       navigate({ view: 'scholar', scholarId: scholar.id });
                                       setMobileDrawerOpen(false);
                                     }}
-                                    className={`w-full text-start text-xs py-1.5 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                    className={`flex-1 min-w-0 text-start text-xs py-1.5 px-2 rounded-md transition-colors cursor-pointer leading-snug truncate ${
                                       isScholarActive
                                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
                                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
@@ -543,6 +597,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   >
                                     {shortLabel}
                                   </button>
+                                  <QuickShareButtons
+                                    route={{ view: 'scholar', scholarId: scholar.id }}
+                                    title={shortLabel}
+                                    isAr={lang === 'ar'}
+                                    variant="sidebar"
+                                  />
                                 </li>
                               );
                             })}
@@ -553,19 +613,26 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 route.view === 'encyclopedia' &&
                                 route.slug === 'yaqeen' &&
                                 route.branchId === chapter.id;
+                              const chTitle = chapter.title[locale] || chapter.title.ar;
                               return (
-                                <li key={chapter.id}>
+                                <li key={chapter.id} className="flex items-center gap-0.5">
                                   <button
                                     type="button"
                                     onClick={() => handleGoToEncyclopedia('yaqeen', chapter.id)}
-                                    className={`w-full text-start text-xs py-1.5 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                    className={`flex-1 min-w-0 text-start text-xs py-1.5 px-2 rounded-md transition-colors cursor-pointer leading-snug truncate ${
                                       isChapterActive
                                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
                                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
                                     }`}
                                   >
-                                    {chapter.title[locale] || chapter.title.ar}
+                                    {chTitle}
                                   </button>
+                                  <QuickShareButtons
+                                    route={{ view: 'encyclopedia', slug: 'yaqeen', branchId: chapter.id }}
+                                    title={chTitle}
+                                    isAr={lang === 'ar'}
+                                    variant="sidebar"
+                                  />
                                 </li>
                               );
                             })
@@ -585,11 +652,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 route.branchId === branch.id;
 
                               return (
-                                <li key={branch.id}>
+                                <li key={branch.id} className="flex items-center gap-0.5">
                                   <button
                                     type="button"
                                     onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
-                                    className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                    className={`flex-1 min-w-0 text-start text-xs py-2 px-2 rounded-md transition-colors cursor-pointer leading-snug truncate ${
                                       isBranchActive
                                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
                                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
@@ -597,6 +664,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   >
                                     {branch.title[lang]}
                                   </button>
+                                  <QuickShareButtons
+                                    route={{ view: 'encyclopedia', slug: enc.id, branchId: branch.id }}
+                                    title={branch.title[lang]}
+                                    isAr={lang === 'ar'}
+                                    variant="sidebar"
+                                  />
                                 </li>
                               );
                             })
@@ -1094,17 +1167,25 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 </button>
               </div>
 
-              {route.view !== 'home' && (
-                <button
-                  type="button"
-                  onClick={goHome}
-                  aria-label={t.nav.home}
-                  className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Home className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.nav.home}</span>
-                </button>
-              )}
+              <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                <QuickShareButtons
+                  route={route}
+                  title={getDocumentTitleForRoute(route, locale, t.brand.name, t.brand.subtitle).split('|')[0].trim()}
+                  isAr={lang === 'ar'}
+                  variant="bar"
+                />
+                {route.view !== 'home' && (
+                  <button
+                    type="button"
+                    onClick={goHome}
+                    aria-label={t.nav.home}
+                    className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Home className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">{t.nav.home}</span>
+                  </button>
+                )}
+              </div>
             </nav>
           )}
           <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
@@ -1178,6 +1259,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
       <WorshipOnboardingModal />
+      <QuickShareSheetModal isAr={lang === 'ar'} />
 
       {offlineModalOpen && (
         <QuranOfflineDownloadModal

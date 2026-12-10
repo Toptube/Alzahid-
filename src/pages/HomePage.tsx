@@ -29,6 +29,7 @@ import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { AlZahidInteractiveHero } from '../components/home/AlZahidInteractiveHero';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
+import { QuickShareButtons } from '../components/common/QuickShareControls';
 import { getTodayKey, loadDailyTasksState } from '../lib/dailyTasksService';
 import {
   getTotalFastingDaysCount,
@@ -827,44 +828,63 @@ export const HomePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {group.items.map((enc) => (
-                  <button
-                    key={enc.id}
-                    type="button"
-                    onClick={() => navigate({ view: 'encyclopedia', slug: enc.id })}
-                    className="group text-start flex flex-col justify-between p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors duration-150 cursor-pointer"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] mb-3">
-                        <span className="inline-flex items-center gap-2">
-                          <EncyclopediaIcon
-                            iconKey={enc.iconKey}
-                            className="w-4 h-4 text-[var(--accent-secondary)]"
-                          />
-                          <span className="tabular-nums">
-                            {String(enc.order).padStart(2, '0')}
+                {group.items.map((enc) => {
+                  const cardTitle = uiStrings.encyclopediaTitles[enc.id] || enc.title[lang];
+                  return (
+                    <div
+                      key={enc.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate({ view: 'encyclopedia', slug: enc.id })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          navigate({ view: 'encyclopedia', slug: enc.id });
+                        }
+                      }}
+                      className="group text-start flex flex-col justify-between p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors duration-150 cursor-pointer"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] mb-3">
+                          <span className="inline-flex items-center gap-2">
+                            <EncyclopediaIcon
+                              iconKey={enc.iconKey}
+                              className="w-4 h-4 text-[var(--accent-secondary)]"
+                            />
+                            <span className="tabular-nums">
+                              {String(enc.order).padStart(2, '0')}
+                            </span>
                           </span>
-                        </span>
-                        <span className="tabular-nums">
-                          {enc.branches.length} {t.home.branchesCount}
-                        </span>
+                          <span className="tabular-nums">
+                            {enc.branches.length} {t.home.branchesCount}
+                          </span>
+                        </div>
+
+                        <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
+                          {cardTitle}
+                        </h4>
+
+                        <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                          {enc.subtitle[lang]}
+                        </p>
                       </div>
 
-                      <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
-                        {uiStrings.encyclopediaTitles[enc.id] || enc.title[lang]}
-                      </h4>
-
-                      <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-                        {enc.subtitle[lang]}
-                      </p>
+                      <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{t.home.enterEncyclopedia}</span>
+                          <DirArrow className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+                        </span>
+                        <QuickShareButtons
+                          route={{ view: 'encyclopedia', slug: enc.id }}
+                          title={cardTitle}
+                          description={enc.subtitle[lang]}
+                          isAr={lang === 'ar'}
+                          variant="sidebar"
+                        />
+                      </div>
                     </div>
-
-                    <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                      <span>{t.home.enterEncyclopedia}</span>
-                      <DirArrow className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-                    </div>
-                  </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}

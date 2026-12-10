@@ -35,6 +35,7 @@ import {
   type ItqanRecitationScore,
   type WordRecitationResult,
 } from '../../lib/itqanRecitationScorer';
+import { transcribeBlobWithClientWhisper } from '../../lib/clientWhisperFallback';
 
 export const HIFZ_PROGRESS_STORAGE_KEY = 'zahed_hifz_progress_v1';
 
@@ -414,6 +415,8 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   const [voiceScore, setVoiceScore] = useState<ItqanRecitationScore | null>(null);
   const [selectedWordTip, setSelectedWordTip] = useState<WordRecitationResult | null>(null);
   const [recordingSec, setRecordingSec] = useState<number>(0);
+  const [micLevel, setMicLevel] = useState<number>(0);
+  const [voiceNeedsNewTab, setVoiceNeedsNewTab] = useState<boolean>(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -422,6 +425,8 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   const liveTranscriptRef = useRef<string>('');
   const recStartMsRef = useRef<number>(0);
   const recTimerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafLevelRef = useRef<number | null>(null);
 
   // Audio loop repeat state (x3 / x5 / x7)
   const [repeatTarget, setRepeatTarget] = useState<number>(0);
@@ -437,6 +442,15 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
     if (recTimerRef.current !== null) {
       window.clearInterval(recTimerRef.current);
       recTimerRef.current = null;
+    }
+    if (rafLevelRef.current !== null) {
+      window.cancelAnimationFrame(rafLevelRef.current);
+      rafLevelRef.current = null;
+    }
+    setMicLevel(0);
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
     }
     try {
       speechRecRef.current?.stop?.();
@@ -475,99 +489,229 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
 
   const startVoiceRecitation = async () => {
     setVoiceError(null);
+    setVoiceNeedsNewTab(false);
     setVoiceScore(null);
     setSelectedWordTip(null);
     setVoiceLiveTranscript('');
     liveTranscriptRef.current = '';
     recordedChunksRef.current = [];
     setRecordingSec(0);
+    setMicLevel(0);
 
+    const SpeechRecognitionCtor =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+
+    const startSpeechRecognitionSafe = (): boolean => {
+      if (!SpeechRecognitionCtor) return false;
+      try {
+        const sr = new SpeechRecognitionCtor() as {
+          lang: string;
+          continuous: boolean;
+          interimResults: boolean;
+          onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+          onerror: (() => void) | null;
+          start: () => void;
+          stop: () => void;
+        };
+        sr.lang = 'ar-SA';
+        sr.continuous = true;
+        sr.interimResults = true;
+        sr.onresult = (event) => {
+          const parts: string[] = [];
+          for (let i = 0; i < event.results.length; i++) {
+            const seg = event.results[i]?.[0]?.transcript;
+            if (seg) parts.push(seg.trim());
+          }
+          const joined = parts.join(' ').trim();
+          liveTranscriptRef.current = joined;
+          setVoiceLiveTranscript(joined);
+        };
+        sr.onerror = () => {
+          // Silently handled — recorded audio fallback remains active
+        };
+        sr.start();
+        speechRecRef.current = sr;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const inIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    let stream: MediaStream | null = null;
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+        } catch (constraintErr) {
+          const errName = (constraintErr as { name?: string })?.name || '';
+          if (errName === 'OverconstrainedError' || errName === 'TypeError') {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } else {
+            throw constraintErr;
+          }
+        }
+      } else if (!SpeechRecognitionCtor) {
+        setVoiceNeedsNewTab(inIframe);
         setVoiceError(
           isAr
-            ? 'المتصفح لا يدعم الوصول للميكروفون في هذا الوضع. جرّب فتح الموقع في متصفح Chrome أو Safari.'
-            : 'Microphone access is unavailable in this browser.'
+            ? 'المتصفح الحالي لا يتيح الوصول للميكروفون في هذا العرض. افتح الموقع في Chrome أو Safari الحديث على HTTPS.'
+            : 'Microphone access is unavailable in this view. Open the site in Chrome or Safari over HTTPS.'
+        );
+        return;
+      }
+    } catch (err) {
+      cleanupVoiceResources();
+      setVoicePhase('idle');
+      const errName = (err as { name?: string })?.name || '';
+      const errMsg = (err as { message?: string })?.message || '';
+
+      if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setVoiceError(
+          isAr
+            ? 'لم يتم العثور على ميكروفون متصل بهذا الجهاز. تأكد من توصيل الميكروفون ثم أعد المحاولة.'
+            : 'No microphone was detected on this device.'
         );
         return;
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-
-      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-      const supportedMime =
-        typeof MediaRecorder !== 'undefined'
-          ? mimeCandidates.find((m) => MediaRecorder.isTypeSupported?.(m)) || ''
-          : '';
-
-      if (typeof MediaRecorder !== 'undefined') {
-        const recorder = supportedMime
-          ? new MediaRecorder(stream, { mimeType: supportedMime })
-          : new MediaRecorder(stream);
-        recorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) {
-            recordedChunksRef.current.push(ev.data);
-          }
-        };
-        mediaRecorderRef.current = recorder;
-        recorder.start(250);
+      if (errName === 'NotReadableError' || errName === 'TrackStartError' || errName === 'AbortError') {
+        setVoiceError(
+          isAr
+            ? 'الميكروفون مستخدم حالياً في تطبيق أو تبويب آخر (مثل مكالمة أو مسجّل صوت). أغلقه ثم جرّب مرة أخرى.'
+            : 'Your microphone is busy in another app or tab. Close it and try again.'
+        );
+        return;
       }
 
-      // Parallel free browser SpeechRecognition (ar-SA) for instant live Arabic preview & fallback
-      const SpeechRecognitionCtor =
-        (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
-          .SpeechRecognition ||
-        (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
-
-      if (SpeechRecognitionCtor) {
-        try {
-          const sr = new SpeechRecognitionCtor() as {
-            lang: string;
-            continuous: boolean;
-            interimResults: boolean;
-            onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-            onerror: (() => void) | null;
-            start: () => void;
-            stop: () => void;
-          };
-          sr.lang = 'ar-SA';
-          sr.continuous = true;
-          sr.interimResults = true;
-          sr.onresult = (event) => {
-            const parts: string[] = [];
-            for (let i = 0; i < event.results.length; i++) {
-              const seg = event.results[i]?.[0]?.transcript;
-              if (seg) parts.push(seg.trim());
-            }
-            const joined = parts.join(' ').trim();
-            liveTranscriptRef.current = joined;
-            setVoiceLiveTranscript(joined);
-          };
-          sr.onerror = () => {
-            // Silently ignore — local Whisper ONNX server will transcribe recorded audio
-          };
-          sr.start();
-          speechRecRef.current = sr;
-        } catch {
-          // ignore
-        }
+      if (
+        errName === 'NotAllowedError' ||
+        errName === 'PermissionDeniedError' ||
+        errName === 'SecurityError' ||
+        /permission|denied|policy|not allowed/i.test(errMsg)
+      ) {
+        setVoiceNeedsNewTab(inIframe);
+        setVoiceError(
+          inIframe
+            ? isAr
+              ? 'إطار المعاينة المدمج يمنع الميكروفون حتى لو منحت الإذن للمتصفح. اضغط «فتح في نافذة مستقلة» بالأسفل وسيعمل التسجيل فوراً.'
+              : 'The embedded preview frame blocks the microphone even when granted. Open in a standalone tab below to record immediately.'
+            : isAr
+              ? 'المتصفح ما زال يحجب الميكروفون لهذا الموقع — اضغط على أيقونة القفل/الإعدادات بجانب عنوان الموقع بالأعلى، غيّر الميكروفون إلى «سماح»، ثم أعد تحميل الصفحة.'
+              : 'Your browser is still blocking the microphone for this site. Tap the lock/site-settings icon in the address bar, set Microphone to Allow, then reload.'
+        );
+        return;
       }
 
-      recStartMsRef.current = Date.now();
-      setVoicePhase('recording');
-      recTimerRef.current = window.setInterval(() => {
-        setRecordingSec(Math.floor((Date.now() - recStartMsRef.current) / 1000));
-      }, 300);
-    } catch {
-      cleanupVoiceResources();
-      setVoicePhase('idle');
+      // If getUserMedia threw an unexpected error, try pure SpeechRecognition fallback before failing
+      if (startSpeechRecognitionSafe()) {
+        recStartMsRef.current = Date.now();
+        setVoicePhase('recording');
+        recTimerRef.current = window.setInterval(() => {
+          setRecordingSec(Math.floor((Date.now() - recStartMsRef.current) / 1000));
+        }, 300);
+        return;
+      }
+
       setVoiceError(
         isAr
-          ? 'يرجى السماح بصلاحية الميكروفون من شريط المتصفح لتشغيل التسميع الصوتي.'
-          : 'Please allow microphone access in your browser to use voice recitation check.'
+          ? `تعذّر بدء التسجيل الصوتي (${errName || 'خطأ غير متوقع'}). أعد تحميل الصفحة وجرّب مرة أخرى.`
+          : `Could not start voice recording (${errName || 'unexpected error'}). Reload and try again.`
       );
+      return;
     }
+
+    if (stream) {
+      mediaStreamRef.current = stream;
+
+      // Live microphone input level meter so the user immediately sees voice capture working
+      try {
+        const AudioCtxCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtxCtor) {
+          const ctx = new AudioCtxCtor();
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          audioCtxRef.current = ctx;
+          const dataArr = new Uint8Array(analyser.frequencyBinCount);
+          const pumpLevel = () => {
+            if (!audioCtxRef.current) return;
+            analyser.getByteTimeDomainData(dataArr);
+            let sumSq = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              const v = (dataArr[i] - 128) / 128;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / dataArr.length);
+            setMicLevel(Math.min(100, Math.round(rms * 380)));
+            rafLevelRef.current = window.requestAnimationFrame(pumpLevel);
+          };
+          rafLevelRef.current = window.requestAnimationFrame(pumpLevel);
+        }
+      } catch {
+        // Non-fatal: meter is optional
+      }
+
+      // Isolated MediaRecorder initialization with safe fallback (never triggers fake permission error)
+      if (typeof MediaRecorder !== 'undefined') {
+        const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+        const supportedMime = mimeCandidates.find((m) => {
+          try {
+            return MediaRecorder.isTypeSupported?.(m);
+          } catch {
+            return false;
+          }
+        });
+        try {
+          const recorder = supportedMime
+            ? new MediaRecorder(stream, { mimeType: supportedMime })
+            : new MediaRecorder(stream);
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+              recordedChunksRef.current.push(ev.data);
+            }
+          };
+          mediaRecorderRef.current = recorder;
+          try {
+            recorder.start(250);
+          } catch {
+            recorder.start();
+          }
+        } catch {
+          mediaRecorderRef.current = null;
+        }
+      }
+    }
+
+    // Parallel browser Arabic SpeechRecognition for instant live transcript preview & zero-latency scoring
+    startSpeechRecognitionSafe();
+
+    recStartMsRef.current = Date.now();
+    setVoicePhase('recording');
+    recTimerRef.current = window.setInterval(() => {
+      setRecordingSec(Math.floor((Date.now() - recStartMsRef.current) / 1000));
+    }, 300);
   };
 
   const stopAndScoreVoiceRecitation = async () => {
@@ -607,8 +751,9 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
 
     let finalTranscript = liveTranscriptRef.current.trim();
 
-    // Send recorded audio to 100% FREE local Whisper ONNX server (/api/verify-recitation)
+    // Send recorded audio to lightweight server endpoint or fallback seamlessly to runtime CDN Whisper
     if (audioBlob && audioBlob.size > 400) {
+      let needClientWhisper = false;
       try {
         const res = await fetch('/api/verify-recitation', {
           method: 'POST',
@@ -616,17 +761,33 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
           body: audioBlob,
         });
         if (res.ok) {
-          const data = (await res.json()) as { ok?: boolean; transcript?: string };
+          const data = (await res.json()) as {
+            ok?: boolean;
+            transcript?: string;
+            useClientAsr?: boolean;
+          };
           if (data.ok && typeof data.transcript === 'string' && data.transcript.trim().length > 0) {
-            // Prefer Whisper transcript if longer or browser SpeechRecognition was empty
-            const whisperText = data.transcript.trim();
-            if (!finalTranscript || whisperText.length >= finalTranscript.length * 0.6) {
-              finalTranscript = whisperText;
+            const serverText = data.transcript.trim();
+            if (!finalTranscript || serverText.length >= finalTranscript.length * 0.6) {
+              finalTranscript = serverText;
             }
+          } else if (data.useClientAsr && !finalTranscript) {
+            needClientWhisper = true;
           }
+        } else if (!finalTranscript) {
+          needClientWhisper = true;
         }
       } catch {
-        // Fallback smoothly to browser SpeechRecognition transcript if available
+        if (!finalTranscript) needClientWhisper = true;
+      }
+
+      if (needClientWhisper && !finalTranscript) {
+        try {
+          const clientText = await transcribeBlobWithClientWhisper(audioBlob);
+          if (clientText) finalTranscript = clientText;
+        } catch {
+          // ignore if offline or CDN blocked
+        }
       }
     }
 
@@ -1049,11 +1210,20 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
             )}
           </div>
 
-          {/* Live Transcript Preview While Recording */}
+          {/* Live Transcript Preview & Live Mic Meter While Recording */}
           {voicePhase === 'recording' && (
-            <div className="rounded-xl border border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 text-center space-y-1">
-              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                {isAr ? 'جارٍ الاستماع لتلاوتك الآن... اقرأ الآية بوضوح' : 'Listening now... recite the verse clearly'}
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 text-center space-y-2">
+              <div className="flex items-center justify-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
+                <span>
+                  {isAr ? 'جارٍ الاستماع لتلاوتك الآن... اقرأ الآية بوضوح' : 'Listening now... recite the verse clearly'}
+                </span>
+              </div>
+              <div className="max-w-xs mx-auto h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-100/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-75"
+                  style={{ width: `${Math.max(8, micLevel)}%` }}
+                />
               </div>
               {voiceLiveTranscript && (
                 <p dir="rtl" className="text-sm font-semibold text-[var(--text-primary)]">
@@ -1064,8 +1234,20 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
           )}
 
           {voiceError && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200 text-center">
-              {voiceError}
+            <div className="rounded-xl border border-rose-500/40 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-3 text-xs font-semibold text-rose-700 dark:text-rose-200 text-center space-y-2">
+              <p>{voiceError}</p>
+              {voiceNeedsNewTab && typeof window !== 'undefined' && (
+                <div className="pt-0.5">
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs font-bold hover:opacity-90 transition-opacity"
+                  >
+                    <span>{isAr ? 'فتح في نافذة المتصفح المستقلة' : 'Open in Standalone Browser Tab'}</span>
+                  </a>
+                </div>
+              )}
             </div>
           )}
 

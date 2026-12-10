@@ -3,7 +3,6 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { Readable } from 'stream';
-import { createServer as createViteServer } from 'vite';
 
 const STREAM_USER_AGENT =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -111,29 +110,79 @@ async function fetchWithConnectTimeout(
   }
 }
 
-type AsrFn = (
-  audio: Float32Array,
-  opts?: Record<string, unknown>
-) => Promise<{ text?: string }>;
-
-let asrPipelinePromise: Promise<AsrFn> | null = null;
 let transcribeQueue: Promise<unknown> = Promise.resolve();
 
-function getAsrPipeline(): Promise<AsrFn> {
-  if (!asrPipelinePromise) {
-    asrPipelinePromise = import('@huggingface/transformers').then(
-      async ({ pipeline, env }) => {
-        env.cacheDir = path.join('/tmp', 'alzahed_hf_cache');
-        const asr = await pipeline(
-          'automatic-speech-recognition',
-          'onnx-community/whisper-base',
-          { dtype: 'q8' }
-        );
-        return asr as unknown as AsrFn;
+function pcmFloat32ToWavBuffer(pcm: Float32Array, sampleRate = 16000): Buffer {
+  const numSamples = pcm.length;
+  const dataBytes = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); // PCM chunk size
+  buf.writeUInt16LE(1, 20); // PCM format
+  buf.writeUInt16LE(1, 22); // mono
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const clamped = Math.max(-1, Math.min(1, pcm[i]));
+    buf.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
+  }
+  return buf;
+}
+
+async function transcribeWavViaGeminiRest(
+  wavBuf: Buffer,
+  promptText: string
+): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 14000);
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ac.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: promptText },
+                {
+                  inline_data: {
+                    mime_type: 'audio/wav',
+                    data: wavBuf.toString('base64'),
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0 },
+        }),
       }
     );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = json.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join(' ')
+      .trim();
+    return text || '';
+  } catch {
+    clearTimeout(timer);
+    return null;
   }
-  return asrPipelinePromise;
 }
 
 function captureStreamPcm(
@@ -657,7 +706,7 @@ async function startServer() {
     }
   });
 
-  // 4. Internal Audio Stream Speech-to-Text (ZERO microphone — ffmpeg + local Whisper)
+  // 4. Internal Audio Stream Speech-to-Text (ZERO microphone — ffmpeg capture + lightweight REST/client ASR)
   app.get('/api/transcribe-stream', async (req, res) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
     const parsed = isAllowedStreamUrl(rawUrl);
@@ -668,45 +717,56 @@ async function startServer() {
     const offsetRaw = Number(req.query.offset || 0);
     const offsetSec = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
     try {
-      const result = await new Promise<{ text: string; silent?: boolean }>(
-        (resolve, reject) => {
-          transcribeQueue = transcribeQueue
-            .catch(() => {})
-            .then(async () => {
-              try {
-                const audio = await captureStreamPcm(
-                  parsed.toString(),
-                  offsetSec,
-                  5
-                );
-                let sumSq = 0;
-                for (let i = 0; i < audio.length; i++) {
-                  sumSq += audio[i] * audio[i];
-                }
-                const rms = Math.sqrt(sumSq / audio.length);
-                if (rms < 0.004) {
-                  resolve({ text: '', silent: true });
-                  return;
-                }
-                const asr = await getAsrPipeline();
-                const out = await asr(audio, {
-                  language: 'arabic',
-                  task: 'transcribe',
-                });
-                resolve({ text: cleanTranscript(out?.text || '') });
-              } catch (err) {
-                reject(err);
+      const result = await new Promise<{
+        text: string;
+        silent?: boolean;
+        useClientAsr?: boolean;
+        wavBase64?: string;
+      }>((resolve, reject) => {
+        transcribeQueue = transcribeQueue
+          .catch(() => {})
+          .then(async () => {
+            try {
+              const audio = await captureStreamPcm(
+                parsed.toString(),
+                offsetSec,
+                5
+              );
+              let sumSq = 0;
+              for (let i = 0; i < audio.length; i++) {
+                sumSq += audio[i] * audio[i];
               }
-            });
-        }
-      );
+              const rms = Math.sqrt(sumSq / audio.length);
+              if (rms < 0.004) {
+                resolve({ text: '', silent: true });
+                return;
+              }
+              const wavBuf = pcmFloat32ToWavBuffer(audio, 16000);
+              const geminiText = await transcribeWavViaGeminiRest(
+                wavBuf,
+                'Transcribe this short Arabic Islamic radio/Quran audio verbatim in Arabic script only. Output nothing but the spoken Arabic words (or empty string if silent/music only).'
+              );
+              if (geminiText !== null) {
+                resolve({ text: cleanTranscript(geminiText) });
+                return;
+              }
+              resolve({
+                text: '',
+                useClientAsr: true,
+                wavBase64: wavBuf.toString('base64'),
+              });
+            } catch (err) {
+              reject(err);
+            }
+          });
+      });
       res.json(result);
     } catch {
       res.status(502).json({ error: 'Unable to transcribe stream audio' });
     }
   });
 
-  // 5. Free Open-Source Quran Voice Recitation Check (Itqan engine — local Whisper ONNX, 100% free)
+  // 5. Quran Voice Recitation Check (Itqan engine — lightweight REST / client Whisper fallback)
   app.post(
     '/api/verify-recitation',
     express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '4mb' }),
@@ -717,37 +777,44 @@ async function startServer() {
         return;
       }
       try {
-        const result = await new Promise<{ transcript: string; silent?: boolean }>(
-          (resolve, reject) => {
-            transcribeQueue = transcribeQueue
-              .catch(() => {})
-              .then(async () => {
-                try {
-                  const pcm = await decodeBufferToPcm(audioBuf);
-                  let sumSq = 0;
-                  for (let i = 0; i < pcm.length; i++) {
-                    sumSq += pcm[i] * pcm[i];
-                  }
-                  const rms = Math.sqrt(sumSq / pcm.length);
-                  if (rms < 0.003) {
-                    resolve({ transcript: '', silent: true });
-                    return;
-                  }
-                  const asr = await getAsrPipeline();
-                  const out = await asr(pcm, {
-                    language: 'arabic',
-                    task: 'transcribe',
-                  });
-                  resolve({ transcript: cleanTranscript(out?.text || '') });
-                } catch (err) {
-                  reject(err);
+        const result = await new Promise<{
+          ok: boolean;
+          transcript: string;
+          silent?: boolean;
+          useClientAsr?: boolean;
+        }>((resolve, reject) => {
+          transcribeQueue = transcribeQueue
+            .catch(() => {})
+            .then(async () => {
+              try {
+                const pcm = await decodeBufferToPcm(audioBuf);
+                let sumSq = 0;
+                for (let i = 0; i < pcm.length; i++) {
+                  sumSq += pcm[i] * pcm[i];
                 }
-              });
-          }
-        );
+                const rms = Math.sqrt(sumSq / pcm.length);
+                if (rms < 0.003) {
+                  resolve({ ok: true, transcript: '', silent: true });
+                  return;
+                }
+                const wavBuf = pcmFloat32ToWavBuffer(pcm, 16000);
+                const geminiText = await transcribeWavViaGeminiRest(
+                  wavBuf,
+                  'Transcribe this Arabic Quran recitation verbatim in Arabic script without commentary or translation. Return only the recited Arabic words.'
+                );
+                if (geminiText !== null) {
+                  resolve({ ok: true, transcript: cleanTranscript(geminiText) });
+                  return;
+                }
+                resolve({ ok: false, transcript: '', useClientAsr: true });
+              } catch (err) {
+                reject(err);
+              }
+            });
+        });
         res.json(result);
       } catch {
-        res.status(502).json({ error: 'Unable to analyze recitation audio' });
+        res.json({ ok: false, transcript: '', useClientAsr: true });
       }
     }
   );
@@ -764,6 +831,7 @@ async function startServer() {
       res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'custom',

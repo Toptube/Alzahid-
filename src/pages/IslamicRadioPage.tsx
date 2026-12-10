@@ -16,6 +16,7 @@ import { PageBriefTipCard } from '../components/common/PageBriefTipCard';
 import { RadioLiveStage, type RadioActiveTrackInfo } from '../components/radio/RadioLiveStage';
 import { RadioStationCard } from '../components/radio/RadioStationCard';
 import { RadioPlayerDock } from '../components/radio/RadioPlayerDock';
+import { transcribeBase64WavWithClientWhisper } from '../lib/clientWhisperFallback';
 
 const STORAGE_RADIO_FAVS = 'zahed_islamic_radio_favs_v1';
 
@@ -380,11 +381,24 @@ export const IslamicRadioPage: React.FC<IslamicRadioPageProps> = ({ initialStati
             { signal: ac.signal }
           );
           if (!res.ok) throw new Error('Transcribe error');
-          const data = (await res.json()) as { text?: string; silent?: boolean };
+          const data = (await res.json()) as {
+            text?: string;
+            silent?: boolean;
+            useClientAsr?: boolean;
+            wavBase64?: string;
+          };
           if (cancelled) break;
           failCount = 0;
           setCaptionError('');
-          const piece = (data.text || '').trim();
+          let piece = (data.text || '').trim();
+          if (!piece && data.useClientAsr && data.wavBase64) {
+            try {
+              piece = await transcribeBase64WavWithClientWhisper(data.wavBase64);
+            } catch {
+              piece = '';
+            }
+          }
+          if (cancelled) break;
           if (piece) {
             const combined = `${rolling} ${piece}`.trim();
             rolling =
