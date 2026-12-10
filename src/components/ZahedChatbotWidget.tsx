@@ -4,11 +4,18 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
+  Copy,
   ExternalLink,
+  Feather,
+  FileDown,
+  Headphones,
+  ImageDown,
   Loader2,
   Maximize2,
+  Mic,
   Minimize2,
   Minus,
+  RefreshCw,
   RotateCcw,
   Send,
   ThumbsDown,
@@ -23,6 +30,18 @@ import { useChatbot } from '../context/ChatbotContext';
 import { useBackgroundAudio } from '../context/BackgroundAudioContext';
 import { DEFAULT_SUGGESTED_BY_ENC } from '../data/egyptianGlossary';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
+import {
+  detectSchoolStageFromAge,
+  generateSchoolRadioEpisode,
+  getTodaySchoolRadioDayNumber,
+  SCHOOL_STAGES,
+  type SchoolStage,
+} from '../data/schoolRadioBank';
+import {
+  downloadSchoolRadioJpg,
+  downloadSchoolRadioPdf,
+  formatSchoolRadioPlainText,
+} from '../lib/schoolRadioExporter';
 import { calculateAgeFromBirthDate } from '../lib/demographics';
 import { saveLastQuranPosition } from '../lib/quranOfflineService';
 import {
@@ -32,11 +51,189 @@ import {
   type ChatbotFindingItem,
   type ChatbotUserContext,
 } from '../lib/zahedChatbotEngine';
-import type { AppRoute, Language } from '../types/zahed';
+import { openFounderLetterModal } from './home/FounderMessageModal';
+import type { AppLocale } from '../i18n/languages';
+import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed';
 
 const ASSISTANT_AVATAR_URL = '/assets/aistudio/____________________951f89fb.png';
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
 const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';
+export const OPEN_RAFIQI_REPLY_EVENT = 'zahed:open-rafiqi-reply';
+export const OPEN_RAFIQI_SCHOOL_RADIO_EVENT = 'zahed:open-rafiqi-school-radio';
+
+const SCHOOL_RADIO_I18N: Record<
+  AppLocale,
+  {
+    btn: string;
+    supportBtn: string;
+    title: string;
+    nextEpisode: string;
+    selectStage: string;
+    autoStage: string;
+    primary: string;
+    prep: string;
+    secondary: string;
+    copy: string;
+    copied: string;
+    pdf: string;
+    jpg: string;
+    readyIntro: (stageLabel: string) => string;
+  }
+> = {
+  ar: {
+    btn: 'الإذاعة المدرسية',
+    supportBtn: 'تواصل مع الدعم',
+    title: 'الإذاعة المدرسية',
+    nextEpisode: 'مقترح آخر',
+    selectStage: 'اختر المرحلة الدراسية:',
+    autoStage: 'تم اختيار المرحلة تلقائياً حسب العمر (يمكنك التبديل):',
+    primary: 'ابتدائي',
+    prep: 'إعدادي',
+    secondary: 'ثانوي',
+    copy: 'نسخ النص',
+    copied: 'تم النسخ!',
+    pdf: 'تحميل PDF',
+    jpg: 'صورة JPG',
+    readyIntro: (st) =>
+      `تفضل مقترح الإذاعة المدرسية الكاملة (${st}) للمعاينة المباشرة، مع إمكانية تبديل المرحلة أو طلب مقترح جديد أو النسخ والتحميل بصيغة PDF أو JPG:`,
+  },
+  en: {
+    btn: 'School Radio',
+    supportBtn: 'Contact Support',
+    title: 'School Radio',
+    nextEpisode: 'Another Idea',
+    selectStage: 'Select school stage:',
+    autoStage: 'Stage auto-detected by age (switch anytime):',
+    primary: 'Primary',
+    prep: 'Prep',
+    secondary: 'Secondary',
+    copy: 'Copy',
+    copied: 'Copied!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Here is a fresh, complete School Radio script ready to preview, switch school stage, request another topic, copy, or download as PDF/JPG:',
+  },
+  es: {
+    btn: 'Radio Escolar',
+    supportBtn: 'Soporte',
+    title: 'Radio Escolar',
+    nextEpisode: 'Otra idea',
+    selectStage: 'Elige la etapa escolar:',
+    autoStage: 'Etapa detectada por edad (puedes cambiarla):',
+    primary: 'Primaria',
+    prep: 'Secundaria I',
+    secondary: 'Bachillerato',
+    copy: 'Copiar',
+    copied: '¡Copiado!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Aquí tienes un programa completo de Radio Escolar listo para previsualizar, cambiar de etapa, copiar o descargar en PDF/JPG:',
+  },
+  fr: {
+    btn: 'Radio Scolaire',
+    supportBtn: 'Support',
+    title: 'Radio Scolaire',
+    nextEpisode: 'Autre sujet',
+    selectStage: 'Choisissez le niveau scolaire :',
+    autoStage: 'Niveau détecté selon l’âge (modifiable) :',
+    primary: 'Primaire',
+    prep: 'Collège',
+    secondary: 'Lycée',
+    copy: 'Copier',
+    copied: 'Copié !',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Voici un programme complet de Radio Scolaire prêt à prévisualiser, adapter au niveau, copier ou télécharger en PDF/JPG :',
+  },
+  nl: {
+    btn: 'Schoolradio',
+    supportBtn: 'Ondersteuning',
+    title: 'Schoolradio',
+    nextEpisode: 'Ander idee',
+    selectStage: 'Kies schoolniveau:',
+    autoStage: 'Niveau automatisch gekozen op leeftijd:',
+    primary: 'Basis',
+    prep: 'Onderbouw',
+    secondary: 'Bovenbouw',
+    copy: 'Kopiëren',
+    copied: 'Gekopieerd!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Hier is een compleet Schoolradio-programma om te bekijken, aan te passen, te kopiëren of te downloaden als PDF/JPG:',
+  },
+  de: {
+    btn: 'Schulradio',
+    supportBtn: 'Support',
+    title: 'Schulradio',
+    nextEpisode: 'Neues Thema',
+    selectStage: 'Schulstufe wählen:',
+    autoStage: 'Stufe automatisch nach Alter gewählt:',
+    primary: 'Grundschule',
+    prep: 'Mittelstufe',
+    secondary: 'Oberstufe',
+    copy: 'Kopieren',
+    copied: 'Kopiert!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Hier ist ein vollständiges Schulradio-Programm zum Ansehen, Anpassen, Kopieren oder Herunterladen als PDF/JPG:',
+  },
+  tr: {
+    btn: 'Okul Radyosu',
+    supportBtn: 'Destek',
+    title: 'Okul Radyosu',
+    nextEpisode: 'Başka Konu',
+    selectStage: 'Okul kademesini seçin:',
+    autoStage: 'Yaşa göre otomatik seçildi (değiştirilebilir):',
+    primary: 'İlkokul',
+    prep: 'Ortaokul',
+    secondary: 'Lise',
+    copy: 'Kopyala',
+    copied: 'Kopyalandı!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Önizlemeye, kademe değiştirmeye, kopyalamaya veya PDF/JPG olarak indirmeye hazır eksiksiz Okul Radyosu programı:',
+  },
+  id: {
+    btn: 'Radio Sekolah',
+    supportBtn: 'Dukungan',
+    title: 'Radio Sekolah',
+    nextEpisode: 'Topik Lain',
+    selectStage: 'Pilih jenjang sekolah:',
+    autoStage: 'Jenjang terdeteksi otomatis sesuai usia:',
+    primary: 'SD',
+    prep: 'SMP',
+    secondary: 'SMA',
+    copy: 'Salin',
+    copied: 'Tersalin!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Berikut naskah lengkap Radio Sekolah yang siap dipratinjau, ganti jenjang, salin, atau unduh sebagai PDF/JPG:',
+  },
+  it: {
+    btn: 'Radio Scolastica',
+    supportBtn: 'Supporto',
+    title: 'Radio Scolastica',
+    nextEpisode: 'Altro tema',
+    selectStage: 'Scegli il grado scolastico:',
+    autoStage: 'Grado rilevato automaticamente per età:',
+    primary: 'Primaria',
+    prep: 'Medie',
+    secondary: 'Superiori',
+    copy: 'Copia',
+    copied: 'Copiato!',
+    pdf: 'PDF',
+    jpg: 'JPG',
+    readyIntro: () =>
+      'Ecco un programma completo di Radio Scolastica pronto per anteprima, cambio livello, copia o download in PDF/JPG:',
+  },
+};
 
 interface ChatMessageItem {
   id: string;
@@ -51,6 +248,14 @@ interface ChatMessageItem {
   didYouMean?: string | null;
   rating?: 'helpful' | 'not_helpful';
   sentToAdmin?: 'firestore' | 'local_pending';
+  declinedAdmin?: boolean;
+  schoolRadio?: { dayNumber: number; stage: SchoolStage; stageAutoDetected?: boolean };
+  openFounderModal?: boolean;
+  supportReplyMeta?: {
+    ticketId: string;
+    originalQuestion: string;
+    repliedBy?: string;
+  };
 }
 
 function loadSavedMessages(): ChatMessageItem[] {
@@ -64,11 +269,203 @@ function loadSavedMessages(): ChatMessageItem[] {
   }
 }
 
+/**
+ * Inline Interactive School Radio Preview & Export Card inside Rafiqi
+ */
+const SchoolRadioPreviewCard: React.FC<{
+  initialDay: number;
+  initialStage: SchoolStage;
+  stageAutoDetected?: boolean;
+  locale: AppLocale;
+  onUpdateMessageState: (dayNumber: number, stage: SchoolStage) => void;
+}> = ({ initialDay, initialStage, stageAutoDetected, locale, onUpdateMessageState }) => {
+  const [dayNumber, setDayNumber] = useState<number>(initialDay);
+  const [stage, setStage] = useState<SchoolStage>(initialStage);
+  const [copied, setCopied] = useState(false);
+  const srCopy = SCHOOL_RADIO_I18N[locale] || SCHOOL_RADIO_I18N.ar;
+
+  const episode = useMemo(
+    () => generateSchoolRadioEpisode(dayNumber, stage),
+    [dayNumber, stage]
+  );
+
+  const handleStageChange = (nextStage: SchoolStage) => {
+    setStage(nextStage);
+    onUpdateMessageState(dayNumber, nextStage);
+  };
+
+  const handleNextEpisode = () => {
+    const nextDay = (dayNumber % 90) + 1;
+    setDayNumber(nextDay);
+    onUpdateMessageState(nextDay, stage);
+  };
+
+  const handleCopyText = async () => {
+    const plain = formatSchoolRadioPlainText(episode);
+    try {
+      await navigator.clipboard.writeText(plain);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = plain;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+  };
+
+  return (
+    <div className="w-full max-w-[98%] rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
+      {/* Header Banner */}
+      <div className="px-3.5 py-2.5 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] text-[var(--zahed-gold)] font-bold">
+            🎙️ {srCopy.title}
+          </p>
+          <h4 className="font-editorial text-sm font-bold leading-snug truncate">
+            {episode.themeTitleAr}
+          </h4>
+        </div>
+        <button
+          type="button"
+          onClick={handleNextEpisode}
+          title={srCopy.nextEpisode}
+          className="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+        >
+          <RefreshCw className="w-3 h-3" />
+          <span>{srCopy.nextEpisode}</span>
+        </button>
+      </div>
+
+      {/* Stage Selector */}
+      <div className="px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+          <span>{stageAutoDetected ? srCopy.autoStage : srCopy.selectStage}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {SCHOOL_STAGES.map((st) => {
+            const active = stage === st.id;
+            const stLabel =
+              st.id === 'primary'
+                ? srCopy.primary
+                : st.id === 'preparatory'
+                  ? srCopy.prep
+                  : srCopy.secondary;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => handleStageChange(st.id)}
+                className={`py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer text-center ${
+                  active
+                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-gold)]'
+                }`}
+              >
+                {st.emoji} {stLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Full Script Preview */}
+      <div dir="rtl" className="p-3.5 space-y-2.5 max-h-72 overflow-y-auto text-xs leading-relaxed text-[var(--text-primary)]">
+        <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+          <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-1">🌟 المقدمة:</p>
+          <p className="whitespace-pre-line">{episode.introAr}</p>
+        </div>
+
+        <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--accent-gold-line)]">
+          <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-1">
+            📖 القرآن الكريم ({episode.quranRefAr}):
+          </p>
+          <p className="font-scripture text-base leading-[1.9]">{episode.quranAyahAr}</p>
+        </div>
+
+        <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+          <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-1">
+            📜 الحديث الشريف ({episode.hadithRefAr}):
+          </p>
+          <p>{episode.hadithAr}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2">
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+            <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-0.5">💡 حكمة اليوم:</p>
+            <p>{episode.wisdomAr}</p>
+          </div>
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+            <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-0.5">🔎 هل تعلم؟</p>
+            <p>{episode.didYouKnowAr}</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+          <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-0.5">🎵 أنشودة الصباح:</p>
+          <p className="whitespace-pre-line font-semibold">{episode.nasheedAr}</p>
+        </div>
+
+        <div className="rounded-xl bg-[var(--bg-canvas)] p-2.5 border border-[var(--border-hairline)]">
+          <p className="text-[11px] font-bold text-[var(--accent-secondary)] mb-0.5">🌙 الخاتمة:</p>
+          <p className="whitespace-pre-line">{episode.closingAr}</p>
+        </div>
+      </div>
+
+      {/* Export Action Strip (Copy Text · PDF · JPG) */}
+      <div className="px-3 py-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleCopyText}
+          className="flex-1 min-w-[88px] h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 cursor-pointer"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+          <span>{copied ? srCopy.copied : srCopy.copy}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => downloadSchoolRadioPdf(episode)}
+          className="flex-1 min-w-[88px] h-8 px-2.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:opacity-95 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <FileDown className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
+          <span>{srCopy.pdf}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => downloadSchoolRadioJpg(episode)}
+          className="flex-1 min-w-[88px] h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <ImageDown className="w-3.5 h-3.5" />
+          <span>{srCopy.jpg}</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const ZahedChatbotWidget: React.FC = () => {
   const { lang, locale, uiStrings, route, navigate, bookmarks } = useApp();
   const { user, profile, role } = useAuth();
   const { publishedEntries } = useContent();
-  const { settings, submitUnansweredQuestion, submitAnswerFeedback } = useChatbot();
+  const {
+    settings,
+    myUnreadReplies,
+    unreadSupportReplyCount,
+    submitUnansweredQuestion,
+    submitAnswerFeedback,
+    markSupportReplyRead,
+  } = useChatbot();
 
   const isAr = lang === 'ar';
 
@@ -78,6 +475,12 @@ export const ZahedChatbotWidget: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessageItem[]>(() => loadSavedMessages());
   const [isThinking, setIsThinking] = useState(false);
   const [sendingToAdminId, setSendingToAdminId] = useState<string | null>(null);
+
+  // Direct Support Composer inside Rafiqi («🎧 تواصل مع الدعم»)
+  const [supportFormOpen, setSupportFormOpen] = useState(false);
+  const [supportDraft, setSupportDraft] = useState('');
+  const [supportSending, setSupportSending] = useState(false);
+  const [supportSentNotice, setSupportSentNotice] = useState<'firestore' | 'local_pending' | null>(null);
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -166,7 +569,10 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
     if (d.moved) {
       setIsDraggingAvatar(false);
-      const finalPos = clampAvatarPos(d.origX + (e.clientX - d.startClientX), d.origY + (e.clientY - d.startClientY));
+      const finalPos = clampAvatarPos(
+        d.origX + (e.clientX - d.startClientX),
+        d.origY + (e.clientY - d.startClientY)
+      );
       setAvatarPos(finalPos);
       try {
         localStorage.setItem(RAFIQI_POS_KEY, JSON.stringify(finalPos));
@@ -179,13 +585,70 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
   };
 
+  // Inject an unread support reply into Rafiqi's chat stream & mark read immediately
+  const deliverSupportReplyInChat = useCallback(
+    (record: ChatbotUnansweredRecord) => {
+      if (!record.adminReply) return;
+      const msgId = `support_reply_${record.id}`;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msgId)) return prev;
+        const formatted = isAr
+          ? `تم التواصل مع الدعم الفني — وهذه إجابة الدعم عليك:\n\n${record.adminReply}`
+          : `Support has replied to your question:\n\n${record.adminReply}`;
+        return [
+          ...prev,
+          {
+            id: msgId,
+            role: 'assistant',
+            text: formatted,
+            lang: record.lang || lang,
+            createdAt: record.repliedAt || new Date().toISOString(),
+            supportReplyMeta: {
+              ticketId: record.id,
+              originalQuestion: record.questionText,
+              repliedBy: record.repliedBy,
+            },
+          },
+        ];
+      });
+      void markSupportReplyRead(record.id);
+    },
+    [isAr, lang, markSupportReplyRead]
+  );
+
+  // Listen for Notification Bell click on a Support Reply -> open Rafiqi & deliver immediately
+  useEffect(() => {
+    const onOpenReply = (e: Event) => {
+      const custom = e as CustomEvent<{ record?: ChatbotUnansweredRecord }>;
+      setIsOpen(true);
+      if (custom.detail?.record) {
+        deliverSupportReplyInChat(custom.detail.record);
+      }
+      setTimeout(() => listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 120);
+    };
+    window.addEventListener(OPEN_RAFIQI_REPLY_EVENT, onOpenReply);
+    return () => window.removeEventListener(OPEN_RAFIQI_REPLY_EVENT, onOpenReply);
+  }, [deliverSupportReplyInChat]);
+
+  // Whenever user opens Rafiqi while there are unread support replies, deliver them right away and mark read!
+  useEffect(() => {
+    if (!isOpen || myUnreadReplies.length === 0) return;
+    for (const rec of myUnreadReplies) {
+      deliverSupportReplyInChat(rec);
+    }
+  }, [isOpen, myUnreadReplies, deliverSupportReplyInChat]);
+
   useEffect(() => {
     const handleOpenEvent = () => {
       setIsOpen(true);
       setTimeout(() => inputRef.current?.focus(), 120);
     };
     window.addEventListener('zahed:open-assistant', handleOpenEvent);
-    return () => window.removeEventListener('zahed:open-assistant', handleOpenEvent);
+    window.addEventListener('zahed:open-rafiqi', handleOpenEvent);
+    return () => {
+      window.removeEventListener('zahed:open-assistant', handleOpenEvent);
+      window.removeEventListener('zahed:open-rafiqi', handleOpenEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -201,12 +664,6 @@ export const ZahedChatbotWidget: React.FC = () => {
       listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [messages, isThinking, isOpen]);
-
-  useEffect(() => {
-    const onOpenRafiqi = () => setIsOpen(true);
-    window.addEventListener('zahed:open-rafiqi', onOpenRafiqi);
-    return () => window.removeEventListener('zahed:open-rafiqi', onOpenRafiqi);
-  }, []);
 
   const activeEncyclopediaId = useMemo(() => {
     if (route.view === 'encyclopedia') return route.slug;
@@ -245,7 +702,6 @@ export const ZahedChatbotWidget: React.FC = () => {
     [user, effectiveUserName, profile, role, bookmarks.length]
   );
 
-  // Warm, concise 1-line greeting for «رفيقي» ("أنا رفيقك" / native companion greeting in all 8 languages)
   const welcomeMessage = useMemo(() => {
     const addr = buildUserAddressing(userContext);
     return addr.firstName
@@ -270,7 +726,7 @@ export const ZahedChatbotWidget: React.FC = () => {
       if (!overrideText) setInput('');
       setIsThinking(true);
 
-      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 380));
+      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 320));
 
       try {
         const [engineReply] = await Promise.all([
@@ -297,6 +753,8 @@ export const ZahedChatbotWidget: React.FC = () => {
           isUnanswered: engineReply.isUnanswered,
           originalQuery: raw,
           didYouMean: engineReply.didYouMean,
+          schoolRadio: engineReply.schoolRadioRequest,
+          openFounderModal: engineReply.openFounderModal,
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
@@ -306,6 +764,91 @@ export const ZahedChatbotWidget: React.FC = () => {
     },
     [input, isThinking, lang, locale, publishedEntries, settings.glossary, activeEncyclopediaId, userContext]
   );
+
+  const srUi = SCHOOL_RADIO_I18N[locale] || SCHOOL_RADIO_I18N.ar;
+
+  const handleQuickSchoolRadio = useCallback(() => {
+    const detected = detectSchoolStageFromAge(userContext.age);
+    const stage: SchoolStage = detected || 'primary';
+    const dayNumber = getTodaySchoolRadioDayNumber();
+    const stageLabel =
+      stage === 'primary'
+        ? 'المرحلة الابتدائية'
+        : stage === 'preparatory'
+          ? 'المرحلة الإعدادية'
+          : 'المرحلة الثانوية';
+
+    setSupportFormOpen(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `a_sr_${Date.now()}`,
+        role: 'assistant',
+        text: srUi.readyIntro(stageLabel),
+        lang,
+        createdAt: new Date().toISOString(),
+        schoolRadio: { dayNumber, stage, stageAutoDetected: Boolean(detected) },
+      },
+    ]);
+  }, [userContext.age, srUi, lang]);
+
+  // Listen for direct School Radio open from Sidebar (Buds submenu) or Guided Tour
+  useEffect(() => {
+    const onOpenSchoolRadio = () => {
+      setIsOpen(true);
+      handleQuickSchoolRadio();
+      setTimeout(() => listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 120);
+    };
+    window.addEventListener(OPEN_RAFIQI_SCHOOL_RADIO_EVENT, onOpenSchoolRadio);
+    return () => window.removeEventListener(OPEN_RAFIQI_SCHOOL_RADIO_EVENT, onOpenSchoolRadio);
+  }, [handleQuickSchoolRadio]);
+
+  const handleSubmitDirectSupport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = supportDraft.trim();
+    if (!text || supportSending) return;
+    setSupportSending(true);
+    try {
+      const res = await submitUnansweredQuestion({
+        questionText: text,
+        lang,
+        pageContext: `direct_support:${pageContextKey}`,
+        guestName: effectiveUserName || undefined,
+      });
+      setSupportDraft('');
+      setSupportSentNotice(res.savedTo);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `u_sup_${Date.now()}`,
+          role: 'user',
+          text: isAr ? `🎧 رسالة مباشرة للدعم الفني:\n${text}` : `🎧 Direct Support Message:\n${text}`,
+          lang,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: `a_sup_${Date.now() + 1}`,
+          role: 'assistant',
+          text:
+            res.savedTo === 'firestore'
+              ? isAr
+                ? 'تم إرسال رسالتك مباشرةً إلى فريق الدعم الفني بنجاح ✓ — وبمجرد الرد عليك سيصلك إشعار فوري هنا وفي جرس الإشعارات بالأعلى.'
+                : 'Your message has been sent directly to Support ✓ — you will receive an instant notification here and in the top notification bell once answered.'
+              : isAr
+                ? 'تم حفظ رسالتك للدعم الفني محلياً — سجّل دخولك بحسابك الموثّق لإرسالها فوراً واستقبال الرد.'
+                : 'Saved locally — sign in with your verified account to send it immediately and receive a reply.',
+          lang,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      window.setTimeout(() => {
+        setSupportFormOpen(false);
+        setSupportSentNotice(null);
+      }, 1500);
+    } finally {
+      setSupportSending(false);
+    }
+  };
 
   const handleResetChat = () => {
     setMessages([]);
@@ -317,7 +860,6 @@ export const ZahedChatbotWidget: React.FC = () => {
   };
 
   const handleOpenFindingSource = (item: ChatbotFindingItem) => {
-    // If jumping to a specific Quran verse, pre-save its Surah & Ayah so the Mushaf opens directly there
     if (item.kind === 'quran' && item.surahNumber && item.ayahNumber) {
       const sMeta = QURAN_SURAHS.find((s) => s.number === item.surahNumber);
       if (sMeta) {
@@ -376,6 +918,10 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
   };
 
+  const handleDeclineAdmin = (msgId: string) => {
+    setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, declinedAdmin: true } : m)));
+  };
+
   const { track: bgTrack, isPlaying: bgPlaying, isLoading: bgLoading } = useBackgroundAudio();
   const isAudioRoute =
     route.view === 'encyclopedia' && (route.slug === 'quran' || route.slug === 'audio');
@@ -396,11 +942,11 @@ export const ZahedChatbotWidget: React.FC = () => {
           className={`mb-2 flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden transition-all duration-200 ${
             isMaximized
               ? 'w-[min(780px,calc(100vw-1.5rem))] h-[min(86vh,780px)]'
-              : 'w-[min(430px,calc(100vw-1.5rem))] h-[min(600px,calc(100vh-5.5rem))]'
+              : 'w-[min(430px,calc(100vw-1.5rem))] h-[min(620px,calc(100vh-5.5rem))]'
           }`}
         >
           {/* Clean Compact Header */}
-          <header className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2 shrink-0">
+          <header className="px-4 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={ASSISTANT_AVATAR_URL}
@@ -428,7 +974,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsMaximized((prev) => !prev)}
-                aria-label={isMaximized ? (isAr ? 'تصغير' : 'Restore') : (isAr ? 'تكبير' : 'Maximize')}
+                aria-label={isMaximized ? (isAr ? 'تصغير' : 'Restore') : isAr ? 'تكبير' : 'Maximize'}
                 className="hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-lg text-[var(--zahed-ivory)]/85 hover:bg-white/10 hover:text-[var(--zahed-gold)] cursor-pointer"
               >
                 {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -456,6 +1002,94 @@ export const ZahedChatbotWidget: React.FC = () => {
               </button>
             </div>
           </header>
+
+          {/* Compact Quick-Action Bar: School Radio + Direct Support */}
+          <div className="px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)]/80 flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleQuickSchoolRadio}
+              className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Mic className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{srUi.btn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSupportFormOpen((prev) => !prev);
+                setSupportSentNotice(null);
+              }}
+              className={`flex-1 h-8 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                supportFormOpen
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[var(--text-primary)]'
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{srUi.supportBtn}</span>
+            </button>
+          </div>
+
+          {/* Inline Direct Support Composer */}
+          {supportFormOpen && (
+            <form
+              onSubmit={handleSubmitDirectSupport}
+              className="px-3.5 py-3 border-b border-[var(--accent-gold-line)] bg-[var(--bg-surface)] space-y-2 shrink-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center gap-1.5">
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span>
+                    {isAr
+                      ? 'اكتب سؤالك أو ملاحظتك مباشرةً لفريق الدعم الفني'
+                      : 'Send a direct message to Support'}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSupportFormOpen(false)}
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={supportDraft}
+                onChange={(e) => setSupportDraft(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'اكتب رسالتك هنا وسنرد عليك في إشعارات رفيقي والجرس...'
+                    : 'Write your message here; our team will notify you once replied...'
+                }
+                className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--zahed-gold)] resize-none"
+              />
+              <div className="flex items-center justify-between gap-2">
+                {supportSentNotice ? (
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    {isAr ? 'تم الإرسال بنجاح ✓' : 'Sent ✓'}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    {isAr ? 'يصل مباشرةً للإدارة العليا' : 'Delivered directly to Support'}
+                  </span>
+                )}
+                <button
+                  type="submit"
+                  disabled={!supportDraft.trim() || supportSending}
+                  className="h-8 px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {supportSending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isAr ? 'إرسال للدعم' : 'Send to Support'}</span>
+                </button>
+              </div>
+            </form>
+          )}
 
           {/* Messages Feed */}
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[var(--bg-canvas)]/60">
@@ -489,15 +1123,80 @@ export const ZahedChatbotWidget: React.FC = () => {
                   key={msg.id}
                   className={`flex flex-col gap-2 ${isUserMsg ? 'items-end' : 'items-start'}`}
                 >
-                  <div
-                    className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
-                      isUserMsg
-                        ? 'rounded-te-sm bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                        : 'rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {msg.text}
-                  </div>
+                  {/* Support Reply Highlight Header */}
+                  {msg.supportReplyMeta && (
+                    <div className="w-full max-w-[95%] rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/35 p-3.5 space-y-2 shadow-sm">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                        <Headphones className="w-4 h-4 shrink-0" />
+                        <span>
+                          {isAr
+                            ? 'تم التواصل مع الدعم الفني — وهذه إجابة الدعم عليك:'
+                            : 'Support Team Reply:'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] border-s-2 border-[var(--accent-gold)] ps-2">
+                        {isAr ? `سؤالك: «${msg.supportReplyMeta.originalQuestion}»` : `Your question: "${msg.supportReplyMeta.originalQuestion}"`}
+                      </p>
+                      <p className="text-sm leading-relaxed text-[var(--text-primary)] whitespace-pre-line font-medium">
+                        {msg.text.replace(/^تم التواصل مع الدعم الفني — وهذه إجابة الدعم عليك:\n\n/, '').replace(/^Support has replied to your question:\n\n/, '')}
+                      </p>
+                      {msg.supportReplyMeta.repliedBy && (
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          — {msg.supportReplyMeta.repliedBy}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {!msg.supportReplyMeta && (
+                    <div
+                      className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
+                        isUserMsg
+                          ? 'rounded-te-sm bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                          : 'rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {msg.text}
+                    </div>
+                  )}
+
+                  {/* Interactive School Radio Preview + Copy/PDF/JPG */}
+                  {!isUserMsg && msg.schoolRadio && (
+                    <SchoolRadioPreviewCard
+                      initialDay={msg.schoolRadio.dayNumber}
+                      initialStage={msg.schoolRadio.stage}
+                      stageAutoDetected={msg.schoolRadio.stageAutoDetected}
+                      locale={locale}
+                      onUpdateMessageState={(nextDay, nextStage) => {
+                        setMessages((prev) =>
+                          prev.map((m) =>
+                            m.id === msg.id
+                              ? {
+                                  ...m,
+                                  schoolRadio: {
+                                    dayNumber: nextDay,
+                                    stage: nextStage,
+                                    stageAutoDetected: false,
+                                  },
+                                }
+                              : m
+                          )
+                        );
+                      }}
+                    />
+                  )}
+
+                  {/* Open Founder Letter Full-Screen Button */}
+                  {!isUserMsg && msg.openFounderModal && (
+                    <button
+                      type="button"
+                      onClick={() => openFounderLetterModal()}
+                      className="h-9 px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:opacity-95 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Feather className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
+                      <span>{isAr ? 'اقرأ رسالة المؤسس كاملة' : 'Open Founder’s Full Letter'}</span>
+                    </button>
+                  )}
 
                   {/* Direct Findings with Small Inline «عرض المصدر» Button Beside Each */}
                   {!isUserMsg && msg.findings && msg.findings.length > 0 && (
@@ -588,27 +1287,43 @@ export const ZahedChatbotWidget: React.FC = () => {
                     </button>
                   )}
 
-                  {/* Send to Editorial Team if Unanswered */}
+                  {/* Explicit Escalation Confirmation for Unknown Questions */}
                   {!isUserMsg && msg.isUnanswered && msg.originalQuery && (
                     <div className="w-full max-w-[94%]">
-                      {!msg.sentToAdmin ? (
-                        <button
-                          type="button"
-                          disabled={sendingToAdminId === msg.id}
-                          onClick={() => handleAskAdmin(msg.id, msg.originalQuery!, msg.lang)}
-                          className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                        >
-                          <UserCheck className="w-3.5 h-3.5" />
-                          <span>
-                            {sendingToAdminId === msg.id
-                              ? isAr
-                                ? 'جارٍ الإرسال...'
-                                : 'Sending...'
-                              : isAr
-                                ? 'أرسل السؤال لفريق الإعداد'
-                                : 'Send to Editorial Team'}
-                          </span>
-                        </button>
+                      {!msg.sentToAdmin && !msg.declinedAdmin ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={sendingToAdminId === msg.id}
+                            onClick={() => handleAskAdmin(msg.id, msg.originalQuery!, msg.lang)}
+                            className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-sm"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>
+                              {sendingToAdminId === msg.id
+                                ? isAr
+                                  ? 'جارٍ الإرسال للدعم...'
+                                  : 'Sending...'
+                                : isAr
+                                  ? 'نعم، أرسل للدعم ✓'
+                                  : 'Yes, Send to Support ✓'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeclineAdmin(msg.id)}
+                            className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            {isAr ? 'لا، شكراً' : 'No, thanks'}
+                          </button>
+                        </div>
+                      ) : msg.declinedAdmin ? (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {isAr
+                            ? 'حسناً، لم يُرسل السؤال — يمكنك سؤالي عن أي موضوع آخر في أي وقت.'
+                            : 'Okay, not sent — feel free to ask me anything else anytime.'}
+                        </p>
                       ) : (
                         <div className="rounded-xl border border-[var(--status-approved)]/40 bg-[var(--bg-surface)] p-2.5 text-xs text-[var(--status-approved)] space-y-1">
                           <div className="flex items-center gap-1.5 font-semibold">
@@ -616,11 +1331,11 @@ export const ZahedChatbotWidget: React.FC = () => {
                             <span>
                               {msg.sentToAdmin === 'firestore'
                                 ? isAr
-                                  ? 'وصل سؤالك لفريق الإعداد.'
-                                  : 'Sent to the editorial team.'
+                                  ? 'وصل سؤالك للدعم الفني ✓ وسيصلك إشعار فوري هنا وفي الجرس فور الرد عليك.'
+                                  : 'Sent to Support ✓ You will be notified immediately once answered.'
                                 : isAr
-                                  ? 'تم الحفظ مؤقتاً — سجّل دخولك لإرساله.'
-                                  : 'Saved locally — sign in to send.'}
+                                  ? 'تم الحفظ مؤقتاً — سجّل دخولك لإرساله واستقبال الرد.'
+                                  : 'Saved locally — sign in to send & receive the reply.'}
                             </span>
                           </div>
                           {msg.sentToAdmin === 'local_pending' && (
@@ -727,7 +1442,7 @@ export const ZahedChatbotWidget: React.FC = () => {
         </section>
       )}
 
-      {/* Floating Transparent Draggable Avatar Trigger */}
+      {/* Floating Transparent Draggable Avatar Trigger + Glowing Unread Support Reply Badge */}
       {!isOpen && (
         <button
           type="button"
@@ -752,9 +1467,25 @@ export const ZahedChatbotWidget: React.FC = () => {
                 }
               : { touchAction: 'none' }
           }
-          aria-label={isAr ? 'رفيقي — اسحب للتحريك أو اضغط للفتح' : 'Rafiqi — Drag to move or tap to open'}
-          title={isAr ? 'اسحب رفيقي لأي مكان أو اضغط للتحدث' : 'Drag Rafiqi anywhere or click to chat'}
-          className={`zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
+          aria-label={
+            unreadSupportReplyCount > 0
+              ? isAr
+                ? `رفيقي — لديك ${unreadSupportReplyCount} رد جديد من الدعم الفني`
+                : `Rafiqi — ${unreadSupportReplyCount} new Support reply`
+              : isAr
+                ? 'رفيقي — اسحب للتحريك أو اضغط للفتح'
+                : 'Rafiqi — Drag to move or tap to open'
+          }
+          title={
+            unreadSupportReplyCount > 0
+              ? isAr
+                ? 'لديك رد جديد من الدعم الفني! اضغط لقراءته'
+                : 'You have a new Support reply! Tap to read'
+              : isAr
+                ? 'اسحب رفيقي لأي مكان أو اضغط للتحدث'
+                : 'Drag Rafiqi anywhere or click to chat'
+          }
+          className={`relative zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
             isDraggingAvatar ? 'cursor-grabbing scale-105 opacity-95' : 'cursor-grab'
           }`}
         >
@@ -764,6 +1495,14 @@ export const ZahedChatbotWidget: React.FC = () => {
             draggable={false}
             className="h-16 sm:h-24 w-auto object-contain select-none pointer-events-none transition-transform duration-200 group-hover:scale-105"
           />
+          {unreadSupportReplyCount > 0 && (
+            <span
+              className="absolute -top-1 end-0 min-w-[22px] h-[22px] px-1.5 rounded-full bg-red-600 text-white text-[11px] font-extrabold leading-none inline-flex items-center justify-center shadow-lg ring-2 ring-white dark:ring-slate-900 animate-bounce tabular-nums"
+              aria-live="polite"
+            >
+              {unreadSupportReplyCount}
+            </span>
+          )}
         </button>
       )}
     </div>

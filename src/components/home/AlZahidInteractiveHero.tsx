@@ -397,14 +397,36 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   },
   kids: {
     ar: 'براعم الزاهد',
-    en: 'Kids: Play & Videos',
-    es: 'Niños y Videos',
-    fr: 'Enfants & Vidéos',
-    nl: 'Kinderen & Video’s',
-    de: 'Kinder & Videos',
-    tr: 'Çocuklar & Video',
-    id: 'Anak & Video Nabi',
-    it: 'Bambini & Video',
+    en: 'Al-Zahid Buds',
+    es: 'Brotes Al-Zahid',
+    fr: 'Enfants Al-Zahid',
+    nl: 'Al-Zahid Kinderen',
+    de: 'Al-Zahid Kinder',
+    tr: 'Al-Zahid Çocuklar',
+    id: 'Tunas Al-Zahid',
+    it: 'Bambini Al-Zahid',
+  },
+  'yalla-nalab': {
+    ar: 'يلا نلعب! (١٢ لعبة)',
+    en: "Let's Play! (12)",
+    es: '¡A Jugar! (12)',
+    fr: 'Jouons ! (12)',
+    nl: 'Spelen! (12)',
+    de: 'Spielen! (12)',
+    tr: 'Oynayalım! (12)',
+    id: 'Ayo Main! (12)',
+    it: 'Giochiamo! (12)',
+  },
+  'school-radio': {
+    ar: 'الإذاعة المدرسية',
+    en: 'School Radio',
+    es: 'Radio Escolar',
+    fr: 'Radio Scolaire',
+    nl: 'Schoolradio',
+    de: 'Schulradio',
+    tr: 'Okul Radyosu',
+    id: 'Radio Sekolah',
+    it: 'Radio Scolastica',
   },
   'family-community': {
     ar: 'الأسرة والمجتمع',
@@ -618,6 +640,28 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Buka Dunia Anak',
     it: 'Apri Mondo Bambini',
   },
+  'yalla-nalab': {
+    ar: 'ابدأ اللعب الآن (١٢ لعبة بالمستويات)',
+    en: 'Play 12 Multi-Stage Kids Games',
+    es: 'Jugar 12 juegos con niveles',
+    fr: 'Jouer aux 12 jeux par niveaux',
+    nl: 'Speel 12 kinderspellen',
+    de: '12 Kinderspiele spielen',
+    tr: '12 Seviyeli Oyunu Oyna',
+    id: 'Mainkan 12 Game Edukasi',
+    it: 'Gioca ai 12 giochi a livelli',
+  },
+  'school-radio': {
+    ar: 'افتح الإذاعة المدرسية في رفيقي',
+    en: 'Open School Radio in Rafiqi',
+    es: 'Abrir Radio Escolar en Rafiqi',
+    fr: 'Ouvrir Radio Scolaire dans Rafiqi',
+    nl: 'Open Schoolradio in Rafiqi',
+    de: 'Schulradio in Rafiqi öffnen',
+    tr: 'Okul Radyosunu Rafiqi’de Aç',
+    id: 'Buka Radio Sekolah di Rafiqi',
+    it: 'Apri Radio Scolastica in Rafiqi',
+  },
   'family-community': {
     ar: 'افتح الأسرة والمجتمع',
     en: 'Open Family & Community',
@@ -681,18 +725,6 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['quran', 'tafsir'],
   },
   {
-    id: 'radio',
-    emoji: '📻',
-    titleAr: 'الراديو الإسلامي المباشر — ٨٩+ محطة قرآنية وإذاعية على مدار الساعة',
-    titleEn: 'Live Islamic Radio — 89+ Quran, Tafsir & Adhkar Stations 24/7',
-    storyAr: 'استمع مباشرة لإذاعة القرآن الكريم من القاهرة ومكة والمدينة وأشهر القراء والابتهالات والتفسير مع تسجيل MP3 مباشر وتفريغ نصي فوري بلا ميكروفون.',
-    storyEn: 'Stream Cairo, Makkah & Madinah Quran radio stations, classic reciters, Tafsir, and Adhkar 24/7 with direct MP3 recording and mic-free live transcription.',
-    highlightsAr: ['إذاعات القاهرة ومكة والمدينة', 'تسجيل MP3 مباشر بدون ميكروفون', 'رابط مباشر ومشاركة فورية'],
-    highlightsEn: ['Cairo, Makkah & Madinah streams', 'Direct MP3 stream recording', 'Clean direct shareable link'],
-    route: { view: 'radio' },
-    slugs: ['audio'],
-  },
-  {
     id: 'khatmah',
     emoji: '🌙',
     titleAr: 'خطة ختم القرآن — قراءة فقط أو قراءة واستماع مع الترديد',
@@ -707,14 +739,26 @@ const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'memorization',
     emoji: '🎙️',
-    titleAr: 'مدرّب الحفظ والتكرار والتسميع الصوتي المجاني (إتقان)',
-    titleEn: 'Standalone Memorization Trainer & Free Voice Check (Itqan)',
+    titleAr: 'مدرّب الحفظ والتكرار والتسميع الصوتي المجاني',
+    titleEn: 'Standalone Memorization Trainer & Free Voice Check',
     storyAr: 'صفحة مستقلة لحفظ القرآن: سمّع بصوتك مجاناً ١٠٠٪ لتحصل على تقييم الكلمات والمخارج وأحكام التجويد، أو تدرّب بإخفاء الكلمات وتحدّي الاختيارات وتكرار الآية (×٣، ×٥، ×٧).',
     storyEn: 'A dedicated memorization workspace: recite aloud for 100% free word, articulation & Tajweed scoring, or drill with word-hide, 4-choice quiz, and audio repetition loops.',
     highlightsAr: ['تسميع صوتي مجاني بتقييم التجويد', 'إخفاء الكلمات وتحدّي الاختيارات', 'مراجعة متباعدة ذكية (١·٣·٧·١٤·٣٠ ي)'],
     highlightsEn: ['Free voice check with Tajweed score', 'Word-hide & 4-choice drills', 'Spaced repetition review schedule'],
     route: { view: 'memorization' },
     slugs: ['quran'],
+  },
+  {
+    id: 'radio',
+    emoji: '📻',
+    titleAr: 'الراديو الإسلامي المباشر — ١٥٣+ محطة قرآنية وإذاعية على مدار الساعة',
+    titleEn: 'Live Islamic Radio — 153+ Quran, Tafsir & Adhkar Stations 24/7',
+    storyAr: 'استمع مباشرة لإذاعة القرآن الكريم من القاهرة ومكة والمدينة وأشهر القراء والابتهالات والتفسير مع تسجيل MP3 مباشر وتفريغ نصي فوري بلا ميكروفون.',
+    storyEn: 'Stream Cairo, Makkah & Madinah Quran radio stations, classic reciters, Tafsir, and Adhkar 24/7 with direct MP3 recording and mic-free live transcription.',
+    highlightsAr: ['إذاعات القاهرة ومكة والمدينة', 'تسجيل MP3 مباشر بدون ميكروفون', 'رابط مباشر ومشاركة فورية'],
+    highlightsEn: ['Cairo, Makkah & Madinah streams', 'Direct MP3 stream recording', 'Clean direct shareable link'],
+    route: { view: 'radio' },
+    slugs: ['audio'],
   },
   {
     id: 'inheritance',
@@ -850,14 +894,38 @@ const ALL_WORLD_STATIONS: TourStation[] = [
   },
   {
     id: 'kids',
-    emoji: '🎮',
-    titleAr: '«يلا نلعب» للأطفال + فيديوهات قصص الأنبياء الكرتونية + شهادة البطل',
-    titleEn: '“Let’s Play” Arcade + Prophet Story Cartoons + Kid Certificate',
-    storyAr: 'عالم متكامل للأطفال: ٧ ألعاب متحركة ناطقة باسم الطفل + ٢٣ فيديو كرتوني لقصص الأنبياء مرتّبة بالأسماء + قصص مقروءة مصوّرة وشهادة تقدير قابلة للحفظ والمشاركة!',
-    storyEn: 'A complete kids world: 7 voice-cheering games personalized by name + 23 chronological animated Prophet Story videos + illustrated stories & printable certificate!',
-    highlightsAr: ['٧ ألعاب تفاعلية ناطقة باسم طفلك', 'فيديوهات قصص الأنبياء المرتّبة', 'شهادة تقدير قابلة للحفظ والمشاركة'],
-    highlightsEn: ['7 voice-cheering kids games', 'Chronological Prophet cartoons', 'Printable Kids Certificate'],
+    emoji: '🌱',
+    titleAr: 'براعم الزاهد — سينما قصص الأنبياء والقصص التربوية والألعاب',
+    titleEn: 'Al-Zahid Buds — Prophet Cartoons, Stories & Safe Learning',
+    storyAr: 'عالم آمن ودافئ للأطفال يجمع ٢٣ فيديو كرتونياً لقصص الأنبياء مرتّبة بالأسماء، ومكتبة قصص مصوّرة، مع بوابة ولي الأمر وألعاب يلا نلعب التعليمية.',
+    storyEn: 'A safe, warm kids world bringing together 23 chronological Prophet story cartoons, illustrated stories, guardian controls, and Yalla Nalab educational games.',
+    highlightsAr: ['٢٣ فيديو كرتوني لقصص الأنبياء', 'قصص مصوّرة وبوابة ولي الأمر', 'أوسمة وشهادة تقدير للطفل'],
+    highlightsEn: ['23 Prophet story cartoons', 'Illustrated stories & guardian gate', 'Badges & printable certificate'],
     route: { view: 'encyclopedia', slug: 'buds' },
+    slugs: ['buds'],
+  },
+  {
+    id: 'yalla-nalab',
+    emoji: '🎮',
+    titleAr: '«يلا نلعب» — ١٢ لعبة إسلامية تفاعلية بالمستويات والمراحل والأوسمة!',
+    titleEn: '“Yalla Nalab” — 12 Multi-Stage Islamic Games with Levels & Badges!',
+    storyAr: 'سباق النور السريع، حارس التجويد، ميدان المتشابهات المربوط بمحفوظات طفلك، محقق الفقه الأزهري، التاجر الأمين، متاهة السيرة، مدينة الوقف، وسفينة الأذكار — بنظام ١٠ مستويات و٣ مراحل لكل لعبة!',
+    storyEn: 'Light Speed Racer, Tajweed Guardian, Hifz-linked Mutashabihat Arena, Al-Azhar Fiqh Detective, Honest Merchant, Seerah Maze, Waqf City & Letter Ship — with 10 XP levels and 3 stages each!',
+    highlightsAr: ['١٢ لعبة تفاعلية بـ ٣ مراحل لكل لعبة', '١٠ مستويات + ١٠ أوسمة إنجاز', 'مربوطة بمدرب الحفظ والموسوعات'],
+    highlightsEn: ['12 games with 3 progressive stages', '10 XP levels + 10 achievement badges', 'Connected to Hifz & Encyclopedias'],
+    route: { view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' },
+    slugs: ['buds'],
+  },
+  {
+    id: 'school-radio',
+    emoji: '🎙️',
+    titleAr: 'الإذاعة المدرسية المتجددة — لجميع المراحل الدراسية جاهزة للطباعة!',
+    titleEn: 'Fresh Daily School Radio — Primary, Prep & Secondary Printable Scripts!',
+    storyAr: 'يجهّز لك «رفيقي» إذاعة مدرسية متكاملة ومتجددة يومياً (مقدمة، قرآن، حديث، حكمة، هل تعلم، أنشودة، وخاتمة) مخصّصة للمرحلة الابتدائية أو الإعدادية أو الثانوية، مع المعاينة والنسخ والتحميل بصيغة PDF أو صورة JPG.',
+    storyEn: 'Rafiqi prepares a complete, fresh daily School Radio script tailored for Primary, Preparatory, or Secondary school—ready to preview, copy, or download as a printable PDF or JPG.',
+    highlightsAr: ['مخصّصة للابتدائي والإعدادي والثانوي', 'معاينة فورية ونسخ النص بضغطة', 'تحميل مباشر بصيغة PDF وصورة JPG'],
+    highlightsEn: ['Tailored for Primary, Prep & Secondary', 'Instant preview & 1-click copy', 'Direct printable PDF & JPG download'],
+    openRafiqi: true,
     slugs: ['buds'],
   },
   {
@@ -1181,19 +1249,54 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
         {/* 2 columns side-by-side on mobile, 3 on tablet, 4 on desktop — full complete labels, zero truncation */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-          {ALL_WORLD_STATIONS.map((st, idx) => (
-            <button
-              key={st.id}
-              type="button"
-              onClick={() => setFocusedStationIdx(idx)}
-              className="min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] dark:hover:bg-[var(--zahed-gold)] dark:hover:text-[var(--zahed-midnight)] transition-colors inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
-            >
-              <span aria-hidden="true" className="text-sm sm:text-base shrink-0">
-                {st.emoji}
-              </span>
-              <span className="min-w-0">{getShortLabel(st.id)}</span>
-            </button>
-          ))}
+          {ALL_WORLD_STATIONS.map((st, idx) => {
+            if (st.id === 'yalla-nalab') {
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' })}
+                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border-2 border-amber-400/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-white shadow-md hover:shadow-lg hover:scale-[1.03] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="text-sm sm:text-base shrink-0 animate-bounce"
+                  >
+                    🎮
+                  </span>
+                  <span className="min-w-0 drop-shadow-xs">{getShortLabel(st.id)}</span>
+                </button>
+              );
+            }
+            if (st.id === 'school-radio') {
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'))}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] dark:hover:bg-[var(--zahed-gold)] dark:hover:text-[var(--zahed-midnight)] transition-colors inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                >
+                  <span aria-hidden="true" className="text-sm sm:text-base shrink-0">
+                    🎙️
+                  </span>
+                  <span className="min-w-0">{getShortLabel(st.id)}</span>
+                </button>
+              );
+            }
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setFocusedStationIdx(idx)}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] dark:hover:bg-[var(--zahed-gold)] dark:hover:text-[var(--zahed-midnight)] transition-colors inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+              >
+                <span aria-hidden="true" className="text-sm sm:text-base shrink-0">
+                  {st.emoji}
+                </span>
+                <span className="min-w-0">{getShortLabel(st.id)}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -1394,7 +1497,9 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 onClick={() => {
                   const target = station;
                   setFocusedStationIdx(null);
-                  if (target.openRafiqi) {
+                  if (target.id === 'school-radio') {
+                    window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
+                  } else if (target.openRafiqi) {
                     window.dispatchEvent(new CustomEvent('zahed:open-rafiqi'));
                   } else if (target.route) {
                     navigate(target.route);

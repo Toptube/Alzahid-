@@ -1049,7 +1049,7 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
           }`}
         >
           <Mic className="w-3.5 h-3.5 shrink-0" />
-          <span>{isAr ? 'التسميع الصوتي (إتقان)' : 'Voice Check (Itqan)'}</span>
+          <span>{isAr ? 'التسميع الصوتي' : 'Voice Check'}</span>
         </button>
         <button
           type="button"

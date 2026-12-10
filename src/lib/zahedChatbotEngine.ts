@@ -26,6 +26,11 @@ import { getCountryLabel } from './demographics';
 import { fetchHadithSectionCached, HADITH_COLLECTIONS } from './hadithOfflineService';
 import { HIJRI_OCCASIONS } from './hijriCalendarService';
 import { searchAllQuranAyahs } from './quranSearchService';
+import {
+  detectSchoolStageFromAge,
+  getTodaySchoolRadioDayNumber,
+  type SchoolStage,
+} from '../data/schoolRadioBank';
 import type {
   AppRoute,
   ContentEntryRecord,
@@ -103,6 +108,8 @@ export interface ChatbotEngineReply {
   distressSupportNote: boolean;
   didYouMean?: string | null;
   nearestTopics?: Array<{ label: string; query: string }>;
+  schoolRadioRequest?: { stage: SchoolStage; dayNumber: number; stageAutoDetected: boolean };
+  openFounderModal?: boolean;
 }
 
 const ARABIC_CHAR_REGEX = /[\u0600-\u06FF]/;
@@ -944,6 +951,94 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 4b. 90-Day Age-Aware School Radio Generator («الإذاعة المدرسية»)
+  const schoolRadioPatterns = [
+    'اذاعة مدرسية',
+    'اذاعه مدرسيه',
+    'إذاعة مدرسية',
+    'إذاعه مدرسيه',
+    'اذاعة الصباح',
+    'اذاعه الصباح',
+    'إذاعة الصباح',
+    'طابور الصباح',
+    'اذاعة المدرسة',
+    'اذاعه المدرسه',
+    'إذاعة المدرسة',
+    'عايز اذاعة',
+    'عايز اذاعه',
+    'محتاج اذاعة',
+    'محتاج اذاعه',
+    'مقترح اذاعة',
+    'مقترح اذاعه',
+    'برنامج اذاعي',
+    'برنامج إذاعي',
+    'فقرات اذاعة',
+    'فقرات إذاعة',
+    'تقترح علي ايه النهارده اذاعة',
+    'تقترح عليا ايه اذاعة',
+    'اذاعة النهاردة',
+    'اذاعة النهارده',
+    'اذاعه النهارده',
+    'school radio',
+    'morning broadcast',
+    'school assembly',
+  ];
+
+  const hasSchoolRadioIntent =
+    containsAnyPhrase(normRaw, schoolRadioPatterns) ||
+    ((normRaw.includes('اذاعه') || normRaw.includes('اذاعة')) &&
+      (normRaw.includes('مدرس') ||
+        normRaw.includes('صباح') ||
+        normRaw.includes('طابور') ||
+        normRaw.includes('ابتدائي') ||
+        normRaw.includes('اعدادي') ||
+        normRaw.includes('ثانوي') ||
+        normRaw.includes('فصل') ||
+        normRaw.includes('طالب')));
+
+  if (hasSchoolRadioIntent) {
+    let stage: SchoolStage = 'primary';
+    let stageAutoDetected = false;
+    if (normRaw.includes('ثانوي') || normRaw.includes('secondary') || normRaw.includes('high school')) {
+      stage = 'secondary';
+    } else if (normRaw.includes('اعدادي') || normRaw.includes('إعدادي') || normRaw.includes('preparatory') || normRaw.includes('middle')) {
+      stage = 'preparatory';
+    } else if (normRaw.includes('ابتدائي') || normRaw.includes('primary') || normRaw.includes('elementary')) {
+      stage = 'primary';
+    } else {
+      const fromAge = detectSchoolStageFromAge(userContext?.age);
+      if (fromAge) {
+        stage = fromAge;
+        stageAutoDetected = true;
+      }
+    }
+
+    // Check if user requested a specific day number (1..90)
+    const dayNumMatch = userMessage.match(/\b([1-9]|[1-8][0-9]|90)\b/);
+    const dayNumber = dayNumMatch ? Number(dayNumMatch[1]) : getTodaySchoolRadioDayNumber();
+    const stageArabic =
+      stage === 'primary'
+        ? 'المرحلة الابتدائية'
+        : stage === 'preparatory'
+          ? 'المرحلة الإعدادية'
+          : 'المرحلة الثانوية';
+
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `أبشر! جهّزتُ لك حلقة الإذاعة المدرسية الكاملة (${stageArabic}) المتجددة يومياً للمعاينة المباشرة، ويمكنك تبديل المرحلة أو طلب حلقة أخرى أو نسخها أو تحميلها كملف PDF أو صورة JPG جاهزة للطباعة:`
+          : `Here is your complete fresh School Radio episode ready to preview, switch school stage, copy, or download as a printable PDF or JPG:`,
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+      schoolRadioRequest: { stage, dayNumber, stageAutoDetected },
+    };
+  }
+
   // 5. Direct concise tool shortcuts (خطة ختم القرآن، حاسبة الزكاة، علم المواريث، الابتهالات، التلاوات، التشغيل في الخلفية، الترجمات والتفاسير)
   const focusedQuery = extractFocusedSearchQuery(userMessage);
   const nfReply = NEW_FEATURES_LOCALES[replyLocale] || NEW_FEATURES_LOCALES.ar;
@@ -968,6 +1063,8 @@ export function answerWithAlZahidEngine(params: {
         'يلا نصلي',
         'ألعاب الأطفال',
         'العاب الاطفال',
+        'العاب براعم',
+        'ألعاب براعم',
         'لعبة الصلاة',
         'سباق الوضوء',
         'شجرة الحسنات',
@@ -979,6 +1076,14 @@ export function answerWithAlZahidEngine(params: {
         'أكمل السورة',
         'مغامرة الانبياء',
         'مغامرة الأنبياء',
+        'متسابق النور',
+        'حارس التجويد',
+        'حلبة المتشابهات',
+        'محقق الفقه',
+        'التاجر الصغير',
+        'متاهة السيرة',
+        'بناء الوقف',
+        'سفينة الحروف',
         'شهادة بطل',
         'شهادة الاطفال',
         'yalla nalab',
@@ -993,23 +1098,143 @@ export function answerWithAlZahidEngine(params: {
         'giochi islamici',
       ],
       id: 'tool:yalla-nalab',
-      sectionAr: 'عالم «يلا نلعب» التفاعلي داخل براعم الزاهد (٧ ألعاب + شهادة HD)',
-      sectionEn: 'Interactive "Let’s Play" Kids Arcade inside Al-Zahid Buds (7 Games + HD Certificate)',
-      refAr: 'براعم الزاهد · ٧ ألعاب ناطقة بالتصفيق والنجوم + شهادة بطل قابلة للتحميل والمشاركة',
-      refEn: 'Al-Zahid Buds · 7 Voice-Guided Games with Applause, Stars & Printable HD Certificate',
-      snippetAr: 'ألعاب تفاعلية ممتعة للأطفال بالصوت والتصفيق باسم الطفل: يلا نصلي، صليت النهاردة، سباق الوضوء، شجرة الحسنات، بطاقات الذكر، أكمل السورة القصيرة، ومغامرة الأنبياء مع شهادة تقدير فاخرة HD.',
-      snippetEn: '7 joyful voice-guided Islamic games personalized by your child’s name—including Short Surah completion, Prophets Adventure, and a printable/shareable HD Hero Certificate.',
-      replyAr: 'افتح عالم «يلا نلعب» داخل «براعم الزاهد» مباشرة! أصبح فيه ٧ ألعاب تفاعلية ناطقة بالتصفيق باسم طفلك (بما فيها أكمل السورة ومغامرة الأنبياء) بالإضافة لزر استخراج «شهادة بطل يلا نلعب HD» للتحميل والمشاركة:',
-      replyEn: 'Open the upgraded "Let’s Play" arcade inside Al-Zahid Buds — now with 7 interactive voice-guided games (including Short Surah & Prophets Adventure) plus a printable HD Hero Certificate:',
+      sectionAr: 'عالم «يلا نلعب» داخل براعم الزاهد (١٢ لعبة · ١٠ مستويات · أوسمة)',
+      sectionEn: 'Interactive "Let’s Play" Kids Arcade inside Al-Zahid Buds (12 Games · 10 Levels · Badges)',
+      refAr: 'براعم الزاهد · ١٢ لعبة بـ ٣ مراحل متدرّجة، ١٠ مستويات XP، ١٠ أوسمة وشهادة بطل HD',
+      refEn: 'Al-Zahid Buds · 12 Multi-Stage Games, 10 XP Levels, 10 Badges & HD Certificate',
+      snippetAr: 'عالم «يلا نلعب» المطوّر يضم ١٢ لعبة تعليمية تفاعلية (متسابق النور، حارس التجويد، حلبة المتشابهات المرتبطة بسور حفظ طفلك، محقق الفقه، التاجر الصغير، متاهة السيرة، بناء الوقف، سفينة الحروف، يلا نصلي، سباق الوضوء، شجرة الحسنات، بطاقات الذكر) بنظام ٣ مراحل و١٠ مستويات و١٠ أوسمة مرتبطة بالمكتبة الشخصية!',
+      snippetEn: '12 joyful interactive Islamic games across 3 progressive stages, a 10-level XP ladder, coins, stars, 10 achievement badges, and integration with your child’s memorized Quran Surahs.',
+      replyAr: 'افتح عالم «يلا نلعب» المطوّر داخل قائمة «براعم الزاهد» مباشرة! أصبح يضم ١٢ لعبة تفاعلية ممتعة (بنظام ٣ مراحل و١٠ مستويات و١٠ أوسمة وشهادة بطل HD ومربوط بسور حفظ طفلك ومكتبتك الشخصية):',
+      replyEn: 'Open the upgraded "Let’s Play" arcade inside Al-Zahid Buds — now with 12 multi-stage interactive games, 10 XP levels, 10 achievement badges, and a printable HD Hero Certificate:',
       replyByLocale: {
-        fr: 'Ouvrez « Jouons ! » dans Bourgeons d’Al-Zahid : désormais 7 jeux islamiques animés et un certificat HD téléchargeable :',
-        nl: 'Open "Spelen!" in Al-Zahid Knoppen: nu met 7 interactieve kinderspellen en een deelbaar HD-certificaat:',
-        de: 'Öffne „Spielen!“ in Al-Zahid Knospen: jetzt mit 7 interaktiven Kinderspielen und druckbarer HD-Urkunde:',
-        tr: 'Ez-Zahid Filizleri içindeki «Oynayalım!» dünyasını açın: artık 7 sesli oyun ve indirilebilir HD başarı sertifikası ile:',
-        id: 'Buka "Ayo Bermain!" di Tunas Al-Zahid: kini hadir 7 permainan Islami anak dan Sertifikat Juara HD:',
-        it: 'Apri «Giochiamo!» in Germogli di Al-Zahid: ora con 7 giochi islamici interattivi e attestato HD scaricabile:',
+        fr: 'Ouvrez « Jouons ! » dans Bourgeons d’Al-Zahid : désormais 12 jeux islamiques à niveaux, 10 badges et un certificat HD téléchargeable :',
+        nl: 'Open "Spelen!" in Al-Zahid Knoppen: nu met 12 interactieve spellen met levels, badges en een deelbaar HD-certificaat:',
+        de: 'Öffne „Spielen!“ in Al-Zahid Knospen: jetzt mit 12 mehrstufigen Kinderspielen, 10 Abzeichen und druckbarer HD-Urkunde:',
+        tr: 'Ez-Zahid Filizleri içindeki «Oynayalım!» dünyasını açın: artık 12 oyun, 10 seviye, 10 rozet ve HD başarı sertifikası ile:',
+        id: 'Buka "Ayo Bermain!" di Tunas Al-Zahid: kini hadir 12 permainan Islami bertingkat, 10 lencana, dan Sertifikat Juara HD:',
+        it: 'Apri «Giochiamo!» in Germogli di Al-Zahid: ora con 12 giochi islamici a livelli, 10 distintivi e attestato HD scaricabile:',
       },
-      route: { view: 'encyclopedia', slug: 'buds' },
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' },
+    },
+    {
+      patterns: [
+        'كم موسوعة',
+        'كام موسوعة',
+        '35 موسوعة',
+        '٣٥ موسوعة',
+        'الخمسة وتلاتين موسوعة',
+        'الخمسة والثلاثين موسوعة',
+        'موسوعات الزاهد',
+        'كل الموسوعات',
+        'جميع الموسوعات',
+        'أقسام الزاهد',
+        'اقسام الزاهد',
+        'فهرس الموسوعات',
+        'how many encyclopedias',
+        '35 encyclopedias',
+        'all encyclopedias',
+        'al-zahid sections',
+      ],
+      id: 'tool:all-35-encyclopedias',
+      sectionAr: 'منظومة الزاهد الشاملة (٣٥ موسوعة موثّقة)',
+      sectionEn: 'Complete Al-Zahid Ecosystem (35 Verified Encyclopedias)',
+      refAr: '٢٢ موسوعة تفاعلية حية + ١٣ موسوعة لكبار علماء الأزهر والأمة = ٣٥ موسوعة',
+      refEn: '22 Living Interactive Encyclopedias + 13 Grand Scholars Encyclopedias = 35 Encyclopedias',
+      snippetAr: 'يضم «الزاهد» ٣٥ موسوعة متكاملة: ٢٢ موسوعة أساسية (القرآن الكريم، التفسير، الحديث، العقيدة، الفقه والمواريث والزكاة، اليقين، السيرة والتاريخ، الأذكار، الصوتيات، الأسرة، المرأة، الشباب، براعم الزاهد، الحضارة، اللسان العربي، القيم، الدعوة، المسلم العالمي، وغيرها) + ١٣ موسوعة شاملة لكبار العلماء والمقارنة العلمية بينهم.',
+      snippetEn: 'Al-Zahid unites 35 encyclopedias: 22 living interactive encyclopedias (Quran, Tafsir, Hadith, Creed, Fiqh, Inheritance, Zakah, Yaqeen, Seerah, Adhkar, Family, Youth, Buds, Civilization, Language & more) plus 13 Grand Scholars encyclopedias with side-by-side comparison.',
+      replyAr: 'يضم «الزاهد» ٣٥ موسوعة موثّقة في منظومة واحدة متكاملة: ٢٢ موسوعة معرفية وتفاعلية حية (القرآن، الحديث، الفقه والمواريث والزكاة، اليقين، السيرة، الأذكار، الأسرة، الشباب، براعم الزاهد، وغيرها) + ١٣ موسوعة كاملة لكبار العلماء! يمكنك سؤالي عن أي موضوع داخل أي موسوعة منها، أو استعراض الدليل الشامل مباشرة:',
+      replyEn: 'Al-Zahid brings together 35 verified encyclopedias in one unified ecosystem: 22 living interactive encyclopedias plus 13 complete Grand Scholars encyclopedias! Ask me about any topic inside them or browse the full hub:',
+      route: { view: 'home' },
+    },
+    {
+      patterns: [
+        'الراديو الاسلامي',
+        'الراديو الإسلامي',
+        'راديو القران',
+        'راديو القرآن',
+        'اذاعة القران',
+        'إذاعة القرآن',
+        'محطات الراديو',
+        'تسجيل الراديو',
+        'تفريغ صوتي',
+        'تفريغ البث',
+        'بث مباشر اذاعة',
+        'بث مباشر إذاعة',
+        'islamic radio',
+        'quran radio',
+        'radio live',
+        'record radio',
+        'transcribe radio',
+      ],
+      id: 'tool:islamic-radio-live',
+      sectionAr: 'الراديو الإسلامي المباشر (+١٥٣ محطة · تسجيل MP3 · تفريغ نصي)',
+      sectionEn: 'Live Islamic Radio (153+ Stations · Direct Recording · Live Transcription)',
+      refAr: 'موسوعة القرآن الكريم · بث مباشر مجاني مع تسجيل فوري وتفريغ نصي دون مايكروفون',
+      refEn: 'Noble Quran · Free Live Streaming, Direct Recording & Mic-Free Transcription',
+      snippetAr: 'استمع لأكثر من ١٥٣ إذاعة إسلامية وقرآنية موثّقة من مصر ومكة والمدينة والعالم الإسلامي، مع ميزة تسجيل أي مقطع صوتي وحفظه مباشرة، والتفريغ النصي المباشر للبث دون الحاجة لمايكروفون.',
+      snippetEn: 'Tune into 153+ verified Quran and Islamic live radio stations worldwide, with instant audio recording and mic-free live transcription.',
+      replyAr: 'افتح «الراديو الإسلامي» المباشر الآن — يضم أكثر من ١٥٣ محطة موثّقة مع ميزة تسجيل الصوت والتفريغ النصي المباشر للبث دون الحاجة لمايكروفون:',
+      replyEn: 'Open Live Islamic Radio now — featuring 153+ verified stations with instant audio recording and mic-free live transcription:',
+      route: { view: 'radio' },
+    },
+    {
+      patterns: [
+        'مشاركة الرابط',
+        'نسخ الرابط',
+        'رابط مباشر',
+        'الروابط المباشرة',
+        'مشاركة واتساب',
+        'مشاركة فيسبوك',
+        'ازاي اشارك',
+        'إزاي أشارك',
+        'كيف اشارك',
+        'كيف أشارك',
+        'ازاي انسخ الرابط',
+        'share link',
+        'copy link',
+        'direct links',
+        'share whatsapp',
+        'share facebook',
+      ],
+      id: 'tool:direct-share-links',
+      sectionAr: 'الروابط المباشرة والمشاركة الفورية (واتساب · فيسبوك · نسخ)',
+      sectionEn: 'Clean Direct Links & Instant Sharing (WhatsApp · Facebook · Copy)',
+      refAr: 'كل أداة وقسم في الزاهد له رابط مباشر نظيف جاهز للنشر الفوري',
+      refEn: 'Every tool & encyclopedia in Al-Zahid has a clean direct URL ready to share',
+      snippetAr: 'كل قسم وأداة في «الزاهد» له رابط مباشر نظيف مثل (/quran و /radio و /memorization و /inheritance و /zakah و /buds/yalla-nalab)، وبداخل كل صفحة تجد أيقونة «نسخ الرابط» وأيقونة «المشاركة» المباشرة على واتساب وفيسبوك.',
+      snippetEn: 'Every section in Al-Zahid has a clean direct link (/quran, /radio, /memorization, /inheritance, /zakah, /buds/yalla-nalab) with sleek Copy Link and WhatsApp/Facebook share icons right inside the page.',
+      replyAr: 'كل قسم وأداة في «الزاهد» أصبح لها رابط مباشر نظيف يعمل فوراً عند نشره على فيسبوك أو واتساب (مثل: المصحف `/quran`، الراديو `/radio`، مدرّب الحفظ `/memorization`، المواريث `/inheritance`، الزكاة `/zakah`، يلا نلعب `/buds/yalla-nalab`)، وستجد أيقونتَي النسخ والمشاركة الأنيقتين داخل كل صفحة:',
+      replyEn: 'Every section in Al-Zahid now has a clean direct URL ready for Facebook or WhatsApp sharing (/quran, /radio, /memorization, /inheritance, /zakah, /buds/yalla-nalab), with sleek Copy & Share icons right inside each page:',
+      route: { view: 'home' },
+    },
+    {
+      patterns: [
+        'جرس الاشعارات',
+        'جرس الإشعارات',
+        'الاشعارات',
+        'الإشعارات',
+        'تواصل مع الدعم',
+        'الدعم الفني',
+        'رد الدعم',
+        'رسالة للدعم',
+        'تذكرة دعم',
+        'شكوى',
+        'ابلاغ عن مشكلة',
+        'إبلاغ عن مشكلة',
+        'notifications bell',
+        'contact support',
+        'support reply',
+      ],
+      id: 'tool:notifications-and-support',
+      sectionAr: 'جرس الإشعارات والتواصل المباشر مع الدعم الفني',
+      sectionEn: 'Notification Bell & Direct Support Desk',
+      refAr: 'تذكيرات العبادات اليومية وردود الدعم الفورية في شريط علوي أنيق',
+      refEn: 'Daily Worship Reminders & Instant Support Replies in One Sleek Bell',
+      snippetAr: 'يجمع «جرس الإشعارات» أعلى الصفحة تذكيراتك اليومية اللطيفة وردود فريق الدعم الفني فور وصولها وتختفي تلقائياً بمجرد قراءتها، كما يمكنك فتح رسالة مباشرة للدعم من زر «تواصل مع الدعم» هنا داخل رفيقي في أي وقت.',
+      snippetEn: 'The top Notification Bell brings together your gentle daily worship reminders and instant replies from our Support Team (clearing automatically once viewed), and you can message Support anytime via the Support button right here in Rafiqi.',
+      replyAr: 'يمكنك متابعة تذكيراتك اليومية وردود فريق الدعم من «جرس الإشعارات» أعلى الشاشة (ويختفي الإشعار تلقائياً فور فتحه)، ولإرسال رسالة أو اقتراح أو استفسار مباشر لفريق الزاهد اضغط على زر «تواصل مع الدعم» الظاهر هنا في نافذة رفيقي وسنردّ عليك فوراً:',
+      replyEn: 'Check daily worship check-ins and instant Support replies from the Notification Bell in the top bar (they clear automatically once opened), or tap the Support button right here in Rafiqi to send a direct message anytime:',
+      route: { view: 'home' },
     },
     {
       patterns: [
@@ -1312,14 +1537,14 @@ export function answerWithAlZahidEngine(params: {
         'parola nascosta',
       ],
       id: 'tool:hidden-word-hifz',
-      sectionAr: 'المدرّب التفاعلي وتحدّي الكلمة المخفية',
-      sectionEn: 'Interactive Hifz Trainer & Hidden-Word Challenge',
-      refAr: 'موسوعة القرآن الكريم · تسميع ذكي بـ ٤ اختيارات قرآنية ونسبة دقة فورية',
-      refEn: 'Noble Quran · Smart Recitation Quiz with 4 Choices & Live Accuracy',
-      snippetAr: 'اختبر حفظك بأسلوبين: إخفاء تدريجي باللمس أو «تحدّي الكلمة المخفية» الذكي الذي يختبرك بكلمات قرآنية متقاربة ويحسب دقتك لحظياً.',
-      snippetEn: 'Test your Quran memorization with progressive tap-to-reveal or the smart Hidden-Word Challenge with 4 choices and instant accuracy scoring.',
-      replyAr: 'إليك «المدرّب» التفاعلي في موسوعة القرآن الكريم مع وضع «تحدّي الكلمة المخفية» الجديد لاختبار حفظك فوراً:',
-      replyEn: 'Here is the interactive Quran Hifz Trainer with the new Hidden-Word Recitation Challenge:',
+      sectionAr: 'مدرّب الحفظ والتكرار والتسميع الصوتي',
+      sectionEn: 'Quran Hifz, Repetition & Voice Recitation Trainer',
+      refAr: 'موسوعة القرآن الكريم · تسميع صوتي مجاني، إخفاء كلمات، و٤ اختيارات قرآنية بدقة فورية',
+      refEn: 'Noble Quran · Free Voice Recitation Check, Word-Hide & 4-Choice Drills',
+      snippetAr: 'احفظ وراجع أي سورة عبر «مدرّب الحفظ والتكرار والتسميع»: تسميع صوتي مجاني فوري، تكرار الآيات، إخفاء تدريجي للكلمات، و«تحدّي الكلمة المخفية» بـ ٤ اختيارات ونسبة دقة لحظية.',
+      snippetEn: 'Memorize and test any Surah with free live voice recitation checking, verse repeat loops, progressive word-hide, and the 4-choice Hidden-Word Challenge.',
+      replyAr: 'إليك «مدرّب الحفظ والتكرار والتسميع» في موسوعة القرآن الكريم — يدعم التسميع الصوتي المجاني المباشر، وتكرار الآيات، وتحدّي الكلمة المخفية لاختبار حفظك فوراً:',
+      replyEn: 'Here is the Quran Hifz, Repetition & Voice Recitation Trainer with free voice checking, verse repeat loops, and the Hidden-Word Challenge:',
       replyByLocale: {
         fr: 'Voici l’entraîneur interactif de mémorisation du Coran avec le nouveau défi du mot caché :',
         nl: 'Hier is de interactieve Koran-memoriseertrainer met de nieuwe Verborgen Woord-uitdaging:',
@@ -1898,25 +2123,38 @@ export function answerWithAlZahidEngine(params: {
         'المدينه الفاضله',
         'صاحب التطبيق',
         'مؤسس الزاهد',
+        'مين عمل التطبيق',
+        'مين مؤسس',
+        'عن الزاهد',
+        'قصة الزاهد',
+        'قصه الزاهد',
+        'صدقة جارية',
+        'صدقه جاريه',
+        'وقف لوجه الله',
         'mustafa basuony',
         'hossam basuony',
+        'who made this app',
+        'who founded al-zahid',
+        'about al-zahid',
         'founder letter',
         'founder message',
         'carta del fundador',
       ],
       id: 'tool:founder-message',
-      sectionAr: 'رسالة حسام بسيوني (الزاهد) والإهداء',
-      sectionEn: 'Letter from Hossam Basuony (Al-Zahid)',
-      refAr: 'إهداء إلى روح المرحوم مصطفى بسيوني · رسالة خالصة لوجه الله',
-      refEn: 'Dedicated to the Late Mustafa Basuony · Al-Zahid Manifesto',
+      sectionAr: 'رسالة المؤسس حسام بسيوني (الزاهد) والإهداء',
+      sectionEn: 'Founder & Mission — Hossam Basuony (Al-Zahid)',
+      refAr: 'وقفٌ لوجه الله الكريم وصدقةٌ جاريةٌ عن والده الراحل مصطفى بسيوني وعن كل من ساهم فيه أو انتفع به',
+      refEn: 'Endowment (Waqf) & Ongoing Charity for the Late Mustafa Basuony and All Contributors',
       snippetAr:
-        'أُهديت موسوعة الزاهد صدقةً جاريةً لروح المرحوم مصطفى بسيوني رحمه الله، وتجسّد رسالة حسام بسيوني (الزاهد) في بناء «المدينة الفاضلة» القائمة على المحبة والتسامح والرحمة والصدق — وتُفتح بملء الشاشة مع تكبير وتصغير الخط والترجمة إلى ٩ لغات.',
+        'موسوعة «الزاهد» أعدّها وأسّسها حسام بسيوني (الزاهد) كوقفٍ لوجه الله الكريم وصدقةٍ جاريةٍ عن والده الراحل مصطفى بسيوني رحمه الله وعن كل من ساهم فيه أو انتفع به. ومن كلماته الخالدة في رسالته: «فإن كان أبي قد زرع الحلم، فأنا أحاول أن أسقيه، وأنتم جميعاً قادرون على أن تجعلوا منه شجرةً يستظل بها من يأتي بعدنا.»',
       snippetEn:
-        'Dedicated in loving memory of Mustafa Basuony as ongoing charity (Sadaqah Jariyah), Hossam Basuony (Al-Zahid)’s letter shares a heartfelt vision of kindness, honesty, and brotherhood—readable full-screen with zoom controls in 9 languages.',
-      replyAr: 'تجد رسالة حسام بسيوني (الزاهد) وإهداءه المؤثّر إلى روح والده المرحوم مصطفى بسيوني من أيقونة الرسالة في أعلى الصفحة الرئيسية، وتفتح بملء الشاشة مع تكبير وتصغير الخط والترجمة للغات الـ ٩:',
-      replyEn: 'Read Hossam Basuony (Al-Zahid)’s full-screen heartfelt letter dedicated to his late father Mustafa Basuony directly from the Home page letter icon (with zoom & 9 languages):',
+        'Al-Zahid was founded by Hossam Basuony (Al-Zahid) as a purely non-profit endowment (Waqf) and ongoing charity (Sadaqah Jariyah) dedicated to his late father Mustafa Basuony and everyone who contributes to or benefits from it: "If my father planted the dream, I am trying to water it, and all of you can turn it into a tree that shades those who come after us."',
+      replyAr:
+        'موسوعة «الزاهد» أسّسها حسام بسيوني (الزاهد) كوقفٍ لوجه الله الكريم وصدقةٍ جاريةٍ عن والده الراحل مصطفى بسيوني رحمه الله وعن كل من ساهم فيها أو انتفع بها.\n«فإن كان أبي قد زرع الحلم، فأنا أحاول أن أسقيه، وأنتم جميعاً قادرون على أن تجعلوا منه شجرةً يستظل بها من يأتي بعدنا.»\nيمكنك فتح رسالة المؤسس كاملة بملء الشاشة مباشرةً من الزر بالأسفل:',
+      replyEn:
+        'Al-Zahid was founded by Hossam Basuony (Al-Zahid) as an ongoing charity (Sadaqah Jariyah) dedicated to his late father Mustafa Basuony and everyone who contributes to or benefits from it. You can open the full Founder’s Letter directly below:',
       replyByLocale: {
-        es: 'Lee la carta completa de Hossam Basuony (Al-Zahid), dedicada a la memoria de su padre Mustafa Basuony, desde el icono de la carta en la página de inicio (en pantalla completa y 9 idiomas):',
+        es: 'Al-Zahid fue fundado por Hossam Basuony (Al-Zahid) como caridad continua (Sadaqah Jariyah) dedicada a su difunto padre Mustafa Basuony y a todos los que se benefician de él. Abre la carta completa del fundador abajo:',
       },
       route: { view: 'home' },
     },
@@ -2072,6 +2310,7 @@ export function answerWithAlZahidEngine(params: {
         expandedTerms: [],
         fatwaDisclaimer: tool.id === 'tool:zakah' || tool.id === 'tool:inheritance',
         distressSupportNote: false,
+        openFounderModal: tool.id === 'tool:founder-message',
       };
     }
   }
@@ -3614,8 +3853,8 @@ export function answerWithAlZahidEngine(params: {
       replyLang,
       text:
         replyLang === 'ar'
-          ? `لم أجد نتيجة مطابقة لـ «${focusedQuery}» حالياً.`
-          : `No direct match found for "${focusedQuery}" right now.`,
+          ? `لم أجد إجابة موثّقة دقيقة لسؤالك «${focusedQuery}» — سيتم إيصال سؤالك للدعم الفني والفريق العلمي للرد عليك، هل أنت موافق؟`
+          : `I couldn't find a verified answer for "${focusedQuery}" right now — would you like me to forward your question to Support and our scholarly team?`,
       findings: [],
       sources: [],
       isUnanswered: true,
@@ -3715,6 +3954,8 @@ export async function answerWithAlZahidEngineDeep(params: {
   // Return immediately for distress, identity, greeting, thanks, vague prompts, or direct tool/knowledge shortcuts
   if (
     localReply.distressSupportNote ||
+    localReply.schoolRadioRequest ||
+    localReply.openFounderModal ||
     containsAnyPhrase(normRaw, WHO_AM_I_PATTERNS) ||
     localReply.clarification ||
     localReply.findings?.some((f) => f.id.startsWith('tool:'))
@@ -3805,7 +4046,10 @@ export async function answerWithAlZahidEngineDeep(params: {
     return {
       ...localReply,
       replyLocale,
-      text: nativeCopy.noMatch(focused),
+      text:
+        replyLang === 'ar'
+          ? `لم أجد إجابة موثّقة دقيقة لسؤالك «${focused}» — سيتم إيصال سؤالك للدعم الفني والفريق العلمي للرد عليك، هل أنت موافق؟`
+          : `I couldn't find a verified answer for "${focused}" right now — would you like me to forward your question to Support and our scholarly team?`,
       clarification: {
         prompt: nativeCopy.narrowPrompt,
         options:

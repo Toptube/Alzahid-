@@ -362,8 +362,8 @@ export const WorshipOnboardingModal: React.FC = () => {
       icon: Mic,
       title: isAr ? 'الميكروفون والتسميع الصوتي والتسجيل' : 'Microphone & Voice Recitation',
       desc: isAr
-        ? 'لتشغيل مدرّب الحفظ والتسميع الصوتي (إتقان) والتسجيل الصوتي الداخلي بسلاسة.'
-        : 'Enables Itqan Quran voice recitation checking and audio recording smoothly.',
+        ? 'لتشغيل مدرّب الحفظ والتسميع الصوتي والتسجيل الصوتي الداخلي بسلاسة.'
+        : 'Enables Quran voice recitation checking and audio recording smoothly.',
       status: micStatus,
       detail: micDetail,
       onRun: activateMicrophone,

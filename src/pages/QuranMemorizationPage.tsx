@@ -279,8 +279,8 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
           <div className="min-w-0">
             <h1 className="font-editorial text-sm sm:text-base font-bold leading-tight truncate">
               {isAr
-                ? 'مدرّب الحفظ والتكرار والتسميع الصوتي (إتقان)'
-                : 'Quran Memorization & Voice Recitation Trainer (Itqan)'}
+                ? 'مدرّب الحفظ والتكرار والتسميع الصوتي'
+                : 'Quran Memorization & Voice Recitation Trainer'}
             </h1>
             <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
               {isAr
@@ -321,8 +321,8 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
         pageKey="quran_memorization"
         titleAr="صفحة مستقلة للحفظ والتسميع الصوتي"
         titleEn="Dedicated Memorization & Voice Recitation Workspace"
-        bodyAr="اختر السورة والآية والقارئ، ثم اختبر حفظك عبر «التسميع الصوتي المجاني (إتقان)» لقياس دقة الكلمات وأحكام التجويد، أو عبر «إخفاء الكلمات» والتكرار."
-        bodyEn="Pick your Surah, Ayah, and Reciter, then test your memory with free Itqan Voice Recitation Checking, Word-Hide drills, or audio loops."
+        bodyAr="اختر السورة والآية والقارئ، ثم اختبر حفظك عبر «التسميع الصوتي المجاني» لقياس دقة الكلمات وأحكام التجويد، أو عبر «إخفاء الكلمات» والتكرار."
+        bodyEn="Pick your Surah, Ayah, and Reciter, then test your memory with free Voice Recitation Checking, Word-Hide drills, or audio loops."
       />
 
       {/* Clean Focused Surah + Ayah + Reciter Control Strip */}

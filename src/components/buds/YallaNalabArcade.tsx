@@ -4,9 +4,11 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Coins,
   Gamepad2,
   Heart,
   RotateCcw,
+  Sparkles,
   Star,
   Trophy,
   Volume2,
@@ -16,20 +18,182 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import type { AppLocale } from '../../i18n/languages';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
+import {
+  getGameStageProgress,
+  getKidsLevelInfo,
+  getTotalStageStars,
+  KIDS_BADGES,
+  loadKidsGameProgress,
+  recordKidsStageWin,
+  type KidsAgeBucket,
+  type KidsGameProgressState,
+  type KidsGameStage,
+} from '../../lib/kidsGameProgressService';
 import { KidsCertificateModal } from './KidsCertificateModal';
-import { ProphetAdventureGamePanel, ShortSurahGamePanel } from './YallaNalabExtraGames';
+import {
+  FiqhDetectiveGamePanel,
+  LetterShipGamePanel,
+  LightRacerGamePanel,
+  LittleMerchantGamePanel,
+  MutashabihatArenaGamePanel,
+  SeerahMazeGamePanel,
+  TajweedGuardianGamePanel,
+  WaqfBuilderGamePanel,
+} from './YallaNalabNewGames';
 
 export const KIDS_ARCADE_STORAGE_KEY = 'zahed_kids_arcade_v1';
 
 type KidGender = 'boy' | 'girl';
-type ArcadeGameId =
-  | 'prayer_order'
-  | 'daily_prayers'
-  | 'wudu_race'
-  | 'deeds_tree'
-  | 'memory_match'
-  | 'short_surah'
-  | 'prophet_adventure';
+type ClassicGameId = 'prayer_order' | 'daily_prayers' | 'wudu_race' | 'deeds_tree';
+type NewAzharGameId =
+  | 'light_racer'
+  | 'tajweed_guardian'
+  | 'mutashabihat_arena'
+  | 'fiqh_detective'
+  | 'little_merchant'
+  | 'seerah_maze'
+  | 'waqf_builder'
+  | 'letter_ship';
+type ArcadeGameId = ClassicGameId | NewAzharGameId;
+
+interface ArcadeCatalogItem {
+  id: ArcadeGameId;
+  emoji: string;
+  titleAr: string;
+  titleEn: string;
+  shortDescAr: string;
+  shortDescEn: string;
+  ageBucket: Exclude<KidsAgeBucket, 'all'>;
+  isNew?: boolean;
+  hasStages?: boolean;
+}
+
+const ARCADE_CATALOG: ArcadeCatalogItem[] = [
+  {
+    id: 'light_racer',
+    emoji: '⚡',
+    titleAr: 'سباق النور السريع',
+    titleEn: 'Light Speed Racer',
+    shortDescAr: 'اجمع الأذكار وتخطّ العقبات بـ ٣ مراحل',
+    shortDescEn: 'Collect Dhikr orbs across 3 speeds',
+    ageBucket: 'cubs',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'tajweed_guardian',
+    emoji: '🛡️',
+    titleAr: 'حارس التجويد',
+    titleEn: 'Tajweed Guardian',
+    shortDescAr: 'القلقلة والإظهار والإدغام — ٣ مراحل',
+    shortDescEn: 'Master Qalqalah, Idhhar & Idgham',
+    ageBucket: 'cubs',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'mutashabihat_arena',
+    emoji: '📜',
+    titleAr: 'ميدان المتشابهات والحفظ',
+    titleEn: 'Quran Precision Arena',
+    shortDescAr: 'مربوط بمحفوظاتك الفعلية من القرآن!',
+    shortDescEn: 'Linked to your real Hifz Surahs!',
+    ageBucket: 'youth',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'fiqh_detective',
+    emoji: '🔍',
+    titleAr: 'محقق الفقه الأزهري',
+    titleEn: 'Al-Azhar Fiqh Detective',
+    shortDescAr: 'اكتشف الأدلة وحلّ القضايا الفقهية',
+    shortDescEn: 'Solve verified Fiqh cases with clues',
+    ageBucket: 'youth',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'little_merchant',
+    emoji: '🪙',
+    titleAr: 'التاجر الصغير الأمين',
+    titleEn: 'Honest Little Merchant',
+    shortDescAr: 'تعلّم الأمانة والسماحة في السوق',
+    shortDescEn: 'Practice honesty & fairness in trade',
+    ageBucket: 'cubs',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'seerah_maze',
+    emoji: '🧭',
+    titleAr: 'متاهة السيرة النبوية',
+    titleEn: 'Prophetic Seerah Maze',
+    shortDescAr: 'رحلة مكة والهجرة والفتح — ٣ مراحل',
+    shortDescEn: 'Journey from Makkah to Madinah',
+    ageBucket: 'cubs',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'waqf_builder',
+    emoji: '🏛️',
+    titleAr: 'مدينة الوقف والحضارة',
+    titleEn: 'Waqf City Builder',
+    shortDescAr: 'ابنِ مسجداً ومدرسة وبيمارستاناً',
+    shortDescEn: 'Build an Islamic Waqf metropolis',
+    ageBucket: 'youth',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'letter_ship',
+    emoji: '⛵',
+    titleAr: 'سفينة الحروف والأذكار',
+    titleEn: 'Adhkar & Names Voyage',
+    shortDescAr: 'أبحر مع الأذكار وأسماء الله الحسنى',
+    shortDescEn: 'Sail through Adhkar & 99 Names',
+    ageBucket: 'buds',
+    isNew: true,
+    hasStages: true,
+  },
+  {
+    id: 'prayer_order',
+    emoji: '🕌',
+    titleAr: 'يلا نصلي!',
+    titleEn: "Let's Pray!",
+    shortDescAr: 'رتّب حركات الصلاة بالصوت والصور',
+    shortDescEn: 'Order the 6 illustrated prayer poses',
+    ageBucket: 'buds',
+  },
+  {
+    id: 'wudu_race',
+    emoji: '💧',
+    titleAr: 'سباق الوضوء',
+    titleEn: 'Wudu Race',
+    shortDescAr: 'رتّب خطوات الوضوء الـ ٦ الصحيحة',
+    shortDescEn: 'Order the 6 Wudu steps correctly',
+    ageBucket: 'buds',
+  },
+  {
+    id: 'daily_prayers',
+    emoji: '☀️',
+    titleAr: 'صليت النهاردة؟',
+    titleEn: 'Did You Pray?',
+    shortDescAr: 'سجّل صلواتك الخمس وتحدّي الركعات',
+    shortDescEn: 'Log 5 daily prayers & Rakaat quiz',
+    ageBucket: 'buds',
+  },
+  {
+    id: 'deeds_tree',
+    emoji: '🌳',
+    titleAr: 'شجرة الحسنات',
+    titleEn: 'Good Deeds Tree',
+    shortDescAr: 'اختر التصرّف الجميل وازرع ورد الشجرة',
+    shortDescEn: 'Pick kind deeds & bloom your tree',
+    ageBucket: 'buds',
+  },
+];
 
 interface KidsArcadeState {
   childName: string;
@@ -244,7 +408,7 @@ interface ArcadeCopy {
   starsWord: string;
   shuffleBtn: string;
   playAgainBtn: string;
-  games: Record<ArcadeGameId, { title: string; emoji: string; shortDesc: string }>;
+  games: Record<string, { title: string; emoji: string; shortDesc: string }>;
   prayerOrderPrompt: string;
   prayerOrderHint: (stepNum: number, stepLabel: string) => string;
   wuduOrderPrompt: string;
@@ -1049,7 +1213,7 @@ interface YallaNalabArcadeProps {
 }
 
 export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChange }) => {
-  const { lang, locale } = useApp();
+  const { lang, locale, navigate } = useApp();
   const { profile, user } = useAuth();
   const isAr = lang === 'ar';
   const copy = ARCADE_COPY[locale] || ARCADE_COPY.en;
@@ -1060,7 +1224,10 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
   }, [profile?.displayName, user?.displayName, isAr]);
 
   const [state, setState] = useState<KidsArcadeState>(() => loadKidsArcadeState(defaultName));
+  const [kidsProgress, setKidsProgress] = useState<KidsGameProgressState>(() => loadKidsGameProgress());
   const [activeGame, setActiveGame] = useState<ArcadeGameId | null>(null);
+  const [ageFilter, setAgeFilter] = useState<KidsAgeBucket>('all');
+  const [showBadgesWall, setShowBadgesWall] = useState<boolean>(false);
   const [showCertificate, setShowCertificate] = useState<boolean>(false);
   const [celebrationBanner, setCelebrationBanner] = useState<string | null>(null);
   const [showConfetti, setShowConfetti] = useState<boolean>(false);
@@ -1120,15 +1287,32 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
   );
 
   const triggerCelebration = useCallback(
-    (message: string, addStars: number, countWin = false) => {
-      setCelebrationBanner(message);
+    (message: string, addStars: number, countWin = false, classicGameId?: string) => {
+      let finalMessage = message;
+      if (countWin && classicGameId) {
+        const res = recordKidsStageWin({
+          gameId: classicGameId,
+          stage: 1,
+          stars: 3,
+          xpEarned: addStars * 8,
+          coinsEarned: addStars * 5,
+        });
+        setKidsProgress(res.nextState);
+        if (res.leveledUp) {
+          finalMessage = isAr
+            ? `${message} 🎉 ارتقيت للمستوى ${res.newLevel.level}: ${res.newLevel.titleAr}!`
+            : `${message} 🎉 Level Up to Lv.${res.newLevel.level}: ${res.newLevel.titleEn}!`;
+        }
+      }
+
+      setCelebrationBanner(finalMessage);
       setShowConfetti(true);
       if (confettiTimerRef.current) window.clearTimeout(confettiTimerRef.current);
       confettiTimerRef.current = window.setTimeout(() => setShowConfetti(false), 3200);
 
       if (state.soundEnabled) {
         playApplauseAndFanfare();
-        window.setTimeout(() => speakWarmVoice(message, locale, true), 260);
+        window.setTimeout(() => speakWarmVoice(finalMessage, locale, true), 260);
       }
       setState((prev) => ({
         ...prev,
@@ -1136,7 +1320,51 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
         gamesWon: prev.gamesWon + (countWin ? 1 : 0),
       }));
     },
-    [locale, state.soundEnabled]
+    [isAr, locale, state.soundEnabled]
+  );
+
+  const handleNewGameStageWin = useCallback(
+    (params: {
+      gameId: string;
+      stage: KidsGameStage;
+      stars: 1 | 2 | 3;
+      xpEarned: number;
+      coinsEarned?: number;
+      message: string;
+    }) => {
+      const res = recordKidsStageWin({
+        gameId: params.gameId,
+        stage: params.stage,
+        stars: params.stars,
+        xpEarned: params.xpEarned,
+        coinsEarned: params.coinsEarned,
+      });
+      setKidsProgress(res.nextState);
+
+      const extras: string[] = [];
+      if (res.unlockedNextStage) {
+        extras.push(
+          isAr
+            ? `🔓 فتحت المرحلة ${res.unlockedNextStage}!`
+            : `🔓 Unlocked Stage ${res.unlockedNextStage}!`
+        );
+      }
+      if (res.leveledUp) {
+        extras.push(
+          isAr
+            ? `⬆️ مستوى جديد: ${res.newLevel.emoji} ${res.newLevel.titleAr}!`
+            : `⬆️ Level Up: ${res.newLevel.emoji} ${res.newLevel.titleEn}!`
+        );
+      }
+      if (res.newlyUnlockedBadges.length > 0) {
+        const b = res.newlyUnlockedBadges[0];
+        extras.push(isAr ? `🏅 وسام جديد: ${b.emoji} ${b.titleAr}!` : `🏅 New Badge: ${b.emoji} ${b.titleEn}!`);
+      }
+
+      const fullMsg = extras.length > 0 ? `${params.message} ${extras.join(' ')}` : params.message;
+      triggerCelebration(fullMsg, params.stars * 2, true);
+    },
+    [isAr, triggerCelebration]
   );
 
   /* ------------------ Game 1: Prayer Order («يلا نصلي!») ------------------ */
@@ -1161,7 +1389,8 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
         triggerCelebration(
           buildPraisePhrase('رتّبت الصلاة كلها صح 100%!', 'You ordered all 6 prayer poses perfectly!'),
           5,
-          true
+          true,
+          'prayer_order'
         );
       } else if (state.soundEnabled) {
         playHappyPop();
@@ -1265,7 +1494,8 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
         triggerCelebration(
           buildPraisePhrase('وضوؤك صح ١٠٠٪ ونضيف وجميل!', 'You completed all 6 Wudu steps in order!'),
           5,
-          true
+          true,
+          'wudu_race'
         );
       } else if (state.soundEnabled) {
         playHappyPop();
@@ -1381,14 +1611,25 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
     }
   };
 
-  // Level calculation
-  const levelIndex = Math.min(4, Math.floor(state.stars / 12));
-  const currentLevelName = copy.levels[levelIndex];
+  // Unified 10-Level XP Calculation
+  const levelInfo = useMemo(() => getKidsLevelInfo(kidsProgress.xp + state.stars * 6), [kidsProgress.xp, state.stars]);
+  const currentLevelName = isAr ? levelInfo.titleAr : levelInfo.titleEn;
+  const totalStageStars = useMemo(() => getTotalStageStars(kidsProgress), [kidsProgress]);
   const treeFlowerCount = Math.min(12, Math.max(1, Math.floor(state.stars / 2) + 1));
+
+  const filteredCatalog = useMemo(() => {
+    if (ageFilter === 'all') return ARCADE_CATALOG;
+    return ARCADE_CATALOG.filter((g) => g.ageBucket === ageFilter);
+  }, [ageFilter]);
+
+  const activeCatalogItem = useMemo(
+    () => ARCADE_CATALOG.find((g) => g.id === activeGame) || null,
+    [activeGame]
+  );
 
   return (
     <div className="space-y-4">
-      {/* Live Seasonal Celebration + Kid Profile Strip */}
+      {/* Live Seasonal Celebration + Kid Profile + 10-Level XP & Achievements Strip */}
       <div className="rounded-2xl border border-[var(--zahed-gold)]/45 bg-gradient-to-br from-[var(--zahed-petrol)] to-[#0d353b] text-white p-4 sm:p-5 space-y-4 relative overflow-hidden">
         {/* Animated Confetti Overlay on Win */}
         {showConfetti && (
@@ -1421,13 +1662,40 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Stars + Level Badge */}
-            <div className="min-h-[38px] px-3 rounded-xl bg-white/12 border border-[var(--zahed-gold)]/60 text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5 tabular-nums">
-              <Star className="w-4 h-4 fill-current" />
+            {/* Level + Stars + Coins */}
+            <div className="min-h-[38px] px-3 rounded-xl bg-white/12 border border-[var(--zahed-gold)]/60 text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-2 tabular-nums">
+              <span>{levelInfo.emoji}</span>
               <span>
-                {state.stars} {copy.starsWord} · {currentLevelName}
+                {isAr ? `مستوى ${levelInfo.level} · ${currentLevelName}` : `Lv.${levelInfo.level} · ${currentLevelName}`}
+              </span>
+              <span className="opacity-50">|</span>
+              <span className="inline-flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                {state.stars + totalStageStars}
+              </span>
+              <span className="inline-flex items-center gap-1 text-amber-300">
+                <Coins className="w-3.5 h-3.5" />
+                {kidsProgress.coins}
               </span>
             </div>
+
+            {/* Achievements / Badges Wall Button */}
+            <button
+              type="button"
+              onClick={() => setShowBadgesWall((v) => !v)}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showBadgesWall
+                  ? 'bg-amber-400 text-[var(--zahed-midnight)]'
+                  : 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+              }`}
+            >
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? `إنجازاتي (${kidsProgress.unlockedBadges.length}/${KIDS_BADGES.length})`
+                  : `Badges (${kidsProgress.unlockedBadges.length}/${KIDS_BADGES.length})`}
+              </span>
+            </button>
 
             {/* HD Kids Achievement Certificate Button */}
             <button
@@ -1453,6 +1721,32 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
               {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               <span>{state.soundEnabled ? copy.soundOn : copy.soundOff}</span>
             </button>
+          </div>
+        </div>
+
+        {/* XP Level Progress Bar */}
+        <div className="space-y-1.5 relative z-20">
+          <div className="flex items-center justify-between text-[11px] font-bold text-white/85 tabular-nums">
+            <span>
+              {isAr
+                ? `نقاط الخبرة: ${levelInfo.currentXp} XP`
+                : `Experience: ${levelInfo.currentXp} XP`}
+            </span>
+            <span>
+              {levelInfo.level < 10
+                ? isAr
+                  ? `المستوى التالي عند ${levelInfo.nextLevelXp} XP (${levelInfo.progressPercent}%)`
+                  : `Next level at ${levelInfo.nextLevelXp} XP (${levelInfo.progressPercent}%)`
+                : isAr
+                  ? '👑 وصلت لأعلى مستوى: تاج الزاهد!'
+                  : '👑 Max Level Reached!'}
+            </span>
+          </div>
+          <div className="h-2.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[var(--zahed-gold)] to-emerald-400 transition-all duration-500"
+              style={{ width: `${Math.max(6, levelInfo.progressPercent)}%` }}
+            />
           </div>
         </div>
 
@@ -1504,36 +1798,132 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
         </div>
       </div>
 
-      {/* 7-Game Interactive Hub OR Focused Game Page Bar */}
+      {/* Collapsible Child Achievements & Badges Wall */}
+      {showBadgesWall && (
+        <div className="rounded-2xl border border-[var(--zahed-gold)]/50 bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                {isAr ? `لوحة إنجازات وأوسمة ${displayName}` : `${displayName}'s Achievements & Badges`}
+              </h4>
+            </div>
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+              {kidsProgress.unlockedBadges.length} / {KIDS_BADGES.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {KIDS_BADGES.map((badge) => {
+              const earned = kidsProgress.unlockedBadges.includes(badge.id);
+              return (
+                <div
+                  key={badge.id}
+                  className={`rounded-xl border p-3 text-center space-y-1 transition-all ${
+                    earned
+                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/12'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 opacity-55 grayscale'
+                  }`}
+                >
+                  <div className="text-2xl leading-none">{badge.emoji}</div>
+                  <div className="text-xs font-bold text-[var(--text-primary)] leading-snug">
+                    {isAr ? badge.titleAr : badge.titleEn}
+                  </div>
+                  <div className="text-[10px] text-[var(--text-secondary)] leading-snug">
+                    {isAr ? badge.descAr : badge.descEn}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 12-Game Interactive Hub OR Focused Game Page Bar */}
       {activeGame === null ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              {isAr ? 'اختر لعبتك المفضلة للبدء (٧ ألعاب تفاعلية)' : 'Pick Your Favorite Game (7 Interactive Games)'}
+              {isAr
+                ? 'اختر مغامرتك التعليمية (١٢ لعبة تفاعلية بالمستويات والمراحل)'
+                : 'Choose Your Learning Adventure (12 Multi-Stage Games)'}
             </h4>
+
+            {/* Age-Tier Filter */}
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-1">
+              {(
+                [
+                  { id: 'all', ar: 'الكل (١٢)', en: 'All (12)' },
+                  { id: 'buds', ar: 'براعم ٤–٧', en: 'Ages 4–7' },
+                  { id: 'cubs', ar: 'أشبال ٨–١١', en: 'Ages 8–11' },
+                  { id: 'youth', ar: 'فتيان ١٢–١٥', en: 'Ages 12–15' },
+                ] as Array<{ id: KidsAgeBucket; ar: string; en: string }>
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAgeFilter(tab.id)}
+                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    ageFilter === tab.id
+                      ? 'bg-[var(--zahed-petrol)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isAr ? tab.ar : tab.en}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-            {(Object.keys(copy.games) as ArcadeGameId[]).map((gid) => {
-              const g = copy.games[gid];
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {filteredCatalog.map((item) => {
+              const progress = getGameStageProgress(kidsProgress, item.id);
+              const earnedStars = Object.values(progress.bestStarsByStage).reduce((s, n) => s + (n || 0), 0);
               return (
                 <button
-                  key={gid}
+                  key={item.id}
                   type="button"
                   onClick={() => {
-                    setActiveGame(gid);
+                    setActiveGame(item.id);
                     setCelebrationBanner(null);
                   }}
-                  className="p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] hover:shadow-md text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5"
+                  className="relative p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] hover:shadow-md hover:-translate-y-0.5 text-center transition-all cursor-pointer flex flex-col items-center justify-between gap-2"
                 >
-                  <span className="text-3xl leading-none" aria-hidden="true">
-                    {g.emoji}
+                  {item.isNew && (
+                    <span className="absolute top-2.5 inset-inline-end-2.5 px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 text-[10px] font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-0.5">
+                      <Sparkles className="w-2.5 h-2.5" />
+                      {isAr ? 'مراحل' : '3 Stages'}
+                    </span>
+                  )}
+                  <span className="text-3xl leading-none mt-1" aria-hidden="true">
+                    {item.emoji}
                   </span>
-                  <span className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)] leading-snug">
-                    {g.title}
-                  </span>
-                  <span className="text-[11px] text-[var(--text-secondary)] leading-snug">
-                    {g.shortDesc}
-                  </span>
+                  <div className="space-y-1">
+                    <span className="block font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)] leading-snug">
+                      {isAr ? item.titleAr : item.titleEn}
+                    </span>
+                    <span className="block text-[11px] text-[var(--text-secondary)] leading-snug">
+                      {isAr ? item.shortDescAr : item.shortDescEn}
+                    </span>
+                  </div>
+                  <div className="w-full pt-1.5 border-t border-[var(--border-hairline)]/60 flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-[var(--text-secondary)]">
+                      {item.hasStages
+                        ? isAr
+                          ? `مرحلة ${progress.unlockedStage}/٣`
+                          : `Stage ${progress.unlockedStage}/3`
+                        : progress.completions > 0
+                          ? isAr
+                            ? `فوز ×${progress.completions}`
+                            : `Won ×${progress.completions}`
+                          : isAr
+                            ? 'ابدأ اللعب'
+                            : 'Play'}
+                    </span>
+                    <span className="text-amber-500 tabular-nums">
+                      ★ {earnedStars}
+                    </span>
+                  </div>
                 </button>
               );
             })}
@@ -1550,13 +1940,15 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
             className="min-h-[36px] px-3 py-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
-            <span>{isAr ? 'كل الألعاب (٧)' : 'All 7 Games'}</span>
+            <span>{isAr ? 'كل الألعاب (١٢)' : 'All 12 Games'}</span>
           </button>
 
-          <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
-            <span>{copy.games[activeGame].emoji}</span>
-            <span>{copy.games[activeGame].title}</span>
-          </div>
+          {activeCatalogItem && (
+            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+              <span>{activeCatalogItem.emoji}</span>
+              <span>{isAr ? activeCatalogItem.titleAr : activeCatalogItem.titleEn}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -1984,102 +2376,109 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
       )}
 
       {/* ====================================================================
-       * GAME 5: 🧩 مطابقة بطاقات الذكر والأخلاق
+       * GAMES 5–12: Multi-Stage Al-Azhar Interactive Games (Bra3m-alzahed- 2.0)
        * ==================================================================== */}
-      {activeGame === 'memory_match' && (
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold text-[var(--text-primary)]">{copy.memoryPrompt}</p>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[var(--text-secondary)] tabular-nums">
-                {copy.memoryMoves(memoryMoves)}
-              </span>
-              <button
-                type="button"
-                onClick={resetMemoryGame}
-                className="min-h-[36px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{copy.shuffleBtn}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-            {deck.map((card) => {
-              const revealed = flippedUids.includes(card.uid) || matchedPairs.includes(card.pairId);
-              const matched = matchedPairs.includes(card.pairId);
-              return (
-                <button
-                  key={card.uid}
-                  type="button"
-                  onClick={() => handleFlipCard(card)}
-                  className={`min-h-[88px] sm:min-h-[96px] p-2 rounded-2xl border-2 transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                    matched
-                      ? 'border-emerald-500 bg-emerald-500/15'
-                      : revealed
-                        ? 'border-[var(--zahed-gold)] bg-[var(--bg-surface)]'
-                        : 'border-[var(--zahed-petrol)]/30 bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] hover:opacity-95'
-                  }`}
-                >
-                  {revealed ? (
-                    <>
-                      <span className="text-2xl sm:text-3xl leading-none" aria-hidden="true">
-                        {card.emoji}
-                      </span>
-                      <span className="text-xs font-bold text-[var(--text-primary)]">
-                        {isAr ? card.ar : card.en}
-                      </span>
-                    </>
-                  ) : (
-                    <Star className="w-7 h-7 opacity-80" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {matchedPairs.length === MEMORY_PAIRS.length && (
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={resetMemoryGame}
-                className="min-h-[42px] px-5 rounded-xl bg-[var(--zahed-petrol)] text-white font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Star className="w-4 h-4 text-[var(--zahed-gold)]" />
-                <span>{copy.playAgainBtn}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {/* ====================================================================
-       * GAME 6: 📖 أكمل السورة القصيرة
-       * ==================================================================== */}
-      {activeGame === 'short_surah' && (
-        <ShortSurahGamePanel
-          locale={locale}
+      {activeGame === 'light_racer' && (
+        <LightRacerGamePanel
           isAr={isAr}
-          onCelebrate={(msg, earned) => triggerCelebration(msg, earned, true)}
-          onGentleTryAgain={() => {
-            if (state.soundEnabled) playGentleTryAgain();
-          }}
-          onSpeak={(text) => speakWarmVoice(text, locale, true)}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'light_racer')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
         />
       )}
 
-      {/* ====================================================================
-       * GAME 7: 🌟 مغامرة الأنبياء
-       * ==================================================================== */}
-      {activeGame === 'prophet_adventure' && (
-        <ProphetAdventureGamePanel
-          locale={locale}
+      {activeGame === 'tajweed_guardian' && (
+        <TajweedGuardianGamePanel
           isAr={isAr}
-          onCelebrate={(msg, earned) => triggerCelebration(msg, earned, true)}
-          onGentleTryAgain={() => {
-            if (state.soundEnabled) playGentleTryAgain();
-          }}
-          onSpeak={(text) => speakWarmVoice(text, locale, true)}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'tajweed_guardian')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'mutashabihat_arena' && (
+        <MutashabihatArenaGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'mutashabihat_arena')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'fiqh_detective' && (
+        <FiqhDetectiveGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'fiqh_detective')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'little_merchant' && (
+        <LittleMerchantGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'little_merchant')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'seerah_maze' && (
+        <SeerahMazeGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'seerah_maze')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'waqf_builder' && (
+        <WaqfBuilderGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'waqf_builder')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
+        />
+      )}
+
+      {activeGame === 'letter_ship' && (
+        <LetterShipGamePanel
+          isAr={isAr}
+          childName={displayName}
+          stageProgress={getGameStageProgress(kidsProgress, 'letter_ship')}
+          onStageWin={handleNewGameStageWin}
+          onGentleTryAgain={() => { if (state.soundEnabled) playGentleTryAgain(); }}
+          onPositivePop={() => { if (state.soundEnabled) playHappyPop(); }}
+          onSpeak={(text) => speakWarmVoice(text, locale, state.soundEnabled)}
+          onNavigateEncyclopedia={navigate}
         />
       )}
 
@@ -2089,9 +2488,9 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
         onClose={() => setShowCertificate(false)}
         childName={state.childName || defaultName}
         gender={state.gender}
-        stars={state.stars}
+        stars={state.stars + totalStageStars}
         levelLabel={currentLevelName}
-        gamesWon={state.gamesWon}
+        gamesWon={state.gamesWon + kidsProgress.totalWins}
       />
     </div>
   );

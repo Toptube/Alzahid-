@@ -24,6 +24,13 @@ import {
 import { loadHadithOfflineStats } from '../../lib/hadithOfflineService';
 import { loadOfflineStats } from '../../lib/quranOfflineService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import {
+  getKidsLevelInfo,
+  getTotalStageStars,
+  KIDS_BADGES,
+  KIDS_PROGRESS_EVENT,
+  loadKidsGameProgress,
+} from '../../lib/kidsGameProgressService';
 
 interface AchievementsCopy {
   badge: string;
@@ -246,6 +253,10 @@ interface WorshipSnapshot {
   tasksTotal: number;
   budsStars: number;
   budsStories: number;
+  kidsLevel: number;
+  kidsLevelTitleAr: string;
+  kidsLevelTitleEn: string;
+  kidsBadgesCount: number;
   asmaFavCount: number;
   fastingTotalDays: number;
   ramadanDaysDone: number;
@@ -318,7 +329,7 @@ function readWorshipSnapshot(): WorshipSnapshot {
   const tasksTotal = tasksState.tasks.length;
   const tasksDone = tasksState.tasks.filter((t) => t.done).length;
 
-  // 4. Al-Zahid Buds Stars
+  // 4. Al-Zahid Buds Stars & Yalla Nalab 2.0 Level/Badges
   let budsStars = 0;
   let budsStories = 0;
   try {
@@ -331,6 +342,10 @@ function readWorshipSnapshot(): WorshipSnapshot {
   } catch {
     // ignore
   }
+  const kidsProg = loadKidsGameProgress();
+  const kidsStageStars = getTotalStageStars(kidsProg);
+  const kidsLvl = getKidsLevelInfo(kidsProg.xp);
+  budsStars += kidsStageStars;
 
   // 5. 99 Names Favorites, Fasting Tracker & Offline Stats
   const asmaFavCount = loadFavoriteAsmaIds().length;
@@ -351,6 +366,10 @@ function readWorshipSnapshot(): WorshipSnapshot {
     tasksTotal,
     budsStars,
     budsStories,
+    kidsLevel: kidsLvl.level,
+    kidsLevelTitleAr: kidsLvl.titleAr,
+    kidsLevelTitleEn: kidsLvl.titleEn,
+    kidsBadgesCount: kidsProg.unlockedBadges.length,
     asmaFavCount,
     fastingTotalDays,
     ramadanDaysDone,
@@ -373,10 +392,12 @@ export const DailyWorshipSummary: React.FC = () => {
     const refresh = () => setSnap(readWorshipSnapshot());
     window.addEventListener('zahed:fasting-changed', refresh);
     window.addEventListener('zahed:backup-restored', refresh);
+    window.addEventListener(KIDS_PROGRESS_EVENT, refresh);
     window.addEventListener('storage', refresh);
     return () => {
       window.removeEventListener('zahed:fasting-changed', refresh);
       window.removeEventListener('zahed:backup-restored', refresh);
+      window.removeEventListener(KIDS_PROGRESS_EVENT, refresh);
       window.removeEventListener('storage', refresh);
     };
   }, []);
@@ -514,10 +535,10 @@ export const DailyWorshipSummary: React.FC = () => {
             </div>
           </button>
 
-          {/* 4. Al-Zahid Buds Stars */}
+          {/* 4. Al-Zahid Buds & Yalla Nalab 2.0 Progress */}
           <button
             type="button"
-            onClick={() => navigate({ view: 'encyclopedia', slug: 'buds' })}
+            onClick={() => navigate({ view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' })}
             className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] transition-colors space-y-2.5 cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
@@ -529,8 +550,13 @@ export const DailyWorshipSummary: React.FC = () => {
                 ★ {snap.budsStars}
               </span>
             </div>
-            <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
+            <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums leading-snug">
               {copy.budsUnit(snap.budsStars, snap.budsStories)}
+            </div>
+            <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              {isAr
+                ? `🎮 مستوى ${snap.kidsLevel} (${snap.kidsLevelTitleAr}) · ${snap.kidsBadgesCount}/${KIDS_BADGES.length} أوسمة`
+                : `🎮 Lv.${snap.kidsLevel} (${snap.kidsLevelTitleEn}) · ${snap.kidsBadgesCount}/${KIDS_BADGES.length} Badges`}
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
               <span>{copy.resumeBtn}</span>

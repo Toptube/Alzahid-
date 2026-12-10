@@ -648,17 +648,101 @@ export const HomePage: React.FC = () => {
               en: 'Al-Zahid Buds Cinema',
               enSub: '23 claymation Prophet episodes',
             },
+            {
+              key: 'buds-yalla-nalab',
+              slug: 'buds',
+              branchId: 'yalla-nalab',
+              icon: <span className="text-xl leading-none inline-block animate-bounce" aria-hidden="true">🎮</span>,
+              ar: 'يلا نلعب! (١٢ لعبة بالمستويات)',
+              arSub: 'مراحل · نجوم · أوسمة إنجاز للأطفال',
+              en:
+                locale === 'es'
+                  ? '¡A Jugar! (12 juegos)'
+                  : locale === 'fr'
+                    ? 'Jouons ! (12 jeux)'
+                    : locale === 'nl'
+                      ? 'Spelen! (12 spellen)'
+                      : locale === 'de'
+                        ? 'Spielen! (12 Spiele)'
+                        : locale === 'tr'
+                          ? 'Oynayalım! (12 Oyun)'
+                          : locale === 'id'
+                            ? 'Ayo Main! (12 Game)'
+                            : locale === 'it'
+                              ? 'Giochiamo! (12 giochi)'
+                              : "Let's Play! (12 Games)",
+              enSub:
+                locale === 'es'
+                  ? 'Niveles · Estrellas · Medallas'
+                  : locale === 'fr'
+                    ? 'Niveaux · Étoiles · Badges'
+                    : locale === 'nl'
+                      ? 'Levels · Sterren · Badges'
+                      : locale === 'de'
+                        ? 'Level · Sterne · Abzeichen'
+                        : locale === 'tr'
+                          ? 'Seviye · Yıldız · Rozetler'
+                          : locale === 'id'
+                            ? 'Level · Bintang · Lencana'
+                            : locale === 'it'
+                              ? 'Livelli · Stelle · Medaglie'
+                              : 'Levels · 3 Stages · Kids Badges',
+            },
+            {
+              key: 'school-radio',
+              slug: 'buds',
+              openSchoolRadio: true,
+              icon: <span className="text-xl leading-none inline-block" aria-hidden="true">🎙️</span>,
+              ar: 'الإذاعة المدرسية',
+              arSub: 'مقترح يومي متجدد · نسخ وPDF وJPG',
+              en:
+                locale === 'es'
+                  ? 'Radio Escolar'
+                  : locale === 'fr'
+                    ? 'Radio Scolaire'
+                    : locale === 'nl'
+                      ? 'Schoolradio'
+                      : locale === 'de'
+                        ? 'Schulradio'
+                        : locale === 'tr'
+                          ? 'Okul Radyosu'
+                          : locale === 'id'
+                            ? 'Radio Sekolah'
+                            : locale === 'it'
+                              ? 'Radio Scolastica'
+                              : 'School Radio',
+              enSub:
+                locale === 'es'
+                  ? 'Guion diario · Copiar, PDF y JPG'
+                  : locale === 'fr'
+                    ? 'Programme du jour · Copier, PDF & JPG'
+                    : locale === 'nl'
+                      ? 'Dagelijks programma · PDF & JPG'
+                      : locale === 'de'
+                        ? 'Tägliches Programm · PDF & JPG'
+                        : locale === 'tr'
+                          ? 'Günlük program · Kopyala, PDF & JPG'
+                          : locale === 'id'
+                            ? 'Naskah harian · Salin, PDF & JPG'
+                            : locale === 'it'
+                              ? 'Programma del giorno · PDF e JPG'
+                              : 'Fresh daily script · Copy, PDF & JPG',
+            },
           ].map((item) => (
             <button
               key={item.key}
               type="button"
-              onClick={() =>
+              onClick={() => {
+                if ('openSchoolRadio' in item && item.openSchoolRadio) {
+                  window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
+                  return;
+                }
                 navigate({
                   view: 'encyclopedia',
                   slug: item.slug,
                   ...(item.branchId ? { branchId: item.branchId } : {}),
-                })
-              }
+                });
+              }}
               className="text-start p-3.5 sm:p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-2"
             >
               <div className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">

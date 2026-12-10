@@ -1,3 +1,4 @@
+import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
@@ -624,19 +625,20 @@ export function searchRafiqiEncyclopediaBrain(params: {
     };
   }
 
-  // 5. Deep rescue across ALL 78 Grand Scholar chapters (even when user didn't name the scholar!)
+  // 5. Deep rescue across ALL 35 Encyclopedias (all 22 core encyclopedias & branches + all 13 Grand Scholars' 78 chapters!)
   if (mode === 'deep_rescue') {
-    const chapterHits: Array<{
-      scholarId: string;
-      scholarName: string;
-      volId: string;
-      volTitle: string;
-      chId: string;
-      chTitle: string;
+    const combinedHits: Array<{
+      id: string;
+      kind: 'entry' | 'encyclopedia';
+      sectionLabel: string;
+      reference: string;
       snippet: string;
+      route: ChatbotFindingItem['route'];
+      sourceTitle: string;
       score: number;
     }> = [];
 
+    // 5a. All 13 Grand Scholars (78 deep chapters)
     for (const scholar of SCHOLARS_ENCYCLOPEDIAS) {
       const sName = pickLoc8(scholar.name, replyLocale);
       for (const vol of scholar.volumes) {
@@ -649,14 +651,19 @@ export function searchRafiqiEncyclopediaBrain(params: {
             tags: ch.keywords,
           });
           if (m && m.score >= 18) {
-            chapterHits.push({
-              scholarId: scholar.id,
-              scholarName: sName,
-              volId: vol.id,
-              volTitle: vTitle,
-              chId: ch.id,
-              chTitle: pickLoc8(ch.title, replyLocale),
+            combinedHits.push({
+              id: `tool:scholar-rescue:${ch.id}`,
+              kind: 'entry',
+              sectionLabel: `${sName} · ${vTitle}`,
+              reference: pickLoc8(ch.title, replyLocale),
               snippet: trimClean(isAr ? ch.bodyAr : ch.bodyEn, 230),
+              route: {
+                view: 'scholar',
+                scholarId: scholar.id,
+                volumeId: vol.id,
+                chapterId: ch.id,
+              },
+              sourceTitle: sName,
               score: m.score,
             });
           }
@@ -664,25 +671,66 @@ export function searchRafiqiEncyclopediaBrain(params: {
       }
     }
 
-    chapterHits.sort((a, b) => b.score - a.score);
-    if (chapterHits.length > 0) {
-      const top = chapterHits[0];
+    // 5b. All 22 Core Living Encyclopedias & Every Branch/Topic Inside Them
+    for (const enc of ENCYCLOPEDIAS) {
+      const encTitle = isAr ? enc.title.ar : enc.title.en;
+      const encMatch = scoreDocumentAgainstQuery(userMessage, {
+        title: `${enc.title.ar} ${enc.title.en} ${enc.shortTitle.ar} ${enc.shortTitle.en}`,
+        subtitle: `${enc.subtitle.ar} ${enc.subtitle.en}`,
+        body: `${enc.mission.ar} ${enc.mission.en} ${enc.whatYouWillFind.ar.join(' ')} ${enc.whatYouWillFind.en.join(' ')}`,
+      });
+      if (encMatch && encMatch.score >= 20) {
+        combinedHits.push({
+          id: `tool:enc-rescue:${enc.id}`,
+          kind: 'encyclopedia',
+          sectionLabel: isAr ? `موسوعة ${encTitle}` : `${encTitle} Encyclopedia`,
+          reference: isAr ? enc.subtitle.ar : enc.subtitle.en,
+          snippet: trimClean(isAr ? enc.mission.ar : enc.mission.en, 230),
+          route: { view: 'encyclopedia', slug: enc.id },
+          sourceTitle: encTitle,
+          score: encMatch.score,
+        });
+      }
+
+      for (const branch of enc.branches) {
+        const bTitle = isAr ? branch.title.ar : branch.title.en;
+        const bMatch = scoreDocumentAgainstQuery(userMessage, {
+          title: `${branch.title.ar} ${branch.title.en}`,
+          subtitle: `${branch.summary.ar} ${branch.summary.en}`,
+          tags: [...branch.focusTopics.ar, ...branch.focusTopics.en],
+        });
+        if (bMatch && bMatch.score >= 18) {
+          combinedHits.push({
+            id: `tool:enc-branch-rescue:${enc.id}:${branch.id}`,
+            kind: 'entry',
+            sectionLabel: isAr ? `${encTitle} · فرع موثّق` : `${encTitle} · Verified Branch`,
+            reference: bTitle,
+            snippet: trimClean(
+              `${isAr ? branch.summary.ar : branch.summary.en} — ${(isAr ? branch.focusTopics.ar : branch.focusTopics.en).slice(0, 3).join(' · ')}`,
+              230
+            ),
+            route: { view: 'encyclopedia', slug: enc.id, branchId: branch.id },
+            sourceTitle: encTitle,
+            score: bMatch.score + 4,
+          });
+        }
+      }
+    }
+
+    combinedHits.sort((a, b) => b.score - a.score);
+    if (combinedHits.length > 0) {
+      const top = combinedHits[0];
       return {
         replyLang,
         replyLocale,
-        text: copy.scholarChapterIntro(top.scholarName),
-        findings: chapterHits.slice(0, 3).map((hit) => ({
-          id: `tool:scholar-rescue:${hit.chId}`,
-          kind: 'entry',
-          sectionLabel: `${hit.scholarName} · ${hit.volTitle}`,
-          reference: hit.chTitle,
+        text: copy.scholarChapterIntro(top.sourceTitle),
+        findings: combinedHits.slice(0, 3).map((hit) => ({
+          id: hit.id,
+          kind: hit.kind,
+          sectionLabel: hit.sectionLabel,
+          reference: hit.reference,
           snippet: hit.snippet,
-          route: {
-            view: 'scholar',
-            scholarId: hit.scholarId,
-            volumeId: hit.volId,
-            chapterId: hit.chId,
-          },
+          route: hit.route,
         })),
         sources: [],
         isUnanswered: false,

@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Send,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -54,6 +55,7 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
     loadAdminChatbotData,
     saveChatbotSettings,
     updateUnansweredItem,
+    sendAdminReply,
     deleteUnansweredItem,
   } = useChatbot();
 
@@ -62,6 +64,7 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
   const [subTab, setSubTab] = useState<SubTab>('unanswered');
   const [statusFilter, setStatusFilter] = useState<'all' | ChatbotUnansweredStatus>('pending');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Local editable draft of chatbot_settings/main
@@ -414,8 +417,50 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
                     </span>
                   </div>
 
+                  {/* Display already-sent direct reply if present */}
+                  {item.adminReply && (
+                    <div className="rounded-xl border border-emerald-500/35 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <span>{isAr ? '✓ الرد المُرسل للمستخدم:' : '✓ Reply Sent to User:'}</span>
+                        <span>
+                          {item.userReadReply
+                            ? isAr
+                              ? 'قرأه المستخدم ✓'
+                              : 'Read by user ✓'
+                            : isAr
+                              ? 'وصل في إشعارات المستخدم'
+                              : 'Delivered to user notifications'}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[var(--text-primary)] whitespace-pre-line">
+                        {item.adminReply}
+                      </p>
+                    </div>
+                  )}
+
                   {isEditor && (
-                    <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
+                    <div className="space-y-2.5 pt-2 border-t border-[var(--border-hairline)]">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                          {isAr
+                            ? 'الرد المباشر على المستخدم (يصل للمستخدم فوراً في إشعارات رفيقي والجرس):'
+                            : 'Direct Reply to User (delivered immediately in Rafiqi & Notification Bell):'}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={replyDrafts[item.id] ?? item.adminReply ?? ''}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          placeholder={
+                            isAr
+                              ? 'اكتب الإجابة الواضحة هنا ليتم إرسالها مباشرة للمستخدم...'
+                              : 'Write the verified answer to send directly to the user...'
+                          }
+                          className="w-full p-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--zahed-gold)]"
+                        />
+                      </div>
+
                       <input
                         type="text"
                         value={noteDrafts[item.id] ?? item.adminNotes ?? ''}
@@ -424,8 +469,8 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
                         }
                         placeholder={
                           isAr
-                            ? 'ملاحظة تحريرية (مثال: تمت إضافة مادة موثّقة في موسوعة الفقه)...'
-                            : 'Editorial note (e.g., Added verified entry in Fiqh)...'
+                            ? 'ملاحظة داخلية للفريق (اختياري)...'
+                            : 'Internal editorial note (optional)...'
                         }
                         className="w-full h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)]"
                       />
@@ -434,8 +479,58 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
                         <button
                           type="button"
                           disabled={busyId === item.id}
+                          onClick={async () => {
+                            const draft = (replyDrafts[item.id] ?? item.adminReply ?? '').trim();
+                            if (!draft) {
+                              onNotify(
+                                'err',
+                                isAr
+                                  ? 'اكتب نص الرد المباشر أولاً قبل الإرسال للمستخدم.'
+                                  : 'Please write a direct reply before sending.'
+                              );
+                              return;
+                            }
+                            setBusyId(item.id);
+                            try {
+                              await sendAdminReply(item.id, draft, noteDrafts[item.id]);
+                              onNotify(
+                                'ok',
+                                isAr
+                                  ? 'تم إرسال الرد للمستخدم بنجاح ✉️ وسيظهر له فوراً في رفيقي وجرس الإشعارات!'
+                                  : 'Direct reply sent ✉️ — user notified immediately!'
+                              );
+                            } catch (err) {
+                              onNotify(
+                                'err',
+                                err instanceof Error
+                                  ? err.message
+                                  : isAr
+                                    ? 'تعذر إرسال الرد.'
+                                    : 'Failed to send reply.'
+                              );
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-60"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>
+                            {busyId === item.id
+                              ? isAr
+                                ? 'جارٍ الإرسال...'
+                                : 'Sending...'
+                              : isAr
+                                ? 'إرسال الرد للمستخدم ✉️'
+                                : 'Send Reply to User ✉️'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
                           onClick={() => handleUpdateQuestionStatus(item.id, 'answered')}
-                          className="px-3 py-1.5 rounded-lg bg-[var(--status-approved)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-[var(--status-approved)]/50 bg-[var(--bg-canvas)] text-[var(--status-approved)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{isAr ? 'اعتماد كمُجاب' : 'Mark Answered'}</span>

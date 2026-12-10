@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -13,14 +14,17 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type Timestamp,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { playReminderMelody } from '../lib/worshipAudioEngine';
 import { useAuth } from './AuthContext';
 import {
   DEFAULT_CHATBOT_SETTINGS,
@@ -40,6 +44,8 @@ import type {
 } from '../types/zahed';
 
 const LOCAL_PENDING_QUESTIONS_KEY = 'zahed_chatbot_pending_questions_v1';
+const LOCAL_SUPPORT_REPLIES_KEY = 'zahed_support_replies_local_v1';
+const LOCAL_READ_REPLY_IDS_KEY = 'zahed_support_read_reply_ids_v1';
 
 interface LocalPendingQuestion {
   id: string;
@@ -72,6 +78,65 @@ function makeDocId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
+function loadLocalSupportReplies(): ChatbotUnansweredRecord[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_SUPPORT_REPLIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChatbotUnansweredRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalSupportReplies(items: ChatbotUnansweredRecord[]): void {
+  try {
+    localStorage.setItem(LOCAL_SUPPORT_REPLIES_KEY, JSON.stringify(items.slice(0, 40)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadLocalReadReplyIds(): string[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_READ_REPLY_IDS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalReadReplyIds(ids: string[]): void {
+  try {
+    localStorage.setItem(LOCAL_READ_REPLY_IDS_KEY, JSON.stringify(ids.slice(-120)));
+  } catch {
+    // ignore
+  }
+}
+
+function mapDocToUnanswered(id: string, data: Record<string, unknown>): ChatbotUnansweredRecord {
+  return {
+    id,
+    ownerId: String(data.ownerId || ''),
+    askerName: data.askerName ? String(data.askerName) : undefined,
+    askerEmail: data.askerEmail ? String(data.askerEmail) : undefined,
+    questionText: String(data.questionText || ''),
+    lang: data.lang === 'en' ? 'en' : 'ar',
+    pageContext: data.pageContext ? String(data.pageContext) : undefined,
+    status: (data.status as ChatbotUnansweredStatus) || 'pending',
+    adminNotes: data.adminNotes ? String(data.adminNotes) : undefined,
+    adminReply: data.adminReply ? String(data.adminReply) : undefined,
+    repliedBy: data.repliedBy ? String(data.repliedBy) : undefined,
+    repliedAt: data.repliedAt ? formatTs(data.repliedAt) : undefined,
+    userReadReply: typeof data.userReadReply === 'boolean' ? data.userReadReply : undefined,
+    linkedEntryId: data.linkedEntryId ? String(data.linkedEntryId) : undefined,
+    createdAt: formatTs(data.createdAt),
+    updatedAt: formatTs(data.updatedAt),
+  };
+}
+
 export interface SubmitQuestionResult {
   savedTo: 'firestore' | 'local_pending';
   id: string;
@@ -82,6 +147,9 @@ interface ChatbotContextValue {
   settingsLoaded: boolean;
   unansweredList: ChatbotUnansweredRecord[];
   feedbackList: ChatbotFeedbackRecord[];
+  myAnsweredQuestions: ChatbotUnansweredRecord[];
+  myUnreadReplies: ChatbotUnansweredRecord[];
+  unreadSupportReplyCount: number;
   adminLoading: boolean;
   loadAdminChatbotData: () => Promise<void>;
   saveChatbotSettings: (next: ChatbotSettingsConfig) => Promise<void>;
@@ -105,6 +173,8 @@ interface ChatbotContextValue {
       linkedEntryId?: string;
     }
   ) => Promise<void>;
+  sendAdminReply: (id: string, replyText: string, adminNotes?: string) => Promise<void>;
+  markSupportReplyRead: (id: string) => Promise<void>;
   deleteUnansweredItem: (id: string) => Promise<void>;
 }
 
@@ -119,7 +189,14 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [unansweredList, setUnansweredList] = useState<ChatbotUnansweredRecord[]>([]);
   const [feedbackList, setFeedbackList] = useState<ChatbotFeedbackRecord[]>([]);
+  const [firestoreMyReplies, setFirestoreMyReplies] = useState<ChatbotUnansweredRecord[]>([]);
+  const [localRepliesMirror, setLocalRepliesMirror] = useState<ChatbotUnansweredRecord[]>(() =>
+    loadLocalSupportReplies()
+  );
+  const [localReadIds, setLocalReadIds] = useState<string[]>(() => loadLocalReadReplyIds());
   const [adminLoading, setAdminLoading] = useState(false);
+
+  const prevUnreadCountRef = useRef<number>(-1);
 
   // 1. Load public chatbot_settings/main once on mount
   useEffect(() => {
@@ -142,9 +219,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
           );
 
           setSettings({
-            glossary: Array.isArray(parsedGlossary) && parsedGlossary.length > 0
-              ? parsedGlossary
-              : DEFAULT_EGYPTIAN_GLOSSARY,
+            glossary:
+              Array.isArray(parsedGlossary) && parsedGlossary.length > 0
+                ? parsedGlossary
+                : DEFAULT_EGYPTIAN_GLOSSARY,
             welcomeAr: String(data.welcomeAr || DEFAULT_WELCOME_AR),
             welcomeEn: String(data.welcomeEn || DEFAULT_WELCOME_EN),
             toneNoteAr: String(data.toneNoteAr || DEFAULT_TONE_NOTE_AR),
@@ -196,7 +274,12 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
-          const nameToSave = (profile?.displayName || item.askerName || user.displayName || '').trim();
+          const nameToSave = (
+            profile?.displayName ||
+            item.askerName ||
+            user.displayName ||
+            ''
+          ).trim();
           if (nameToSave) payload.askerName = nameToSave.slice(0, 100);
           if (user.email) payload.askerEmail = user.email.slice(0, 254);
           if (item.pageContext) payload.pageContext = item.pageContext.slice(0, 120);
@@ -221,6 +304,82 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     flushPendingGuestQuestions();
   }, [user, profile?.displayName]);
 
+  // 2b. Real-time listener for the signed-in user's own support replies from Firestore!
+  useEffect(() => {
+    if (!user || !user.emailVerified) {
+      setFirestoreMyReplies([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, 'chatbot_unanswered'),
+      where('ownerId', '==', user.uid),
+      limit(40)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => mapDocToUnanswered(d.id, d.data() as Record<string, unknown>))
+          .filter((r) => Boolean(r.adminReply && r.adminReply.trim().length > 0))
+          .sort((a, b) => (b.repliedAt || b.updatedAt).localeCompare(a.repliedAt || a.updatedAt));
+        setFirestoreMyReplies(rows);
+      },
+      () => {
+        // Silently degrade to local mirror if offline or rules pending propagation
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user]);
+
+  // Sync local mirror across tabs
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LOCAL_SUPPORT_REPLIES_KEY) {
+        setLocalRepliesMirror(loadLocalSupportReplies());
+      } else if (e.key === LOCAL_READ_REPLY_IDS_KEY) {
+        setLocalReadIds(loadLocalReadReplyIds());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Merge Firestore replies + local mirror (filtered to current user when signed in)
+  const myAnsweredQuestions = useMemo<ChatbotUnansweredRecord[]>(() => {
+    const map = new Map<string, ChatbotUnansweredRecord>();
+    for (const r of firestoreMyReplies) {
+      map.set(r.id, r);
+    }
+    for (const r of localRepliesMirror) {
+      if (!r.adminReply?.trim()) continue;
+      if (user && r.ownerId && r.ownerId !== user.uid) continue;
+      if (!map.has(r.id)) {
+        map.set(r.id, r);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      (b.repliedAt || b.updatedAt).localeCompare(a.repliedAt || a.updatedAt)
+    );
+  }, [firestoreMyReplies, localRepliesMirror, user]);
+
+  const myUnreadReplies = useMemo<ChatbotUnansweredRecord[]>(() => {
+    const readSet = new Set(localReadIds);
+    return myAnsweredQuestions.filter((item) => item.userReadReply !== true && !readSet.has(item.id));
+  }, [myAnsweredQuestions, localReadIds]);
+
+  const unreadSupportReplyCount = myUnreadReplies.length;
+
+  // Play gentle melodic chime once whenever unread support replies increase!
+  useEffect(() => {
+    if (prevUnreadCountRef.current >= 0 && unreadSupportReplyCount > prevUnreadCountRef.current) {
+      playReminderMelody();
+    }
+    prevUnreadCountRef.current = unreadSupportReplyCount;
+  }, [unreadSupportReplyCount]);
+
   // 3. Load Admin CMS Chatbot Inbox & Feedback (Editors & Reviewers)
   const loadAdminChatbotData = useCallback(async () => {
     if (!user || (!isEditor && !isReviewer)) return;
@@ -228,38 +387,16 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const [qSnap, fSnap] = await Promise.all([
         getDocs(
-          query(
-            collection(db, 'chatbot_unanswered'),
-            orderBy('createdAt', 'desc'),
-            limit(150)
-          )
+          query(collection(db, 'chatbot_unanswered'), orderBy('createdAt', 'desc'), limit(150))
         ),
         getDocs(
-          query(
-            collection(db, 'chatbot_feedback'),
-            orderBy('createdAt', 'desc'),
-            limit(200)
-          )
+          query(collection(db, 'chatbot_feedback'), orderBy('createdAt', 'desc'), limit(200))
         ),
       ]);
 
-      const questions: ChatbotUnansweredRecord[] = qSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ownerId: String(data.ownerId || ''),
-          askerName: data.askerName ? String(data.askerName) : undefined,
-          askerEmail: data.askerEmail ? String(data.askerEmail) : undefined,
-          questionText: String(data.questionText || ''),
-          lang: data.lang === 'en' ? 'en' : 'ar',
-          pageContext: data.pageContext ? String(data.pageContext) : undefined,
-          status: (data.status as ChatbotUnansweredStatus) || 'pending',
-          adminNotes: data.adminNotes ? String(data.adminNotes) : undefined,
-          linkedEntryId: data.linkedEntryId ? String(data.linkedEntryId) : undefined,
-          createdAt: formatTs(data.createdAt),
-          updatedAt: formatTs(data.updatedAt),
-        };
-      });
+      const questions: ChatbotUnansweredRecord[] = qSnap.docs.map((d) =>
+        mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
+      );
 
       const feedbacks: ChatbotFeedbackRecord[] = fSnap.docs.map((d) => {
         const data = d.data();
@@ -333,7 +470,7 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [user, isEditor, writeAuditLog]
   );
 
-  // 5. Submit Unanswered Question ("اسأل المشرف")
+  // 5. Submit Unanswered Question / Direct Support Ticket
   const submitUnansweredQuestion = useCallback(
     async (params: {
       questionText: string;
@@ -344,7 +481,6 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const cleanQuestion = params.questionText.trim().slice(0, 600);
       const docId = makeDocId('q');
 
-      // Verified signed-in member -> direct write to Firestore
       if (user && user.emailVerified) {
         const payload: Record<string, unknown> = {
           id: docId,
@@ -355,7 +491,12 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
-        const askerName = (profile?.displayName || params.guestName || user.displayName || '').trim();
+        const askerName = (
+          profile?.displayName ||
+          params.guestName ||
+          user.displayName ||
+          ''
+        ).trim();
         if (askerName) payload.askerName = askerName.slice(0, 100);
         if (user.email) payload.askerEmail = user.email.slice(0, 254);
         if (params.pageContext) payload.pageContext = params.pageContext.slice(0, 120);
@@ -368,7 +509,6 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
 
-      // Guest or unverified user -> save cleanly in localStorage pending queue (auto-syncs on verified sign-in)
       try {
         const raw = localStorage.getItem(LOCAL_PENDING_QUESTIONS_KEY);
         const list: LocalPendingQuestion[] = raw ? JSON.parse(raw) : [];
@@ -389,7 +529,7 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [user, profile?.displayName]
   );
 
-  // 6. Submit Answer Feedback (👍 / 👎)
+  // 6. Submit Answer Feedback
   const submitAnswerFeedback = useCallback(
     async (params: {
       queryText: string;
@@ -472,6 +612,115 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [user, isEditor, writeAuditLog]
   );
 
+  // 7b. Super Admin / Editor Direct Reply to User («إرسال الرد للمستخدم ✉️»)
+  const sendAdminReply = useCallback(
+    async (id: string, replyText: string, adminNotes?: string) => {
+      if (!user || !isEditor) throw new Error('Unauthorized');
+      const cleanReply = replyText.trim().slice(0, 2000);
+      if (!cleanReply) {
+        throw new Error('Reply text cannot be empty');
+      }
+
+      const replierLabel = (
+        profile?.displayName ||
+        user.displayName ||
+        user.email ||
+        'الدعم الفني'
+      ).slice(0, 120);
+      const nowIso = new Date().toISOString();
+
+      const updatePayload: Record<string, unknown> = {
+        status: 'answered',
+        adminReply: cleanReply,
+        repliedBy: replierLabel,
+        repliedAt: nowIso,
+        userReadReply: false,
+        updatedAt: serverTimestamp(),
+      };
+      if (adminNotes !== undefined && adminNotes.trim()) {
+        updatePayload.adminNotes = adminNotes.trim().slice(0, 800);
+      }
+
+      try {
+        await updateDoc(doc(db, 'chatbot_unanswered', id), updatePayload);
+        let updatedItem: ChatbotUnansweredRecord | null = null;
+        setUnansweredList((prev) =>
+          prev.map((item) => {
+            if (item.id !== id) return item;
+            updatedItem = {
+              ...item,
+              status: 'answered',
+              adminReply: cleanReply,
+              repliedBy: replierLabel,
+              repliedAt: nowIso,
+              userReadReply: false,
+              adminNotes: adminNotes?.trim() || item.adminNotes,
+              updatedAt: nowIso,
+            };
+            return updatedItem;
+          })
+        );
+
+        // Also update local mirror so same-browser notifications trigger immediately
+        if (updatedItem) {
+          setLocalRepliesMirror((prev) => {
+            const next = [updatedItem!, ...prev.filter((r) => r.id !== id)];
+            saveLocalSupportReplies(next);
+            return next;
+          });
+          setLocalReadIds((prev) => {
+            const next = prev.filter((rid) => rid !== id);
+            saveLocalReadReplyIds(next);
+            return next;
+          });
+        }
+
+        await writeAuditLog({
+          action: 'chatbot_reply_sent',
+          targetCollection: 'chatbot_unanswered',
+          targetId: id,
+          summary: `Sent direct support reply to user (${cleanReply.slice(0, 60)})`,
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chatbot_unanswered/${id}`);
+      }
+    },
+    [user, isEditor, profile?.displayName, writeAuditLog]
+  );
+
+  // 7c. Immediately mark a support reply as read so it clears from Bell & Rafiqi badge!
+  const markSupportReplyRead = useCallback(
+    async (id: string) => {
+      // Optimistically clear immediately on client
+      setLocalReadIds((prev) => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        saveLocalReadReplyIds(next);
+        return next;
+      });
+      setLocalRepliesMirror((prev) => {
+        const next = prev.map((r) => (r.id === id ? { ...r, userReadReply: true } : r));
+        saveLocalSupportReplies(next);
+        return next;
+      });
+      setFirestoreMyReplies((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, userReadReply: true } : r))
+      );
+
+      if (user && user.emailVerified) {
+        try {
+          await updateDoc(doc(db, 'chatbot_unanswered', id), {
+            userReadReply: true,
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // Local read mark already persisted so notification stays cleared
+        }
+      }
+    },
+    [user]
+  );
+
   // 8. Super Admin delete unanswered item
   const deleteUnansweredItem = useCallback(
     async (id: string) => {
@@ -498,12 +747,17 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       settingsLoaded,
       unansweredList,
       feedbackList,
+      myAnsweredQuestions,
+      myUnreadReplies,
+      unreadSupportReplyCount,
       adminLoading,
       loadAdminChatbotData,
       saveChatbotSettings,
       submitUnansweredQuestion,
       submitAnswerFeedback,
       updateUnansweredItem,
+      sendAdminReply,
+      markSupportReplyRead,
       deleteUnansweredItem,
     }),
     [
@@ -511,12 +765,17 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       settingsLoaded,
       unansweredList,
       feedbackList,
+      myAnsweredQuestions,
+      myUnreadReplies,
+      unreadSupportReplyCount,
       adminLoading,
       loadAdminChatbotData,
       saveChatbotSettings,
       submitUnansweredQuestion,
       submitAnswerFeedback,
       updateUnansweredItem,
+      sendAdminReply,
+      markSupportReplyRead,
       deleteUnansweredItem,
     ]
   );

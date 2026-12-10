@@ -302,7 +302,7 @@ export function getDocumentTitleForRoute(
         : `Islamic Radio Live | ${brandName}`;
     case 'memorization':
       return isAr
-        ? `مدرّب الحفظ والتكرار والتسميع (إتقان) | ${brandName}`
+        ? `مدرّب الحفظ والتكرار والتسميع | ${brandName}`
         : `Quran Memorization & Voice Recitation Trainer | ${brandName}`;
     case 'inheritance':
       return isAr

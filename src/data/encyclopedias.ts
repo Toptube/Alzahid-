@@ -1452,8 +1452,34 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     ],
     branches: [
       {
+        id: 'yalla-nalab',
+        title: { ar: '🎮 يلا نلعب (١٢ لعبة بالمستويات والأوسمة)', en: '🎮 Yalla Nalab (12 Multi-Stage Games)' },
+        summary: {
+          ar: '١٢ لعبة إسلامية تفاعلية بالمستويات والمراحل (مبتدئ · متوسط · بطل) مربوطة بمحفوظات الطفل والموسوعات.',
+          en: '12 interactive Islamic games with 10 XP levels, 3 progressive stages, badges, and encyclopedia links.',
+        },
+        focusTopics: {
+          ar: ['سباق النور وحارس التجويد', 'ميدان المتشابهات ومحقق الفقه', 'التاجر الأمين ومدينة الوقف'],
+          en: ['Light Racer & Tajweed Guardian', 'Quran Precision & Fiqh Detective', 'Honest Merchant & Waqf City'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'videos',
+        title: { ar: '🎬 سينما قصص الأنبياء الكرتونية', en: '🎬 Animated Prophet Stories Cinema' },
+        summary: {
+          ar: '٢٣ حلقة مرئية كرتونية لقصص الأنبياء مرتّبة بالأسماء مع ملخصات تربوية لطيفة.',
+          en: '23 chronological animated Prophet story videos with gentle reflections.',
+        },
+        focusTopics: {
+          ar: ['قصص الأنبياء بالصوت والصورة', 'دروس تربوية مبسطة', 'مشاهدة آمنة للأطفال'],
+          en: ['Visual Prophet stories', 'Gentle life lessons', 'Child-safe viewing'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
         id: 'buds-stories',
-        title: { ar: 'مكتبة القصص التربوية الملهمة', en: 'Inspiring Educational Stories' },
+        title: { ar: '📖 مكتبة القصص التربوية الملهمة', en: '📖 Inspiring Educational Stories' },
         summary: {
           ar: 'قصص مصنّفة حسب الفئة العمرية تغرس الرحمة والصدق وحب الله بأسلوب دافئ.',
           en: 'Age-tiered stories nurturing mercy, honesty, and love of God.',
@@ -1465,21 +1491,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
       },
       {
-        id: 'buds-activities',
-        title: { ar: 'أنشطة وتأملات عائلية', en: 'Family Activities & Reflections' },
-        summary: {
-          ar: 'أنشطة حوارية تجمع الطفل بوالديه بعيداً عن التنافس الإدماني والشاشات الطويلة.',
-          en: 'Shared parent-child reflection prompts designed away from addictive screen loops.',
-        },
-        focusTopics: {
-          ar: ['أسئلة قبل النوم', 'مشاريع خير صغيرة', 'ألعاب تفكير ممتعة'],
-          en: ['Bedtime conversations', 'Small kindness projects', 'Engaging thinking activities'],
-        },
-        requiredLayers: ['editorial_summary', 'human_sciences'],
-      },
-      {
         id: 'buds-guardian',
-        title: { ar: 'بوابة ولي الأمر والمراجعة', en: 'Guardian Oversight & Review Portal' },
+        title: { ar: '🛡️ بوابة ولي الأمر والمراجعة', en: '🛡️ Guardian Oversight & Review Portal' },
         summary: {
           ar: 'تحكم كامل لولي الأمر في اختيار الفئة العمرية ومراجعة المواد والإبلاغ عن أي ملاحظة.',
           en: 'Full guardian visibility to choose age tiers, inspect content, and submit feedback.',

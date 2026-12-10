@@ -532,6 +532,10 @@ export interface ChatbotUnansweredRecord {
   pageContext?: string;
   status: ChatbotUnansweredStatus;
   adminNotes?: string;
+  adminReply?: string;
+  repliedBy?: string;
+  repliedAt?: string;
+  userReadReply?: boolean;
   linkedEntryId?: string;
   createdAt: string;
   updatedAt: string;

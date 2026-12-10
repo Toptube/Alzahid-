@@ -629,7 +629,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           initialTab={
             initialBranchId === 'videos'
               ? 'videos'
-              : initialBranchId === 'stories'
+              : initialBranchId === 'stories' || initialBranchId === 'buds-stories'
                 ? 'stories'
                 : 'play'
           }

@@ -815,6 +815,21 @@
           "type": "string",
           "maxLength": 800
         },
+        "adminReply": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "repliedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "repliedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "userReadReply": {
+          "type": "boolean"
+        },
         "linkedEntryId": {
           "type": "string",
           "maxLength": 128

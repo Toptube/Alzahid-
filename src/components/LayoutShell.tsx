@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BookOpen,
   Bookmark,
+  CalendarCheck,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -13,11 +15,14 @@ import {
   GraduationCap,
   Home,
   LayoutDashboard,
+  ListOrdered,
   Menu,
+  Mic,
   Moon,
   Radio,
   Scale,
   ShieldCheck,
+  Sparkles,
   Sun,
   User,
   X,
@@ -47,6 +52,7 @@ import {
 } from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 import { QuickShareSheetModal } from './common/QuickShareControls';
+import { NotificationBellPopover } from './common/NotificationBellPopover';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -398,50 +404,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
                       {hasBranches && isExpanded && (
                         <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
-                          {/* Direct Islamic Radio & Memorization Trainer inside Quran submenu */}
-                          {enc.id === 'quran' && (
-                            <>
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigate({ view: 'radio' });
-                                    setMobileDrawerOpen(false);
-                                  }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
-                                    route.view === 'radio'
-                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
-                                  }`}
-                                >
-                                  <Radio className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{radioLabel}</span>
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigate({ view: 'memorization' });
-                                    setMobileDrawerOpen(false);
-                                  }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
-                                    route.view === 'memorization'
-                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
-                                  }`}
-                                >
-                                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                                  <span>
-                                    {lang === 'ar'
-                                      ? 'مدرّب الحفظ والتكرار والتسميع (إتقان)'
-                                      : 'Memorization & Voice Recitation Trainer'}
-                                  </span>
-                                </button>
-                              </li>
-                            </>
-                          )}
-
                           {/* Direct standalone calculators at top of Fiqh submenu */}
                           {enc.id === 'fiqh' && (
                             <>
@@ -585,40 +547,136 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 route.slug === enc.id &&
                                 route.branchId === branch.id;
 
+                              const isQuranMushaf = enc.id === 'quran' && branch.id === 'mushaf';
+                              const quranBranchIcon =
+                                enc.id === 'quran'
+                                  ? branch.id === 'mushaf'
+                                    ? <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                                    : branch.id === 'surah-index'
+                                      ? <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+                                      : branch.id === 'thematic'
+                                        ? <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                        : branch.id === 'khatmah'
+                                          ? <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+                                          : null
+                                  : null;
+
                               return (
                                 <li key={branch.id}>
                                   <button
                                     type="button"
                                     onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
                                     className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
-                                      isBranchActive
-                                        ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
-                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                      quranBranchIcon ? 'inline-flex items-center gap-2' : ''
+                                    } ${
+                                      isQuranMushaf
+                                        ? isBranchActive
+                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
+                                          : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-semibold hover:bg-[var(--bg-surface-subtle)]/70'
+                                        : isBranchActive
+                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
+                                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
                                     }`}
                                   >
-                                    {branch.title[lang]}
+                                    {quranBranchIcon}
+                                    <span>{branch.title[lang]}</span>
                                   </button>
                                 </li>
                               );
                             })
                           )}
 
-                          {/* Offline Quran Download Manager as the LAST item inside the Quran submenu */}
+                          {/* Quran Always First -> Memorization Trainer -> Islamic Radio LAST -> Offline Downloads */}
                           {enc.id === 'quran' && (
+                            <>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'memorization' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'memorization'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'مدرّب الحفظ والتكرار والتسميع'
+                                      : 'Memorization & Voice Recitation Trainer'}
+                                  </span>
+                                </button>
+                              </li>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'radio' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'radio'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Radio className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{radioLabel}</span>
+                                </button>
+                              </li>
+                              <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileDrawerOpen(false);
+                                    setOfflineModalOpen(true);
+                                  }}
+                                  className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
+                                >
+                                  <Download className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'التحميل أوفلاين (المصحف والتلاوات)'
+                                      : 'Offline Quran Downloads'}
+                                  </span>
+                                </button>
+                              </li>
+                            </>
+                          )}
+
+                          {/* School Radio («الإذاعة المدرسية») nested inside Buds submenu — opens Rafiqi directly on School Radio */}
+                          {enc.id === 'buds' && (
                             <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setMobileDrawerOpen(false);
-                                  setOfflineModalOpen(true);
+                                  window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
                                 }}
                                 className="w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]"
                               >
-                                <Download className="w-3.5 h-3.5 shrink-0" />
+                                <Mic className="w-3.5 h-3.5 shrink-0" />
                                 <span>
-                                  {lang === 'ar'
-                                    ? 'التحميل أوفلاين (المصحف والتلاوات)'
-                                    : 'Offline Quran Downloads'}
+                                  {locale === 'ar'
+                                    ? 'الإذاعة المدرسية'
+                                    : locale === 'es'
+                                      ? 'Radio Escolar'
+                                      : locale === 'fr'
+                                        ? 'Radio Scolaire'
+                                        : locale === 'nl'
+                                          ? 'Schoolradio'
+                                          : locale === 'de'
+                                            ? 'Schulradio'
+                                            : locale === 'tr'
+                                              ? 'Okul Radyosu'
+                                              : locale === 'id'
+                                                ? 'Radio Sekolah'
+                                                : locale === 'it'
+                                                  ? 'Radio Scolastica'
+                                                  : 'School Radio'}
                                 </span>
                               </button>
                             </li>
@@ -782,6 +840,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
           {/* Zone 3: Sleek Compact Action Controls (Zero Overflow at Every Viewport Width) */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <NotificationBellPopover />
+
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
