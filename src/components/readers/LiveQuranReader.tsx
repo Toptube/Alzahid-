@@ -83,6 +83,7 @@ import {
 } from '../../lib/quranOfflineService';
 import { fetchShaarawyWrittenTafsir } from '../../lib/shaarawyService';
 import { MushafPageModal } from './MushafPageModal';
+import { InlineMushafBookView } from './InlineMushafBookView';
 import { QuranOfflineDownloadModal } from './QuranOfflineDownloadModal';
 import { ShaarawyInAppPlayer } from './ShaarawyInAppPlayer';
 import { QuranMemorizationTrainer } from '../quran/QuranMemorizationTrainer';
@@ -2170,112 +2171,116 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Pure Reading Wird Banner OR Balanced Primary Mode Buttons (استماع | مشاهدة | المصحف) */}
-          {wirdReadOnlyMode && mode !== 'audio' ? (
-            <div className="rounded-xl bg-white/10 border border-[var(--zahed-gold)]/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--zahed-gold)]">
+          {/* Row 2: Clean 3-Mode Bar (قراءة | استماع | مشاهدة) — Zero Duplication, Unmistakably Distinct */}
+          {mode !== 'audio' ? (
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  positionDirtyRef.current = true;
+                  stopAyahAudio();
+                  setWirdReadOnlyMode(true);
+                }}
+                aria-pressed={wirdReadOnlyMode}
+                className={`min-h-[42px] min-w-0 px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                  wirdReadOnlyMode
+                    ? 'bg-white text-[var(--zahed-petrol)] shadow-xs'
+                    : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
+                }`}
+              >
                 <BookOpen className="w-4 h-4 shrink-0" />
+                <span>{isAr ? 'قراءة' : 'Read'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  positionDirtyRef.current = true;
+                  if (wirdReadOnlyMode) {
+                    setWirdReadOnlyMode(false);
+                  } else {
+                    toggleSurahPlay();
+                  }
+                }}
+                aria-pressed={!wirdReadOnlyMode}
+                className={`min-h-[42px] min-w-0 px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                  !wirdReadOnlyMode
+                    ? 'bg-white text-[var(--zahed-petrol)] shadow-xs'
+                    : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
+                }`}
+              >
+                {!wirdReadOnlyMode && isSurahPlaying ? (
+                  <Pause className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Headphones className="w-4 h-4 shrink-0" />
+                )}
                 <span>
-                  {isAr
-                    ? 'وضع قراءة الورد اليومي الهادئ (قراءة فقط بلا صوتيات — يتم حفظ موضعك تلقائياً)'
-                    : 'Calm Daily Wird Reading Mode (Audio hidden — position saved automatically)'}
+                  {!wirdReadOnlyMode && isSurahPlaying
+                    ? isAr
+                      ? 'إيقاف'
+                      : 'Pause'
+                    : isAr
+                      ? 'استماع'
+                      : 'Listen'}
                 </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    positionDirtyRef.current = true;
-                    setMushafOpen(true);
-                  }}
-                  className="h-8 px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
-                >
-                  {isAr ? 'فتح صفحات المصحف' : 'Open Mushaf Pages'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWirdReadOnlyMode(false)}
-                  className="h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Headphones className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'قراءة واستماع' : 'Read & Listen'}</span>
-                </button>
-              </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  positionDirtyRef.current = true;
+                  setWirdReadOnlyMode(false);
+                  setCinemaOpen(true);
+                  if (ayahs.length > 0 && playingAyahGlobal === null) {
+                    playAyahAtIndex(activeAyahIndex, true);
+                  }
+                }}
+                className="min-h-[42px] min-w-0 px-2 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap hover:opacity-95 cursor-pointer shadow-xs"
+              >
+                <Film className="w-4 h-4 shrink-0" />
+                <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).watchShort}</span>
+              </button>
             </div>
           ) : (
-            <div className={`grid ${mode === 'audio' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-3'} gap-1.5 sm:gap-2`}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   positionDirtyRef.current = true;
                   toggleSurahPlay();
                 }}
-                className={`min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[42px] min-w-0 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   isSurahPlaying
                     ? 'bg-white text-[var(--zahed-petrol)]'
                     : 'bg-white/15 border border-white/25 text-white hover:bg-white/20'
                 }`}
               >
-                {isSurahPlaying ? <Pause className="w-3.5 h-3.5 shrink-0" /> : <Headphones className="w-3.5 h-3.5 shrink-0" />}
+                {isSurahPlaying ? <Pause className="w-4 h-4 shrink-0" /> : <Headphones className="w-4 h-4 shrink-0" />}
                 <span>
                   {isSurahPlaying
-                    ? locale === 'ar'
+                    ? isAr
                       ? 'إيقاف'
-                      : locale === 'tr'
-                        ? 'Duraklat'
-                        : locale === 'id'
-                          ? 'Jeda'
-                          : locale === 'it'
-                            ? 'Pausa'
-                            : 'Pause'
-                    : (NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).listenShort}
+                      : 'Pause'
+                    : isAr
+                      ? 'استماع'
+                      : 'Listen'}
                 </span>
               </button>
 
-              {mode !== 'audio' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      positionDirtyRef.current = true;
-                      setCinemaOpen(true);
-                      if (ayahs.length > 0 && playingAyahGlobal === null) {
-                        playAyahAtIndex(activeAyahIndex, true);
-                      }
-                    }}
-                    className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:opacity-95 cursor-pointer shadow-xs"
-                  >
-                    <Film className="w-3.5 h-3.5 shrink-0" />
-                    <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).watchShort}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      positionDirtyRef.current = true;
-                      setMushafOpen(true);
-                    }}
-                    className="min-h-[42px] min-w-0 px-1.5 sm:px-4 py-2 rounded-xl bg-white text-[var(--zahed-petrol)] text-[11px] sm:text-sm font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap hover:bg-white/95 cursor-pointer shadow-xs"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                    <span>{(NEW_FEATURES_LOCALES[locale] || NEW_FEATURES_LOCALES.ar).mushafShort}</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
-                  className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
-                >
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  <span>{isAr ? 'فتح المصحف والتفسير' : 'Open Mushaf & Tafsir'}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+                className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>{isAr ? 'فتح المصحف والتفسير' : 'Open Mushaf & Tafsir'}</span>
+              </button>
             </div>
           )}
 
-          {/* Row 3: Clean Unified Selectors Right Underneath (Surah + Reciter + Tafsir) */}
-          <div className={`grid grid-cols-1 ${wirdReadOnlyMode && mode !== 'audio' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-2`}>
+          {/* Row 3: Selectors (Hidden in Pure Reading Mode so Reading stays 100% calm paper Mushaf) */}
+          {(!wirdReadOnlyMode || mode === 'audio') && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {/* Quick Surah Picker */}
             <select
               value={selectedSurah}
@@ -2357,6 +2362,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Persistent Audio Elements (NEVER display:none so mobile browsers always allow playback!) */}
           <audio ref={ayahAudioRef} preload="auto" playsInline className="sr-only" />
@@ -2485,8 +2491,8 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
             )}
           </div>
 
-          {/* Compact Smart All-Quran Search Bar */}
-          {mode !== 'audio' && (
+          {/* Compact Smart All-Quran Search Bar (shown in Listen/Study mode) */}
+          {mode !== 'audio' && !wirdReadOnlyMode && (
             <form onSubmit={handleGlobalSearch} className="relative">
               <div className="flex gap-2">
                 <div className="relative flex-1 min-w-0">
@@ -2808,6 +2814,57 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               </div>
             </div>
           </div>
+        ) : wirdReadOnlyMode ? (
+          loading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-sm text-[var(--text-secondary)]">
+              <Loader2 className="w-6 h-6 animate-spin text-[var(--accent-secondary)]" />
+              <span>{isAr ? 'جارٍ تحميل صفحات المصحف...' : 'Loading Mushaf pages...'}</span>
+            </div>
+          ) : errorMsg ? (
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-[var(--status-alert)]">{errorMsg}</p>
+              <button
+                type="button"
+                onClick={() => fetchSurahData(selectedSurah)}
+                className="px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إعادة المحاولة' : 'Retry'}</span>
+              </button>
+            </div>
+          ) : (
+            <InlineMushafBookView
+              surahNumber={selectedSurah}
+              surahNameAr={currentSurahMeta.nameAr}
+              surahNameEn={currentSurahMeta.nameEn}
+              revelationType={currentSurahMeta.revelationType}
+              ayahs={ayahs}
+              activeAyahIndex={activeAyahIndex}
+              onSelectAyah={(idx) => {
+                positionDirtyRef.current = true;
+                setActiveAyahIndex(idx);
+              }}
+              isAyahBookmarked={isAyahBookmarked}
+              onToggleBookmark={handleToggleAyahBookmark}
+              onSelectSurah={(num) => {
+                positionDirtyRef.current = true;
+                setSelectedSurah(num);
+              }}
+              onPrevSurah={() => {
+                positionDirtyRef.current = true;
+                setSelectedSurah((n) => Math.max(1, n - 1));
+              }}
+              onNextSurah={() => {
+                positionDirtyRef.current = true;
+                setSelectedSurah((n) => Math.min(114, n + 1));
+              }}
+              onExpandFullScreen={() => {
+                positionDirtyRef.current = true;
+                setMushafOpen(true);
+              }}
+              lang={lang}
+            />
+          )
         ) : (
           <div className="p-4 sm:p-6 space-y-3.5">
             {loading ? (

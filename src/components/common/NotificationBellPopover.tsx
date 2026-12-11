@@ -213,7 +213,7 @@ export const NotificationBellPopover: React.FC = () => {
               : 'Notifications'
         }
         title={isAr ? 'الإشعارات' : 'Notifications'}
-        className={`relative w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
+        className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
           open
             ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
             : hasUrgentAlert

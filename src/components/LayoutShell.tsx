@@ -929,7 +929,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Compact Single-Row Top Bar (<= 64px height, balanced & never overflowing on narrow phones) */}
       <header className="sticky top-0 z-40 h-14 sm:h-16 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
-        <div className="h-full max-w-[1440px] mx-auto px-2 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-4">
+        <div className="h-full max-w-[1440px] mx-auto px-1.5 sm:px-5 flex items-center justify-between gap-1 sm:gap-4">
           {/* Zone 1: Mobile menu trigger + Official Derived Icon (Wordmark shown on sm+ to keep mobile clean) */}
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 min-w-0">
             <button
@@ -937,7 +937,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               onClick={() => setMobileDrawerOpen(true)}
               aria-label={t.nav.openMenu}
               title={t.nav.openMenu}
-              className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] shrink-0 cursor-pointer"
+              className="lg:hidden w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] shrink-0 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1022,7 +1022,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}
               aria-label={uiStrings.navMyLibrary}
               title={uiStrings.navMyLibrary}
-              className={`relative w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
+              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
                 route.view === 'encyclopedia' && route.slug === 'my-library'
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
@@ -1030,7 +1030,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             >
               <Bookmark className="w-4 h-4 shrink-0" />
               {bookmarks.length > 0 && (
-                <span className="absolute -top-1 -end-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -end-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[9px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
                   {bookmarks.length}
                 </span>
               )}
@@ -1042,7 +1042,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 onClick={() => navigate({ view: 'admin', tab: 'overview' })}
                 aria-label={uiStrings.navAdmin}
                 title={uiStrings.navAdmin}
-                className={`w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
+                className={`w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
                   route.view === 'admin'
                     ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                     : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--accent-gold)]'
@@ -1057,7 +1057,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               onClick={() => navigate({ view: 'account' })}
               aria-label={user ? uiStrings.navAccount : uiStrings.navSignIn}
               title={user ? uiStrings.navAccount : uiStrings.navSignIn}
-              className={`h-9 w-9 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 route.view === 'account'
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
@@ -1087,7 +1087,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   ? 'وضع القراءة الميسّرة لكبار السن (خط كبير وتباين عالٍ)'
                   : 'Senior Easy Reading Mode (Large text & high contrast)'
               }
-              className={`h-9 px-2 sm:h-10 sm:px-2.5 inline-flex items-center justify-center rounded-lg border text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center rounded-lg border text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 readingScale === 'senior'
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
@@ -1101,7 +1101,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
               title={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
-              className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)] shrink-0 cursor-pointer"
+              className="w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)] shrink-0 cursor-pointer"
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-[var(--zahed-gold)]" />
@@ -1110,7 +1110,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            {/* Globe 8-Language Selector Dropdown (AR Primary -> EN -> FR -> NL -> DE -> TR -> ID -> IT) */}
+            {/* Globe 9-Language Selector Dropdown */}
             <div ref={langMenuRef} className="relative shrink-0">
               <button
                 type="button"
@@ -1119,12 +1119,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 aria-expanded={langMenuOpen}
                 aria-label={uiStrings.chooseLanguage}
                 title={`${uiStrings.chooseLanguage}: ${currentLocaleDef.nativeName}`}
-                className="h-9 px-2 sm:h-10 sm:px-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Globe className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline">{currentLocaleDef.shortCode}</span>
                 <ChevronDown
-                  className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                  className={`hidden sm:inline w-3 h-3 shrink-0 transition-transform duration-150 ${
                     langMenuOpen ? 'rotate-180' : ''
                   }`}
                 />
