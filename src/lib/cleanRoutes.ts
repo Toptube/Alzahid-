@@ -314,10 +314,57 @@ export function buildCleanPath(route: AppRoute): string {
   }
 }
 
+const PUBLIC_SHARE_ORIGIN_KEY = 'zahed_public_share_origin_v1';
+
+export function isDevPreviewOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  return (
+    host.startsWith('ais-dev-') ||
+    host.startsWith('ais-pre-') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  );
+}
+
+export function getCustomPublicShareOrigin(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = (window.localStorage.getItem(PUBLIC_SHARE_ORIGIN_KEY) || '').trim();
+    if (!raw) return '';
+    const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+export function setCustomPublicShareOrigin(rawUrl: string): string {
+  if (typeof window === 'undefined') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    try {
+      window.localStorage.removeItem(PUBLIC_SHARE_ORIGIN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    return '';
+  }
+  try {
+    const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+    window.localStorage.setItem(PUBLIC_SHARE_ORIGIN_KEY, parsed.origin);
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
 export function buildAbsoluteShareUrl(route: AppRoute): string {
   const path = buildCleanPath(route);
   if (typeof window === 'undefined') return path;
-  return `${window.location.origin}${path}`;
+  const customOrigin = getCustomPublicShareOrigin();
+  const origin = customOrigin || window.location.origin;
+  return `${origin}${path}`;
 }
 
 export function buildAbsoluteEmbedUrl(route: AppRoute): string {

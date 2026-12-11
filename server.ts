@@ -609,7 +609,7 @@ function injectRouteSeoIntoHtml(
   );
   out = out.replace(
     /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${escImg}" />`
+    `<meta property="og:image" content="${escImg}" />\n    <meta property="og:image:secure_url" content="${escImg}" />\n    <meta property="og:image:type" content="image/png" />\n    <meta property="og:locale" content="ar_EG" />`
   );
   out = out.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,

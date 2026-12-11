@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Code2,
   Copy,
   FileText,
+  Globe,
   Image as ImageIcon,
   Link2,
   MessageCircle,
@@ -15,6 +17,9 @@ import {
   buildAbsoluteEmbedUrl,
   buildAbsoluteShareUrl,
   buildCleanPath,
+  getCustomPublicShareOrigin,
+  isDevPreviewOrigin,
+  setCustomPublicShareOrigin,
 } from '../../lib/cleanRoutes';
 import type { AppRoute } from '../../types/zahed';
 
@@ -196,6 +201,9 @@ export const QuickShareSheetModal: React.FC<{
   const [copiedPost, setCopiedPost] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [showEmbedBox, setShowEmbedBox] = useState(false);
+  const [publicOrigin, setPublicOrigin] = useState<string>(() => getCustomPublicShareOrigin());
+  const [originDraft, setOriginDraft] = useState<string>(() => getCustomPublicShareOrigin());
+  const [originSavedToast, setOriginSavedToast] = useState(false);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -206,6 +214,10 @@ export const QuickShareSheetModal: React.FC<{
         setCopiedPost(false);
         setCopiedEmbed(false);
         setShowEmbedBox(false);
+        const saved = getCustomPublicShareOrigin();
+        setPublicOrigin(saved);
+        setOriginDraft(saved);
+        setOriginSavedToast(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -324,6 +336,60 @@ export const QuickShareSheetModal: React.FC<{
 
         {/* Scrollable Body */}
         <div className="p-4 space-y-4 overflow-y-auto">
+          {/* Private Dev Preview Warning (explains Facebook "Cookie check" clearly) */}
+          {isDevPreviewOrigin() && (
+            <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-[11px] sm:text-xs text-[var(--text-primary)] leading-relaxed">
+                  {publicOrigin ? (
+                    isAr ? (
+                      <>
+                        يتم استخدام رابط موقعك العام المنشور (<span className="font-mono" dir="ltr">{publicOrigin}</span>) تلقائياً في كل أزرار المشاركة بدلاً من رابط المعاينة.
+                      </>
+                    ) : (
+                      <>
+                        Using your published public domain (<span className="font-mono" dir="ltr">{publicOrigin}</span>) for all share links.
+                      </>
+                    )
+                  ) : isAr ? (
+                    <>
+                      <strong>تنبيه مهم قبل النشر على فيسبوك:</strong> أنت الآن على رابط المعاينة التطويرية (<span className="font-mono" dir="ltr">ais-dev</span>) الخاص بحسابك فقط، لذلك يظهر على فيسبوك باسم <strong>Cookie check</strong>. للنشر للناس وظهور بطاقة «الزاهد» وشعارها: اضغط <strong>Publish / Deploy</strong> في AI Studio ثم الصق رابط التطبيق المنشور هنا مرة واحدة:
+                    </>
+                  ) : (
+                    <>
+                      <strong>Important before posting to Facebook:</strong> You are on a private dev preview URL (<span className="font-mono" dir="ltr">ais-dev</span>), which shows &ldquo;Cookie check&rdquo; on Facebook. Deploy/Publish your app first, then paste your public URL below once:
+                    </>
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={originDraft}
+                  onChange={(e) => setOriginDraft(e.target.value)}
+                  placeholder="https://your-published-app.run.app"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px] font-mono text-[var(--text-primary)] outline-none focus:border-[var(--zahed-gold)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const saved = setCustomPublicShareOrigin(originDraft);
+                    setPublicOrigin(saved);
+                    setOriginDraft(saved);
+                    setOriginSavedToast(true);
+                    window.setTimeout(() => setOriginSavedToast(false), 2000);
+                  }}
+                  className="h-8 px-2.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  {originSavedToast ? (isAr ? 'تم الحفظ ✓' : 'Saved ✓') : isAr ? 'حفظ' : 'Save'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Rich Preview Card showing what opens directly */}
           <div className="rounded-xl border border-[var(--accent-gold-line)]/60 bg-[var(--bg-canvas)] p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
