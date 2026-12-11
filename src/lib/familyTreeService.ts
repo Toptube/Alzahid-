@@ -1,5 +1,6 @@
 import type { AppLocale } from '../i18n/languages';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
+import { getPublicSiteOrigin } from './cleanRoutes';
 
 export const FAMILY_TREE_STORAGE_KEY = 'zahed_family_tree_v1';
 export const CHILD_MODE_STORAGE_KEY = 'zahed_child_mode_v1';
@@ -863,11 +864,7 @@ export function buildFamilyInviteLink(
     code: member.inviteCode,
   };
   const encoded = encodeFamilyInvitePayload(payload);
-  const base =
-    originOverride ||
-    (typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://al-zahid.app/');
+  const base = originOverride || `${getPublicSiteOrigin()}/`;
   return `${base}?familyInvite=${encoded}`;
 }
 

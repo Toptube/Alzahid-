@@ -42,6 +42,7 @@ import { QURAN_SURAHS } from '../../data/quranSurahRegistry';
 import { LOCALE_MAP, type AppLocale } from '../../i18n/languages';
 import { NEW_FEATURES_LOCALES } from '../../i18n/newFeaturesLocales';
 import { matchesArabicNameSmart, normalizeArabicText } from '../../lib/arabicSearch';
+import { getPublicSiteOrigin } from '../../lib/cleanRoutes';
 import {
   ARABIC_ALPHABET_LETTERS,
   classifyMp3Reciter,
@@ -1873,7 +1874,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
         ? getTafsirTextForAyah(ayah) || ayah.tafsirMuyassar
         : getLocalizedTafsirForAyah(ayah)
     ).slice(0, 260);
-    const appLink = `${window.location.origin}/quran`;
+    const appLink = `${getPublicSiteOrigin()}/quran`;
     const fullText = isAr
       ? `${ayahBody}\n\n${tafsirSnippet ? `التفسير: ${tafsirSnippet}\n\n` : ''}من موسوعة الزاهد للمعرفة الإسلامية\n${appLink}`
       : `${ayahBody}\n\n${tafsirSnippet ? `${activeLocaleDef.tafsirNameNative}: ${tafsirSnippet}\n\n` : ''}Al-Zahid Islamic Knowledge Encyclopedia\n${appLink}`;

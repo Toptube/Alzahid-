@@ -276,9 +276,13 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               slug: effectiveSlug,
               branchId:
                 effectiveSlug === 'quran'
-                  ? quranSubTab
+                  ? quranSubTab === 'mushaf'
+                    ? undefined
+                    : quranSubTab
                   : effectiveSlug === 'audio'
-                    ? audioSubTab
+                    ? audioSubTab === 'rare-concerts'
+                      ? undefined
+                      : audioSubTab
                     : effectiveSlug === 'fiqh' && fiqhSubTab === 'traveler'
                       ? 'traveler-fiqh'
                       : selectedBranchId !== 'all'

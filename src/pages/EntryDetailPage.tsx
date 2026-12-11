@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
+import { buildAbsoluteShareUrl } from '../lib/cleanRoutes';
 import type { ContentEntryRecord, HadithGrade, RightsStatus } from '../types/zahed';
 
 const HADITH_GRADE_BADGES: Record<
@@ -89,10 +90,10 @@ export const EntryDetailPage: React.FC<EntryDetailPageProps> = ({ entryId }) => 
   const encyclopedia = entry ? ENCYCLOPEDIA_MAP[entry.encyclopediaId] : undefined;
   const branch = encyclopedia?.branches.find((b) => b.id === entry?.branchId);
 
-  const permalink = useMemo(() => {
-    const base = `${window.location.origin}${window.location.pathname}`;
-    return `${base}#/entry/${encodeURIComponent(entryId)}`;
-  }, [entryId]);
+  const permalink = useMemo(
+    () => buildAbsoluteShareUrl({ view: 'entry', id: entryId }),
+    [entryId]
+  );
 
   const relatedEntries = useMemo(() => {
     if (!entry) return [];

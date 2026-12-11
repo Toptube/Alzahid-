@@ -19,6 +19,8 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   buildCleanPath,
   getDocumentTitleForRoute,
+  getOgImagePathForRoute,
+  getPublicSiteOrigin,
   isEmbedModeLocation,
   parseCurrentLocationRoute,
   parseHrefToRoute,
@@ -243,9 +245,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     document.title = pageTitle;
 
-    // Keep canonical & og:url in sync on SPA transitions
+    // Keep canonical, og:url & og:image in sync on SPA transitions
     try {
-      const canonicalHref = `${window.location.origin}${buildCleanPath(route)}`;
+      const publicOrigin = getPublicSiteOrigin();
+      const canonicalHref = `${publicOrigin}${buildCleanPath(route)}`;
+      const ogImageHref = `${publicOrigin}${getOgImagePathForRoute(route)}`;
       let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
       if (!canonicalEl) {
         canonicalEl = document.createElement('link');
@@ -256,6 +260,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const ogTitleEl = document.querySelector('meta[property="og:title"]');
       if (ogTitleEl) ogTitleEl.setAttribute('content', pageTitle);
+      const ogImgEl = document.querySelector('meta[property="og:image"]');
+      if (ogImgEl) ogImgEl.setAttribute('content', ogImageHref);
+      const twImgEl = document.querySelector('meta[name="twitter:image"]');
+      if (twImgEl) twImgEl.setAttribute('content', ogImageHref);
       let ogUrlEl = document.querySelector('meta[property="og:url"]');
       if (!ogUrlEl) {
         ogUrlEl = document.createElement('meta');

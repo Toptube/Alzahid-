@@ -379,12 +379,14 @@ async function readIcyMetadata(
 interface RouteOgMeta {
   title: string;
   description: string;
+  image: string;
 }
 
 const DEFAULT_OG: RouteOgMeta = {
   title: 'الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية',
   description:
     'موسوعة إسلامية ومعرفية موثّقة بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي المباشر، التفسير، السنة النبوية، حاسبة المواريث والزكاة، اليقين والبراهين، ومكتبة كبار العلماء.',
+  image: '/og/home.jpg',
 };
 
 const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
@@ -392,111 +394,175 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     title: 'المصحف الشريف والقراءة والتدبّر | الزاهد',
     description:
       'اقرأ وتدبّر القرآن الكريم بالرسم العثماني مع الاستماع، التفسير الموثّق بـ ٩ لغات، فهرس السور الـ ١١٤، وخطة ختم القرآن الذكية.',
+    image: '/og/mushaf.jpg',
   },
   radio: {
     title: 'الراديو الإسلامي المباشر | الزاهد',
     description:
       'بث حي لأكثر من ١٥٠ إذاعة إسلامية معتمدة من مصر والسعودية (القرآن الكريم، الحديث، الأذكار، الابتهالات) مع التسجيل الصوتي المباشر والتفريغ النصي الداخلي.',
+    image: '/og/radio.jpg',
   },
   inheritance: {
     title: 'حاسبة المواريث الشرعية (علم الفرائض) | الزاهد',
     description:
       'احسب أنصبة الورثة الشرعية بدقة وفق القرآن الكريم والسنة مع بيان الفروض والتعصيب والحجب والعول والرد والمسألة العمرية.',
+    image: '/og/inheritance.jpg',
   },
   zakah: {
     title: 'حاسبة الزكاة الشرعية حسب بلدك | الزاهد',
     description:
       'احسب زكاة المال والذهب والمدخرات وعروض التجارة فوراً وفق نصاب بلدك والجهة الإفتائية المعتمدة.',
+    image: '/og/zakah.jpg',
   },
   tafsir: {
     title: 'التفسير وعلوم القرآن بـ ٩ لغات | الزاهد',
     description:
       'تفاسير موثّقة ومقارنة بين أمهات كتب التفسير وخواطر الشيخ الشعراوي مرتبطة بالآيات القرآنية.',
+    image: '/og/mushaf.jpg',
   },
   hadith: {
     title: 'السنة النبوية وعلوم الحديث | الزاهد',
     description:
       'دواوين السنة المعتمدة وتخريج الأحاديث ودرجاتها الموثّقة وشروحها بـ ٩ لغات.',
+    image: '/og/hadith.jpg',
   },
   fiqh: {
     title: 'الفقه الإسلامي وفقه السنّة والعبادات | الزاهد',
     description:
       'فقه السنّة الميسّر، دليل المسافر والمغترب، حاسبة الزكاة والمواريث، ومناسك الحج والعمرة.',
+    image: '/og/inheritance.jpg',
   },
   yaqeen: {
     title: 'اليقين والبراهين وشهادات الإتمام | الزاهد',
     description:
       'حوار فكري وعقلي رصين، براهين الإيمان، ومسارات قراءة موجهة بشهادات إتمام رسمية من موسوعة الزاهد.',
+    image: '/og/scholars.jpg',
   },
   library: {
     title: 'مكتبة كبار العلماء والموسوعات المعتمدة | الزاهد',
     description:
       'موسوعات كبار علماء الأزهر والأمة الموثّقة مع المقارنة المنهجية والبحث المباشر وبطاقات الاقتباس.',
+    image: '/og/scholars.jpg',
+  },
+  scholar: {
+    title: 'مكتبة كبار العلماء الأزهريين | الزاهد',
+    description:
+      'موسوعات ١٣ من كبار علماء الأزهر والأمة مع تتبّع القراءة والاقتباسات والمقارنة المنهجية.',
+    image: '/og/scholars.jpg',
   },
   audio: {
     title: 'نوادر الحفلات والابتهالات والتواشيح | الزاهد',
     description:
       'أندر التسجيلات القرآنية والابتهالات والتواشيح لكبار قرّاء ومبتهلين مصر والعالم الإسلامي.',
+    image: '/og/radio.jpg',
   },
   adhkar: {
     title: 'الأذكار ومواقيت الصلاة والقبلة | الزاهد',
     description:
       'أذكار الصباح والمساء وحصن المسلم ومواقيت الصلاة الدقيقة وبوصلة القبلة والتقويم الهجري.',
+    image: '/og/adhkar.jpg',
   },
   aqidah: {
     title: 'العقيدة الإسلامية وأسماء الله الحسنى | الزاهد',
     description:
       'تعرّف على أسماء الله الحسنى ومعانيها وأصول العقيدة الإسلامية الصافية بأسلوب مطمئن وموثّق.',
+    image: '/og/scholars.jpg',
   },
   seerah: {
     title: 'السيرة النبوية الشريفة | الزاهد',
     description:
       'الخط الزمني التفاعلي للسيرة النبوية والدروس المستفادة من هدي النبي ﷺ.',
+    image: '/og/hadith.jpg',
   },
   buds: {
     title: 'براعم الزاهد — قصص وألعاب تربوية للأطفال | الزاهد',
     description:
       'مساحة آمنة وممتعة للأطفال تجمع قصص الأنبياء، الألعاب التعليمية الهادفة، والتربية الإيمانية.',
+    image: '/og/buds.jpg',
   },
   studio: {
     title: 'ستوديو الزاهد — تصميم بطاقات الآيات والحكم | الزاهد',
     description:
       'صمّم وشارك بطاقات دعوية راقية للآيات والأحاديث والحكم بأعلى دقة بضغطة زر.',
+    image: '/og/family.jpg',
   },
   memorization: {
     title: 'مدرّب الحفظ والتكرار والتسميع الصوتي | الزاهد',
     description:
       'اختبر حفظك للقرآن الكريم بالتسميع الصوتي المجاني وتقييم دقة الكلمات وأحكام التجويد مع إخفاء الكلمات والتكرار الذكي.',
+    image: '/og/memorization.jpg',
   },
   companion: {
     title: 'رفيق الصباح والنوم — أذكار وسكينة ومؤقّت نوم ذكي | الزاهد',
     description:
       'تجميعة هادئة بضغطة واحدة لأذكار الصباح والنوم مع تلاوة سورة الملك ويس ومؤقّت إغلاق تلقائي للصوت.',
+    image: '/og/adhkar.jpg',
   },
   'family-challenge': {
     title: 'تحدّي الأسرة الأسبوعي وشهادة التقدير | الزاهد',
     description:
       'حلقة أسبوعية دافئة تجمع الوالدين والأبناء في مسابقة معرفية وورد قرآني مشترك مع شهادة تقدير باسم الأسرة.',
+    image: '/og/family.jpg',
   },
   'promo-cards': {
     title: 'بطاقات الدعاية الجاهزة للنشر — فيسبوك وواتساب | الزاهد',
     description:
       'ولّد بطاقات دعائية عالية الدقة مع نص منشور ورابط مباشر لأي قسم في منصة الزاهد بضغطة زر.',
+    image: '/og/family.jpg',
   },
   'group-khatmah': {
     title: 'الختمة الجماعية للقرآن الكريم بالرابط | الزاهد',
     description:
       'أنشئ ختمة جماعية لأسرتك أو أصدقائك أو صدقة جارية وشارك الرابط على واتساب وفيسبوك ليحجز كل شخص جزءاً ويتابع الإنجاز لحظياً (٣٠ جزءاً).',
+    image: '/og/memorization.jpg',
   },
   'my-library': {
     title: 'إنجازاتي وعاداتي وأورادي اليومية | الزاهد',
     description:
       'تابع عاداتك الإيمانية الخمس وحصادك الأسبوعي والشهري وختمتك ومراجعات حفظك من لوحة واحدة.',
+    image: '/og/memorization.jpg',
   },
   community: {
     title: 'مجتمع الزاهد وحلقات الخير | الزاهد',
     description:
       'حلقات ختم القرآن والمنافسة في الخير والمساحة المجتمعية الملتزمة بضوابط الأدب الإسلامي.',
+    image: '/og/family.jpg',
+  },
+  family: {
+    title: 'موسوعة الأسرة والزواج والتربية السوية | الزاهد',
+    description:
+      'مبادئ السكينة الأسرية وبناء البيت المسلم وتربية الأبناء بالحكمة والرحمة.',
+    image: '/og/family.jpg',
+  },
+  'human-relations': {
+    title: 'موسوعة العلاقات الإنسانية | الزاهد',
+    description:
+      'فقه التعامل الإنساني والرحمة وصلة الرحم وحسن الجوار وفق الهدي النبوي.',
+    image: '/og/family.jpg',
+  },
+  manhood: {
+    title: 'موسوعة الرجولة وبناء الشخصية | الزاهد',
+    description:
+      'قيم الشهامة والمسؤولية والقوامة الحقيقية والقدوة الحسنة في الإسلام.',
+    image: '/og/family.jpg',
+  },
+  woman: {
+    title: 'موسوعة المرأة المسلمة وتكريمها | الزاهد',
+    description:
+      'مكانة المرأة المسلمة ودورها الحضاري والأسري والعلمي في الإسلام.',
+    image: '/og/family.jpg',
+  },
+  youth: {
+    title: 'موسوعة الشباب والوعي والهمة | الزاهد',
+    description:
+      'بناء الوعي والهوية والهمة العالية للشباب المسلم في العصر الحديث.',
+    image: '/og/family.jpg',
+  },
+  ambassador: {
+    title: 'موسوعة السفير — الدعوة بالحكمة والقدوة | الزاهد',
+    description:
+      'تمثيل قيم الإسلام السمحة بالخلق الحسن والحوار الراقي مع العالم.',
+    image: '/og/scholars.jpg',
   },
 };
 
@@ -519,6 +585,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'المصحف الشريف المرتل والمفسّر مباشرة | الزاهد',
       description:
         'افتح المصحف الشريف بالرسم العثماني مباشرة مع الاستماع لكبار القرّاء، التفسير الميسّر وخواطر الشعراوي، والتحميل أوفلاين مجاناً.',
+      image: '/og/mushaf.jpg',
     };
   }
   if (first === 'quran' && second === 'khatmah') {
@@ -526,6 +593,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'خطة ختم القرآن الكريم الذكية | الزاهد',
       description:
         'نظّم وردك اليومي لختم القرآن الكريم بسهولة مع متابعة الأجزاء والصفحات والتنبيه اليومي.',
+      image: '/og/memorization.jpg',
     };
   }
   if (first === 'quran' && second === 'thematic') {
@@ -533,6 +601,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'الشجرة الموضوعية للتدبّر القرآني | الزاهد',
       description:
         'تصفّح موضوعات القرآن الكريم مرتّبة في شجرة تدبّرية تفاعلية تنقلك للآيات وتفسيرها مباشرة.',
+      image: '/og/mushaf.jpg',
     };
   }
   if (first === 'quran' && second === 'surah-index') {
@@ -540,6 +609,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'فهرس سور القرآن الكريم (١١٤ سورة) | الزاهد',
       description:
         'فهرس شامل لجميع سور القرآن الكريم الـ ١١٤ مع عدد الآيات والمكي والمدني والتشغيل الفوري.',
+      image: '/og/mushaf.jpg',
     };
   }
   if (first === 'buds' && second === 'yalla-nalab') {
@@ -547,6 +617,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'يلا نلعب — ألعاب براعم الزاهد التربوية | الزاهد',
       description:
         'عالم ألعاب إسلامية هادف وآمن للأطفال بنظام مستويات ومراحل وأوسمة وشهادة بطل قابلة للطباعة.',
+      image: '/og/buds.jpg',
     };
   }
   if (first === 'yaqeen' && second === 'tracks') {
@@ -554,6 +625,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'مسارات اليقين وشهادات الإتمام | الزاهد',
       description:
         'أكمل مسارات اليقين والبراهين الموجهة واحصل على شهادة إتمام رسمية عالية الدقة باسمك من موسوعة الزاهد.',
+      image: '/og/scholars.jpg',
     };
   }
   if (first === 'library' && second === 'compare') {
@@ -561,6 +633,7 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
       title: 'المقارنة المنهجية بين كبار العلماء | الزاهد',
       description:
         'قارن بين مناهج ومؤلفات كبار علماء الأزهر والأمة في العقيدة والفقه والتفسير والرد على الشبهات.',
+      image: '/og/scholars.jpg',
     };
   }
   if (first === 'encyclopedia' && second) {
@@ -585,8 +658,19 @@ function injectRouteSeoIntoHtml(
       ? req.headers['x-forwarded-host'].split(',')[0].trim()
       : req.get('host')) || 'localhost:3000';
   const safePath = cleanPath.replace(/[^a-zA-Z0-9/_-]/g, '');
-  const canonicalUrl = `${proto}://${host}${safePath || '/'}`;
-  const ogImageUrl = `${proto}://${host}/pwa-512x512.png`;
+  const cleanHost = host.toLowerCase().split(':')[0];
+  const isPreviewHost =
+    !cleanHost ||
+    cleanHost === 'localhost' ||
+    cleanHost === '127.0.0.1' ||
+    cleanHost.startsWith('ais-dev-') ||
+    cleanHost.startsWith('ais-pre-') ||
+    cleanHost.endsWith('.run.app');
+  const publicOrigin = isPreviewHost ? 'https://alzahed.ai.studio' : `${proto}://${host}`;
+  const canonicalUrl = `${publicOrigin}${safePath || '/'}`;
+  const ogImagePath = meta.image || '/og/home.jpg';
+  const ogImageUrl = `${publicOrigin}${ogImagePath}`;
+  const ogImageType = ogImagePath.endsWith('.png') ? 'image/png' : 'image/jpeg';
 
   const escTitle = escapeHtmlAttr(meta.title);
   const escDesc = escapeHtmlAttr(meta.description);
@@ -609,7 +693,7 @@ function injectRouteSeoIntoHtml(
   );
   out = out.replace(
     /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${escImg}" />\n    <meta property="og:image:secure_url" content="${escImg}" />\n    <meta property="og:image:type" content="image/png" />\n    <meta property="og:locale" content="ar_EG" />`
+    `<meta property="og:image" content="${escImg}" />\n    <meta property="og:image:secure_url" content="${escImg}" />\n    <meta property="og:image:type" content="${ogImageType}" />\n    <meta property="og:locale" content="ar_EG" />`
   );
   out = out.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
@@ -624,8 +708,8 @@ function injectRouteSeoIntoHtml(
     `<meta name="twitter:image" content="${escImg}" />`
   );
 
-  // Inject og:url, image dimensions, and canonical cleanly before </head>
-  const extraMeta = `    <meta property="og:url" content="${escUrl}" />\n    <meta property="og:image:width" content="512" />\n    <meta property="og:image:height" content="512" />\n    <link rel="canonical" href="${escUrl}" />\n  </head>`;
+  // Inject og:url, exact 1200x630 dimensions, and canonical cleanly before </head>
+  const extraMeta = `    <meta property="og:url" content="${escUrl}" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />\n    <link rel="canonical" href="${escUrl}" />\n  </head>`;
   out = out.replace(/<\/head>/i, extraMeta);
   return out;
 }

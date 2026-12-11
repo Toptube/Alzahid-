@@ -277,9 +277,15 @@ export function buildCleanPath(route: AppRoute): string {
       if (slug === 'fiqh' && route.branchId === 'zakah-calc') {
         return '/zakah';
       }
-      return route.branchId
-        ? `/${encodeURIComponent(slug)}/${encodeURIComponent(route.branchId)}`
-        : `/${encodeURIComponent(slug)}`;
+      if (
+        !route.branchId ||
+        (slug === 'quran' && route.branchId === 'mushaf') ||
+        (slug === 'audio' && route.branchId === 'rare-concerts') ||
+        (slug === 'fiqh' && route.branchId === 'fiqh-sunnah')
+      ) {
+        return `/${encodeURIComponent(slug)}`;
+      }
+      return `/${encodeURIComponent(slug)}/${encodeURIComponent(route.branchId)}`;
     }
     case 'scholar': {
       let p = `/scholar/${encodeURIComponent(route.scholarId)}`;
@@ -314,62 +320,72 @@ export function buildCleanPath(route: AppRoute): string {
   }
 }
 
-const PUBLIC_SHARE_ORIGIN_KEY = 'zahed_public_share_origin_v1';
+export const DEFAULT_PUBLIC_ORIGIN = 'https://alzahed.ai.studio';
 
-export function isDevPreviewOrigin(): boolean {
-  if (typeof window === 'undefined') return false;
+export function getPublicSiteOrigin(): string {
+  if (typeof window === 'undefined') return DEFAULT_PUBLIC_ORIGIN;
   const host = (window.location.hostname || '').toLowerCase();
-  return (
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
     host.startsWith('ais-dev-') ||
     host.startsWith('ais-pre-') ||
-    host === 'localhost' ||
-    host === '127.0.0.1'
-  );
-}
-
-export function getCustomPublicShareOrigin(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const raw = (window.localStorage.getItem(PUBLIC_SHARE_ORIGIN_KEY) || '').trim();
-    if (!raw) return '';
-    const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
-    return parsed.origin;
-  } catch {
-    return '';
+    host.endsWith('.run.app')
+  ) {
+    return DEFAULT_PUBLIC_ORIGIN;
   }
-}
-
-export function setCustomPublicShareOrigin(rawUrl: string): string {
-  if (typeof window === 'undefined') return '';
-  const trimmed = rawUrl.trim();
-  if (!trimmed) {
-    try {
-      window.localStorage.removeItem(PUBLIC_SHARE_ORIGIN_KEY);
-    } catch {
-      // ignore storage errors
-    }
-    return '';
-  }
-  try {
-    const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
-    window.localStorage.setItem(PUBLIC_SHARE_ORIGIN_KEY, parsed.origin);
-    return parsed.origin;
-  } catch {
-    return '';
-  }
+  return window.location.origin;
 }
 
 export function buildAbsoluteShareUrl(route: AppRoute): string {
   const path = buildCleanPath(route);
-  if (typeof window === 'undefined') return path;
-  const customOrigin = getCustomPublicShareOrigin();
-  const origin = customOrigin || window.location.origin;
-  return `${origin}${path}`;
+  return `${getPublicSiteOrigin()}${path}`;
 }
 
 export function buildAbsoluteEmbedUrl(route: AppRoute): string {
   const base = buildAbsoluteShareUrl(route);
   return `${base}${base.includes('?') ? '&' : '?'}embed=1`;
+}
+
+export function getOgImagePathForRoute(route: AppRoute): string {
+  switch (route.view) {
+    case 'home':
+      return '/og/home.jpg';
+    case 'radio':
+      return '/og/radio.jpg';
+    case 'inheritance':
+      return '/og/inheritance.jpg';
+    case 'zakah':
+      return '/og/zakah.jpg';
+    case 'memorization':
+    case 'group_khatmah':
+      return '/og/memorization.jpg';
+    case 'companion':
+      return '/og/adhkar.jpg';
+    case 'family_challenge':
+    case 'promo_cards':
+      return '/og/family.jpg';
+    case 'scholar':
+      return '/og/scholars.jpg';
+    case 'encyclopedia': {
+      const slug = route.slug === 'scholars' ? 'library' : route.slug;
+      if (slug === 'quran' && route.branchId === 'khatmah') return '/og/memorization.jpg';
+      if (slug === 'quran' || slug === 'tafsir') return '/og/mushaf.jpg';
+      if (slug === 'fiqh') return '/og/inheritance.jpg';
+      if (slug === 'hadith' || slug === 'seerah') return '/og/hadith.jpg';
+      if (slug === 'audio') return '/og/radio.jpg';
+      if (slug === 'library' || slug === 'yaqeen' || slug === 'aqidah' || slug === 'ambassador') {
+        return '/og/scholars.jpg';
+      }
+      if (slug === 'adhkar') return '/og/adhkar.jpg';
+      if (slug === 'buds') return '/og/buds.jpg';
+      if (slug === 'my-library') return '/og/memorization.jpg';
+      return '/og/family.jpg';
+    }
+    default:
+      return '/og/home.jpg';
+  }
 }
 
 export function getDocumentTitleForRoute(
