@@ -28,6 +28,7 @@ import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
 import { CompanionModePage } from './pages/CompanionModePage';
 import { FamilyChallengePage } from './pages/FamilyChallengePage';
 import { PromoCardsPage } from './pages/PromoCardsPage';
+import { GroupKhatmahPage } from './pages/GroupKhatmahPage';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
@@ -76,6 +77,8 @@ const AppRouter: React.FC = () => {
       return <StandaloneCalculatorPage mode="zakah" />;
     case 'memorization':
       return <QuranMemorizationPage initialSurah={route.surah} initialAyah={route.ayah} />;
+    case 'group_khatmah':
+      return <GroupKhatmahPage code={route.code} />;
     case 'companion':
       return <CompanionModePage />;
     case 'family_challenge':

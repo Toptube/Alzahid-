@@ -64,8 +64,8 @@ interface FounderLetterContent {
 
 const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
   ar: {
-    headerTitle: 'موسوعة الزاهد',
-    headerSubtitle: 'حلمٌ بدأ في قلب أب... ويحمله اليوم قلب ابن 🌹💚',
+    headerTitle: 'الزاهد',
+    headerSubtitle: 'رسالة من قلب أب 🌹💚',
     dedicationHeading: 'إهداء إلى روح أبي الطاهرة',
     dedicationSubheading: 'إلى أبي، وأستاذي، ومعلمي الأول... إلى حبيبي الراحل مصطفى بسيوني.',
     dedicationParagraphs: [
@@ -146,8 +146,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'الحجم الافتراضي',
   },
   en: {
-    headerTitle: 'Al-Zahid Encyclopedia',
-    headerSubtitle: 'A dream begun in a father’s heart… carried today in a son’s heart 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'From a father’s heart 🌹💚',
     dedicationHeading: 'Dedication to the Pure Soul of My Father',
     dedicationSubheading: 'To my father, my mentor, and my first teacher… to my beloved late father Mustafa Basuony.',
     dedicationParagraphs: [
@@ -228,8 +228,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Reset text size',
   },
   es: {
-    headerTitle: 'Enciclopedia Al-Zahid',
-    headerSubtitle: 'Un sueño que nació en el corazón de un padre… y hoy late en el corazón de un hijo 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Del corazón de un padre 🌹💚',
     dedicationHeading: 'Dedicatoria al alma pura de mi padre',
     dedicationSubheading: 'A mi padre, mi maestro y mi primer guía… a mi amado difunto Mustafa Basuony.',
     dedicationParagraphs: [
@@ -310,8 +310,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Tamaño normal',
   },
   fr: {
-    headerTitle: 'Encyclopédie Al-Zahid',
-    headerSubtitle: 'Un rêve né dans le cœur d’un père… porté aujourd’hui par le cœur d’un fils 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Du cœur d’un père 🌹💚',
     dedicationHeading: 'Dédicace à l’âme pure de mon père',
     dedicationSubheading: 'À mon père, mon maître et mon premier éducateur… à mon cher défunt Mustafa Basuony.',
     dedicationParagraphs: [
@@ -374,8 +374,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Taille normale',
   },
   nl: {
-    headerTitle: 'Al-Zahid Encyclopedie',
-    headerSubtitle: 'Een droom begonnen in het hart van een vader… vandaag gedragen in het hart van een zoon 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Uit een vaderhart 🌹💚',
     dedicationHeading: 'Opgedragen aan de zuivere ziel van mijn vader',
     dedicationSubheading: 'Aan mijn vader, mijn leermeester en eerste leraar… aan mijn geliefde overleden vader Mustafa Basuony.',
     dedicationParagraphs: [
@@ -435,8 +435,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Normale grootte',
   },
   de: {
-    headerTitle: 'Al-Zahid-Enzyklopädie',
-    headerSubtitle: 'Ein Traum, der im Herzen eines Vaters begann… und heute im Herzen eines Sohnes weiterlebt 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Aus einem Vaterherzen 🌹💚',
     dedicationHeading: 'Widmung an die reine Seele meines Vaters',
     dedicationSubheading: 'Meinem Vater, meinem Lehrer und ersten Vorbild… meinem geliebten verstorbenen Vater Mustafa Basuony.',
     dedicationParagraphs: [
@@ -496,8 +496,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Standardgröße',
   },
   tr: {
-    headerTitle: 'Al-Zahid Ansiklopedisi',
-    headerSubtitle: 'Bir babanın kalbinde başlayan… bugün bir evladın kalbinde yaşayan rüya 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Bir babanın kalbinden 🌹💚',
     dedicationHeading: 'Babamın Pak Ruhuna İthaf',
     dedicationSubheading: 'Babama, üstadıma ve ilk muallimime… merhum sevgili babam Mustafa Basuony’ye.',
     dedicationParagraphs: [
@@ -557,8 +557,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Normal boyut',
   },
   id: {
-    headerTitle: 'Ensiklopedia Al-Zahid',
-    headerSubtitle: 'Sebuah mimpi yang lahir di hati seorang ayah… dan kini dijaga di hati seorang anak 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Dari hati seorang ayah 🌹💚',
     dedicationHeading: 'Persembahan untuk Roh Suci Ayahandaku',
     dedicationSubheading: 'Untuk ayahku, guruku, dan pendidik pertamaku… almarhum tercinta Mustafa Basuony.',
     dedicationParagraphs: [
@@ -618,8 +618,8 @@ const FOUNDER_LETTER_I18N: Record<AppLocale, FounderLetterContent> = {
     zoomResetLabel: 'Ukuran normal',
   },
   it: {
-    headerTitle: 'Enciclopedia Al-Zahid',
-    headerSubtitle: 'Un sogno nato nel cuore di un padre… custodito oggi nel cuore di un figlio 🌹💚',
+    headerTitle: 'Al-Zahid',
+    headerSubtitle: 'Dal cuore di un padre 🌹💚',
     dedicationHeading: 'Dedica all’anima pura di mio padre',
     dedicationSubheading: 'A mio padre, mio maestro e prima guida… al mio amato defunto Mustafa Basuony.',
     dedicationParagraphs: [
@@ -711,17 +711,24 @@ export const FounderMessageModal: React.FC = () => {
     }
   };
 
-  // Auto-open full-screen on first visit in a fresh browser session
+  // Auto-open full-screen ONLY on the root home page (/) in a fresh session.
+  // Never block deep-linked tools (/quran/mushaf, /radio, /inheritance, /zakah, /group-khatmah/...) or ?embed=1!
   useEffect(() => {
     try {
+      const pathname = window.location.pathname || '/';
+      const params = new URLSearchParams(window.location.search || '');
+      const isEmbed = params.get('embed') === '1' || params.get('embed') === 'true';
+      const isHomeRoot = pathname === '/' || pathname === '';
+      if (isEmbed || !isHomeRoot) {
+        return;
+      }
       const seen = sessionStorage.getItem(FOUNDER_LETTER_SESSION_KEY);
       if (!seen) {
         setLockSeconds(MIN_CLOSE_DELAY_SECONDS);
         setOpen(true);
       }
     } catch {
-      setLockSeconds(MIN_CLOSE_DELAY_SECONDS);
-      setOpen(true);
+      // ignore
     }
   }, []);
 
@@ -805,11 +812,11 @@ export const FounderMessageModal: React.FC = () => {
             <div className="min-w-0 flex-1">
               <h2
                 id="founder-letter-title"
-                className="font-editorial text-sm sm:text-lg font-bold text-[var(--zahed-ivory)] leading-tight truncate"
+                className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight"
               >
                 {copy.headerTitle}
               </h2>
-              <p className="text-[11px] sm:text-xs text-[var(--zahed-gold)]/95 leading-snug truncate">
+              <p className="text-[11px] sm:text-xs text-[var(--zahed-gold)]/95 leading-snug">
                 {copy.headerSubtitle}
               </p>
             </div>

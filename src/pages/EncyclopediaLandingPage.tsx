@@ -10,6 +10,7 @@ import {
   Info,
   Search,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -109,6 +110,27 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               ? 'surah-index'
               : 'mushaf'
       );
+      try {
+        const rawJump = sessionStorage.getItem('zahed_quran_jump_target');
+        if (rawJump) {
+          const parsed = JSON.parse(rawJump) as {
+            surah?: number;
+            ayah?: number;
+            launchMode?: 'read_only' | 'read_and_listen';
+          };
+          if (parsed && typeof parsed.surah === 'number' && parsed.surah >= 1 && parsed.surah <= 114) {
+            setQuranSubTab('mushaf');
+            setQuranJumpTarget({
+              surah: parsed.surah,
+              ayah: typeof parsed.ayah === 'number' && parsed.ayah >= 1 ? parsed.ayah : 1,
+              launchMode: parsed.launchMode || 'read_only',
+            });
+          }
+          sessionStorage.removeItem('zahed_quran_jump_target');
+        }
+      } catch {
+        // ignore
+      }
     }
     if (effectiveSlug === 'audio') {
       setAudioSubTab(
@@ -252,12 +274,31 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             route={{
               view: 'encyclopedia',
               slug: effectiveSlug,
-              branchId: selectedBranchId !== 'all' ? selectedBranchId : undefined,
+              branchId:
+                effectiveSlug === 'quran'
+                  ? quranSubTab
+                  : effectiveSlug === 'audio'
+                    ? audioSubTab
+                    : effectiveSlug === 'fiqh' && fiqhSubTab === 'traveler'
+                      ? 'traveler-fiqh'
+                      : selectedBranchId !== 'all'
+                        ? selectedBranchId
+                        : undefined,
             }}
             title={
-              isAr
-                ? `${cmsOverride?.titleAr || encyclopedia.title.ar} — الزاهد`
-                : `${uiStrings.encyclopediaTitles[encyclopedia.id] || encyclopedia.title.en} — Al-Zahid`
+              effectiveSlug === 'quran'
+                ? isAr
+                  ? quranSubTab === 'mushaf'
+                    ? 'المصحف الشريف المرتل والمفسّر — الزاهد'
+                    : quranSubTab === 'surah-index'
+                      ? 'فهرس سور القرآن الكريم (١١٤ سورة) — الزاهد'
+                      : quranSubTab === 'thematic'
+                        ? 'الشجرة الموضوعية للتدبّر — الزاهد'
+                        : 'خطة ختم القرآن الكريم — الزاهد'
+                  : 'Noble Mushaf & Tafsir — Al-Zahid'
+                : isAr
+                  ? `${cmsOverride?.titleAr || encyclopedia.title.ar} — الزاهد`
+                  : `${uiStrings.encyclopediaTitles[encyclopedia.id] || encyclopedia.title.en} — Al-Zahid`
             }
             description={encyclopedia.subtitle[lang]}
             compact
@@ -411,12 +452,40 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               }}
             />
           ) : (
-            <QuranKhatmahPlanner
-              onJumpToMushaf={(surah, ayah, launchMode) => {
-                setQuranJumpTarget({ surah, ayah, launchMode });
-                setQuranSubTab('mushaf');
-              }}
-            />
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[var(--zahed-gold)]/45 bg-gradient-to-l from-[var(--zahed-petrol)] to-[#0d2f34] p-4 sm:p-5 text-[var(--zahed-ivory)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="h-11 w-11 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/40 text-[var(--zahed-gold-soft)] flex items-center justify-center shrink-0">
+                    <Users className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-[var(--zahed-ivory)]">
+                      {locale === 'ar'
+                        ? 'الختمة الجماعية بالرابط (٣٠ جزءاً)'
+                        : 'Live 30-Juz Group Khatmah by Link'}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/85 mt-0.5 leading-relaxed">
+                      {locale === 'ar'
+                        ? 'أنشئ ختمة مشتركة لأسرتك أو أصدقائك أو كصدقة جارية وشارك الرابط على واتساب وفيسبوك ليحجز كل شخص جزءه ويقرأه مباشرة من المصحف.'
+                        : 'Create a shared 30-Juz Khatmah for family or friends and share the link so each participant reserves and reads their Juz directly in the Mushaf.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'group_khatmah' })}
+                  className="min-h-[44px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-extrabold text-sm hover:opacity-95 transition-opacity shrink-0 cursor-pointer"
+                >
+                  {locale === 'ar' ? 'ابدأ ختمة جماعية الآن' : 'Start Group Khatmah'}
+                </button>
+              </div>
+              <QuranKhatmahPlanner
+                onJumpToMushaf={(surah, ayah, launchMode) => {
+                  setQuranJumpTarget({ surah, ayah, launchMode });
+                  setQuranSubTab('mushaf');
+                }}
+              />
+            </div>
           )}
         </div>
       )}

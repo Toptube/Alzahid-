@@ -1453,10 +1453,10 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'yalla-nalab',
-        title: { ar: '🎮 يلا نلعب (١٢ لعبة بالمستويات والأوسمة)', en: '🎮 Yalla Nalab (12 Multi-Stage Games)' },
+        title: { ar: '🎮 يلا نلعب', en: '🎮 Let’s Play' },
         summary: {
-          ar: '١٢ لعبة إسلامية تفاعلية بالمستويات والمراحل (مبتدئ · متوسط · بطل) مربوطة بمحفوظات الطفل والموسوعات.',
-          en: '12 interactive Islamic games with 10 XP levels, 3 progressive stages, badges, and encyclopedia links.',
+          ar: 'ألعاب إسلامية تفاعلية بالمستويات والمراحل (مبتدئ · متوسط · بطل) مربوطة بمحفوظات الطفل والموسوعات.',
+          en: 'Interactive Islamic games with 10 XP levels, 3 progressive stages, badges, and encyclopedia links.',
         },
         focusTopics: {
           ar: ['سباق النور وحارس التجويد', 'ميدان المتشابهات ومحقق الفقه', 'التاجر الأمين ومدينة الوقف'],

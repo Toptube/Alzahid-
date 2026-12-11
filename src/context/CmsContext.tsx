@@ -59,10 +59,55 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   logoUrl: OFFICIAL_LOGO_SRC,
 };
 
+export const DEFAULT_QUICK_LAUNCH_ORDER: string[] = [
+  'quran',
+  'tafsir',
+  'hadith',
+  'fiqh',
+  'library',
+  'audio',
+  'community',
+  'yaqeen',
+  'buds-videos',
+  'buds-yalla-nalab',
+  'school-radio',
+];
+
+export const DEFAULT_TOUR_ORDER: string[] = [
+  'quran',
+  'khatmah',
+  'memorization',
+  'radio',
+  'hadith',
+  'scholars-compare',
+  'fiqh',
+  'inheritance',
+  'zakah',
+  'rare-audio',
+  'aqidah',
+  'seerah',
+  'adhkar',
+  'tazkiyah',
+  'family-community',
+  'yaqeen-tracks',
+  'kids',
+  'yalla-nalab',
+  'school-radio',
+  'library-studio',
+  'rafiqi',
+];
+
 export const DEFAULT_CMS_MENU: CmsMenuConfig = {
   groupOrder: ['islamic', 'human', 'tools'],
   encyclopediaOrder: ENCYCLOPEDIAS.map((e) => e.id),
   hiddenEncyclopediaIds: [],
+  encyclopediaLabels: {},
+  quickLaunchOrder: DEFAULT_QUICK_LAUNCH_ORDER,
+  hiddenQuickLaunchIds: [],
+  quickLaunchLabels: {},
+  tourOrder: DEFAULT_TOUR_ORDER,
+  hiddenTourIds: [],
+  tourLabels: {},
 };
 
 export const DEFAULT_CMS_SETTINGS: CmsSiteSettings = {

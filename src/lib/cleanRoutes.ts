@@ -92,6 +92,10 @@ export function parseHrefToRoute(rawInput: string): AppRoute {
   if (first === 'family-challenge' || first === 'family-quiz') {
     return { view: 'family_challenge' };
   }
+  if (first === 'group-khatmah' || first === 'khatmah-group' || first === 'khatma') {
+    const code = segments[1] || params.get('code') || undefined;
+    return { view: 'group_khatmah', code: code ? code.trim() : undefined };
+  }
   if (first === 'promo-cards' || first === 'promo') {
     return { view: 'promo_cards' };
   }
@@ -201,6 +205,16 @@ export function parseHrefToRoute(rawInput: string): AppRoute {
 /**
  * Parse current browser location (prioritizes legacy hash if present, otherwise clean pathname).
  */
+export function isEmbedModeLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    return params.get('embed') === '1' || params.get('embed') === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function parseCurrentLocationRoute(): {
   route: AppRoute;
   wasLegacyHash: boolean;
@@ -216,9 +230,10 @@ export function parseCurrentLocationRoute(): {
     };
   }
   const combined = `${window.location.pathname}${window.location.search || ''}`;
+  const isEmbed = isEmbedModeLocation();
   return {
     route: parseHrefToRoute(combined),
-    wasLegacyHash: Boolean(window.location.search),
+    wasLegacyHash: Boolean(window.location.search) && !isEmbed,
   };
 }
 
@@ -237,6 +252,10 @@ export function buildCleanPath(route: AppRoute): string {
       if (route.surah && route.ayah) return `/memorization/${route.surah}/${route.ayah}`;
       if (route.surah) return `/memorization/${route.surah}`;
       return '/memorization';
+    case 'group_khatmah':
+      return route.code
+        ? `/group-khatmah/${encodeURIComponent(route.code)}`
+        : '/group-khatmah';
     case 'inheritance':
       return '/inheritance';
     case 'zakah':
@@ -301,6 +320,11 @@ export function buildAbsoluteShareUrl(route: AppRoute): string {
   return `${window.location.origin}${path}`;
 }
 
+export function buildAbsoluteEmbedUrl(route: AppRoute): string {
+  const base = buildAbsoluteShareUrl(route);
+  return `${base}${base.includes('?') ? '&' : '?'}embed=1`;
+}
+
 export function getDocumentTitleForRoute(
   route: AppRoute,
   locale: AppLocale,
@@ -319,6 +343,10 @@ export function getDocumentTitleForRoute(
       return isAr
         ? `مدرّب الحفظ والتكرار والتسميع | ${brandName}`
         : `Quran Memorization & Voice Recitation Trainer | ${brandName}`;
+    case 'group_khatmah':
+      return isAr
+        ? `الختمة الجماعية بالرابط | ${brandName}`
+        : `Group Quran Khatmah | ${brandName}`;
     case 'inheritance':
       return isAr
         ? `حاسبة المواريث الشرعية | ${brandName}`
@@ -348,6 +376,12 @@ export function getDocumentTitleForRoute(
       return isAr ? `مكتبة كبار العلماء | ${brandName}` : `Grand Scholars Library | ${brandName}`;
     }
     case 'encyclopedia': {
+      if (route.slug === 'quran' && route.branchId === 'mushaf') {
+        return isAr ? `المصحف الشريف المرتل والمفسّر | ${brandName}` : `Noble Mushaf | ${brandName}`;
+      }
+      if (route.slug === 'buds' && route.branchId === 'yalla-nalab') {
+        return isAr ? `يلا نلعب — براعم الزاهد | ${brandName}` : `Let’s Play — Al-Zahid Buds | ${brandName}`;
+      }
       if (route.slug === 'yaqeen' && route.branchId === 'tracks') {
         return isAr
           ? `مسارات اليقين وشهادات الإتمام | ${brandName}`

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Coins,
   Download,
+  ExternalLink,
   FileText,
   GitBranch,
   Globe,
@@ -26,8 +27,10 @@ import {
   ShieldCheck,
   Sun,
   User,
+  Users,
   X,
 } from 'lucide-react';
+import { buildAbsoluteShareUrl } from '../lib/cleanRoutes';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
@@ -71,6 +74,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     setReadingScale,
     t,
     route,
+    isEmbedMode,
     navigate,
     canGoBack,
     canGoForward,
@@ -374,7 +378,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             }`}
                           />
                           <span className="truncate">
-                            {uiStrings.encyclopediaTitles[enc.id] || enc.shortTitle[lang]}
+                            {(lang === 'ar'
+                              ? settings.menu.encyclopediaLabels?.[enc.id]?.ar?.trim()
+                              : settings.menu.encyclopediaLabels?.[enc.id]?.en?.trim()) ||
+                              uiStrings.encyclopediaTitles[enc.id] ||
+                              enc.shortTitle[lang]}
                           </span>
                         </button>
 
@@ -590,6 +598,27 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                           {/* Quran Always First -> Memorization Trainer -> Islamic Radio LAST -> Offline Downloads */}
                           {enc.id === 'quran' && (
                             <>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate({ view: 'group_khatmah' });
+                                    setMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                    route.view === 'group_khatmah'
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <Users className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {lang === 'ar'
+                                      ? 'الختمة الجماعية بالرابط'
+                                      : 'Group Khatmah by Link'}
+                                  </span>
+                                </button>
+                              </li>
                               <li>
                                 <button
                                   type="button"
@@ -865,6 +894,36 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       </nav>
     </div>
   );
+
+  if (isEmbedMode) {
+    const fullOpenUrl = buildAbsoluteShareUrl(route);
+    return (
+      <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <main className="flex-1 px-2.5 sm:px-4 py-3">{children}</main>
+        <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <BrandMark variant="icon" size="sm" />
+            <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] truncate">
+              {lang === 'ar' ? 'الزاهد — موسوعة المعرفة الإسلامية' : 'Al-Zahid Islamic Encyclopedia'}
+            </span>
+          </div>
+          <a
+            href={fullOpenUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline shrink-0"
+          >
+            <span>{lang === 'ar' ? 'افتح المنصة كاملة' : 'Open Full Platform'}</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </footer>
+        <QuickShareSheetModal
+          isAr={lang === 'ar'}
+          onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -1357,7 +1416,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
       <WorshipOnboardingModal />
-      <QuickShareSheetModal isAr={lang === 'ar'} />
+      <QuickShareSheetModal
+        isAr={lang === 'ar'}
+        onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
+      />
 
       {offlineModalOpen && (
         <QuranOfflineDownloadModal

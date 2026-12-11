@@ -299,10 +299,22 @@ export interface CmsThemeConfig {
   logoUrl: string;
 }
 
+export interface CmsLocalizedLabelOverride {
+  ar?: string;
+  en?: string;
+}
+
 export interface CmsMenuConfig {
   groupOrder: EncyclopediaGroupId[];
   encyclopediaOrder: string[];
   hiddenEncyclopediaIds: string[];
+  encyclopediaLabels?: Record<string, CmsLocalizedLabelOverride>;
+  quickLaunchOrder?: string[];
+  hiddenQuickLaunchIds?: string[];
+  quickLaunchLabels?: Record<string, CmsLocalizedLabelOverride>;
+  tourOrder?: string[];
+  hiddenTourIds?: string[];
+  tourLabels?: Record<string, CmsLocalizedLabelOverride>;
 }
 
 export interface CmsSiteSettings {
@@ -555,6 +567,7 @@ export type AppRoute =
   | { view: 'home' }
   | { view: 'radio'; stationId?: string }
   | { view: 'memorization'; surah?: number; ayah?: number }
+  | { view: 'group_khatmah'; code?: string }
   | { view: 'inheritance' }
   | { view: 'zakah' }
   | { view: 'companion' }

@@ -884,6 +884,52 @@
         }
       },
       "required": ["id", "ownerId", "queryText", "rating", "matchedCount", "createdAt"]
+    },
+    "GroupKhatmah": {
+      "title": "GroupKhatmah",
+      "description": "Live shareable 30-Juz Group Quran Khatmah accessible via secret link code with real-time Juz reservations and completion tracking.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "dedication": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetDays": {
+          "type": "number"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "juzClaims": {
+          "type": "object",
+          "description": "Map keyed 1..30 storing readerName, status (reserved|completed), and updatedAt."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "title", "dedication", "creatorName", "targetDays", "completedCount", "juzClaims", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -942,6 +988,10 @@
     "/chatbot_feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/ChatbotFeedback" },
       "description": "Helpful/Not Helpful ratings on assistant answers readable by Editors and Super Admins."
+    },
+    "/group_khatmahs/{code}": {
+      "schema": { "$ref": "#/entities/GroupKhatmah" },
+      "description": "Shareable 30-Juz Group Quran Khatmah rooms synced in real time via secret link code."
     }
   }
 }

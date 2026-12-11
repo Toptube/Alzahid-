@@ -21,6 +21,9 @@ import type { AppRoute, ChatbotUnansweredRecord } from '../types/zahed';
 const CLEARED_NOTIFS_KEY = 'zahed_cleared_notifs_v1';
 
 export type NotificationKind =
+  | 'admin_support_ticket'
+  | 'admin_review_entry'
+  | 'admin_community_msg'
   | 'support_reply'
   | 'quran_wird'
   | 'prayer_checkin'
@@ -28,6 +31,17 @@ export type NotificationKind =
   | 'hijri_occasion'
   | 'hifz_review'
   | 'kids_games';
+
+export interface AdminNotificationContext {
+  isStaff: boolean;
+  pendingQuestions: ChatbotUnansweredRecord[];
+  pendingReviewCount?: number;
+  recentCommunityMessages?: Array<{
+    id: string;
+    senderName: string;
+    text: string;
+  }>;
+}
 
 export interface ZahidNotificationItem {
   id: string;
@@ -104,11 +118,75 @@ function getCurrentPrayerSlot(hour: number): {
 export function buildActiveNotifications(
   unreadSupportReplies: ChatbotUnansweredRecord[],
   clearedToday: Set<string>,
-  now: Date = new Date()
+  now: Date = new Date(),
+  adminContext?: AdminNotificationContext
 ): ZahidNotificationItem[] {
   const list: ZahidNotificationItem[] = [];
   const todayKey = getTodayDateKey(now);
   const hour = now.getHours();
+
+  // 0. Super Admin & Staff Live Alerts (highest priority — top of bell!)
+  if (adminContext?.isStaff) {
+    // 0a. Incoming user questions / support tickets awaiting Super Admin reply
+    const pendingQ = adminContext.pendingQuestions || [];
+    for (const ticket of pendingQ.slice(0, 6)) {
+      const notifId = `admin_ticket_${ticket.id}`;
+      if (clearedToday.has(notifId)) continue;
+      const who = ticket.askerName || ticket.askerEmail || 'زائر';
+      list.push({
+        id: notifId,
+        kind: 'admin_support_ticket',
+        emoji: '📩',
+        titleAr: `رسالة جديدة للسوبر أدمن من ${who}`,
+        titleEn: `New Support Ticket from ${who}`,
+        bodyAr: `«${ticket.questionText.slice(0, 75)}${ticket.questionText.length > 75 ? '...' : ''}» — بانتظار ردك المباشر.`,
+        bodyEn: `"${ticket.questionText.slice(0, 75)}${ticket.questionText.length > 75 ? '...' : ''}" — awaiting your reply.`,
+        ctaAr: 'الرد من لوحة الإدارة',
+        ctaEn: 'Reply in Admin',
+        route: { view: 'admin', tab: 'chatbot' },
+        priority: 120,
+      });
+    }
+
+    // 0b. Content entries awaiting scholarly/editorial review
+    if ((adminContext.pendingReviewCount || 0) > 0) {
+      const reviewNotifId = `admin_review_${todayKey}_${adminContext.pendingReviewCount}`;
+      if (!clearedToday.has(reviewNotifId)) {
+        list.push({
+          id: reviewNotifId,
+          kind: 'admin_review_entry',
+          emoji: '📝',
+          titleAr: `مواد جديدة قيد المراجعة (${adminContext.pendingReviewCount})`,
+          titleEn: `Entries Awaiting Review (${adminContext.pendingReviewCount})`,
+          bodyAr: 'توجد مواد معرفية مرسلة للمراجعة والتوثيق العلمي في لوحة السوبر أدمن.',
+          bodyEn: 'Submitted encyclopedia entries are waiting for scholarly review in Admin.',
+          ctaAr: 'مراجعة المواد',
+          ctaEn: 'Review Entries',
+          route: { view: 'admin', tab: 'entries' },
+          priority: 115,
+        });
+      }
+    }
+
+    // 0c. Recent user / family community messages
+    for (const msg of (adminContext.recentCommunityMessages || []).slice(0, 3)) {
+      const commNotifId = `admin_comm_${msg.id}`;
+      if (clearedToday.has(commNotifId)) continue;
+      list.push({
+        id: commNotifId,
+        kind: 'admin_community_msg',
+        emoji: '💬',
+        titleAr: `رسالة مجتمعية جديدة · ${msg.senderName}`,
+        titleEn: `New Community Message · ${msg.senderName}`,
+        bodyAr: `«${msg.text.slice(0, 75)}${msg.text.length > 75 ? '...' : ''}»`,
+        bodyEn: `"${msg.text.slice(0, 75)}${msg.text.length > 75 ? '...' : ''}"`,
+        ctaAr: 'افتح الأسرة والمجتمع',
+        ctaEn: 'Open Community',
+        route: { view: 'encyclopedia', slug: 'community' },
+        priority: 110,
+      });
+    }
+  }
 
   // 1. Direct Support Replies from Super Admin / Editorial Team (top priority!)
   for (const rec of unreadSupportReplies) {
@@ -238,8 +316,8 @@ export function buildActiveNotifications(
       emoji: '🎮',
       titleAr: `تحدي براعم الزاهد · المستوى ${kidsLevel.level}`,
       titleEn: `Al-Zahid Buds · Level ${kidsLevel.level}`,
-      bodyAr: `اجمع نجوماً وأوسمةً جديدة في ألعاب «يلا نلعب» الـ ١٢ (رصيدك الآن ${kidsProg.coins} عملة ذهبية)!`,
-      bodyEn: `Earn new stars & badges in the 12 Yalla Nalab games (${kidsProg.coins} gold coins so far)!`,
+      bodyAr: `اجمع نجوماً وأوسمةً جديدة في ألعاب «يلا نلعب» (رصيدك الآن ${kidsProg.coins} عملة ذهبية)!`,
+      bodyEn: `Earn new stars & badges in Let’s Play games (${kidsProg.coins} gold coins so far)!`,
       ctaAr: 'يلا نلعب',
       ctaEn: "Let's Play",
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' },

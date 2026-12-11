@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useCms } from '../context/CmsContext';
@@ -574,190 +575,223 @@ export const HomePage: React.FC = () => {
           {isAr ? 'ابدأ القراءة والاستماع والمشاهدة مباشرة' : 'Start Reading, Listening & Watching Immediately'}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-          {[
-            {
-              key: 'quran',
-              slug: 'quran',
-              icon: <BookOpen className="w-5 h-5" />,
-              ar: 'المصحف وفهرس السور',
-              arSub: '١١٤ سورة ومدرّب الحفظ والختمة',
-              en: 'Noble Quran & 114 Surahs',
-              enSub: 'Mushaf, index, Hifz & Khatmah',
-            },
-            {
-              key: 'library',
-              slug: 'library',
-              icon: <Library className="w-5 h-5" />,
-              ar: 'مكتبة كبار العلماء',
-              arSub: '١٣ موسوعة أزهرية كاملة',
-              en: 'Grand Scholars Library',
-              enSub: '13 complete Al-Azhar encyclopedias',
-            },
-            {
-              key: 'fiqh',
-              slug: 'fiqh',
-              icon: <Scale className="w-5 h-5" />,
-              ar: 'فقه السنّة والحاسبات',
-              arSub: '١٢ كتاباً والزكاة والمواريث',
-              en: 'Fiqh al-Sunnah & Tools',
-              enSub: '12 books, Zakah & Inheritance',
-            },
-            {
-              key: 'yaqeen',
-              slug: 'yaqeen',
-              icon: <ShieldCheck className="w-5 h-5" />,
-              ar: 'اليقين والبراهين',
-              arSub: '١٧ مقالاً موسوعياً ورد الشبهات',
-              en: 'Yaqeen & Rational Proofs',
-              enSub: '17 deep encyclopedic articles',
-            },
-            {
-              key: 'audio',
-              slug: 'audio',
-              icon: <Headphones className="w-5 h-5" />,
-              ar: 'نوادر الحفلات والابتهالات',
-              arSub: 'تلاوات نادرة و٢٤٩+ قارئاً',
-              en: 'Rare Concerts & Reciters',
-              enSub: 'Rare live recitations & Ibtihalat',
-            },
-            {
-              key: 'tafsir',
-              slug: 'tafsir',
-              icon: <BookOpen className="w-5 h-5" />,
-              ar: 'التفسير والـ ٩ لغات',
-              arSub: '٦ تفاسير معتمدة وترجمات حية',
-              en: 'Tafsir & 9 Languages',
-              enSub: '6 authentic Tafsirs live',
-            },
-            {
-              key: 'hadith',
-              slug: 'hadith',
-              icon: <ScrollText className="w-5 h-5" />,
-              ar: 'الحديث والسنة',
-              arSub: 'البخاري ومسلم والنووية',
-              en: 'Hadith & Sunnah',
-              enSub: 'Bukhari, Muslim & Nawawi',
-            },
-            {
-              key: 'buds-videos',
-              slug: 'buds',
-              branchId: 'videos',
-              icon: <Film className="w-5 h-5" />,
-              ar: 'سينما براعم الزاهد',
-              arSub: '٢٣ حلقة مرئية لقصص الأنبياء',
-              en: 'Al-Zahid Buds Cinema',
-              enSub: '23 claymation Prophet episodes',
-            },
-            {
-              key: 'buds-yalla-nalab',
-              slug: 'buds',
-              branchId: 'yalla-nalab',
-              icon: <span className="text-xl leading-none inline-block animate-bounce" aria-hidden="true">🎮</span>,
-              ar: 'يلا نلعب! (١٢ لعبة بالمستويات)',
-              arSub: 'مراحل · نجوم · أوسمة إنجاز للأطفال',
-              en:
-                locale === 'es'
-                  ? '¡A Jugar! (12 juegos)'
-                  : locale === 'fr'
-                    ? 'Jouons ! (12 jeux)'
-                    : locale === 'nl'
-                      ? 'Spelen! (12 spellen)'
-                      : locale === 'de'
-                        ? 'Spielen! (12 Spiele)'
-                        : locale === 'tr'
-                          ? 'Oynayalım! (12 Oyun)'
-                          : locale === 'id'
-                            ? 'Ayo Main! (12 Game)'
-                            : locale === 'it'
-                              ? 'Giochiamo! (12 giochi)'
-                              : "Let's Play! (12 Games)",
-              enSub:
-                locale === 'es'
-                  ? 'Niveles · Estrellas · Medallas'
-                  : locale === 'fr'
-                    ? 'Niveaux · Étoiles · Badges'
-                    : locale === 'nl'
-                      ? 'Levels · Sterren · Badges'
-                      : locale === 'de'
-                        ? 'Level · Sterne · Abzeichen'
-                        : locale === 'tr'
-                          ? 'Seviye · Yıldız · Rozetler'
-                          : locale === 'id'
-                            ? 'Level · Bintang · Lencana'
-                            : locale === 'it'
-                              ? 'Livelli · Stelle · Medaglie'
-                              : 'Levels · 3 Stages · Kids Badges',
-            },
-            {
-              key: 'school-radio',
-              slug: 'buds',
-              openSchoolRadio: true,
-              icon: <span className="text-xl leading-none inline-block" aria-hidden="true">🎙️</span>,
-              ar: 'الإذاعة المدرسية',
-              arSub: 'مقترح يومي متجدد · نسخ وPDF وJPG',
-              en:
-                locale === 'es'
-                  ? 'Radio Escolar'
-                  : locale === 'fr'
-                    ? 'Radio Scolaire'
-                    : locale === 'nl'
-                      ? 'Schoolradio'
-                      : locale === 'de'
-                        ? 'Schulradio'
-                        : locale === 'tr'
-                          ? 'Okul Radyosu'
-                          : locale === 'id'
-                            ? 'Radio Sekolah'
-                            : locale === 'it'
-                              ? 'Radio Scolastica'
-                              : 'School Radio',
-              enSub:
-                locale === 'es'
-                  ? 'Guion diario · Copiar, PDF y JPG'
-                  : locale === 'fr'
-                    ? 'Programme du jour · Copier, PDF & JPG'
-                    : locale === 'nl'
-                      ? 'Dagelijks programma · PDF & JPG'
-                      : locale === 'de'
-                        ? 'Tägliches Programm · PDF & JPG'
-                        : locale === 'tr'
-                          ? 'Günlük program · Kopyala, PDF & JPG'
-                          : locale === 'id'
-                            ? 'Naskah harian · Salin, PDF & JPG'
-                            : locale === 'it'
-                              ? 'Programma del giorno · PDF e JPG'
-                              : 'Fresh daily script · Copy, PDF & JPG',
-            },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => {
-                if ('openSchoolRadio' in item && item.openSchoolRadio) {
-                  window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
-                  return;
-                }
-                navigate({
-                  view: 'encyclopedia',
-                  slug: item.slug,
-                  ...(item.branchId ? { branchId: item.branchId } : {}),
-                });
-              }}
-              className="text-start p-3.5 sm:p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-2"
-            >
-              <div className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                {item.icon}
-              </div>
-              <div>
-                <div className="font-editorial text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                  {isAr ? item.ar : item.en}
-                </div>
-                <div className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
-                  {isAr ? item.arSub : item.enSub}
-                </div>
-              </div>
-            </button>
-          ))}
+          {(() => {
+            const rawQuickItems = [
+              {
+                key: 'quran',
+                slug: 'quran',
+                icon: <BookOpen className="w-5 h-5" />,
+                ar: 'المصحف وفهرس السور',
+                arSub: '١١٤ سورة ومدرّب الحفظ والختمة',
+                en: 'Noble Quran & 114 Surahs',
+                enSub: 'Mushaf, index, Hifz & Khatmah',
+              },
+              {
+                key: 'tafsir',
+                slug: 'tafsir',
+                icon: <BookOpen className="w-5 h-5" />,
+                ar: 'التفسير والـ ٩ لغات',
+                arSub: '٦ تفاسير معتمدة وترجمات حية',
+                en: 'Tafsir & 9 Languages',
+                enSub: '6 authentic Tafsirs live',
+              },
+              {
+                key: 'hadith',
+                slug: 'hadith',
+                icon: <ScrollText className="w-5 h-5" />,
+                ar: 'الحديث والسنة',
+                arSub: 'البخاري ومسلم والنووية',
+                en: 'Hadith & Sunnah',
+                enSub: 'Bukhari, Muslim & Nawawi',
+              },
+              {
+                key: 'fiqh',
+                slug: 'fiqh',
+                icon: <Scale className="w-5 h-5" />,
+                ar: 'فقه السنّة والحاسبات',
+                arSub: '١٢ كتاباً والزكاة والمواريث',
+                en: 'Fiqh al-Sunnah & Tools',
+                enSub: '12 books, Zakah & Inheritance',
+              },
+              {
+                key: 'library',
+                slug: 'library',
+                icon: <Library className="w-5 h-5" />,
+                ar: 'مكتبة كبار العلماء',
+                arSub: '١٣ موسوعة أزهرية كاملة',
+                en: 'Grand Scholars Library',
+                enSub: '13 complete Al-Azhar encyclopedias',
+              },
+              {
+                key: 'audio',
+                slug: 'audio',
+                icon: <Headphones className="w-5 h-5" />,
+                ar: 'نوادر الحفلات والابتهالات',
+                arSub: 'تلاوات نادرة و٢٤٩+ قارئاً',
+                en: 'Rare Concerts & Reciters',
+                enSub: 'Rare live recitations & Ibtihalat',
+              },
+              {
+                key: 'community',
+                slug: 'community',
+                icon: <Users className="w-5 h-5" />,
+                ar: 'الأسرة والمجتمع',
+                arSub: 'شجرة العائلة والختمة والتكافل',
+                en: 'Family & Community',
+                enSub: 'Family tree, Khatmah & solidarity',
+              },
+              {
+                key: 'yaqeen',
+                slug: 'yaqeen',
+                icon: <ShieldCheck className="w-5 h-5" />,
+                ar: 'اليقين والشهادات',
+                arSub: '١٧ مقالاً موسوعياً وشهادة إتمام',
+                en: 'Yaqeen & Certificates',
+                enSub: '17 deep articles & completion certificate',
+              },
+              {
+                key: 'buds-videos',
+                slug: 'buds',
+                branchId: 'videos',
+                icon: <Film className="w-5 h-5" />,
+                ar: 'سينما براعم الزاهد',
+                arSub: '٢٣ حلقة مرئية لقصص الأنبياء',
+                en: 'Al-Zahid Buds Cinema',
+                enSub: '23 claymation Prophet episodes',
+              },
+              {
+                key: 'buds-yalla-nalab',
+                slug: 'buds',
+                branchId: 'yalla-nalab',
+                icon: <span className="text-xl leading-none inline-block animate-bounce" aria-hidden="true">🎮</span>,
+                ar: 'يلا نلعب',
+                arSub: 'مراحل · نجوم · أوسمة إنجاز للأطفال',
+                en:
+                  locale === 'es'
+                    ? '¡A Jugar!'
+                    : locale === 'fr'
+                      ? 'Jouons !'
+                      : locale === 'nl'
+                        ? 'Spelen!'
+                        : locale === 'de'
+                          ? 'Spielen!'
+                          : locale === 'tr'
+                            ? 'Oynayalım!'
+                            : locale === 'id'
+                              ? 'Ayo Main!'
+                              : locale === 'it'
+                                ? 'Giochiamo!'
+                                : "Let's Play",
+                enSub:
+                  locale === 'es'
+                    ? 'Niveles · Estrellas · Medallas'
+                    : locale === 'fr'
+                      ? 'Niveaux · Étoiles · Badges'
+                      : locale === 'nl'
+                        ? 'Levels · Sterren · Badges'
+                        : locale === 'de'
+                          ? 'Level · Sterne · Abzeichen'
+                          : locale === 'tr'
+                            ? 'Seviye · Yıldız · Rozetler'
+                            : locale === 'id'
+                              ? 'Level · Bintang · Lencana'
+                              : locale === 'it'
+                                ? 'Livelli · Stelle · Medaglie'
+                                : 'Levels · 3 Stages · Kids Badges',
+              },
+              {
+                key: 'school-radio',
+                slug: 'buds',
+                openSchoolRadio: true,
+                icon: <span className="text-xl leading-none inline-block" aria-hidden="true">🎙️</span>,
+                ar: 'الإذاعة المدرسية',
+                arSub: 'مقترح يومي متجدد · نسخ وPDF وJPG',
+                en:
+                  locale === 'es'
+                    ? 'Radio Escolar'
+                    : locale === 'fr'
+                      ? 'Radio Scolaire'
+                      : locale === 'nl'
+                        ? 'Schoolradio'
+                        : locale === 'de'
+                          ? 'Schulradio'
+                          : locale === 'tr'
+                            ? 'Okul Radyosu'
+                            : locale === 'id'
+                              ? 'Radio Sekolah'
+                              : locale === 'it'
+                                ? 'Radio Scolastica'
+                                : 'School Radio',
+                enSub:
+                  locale === 'es'
+                    ? 'Guion diario · Copiar, PDF y JPG'
+                    : locale === 'fr'
+                      ? 'Programme du jour · Copier, PDF & JPG'
+                      : locale === 'nl'
+                        ? 'Dagelijks programma · PDF & JPG'
+                        : locale === 'de'
+                          ? 'Tägliches Programm · PDF & JPG'
+                          : locale === 'tr'
+                            ? 'Günlük program · Kopyala, PDF & JPG'
+                            : locale === 'id'
+                              ? 'Naskah harian · Salin, PDF & JPG'
+                              : locale === 'it'
+                                ? 'Programma del giorno · PDF e JPG'
+                                : 'Fresh daily script · Copy, PDF & JPG',
+              },
+            ];
+
+            const hiddenQuick = new Set(settings.menu.hiddenQuickLaunchIds || []);
+            const quickOrder = settings.menu.quickLaunchOrder;
+            const rankMap = new Map<string, number>();
+            if (Array.isArray(quickOrder) && quickOrder.length > 0) {
+              quickOrder.forEach((id, i) => rankMap.set(id, i));
+            }
+            const quickItems = rawQuickItems
+              .filter((item) => !hiddenQuick.has(item.key))
+              .sort((a, b) => {
+                const ra = rankMap.has(a.key) ? rankMap.get(a.key)! : 999;
+                const rb = rankMap.has(b.key) ? rankMap.get(b.key)! : 999;
+                return ra - rb;
+              });
+
+            return quickItems.map((item) => {
+              const labelOverride = settings.menu.quickLaunchLabels?.[item.key];
+              const resolvedTitle = isAr
+                ? labelOverride?.ar?.trim() || item.ar
+                : labelOverride?.en?.trim() || item.en;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    if ('openSchoolRadio' in item && item.openSchoolRadio) {
+                      window.dispatchEvent(new CustomEvent('zahed:open-rafiqi-school-radio'));
+                      return;
+                    }
+                    navigate({
+                      view: 'encyclopedia',
+                      slug: item.slug,
+                      ...('branchId' in item && item.branchId ? { branchId: item.branchId } : {}),
+                    });
+                  }}
+                  className="text-start p-3.5 sm:p-4 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-2"
+                >
+                  <div className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                    {item.icon}
+                  </div>
+                  <div>
+                    <div className="font-editorial text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                      {resolvedTitle}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
+                      {isAr ? item.arSub : item.enSub}
+                    </div>
+                  </div>
+                </button>
+              );
+            });
+          })()}
         </div>
       </section>
 
@@ -935,7 +969,11 @@ export const HomePage: React.FC = () => {
                       </div>
 
                       <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors">
-                        {uiStrings.encyclopediaTitles[enc.id] || enc.title[lang]}
+                        {(isAr
+                          ? settings.menu.encyclopediaLabels?.[enc.id]?.ar?.trim()
+                          : settings.menu.encyclopediaLabels?.[enc.id]?.en?.trim()) ||
+                          uiStrings.encyclopediaTitles[enc.id] ||
+                          enc.title[lang]}
                       </h4>
 
                       <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">

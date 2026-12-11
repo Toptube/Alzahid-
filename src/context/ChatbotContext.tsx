@@ -25,6 +25,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { playReminderMelody } from '../lib/worshipAudioEngine';
+import { fireBrowserAlertIfEnabled } from '../lib/browserPushService';
 import { useAuth } from './AuthContext';
 import {
   DEFAULT_CHATBOT_SETTINGS,
@@ -146,6 +147,8 @@ interface ChatbotContextValue {
   settings: ChatbotSettingsConfig;
   settingsLoaded: boolean;
   unansweredList: ChatbotUnansweredRecord[];
+  pendingAdminQuestions: ChatbotUnansweredRecord[];
+  pendingAdminCount: number;
   feedbackList: ChatbotFeedbackRecord[];
   myAnsweredQuestions: ChatbotUnansweredRecord[];
   myUnreadReplies: ChatbotUnansweredRecord[];
@@ -197,6 +200,8 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [adminLoading, setAdminLoading] = useState(false);
 
   const prevUnreadCountRef = useRef<number>(-1);
+  const prevAdminPendingRef = useRef<number>(-1);
+  const [liveAdminPending, setLiveAdminPending] = useState<ChatbotUnansweredRecord[]>([]);
 
   // 1. Load public chatbot_settings/main once on mount
   useEffect(() => {
@@ -372,13 +377,76 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const unreadSupportReplyCount = myUnreadReplies.length;
 
-  // Play gentle melodic chime once whenever unread support replies increase!
+  // Play gentle melodic chime + native browser notification whenever unread support replies increase!
   useEffect(() => {
     if (prevUnreadCountRef.current >= 0 && unreadSupportReplyCount > prevUnreadCountRef.current) {
       playReminderMelody();
+      const latest = myUnreadReplies[0];
+      void fireBrowserAlertIfEnabled({
+        kind: 'support_or_admin',
+        title: 'وصلك رد جديد من دعم موسوعة الزاهد',
+        body: latest?.adminReply
+          ? latest.adminReply.slice(0, 120)
+          : 'افتح رفيقي الزاهد أو جرس الإشعارات لقراءة الرد الآن.',
+        tag: `zahed-support-reply-${latest?.id || Date.now()}`,
+      });
     }
     prevUnreadCountRef.current = unreadSupportReplyCount;
-  }, [unreadSupportReplyCount]);
+  }, [unreadSupportReplyCount, myUnreadReplies]);
+
+  // 2.6. LIVE Real-Time Listener for Staff / Super Admin on incoming user questions & tickets
+  useEffect(() => {
+    if (!user || (!isEditor && !isReviewer && !isSuperAdmin)) {
+      setLiveAdminPending([]);
+      prevAdminPendingRef.current = -1;
+      return;
+    }
+
+    const q = query(
+      collection(db, 'chatbot_unanswered'),
+      orderBy('createdAt', 'desc'),
+      limit(45)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const allRows = snap.docs.map((d) =>
+          mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
+        );
+        const pendingRows = allRows.filter(
+          (r) => r.status === 'pending' && !(r.adminReply && r.adminReply.trim().length > 0)
+        );
+        setLiveAdminPending(pendingRows);
+        setUnansweredList((prev) => (prev.length === 0 ? allRows : allRows));
+      },
+      () => {
+        // Silently degrade if offline
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user, isEditor, isReviewer, isSuperAdmin]);
+
+  const pendingAdminQuestions = liveAdminPending;
+  const pendingAdminCount = liveAdminPending.length;
+
+  // Chime + native browser alert for Super Admin / Staff whenever a new user question arrives!
+  useEffect(() => {
+    if (prevAdminPendingRef.current >= 0 && pendingAdminCount > prevAdminPendingRef.current) {
+      playReminderMelody();
+      const newest = liveAdminPending[0];
+      void fireBrowserAlertIfEnabled({
+        kind: 'support_or_admin',
+        title: 'رسالة جديدة في صندوق السوبر أدمن — الزاهد',
+        body: newest
+          ? `${newest.askerName || 'زائر'}: ${newest.questionText.slice(0, 110)}`
+          : 'وصل سؤال جديد من أحد الزوار بانتظار الرد.',
+        tag: `zahed-admin-ticket-${newest?.id || Date.now()}`,
+      });
+    }
+    prevAdminPendingRef.current = pendingAdminCount;
+  }, [pendingAdminCount, liveAdminPending]);
 
   // 3. Load Admin CMS Chatbot Inbox & Feedback (Editors & Reviewers)
   const loadAdminChatbotData = useCallback(async () => {
@@ -746,6 +814,8 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       settings,
       settingsLoaded,
       unansweredList,
+      pendingAdminQuestions,
+      pendingAdminCount,
       feedbackList,
       myAnsweredQuestions,
       myUnreadReplies,
@@ -764,6 +834,8 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       settings,
       settingsLoaded,
       unansweredList,
+      pendingAdminQuestions,
+      pendingAdminCount,
       feedbackList,
       myAnsweredQuestions,
       myUnreadReplies,

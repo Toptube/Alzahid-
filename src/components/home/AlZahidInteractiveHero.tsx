@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useCms } from '../../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../../data/scholarsRegistry';
 import type { AppLocale } from '../../i18n/languages';
@@ -407,15 +408,15 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     it: 'Bambini Al-Zahid',
   },
   'yalla-nalab': {
-    ar: 'يلا نلعب! (١٢ لعبة)',
-    en: "Let's Play! (12)",
-    es: '¡A Jugar! (12)',
-    fr: 'Jouons ! (12)',
-    nl: 'Spelen! (12)',
-    de: 'Spielen! (12)',
-    tr: 'Oynayalım! (12)',
-    id: 'Ayo Main! (12)',
-    it: 'Giochiamo! (12)',
+    ar: 'يلا نلعب',
+    en: "Let's Play",
+    es: '¡A Jugar!',
+    fr: 'Jouons !',
+    nl: 'Spelen!',
+    de: 'Spielen!',
+    tr: 'Oynayalım!',
+    id: 'Ayo Main!',
+    it: 'Giochiamo!',
   },
   'school-radio': {
     ar: 'الإذاعة المدرسية',
@@ -641,15 +642,15 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     it: 'Apri Mondo Bambini',
   },
   'yalla-nalab': {
-    ar: 'ابدأ اللعب الآن (١٢ لعبة بالمستويات)',
-    en: 'Play 12 Multi-Stage Kids Games',
-    es: 'Jugar 12 juegos con niveles',
-    fr: 'Jouer aux 12 jeux par niveaux',
-    nl: 'Speel 12 kinderspellen',
-    de: '12 Kinderspiele spielen',
-    tr: '12 Seviyeli Oyunu Oyna',
-    id: 'Mainkan 12 Game Edukasi',
-    it: 'Gioca ai 12 giochi a livelli',
+    ar: 'افتح عالم يلا نلعب الآن',
+    en: 'Play Interactive Kids Games',
+    es: 'Jugar juegos con niveles',
+    fr: 'Jouer aux jeux par niveaux',
+    nl: 'Speel kinderspellen',
+    de: 'Kinderspiele spielen',
+    tr: 'Seviyeli Oyunları Oyna',
+    id: 'Mainkan Game Edukasi',
+    it: 'Gioca ai giochi a livelli',
   },
   'school-radio': {
     ar: 'افتح الإذاعة المدرسية في رفيقي',
@@ -711,7 +712,7 @@ interface TourStation {
   slugs: string[];
 }
 
-const ALL_WORLD_STATIONS: TourStation[] = [
+export const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'quran',
     emoji: '📖',
@@ -761,6 +762,42 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['audio'],
   },
   {
+    id: 'hadith',
+    emoji: '📜',
+    titleAr: 'موسوعة الحديث الشريف والدواوين التسعة الموثّقة',
+    titleEn: 'Authentic Hadith Encyclopedia & Nine Major Collections',
+    storyAr: 'تصفّح صحيح البخاري ومسلم وسنن أبي داود والترمذي والنسائي وابن ماجه والموطأ مع الشرح والتخريج وغريب الحديث ومختارات حديث اليوم.',
+    storyEn: 'Browse Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawud, Tirmidhi, Nasai, Ibn Majah, and Muwatta with verification grades, glossary, and daily curated Hadith.',
+    highlightsAr: ['دواوين السنة النبوية التسعة', 'درجة الصحة ومعجم الغريب', 'بحث فوري ونسخ موثّق'],
+    highlightsEn: ['Nine classic Hadith collections', 'Authenticity grades & glossary', 'Instant search & verified copy'],
+    route: { view: 'encyclopedia', slug: 'hadith' },
+    slugs: ['hadith'],
+  },
+  {
+    id: 'scholars-compare',
+    emoji: '📚',
+    titleAr: 'مقارنة الآراء والمنهج بين ١٣ من كبار العلماء الأزهريين',
+    titleEn: 'Side-by-Side Comparison Across 13 Al-Azhar Grand Scholars',
+    storyAr: 'اختر ٢ أو ٣ من كبار العلماء (الشعراوي، الغزالي، متولي، القرضاوي، زغلول النجار، حسنين مخلوف، علي جمعة وغيرهم) وقارن آراءهم وأدلتهم جنباً إلى جنب في ٦ محاور علمية.',
+    storyEn: 'Compare 2–3 of our 13 Al-Azhar Grand Scholars side by side across 6 scholarly themes with Quran/Hadith proofs and direct links to full volumes.',
+    highlightsAr: ['١٣ موسوعة كاملة لكبار العلماء', 'مقارنة ٢–٣ علماء جنباً إلى جنب', 'توثيق أزهري معتمد بـ ٩ لغات'],
+    highlightsEn: ['13 complete Grand Scholar volumes', 'Compare 2–3 scholars side by side', 'Al-Azhar verified in 9 languages'],
+    route: { view: 'encyclopedia', slug: 'library', branchId: 'compare' },
+    slugs: ['library'],
+  },
+  {
+    id: 'fiqh',
+    emoji: '⚖️',
+    titleAr: 'موسوعة فقه السنّة (٣ مجلدات)، الزكاة والمواريث، ودليل المغترب',
+    titleEn: '3-Volume Fiqh al-Sunnah, Zakah/Inheritance & Traveler Guide',
+    storyAr: 'اقرأ كتاب «فقه السنّة» كاملاً بفهرس منسدل واختبار فقهي تفاعلي، واحسب زكاتك حسب بلدك والمواريث الشرعية ودليل الحج والعمرة، وارجع لدليل المسافر والمغترب.',
+    storyEn: 'Read all 3 volumes of Fiqh al-Sunnah with collapsible menus and quiz, calculate country-linked Zakah & Inheritance, follow Hajj/Umrah steps, and consult the Traveler & Abroad Guide.',
+    highlightsAr: ['فقه السنّة الكاملة + اختبار', 'حاسبة الزكاة والمواريث والحج', 'دليل المسافر والمغترب'],
+    highlightsEn: ['Complete Fiqh al-Sunnah + Quiz', 'Zakah, Inheritance & Hajj tools', 'Traveler & Muslims Abroad Guide'],
+    route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
+    slugs: ['fiqh', 'fatwa'],
+  },
+  {
     id: 'inheritance',
     emoji: '⚖️',
     titleAr: 'حاسبة المواريث الشرعية — أنصبة دقيقة مع الحجب والعول والرد',
@@ -785,30 +822,6 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['fiqh'],
   },
   {
-    id: 'scholars-compare',
-    emoji: '📚',
-    titleAr: 'مقارنة الآراء والمنهج بين ١٣ من كبار العلماء الأزهريين',
-    titleEn: 'Side-by-Side Comparison Across 13 Al-Azhar Grand Scholars',
-    storyAr: 'اختر ٢ أو ٣ من كبار العلماء (الشعراوي، الغزالي، متولي، القرضاوي، زغلول النجار، حسنين مخلوف، علي جمعة وغيرهم) وقارن آراءهم وأدلتهم جنباً إلى جنب في ٦ محاور علمية.',
-    storyEn: 'Compare 2–3 of our 13 Al-Azhar Grand Scholars side by side across 6 scholarly themes with Quran/Hadith proofs and direct links to full volumes.',
-    highlightsAr: ['١٣ موسوعة كاملة لكبار العلماء', 'مقارنة ٢–٣ علماء جنباً إلى جنب', 'توثيق أزهري معتمد بـ ٩ لغات'],
-    highlightsEn: ['13 complete Grand Scholar volumes', 'Compare 2–3 scholars side by side', 'Al-Azhar verified in 9 languages'],
-    route: { view: 'encyclopedia', slug: 'library', branchId: 'compare' },
-    slugs: ['library'],
-  },
-  {
-    id: 'yaqeen-tracks',
-    emoji: '🏆',
-    titleAr: 'مسارات القراءة الموجهة في اليقين والبراهين + شهادات الإتمام',
-    titleEn: 'Guided Reading Tracks in Yaqeen & Completion Certificates',
-    storyAr: 'اتبع مسارات قراءة منهجية في الرد على الشبهات وبناء اليقين الإيماني، واحصل فور إتمامها على شهادة تقدير باسمك قابلة للمعاينة والحفظ والمشاركة.',
-    storyEn: 'Follow structured reading paths answering modern doubts and earn a personalized printable completion certificate ready to preview and share.',
-    highlightsAr: ['مسارات قراءة منهجية مرتّبة', 'شهادة إتمام رسمية باسمك', '١٧ مقالاً موسوعياً موثّقاً'],
-    highlightsEn: ['Structured reading tracks', 'Personalized completion certificate', '17 deep verified articles'],
-    route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' },
-    slugs: ['yaqeen'],
-  },
-  {
     id: 'rare-audio',
     emoji: '🎙️',
     titleAr: 'نوادر الحفلات التاريخية، ٣٠ ابتهال رمضان، وأدعية محمد جبريل',
@@ -821,30 +834,6 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['audio'],
   },
   {
-    id: 'hadith',
-    emoji: '📜',
-    titleAr: 'موسوعة الحديث الشريف والدواوين التسعة الموثّقة',
-    titleEn: 'Authentic Hadith Encyclopedia & Nine Major Collections',
-    storyAr: 'تصفّح صحيح البخاري ومسلم وسنن أبي داود والترمذي والنسائي وابن ماجه والموطأ مع الشرح والتخريج وغريب الحديث ومختارات حديث اليوم.',
-    storyEn: 'Browse Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawud, Tirmidhi, Nasai, Ibn Majah, and Muwatta with verification grades, glossary, and daily curated Hadith.',
-    highlightsAr: ['دواوين السنة النبوية التسعة', 'درجة الصحة ومعجم الغريب', 'بحث فوري ونسخ موثّق'],
-    highlightsEn: ['Nine classic Hadith collections', 'Authenticity grades & glossary', 'Instant search & verified copy'],
-    route: { view: 'encyclopedia', slug: 'hadith' },
-    slugs: ['hadith'],
-  },
-  {
-    id: 'fiqh',
-    emoji: '⚖️',
-    titleAr: 'موسوعة فقه السنّة (٣ مجلدات)، الزكاة والمواريث، ودليل المغترب',
-    titleEn: '3-Volume Fiqh al-Sunnah, Zakah/Inheritance & Traveler Guide',
-    storyAr: 'اقرأ كتاب «فقه السنّة» كاملاً بفهرس منسدل واختبار فقهي تفاعلي، واحسب زكاتك حسب بلدك والمواريث الشرعية ودليل الحج والعمرة، وارجع لدليل المسافر والمغترب.',
-    storyEn: 'Read all 3 volumes of Fiqh al-Sunnah with collapsible menus and quiz, calculate country-linked Zakah & Inheritance, follow Hajj/Umrah steps, and consult the Traveler & Abroad Guide.',
-    highlightsAr: ['فقه السنّة الكاملة + اختبار', 'حاسبة الزكاة والمواريث والحج', 'دليل المسافر والمغترب'],
-    highlightsEn: ['Complete Fiqh al-Sunnah + Quiz', 'Zakah, Inheritance & Hajj tools', 'Traveler & Muslims Abroad Guide'],
-    route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' },
-    slugs: ['fiqh', 'fatwa'],
-  },
-  {
     id: 'aqidah',
     emoji: '☀️',
     titleAr: 'أسماء الله الحسنى، العقيدة الصافية، واليقين والبراهين',
@@ -853,7 +842,7 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     storyEn: 'Reflect on all 99 Beautiful Names of Allah with daily takeaways, clear foundations of creed, and the Certainty & Proofs encyclopedia answering doubts.',
     highlightsAr: ['أسماء الله الحسنى الـ ٩٩', 'اسم الله اليومي وتدبّره', 'موسوعة اليقين والبراهين (الرد على الشبهات)'],
     highlightsEn: ['All 99 Beautiful Names', 'Daily Name reflection', 'Certainty & Proofs (Answering Doubts)'],
-    route: { view: 'encyclopedia', slug: 'yaqeen' },
+    route: { view: 'encyclopedia', slug: 'aqidah' },
     slugs: ['aqidah', 'yaqeen'],
   },
   {
@@ -893,6 +882,30 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['tazkiyah', 'ethics'],
   },
   {
+    id: 'family-community',
+    emoji: '🏡',
+    titleAr: 'شجرة العائلة التفاعلية، التواصل العائلي الخاص، والأسرة والمجتمع',
+    titleEn: 'Interactive Family Tree, Private Family Chat & Community',
+    storyAr: 'أنشئ شجرة عائلتك داخل حسابك، أرسل روابط دعوة ذكية حسب العمر، تواصل في مجموعة عائلتك الخاصة، وتابع نجوم أطفالك وحلقات الختمة العائلية ومجتمع الزاهد.',
+    storyEn: 'Build your interactive Family Tree inside your profile, send age-smart invite links, chat privately with family, track your kids’ stars, and join Family Khatmah Circles.',
+    highlightsAr: ['شجرة العائلة + دعوات ذكية بالعمر', 'التواصل العائلي الخاص', 'حِلَق الختمة العائلية والمجتمع'],
+    highlightsEn: ['Family Tree & age-smart invites', 'Private family group chat', 'Family Khatmah & Community'],
+    route: { view: 'encyclopedia', slug: 'community' },
+    slugs: ['family', 'community', 'dawah', 'economics', 'science'],
+  },
+  {
+    id: 'yaqeen-tracks',
+    emoji: '🏆',
+    titleAr: 'مسارات القراءة الموجهة في اليقين والبراهين + شهادات الإتمام',
+    titleEn: 'Guided Reading Tracks in Yaqeen & Completion Certificates',
+    storyAr: 'اتبع مسارات قراءة منهجية في الرد على الشبهات وبناء اليقين الإيماني، واحصل فور إتمامها على شهادة تقدير باسمك قابلة للمعاينة والحفظ والمشاركة.',
+    storyEn: 'Follow structured reading paths answering modern doubts and earn a personalized printable completion certificate ready to preview and share.',
+    highlightsAr: ['مسارات قراءة منهجية مرتّبة', 'شهادة إتمام رسمية باسمك', '١٧ مقالاً موسوعياً موثّقاً'],
+    highlightsEn: ['Structured reading tracks', 'Personalized completion certificate', '17 deep verified articles'],
+    route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' },
+    slugs: ['yaqeen'],
+  },
+  {
     id: 'kids',
     emoji: '🌱',
     titleAr: 'براعم الزاهد — سينما قصص الأنبياء والقصص التربوية والألعاب',
@@ -907,12 +920,12 @@ const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'yalla-nalab',
     emoji: '🎮',
-    titleAr: '«يلا نلعب» — ١٢ لعبة إسلامية تفاعلية بالمستويات والمراحل والأوسمة!',
-    titleEn: '“Yalla Nalab” — 12 Multi-Stage Islamic Games with Levels & Badges!',
-    storyAr: 'سباق النور السريع، حارس التجويد، ميدان المتشابهات المربوط بمحفوظات طفلك، محقق الفقه الأزهري، التاجر الأمين، متاهة السيرة، مدينة الوقف، وسفينة الأذكار — بنظام ١٠ مستويات و٣ مراحل لكل لعبة!',
-    storyEn: 'Light Speed Racer, Tajweed Guardian, Hifz-linked Mutashabihat Arena, Al-Azhar Fiqh Detective, Honest Merchant, Seerah Maze, Waqf City & Letter Ship — with 10 XP levels and 3 stages each!',
-    highlightsAr: ['١٢ لعبة تفاعلية بـ ٣ مراحل لكل لعبة', '١٠ مستويات + ١٠ أوسمة إنجاز', 'مربوطة بمدرب الحفظ والموسوعات'],
-    highlightsEn: ['12 games with 3 progressive stages', '10 XP levels + 10 achievement badges', 'Connected to Hifz & Encyclopedias'],
+    titleAr: '«يلا نلعب» — ألعاب إسلامية تفاعلية بالمستويات والمراحل والأوسمة!',
+    titleEn: '“Let’s Play” — Interactive Multi-Stage Islamic Games & Badges!',
+    storyAr: 'سباق النور السريع، حارس التجويد، ميدان المتشابهات المربوط بمحفوظات طفلك، محقق الفقه الأزهري، التاجر الأمين، متاهة السيرة، مدينة الوقف، وسفينة الأذكار — بنظام المستويات والمراحل!',
+    storyEn: 'Light Speed Racer, Tajweed Guardian, Hifz-linked Mutashabihat Arena, Al-Azhar Fiqh Detective, Honest Merchant, Seerah Maze, Waqf City & Letter Ship — with XP levels and progressive stages!',
+    highlightsAr: ['ألعاب تفاعلية بـ ٣ مراحل لكل لعبة', 'نظام مستويات وأوسمة إنجاز', 'مربوطة بمدرب الحفظ والموسوعات'],
+    highlightsEn: ['Multi-stage progressive games', 'XP levels & achievement badges', 'Connected to Hifz & Encyclopedias'],
     route: { view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' },
     slugs: ['buds'],
   },
@@ -927,18 +940,6 @@ const ALL_WORLD_STATIONS: TourStation[] = [
     highlightsEn: ['Tailored for Primary, Prep & Secondary', 'Instant preview & 1-click copy', 'Direct printable PDF & JPG download'],
     openRafiqi: true,
     slugs: ['buds'],
-  },
-  {
-    id: 'family-community',
-    emoji: '🏡',
-    titleAr: 'شجرة العائلة التفاعلية، التواصل العائلي الخاص، والأسرة والمجتمع',
-    titleEn: 'Interactive Family Tree, Private Family Chat & Community',
-    storyAr: 'أنشئ شجرة عائلتك داخل حسابك، أرسل روابط دعوة ذكية حسب العمر، تواصل في مجموعة عائلتك الخاصة، وتابع نجوم أطفالك وحلقات الختمة العائلية ومجتمع الزاهد.',
-    storyEn: 'Build your interactive Family Tree inside your profile, send age-smart invite links, chat privately with family, track your kids’ stars, and join Family Khatmah Circles.',
-    highlightsAr: ['شجرة العائلة + دعوات ذكية بالعمر', 'التواصل العائلي الخاص', 'حِلَق الختمة العائلية والمجتمع'],
-    highlightsEn: ['Family Tree & age-smart invites', 'Private family group chat', 'Family Khatmah & Community'],
-    route: { view: 'encyclopedia', slug: 'community' },
-    slugs: ['family', 'community', 'dawah', 'economics', 'science'],
   },
   {
     id: 'library-studio',
@@ -993,13 +994,29 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   extraHeroButtons,
 }) => {
   const { lang, locale, navigate } = useApp();
+  const { settings } = useCms();
   const isAr = lang === 'ar';
   const copy = HERO_SHELL_COPY[locale] || HERO_SHELL_COPY.ar;
+
+  const orderedStations = useMemo(() => {
+    const hidden = new Set(settings.menu.hiddenTourIds || []);
+    const customOrder = settings.menu.tourOrder;
+    const rankMap = new Map<string, number>();
+    if (Array.isArray(customOrder) && customOrder.length > 0) {
+      customOrder.forEach((id, i) => rankMap.set(id, i));
+    }
+    return ALL_WORLD_STATIONS.filter((st) => !hidden.has(st.id)).sort((a, b) => {
+      const ra = rankMap.has(a.id) ? rankMap.get(a.id)! : 999;
+      const rb = rankMap.has(b.id) ? rankMap.get(b.id)! : 999;
+      if (ra !== rb) return ra - rb;
+      return 0;
+    });
+  }, [settings.menu.tourOrder, settings.menu.hiddenTourIds]);
 
   const [focusedStationIdx, setFocusedStationIdx] = useState<number | null>(null);
   const station =
     focusedStationIdx !== null
-      ? ALL_WORLD_STATIONS[focusedStationIdx] || ALL_WORLD_STATIONS[0]
+      ? orderedStations[focusedStationIdx] || orderedStations[0]
       : null;
 
   const DirArrow = isAr ? ArrowLeft : ArrowRight;
@@ -1009,21 +1026,22 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   // Close station full-page sheet on Escape key
   useEffect(() => {
     if (focusedStationIdx === null) return;
+    const total = Math.max(1, orderedStations.length);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFocusedStationIdx(null);
       else if (e.key === 'ArrowRight') {
         setFocusedStationIdx((i) =>
-          i === null ? 0 : isAr ? (i - 1 + ALL_WORLD_STATIONS.length) % ALL_WORLD_STATIONS.length : (i + 1) % ALL_WORLD_STATIONS.length
+          i === null ? 0 : isAr ? (i - 1 + total) % total : (i + 1) % total
         );
       } else if (e.key === 'ArrowLeft') {
         setFocusedStationIdx((i) =>
-          i === null ? 0 : isAr ? (i + 1) % ALL_WORLD_STATIONS.length : (i - 1 + ALL_WORLD_STATIONS.length) % ALL_WORLD_STATIONS.length
+          i === null ? 0 : isAr ? (i + 1) % total : (i - 1 + total) % total
         );
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusedStationIdx, isAr]);
+  }, [focusedStationIdx, isAr, orderedStations.length]);
 
   const linkedEncyclopedias = useMemo(() => {
     if (!station || !station.slugs.length) return [];
@@ -1032,8 +1050,12 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       .filter((e): e is NonNullable<typeof e> => Boolean(e));
   }, [station]);
 
-  const getShortLabel = (id: string) =>
-    STATION_SHORT_LOCALE[id]?.[locale] || STATION_SHORT_LOCALE[id]?.en || id;
+  const getShortLabel = (id: string) => {
+    const override = settings.menu.tourLabels?.[id];
+    if (isAr && override?.ar?.trim()) return override.ar.trim();
+    if (!isAr && override?.en?.trim()) return override.en.trim();
+    return STATION_SHORT_LOCALE[id]?.[locale] || STATION_SHORT_LOCALE[id]?.en || id;
+  };
 
   const getCtaLabel = (id: string) =>
     STATION_CTA_LOCALE[id]?.[locale] || STATION_CTA_LOCALE[id]?.en || copy.exploreAllBtn;
@@ -1249,7 +1271,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
         {/* 2 columns side-by-side on mobile, 3 on tablet, 4 on desktop — full complete labels, zero truncation */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-          {ALL_WORLD_STATIONS.map((st, idx) => {
+          {orderedStations.map((st, idx) => {
             if (st.id === 'yalla-nalab') {
               return (
                 <button
@@ -1422,7 +1444,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               </div>
 
               <div className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                {focusedStationIdx + 1} / {ALL_WORLD_STATIONS.length}
+                {focusedStationIdx + 1} / {orderedStations.length}
               </div>
 
               <button
@@ -1516,7 +1538,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                   type="button"
                   onClick={() =>
                     setFocusedStationIdx(
-                      (focusedStationIdx - 1 + ALL_WORLD_STATIONS.length) % ALL_WORLD_STATIONS.length
+                      (focusedStationIdx - 1 + orderedStations.length) % orderedStations.length
                     )
                   }
                   className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--zahed-gold)]"
@@ -1527,7 +1549,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    setFocusedStationIdx((focusedStationIdx + 1) % ALL_WORLD_STATIONS.length)
+                    setFocusedStationIdx((focusedStationIdx + 1) % orderedStations.length)
                   }
                   className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--zahed-gold)]"
                 >

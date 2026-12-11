@@ -483,6 +483,11 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     description:
       'ولّد بطاقات دعائية عالية الدقة مع نص منشور ورابط مباشر لأي قسم في منصة الزاهد بضغطة زر.',
   },
+  'group-khatmah': {
+    title: 'الختمة الجماعية للقرآن الكريم بالرابط | الزاهد',
+    description:
+      'أنشئ ختمة جماعية لأسرتك أو أصدقائك أو صدقة جارية وشارك الرابط على واتساب وفيسبوك ليحجز كل شخص جزءاً ويتابع الإنجاز لحظياً (٣٠ جزءاً).',
+  },
   'my-library': {
     title: 'إنجازاتي وعاداتي وأورادي اليومية | الزاهد',
     description:
@@ -507,22 +512,59 @@ function getOgMetaForPath(pathname: string): RouteOgMeta {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0) return DEFAULT_OG;
   const first = segments[0].toLowerCase();
-  if (first === 'yaqeen' && segments[1]?.toLowerCase() === 'tracks') {
+  const second = segments[1]?.toLowerCase() || '';
+
+  if (first === 'quran' && second === 'mushaf') {
+    return {
+      title: 'المصحف الشريف المرتل والمفسّر مباشرة | الزاهد',
+      description:
+        'افتح المصحف الشريف بالرسم العثماني مباشرة مع الاستماع لكبار القرّاء، التفسير الميسّر وخواطر الشعراوي، والتحميل أوفلاين مجاناً.',
+    };
+  }
+  if (first === 'quran' && second === 'khatmah') {
+    return {
+      title: 'خطة ختم القرآن الكريم الذكية | الزاهد',
+      description:
+        'نظّم وردك اليومي لختم القرآن الكريم بسهولة مع متابعة الأجزاء والصفحات والتنبيه اليومي.',
+    };
+  }
+  if (first === 'quran' && second === 'thematic') {
+    return {
+      title: 'الشجرة الموضوعية للتدبّر القرآني | الزاهد',
+      description:
+        'تصفّح موضوعات القرآن الكريم مرتّبة في شجرة تدبّرية تفاعلية تنقلك للآيات وتفسيرها مباشرة.',
+    };
+  }
+  if (first === 'quran' && second === 'surah-index') {
+    return {
+      title: 'فهرس سور القرآن الكريم (١١٤ سورة) | الزاهد',
+      description:
+        'فهرس شامل لجميع سور القرآن الكريم الـ ١١٤ مع عدد الآيات والمكي والمدني والتشغيل الفوري.',
+    };
+  }
+  if (first === 'buds' && second === 'yalla-nalab') {
+    return {
+      title: 'يلا نلعب — ألعاب براعم الزاهد التربوية | الزاهد',
+      description:
+        'عالم ألعاب إسلامية هادف وآمن للأطفال بنظام مستويات ومراحل وأوسمة وشهادة بطل قابلة للطباعة.',
+    };
+  }
+  if (first === 'yaqeen' && second === 'tracks') {
     return {
       title: 'مسارات اليقين وشهادات الإتمام | الزاهد',
       description:
         'أكمل مسارات اليقين والبراهين الموجهة واحصل على شهادة إتمام رسمية عالية الدقة باسمك من موسوعة الزاهد.',
     };
   }
-  if (first === 'library' && segments[1]?.toLowerCase() === 'compare') {
+  if (first === 'library' && second === 'compare') {
     return {
       title: 'المقارنة المنهجية بين كبار العلماء | الزاهد',
       description:
         'قارن بين مناهج ومؤلفات كبار علماء الأزهر والأمة في العقيدة والفقه والتفسير والرد على الشبهات.',
     };
   }
-  if (first === 'encyclopedia' && segments[1]) {
-    return ROUTE_OG_MAP[segments[1].toLowerCase()] || DEFAULT_OG;
+  if (first === 'encyclopedia' && second) {
+    return ROUTE_OG_MAP[second] || DEFAULT_OG;
   }
   return ROUTE_OG_MAP[first] || DEFAULT_OG;
 }
@@ -582,8 +624,8 @@ function injectRouteSeoIntoHtml(
     `<meta name="twitter:image" content="${escImg}" />`
   );
 
-  // Inject og:url and canonical cleanly before </head>
-  const extraMeta = `    <meta property="og:url" content="${escUrl}" />\n    <link rel="canonical" href="${escUrl}" />\n  </head>`;
+  // Inject og:url, image dimensions, and canonical cleanly before </head>
+  const extraMeta = `    <meta property="og:url" content="${escUrl}" />\n    <meta property="og:image:width" content="512" />\n    <meta property="og:image:height" content="512" />\n    <link rel="canonical" href="${escUrl}" />\n  </head>`;
   out = out.replace(/<\/head>/i, extraMeta);
   return out;
 }

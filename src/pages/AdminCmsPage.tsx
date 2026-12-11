@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   BarChart3,
   BookOpenCheck,
   CheckCircle2,
@@ -10,7 +8,6 @@ import {
   DatabaseBackup,
   Download,
   Eye,
-  EyeOff,
   FileEdit,
   FileSpreadsheet,
   History,
@@ -40,11 +37,11 @@ import {
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  DEFAULT_CMS_MENU,
   DEFAULT_CMS_THEME,
   useCms,
 } from '../context/CmsContext';
 import { useContent } from '../context/ContentContext';
+import { useChatbot } from '../context/ChatbotContext';
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { HUMAN_EDITORIAL_DRAFTS, type EditorialCopyDraft } from '../data/editorialDrafts';
 import { db } from '../lib/firebase';
@@ -54,6 +51,7 @@ import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
 import { AdminContentManager } from '../components/admin/AdminContentManager';
 import { AdminBulkImportPanel } from '../components/admin/AdminBulkImportPanel';
 import { AdminChatbotPanel } from '../components/admin/AdminChatbotPanel';
+import { AdminMenuDragStudio } from '../components/admin/AdminMenuDragStudio';
 import type {
   AdminTab,
   AuditLogRecord,
@@ -65,7 +63,6 @@ import type {
   CmsPageRecord,
   CmsSiteSettings,
   ContentStatus,
-  EncyclopediaGroupId,
   Language,
   RightsStatus,
 } from '../types/zahed';
@@ -140,6 +137,11 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
     importCmsBackup,
   } = useCms();
   const { allEntries, publishedEntries } = useContent();
+  const { pendingAdminCount } = useChatbot();
+  const pendingReviewCount = useMemo(
+    () => allEntries.filter((e) => e.status === 'in_review').length,
+    [allEntries]
+  );
 
   const isAr = lang === 'ar';
   const isEditor = isVerified && (role === 'super_admin' || role === 'editor');
@@ -217,19 +219,6 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       loadAuditLogs();
     }
   }, [activeTab, isSuperAdmin, loadAuditLogs]);
-
-  // Ordered encyclopedias for Menu Manager (declared before early returns per Rules of Hooks)
-  const orderedEncyclopedias = useMemo(() => {
-    const orderList = settingsDraft.menu.encyclopediaOrder;
-    const byId = new Map(ENCYCLOPEDIAS.map((e) => [e.id, e]));
-    const result = orderList
-      .map((id) => byId.get(id))
-      .filter((x): x is (typeof ENCYCLOPEDIAS)[number] => Boolean(x));
-    ENCYCLOPEDIAS.forEach((e) => {
-      if (!result.some((r) => r.id === e.id)) result.push(e);
-    });
-    return result;
-  }, [settingsDraft.menu.encyclopediaOrder]);
 
   const notify = (type: 'ok' | 'err', text: string) => {
     setBanner({ type, text });
@@ -559,42 +548,6 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
 
 
 
-  const moveMenuEnc = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    const ids = orderedEncyclopedias.map((e) => e.id);
-    if (target < 0 || target >= ids.length) return;
-    const [item] = ids.splice(index, 1);
-    ids.splice(target, 0, item);
-    setSettingsDraft((prev) => ({
-      ...prev,
-      menu: { ...prev.menu, encyclopediaOrder: ids },
-    }));
-  };
-
-  const toggleHideEnc = (id: string) => {
-    setSettingsDraft((prev) => {
-      const hidden = new Set(prev.menu.hiddenEncyclopediaIds);
-      if (hidden.has(id)) hidden.delete(id);
-      else hidden.add(id);
-      return {
-        ...prev,
-        menu: { ...prev.menu, hiddenEncyclopediaIds: Array.from(hidden) },
-      };
-    });
-  };
-
-  const moveGroupOrder = (index: number, delta: -1 | 1) => {
-    const groups = [...settingsDraft.menu.groupOrder];
-    const target = index + delta;
-    if (target < 0 || target >= groups.length) return;
-    const [item] = groups.splice(index, 1);
-    groups.splice(target, 0, item);
-    setSettingsDraft((prev) => ({
-      ...prev,
-      menu: { ...prev.menu, groupOrder: groups as EncyclopediaGroupId[] },
-    }));
-  };
-
   // Clean 5-Pillar Admin Architecture (No more overwhelming 15-tab wall!)
   type AdminPillarId = 'home' | 'content' | 'assistant' | 'design' | 'security';
 
@@ -670,41 +623,58 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
-      {/* Clean, Effortless 5-Pillar Admin Header */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4">
+      {/* Clean, Executive 5-Pillar Super Admin Header */}
+      <section className="zahed-geo-surface rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-[var(--accent-secondary)]">
-              {isAr ? 'موسوعة الزاهد للمعرفة الإسلامية' : 'Al-Zahid Islamic Knowledge Encyclopedia'}
-            </p>
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                {isSuperAdmin
+                  ? isAr
+                    ? 'السوبر أدمن'
+                    : 'Super Admin'
+                  : isAr
+                    ? 'فريق الإدارة والتحرير'
+                    : 'Editorial Staff'}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">
+                {user.email}
+              </span>
+            </div>
             <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-              {isAr ? 'لوحة الإدارة' : 'Admin Panel'}
+              {isAr ? 'مركز قيادة موسوعة الزاهد' : 'Al-Zahid Command Center'}
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => loadStaffCmsData()}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--zahed-gold)]"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-              <span>{isAr ? 'تحديث' : 'Refresh'}</span>
+              <span>{isAr ? 'تحديث البيانات' : 'Refresh'}</span>
             </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer hover:opacity-95"
             >
-              {isAr ? 'فتح الموقع للزوار' : 'View Live Site'}
+              {isAr ? 'معاينة الموقع للزوار' : 'View Live Site'}
             </button>
           </div>
         </div>
 
-        {/* 5 Primary Clear Pillars (Crisp, Full-Text, Never Clipped!) */}
+        {/* 5 Primary Clear Pillars (Balanced, Full-Text, Live Notification Badges!) */}
         <div role="tablist" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {pillars.map((pillar, idx) => {
             const isCurrent = pillar.id === activePillar.id;
             const spanLastOnMobile = idx === pillars.length - 1 ? 'col-span-2 sm:col-span-1' : '';
+            const badgeCount =
+              pillar.id === 'assistant'
+                ? pendingAdminCount
+                : pillar.id === 'content'
+                  ? pendingReviewCount
+                  : 0;
             return (
               <button
                 key={pillar.id}
@@ -715,14 +685,19 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                   setActiveTab(pillar.defaultTab);
                   setBanner(null);
                 }}
-                className={`min-h-[44px] px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 text-center leading-tight transition-colors cursor-pointer ${spanLastOnMobile} ${
+                className={`relative min-h-[46px] px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 text-center leading-tight transition-all cursor-pointer ${spanLastOnMobile} ${
                   isCurrent
-                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-sm'
                     : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
                 }`}
               >
                 {pillar.icon}
                 <span>{isAr ? pillar.ar : pillar.en}</span>
+                {badgeCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold leading-none tabular-nums shadow-xs">
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -730,7 +705,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
 
         {/* Contextual Sub-Bar (only shown when the chosen pillar has multiple tools) */}
         {visibleSubTabs.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-[var(--border-hairline)]">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--border-hairline)]">
             {visibleSubTabs.map((tb) => {
               const active = activeTab === tb.id;
               return (
@@ -741,10 +716,10 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                     setActiveTab(tb.id);
                     setBanner(null);
                   }}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[var(--accent-gold)]/20 border border-[var(--zahed-gold)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold'
-                      : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold'
+                      : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   {tb.icon}
@@ -782,68 +757,140 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       )}
 
       {activeTab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-1">
-              <div className="text-xs text-[var(--text-muted)]">
-                {isAr ? 'المواد المنشورة للزوار' : 'Published Entries'}
+        <div className="space-y-5">
+          {/* Urgent Live Inbox Alert Strip whenever messages or reviews await attention */}
+          {(pendingAdminCount > 0 || pendingReviewCount > 0) && (
+            <div className="rounded-2xl border-2 border-amber-500/60 bg-amber-50/80 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  {isAr
+                    ? `تنبيهات عاجلة بانتظارك: ${pendingAdminCount} رسالة زوار · ${pendingReviewCount} مادة للمراجعة`
+                    : `Action Needed: ${pendingAdminCount} pending visitor tickets · ${pendingReviewCount} entries in review`}
+                </div>
+                <p className="text-xs text-amber-800/85 dark:text-amber-300/85">
+                  {isAr
+                    ? 'تصلك هذه الرسائل أيضاً مباشرة في جرس الإشعارات أعلى الشاشة فور وصولها.'
+                    : 'These alerts also arrive instantaneously in your top notification bell.'}
+                </p>
               </div>
-              <div className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                {publishedEntries.length}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {pendingAdminCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('chatbot')}
+                    className="min-h-[38px] px-4 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer hover:bg-amber-700"
+                  >
+                    {isAr ? `الرد على الرسائل (${pendingAdminCount})` : `Reply to Tickets (${pendingAdminCount})`}
+                  </button>
+                )}
+                {pendingReviewCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('entries')}
+                    className="min-h-[38px] px-4 py-1.5 rounded-xl border border-amber-600 text-amber-900 dark:text-amber-200 text-xs font-bold cursor-pointer"
+                  >
+                    {isAr ? `مراجعة المواد (${pendingReviewCount})` : `Review Entries (${pendingReviewCount})`}
+                  </button>
+                )}
               </div>
             </div>
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-1">
-              <div className="text-xs text-[var(--text-muted)]">
-                {isAr ? 'المواد المحفوظة في قاعدتك' : 'Entries in Your Database'}
+          )}
+
+          {/* Executive KPI Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('chatbot')}
+              className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
+            >
+              <div className="text-xs font-semibold text-[var(--text-muted)]">
+                {isAr ? 'رسائل بانتظار الرد' : 'Pending Tickets'}
+              </div>
+              <div
+                className={`font-editorial text-3xl font-bold tabular-nums ${
+                  pendingAdminCount > 0
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                }`}
+              >
+                {pendingAdminCount}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('entries')}
+              className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
+            >
+              <div className="text-xs font-semibold text-[var(--text-muted)]">
+                {isAr ? 'المواد المنشورة / الكل' : 'Published / Total Entries'}
               </div>
               <div className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                {allEntries.length}
+                {publishedEntries.length}{' '}
+                <span className="text-base text-[var(--text-muted)]">/ {allEntries.length}</span>
               </div>
-            </div>
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-1">
-              <div className="text-xs text-[var(--text-muted)]">
-                {isAr ? 'الصور المضغوطة المحفوظة' : 'Compressed Media Assets'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('media')}
+              className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
+            >
+              <div className="text-xs font-semibold text-[var(--text-muted)]">
+                {isAr ? 'الصور المضغوطة' : 'Compressed Media'}
               </div>
               <div className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
                 {mediaLibrary.length}
               </div>
-            </div>
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-1">
-              <div className="text-xs text-[var(--text-muted)]">
-                {isAr ? 'نسخ التراجع المتاحة' : 'Saved Rollback Revisions'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('revisions')}
+              className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
+            >
+              <div className="text-xs font-semibold text-[var(--text-muted)]">
+                {isAr ? 'نقاط التراجع المتاحة' : 'Rollback Snapshots'}
               </div>
               <div className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
                 {revisions.length}
               </div>
-            </div>
+            </button>
           </div>
 
-          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
             <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
-              {isAr ? 'ماذا تريد أن تفعل الآن؟ (خطوة واحدة فقط)' : 'What Would You Like to Do Now?'}
+              {isAr ? 'إجراءات سريعة للتحكم الكامل في الموسوعة' : 'Quick Executive Controls'}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {[
                 {
-                  tab: 'entries' as AdminTab,
-                  arTitle: 'إضافة وتعديل مواد الموسوعات',
-                  enTitle: 'Add & Edit Encyclopedia Entries',
-                  arDesc: 'أضف مقالاً أو حديثاً أو تفسيراً وانشره فوراً في أي موسوعة.',
-                  enDesc: 'Create, edit, or publish verified content across all 21 encyclopedias.',
+                  tab: 'menus' as AdminTab,
+                  arTitle: 'ترتيب وتسمية الأقسام بالسحب والإفلات',
+                  enTitle: 'Drag-and-Drop Menu & Labels Studio',
+                  arDesc: 'اسحب أي قسم لترتيبه، عدّل أسماء القوائم والوصول السريع والجولة التفاعلية، أو أخفِ وأظهر بضغطة.',
+                  enDesc: 'Drag to reorder sidebar, Home Quick-Launch & Tour stations, and rename inline AR/EN.',
                 },
                 {
                   tab: 'chatbot' as AdminTab,
-                  arTitle: 'إدارة «اسأل الزاهد»',
-                  enTitle: 'Manage Ask Al-Zahid',
-                  arDesc: 'راجع أسئلة الزوار، وعدّل قاموس العامية المصرية ورسائل الترحيب.',
-                  enDesc: 'Review unanswered visitor questions, glossary terms, and welcome copy.',
+                  arTitle: 'رسائل الزوار و«اسأل الزاهد»',
+                  enTitle: 'Visitor Tickets & Ask Al-Zahid',
+                  arDesc: 'رد مباشرة على أسئلة الزوار، وعدّل قاموس العامية المصرية ورسائل الترحيب في رفيقي.',
+                  enDesc: 'Reply directly to visitor tickets, tune Egyptian glossary & welcome copy.',
+                },
+                {
+                  tab: 'entries' as AdminTab,
+                  arTitle: 'إدارة ونشر مواد الموسوعات',
+                  enTitle: 'Encyclopedia Content Manager',
+                  arDesc: 'أضف أو راجع أو انشر مواد علمية موثّقة في جميع الموسوعات.',
+                  enDesc: 'Create, review, or publish verified content across all encyclopedias.',
                 },
                 {
                   tab: 'visuals' as AdminTab,
-                  arTitle: 'تغيير الألوان والخطوط والصور',
-                  enTitle: 'Customize Theme, Menus & Media',
-                  arDesc: 'تحكّم في الشعار والألوان وترتيب القوائم ومكتبة الصور بسهولة.',
-                  enDesc: 'Adjust logo, colors, sidebar order, pages, and compressed images.',
+                  arTitle: 'الألوان والخطوط والشعار والصفحات',
+                  enTitle: 'Theme, Fonts, Logo & Pages',
+                  arDesc: 'تحكّم في هوية الألوان والخطوط والشعار ومكتبة الصور المضغوطة.',
+                  enDesc: 'Customize brand colors, typography, logo, and media assets.',
                 },
                 ...(isSuperAdmin
                   ? [
@@ -851,8 +898,15 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                         tab: 'analytics' as AdminTab,
                         arTitle: 'الأعضاء وتحليلات الزوار',
                         enTitle: 'Members & Visitor Analytics',
-                        arDesc: 'تابع عدد الزيارات والنقرات والأعضاء المسجلين والنسخ الاحتياطي.',
-                        enDesc: 'View visitor demographics, clicks, registered members, and backups.',
+                        arDesc: 'تابع عدد الزيارات والأعضاء المسجلين والنشاط اليومي في المنصة.',
+                        enDesc: 'View visitor analytics, registered members, and daily engagement.',
+                      },
+                      {
+                        tab: 'backup' as AdminTab,
+                        arTitle: 'النسخ الاحتياطي وسجل التغييرات',
+                        enTitle: 'Backup, Restore & Audit Log',
+                        arDesc: 'احفظ نسخة JSON شاملة لإعداداتك أو استعد أي تعديل سابق بضغطة.',
+                        enDesc: 'Export full JSON backups or roll back any past setting snapshot.',
                       },
                     ]
                   : [
@@ -869,7 +923,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                   key={card.tab}
                   type="button"
                   onClick={() => setActiveTab(card.tab)}
-                  className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] transition-colors space-y-1.5 cursor-pointer"
+                  className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] transition-colors space-y-1.5 cursor-pointer"
                 >
                   <div className="font-bold text-sm text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                     {isAr ? card.arTitle : card.enTitle}
@@ -1988,141 +2042,17 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       )}
 
       {/* =====================================================================
-          TAB: SIDEBAR MENU MANAGER
+          TAB: VISUAL DRAG-AND-DROP MENU, QUICK-LAUNCH & LABELS STUDIO
           ===================================================================== */}
       {activeTab === 'menus' && (
-        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
-                {isAr ? 'إدارة ترتيب وظهور القائمة الجانبية' : 'Sidebar Menu Order & Visibility'}
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                {isAr
-                  ? 'رتّب المجموعات الثلاث والموسوعات الـ ٢١ وأخفِ أو أظهر أي موسوعة في القائمة الجانبية.'
-                  : 'Reorder the 3 groups and 21 encyclopedias, and toggle visibility in the sidebar.'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setSettingsDraft((prev) => ({ ...prev, menu: DEFAULT_CMS_MENU }))
-                }
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-semibold cursor-pointer"
-              >
-                {isAr ? 'الترتيب الافتراضي' : 'Reset Order'}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleSaveSettings('تحديث ترتيب وظهور القائمة الجانبية')}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{isAr ? 'حفظ القائمة' : 'Save Menu'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Group Order */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold text-[var(--text-muted)]">
-              {isAr ? 'ترتيب المجموعات الثلاث:' : 'Group Order:'}
-            </h3>
-            <div className="space-y-2">
-              {settingsDraft.menu.groupOrder.map((gid, idx) => (
-                <div
-                  key={gid}
-                  className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center justify-between"
-                >
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    {idx + 1}. {t.groups[gid].title}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveGroupOrder(idx, -1)}
-                      className="p-1.5 rounded border border-[var(--border-hairline)] disabled:opacity-35 cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === settingsDraft.menu.groupOrder.length - 1}
-                      onClick={() => moveGroupOrder(idx, 1)}
-                      className="p-1.5 rounded border border-[var(--border-hairline)] disabled:opacity-35 cursor-pointer"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 21 Encyclopedias Order & Visibility */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold text-[var(--text-muted)]">
-              {isAr ? 'ترتيب وإظهار/إخفاء الموسوعات الـ ٢١:' : 'Encyclopedias Order & Visibility:'}
-            </h3>
-            <div className="space-y-1.5">
-              {orderedEncyclopedias.map((enc, idx) => {
-                const hidden = settingsDraft.menu.hiddenEncyclopediaIds.includes(enc.id);
-                return (
-                  <div
-                    key={enc.id}
-                    className={`px-4 py-2.5 rounded-xl border flex items-center justify-between gap-2 ${
-                      hidden
-                        ? 'border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)]/50 opacity-65'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
-                        {idx + 1}. {enc.title[lang]}
-                      </span>
-                      <span className="ms-2 text-[11px] text-[var(--text-muted)]">
-                        ({t.groups[enc.group].title})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveMenuEnc(idx, -1)}
-                        className="p-1.5 rounded border border-[var(--border-hairline)] disabled:opacity-35 cursor-pointer"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === orderedEncyclopedias.length - 1}
-                        onClick={() => moveMenuEnc(idx, 1)}
-                        className="p-1.5 rounded border border-[var(--border-hairline)] disabled:opacity-35 cursor-pointer"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleHideEnc(enc.id)}
-                        className={`px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                          hidden
-                            ? 'border-[var(--status-alert)] text-[var(--status-alert)]'
-                            : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        <span>{hidden ? (isAr ? 'مخفية' : 'Hidden') : isAr ? 'ظاهرة' : 'Visible'}</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <AdminMenuDragStudio
+          menu={settingsDraft.menu}
+          busy={busy}
+          onChangeMenu={(nextMenu) =>
+            setSettingsDraft((prev) => ({ ...prev, menu: nextMenu }))
+          }
+          onSave={handleSaveSettings}
+        />
       )}
 
       {/* =====================================================================

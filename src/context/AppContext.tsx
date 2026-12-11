@@ -19,6 +19,7 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   buildCleanPath,
   getDocumentTitleForRoute,
+  isEmbedModeLocation,
   parseCurrentLocationRoute,
   parseHrefToRoute,
 } from '../lib/cleanRoutes';
@@ -110,6 +111,7 @@ interface AppContextValue {
   t: UITranslations;
   uiStrings: MultiLocaleShellStrings;
   route: AppRoute;
+  isEmbedMode: boolean;
   navigate: (route: AppRoute) => void;
   navigateByHref: (href: string) => void;
   canGoBack: boolean;
@@ -209,20 +211,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [localReminders, setLocalReminders] = useState<ReminderItem[]>(() => loadLocalReminders());
   const [cloudReminders, setCloudReminders] = useState<ReminderItem[]>([]);
 
+  const [isEmbedMode] = useState<boolean>(() => isEmbedModeLocation());
   const [route, setRoute] = useState<AppRoute>(() => parseCurrentLocationRoute().route);
   const [navHistory, setNavHistory] = useState<{ stack: AppRoute[]; index: number }>(() => {
     const initial = parseCurrentLocationRoute().route;
     return { stack: [initial], index: 0 };
   });
 
-  // Normalize any legacy #/... or ?query URL on initial load to clean path URL
+  // Normalize any legacy #/... or ?query URL on initial load to clean path URL (preserving ?embed=1)
   useEffect(() => {
     const { route: initialRoute, wasLegacyHash } = parseCurrentLocationRoute();
     const clean = buildCleanPath(initialRoute);
+    const targetWithEmbed = isEmbedMode ? `${clean}?embed=1` : clean;
     if (wasLegacyHash || window.location.pathname !== clean) {
-      pushCleanHistoryPath(clean, true);
+      pushCleanHistoryPath(targetWithEmbed, true);
     }
-  }, []);
+  }, [isEmbedMode]);
 
   // Sync HTML lang, dir, dynamic per-route title & canonical across all 9 locales
   useEffect(() => {
@@ -415,7 +419,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     const targetPath = buildCleanPath(nextRoute);
-    pushCleanHistoryPath(targetPath, false);
+    pushCleanHistoryPath(isEmbedMode ? `${targetPath}?embed=1` : targetPath, false);
     setRoute(nextRoute);
     setNavHistory((prev) => {
       const current = prev.stack[prev.index];
@@ -425,7 +429,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { stack: updated, index: updated.length - 1 };
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [isEmbedMode]);
 
   const navigateByHref = useCallback(
     (href: string) => {
@@ -816,6 +820,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       t: TRANSLATIONS[lang],
       uiStrings: MULTI_LOCALE_STRINGS[locale],
       route,
+      isEmbedMode,
       navigate,
       navigateByHref,
       canGoBack,
@@ -848,6 +853,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       readingScale,
       setReadingScale,
       route,
+      isEmbedMode,
       navigate,
       navigateByHref,
       canGoBack,

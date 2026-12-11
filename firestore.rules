@@ -736,6 +736,54 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidGroupKhatmah(data, code) {
+      return data.keys().hasAll([
+          'code',
+          'title',
+          'dedication',
+          'creatorName',
+          'targetDays',
+          'completedCount',
+          'juzClaims',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'title',
+          'dedication',
+          'creatorName',
+          'targetDays',
+          'completedCount',
+          'juzClaims',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.code is string
+        && isValidId(data.code)
+        && data.code.size() >= 6
+        && data.code.size() <= 32
+        && data.code == code
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.dedication is string
+        && data.dedication.size() <= 320
+        && data.creatorName is string
+        && data.creatorName.size() >= 1
+        && data.creatorName.size() <= 80
+        && data.targetDays is number
+        && data.targetDays >= 1
+        && data.targetDays <= 365
+        && data.completedCount is number
+        && data.completedCount >= 0
+        && data.completedCount <= 30
+        && data.juzClaims is map
+        && data.juzClaims.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // CONNECTIVITY HEALTH CHECK (READ-ONLY SINGLE DOC)
     // =========================================================================
@@ -1240,6 +1288,43 @@ service cloud.firestore {
       allow update: if false;
 
       allow delete: if isValidId(feedbackId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // LIVE SHAREABLE GROUP QURAN KHATMAH BY SECRET CODE LINK (NO PII)
+    // =========================================================================
+
+    match /group_khatmahs/{code} {
+      // Anyone holding the exact high-entropy link code can open and join.
+      // Listing is restricted strictly to Super Admins to prevent scraping.
+      allow get: if isValidId(code) && code.size() >= 6 && code.size() <= 32;
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(code)
+        && code.size() >= 6
+        && code.size() <= 32
+        && isValidGroupKhatmah(incoming(), code)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(code)
+        && code.size() >= 6
+        && code.size() <= 32
+        && isValidGroupKhatmah(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().creatorName == existing().creatorName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'juzClaims',
+            'completedCount',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(code) && isSuperAdmin();
     }
   }
 }
