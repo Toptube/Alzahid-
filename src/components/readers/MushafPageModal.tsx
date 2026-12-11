@@ -62,6 +62,7 @@ interface MushafPageModalProps {
   onPrevSurah: () => void;
   onNextSurah: () => void;
   onClose: () => void;
+  readOnly?: boolean;
   lang: 'ar' | 'en';
 }
 
@@ -223,6 +224,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
   onPrevSurah,
   onNextSurah,
   onClose,
+  readOnly = false,
   lang,
 }) => {
   const isAr = lang === 'ar';
@@ -307,7 +309,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
     const targetPage = pages[clamped];
     if (targetPage && targetPage.items.length > 0) {
       const firstIdx = targetPage.items[0].idx;
-      if (playingAyahGlobal !== null) {
+      if (!readOnly && playingAyahGlobal !== null) {
         onPlayAyah(firstIdx, true);
       } else {
         onSelectAyah(firstIdx);
@@ -519,7 +521,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                 })}
               </div>
 
-              {isAr && activeAyah && (
+              {!readOnly && isAr && activeAyah && (
                 <button
                   type="button"
                   onClick={() => setShowTafsirPeek((v) => !v)}
@@ -628,7 +630,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                         role="button"
                         tabIndex={0}
                         onClick={() => {
-                          if (playingAyahGlobal !== null) {
+                          if (!readOnly && playingAyahGlobal !== null) {
                             onPlayAyah(idx, true);
                           } else {
                             onSelectAyah(idx);
@@ -637,7 +639,11 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onPlayAyah(idx, true);
+                            if (readOnly) {
+                              onSelectAyah(idx);
+                            } else {
+                              onPlayAyah(idx, true);
+                            }
                           }
                         }}
                         title={
@@ -689,7 +695,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
           ) : null}
 
           {/* Optional Compact Tafsir Peek Panel */}
-          {!isExpanded && showTafsirPeek && isAr && activeAyah && (
+          {!isExpanded && !readOnly && showTafsirPeek && isAr && activeAyah && (
             <div
               className={`max-w-3xl mx-auto mt-3 rounded-2xl border p-4 space-y-2 ${theme.pageBg} ${theme.pageBorder}`}
             >
@@ -782,21 +788,41 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                     <PrevPageIcon className="w-5 h-5" />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleTogglePlayStop}
-                    title={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
-                    aria-label={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
-                    className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center shadow-sm cursor-pointer"
-                  >
-                    {ayahAudioStatus === 'loading' ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : playingAyahGlobal !== null ? (
-                      <Square className="w-4 h-4 fill-current" />
-                    ) : (
-                      <Play className="w-5 h-5 fill-current" />
-                    )}
-                  </button>
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      onClick={handleTogglePlayStop}
+                      title={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
+                      aria-label={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
+                      className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center shadow-sm cursor-pointer"
+                    >
+                      {ayahAudioStatus === 'loading' ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : playingAyahGlobal !== null ? (
+                        <Square className="w-4 h-4 fill-current" />
+                      ) : (
+                        <Play className="w-5 h-5 fill-current" />
+                      )}
+                    </button>
+                  ) : activeAyah ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleBookmark(activeAyah, activeAyahIndex)}
+                      title={isAr ? 'وضع أو إزالة علامة وقف' : 'Toggle Bookmark'}
+                      aria-label={isAr ? 'علامة وقف' : 'Bookmark'}
+                      className={`w-10 h-10 rounded-xl border inline-flex items-center justify-center cursor-pointer ${
+                        isCurrentBookmarked
+                          ? 'border-[#c5a467] bg-[#c5a467] text-[#0c1d27]'
+                          : 'border-current/20 hover:border-[#c5a467]'
+                      }`}
+                    >
+                      {isCurrentBookmarked ? (
+                        <BookmarkCheck className="w-4 h-4" />
+                      ) : (
+                        <Bookmark className="w-4 h-4" />
+                      )}
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
@@ -833,44 +859,48 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
             ================================================================= */}
         {!isExpanded && (
           <footer className={`px-3 sm:px-5 py-2.5 border-t shrink-0 space-y-2 ${theme.footerBg}`}>
-            {/* Row 1: Reciter Picker + Direct Mushaf Page Picker */}
-            <div className="flex items-center gap-2 max-w-3xl mx-auto">
-              <select
-                value={verseReciterId}
-                onChange={(e) => onChangeReciter(e.target.value)}
-                aria-label={isAr ? 'القارئ' : 'Reciter'}
-                className={`flex-1 min-w-0 h-9 px-2.5 rounded-xl border text-xs font-medium ${theme.selectCls}`}
-              >
-                {verseReciters.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {isAr ? r.nameAr : r.nameEn}
-                  </option>
-                ))}
-              </select>
+            {/* Row 1: Reciter Picker (hidden in Pure Reading mode) + Direct Mushaf Page Picker */}
+            {(!readOnly || pages.length > 1) && (
+              <div className={`flex items-center gap-2 max-w-3xl mx-auto ${readOnly ? 'justify-center' : ''}`}>
+                {!readOnly && (
+                  <select
+                    value={verseReciterId}
+                    onChange={(e) => onChangeReciter(e.target.value)}
+                    aria-label={isAr ? 'القارئ' : 'Reciter'}
+                    className={`flex-1 min-w-0 h-9 px-2.5 rounded-xl border text-xs font-medium ${theme.selectCls}`}
+                  >
+                    {verseReciters.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {isAr ? r.nameAr : r.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-              {pages.length > 1 && (
-                <select
-                  value={currentPageIdx}
-                  onChange={(e) => goToPage(Number(e.target.value))}
-                  aria-label={isAr ? 'اختر الصفحة' : 'Select Mushaf Page'}
-                  className={`h-9 px-2.5 rounded-xl border text-xs font-bold tabular-nums shrink-0 ${theme.selectCls}`}
-                >
-                  {pages.map((p, idx) => (
-                    <option key={p.pageNumber} value={idx}>
-                      {isAr ? `ص ${toArabicIndicDigits(p.pageNumber)}` : `p.${p.pageNumber}`}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+                {pages.length > 1 && (
+                  <select
+                    value={currentPageIdx}
+                    onChange={(e) => goToPage(Number(e.target.value))}
+                    aria-label={isAr ? 'اختر الصفحة' : 'Select Mushaf Page'}
+                    className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums shrink-0 ${theme.selectCls}`}
+                  >
+                    {pages.map((p, idx) => (
+                      <option key={p.pageNumber} value={idx}>
+                        {isAr ? `صفحة ${toArabicIndicDigits(p.pageNumber)}` : `Page ${p.pageNumber}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
 
-            {/* Row 2: Clean 5-Icon Media Transport Bar (Prev Surah | Prev Page | Play/Stop | Next Page | Next Surah) */}
+            {/* Row 2: Clean Transport Bar (Navigation-only in Pure Reading mode; Media Transport in Audio mode) */}
             <div className="flex items-center justify-center gap-2 sm:gap-3 max-w-md mx-auto">
               <button
                 type="button"
                 disabled={surahNumber <= 1}
                 onClick={() => {
-                  onStopAudio();
+                  if (!readOnly) onStopAudio();
                   onPrevSurah();
                 }}
                 title={isAr ? 'السورة السابقة' : 'Previous Surah'}
@@ -891,29 +921,39 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                 <PrevPageIcon className="w-5 h-5" />
               </button>
 
-              <button
-                type="button"
-                onClick={handleTogglePlayStop}
-                title={
-                  playingAyahGlobal !== null
+              {!readOnly ? (
+                <button
+                  type="button"
+                  onClick={handleTogglePlayStop}
+                  title={
+                    playingAyahGlobal !== null
+                      ? isAr
+                        ? 'إيقاف التلاوة'
+                        : 'Stop Recitation'
+                      : isAr
+                        ? 'تشغيل التلاوة المتزامنة'
+                        : 'Play Synced Recitation'
+                  }
+                  aria-label={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
+                  className="h-11 px-7 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  {ayahAudioStatus === 'loading' ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : playingAyahGlobal !== null ? (
+                    <Square className="w-4 h-4 fill-current" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-current" />
+                  )}
+                </button>
+              ) : (
+                <span className={`px-3 text-xs font-bold tabular-nums select-none ${theme.mutedCls}`}>
+                  {currentPage
                     ? isAr
-                      ? 'إيقاف التلاوة'
-                      : 'Stop Recitation'
-                    : isAr
-                      ? 'تشغيل التلاوة المتزامنة'
-                      : 'Play Synced Recitation'
-                }
-                aria-label={playingAyahGlobal !== null ? (isAr ? 'إيقاف' : 'Stop') : (isAr ? 'تشغيل' : 'Play')}
-                className="h-11 px-7 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-              >
-                {ayahAudioStatus === 'loading' ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : playingAyahGlobal !== null ? (
-                  <Square className="w-4 h-4 fill-current" />
-                ) : (
-                  <Play className="w-5 h-5 fill-current" />
-                )}
-              </button>
+                      ? `ص ${toArabicIndicDigits(currentPage.pageNumber)}`
+                      : `p.${currentPage.pageNumber}`
+                    : ''}
+                </span>
+              )}
 
               <button
                 type="button"

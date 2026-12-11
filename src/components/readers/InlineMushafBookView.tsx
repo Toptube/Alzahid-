@@ -173,7 +173,6 @@ export const InlineMushafBookView: React.FC<InlineMushafBookViewProps> = ({
   const isAr = lang === 'ar';
   const [prefs, setPrefs] = useState(() => loadMushafPrefs());
   const [currentPageIdx, setCurrentPageIdx] = useState(0);
-  const [justMarkedMsg, setJustMarkedMsg] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const lastSurahRef = useRef<number>(surahNumber);
 
@@ -273,8 +272,6 @@ export const InlineMushafBookView: React.FC<InlineMushafBookViewProps> = ({
   const handleMarkCurrentSpot = () => {
     if (!activeAyahOnPage) return;
     onToggleBookmark(activeAyahOnPage.ayah, activeAyahOnPage.idx);
-    setJustMarkedMsg(true);
-    window.setTimeout(() => setJustMarkedMsg(false), 1800);
   };
 
   if (!currentPage) return null;
@@ -354,39 +351,39 @@ export const InlineMushafBookView: React.FC<InlineMushafBookViewProps> = ({
             </button>
           </div>
 
-          {/* Bookmark / Mark Stopping Place */}
+          {/* Bookmark / Mark Stopping Place (Icon Only) */}
           <button
             type="button"
             onClick={handleMarkCurrentSpot}
             title={
-              isAr
-                ? 'علّم موضع القراءة (فاصل الورد)'
-                : 'Mark reading spot'
-            }
-            className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
               activeBookmarked
-                ? 'bg-[#c5a467] text-[#0d1f29] shadow-xs'
-                : 'border border-[#c5a467]/60 hover:bg-[#c5a467]/20'
+                ? isAr
+                  ? 'إزالة علامة الوقف'
+                  : 'Remove bookmark'
+                : isAr
+                  ? 'وضع علامة وقف'
+                  : 'Bookmark reading spot'
+            }
+            aria-label={
+              activeBookmarked
+                ? isAr
+                  ? 'إزالة علامة الوقف'
+                  : 'Remove bookmark'
+                : isAr
+                  ? 'وضع علامة وقف'
+                  : 'Bookmark reading spot'
+            }
+            className={`w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+              activeBookmarked
+                ? 'bg-[#c5a467] text-[#0d1f29] border border-[#c5a467] shadow-xs'
+                : 'border border-black/15 dark:border-white/15 hover:border-[#c5a467] hover:bg-[#c5a467]/15'
             }`}
           >
             {activeBookmarked ? (
-              <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+              <BookmarkCheck className="w-4 h-4 shrink-0" />
             ) : (
-              <Bookmark className="w-3.5 h-3.5 shrink-0" />
+              <Bookmark className="w-4 h-4 shrink-0" />
             )}
-            <span>
-              {justMarkedMsg
-                ? isAr
-                  ? 'تم الحفظ'
-                  : 'Marked'
-                : activeBookmarked
-                  ? isAr
-                    ? 'معلّم'
-                    : 'Marked'
-                  : isAr
-                    ? 'علّم هنا'
-                    : 'Mark'}
-            </span>
           </button>
 
           {onExpandFullScreen && (
@@ -470,13 +467,11 @@ export const InlineMushafBookView: React.FC<InlineMushafBookViewProps> = ({
                   onDoubleClick={() => {
                     onSelectAyah(idx);
                     onToggleBookmark(ayah, idx);
-                    setJustMarkedMsg(true);
-                    window.setTimeout(() => setJustMarkedMsg(false), 1800);
                   }}
                   title={
                     isAr
-                      ? `الآية ${ayah.numberInSurah} — اضغط لتحديدها ثم «علّم هنا» لحفظ موضع القراءة`
-                      : `Ayah ${ayah.numberInSurah} — Tap to select and bookmark`
+                      ? `الآية ${ayah.numberInSurah} — اضغط لتحديدها أو اضغط مرتين لوضع علامة وقف`
+                      : `Ayah ${ayah.numberInSurah} — Tap to select or double-tap to bookmark`
                   }
                   className={`inline rounded-lg px-1 py-0.5 cursor-pointer transition-colors ${
                     isMarked

@@ -4571,6 +4571,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
             stopAyahAudio();
             setMushafOpen(false);
           }}
+          readOnly={wirdReadOnlyMode}
           lang={lang}
         />
       )}
