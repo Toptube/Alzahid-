@@ -735,6 +735,12 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
       'تعرّف على أسماء الله الحسنى ومعانيها وأصول العقيدة الإسلامية الصافية بأسلوب مطمئن وموثّق.',
     image: '/og/scholars.jpg',
   },
+  prophets: {
+    title: 'موسوعة الأنبياء والرسل وشجرة النبوة التفاعلية | الزاهد',
+    description:
+      'الأنبياء الـ ٢٥ المذكورون في القرآن الكريم وشجرة النبوة التفاعلية من آدم حتى محمد ﷺ مع أولي العزم والمعجزات وتلاوة الشيخ محمد جبريل.',
+    image: '/og/hadith.jpg',
+  },
   seerah: {
     title: 'السيرة النبوية الشريفة | الزاهد',
     description:
@@ -1338,6 +1344,7 @@ Allowed actions:
    - slug="hadith", branchId="qudsi" (الأحاديث القدسية) | "books" (السنة والدواوين التسعة)
    - slug="aqidah", branchId="aqidah-asma" (أسماء الله الحسنى) | "nawawi" (الأربعون النووية) | "aqidah-pillars"
    - slug="fiqh", branchId="fatwas" (الفتاوى والأحكام ودار الإفتاء والأزهر) | "fiqh-sunnah" | "fiqh-worship" | "fiqh-transactions"
+   - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة)
    - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
    - slug="audio", branchId="audio-recitations" (حفلات الزمن الجميل) | "audio-tawashih" (التواشيح والابتهالات)

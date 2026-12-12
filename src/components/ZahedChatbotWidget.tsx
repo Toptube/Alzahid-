@@ -109,6 +109,7 @@ const VALID_ENCYCLOPEDIA_SLUGS = new Set([
   'aqidah',
   'fiqh',
   'yaqeen',
+  'prophets',
   'seerah',
   'adhkar',
   'audio',

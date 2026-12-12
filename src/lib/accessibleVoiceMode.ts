@@ -621,6 +621,30 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
       confirmEn: 'Opened the Fiqh & Shariah encyclopedia.',
     },
     {
+      patterns: ['شجرة النبوة', 'شجرة الانبياء', 'شجره الانبياء', 'شجره النبوه', 'prophets tree', 'tree of prophethood'],
+      route: { view: 'encyclopedia', slug: 'prophets', branchId: 'tree' },
+      confirmAr: 'فتحتلك شجرة النبوة التفاعلية للأنبياء الـ ٢٥ الكرام.',
+      confirmEn: 'Opened the Interactive Prophetic Lineage Tree.',
+    },
+    {
+      patterns: ['اولو العزم', 'أولو العزم', 'اولي العزم', 'ulul azm', 'five messengers'],
+      route: { view: 'encyclopedia', slug: 'prophets', branchId: 'ulul-azm' },
+      confirmAr: 'فتحتلك قسم أولي العزم الخمسة من الرسل عليهم الصلاة والسلام.',
+      confirmEn: 'Opened the Five Ulul-Azm Messengers section.',
+    },
+    {
+      patterns: ['معجزات الانبياء', 'معجزات الرسل', 'مواطن الانبياء', 'prophets miracles'],
+      route: { view: 'encyclopedia', slug: 'prophets', branchId: 'miracles-lessons' },
+      confirmAr: 'فتحتلك دليل معجزات الأنبياء ومواطن بعثتهم.',
+      confirmEn: 'Opened the Miracles & Prophetic Geography guide.',
+    },
+    {
+      patterns: ['موسوعة الانبياء', 'الأنبياء والرسل', 'الانبياء والرسل', 'قصص الانبياء', 'الـ ٢٥ نبي', 'prophets encyclopedia'],
+      route: { view: 'encyclopedia', slug: 'prophets', branchId: 'tree' },
+      confirmAr: 'فتحتلك موسوعة الأنبياء والرسل الكرام وشجرة النبوة التفاعلية.',
+      confirmEn: 'Opened the Encyclopedia of the Noble Prophets.',
+    },
+    {
       patterns: ['الغزوات', 'غزوات', 'الفتوحات', 'غزوات الرسول', 'غزوة بدر', 'غزوة احد', 'غزوة الخندق', 'فتح مكة', 'ghazawat', 'battles'],
       route: { view: 'encyclopedia', slug: 'seerah', branchId: 'ghazawat' },
       confirmAr: 'فتحتلك المجلد الثالث: الغزوات والفتوحات الكبرى في موسوعة السيرة.',

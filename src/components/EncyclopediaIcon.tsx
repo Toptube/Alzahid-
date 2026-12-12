@@ -5,6 +5,7 @@ import {
   Compass,
   Feather,
   Flame,
+  GitBranch,
   Globe,
   Headphones,
   HeartHandshake,
@@ -48,6 +49,8 @@ export const EncyclopediaIcon: React.FC<EncyclopediaIconProps> = ({
       return <Scale className={className} aria-hidden="true" />;
     case 'landmark':
       return <Landmark className={className} aria-hidden="true" />;
+    case 'git-branch':
+      return <GitBranch className={className} aria-hidden="true" />;
     case 'feather':
       return <Feather className={className} aria-hidden="true" />;
     case 'headphones':

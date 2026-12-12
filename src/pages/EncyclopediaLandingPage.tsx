@@ -36,6 +36,7 @@ import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWork
 import { FiqhSunnahWorkspace } from '../components/fiqh/FiqhSunnahWorkspace';
 import { TravelerFiqhGuidePanel } from '../components/fiqh/TravelerFiqhGuidePanel';
 import { VerifiedFatwasWorkspace } from '../components/fiqh/VerifiedFatwasWorkspace';
+import { ProphetsEncyclopediaWorkspace } from '../components/prophets/ProphetsEncyclopediaWorkspace';
 import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
 import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
@@ -783,6 +784,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           )}
         </div>
       )}
+      {slug === 'prophets' && <ProphetsEncyclopediaWorkspace initialBranchId={initialBranchId} />}
       {slug === 'seerah' && <SeerahTimelineWorkspace initialBranchId={initialBranchId} />}
       {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}
       {slug === 'buds' && (

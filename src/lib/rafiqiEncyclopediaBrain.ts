@@ -8,6 +8,7 @@ import {
   PROPHETIC_SHAMAIL,
   SEERAH_BIOGRAPHIES,
 } from '../data/seerahComprehensiveData';
+import { QURANIC_PROPHETS } from '../data/prophetsEncyclopediaData';
 import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
@@ -473,6 +474,50 @@ export function searchRafiqiEncyclopediaBrain(params: {
         score: sc + 6,
         introAr: 'إليك من موسوعة «السيرة النبوية والغزوات والفتوحات» الموثّقة:',
         introEn: 'Here from our Verified Prophetic Seerah & Ghazawat:',
+      });
+    }
+  }
+
+  const asksProphets =
+    fuzzyContainsPhrase(normRaw, 'شجرة النبوة') ||
+    fuzzyContainsPhrase(normRaw, 'شجرة الانبياء') ||
+    fuzzyContainsPhrase(normRaw, 'قصص الانبياء') ||
+    fuzzyContainsPhrase(normRaw, 'موسوعة الانبياء') ||
+    fuzzyContainsPhrase(normRaw, 'اولو العزم') ||
+    fuzzyContainsPhrase(normRaw, 'أولو العزم') ||
+    rawLower.includes('prophets tree') ||
+    rawLower.includes('ulul azm') ||
+    rawLower.includes('25 prophets');
+  for (const pr of QURANIC_PROPHETS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${pr.nameAr} ${pr.nameEn} ${pr.titleAr} ${pr.titleEn}`,
+      subtitle: `${pr.nationAr} ${pr.regionAr} ${pr.keywords.join(' ')}`,
+      body: `${pr.summaryAr} ${pr.summaryEn} ${pr.biographyAr.join(' ')} ${pr.miraclesAr.join(' ')}`,
+    });
+    const kwHit = pr.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 20 : 0) + (asksProphets && pr.isUlulAzm ? 18 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      newEncHits.push({
+        id: `tool:prophet:${pr.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'موسوعة الأنبياء وشجرة النبوة' : 'Prophets & Tree of Prophethood',
+        reference: isAr
+          ? `نبي الله ${pr.nameAr} ${pr.honorificAr} · ${pr.titleAr}`
+          : `Prophet ${pr.nameEn} · ${pr.titleEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${pr.summaryAr} — ﴿${pr.quranVerse.arabicText}﴾ (${pr.quranVerse.referenceAr})`
+            : `${pr.summaryEn} — "${pr.quranVerse.translationEn}" (${pr.quranVerse.referenceEn})`,
+          300
+        ),
+        route: {
+          view: 'encyclopedia',
+          slug: 'prophets',
+          branchId: pr.isUlulAzm && asksProphets ? 'ulul-azm' : 'tree',
+        },
+        score: sc + 8,
+        introAr: 'إليك من «موسوعة الأنبياء والرسل الكرام وشجرة النبوة» الموثّقة:',
+        introEn: 'Here from Al-Zahid’s Verified Encyclopedia of the Prophets:',
       });
     }
   }

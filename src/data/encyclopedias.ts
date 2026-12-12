@@ -618,8 +618,108 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     targetPhase: 3,
   },
   {
-    id: 'seerah',
+    id: 'prophets',
     order: 6,
+    group: 'islamic',
+    iconKey: 'git-branch',
+    title: {
+      ar: 'موسوعة الأنبياء والرسل وشجرة النبوة',
+      en: 'Prophets, Messengers & Tree of Prophethood',
+    },
+    shortTitle: {
+      ar: 'الأنبياء وشجرة النبوة',
+      en: 'Prophets & Tree',
+    },
+    subtitle: {
+      ar: 'الأنبياء الـ ٢٥ المذكورون في القرآن الكريم وشجرة النبوة التفاعلية من آدم حتى محمد ﷺ',
+      en: 'All 25 Prophets named in the Noble Quran and the interactive lineage tree from Adam to Muhammad ﷺ',
+    },
+    mission: {
+      ar: 'تقديم سير الأنبياء والرسل الكرام عليهم الصلاة والسلام بالترتيب الزمني والنسب النبوي الموثّق من القرآن الكريم وكتب الإمام ابن كثير والطبري، مع شجرة نبوة تفاعلية ومعجزات ودروس تربوية وتلاوة الآيات بصوت الشيخ محمد جبريل.',
+      en: 'Presenting the verified chronological biographies, lineage tree, miracles, and spiritual lessons of all 25 Quranic Prophets sourced from the Quran, Ibn Kathir, and Al-Tabari with Quranic audio recitation.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'شجرة النبوة التفاعلية من آدم ونوح وإبراهيم حتى فرعي إسماعيل وإسحاق وخاتم الأنبياء محمد ﷺ.',
+        'قسم خاص لأولي العزم الخمسة من الرسل (نوح، إبراهيم، موسى، عيسى، محمد عليهم الصلاة والسلام).',
+        'بطاقات موثّقة للأنبياء الـ ٢٥ بالترتيب الزمني مع القوم والموطن والكتاب المنزّل وعدد مرات الذكر في القرآن.',
+        'تلاوة الآيات القرآنية الخاصة بكل نبي بصوت الشيخ محمد جبريل والاستماع للسيرة بالصوت المصري الأصيل.',
+      ],
+      en: [
+        'Interactive Prophetic Lineage Tree tracing every Prophet from Adam and Ibrahim to Muhammad ﷺ.',
+        'Dedicated showcase of the Five Ulul-Azm (Messengers of Firm Resolve).',
+        'Verified chronological profiles of all 25 Quranic Prophets with geography, nations, and classical sources.',
+        'Sheikh Muhammad Jibril recitation of each Prophet’s Quranic verse plus warm spoken biography narration.',
+      ],
+    },
+    branches: [
+      {
+        id: 'tree',
+        title: { ar: '١. شجرة النبوة التفاعلية', en: '1. Interactive Prophetic Tree' },
+        summary: {
+          ar: 'مخطط بصري تفاعلي يربط أنبياء الله الـ ٢٥ منذ آدم عليه السلام حتى خاتم النبيين محمد ﷺ.',
+          en: 'Interactive visual genealogy connecting all 25 Quranic Prophets from Adam to Muhammad ﷺ.',
+        },
+        focusTopics: {
+          ar: ['نسب الأنبياء بإبراهيم عليه السلام', 'الفرع الإسماعيلي والفرع الإسحاقي'],
+          en: ['Abrahamic Lineage', 'Ishmaelite & Israelite Prophetic Lines'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'ulul-azm',
+        title: { ar: '٢. أولو العزم من الرسل', en: '2. The Five Ulul-Azm' },
+        summary: {
+          ar: 'ملفات تفصيلية لصفوة الرسل الخمسة: نوح وإبراهيم وموسى وعيسى ومحمد عليهم الصلاة والسلام.',
+          en: 'In-depth profiles of the five Messengers of firm resolve: Nuh, Ibrahim, Musa, Isa, and Muhammad.',
+        },
+        focusTopics: {
+          ar: ['نوح وإبراهيم وموسى وعيسى ومحمد عليهم السلام'],
+          en: ['Nuh, Ibrahim, Musa, Isa & Muhammad'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'all-prophets',
+        title: { ar: '٣. الأنبياء الـ ٢٥ بالترتيب', en: '3. All 25 Prophets Chronologically' },
+        summary: {
+          ar: 'استعراض وبحث زمني شامل لكل نبي ورسول ذُكر اسمه في القرآن الكريم بالترتيب التاريخي.',
+          en: 'Searchable chronological archive of every Prophet named in the Noble Quran.',
+        },
+        focusTopics: {
+          ar: ['الترتيب الزمني للأنبياء الـ ٢٥', 'ذكر الأنبياء في القرآن الكريم'],
+          en: ['Chronological Order of 25 Prophets', 'Quranic Mentions'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'miracles-lessons',
+        title: { ar: '٤. المعجزات ومواطن البعثة', en: '4. Miracles & Prophetic Geography' },
+        summary: {
+          ar: 'دليل المعجزات الثابتة والأقوام والمناطق الجغرافية التي بُعث فيها أنبياء الله الكرام.',
+          en: 'Verified guide to prophetic miracles, nations addressed, and historical regions.',
+        },
+        focusTopics: {
+          ar: ['معجزات الأنبياء البينات', 'مواطن وأقوام الأنبياء في التاريخ'],
+          en: ['Verified Prophetic Miracles', 'Historical Regions & Nations'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'التوثيق المعتمد في موسوعة الأنبياء', en: 'Classical Verification Standard' },
+      body: {
+        ar: 'تعتمد الموسوعة حصراً على القرآن الكريم والصحيحين وكتابَي «قصص الأنبياء» و«البداية والنهاية» للحافظ ابن كثير وتفسير الإمام الطبري مع تنقية السير من الإسرائيليات الواهية.',
+        en: 'Sourced strictly from the Noble Quran, Sahih al-Bukhari & Muslim, Ibn Kathir’s Qisas al-Anbiya, and Tafsir al-Tabari.',
+      },
+    },
+    relatedIds: ['seerah', 'quran', 'tafsir', 'adhkar'],
+    targetPhase: 1,
+  },
+  {
+    id: 'seerah',
+    order: 7,
     group: 'islamic',
     iconKey: 'landmark',
     title: { ar: 'السيرة النبوية والتاريخ الإسلامي', en: 'Prophetic Biography & Islamic History' },
