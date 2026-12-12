@@ -13,6 +13,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
 import { FounderMessageModal } from './components/home/FounderMessageModal';
+import { WelcomeAuthModal } from './components/account/WelcomeAuthModal';
 import { HomePage } from './pages/HomePage';
 import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
 import { EntryDetailPage } from './pages/EntryDetailPage';
@@ -130,6 +131,7 @@ export default function App() {
                     <AppRouter />
                   </LayoutShell>
                   <FounderMessageModal />
+                  <WelcomeAuthModal />
                 </BackgroundAudioProvider>
               </AppProvider>
             </ChatbotProvider>

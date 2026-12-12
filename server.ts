@@ -1,8 +1,275 @@
 import { spawn } from 'child_process';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { Readable } from 'stream';
+import { GoogleGenAI, Type } from '@google/genai';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+
+const ttsAi = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+const nluAi = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+interface RafiqiSmartIntent {
+  action: 'open_surah' | 'navigate' | 'disambiguate_quran' | 'search_local';
+  surahNumber: number;
+  launchMode: 'read_only' | 'read_and_listen';
+  slug: string;
+  branchId: string;
+  normalizedQuery: string;
+  confirmAr: string;
+  confirmEn: string;
+}
+
+const NLU_CACHE = new Map<string, { intent: RafiqiSmartIntent; expiresAt: number }>();
+const NLU_CACHE_MAX = 200;
+const NLU_CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface TtsCacheEntry {
+  buf: Buffer;
+  contentType: string;
+  engine: string;
+}
+
+const TTS_CACHE = new Map<string, TtsCacheEntry>();
+const TTS_CACHE_MAX_ITEMS = 160;
+const TTS_CACHE_MAX_BYTES = 40 * 1024 * 1024;
+let ttsCacheBytes = 0;
+
+function getCachedTts(key: string): TtsCacheEntry | null {
+  const hit = TTS_CACHE.get(key);
+  if (!hit) return null;
+  // LRU bump
+  TTS_CACHE.delete(key);
+  TTS_CACHE.set(key, hit);
+  return hit;
+}
+
+function setCachedTts(key: string, entry: TtsCacheEntry): void {
+  if (entry.buf.length > 4 * 1024 * 1024) return;
+  if (TTS_CACHE.has(key)) {
+    const prev = TTS_CACHE.get(key)!;
+    ttsCacheBytes -= prev.buf.length;
+    TTS_CACHE.delete(key);
+  }
+  while (
+    TTS_CACHE.size >= TTS_CACHE_MAX_ITEMS ||
+    ttsCacheBytes + entry.buf.length > TTS_CACHE_MAX_BYTES
+  ) {
+    const oldestKey = TTS_CACHE.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = TTS_CACHE.get(oldestKey);
+    if (oldest) ttsCacheBytes -= oldest.buf.length;
+    TTS_CACHE.delete(oldestKey);
+  }
+  TTS_CACHE.set(key, entry);
+  ttsCacheBytes += entry.buf.length;
+}
+
+const EDGE_MALE_VOICES: Record<string, string> = {
+  ar: 'ar-EG-ShakirNeural',
+  en: 'en-US-AndrewNeural',
+  fr: 'fr-FR-HenriNeural',
+  es: 'es-ES-AlvaroNeural',
+  de: 'de-DE-ConradNeural',
+  tr: 'tr-TR-AhmetNeural',
+  id: 'id-ID-ArdiNeural',
+  it: 'it-IT-DiegoNeural',
+  nl: 'nl-NL-MaartenNeural',
+};
+
+const LANG_DISPLAY_NAMES: Record<string, string> = {
+  ar: 'Arabic',
+  en: 'English',
+  fr: 'French',
+  es: 'Spanish',
+  de: 'German',
+  tr: 'Turkish',
+  id: 'Indonesian',
+  it: 'Italian',
+  nl: 'Dutch',
+};
+
+function buildGeminiTtsStyle(
+  lang: string,
+  style: string,
+  speed: string
+): string {
+  const paceHint =
+    speed === 'slow'
+      ? ' Speak at a slightly unhurried, measured pace for calm contemplation.'
+      : ' Speak at a natural, clear, fluent pace.';
+
+  if (lang === 'ar') {
+    if (style === 'hadith') {
+      return (
+        'Authentic, warm, dignified Egyptian male Azhari scholar voice. Read this Prophetic Hadith in crystal-clear Classical Arabic (Fusha) with 100% accurate pronunciation of every Arabic diacritic (Tashkeel: Fatha, Damma, Kasra, Shadda, Sukun, Tanween), natural human breathing, and reverent composure.' +
+        paceHint
+      );
+    }
+    if (style === 'scholar') {
+      return (
+        'Authentic, articulate, warm Egyptian male Islamic scholar and broadcaster voice. Read this Arabic text naturally in fluent Classical Arabic with exact Arabic diacritics and pronunciation, calm and engaging human delivery.' +
+        paceHint
+      );
+    }
+    if (style === 'kids') {
+      return (
+        'Warm, friendly, cheerful authentic Egyptian male storyteller voice speaking clear, gentle Arabic for children with genuine human warmth and encouragement.' +
+        paceHint
+      );
+    }
+    // Default: dua / adhkar
+    return (
+      'Authentic, warm, calm, reverent Egyptian male Islamic voice. Recite this Arabic supplication and remembrance in clear Classical Arabic (Fusha) honoring every single Arabic diacritic (Tashkeel) accurately, with serene Egyptian warmth and natural human cadence.' +
+      paceHint
+    );
+  }
+
+  const langName = LANG_DISPLAY_NAMES[lang] || 'English';
+  if (style === 'kids') {
+    return `Warm, friendly, cheerful male storyteller voice speaking clear ${langName} for children.${paceHint}`;
+  }
+  return `Warm, calm, dignified male narrator voice speaking clear, natural ${langName}.${paceHint}`;
+}
+
+async function synthesizeViaGeminiTts(
+  text: string,
+  lang: string,
+  style: string,
+  speed: string
+): Promise<TtsCacheEntry | null> {
+  if (!ttsAi) return null;
+  const promptStyle = buildGeminiTtsStyle(lang, style, speed);
+  const timeoutPromise = new Promise<null>((resolve) =>
+    setTimeout(() => resolve(null), 14000)
+  );
+  const synthPromise = (async (): Promise<TtsCacheEntry | null> => {
+    try {
+      const response = await ttsAi.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text,
+                speechMetadata: {
+                  style: promptStyle,
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                // Charon: rich, warm, dignified male voice
+                voiceName: style === 'kids' ? 'Puck' : 'Charon',
+              },
+            },
+          },
+        },
+      });
+      const b64 =
+        response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!b64) return null;
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length < 256) return null;
+      return {
+        buf,
+        contentType: 'audio/wav',
+        engine: 'gemini-3.8-flash-lite-tts',
+      };
+    } catch {
+      return null;
+    }
+  })();
+
+  return Promise.race([synthPromise, timeoutPromise]);
+}
+
+async function synthesizeViaEdgeNeuralTts(
+  text: string,
+  lang: string,
+  speed: string
+): Promise<TtsCacheEntry | null> {
+  const voiceName = EDGE_MALE_VOICES[lang] || 'ar-EG-ShakirNeural';
+  // Clean exotic Quranic waqf/annotation marks that occasionally close Edge WS streams
+  const edgeSafeText = text
+    .replace(/[\u06D6-\u06ED\u0670]/g, '')
+    .replace(/[﴿﴾«»<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!edgeSafeText) return null;
+
+  return new Promise<TtsCacheEntry | null>((resolve) => {
+    let settled = false;
+    const finish = (val: TtsCacheEntry | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), 12000);
+
+    (async () => {
+      try {
+        const tts = new MsEdgeTTS();
+        await tts.setMetadata(
+          voiceName,
+          OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+        );
+        const { audioStream } = tts.toStream(edgeSafeText, {
+          rate: speed === 'slow' ? '-12%' : '0%',
+        });
+        const chunks: Buffer[] = [];
+        audioStream.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+        });
+        audioStream.on('error', () => {
+          finish(null);
+        });
+        audioStream.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          if (buf.length < 256) {
+            finish(null);
+            return;
+          }
+          finish({
+            buf,
+            contentType: 'audio/mpeg',
+            engine: `edge-${voiceName}`,
+          });
+        });
+      } catch {
+        finish(null);
+      }
+    })();
+  });
+}
 
 const STREAM_USER_AGENT =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -959,6 +1226,225 @@ async function startServer() {
       }
     }
   );
+
+  // 6. Authentic Human Egyptian Male Voice TTS (Gemini 3.8 Flash Lite TTS + Edge ar-EG-ShakirNeural Failover + LRU Cache)
+  app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
+    const body = req.body as {
+      text?: unknown;
+      lang?: unknown;
+      style?: unknown;
+      speed?: unknown;
+    } | null;
+
+    const rawText = typeof body?.text === 'string' ? body.text : '';
+    const cleanedText = rawText
+      .replace(/[﴿﴾«»"“”„•·]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1500);
+
+    if (!cleanedText) {
+      res.status(400).json({ error: 'Text is required' });
+      return;
+    }
+
+    const rawLang =
+      typeof body?.lang === 'string' ? body.lang.toLowerCase().slice(0, 2) : 'ar';
+    const lang = rawLang in EDGE_MALE_VOICES ? rawLang : 'ar';
+
+    const rawStyle = typeof body?.style === 'string' ? body.style : 'dua';
+    const style =
+      rawStyle === 'hadith' ||
+      rawStyle === 'scholar' ||
+      rawStyle === 'kids' ||
+      rawStyle === 'dua'
+        ? rawStyle
+        : 'dua';
+
+    const speed = body?.speed === 'slow' ? 'slow' : 'normal';
+
+    const cacheKey = crypto
+      .createHash('sha256')
+      .update(`${lang}|${style}|${speed}|${cleanedText}`)
+      .digest('hex');
+
+    const cached = getCachedTts(cacheKey);
+    if (cached) {
+      res.setHeader('Content-Type', cached.contentType);
+      res.setHeader('X-TTS-Engine', `${cached.engine}:cache`);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached.buf);
+      return;
+    }
+
+    // Try Gemini 3.8 Flash Lite TTS first (fast ~2.5s, exact Arabic Tashkeel, warm Egyptian male Charon),
+    // then automatically fail over to 100% free unlimited Microsoft Neural ar-EG-ShakirNeural!
+    let result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
+    if (!result) {
+      result = await synthesizeViaEdgeNeuralTts(cleanedText, lang, speed);
+    }
+
+    if (!result) {
+      res.status(503).json({ error: 'Human voice engine temporarily unavailable' });
+      return;
+    }
+
+    setCachedTts(cacheKey, result);
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-TTS-Engine', result.engine);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(result.buf);
+  });
+
+  // Lightweight Server-Side NLU Intent Router for Rafiqi (Gemini 3.5 Flash Lite)
+  // NEVER invents religious answers — strictly classifies navigation/Surah actions or rewrites dialect into clean MSA search query for Al-Zahid's local Azhar engine.
+  app.post('/api/rafiqi-understand', express.json({ limit: '16kb' }), async (req, res) => {
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const locale = typeof req.body?.locale === 'string' ? req.body.locale.slice(0, 8) : 'ar';
+    const activeEncyclopediaId =
+      typeof req.body?.activeEncyclopediaId === 'string'
+        ? req.body.activeEncyclopediaId.slice(0, 48)
+        : '';
+
+    if (!rawMessage || rawMessage.length > 400) {
+      res.status(400).json({ ok: false, error: 'Invalid message length' });
+      return;
+    }
+
+    if (!nluAi) {
+      res.status(503).json({ ok: false, error: 'NLU router unavailable: API key not configured' });
+      return;
+    }
+
+    const cacheKey = `${locale}|${activeEncyclopediaId}|${rawMessage.toLowerCase()}`;
+    const cached = NLU_CACHE.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.json({ ok: true, intent: cached.intent, cached: true });
+      return;
+    }
+
+    const systemInstruction = `You are the silent intent classifier and dialect normalizer for "Al-Zahid" (الزاهد), a verified Al-Azhar Islamic Encyclopedia app.
+CRITICAL RELIGIOUS SAFETY RULE: You NEVER answer religious questions yourself. You ONLY output a structured JSON routing object so the app either opens the exact verified section/Surah OR searches Al-Zahid's 100% local Azhar database using a clean normalized query.
+
+Allowed actions:
+1. "open_surah": User explicitly asks to open, read, or listen to a specific Quran Surah (1..114).
+   - Set surahNumber to exact 1..114 (e.g., الفاتحة=1, البقرة=2, آل عمران=3, يوسف=12, الكهف=18, مريم=19, طه=20, يس=36, الرحمن=55, الواقعة=56, الملك=67, الإخلاص=112, الفلق=113, الناس=114).
+   - Set launchMode: "read_only" if they ask to read/browse the Mushaf ("أقرأ", "افتح المصحف على سورة..."), or "read_and_listen" if they ask to listen/play/hear ("شغّل", "اسمع", "اقرألي بصوت", "استماع").
+2. "disambiguate_quran": User asks generally for the Quran/Mushaf ("افتح القرآن", "عايز القرآن", "شغلي قرآن") WITHOUT naming a specific Surah AND without clearly choosing read-only vs audio radio.
+3. "navigate": User wants to open a specific app section/encyclopedia directly rather than asking a specific question.
+   Valid slugs & optional branchIds:
+   - slug="quran", branchId="mushaf" (with launchMode "read_only" or "read_and_listen") | "khatmah" | "hifz"
+   - slug="tafsir", branchId="tafsir-shaarawi" | "tafsir-classical" | "tafsir-compare"
+   - slug="hadith", branchId="qudsi" (الأحاديث القدسية) | "books" (السنة والدواوين التسعة)
+   - slug="aqidah", branchId="aqidah-asma" (أسماء الله الحسنى) | "nawawi" (الأربعون النووية) | "aqidah-pillars"
+   - slug="fiqh", branchId="fatwas" (الفتاوى والأحكام ودار الإفتاء والأزهر) | "fiqh-sunnah" | "fiqh-worship" | "fiqh-transactions"
+   - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
+   - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
+   - slug="audio", branchId="audio-recitations" (حفلات الزمن الجميل) | "audio-tawashih" (التواشيح والابتهالات)
+   - slug="library" (مكتبة كبار العلماء: الشعراوي، ابن كثير، الغزالي، الطبري)
+   - slug="yaqeen" (موسوعة اليقين والرد على الشبهات)
+   - slug="tazkiyah" (التزكية والأخلاق)
+   - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
+   - slug="family" | "woman" | "manhood" | "youth" | "human-relations" | "ambassador" | "studio"
+   - Standalone routes (leave branchId=""): slug="radio" (الراديو وإذاعة القرآن) | "zakah" (حاسبة الزكاة) | "inheritance" (حاسبة المواريث) | "memorization" (مدرب الحفظ) | "group_khatmah" (الختمة الجماعية) | "family_challenge" (مسابقة العائلة) | "home"
+4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, expressing an emotion/struggle (e.g., exam anxiety, grief, debt, headache, marriage problem), or searching knowledge inside the encyclopedia.
+   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if the user wrote in English) so local search matches verified verses, hadiths, duas, fatwas, and Seerah chapters!
+   - Example: "عندي امتحان بكره ومش عارف أحفظ وخايف" -> action="search_local", normalizedQuery="دعاء الامتحان والحفظ والفهم للطلبة".
+   - Example: "مخنوق وعندي هم ودين كبير" -> action="search_local", normalizedQuery="دعاء الكرب والهم وقضاء الدين اللهم إني عبدك".
+   - Example: "حكم الصلاة وأنا قاعد عشان رجلي وجعاني" -> action="search_local", normalizedQuery="حكم صلاة المريض جالسا".
+   - Example: "قولي حديث قدسي عن رحمة ربنا" -> action="search_local", normalizedQuery="حديث قدسي رحمة الله".
+
+For confirmAr: write one brief, warm, respectful Egyptian Arabic sentence (no emojis, no sparkles) confirming the navigation or Surah opening. Leave empty if action="search_local".
+For confirmEn: one brief warm English confirmation sentence. Leave empty if action="search_local".`;
+
+    try {
+      const response = await nluAi.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: `User locale: ${locale}\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`,
+        config: {
+          systemInstruction,
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              action: {
+                type: Type.STRING,
+                enum: ['open_surah', 'navigate', 'disambiguate_quran', 'search_local'],
+              },
+              surahNumber: { type: Type.INTEGER },
+              launchMode: {
+                type: Type.STRING,
+                enum: ['read_only', 'read_and_listen'],
+              },
+              slug: { type: Type.STRING },
+              branchId: { type: Type.STRING },
+              normalizedQuery: { type: Type.STRING },
+              confirmAr: { type: Type.STRING },
+              confirmEn: { type: Type.STRING },
+            },
+            required: [
+              'action',
+              'surahNumber',
+              'launchMode',
+              'slug',
+              'branchId',
+              'normalizedQuery',
+              'confirmAr',
+              'confirmEn',
+            ],
+          },
+        },
+      });
+
+      const text = response.text?.trim();
+      if (!text) {
+        res.status(502).json({ ok: false, error: 'Empty NLU response' });
+        return;
+      }
+
+      const parsed = JSON.parse(text) as Partial<RafiqiSmartIntent>;
+      const validActions = new Set(['open_surah', 'navigate', 'disambiguate_quran', 'search_local']);
+      const action =
+        parsed.action && validActions.has(parsed.action)
+          ? (parsed.action as RafiqiSmartIntent['action'])
+          : 'search_local';
+
+      const surahNumber =
+        typeof parsed.surahNumber === 'number' &&
+        Number.isInteger(parsed.surahNumber) &&
+        parsed.surahNumber >= 1 &&
+        parsed.surahNumber <= 114
+          ? parsed.surahNumber
+          : 0;
+
+      const intent: RafiqiSmartIntent = {
+        action: action === 'open_surah' && surahNumber === 0 ? 'search_local' : action,
+        surahNumber,
+        launchMode: parsed.launchMode === 'read_only' ? 'read_only' : 'read_and_listen',
+        slug: typeof parsed.slug === 'string' ? parsed.slug.trim() : '',
+        branchId: typeof parsed.branchId === 'string' ? parsed.branchId.trim() : '',
+        normalizedQuery:
+          typeof parsed.normalizedQuery === 'string' && parsed.normalizedQuery.trim()
+            ? parsed.normalizedQuery.trim()
+            : rawMessage,
+        confirmAr: typeof parsed.confirmAr === 'string' ? parsed.confirmAr.trim() : '',
+        confirmEn: typeof parsed.confirmEn === 'string' ? parsed.confirmEn.trim() : '',
+      };
+
+      if (NLU_CACHE.size >= NLU_CACHE_MAX) {
+        const oldestKey = NLU_CACHE.keys().next().value;
+        if (oldestKey) NLU_CACHE.delete(oldestKey);
+      }
+      NLU_CACHE.set(cacheKey, { intent, expiresAt: Date.now() + NLU_CACHE_TTL_MS });
+
+      res.json({ ok: true, intent });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upstream NLU error';
+      console.error('[rafiqi-understand]', msg);
+      res.status(502).json({ ok: false, error: 'NLU classification failed' });
+    }
+  });
 
   // Mount static dist in production (or automatically if vite dev server is not installed), else Vite dev middleware
   const distDir = path.resolve(process.cwd(), 'dist');

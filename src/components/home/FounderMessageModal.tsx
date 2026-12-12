@@ -761,6 +761,7 @@ export const FounderMessageModal: React.FC = () => {
     } catch {
       // ignore
     }
+    window.dispatchEvent(new CustomEvent('zahed:founder-modal-closed'));
   };
 
   // Lock background scroll & support Escape key (only after 3-second delay)
@@ -777,6 +778,7 @@ export const FounderMessageModal: React.FC = () => {
         } catch {
           // ignore
         }
+        window.dispatchEvent(new CustomEvent('zahed:founder-modal-closed'));
       }
     };
     window.addEventListener('keydown', onKeyDown);

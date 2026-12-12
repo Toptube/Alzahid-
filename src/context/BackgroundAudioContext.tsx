@@ -6,6 +6,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import {
+  AUDIO_CONFLICT_EVENT,
+  notifyExternalAudioStarted,
+} from '../lib/offlineSpeechService';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import {
   cacheAudioUrlInBackground,
@@ -291,6 +295,19 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     });
   }, [track, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
 
+  // Pause background audio automatically if user starts listening to TTS narration (no overlapping voices)
+  useEffect(() => {
+    const onAudioConflict = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === 'tts' && audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      }
+    };
+    window.addEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
+    return () => window.removeEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
+  }, []);
+
   return (
     <BackgroundAudioContext.Provider
       value={{
@@ -321,6 +338,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         preload="auto"
         className="sr-only"
         onPlaying={() => {
+          notifyExternalAudioStarted('quran');
           setIsPlaying(true);
           setIsLoading(false);
           setErrorMsg(null);

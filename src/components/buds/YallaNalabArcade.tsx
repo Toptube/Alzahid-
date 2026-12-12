@@ -18,6 +18,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import type { AppLocale } from '../../i18n/languages';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
+import { playOneShotHumanTts, stopOfflineSpeech } from '../../lib/offlineSpeechService';
 import {
   getGameStageProgress,
   getKidsLevelInfo,
@@ -347,49 +348,9 @@ function playApplauseAndFanfare(): void {
   }
 }
 
-const LOCALE_SPEECH_MAP: Record<AppLocale, string> = {
-  ar: 'ar-EG',
-  en: 'en-US',
-  es: 'es-ES',
-  fr: 'fr-FR',
-  nl: 'nl-NL',
-  de: 'de-DE',
-  tr: 'tr-TR',
-  id: 'id-ID',
-  it: 'it-IT',
-};
-
-const FEMALE_VOICE_HINTS = [
-  'hoda', 'salma', 'laila', 'amira', 'mariam', 'zahra', 'fatima', 'zeina', 'female',
-  'samantha', 'victoria', 'karen', 'moira', 'tessa', 'amelie', 'anna', 'helena', 'yelda',
-  'damayanti', 'alice', 'federica', 'ellen', 'claire', 'google',
-];
-
 function speakWarmVoice(text: string, locale: AppLocale, enabled: boolean): void {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    const targetLang = LOCALE_SPEECH_MAP[locale] || 'ar-EG';
-    const langPrefix = targetLang.split('-')[0].toLowerCase();
-    utter.lang = targetLang;
-    utter.pitch = 1.15;
-    utter.rate = locale === 'ar' ? 0.94 : 0.96;
-
-    const voices = window.speechSynthesis.getVoices();
-    const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
-    const femalePreferred = matching.find((v) =>
-      FEMALE_VOICE_HINTS.some((hint) => v.name.toLowerCase().includes(hint))
-    );
-    if (femalePreferred) {
-      utter.voice = femalePreferred;
-    } else if (matching[0]) {
-      utter.voice = matching[0];
-    }
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // ignore speech errors on restricted devices
-  }
+  if (!enabled || typeof window === 'undefined') return;
+  playOneShotHumanTts(text, locale, 'kids');
 }
 
 /* ============================================================================
@@ -1258,9 +1219,7 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
   useEffect(() => {
     return () => {
       if (confettiTimerRef.current) window.clearTimeout(confettiTimerRef.current);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopOfflineSpeech();
     };
   }, []);
 

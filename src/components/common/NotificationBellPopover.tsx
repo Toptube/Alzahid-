@@ -341,7 +341,7 @@ export const NotificationBellPopover: React.FC = () => {
           <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-hairline)]">
             {notifications.length === 0 ? (
               <div className="px-4 py-8 text-center space-y-1.5">
-                <p className="text-2xl">✨</p>
+                <p className="text-2xl">🕌</p>
                 <p className="text-xs font-bold text-[var(--text-primary)]">
                   {isAr ? 'لا توجد إشعارات جديدة الآن' : 'You are all caught up!'}
                 </p>

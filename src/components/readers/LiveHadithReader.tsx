@@ -30,6 +30,7 @@ import { useApp } from '../../context/AppContext';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { QuickTadabburDrawer } from '../library/QuickTadabburDrawer';
 import { normalizeArabicText } from '../../lib/arabicSearch';
+import { formatDigits } from '../../lib/arabicDigits';
 import {
   fetchCollectionChaptersCached,
   fetchHadithSectionCached,
@@ -58,7 +59,17 @@ import {
   type ReaderPaperTone,
 } from '../../lib/quranOfflineService';
 import { extractMatchingGharibTerms } from '../../data/hadithCuratedData';
+import {
+  getOfflineSpeechSnapshot,
+  stopOfflineSpeech,
+  subscribeOfflineSpeech,
+  toggleSpeakArabicOffline,
+  type OfflineSpeechSnapshot,
+} from '../../lib/offlineSpeechService';
 import { HadithInsightsPanel } from '../hadith/HadithInsightsPanel';
+import { HadithQudsiWorkspace } from '../hadith/HadithQudsiWorkspace';
+import { requireSignedInForFeature } from '../../lib/guestAuthGate';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 
 const READER_THEMES: Record<
   MushafPaperTheme,
@@ -139,12 +150,25 @@ const FONT_SIZE_AR_CLASSES: Record<MushafFontSize, string> = {
   xl: 'text-[30px] sm:text-4xl leading-[2.25]',
 };
 
-export const LiveHadithReader: React.FC = () => {
+interface LiveHadithReaderProps {
+  initialBranchId?: string;
+}
+
+export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranchId }) => {
   const { lang, navigate } = useApp();
   const isAr = lang === 'ar';
   const editionPrefix: 'ara' | 'eng' = isAr ? 'ara' : 'eng';
 
-  const [hadithModeTab, setHadithModeTab] = useState<'insights' | 'books'>('insights');
+  const [hadithModeTab, setHadithModeTab] = useState<'qudsi' | 'insights' | 'books'>(() =>
+    initialBranchId === 'hadith-qudsi' ? 'qudsi' : initialBranchId ? 'books' : 'qudsi'
+  );
+  useEffect(() => {
+    if (initialBranchId === 'hadith-qudsi') {
+      setHadithModeTab('qudsi');
+    } else if (initialBranchId === 'books') {
+      setHadithModeTab('books');
+    }
+  }, [initialBranchId]);
   const [collectionId, setCollectionId] = useState<HadithCollectionId>('nawawi');
   const [chapterNum, setChapterNum] = useState<number>(1);
   const [chapters, setChapters] = useState<HadithChapterOption[]>([]);
@@ -159,7 +183,9 @@ export const LiveHadithReader: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [speakingHadithNum, setSpeakingHadithNum] = useState<number | null>(null);
+  const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() =>
+    getOfflineSpeechSnapshot()
+  );
 
   const [lastPos, setLastPos] = useState<HadithLastPosition | null>(() => loadHadithLastPosition());
   const [bookmarks, setBookmarks] = useState<HadithBookmark[]>(() => loadHadithBookmarks());
@@ -169,6 +195,7 @@ export const LiveHadithReader: React.FC = () => {
 
   // Fullscreen Calm Reading Modal state
   const [focusModalOpen, setFocusModalOpen] = useState<boolean>(false);
+  useBodyScrollLock(focusModalOpen);
   const [focusExpanded, setFocusExpanded] = useState<boolean>(false);
   const focusStageRef = useRef<HTMLDivElement | null>(null);
   const enteredNativeFsRef = useRef<boolean>(false);
@@ -205,19 +232,16 @@ export const LiveHadithReader: React.FC = () => {
     saveMushafPrefs({ paper: paperTheme, fontSize });
   }, [paperTheme, fontSize]);
 
-  // Stop any active speech synthesis cleanly on unmount or navigation
+  // Subscribe to human voice playback engine and stop cleanly on unmount or navigation
+  useEffect(() => subscribeOfflineSpeech(setSpeechSnap), []);
+
   const stopSpeech = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    setSpeakingHadithNum(null);
+    stopOfflineSpeech();
   };
 
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopOfflineSpeech();
     };
   }, []);
 
@@ -413,23 +437,18 @@ export const LiveHadithReader: React.FC = () => {
     handleCopyHadith(item);
   };
 
+  const getHadithSpeechId = (hadithNum: number) =>
+    `hadith_${collectionId}_${hadithNum}`;
+
   const handleToggleSpeech = (item: LoadedHadithItem) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (speakingHadithNum === item.hadithnumber) {
-      stopSpeech();
-      return;
-    }
-    stopSpeech();
-    const utter = new SpeechSynthesisUtterance(item.text);
-    utter.lang = isAr ? 'ar-SA' : 'en-US';
-    utter.rate = 0.92;
-    utter.onend = () => setSpeakingHadithNum(null);
-    utter.onerror = () => setSpeakingHadithNum(null);
-    setSpeakingHadithNum(item.hadithnumber);
-    window.speechSynthesis.speak(utter);
+    toggleSpeakArabicOffline(getHadithSpeechId(item.hadithnumber), item.text, {
+      voiceStyle: 'hadith',
+      lang: isAr ? 'ar' : 'en',
+    });
   };
 
   const handleToggleBookmark = (item: LoadedHadithItem) => {
+    if (!requireSignedInForFeature('bookmark')) return;
     const grade = getDisplayGrade(item, activeCollection, true);
     const next = toggleHadithBookmark({
       collectionId,
@@ -452,7 +471,11 @@ export const LiveHadithReader: React.FC = () => {
       )
     : false;
 
-  const canUseSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const isCurrentHadithSpeaking = currentHadith
+    ? speechSnap.speakingId === getHadithSpeechId(currentHadith.hadithnumber)
+    : false;
+  const isCurrentHadithLoading = isCurrentHadithSpeaking && speechSnap.loading;
+  const canUseSpeech = true;
   const PrevIcon = isAr ? ChevronRight : ChevronLeft;
   const NextIcon = isAr ? ChevronLeft : ChevronRight;
 
@@ -486,8 +509,19 @@ export const LiveHadithReader: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Clean 2-Tab Switcher inside Hadith Encyclopedia (Zero Sidebar Clutter!) */}
-      <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+      {/* Clean 3-Tab Switcher: Authentic Hadith Qudsi FIRST (Divine Word) BEFORE Prophetic Sunnah */}
+      <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+        <button
+          type="button"
+          onClick={() => setHadithModeTab('qudsi')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+            hadithModeTab === 'qudsi'
+              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {isAr ? 'الأحاديث القدسية الصحيحة' : 'Authentic Hadith Qudsi'}
+        </button>
         <button
           type="button"
           onClick={() => setHadithModeTab('insights')}
@@ -512,7 +546,9 @@ export const LiveHadithReader: React.FC = () => {
         </button>
       </div>
 
-      {hadithModeTab === 'insights' ? (
+      {hadithModeTab === 'qudsi' ? (
+        <HadithQudsiWorkspace />
+      ) : hadithModeTab === 'insights' ? (
         <HadithInsightsPanel />
       ) : (
         <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
@@ -845,11 +881,152 @@ export const LiveHadithReader: React.FC = () => {
                     {filteredHadiths.map((h, i) => (
                       <option key={`${h.hadithnumber}-${i}`} value={i}>
                         {isAr
-                          ? `حديث ${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`
+                          ? `حديث ${formatDigits(h.hadithnumber, true)} (${formatDigits(i + 1, true)}/${formatDigits(filteredHadiths.length, true)})`
                           : `#${h.hadithnumber} (${i + 1}/${filteredHadiths.length})`}
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              {/* TOP Action & Navigation Toolbar — ALWAYS BEFORE Reading Text */}
+              <div className="pb-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+                {/* Action Icons: Listen, Bookmark, Copy, Share, Card, Reflect */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canUseSpeech && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSpeech(currentHadith)}
+                      title={isAr ? 'استماع بصوت بشري' : 'Play Human Audio'}
+                      aria-label={isAr ? 'استماع بصوت بشري' : 'Play Human Audio'}
+                      className={`w-10 h-10 rounded-xl border inline-flex items-center justify-center shrink-0 cursor-pointer ${
+                        isCurrentHadithSpeaking
+                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                      }`}
+                    >
+                      {isCurrentHadithLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : isCurrentHadithSpeaking ? (
+                        <Square className="w-4 h-4 fill-current" />
+                      ) : (
+                        <Volume2 className="w-4 h-4" />
+                      )}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBookmark(currentHadith)}
+                    title={isAr ? 'حفظ الحديث' : 'Bookmark Hadith'}
+                    aria-label={isAr ? 'حفظ الحديث' : 'Bookmark Hadith'}
+                    className={`w-10 h-10 rounded-xl border inline-flex items-center justify-center cursor-pointer ${
+                      isCurrentBookmarked
+                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    {isCurrentBookmarked ? (
+                      <BookmarkCheck className="w-4 h-4" />
+                    ) : (
+                      <Bookmark className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyHadith(currentHadith)}
+                    title={isAr ? 'نسخ الحديث' : 'Copy Hadith'}
+                    aria-label={isAr ? 'نسخ الحديث' : 'Copy Hadith'}
+                    className="w-10 h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    {copiedId === currentHadith.hadithnumber ? (
+                      <Check className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleShareHadith(currentHadith)}
+                    title={isAr ? 'مشاركة الحديث' : 'Share Hadith'}
+                    aria-label={isAr ? 'مشاركة الحديث' : 'Share Hadith'}
+                    className="w-10 h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const grade = getDisplayGrade(currentHadith, activeCollection, isAr);
+                      queueStudioCardAndNavigate(
+                        {
+                          kicker: isAr ? 'من هدي النبوة الشريف' : 'Authentic Prophetic Hadith',
+                          mainText: `«${currentHadith.text}»`,
+                          source: isAr
+                            ? `${activeCollection.titleAr} (حديث رقم ${formatDigits(currentHadith.hadithnumber, true)}) · ${grade.label}`
+                            : `${activeCollection.titleEn} (Hadith #${currentHadith.hadithnumber}) · ${grade.label}`,
+                          isQuranText: false,
+                        },
+                        navigate
+                      );
+                    }}
+                    title={isAr ? 'صمّم الحديث كبطاقة في الاستوديو' : 'Design as Card in Studio'}
+                    aria-label={isAr ? 'صمّم كبطاقة' : 'Design as Card'}
+                    className="h-10 px-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
+                    <span className="hidden sm:inline">
+                      {isAr ? 'صمّم كبطاقة' : 'Card'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTadabburOpen((v) => !v)}
+                    aria-expanded={tadabburOpen}
+                    title={isAr ? 'دوّن خاطرة أو فائدة على هذا الحديث' : 'Reflect on this Hadith'}
+                    aria-label={isAr ? 'خاطرة' : 'Reflect'}
+                    className={`h-10 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      tadabburOpen
+                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    <Feather className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">{isAr ? 'خاطرة' : 'Reflect'}</span>
+                  </button>
+                </div>
+
+                {/* Top Prev / Next Navigation */}
+                <div className="flex items-center gap-1.5 ms-auto">
+                  <button
+                    type="button"
+                    disabled={activeIdx <= 0}
+                    onClick={goPrevHadith}
+                    title={isAr ? 'الحديث السابق' : 'Previous Hadith'}
+                    aria-label={isAr ? 'الحديث السابق' : 'Previous Hadith'}
+                    className="w-10 h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                  >
+                    <PrevIcon className="w-5 h-5" />
+                  </button>
+
+                  <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums px-1">
+                    {formatDigits(activeIdx + 1, isAr)} / {formatDigits(filteredHadiths.length, isAr)}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={activeIdx >= filteredHadiths.length - 1}
+                    onClick={goNextHadith}
+                    title={isAr ? 'الحديث التالي' : 'Next Hadith'}
+                    aria-label={isAr ? 'الحديث التالي' : 'Next Hadith'}
+                    className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                  >
+                    <NextIcon className="w-5 h-5" />
+                  </button>
                 </div>
               </div>
 
@@ -862,7 +1039,7 @@ export const LiveHadithReader: React.FC = () => {
                     : 'text-base sm:text-lg text-[var(--text-primary)] leading-[1.85]'
                 }
               >
-                {currentHadith.text}
+                {isAr ? formatDigits(currentHadith.text, true) : currentHadith.text}
               </p>
 
               {/* Automatic Gharib-al-Hadith Vocabulary Notes when rare Prophetic terms appear */}
@@ -901,143 +1078,31 @@ export const LiveHadithReader: React.FC = () => {
                 </div>
               )}
 
-              {/* Clean Action & Icon Navigation Bar */}
-              <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
-                {/* Action Icons: Listen, Bookmark, Copy, Share */}
-                <div className="flex items-center gap-1.5">
-                  {canUseSpeech && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSpeech(currentHadith)}
-                      title={isAr ? 'تشغيل الصوت' : 'Play Audio'}
-                      aria-label={isAr ? 'تشغيل الصوت' : 'Play Audio'}
-                      className={`w-11 h-11 rounded-xl border inline-flex items-center justify-center shrink-0 cursor-pointer ${
-                        speakingHadithNum === currentHadith.hadithnumber
-                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                      }`}
-                    >
-                      {speakingHadithNum === currentHadith.hadithnumber ? (
-                        <Square className="w-4 h-4 fill-current" />
-                      ) : (
-                        <Volume2 className="w-4 h-4" />
-                      )}
-                    </button>
-                  )}
+              {/* Compact Bottom Prev / Next Pager for easy continuation after reading */}
+              <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={activeIdx <= 0}
+                  onClick={goPrevHadith}
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-30 cursor-pointer"
+                >
+                  <PrevIcon className="w-4 h-4" />
+                  <span>{isAr ? 'الحديث السابق' : 'Previous'}</span>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBookmark(currentHadith)}
-                    title={isAr ? 'حفظ الحديث' : 'Bookmark Hadith'}
-                    aria-label={isAr ? 'حفظ الحديث' : 'Bookmark Hadith'}
-                    className={`w-11 h-11 rounded-xl border inline-flex items-center justify-center cursor-pointer ${
-                      isCurrentBookmarked
-                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    {isCurrentBookmarked ? (
-                      <BookmarkCheck className="w-4 h-4" />
-                    ) : (
-                      <Bookmark className="w-4 h-4" />
-                    )}
-                  </button>
+                <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                  {formatDigits(activeIdx + 1, isAr)} / {formatDigits(filteredHadiths.length, isAr)}
+                </span>
 
-                  <button
-                    type="button"
-                    onClick={() => handleCopyHadith(currentHadith)}
-                    title={isAr ? 'نسخ الحديث' : 'Copy Hadith'}
-                    aria-label={isAr ? 'نسخ الحديث' : 'Copy Hadith'}
-                    className="w-11 h-11 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer"
-                  >
-                    {copiedId === currentHadith.hadithnumber ? (
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleShareHadith(currentHadith)}
-                    title={isAr ? 'مشاركة الحديث' : 'Share Hadith'}
-                    aria-label={isAr ? 'مشاركة الحديث' : 'Share Hadith'}
-                    className="w-11 h-11 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const grade = getDisplayGrade(currentHadith, activeCollection, isAr);
-                      queueStudioCardAndNavigate(
-                        {
-                          kicker: isAr ? 'من هدي النبوة الشريف' : 'Authentic Prophetic Hadith',
-                          mainText: `«${currentHadith.text}»`,
-                          source: isAr
-                            ? `${activeCollection.titleAr} (حديث رقم ${currentHadith.hadithnumber}) · ${grade.label}`
-                            : `${activeCollection.titleEn} (Hadith #${currentHadith.hadithnumber}) · ${grade.label}`,
-                          isQuranText: false,
-                        },
-                        navigate
-                      );
-                    }}
-                    title={isAr ? 'صمّم الحديث كبطاقة في الاستوديو' : 'Design as Card in Studio'}
-                    aria-label={isAr ? 'صمّم كبطاقة' : 'Design as Card'}
-                    className="h-11 px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-                    <span className="hidden sm:inline">
-                      {isAr ? 'صمّم كبطاقة' : 'Card'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setTadabburOpen((v) => !v)}
-                    aria-expanded={tadabburOpen}
-                    title={isAr ? 'دوّن خاطرة أو فائدة على هذا الحديث' : 'Reflect on this Hadith'}
-                    aria-label={isAr ? 'خاطرة' : 'Reflect'}
-                    className={`h-11 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                      tadabburOpen
-                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    <Feather className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">{isAr ? 'خاطرة' : 'Reflect'}</span>
-                  </button>
-                </div>
-
-                {/* Prev / Next Clean Icon Navigation */}
-                <div className="flex items-center gap-2 ms-auto">
-                  <button
-                    type="button"
-                    disabled={activeIdx <= 0}
-                    onClick={goPrevHadith}
-                    title={isAr ? 'الحديث السابق' : 'Previous Hadith'}
-                    aria-label={isAr ? 'الحديث السابق' : 'Previous Hadith'}
-                    className="w-11 h-11 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer"
-                  >
-                    <PrevIcon className="w-5 h-5" />
-                  </button>
-
-                  <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums px-1">
-                    {activeIdx + 1} / {filteredHadiths.length}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={activeIdx >= filteredHadiths.length - 1}
-                    onClick={goNextHadith}
-                    title={isAr ? 'الحديث التالي' : 'Next Hadith'}
-                    aria-label={isAr ? 'الحديث التالي' : 'Next Hadith'}
-                    className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer"
-                  >
-                    <NextIcon className="w-5 h-5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={activeIdx >= filteredHadiths.length - 1}
+                  onClick={goNextHadith}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-30 cursor-pointer"
+                >
+                  <span>{isAr ? 'الحديث التالي' : 'Next'}</span>
+                  <NextIcon className="w-4 h-4" />
+                </button>
               </div>
             </article>
 
@@ -1326,10 +1391,12 @@ export const LiveHadithReader: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleToggleSpeech(currentHadith)}
-                      aria-label={isAr ? 'استماع للحديث' : 'Read Aloud'}
+                      aria-label={isAr ? 'استماع للحديث بصوت بشري' : 'Read Aloud'}
                       className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] inline-flex items-center justify-center cursor-pointer"
                     >
-                      {speakingHadithNum === currentHadith.hadithnumber ? (
+                      {isCurrentHadithLoading ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : isCurrentHadithSpeaking ? (
                         <Square className="w-4 h-4 fill-current" />
                       ) : (
                         <Volume2 className="w-5 h-5" />

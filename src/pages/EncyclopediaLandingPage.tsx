@@ -35,10 +35,12 @@ import { RareConcertsWorkspace } from '../components/audio/RareConcertsWorkspace
 import { FiqhCalculatorsWorkspace } from '../components/fiqh/FiqhCalculatorsWorkspace';
 import { FiqhSunnahWorkspace } from '../components/fiqh/FiqhSunnahWorkspace';
 import { TravelerFiqhGuidePanel } from '../components/fiqh/TravelerFiqhGuidePanel';
+import { VerifiedFatwasWorkspace } from '../components/fiqh/VerifiedFatwasWorkspace';
 import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
 import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
 import { AsmaUlHusnaWorkspace } from '../components/aqidah/AsmaUlHusnaWorkspace';
+import { NawawiFortyWorkspace } from '../components/aqidah/NawawiFortyWorkspace';
 import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
 import { ScholarsDirectoryWorkspace } from '../components/scholars/ScholarsDirectoryWorkspace';
 import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
@@ -89,8 +91,8 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     launchMode?: 'read_only' | 'read_and_listen';
   } | null>(null);
   const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat' | 'mushaf'>('rare-concerts');
-  const [fiqhSubTab, setFiqhSubTab] = useState<'fiqh-sunnah' | 'tools' | 'traveler'>('fiqh-sunnah');
-  const [aqidahSubTab, setAqidahSubTab] = useState<'asma' | 'fiqh-sunnah'>('asma');
+  const [fiqhSubTab, setFiqhSubTab] = useState<'fatwas' | 'fiqh-sunnah' | 'tools' | 'traveler'>('fatwas');
+  const [aqidahSubTab, setAqidahSubTab] = useState<'asma' | 'nawawi' | 'fiqh-sunnah'>('asma');
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
   const encyclopedia = ENCYCLOPEDIA_MAP[effectiveSlug];
@@ -143,17 +145,27 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     }
     if (effectiveSlug === 'fiqh') {
       setFiqhSubTab(
-        initialBranchId === 'traveler-fiqh'
-          ? 'traveler'
-          : initialBranchId === 'hajj-umrah' ||
-              initialBranchId === 'inheritance-calc' ||
-              initialBranchId === 'zakah-calc'
-            ? 'tools'
-            : 'fiqh-sunnah'
+        initialBranchId === 'fatwas' || initialBranchId === 'fasting-itikaf'
+          ? 'fatwas'
+          : initialBranchId === 'traveler-fiqh'
+            ? 'traveler'
+            : initialBranchId === 'hajj-umrah' ||
+                initialBranchId === 'inheritance-calc' ||
+                initialBranchId === 'zakah-calc'
+              ? 'tools'
+              : initialBranchId === 'fiqh-sunnah' || initialBranchId === 'fiqh-quiz'
+                ? 'fiqh-sunnah'
+                : 'fatwas'
       );
     }
     if (effectiveSlug === 'aqidah') {
-      setAqidahSubTab(initialBranchId === 'fiqh-sunnah' ? 'fiqh-sunnah' : 'asma');
+      setAqidahSubTab(
+        initialBranchId === 'nawawi' || initialBranchId === 'nawawi-forty'
+          ? 'nawawi'
+          : initialBranchId === 'fiqh-sunnah'
+            ? 'fiqh-sunnah'
+            : 'asma'
+      );
     }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
       setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
@@ -588,8 +600,35 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'fiqh' && (
         <div className="space-y-4">
-          {/* Dedicated Top-Level 3-Tab Switch: Fiqh al-Sunnah | Calculators & Hajj | Traveler & Expat Guide */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5 shadow-xs">
+          {/* Clean 4-Tab Switch inside Fiqh: Fatwas & Fasting | Fiqh al-Sunnah | Calculators & Hajj | Traveler */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setFiqhSubTab('fatwas')}
+              className={`min-h-[42px] px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                fiqhSubTab === 'fatwas'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'الفتاوى والأحكام والصيام'
+                : locale === 'es'
+                  ? 'Fatuas y Ayuno'
+                  : locale === 'fr'
+                    ? 'Fatwas & Jeûne'
+                    : locale === 'nl'
+                      ? 'Fatwa’s & Vasten'
+                      : locale === 'de'
+                        ? 'Fatwas & Fasten'
+                        : locale === 'tr'
+                          ? 'Fetvalar ve Oruç'
+                          : locale === 'id'
+                            ? 'Fatwa & Puasa'
+                            : locale === 'it'
+                              ? 'Fatwa e Digiuno'
+                              : 'Fatwas & Fasting'}
+            </button>
             <button
               type="button"
               onClick={() => setFiqhSubTab('fiqh-sunnah')}
@@ -639,7 +678,11 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             </button>
           </div>
 
-          {fiqhSubTab === 'fiqh-sunnah' ? (
+          {fiqhSubTab === 'fatwas' ? (
+            <VerifiedFatwasWorkspace
+              initialCategory={initialBranchId === 'fasting-itikaf' ? 'fasting_itikaf' : 'all'}
+            />
+          ) : fiqhSubTab === 'fiqh-sunnah' ? (
             <FiqhSunnahWorkspace
               initialMode={initialBranchId === 'fiqh-quiz' ? 'quiz' : 'index'}
             />
@@ -660,7 +703,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       )}
 
       {slug === 'yaqeen' && <YaqeenProofsWorkspace initialBranchId={initialBranchId} />}
-      {slug === 'hadith' && <LiveHadithReader />}
+      {slug === 'hadith' && <LiveHadithReader initialBranchId={initialBranchId} />}
       {slug === 'adhkar' && <LiveAdhkarReader initialBranchId={initialBranchId} />}
       {slug === 'aqidah' && (
         <div className="space-y-4">
@@ -674,7 +717,50 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isAr ? 'أسماء الله الحسنى والعقيدة' : '99 Names & Aqidah'}
+              {locale === 'ar'
+                ? 'أسماء الله الحسنى والعقيدة'
+                : locale === 'es'
+                  ? '99 Nombres y Credo'
+                  : locale === 'fr'
+                    ? '99 Noms & Croyance'
+                    : locale === 'nl'
+                      ? '99 Namen & Geloofsleer'
+                      : locale === 'de'
+                        ? '99 Namen & Glaubenslehre'
+                        : locale === 'tr'
+                          ? 'Esmaül Hüsna ve Akide'
+                          : locale === 'id'
+                            ? 'Asmaul Husna & Akidah'
+                            : locale === 'it'
+                              ? '99 Nomi e Credo'
+                              : '99 Names & Aqidah'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAqidahSubTab('nawawi')}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                aqidahSubTab === 'nawawi'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'الأربعون النووية مشروحة'
+                : locale === 'es'
+                  ? '40 Hadices de An-Nawawi'
+                  : locale === 'fr'
+                    ? '40 Hadiths d’An-Nawawi'
+                    : locale === 'nl'
+                      ? '40 Hadith van An-Nawawi'
+                      : locale === 'de'
+                        ? '40 Hadithe von An-Nawawi'
+                        : locale === 'tr'
+                          ? 'İmam Nevevi 40 Hadis'
+                          : locale === 'id'
+                            ? 'Arbain Nawawi'
+                            : locale === 'it'
+                              ? '40 Hadith di An-Nawawi'
+                              : 'Al-Nawawi’s 40 Hadith'}
             </button>
             <button
               type="button"
@@ -690,12 +776,14 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           </div>
           {aqidahSubTab === 'asma' ? (
             <AsmaUlHusnaWorkspace />
+          ) : aqidahSubTab === 'nawawi' ? (
+            <NawawiFortyWorkspace />
           ) : (
             <FiqhSunnahWorkspace />
           )}
         </div>
       )}
-      {slug === 'seerah' && <SeerahTimelineWorkspace />}
+      {slug === 'seerah' && <SeerahTimelineWorkspace initialBranchId={initialBranchId} />}
       {slug === 'tazkiyah' && <TazkiyahTracksWorkspace />}
       {slug === 'buds' && (
         <AlZahidBudsWorkspace

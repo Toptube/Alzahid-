@@ -1,5 +1,14 @@
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
+import { AUTHENTIC_HADITH_QUDSI } from '../data/hadithQudsiData';
+import { COMPREHENSIVE_VERIFIED_DUAS } from '../data/comprehensiveDuasData';
+import { VERIFIED_FATWAS } from '../data/verifiedFatwasData';
+import {
+  PROPHETIC_GHAZAWAT,
+  PROPHETIC_SHAMAIL,
+  SEERAH_BIOGRAPHIES,
+} from '../data/seerahComprehensiveData';
+import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
@@ -311,6 +320,265 @@ export function searchRafiqiEncyclopediaBrain(params: {
   const isAr = replyLang === 'ar';
   const copy = LOCALIZED_REPLIES[replyLocale] || LOCALIZED_REPLIES.en;
   const scholarsUi = SCHOLARS_UI_I18N[replyLocale] || SCHOLARS_UI_I18N.en;
+
+  // 0. Newly Added Core Encyclopedias (Hadith Qudsi, Verified Duas, Verified Fatwas, Seerah & Companions, Nawawi 40)
+  const newEncHits: Array<ChatbotFindingItem & { score: number; introAr: string; introEn: string; isFatwa?: boolean }> = [];
+
+  // 0a. Authentic Hadith Qudsi (Sahih al-Bukhari & Muslim)
+  const asksQudsiBroad =
+    fuzzyContainsPhrase(normRaw, 'الاحاديث القدسية') ||
+    fuzzyContainsPhrase(normRaw, 'حديث قدسي') ||
+    rawLower.includes('hadith qudsi') ||
+    rawLower.includes('sacred hadith');
+  for (const hq of AUTHENTIC_HADITH_QUDSI) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${hq.titleAr} ${hq.titleEn}`,
+      subtitle: `${hq.narratorAr} ${hq.sourceAr}`,
+      body: `${hq.textAr} ${hq.textEn} ${hq.insightAr} ${hq.insightEn}`,
+    });
+    const sc = (m?.score || 0) + (asksQudsiBroad ? 32 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:qudsi:${hq.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'الأحاديث القدسية الصحيحة' : 'Authentic Hadith Qudsi',
+        reference: `${isAr ? hq.titleAr : hq.titleEn} · ${isAr ? hq.sourceAr : hq.sourceEn}`,
+        snippet: trimClean(
+          `${isAr ? hq.textAr : hq.textEn} — ${isAr ? hq.insightAr : hq.insightEn}`,
+          280
+        ),
+        route: { view: 'encyclopedia', slug: 'hadith', branchId: 'qudsi' },
+        score: sc + 6,
+        introAr: 'إليك من «الأحاديث القدسية الصحيحة» الموثّقة في الصحيحين (البخاري ومسلم):',
+        introEn: 'Here from our Verified Hadith Qudsi (Sahih al-Bukhari & Muslim):',
+      });
+    }
+  }
+
+  // 0b. Comprehensive Verified Duas (Quran & Sahih Sunnah — with Quranic Surah/Ayah ref for Sheikh Jibril audio!)
+  const asksDuaBroad =
+    fuzzyContainsPhrase(normRaw, 'الدعاء المستجاب') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الرزق') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الشفاء') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الكرب') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الهم') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الاستخارة') ||
+    rawLower.includes('authentic dua');
+  for (const d of COMPREHENSIVE_VERIFIED_DUAS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${d.titleAr} ${d.titleEn}`,
+      subtitle: `${d.sourceAr} ${d.sourceEn}`,
+      body: `${d.textAr} ${d.textEn} ${d.noteAr} ${d.noteEn}`,
+    });
+    const sc = (m?.score || 0) + (asksDuaBroad ? 26 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:dua:${d.id}`,
+        kind: d.quranRef ? 'quran' : 'entry',
+        surahNumber: d.quranRef?.surah,
+        ayahNumber: d.quranRef?.fromAyah,
+        sectionLabel: isAr ? 'مجلدات الدعاء المستجاب' : 'Authentic Duas Volumes',
+        reference: `${isAr ? d.titleAr : d.titleEn} · ${isAr ? d.sourceAr : d.sourceEn}`,
+        snippet: trimClean(`${isAr ? d.textAr : d.textEn} — ${isAr ? d.noteAr : d.noteEn}`, 280),
+        route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'duas' },
+        score: sc + 5,
+        introAr: 'إليك من مجلدات «الدعاء المستجاب» الصحيحة من القرآن والسنة النبوية:',
+        introEn: 'Here from our Authenticated Quran & Sunnah Duas:',
+      });
+    }
+  }
+
+  // 0c. Verified Fatwas (Dar al-Ifta, Al-Azhar Fatwa Center, Fasting/I'tikaf, Contemporary)
+  const asksFatwaBroad =
+    fuzzyContainsPhrase(normRaw, 'الفتاوى') ||
+    fuzzyContainsPhrase(normRaw, 'دار الافتاء') ||
+    fuzzyContainsPhrase(normRaw, 'فقه الصيام') ||
+    fuzzyContainsPhrase(normRaw, 'الاعتكاف') ||
+    rawLower.includes('fatwa');
+  for (const fw of VERIFIED_FATWAS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${fw.questionAr} ${fw.questionEn}`,
+      subtitle: `${fw.rulingSummaryAr} ${fw.rulingSummaryEn}`,
+      body: `${fw.detailsAr} ${fw.detailsEn} ${fw.evidenceAr} ${fw.sourceRefAr}`,
+    });
+    const sc = (m?.score || 0) + (asksFatwaBroad ? 26 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:fatwa:${fw.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'الفتاوى والأحكام الموثّقة' : 'Verified Fatwas & Rulings',
+        reference: `${isAr ? fw.questionAr : fw.questionEn} (${isAr ? fw.sourceRefAr : fw.sourceRefEn})`,
+        snippet: trimClean(
+          `${isAr ? fw.rulingSummaryAr : fw.rulingSummaryEn} — ${isAr ? fw.detailsAr : fw.detailsEn}`,
+          280
+        ),
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fatwas' },
+        score: sc + 8,
+        introAr: 'إليك الإجابة الشرعية الموثّقة من «باب الفتاوى والأحكام» (دار الإفتاء المصرية ومركز الأزهر للفتوى):',
+        introEn: 'Here is the verified ruling from Dar al-Ifta & Al-Azhar Fatwa Center:',
+        isFatwa: true,
+      });
+    }
+  }
+
+  // 0d. Prophetic Shama'il (Al-Tirmidhi), Ghazawat, Sahabah, Khulafa, Mothers of the Believers
+  const asksShamail =
+    fuzzyContainsPhrase(normRaw, 'الشمائل المحمدية') ||
+    fuzzyContainsPhrase(normRaw, 'وصف الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'صفة النبي') ||
+    rawLower.includes('shamail');
+  for (const sh of PROPHETIC_SHAMAIL) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${sh.titleAr} ${sh.titleEn}`,
+      subtitle: `${sh.sourceAr} ${sh.sourceEn}`,
+      body: `${sh.summaryAr} ${sh.summaryEn} ${sh.evidenceAr} ${sh.evidenceEn}`,
+    });
+    const sc = (m?.score || 0) + (asksShamail ? 30 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:shamail:${sh.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'الشمائل المحمدية (للترمذي)' : 'Al-Shama’il al-Muhammadiyyah',
+        reference: isAr ? sh.titleAr : sh.titleEn,
+        snippet: trimClean(`${isAr ? sh.summaryAr : sh.summaryEn} · ${isAr ? sh.evidenceAr : sh.evidenceEn}`, 280),
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'shamail' },
+        score: sc + 6,
+        introAr: 'إليك من كتاب «الشمائل المحمدية» الموثّق للإمام الترمذي عن وصف الرسول ﷺ وأخلاقه:',
+        introEn: 'Here from Al-Shama’il al-Muhammadiyyah describing the noble character of the Prophet ﷺ:',
+      });
+    }
+  }
+
+  const asksGhazawat =
+    fuzzyContainsPhrase(normRaw, 'غزوات الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'غزوة') ||
+    fuzzyContainsPhrase(normRaw, 'فتح مكة') ||
+    rawLower.includes('ghazwah') ||
+    rawLower.includes('battle of badr');
+  for (const gz of PROPHETIC_GHAZAWAT) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${gz.nameAr} ${gz.nameEn}`,
+      subtitle: `${gz.yearAr} ${gz.locationAr}`,
+      body: `${gz.summaryAr} ${gz.summaryEn} ${gz.lessonsAr.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksGhazawat ? 24 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:ghazwah:${gz.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'غزوات الرسول ﷺ والفتوحات' : 'Prophetic Ghazawat & Conquests',
+        reference: `${isAr ? gz.nameAr : gz.nameEn} (${isAr ? gz.yearAr : gz.yearEn})`,
+        snippet: trimClean(isAr ? gz.summaryAr : gz.summaryEn, 280),
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'ghazawat' },
+        score: sc + 6,
+        introAr: 'إليك من موسوعة «السيرة النبوية والغزوات والفتوحات» الموثّقة:',
+        introEn: 'Here from our Verified Prophetic Seerah & Ghazawat:',
+      });
+    }
+  }
+
+  const asksMothers =
+    fuzzyContainsPhrase(normRaw, 'امهات المؤمنين') ||
+    fuzzyContainsPhrase(normRaw, 'زوجات النبي') ||
+    rawLower.includes('mothers of the believers');
+  const asksKhulafa =
+    fuzzyContainsPhrase(normRaw, 'الخلفاء الراشدين') ||
+    fuzzyContainsPhrase(normRaw, 'الخلفاء الراشدون') ||
+    rawLower.includes('rightly guided caliphs');
+  const asksSahabah =
+    fuzzyContainsPhrase(normRaw, 'الصحابة') ||
+    fuzzyContainsPhrase(normRaw, 'سير الصحابة') ||
+    rawLower.includes('companions');
+
+  for (const bio of SEERAH_BIOGRAPHIES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${bio.nameAr} ${bio.nameEn} ${bio.epithetAr} ${bio.epithetEn}`,
+      subtitle: `${bio.summaryAr} ${bio.summaryEn}`,
+      body: `${bio.biographyAr} ${bio.biographyEn} ${bio.quoteOrVirtueAr}`,
+    });
+    const groupBonus =
+      (bio.group === 'mothers' && asksMothers) ||
+      (bio.group === 'khulafa' && asksKhulafa) ||
+      (bio.group === 'sahabah' && asksSahabah)
+        ? 28
+        : 0;
+    const sc = (m?.score || 0) + groupBonus;
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const secAr =
+        bio.group === 'mothers'
+          ? 'أمهات المؤمنين رضي الله عنهن'
+          : bio.group === 'khulafa'
+            ? 'الخلفاء الراشدون رضي الله عنهم'
+            : 'الصحابة الكرام رضي الله عنهم';
+      const secEn =
+        bio.group === 'mothers'
+          ? 'Mothers of the Believers'
+          : bio.group === 'khulafa'
+            ? 'Rightly-Guided Caliphs'
+            : 'Noble Companions';
+      newEncHits.push({
+        id: `tool:bio:${bio.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? secAr : secEn,
+        reference: `${isAr ? bio.nameAr : bio.nameEn} — ${isAr ? bio.epithetAr : bio.epithetEn}`,
+        snippet: trimClean(
+          `${isAr ? bio.summaryAr : bio.summaryEn} · ${isAr ? bio.quoteOrVirtueAr : bio.quoteOrVirtueEn}`,
+          280
+        ),
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: bio.group },
+        score: sc + 7,
+        introAr: `إليك السيرة الموثّقة من قسم «${secAr}» في موسوعة السيرة والتاريخ:`,
+        introEn: `Here is the verified biography from ${secEn}:`,
+      });
+    }
+  }
+
+  // 0e. Al-Nawawi's Forty Hadith Explained
+  const asksNawawi =
+    fuzzyContainsPhrase(normRaw, 'الاربعون النووية') ||
+    fuzzyContainsPhrase(normRaw, 'الاربعين النووية') ||
+    rawLower.includes('forty hadith') ||
+    rawLower.includes('nawawi forty');
+  for (const nh of NAWAWI_FORTY_EXPLAINED) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${nh.titleAr} ${nh.titleEn}`,
+      subtitle: `${nh.narratorAr} ${nh.sourceAr}`,
+      body: `${nh.textAr} ${nh.textEn} ${nh.explanationAr} ${nh.explanationEn}`,
+    });
+    const sc = (m?.score || 0) + (asksNawawi ? 30 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:nawawi:${nh.number}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'الأربعون النووية مشروحة' : 'Al-Nawawi’s Forty Hadith',
+        reference: `${isAr ? `الحديث (${nh.number}): ${nh.titleAr}` : `Hadith #${nh.number}: ${nh.titleEn}`} · ${nh.sourceAr}`,
+        snippet: trimClean(
+          `${isAr ? nh.textAr : nh.textEn} — ${isAr ? nh.explanationAr : nh.explanationEn}`,
+          280
+        ),
+        route: { view: 'encyclopedia', slug: 'aqidah', branchId: 'nawawi' },
+        score: sc + 6,
+        introAr: 'إليك من «الأربعين النووية المشروحة» للإمام النووي رحمه الله:',
+        introEn: 'Here from Imam al-Nawawi’s Explained Forty Hadith:',
+      });
+    }
+  }
+
+  newEncHits.sort((a, b) => b.score - a.score);
+  if (newEncHits.length > 0 && newEncHits[0].score >= (mode === 'high_priority' ? 32 : 20)) {
+    const topNew = newEncHits[0];
+    return {
+      replyLang,
+      replyLocale,
+      text: isAr ? topNew.introAr : topNew.introEn,
+      findings: newEncHits.slice(0, 3).map(({ score: _s, introAr: _ia, introEn: _ie, isFatwa: _if, ...item }) => item),
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: Boolean(topNew.isFatwa),
+      distressSupportNote: false,
+    };
+  }
 
   // 1. Direct Grand Scholars Library directory inquiry ("مكتبة كبار العلماء", "مين العلماء", etc.)
   if (

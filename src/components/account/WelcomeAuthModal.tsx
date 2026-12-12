@@ -1,0 +1,558 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BookOpen,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  Loader2,
+  LogIn,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { mapAuthErrorMessage, useAuth } from '../../context/AuthContext';
+import {
+  BIOMETRIC_STATE_CHANGED_EVENT,
+  getBiometricWantedPreference,
+  isBiometricSupported,
+  loadBiometricProfile,
+  registerBiometricForAccount,
+  verifyBiometricLogin,
+  type BiometricDeviceProfile,
+} from '../../lib/biometricAuthService';
+
+export const OPEN_WELCOME_AUTH_EVENT = 'zahed:open-welcome-auth';
+export const FOUNDER_MODAL_CLOSED_EVENT = 'zahed:founder-modal-closed';
+
+const GUEST_DISMISSED_KEY = 'zahed_welcome_auth_dismissed_v1';
+const GUEST_REMINDER_SHOWN_KEY = 'zahed_guest_2m_reminded_v1';
+const TWO_MINUTES_MS = 120_000;
+
+export function openWelcomeAuthModal(mode: 'login' | 'signup' = 'login'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(OPEN_WELCOME_AUTH_EVENT, { detail: { mode } }));
+  }
+}
+
+export const WelcomeAuthModal: React.FC = () => {
+  const { lang } = useApp();
+  const { authReady, user, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const isAr = lang === 'ar';
+
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [bioLoading, setBioLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Device biometric status & simple grey-to-green opt-in toggle
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioProfile, setBioProfile] = useState<BiometricDeviceProfile | null>(() =>
+    loadBiometricProfile()
+  );
+  const [enableBioOnAuth, setEnableBioOnAuth] = useState<boolean>(() =>
+    getBiometricWantedPreference()
+  );
+
+  // 2-minute guest browsing reminder banner
+  const [guestTimerArmed, setGuestTimerArmed] = useState(false);
+  const [showGuestReminder, setShowGuestReminder] = useState(false);
+
+  const syncBiometricState = useCallback(() => {
+    setBioProfile(loadBiometricProfile());
+    if (getBiometricWantedPreference()) {
+      setEnableBioOnAuth(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void isBiometricSupported().then(setBioSupported);
+    window.addEventListener(BIOMETRIC_STATE_CHANGED_EVENT, syncBiometricState);
+    return () => {
+      window.removeEventListener(BIOMETRIC_STATE_CHANGED_EVENT, syncBiometricState);
+    };
+  }, [syncBiometricState]);
+
+  // Close modal and hide reminder immediately once signed in
+  useEffect(() => {
+    if (user) {
+      setOpen(false);
+      setShowGuestReminder(false);
+      setGuestTimerArmed(false);
+      setError(null);
+    }
+  }, [user]);
+
+  // Open automatically right after FounderMessageModal closes (only for guests)
+  useEffect(() => {
+    let delayTimer: number | undefined;
+    const onFounderClosed = () => {
+      if (!authReady || user) return;
+      try {
+        if (sessionStorage.getItem(GUEST_DISMISSED_KEY) === '1') {
+          setGuestTimerArmed(true);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      delayTimer = window.setTimeout(() => {
+        setError(null);
+        setOpen(true);
+      }, 180);
+    };
+
+    const onOpenManual = (ev: Event) => {
+      const custom = ev as CustomEvent<{ mode?: 'login' | 'signup' }>;
+      if (custom.detail?.mode) setMode(custom.detail.mode);
+      setError(null);
+      setShowGuestReminder(false);
+      setOpen(true);
+    };
+
+    window.addEventListener(FOUNDER_MODAL_CLOSED_EVENT, onFounderClosed);
+    window.addEventListener(OPEN_WELCOME_AUTH_EVENT, onOpenManual);
+    return () => {
+      if (delayTimer) window.clearTimeout(delayTimer);
+      window.removeEventListener(FOUNDER_MODAL_CLOSED_EVENT, onFounderClosed);
+      window.removeEventListener(OPEN_WELCOME_AUTH_EVENT, onOpenManual);
+    };
+  }, [authReady, user]);
+
+  // If guest landed on a deep route (no FounderMessageModal), arm the 2-minute reminder automatically
+  useEffect(() => {
+    if (!authReady || user) return;
+    try {
+      const isEmbed =
+        new URLSearchParams(window.location.search).get('embed') === '1' ||
+        new URLSearchParams(window.location.search).get('embed') === 'true';
+      if (isEmbed) return;
+      const pathname = window.location.pathname || '/';
+      const founderSeen = sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
+      if (pathname !== '/' || founderSeen) {
+        setGuestTimerArmed(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [authReady, user]);
+
+  // 2-minute guest browsing reminder timer (shown once per session if still guest)
+  useEffect(() => {
+    if (!guestTimerArmed || !authReady || user || open) return;
+    try {
+      if (sessionStorage.getItem(GUEST_REMINDER_SHOWN_KEY) === '1') return;
+    } catch {
+      // ignore
+    }
+
+    const timer = window.setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(GUEST_REMINDER_SHOWN_KEY) === '1') return;
+        sessionStorage.setItem(GUEST_REMINDER_SHOWN_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setShowGuestReminder(true);
+    }, TWO_MINUTES_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [guestTimerArmed, authReady, user, open]);
+
+  const handleContinueAsGuest = () => {
+    setOpen(false);
+    setError(null);
+    try {
+      sessionStorage.setItem(GUEST_DISMISSED_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setGuestTimerArmed(true);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+      if (enableBioOnAuth && bioSupported) {
+        // Register biometric link right after Google sign-in succeeds
+        const { auth } = await import('../../lib/firebase');
+        const current = auth.currentUser;
+        if (current?.email) {
+          await registerBiometricForAccount({
+            email: current.email,
+            displayName: current.displayName || current.email,
+            provider: 'google',
+          });
+        }
+      }
+      setOpen(false);
+    } catch (err) {
+      setError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || password.length < 6) {
+      setError(
+        isAr
+          ? 'يرجى إدخال البريد الإلكتروني وكلمة مرور من ٦ أحرف على الأقل.'
+          : 'Please enter your email and a password of at least 6 characters.'
+      );
+      return;
+    }
+    if (mode === 'signup' && !fullName.trim()) {
+      setError(isAr ? 'يرجى كتابة الاسم.' : 'Please enter your name.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'signup') {
+        await signUpWithEmail(fullName.trim(), trimmedEmail, password);
+      } else {
+        await signInWithEmail(trimmedEmail, password);
+      }
+
+      if (enableBioOnAuth && bioSupported) {
+        await registerBiometricForAccount({
+          email: trimmedEmail,
+          displayName: fullName.trim() || trimmedEmail,
+          provider: 'password',
+          password,
+        });
+      }
+      setOpen(false);
+    } catch (err) {
+      setError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBiometricSignIn = async () => {
+    setError(null);
+    setBioLoading(true);
+    try {
+      const verified = await verifyBiometricLogin();
+      if (!verified.ok) {
+        if (!verified.cancelled) {
+          setError(isAr ? verified.messageAr : verified.messageEn);
+        }
+        return;
+      }
+
+      if (verified.provider === 'password' && verified.email && verified.password) {
+        await signInWithEmail(verified.email, verified.password);
+        setOpen(false);
+      } else if (verified.provider === 'google') {
+        await signInWithGoogle();
+        setOpen(false);
+      } else {
+        setError(
+          isAr
+            ? 'سجّل دخولك مرة واحدة ثم فعّل البصمة لربط حسابك.'
+            : 'Sign in once and enable biometrics to link your account.'
+        );
+      }
+    } catch (err) {
+      setError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setBioLoading(false);
+    }
+  };
+
+  return (
+    <>
+      {/* 2-Minute Guest Browsing Reminder Banner */}
+      {showGuestReminder && !user && !open && (
+        <div
+          role="region"
+          aria-label={isAr ? 'تذكير تسجيل الدخول' : 'Sign in reminder'}
+          className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[85] max-w-md w-auto sm:w-full animate-fadeIn"
+        >
+          <div className="rounded-2xl border border-[var(--zahed-gold)]/70 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] shadow-2xl px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/40 flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4 text-[var(--zahed-gold)]" />
+              </div>
+              <p className="text-xs sm:text-[13px] font-semibold leading-snug">
+                {isAr
+                  ? 'سجّل دخولك لحفظ وردك ومصحفك والاستفادة بكل مزايا الزاهد'
+                  : 'Sign in to save your Quran progress, habits & full Al-Zahid features'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowGuestReminder(false);
+                  setOpen(true);
+                }}
+                className="h-8 px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer hover:opacity-95 whitespace-nowrap"
+              >
+                {isAr ? 'تسجيل الدخول' : 'Sign In'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGuestReminder(false)}
+                aria-label={isAr ? 'إغلاق' : 'Dismiss'}
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--zahed-ivory)]/75 hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sleek Post-Dedication Welcome Sign-In Modal */}
+      {open && !user && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-auth-title"
+          className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm animate-fadeIn"
+        >
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
+            {/* Compact Warm Header */}
+            <div className="px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="welcome-auth-title"
+                  className="font-editorial text-lg sm:text-xl font-bold leading-snug"
+                >
+                  {isAr ? 'مرحباً بك في عائلة الزاهد' : 'Welcome to Al-Zahid Family'}
+                </h2>
+                <p className="text-xs text-[var(--zahed-ivory)]/80 mt-0.5">
+                  {isAr
+                    ? 'سجّل دخولك لحفظ مصحفك وأورادك ومزامنة حسابك'
+                    : 'Sign in to save your Quran progress & sync across devices'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleContinueAsGuest}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--zahed-ivory)]/80 hover:bg-white/10 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              {/* One-Tap Biometric Quick Sign-In (when enabled on this device) */}
+              {bioProfile?.enabled && bioSupported && (
+                <button
+                  type="button"
+                  disabled={bioLoading || loading}
+                  onClick={handleBiometricSignIn}
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {bioLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Fingerprint className="w-5 h-5 shrink-0" />
+                  )}
+                  <span>
+                    {isAr ? 'الدخول بالبصمة' : 'Sign In with Biometrics'}
+                    {bioProfile.email ? ` · ${bioProfile.email.split('@')[0]}` : ''}
+                  </span>
+                </button>
+              )}
+
+              {/* Google Sign-In */}
+              <button
+                type="button"
+                disabled={loading || bioLoading}
+                onClick={handleGoogleSignIn}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-sm font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>{isAr ? 'المتابعة بحساب Google' : 'Continue with Google'}</span>
+              </button>
+
+              {/* Compact Mode Switcher */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    mode === 'login'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'تسجيل الدخول' : 'Sign In'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setError(null);
+                  }}
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    mode === 'signup'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'حساب جديد' : 'Sign Up'}</span>
+                </button>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[var(--status-alert)]/40 bg-[var(--bg-canvas)] px-3 py-2.5 text-xs text-[var(--status-alert)] leading-relaxed"
+                >
+                  {error}
+                </div>
+              )}
+
+              {/* Compact Email & Password Form */}
+              <form onSubmit={handleEmailSubmit} className="space-y-3">
+                {mode === 'signup' && (
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder={isAr ? 'الاسم الكامل' : 'Full Name'}
+                    className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none"
+                  />
+                )}
+
+                <input
+                  type="email"
+                  required
+                  dir="ltr"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none text-start"
+                />
+
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={isAr ? 'كلمة المرور' : 'Password'}
+                    className="w-full h-11 ps-3.5 pe-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide' : 'Show'}
+                    className="w-9 h-9 absolute top-1/2 -translate-y-1/2 end-1 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {/* Simple Grey-to-Green Biometric Toggle Switch */}
+                {bioSupported && (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+                      <Fingerprint
+                        className={`w-4 h-4 shrink-0 ${
+                          enableBioOnAuth ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                        }`}
+                      />
+                      <span>{isAr ? 'تفعيل الدخول بالبصمة' : 'Enable Biometric Sign-In'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enableBioOnAuth}
+                      onClick={() => setEnableBioOnAuth((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                        enableBioOnAuth ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
+                          enableBioOnAuth
+                            ? isAr
+                              ? '-translate-x-5.5'
+                              : 'translate-x-5.5'
+                            : isAr
+                              ? '-translate-x-1'
+                              : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || bioLoading}
+                  className="w-full h-11 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-60"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {mode === 'signup'
+                      ? isAr
+                        ? 'إنشاء الحساب'
+                        : 'Create Account'
+                      : isAr
+                        ? 'دخول'
+                        : 'Sign In'}
+                  </span>
+                </button>
+              </form>
+
+              {/* Quiet Secondary Option: Continue as Guest */}
+              <div className="pt-1 border-t border-[var(--border-hairline)] text-center">
+                <button
+                  type="button"
+                  onClick={handleContinueAsGuest}
+                  className="w-full h-10 rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] transition-colors cursor-pointer"
+                >
+                  {isAr ? 'الدخول كزائر' : 'Continue as Guest'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

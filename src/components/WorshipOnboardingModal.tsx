@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Compass,
   ExternalLink,
+  Fingerprint,
   Loader2,
   MapPin,
   Mic,
@@ -12,7 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { isRunningInIframe } from '../hooks/useLiveCompass';
+import {
+  getBiometricWantedPreference,
+  isBiometricEnabledOnDevice,
+  isBiometricSupported,
+  registerBiometricForAccount,
+  setBiometricWantedPreference,
+} from '../lib/biometricAuthService';
 import {
   detectUserLocationSmart,
   loadSavedPrayerLocation,
@@ -46,6 +55,7 @@ export function openPermissionsSetupWizard(): void {
 
 export const WorshipOnboardingModal: React.FC = () => {
   const { lang } = useApp();
+  const { user, profile } = useAuth();
   const isAr = lang === 'ar';
   const inIframe = isRunningInIframe();
 
@@ -66,6 +76,9 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   const [micStatus, setMicStatus] = useState<StepStatus>('idle');
   const [micDetail, setMicDetail] = useState<string>('');
+
+  const [bioStatus, setBioStatus] = useState<StepStatus>('idle');
+  const [bioDetail, setBioDetail] = useState<string>('');
 
   // Sync current permissions whenever the modal opens
   const refreshStatuses = () => {
@@ -134,6 +147,35 @@ export const WorshipOnboardingModal: React.FC = () => {
         })
         .catch(() => {});
     }
+    if (isBiometricEnabledOnDevice()) {
+      setBioStatus('done');
+      setBioDetail(isAr ? 'البصمة مفعّلة للدخول السريع ✓' : 'Biometric quick sign-in active ✓');
+    } else if (getBiometricWantedPreference()) {
+      setBioStatus('done');
+      setBioDetail(
+        isAr ? 'مفعّلة — سترتبط تلقائياً فور تسجيل الدخول ✓' : 'Ready — links automatically on sign-in ✓'
+      );
+    } else {
+      isBiometricSupported()
+        .then((supported) => {
+          if (!supported) {
+            setBioStatus('limited');
+            setBioDetail(
+              inIframe
+                ? isAr
+                  ? 'افتح التطبيق في المتصفح الكامل لتفعيل البصمة'
+                  : 'Open in full browser to enable biometrics'
+                : isAr
+                  ? 'غير مدعومة على هذا المتصفح'
+                  : 'Unsupported on this browser'
+            );
+          } else {
+            setBioStatus('idle');
+            setBioDetail('');
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   useEffect(() => {
@@ -143,11 +185,13 @@ export const WorshipOnboardingModal: React.FC = () => {
     };
     window.addEventListener('zahed:open-permissions-setup', onOpenManual);
 
-    // First-launch auto-prompt (shown once until dismissed or completed)
+    // First-launch auto-prompt (only when Founder dedication modal is not active)
     let timer: number | undefined;
     try {
       const done = localStorage.getItem(ONBOARDING_STORAGE_KEY);
-      if (!done) {
+      const isHomeRoot = (window.location.pathname || '/') === '/';
+      const founderSeen = sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
+      if (!done && (!isHomeRoot || founderSeen)) {
         timer = window.setTimeout(() => {
           refreshStatuses();
           setOpen(true);
@@ -310,6 +354,48 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
   };
 
+  const activateBiometrics = async () => {
+    setBioStatus('working');
+    const supported = await isBiometricSupported();
+    if (!supported) {
+      setBioStatus('limited');
+      setBioDetail(
+        inIframe
+          ? isAr
+            ? 'افتح التطبيق في المتصفح الكامل لتفعيل البصمة'
+            : 'Open in full browser to enable biometrics'
+          : isAr
+            ? 'هذا المتصفح لا يدعم البصمة حالياً'
+            : 'Biometrics unavailable on this browser'
+      );
+      return;
+    }
+
+    if (user?.email) {
+      const providerId = user.providerData?.[0]?.providerId;
+      const res = await registerBiometricForAccount({
+        email: user.email,
+        displayName: profile?.displayName || user.displayName || user.email,
+        provider: providerId === 'google.com' ? 'google' : 'password',
+      });
+      if (res.ok) {
+        setBioStatus('done');
+        setBioDetail(isAr ? res.messageAr : res.messageEn);
+      } else {
+        setBioStatus('limited');
+        setBioDetail(isAr ? res.messageAr : res.messageEn);
+      }
+      return;
+    }
+
+    // Guest user: arm biometric preference so it auto-enables on sign-in / sign-up
+    setBiometricWantedPreference(true);
+    setBioStatus('done');
+    setBioDetail(
+      isAr ? 'مفعّلة — سترتبط تلقائياً فور تسجيل الدخول ✓' : 'Enabled — links automatically on sign-in ✓'
+    );
+  };
+
   const handleEnableAll = async () => {
     setBusyAll(true);
     // Run user-gesture-sensitive permissions synchronously first
@@ -319,8 +405,16 @@ export const WorshipOnboardingModal: React.FC = () => {
     const micPromise = activateMicrophone();
     const compassPromise = activateCompass();
     const locPromise = activateLocation();
+    const bioPromise = activateBiometrics();
 
-    await Promise.allSettled([audioPromise, notifPromise, micPromise, compassPromise, locPromise]);
+    await Promise.allSettled([
+      audioPromise,
+      notifPromise,
+      micPromise,
+      compassPromise,
+      locPromise,
+      bioPromise,
+    ]);
     playCompletionChime();
     setBusyAll(false);
     try {
@@ -389,6 +483,17 @@ export const WorshipOnboardingModal: React.FC = () => {
       status: compassStatus,
       detail: compassDetail,
       onRun: activateCompass,
+    },
+    {
+      id: 'biometric',
+      icon: Fingerprint,
+      title: isAr ? 'تسجيل الدخول بالبصمة' : 'Biometric Quick Sign-In',
+      desc: isAr
+        ? 'لتسجيل دخولك السريع ببصمة الإصبع أو الوجه بكل أمان.'
+        : 'Sign in quickly and securely with Fingerprint or Face ID.',
+      status: bioStatus,
+      detail: bioDetail,
+      onRun: activateBiometrics,
     },
   ];
 

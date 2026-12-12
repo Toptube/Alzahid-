@@ -38,6 +38,8 @@ import {
   SCHOLARS_ENCYCLOPEDIAS,
 } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
+import { parseQuranRefFromSource } from '../lib/humanAdhkarAudioService';
+import { requireSignedInForFeature } from '../lib/guestAuthGate';
 import { queueStudioCardAndNavigate } from '../lib/studioBridge';
 import type { ScholarCategoryId } from '../types/scholars';
 
@@ -131,6 +133,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
   };
 
   const toggleBookmark = (chapterId: string) => {
+    if (!requireSignedInForFeature('bookmark')) return;
     setBookmarkedChapters((prev) => {
       const exists = prev.includes(chapterId);
       const next = exists ? prev.filter((id) => id !== chapterId) : [...prev, chapterId];
@@ -491,14 +494,26 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
 
             <div className="flex flex-wrap items-center gap-1.5">
               <SpeakArabicButton
-                id={`scholar-full-chapter-${activeEntry.chapter.id}`}
-                textAr={[
-                  activeEntry.chapter.title.ar,
-                  activeEntry.chapter.summary.ar,
-                  activeEntry.chapter.proof.textAr,
-                  activeEntry.chapter.bodyAr,
-                  ...activeEntry.chapter.keyRulingsAr,
-                ].join('. ')}
+                id={`scholar-full-chapter-${activeEntry.chapter.id}-${locale}`}
+                textAr={
+                  isRtl
+                    ? [
+                        activeEntry.chapter.title.ar,
+                        activeEntry.chapter.summary.ar,
+                        activeEntry.chapter.proof.textAr,
+                        activeEntry.chapter.bodyAr,
+                        ...activeEntry.chapter.keyRulingsAr,
+                      ].join('. ')
+                    : [
+                        pickLoc8(activeEntry.chapter.title, locale),
+                        pickLoc8(activeEntry.chapter.summary, locale),
+                        activeEntry.chapter.proof.translationEn,
+                        activeEntry.chapter.bodyEn,
+                        ...activeEntry.chapter.keyRulingsEn,
+                      ].join('. ')
+                }
+                speechLang={isRtl ? 'ar' : locale}
+                voiceStyle="scholar"
                 compact
               />
               <button
@@ -563,6 +578,11 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                 <SpeakArabicButton
                   id={`scholar-proof-${activeEntry.chapter.id}`}
                   textAr={activeEntry.chapter.proof.textAr}
+                  quranRef={
+                    activeEntry.chapter.proof.type === 'quran'
+                      ? parseQuranRefFromSource(activeEntry.chapter.proof.sourceAr) || undefined
+                      : undefined
+                  }
                 />
               </div>
               <p
@@ -598,8 +618,14 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                     </button>
                   )}
                   <SpeakArabicButton
-                    id={`scholar-body-${activeEntry.chapter.id}`}
-                    textAr={`${activeEntry.chapter.title.ar}. ${activeEntry.chapter.bodyAr}`}
+                    id={`scholar-body-${activeEntry.chapter.id}-${locale}`}
+                    textAr={
+                      isRtl
+                        ? `${activeEntry.chapter.title.ar}. ${activeEntry.chapter.bodyAr}`
+                        : `${pickLoc8(activeEntry.chapter.title, locale)}. ${activeEntry.chapter.bodyEn}`
+                    }
+                    speechLang={isRtl ? 'ar' : locale}
+                    voiceStyle="scholar"
                   />
                 </div>
               </div>

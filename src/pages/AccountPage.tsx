@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AudioLines,
   Camera,
   CheckCircle2,
   Eye,
   EyeOff,
+  Fingerprint,
   GitBranch,
   KeyRound,
   LayoutDashboard,
+  Loader2,
   LogOut,
   MailCheck,
   RefreshCw,
@@ -31,7 +34,22 @@ import { useApp } from '../context/AppContext';
 import { mapAuthErrorMessage, useAuth } from '../context/AuthContext';
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
+import {
+  BIOMETRIC_STATE_CHANGED_EVENT,
+  disableBiometricLogin,
+  getBiometricWantedPreference,
+  isBiometricSupported,
+  loadBiometricProfile,
+  registerBiometricForAccount,
+  verifyBiometricLogin,
+  type BiometricDeviceProfile,
+} from '../lib/biometricAuthService';
 import { loadFamilyTreeState } from '../lib/familyTreeService';
+import {
+  ACCESSIBLE_VOICE_EVENT,
+  loadAccessibleVoiceMode,
+  saveAccessibleVoiceMode,
+} from '../lib/accessibleVoiceMode';
 import {
   db,
   handleFirestoreError,
@@ -154,6 +172,17 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
 
+  // Biometric quick sign-in state & grey-to-green toggle
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioProfile, setBioProfile] = useState<BiometricDeviceProfile | null>(() =>
+    loadBiometricProfile()
+  );
+  const [enableBioOnAuth, setEnableBioOnAuth] = useState<boolean>(() =>
+    getBiometricWantedPreference()
+  );
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioProfileFeedback, setBioProfileFeedback] = useState<string | null>(null);
+
   // Signed-in tabs
   const [activeTab, setActiveTab] = useState<AccountTab>(initialTab || 'profile');
 
@@ -181,6 +210,16 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   // Live Security Rules Verification Test
   const [securityRunning, setSecurityRunning] = useState(false);
   const [securityResults, setSecurityResults] = useState<SecurityTestResult[] | null>(null);
+
+  useEffect(() => {
+    void isBiometricSupported().then(setBioSupported);
+    const syncBio = () => {
+      setBioProfile(loadBiometricProfile());
+      if (getBiometricWantedPreference()) setEnableBioOnAuth(true);
+    };
+    window.addEventListener(BIOMETRIC_STATE_CHANGED_EVENT, syncBio);
+    return () => window.removeEventListener(BIOMETRIC_STATE_CHANGED_EVENT, syncBio);
+  }, []);
 
   useEffect(() => {
     const syncFamilyCount = () =>
@@ -310,10 +349,75 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     setAuthLoading(true);
     try {
       await signInWithGoogle();
+      if (enableBioOnAuth && bioSupported) {
+        const { auth } = await import('../lib/firebase');
+        const current = auth.currentUser;
+        if (current?.email) {
+          await registerBiometricForAccount({
+            email: current.email,
+            displayName: current.displayName || current.email,
+            provider: 'google',
+          });
+        }
+      }
     } catch (err) {
       setAuthError(mapAuthErrorMessage(err, lang));
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const handleBiometricLogin = async () => {
+    setAuthError(null);
+    setAuthSuccess(null);
+    setBioBusy(true);
+    try {
+      const verified = await verifyBiometricLogin();
+      if (!verified.ok) {
+        if (!verified.cancelled) {
+          setAuthError(isAr ? verified.messageAr : verified.messageEn);
+        }
+        return;
+      }
+      if (verified.provider === 'password' && verified.email && verified.password) {
+        await signInWithEmail(verified.email, verified.password);
+      } else if (verified.provider === 'google') {
+        await signInWithGoogle();
+      } else {
+        setAuthError(
+          isAr
+            ? 'سجّل دخولك مرة واحدة ثم فعّل البصمة لربط حسابك.'
+            : 'Sign in once and enable biometrics to link your account.'
+        );
+      }
+    } catch (err) {
+      setAuthError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const handleToggleProfileBiometric = async () => {
+    setBioProfileFeedback(null);
+    if (bioProfile?.enabled) {
+      disableBiometricLogin();
+      setBioProfile(null);
+      setBioProfileFeedback(isAr ? 'تم إيقاف الدخول بالبصمة.' : 'Biometric sign-in turned off.');
+      return;
+    }
+    if (!user?.email) return;
+    setBioBusy(true);
+    try {
+      const providerId = user.providerData?.[0]?.providerId;
+      const res = await registerBiometricForAccount({
+        email: user.email,
+        displayName: profile?.displayName || user.displayName || user.email,
+        provider: providerId === 'google.com' ? 'google' : 'password',
+      });
+      setBioProfile(loadBiometricProfile());
+      setBioProfileFeedback(isAr ? res.messageAr : res.messageEn);
+    } finally {
+      setBioBusy(false);
     }
   };
 
@@ -368,6 +472,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
       setAuthLoading(true);
       try {
         await signUpWithEmail(fullName, email, password);
+        if (enableBioOnAuth && bioSupported) {
+          await registerBiometricForAccount({
+            email: email.trim(),
+            displayName: fullName.trim(),
+            provider: 'password',
+            password,
+          });
+        }
         setAuthSuccess(
           isAr
             ? 'تم إنشاء حسابك بنجاح وأرسلنا لك رسالة تأكيد على بريدك الإلكتروني لتفعيل المزامنة السحابية.'
@@ -385,6 +497,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     setAuthLoading(true);
     try {
       await signInWithEmail(email, password);
+      if (enableBioOnAuth && bioSupported) {
+        await registerBiometricForAccount({
+          email: email.trim(),
+          displayName: email.trim(),
+          provider: 'password',
+          password,
+        });
+      }
     } catch (err) {
       setAuthError(mapAuthErrorMessage(err, lang));
     } finally {
@@ -780,12 +900,31 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </button>
           </div>
 
-          {/* Google Sign-In Direct Button */}
+          {/* One-Tap Biometric Quick Sign-In & Google Sign-In */}
           {authMode !== 'reset' && (
             <>
+              {bioProfile?.enabled && bioSupported && authMode === 'login' && (
+                <button
+                  type="button"
+                  disabled={bioBusy || authLoading}
+                  onClick={handleBiometricLogin}
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {bioBusy ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Fingerprint className="w-5 h-5 shrink-0" />
+                  )}
+                  <span>
+                    {isAr ? 'الدخول بالبصمة' : 'Sign In with Biometrics'}
+                    {bioProfile.email ? ` · ${bioProfile.email.split('@')[0]}` : ''}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
-                disabled={authLoading}
+                disabled={authLoading || bioBusy}
                 onClick={handleGoogleLogin}
                 className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-sm font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
               >
@@ -980,9 +1119,43 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
               </div>
             )}
 
+            {authMode !== 'reset' && bioSupported && (
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                  <Fingerprint
+                    className={`w-4 h-4 shrink-0 ${
+                      enableBioOnAuth ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
+                  <span>{isAr ? 'تفعيل الدخول بالبصمة' : 'Enable Biometric Sign-In'}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={enableBioOnAuth}
+                  onClick={() => setEnableBioOnAuth((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                    enableBioOnAuth ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
+                      enableBioOnAuth
+                        ? isAr
+                          ? '-translate-x-5.5'
+                          : 'translate-x-5.5'
+                        : isAr
+                          ? '-translate-x-1'
+                          : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={authLoading}
+              disabled={authLoading || bioBusy}
               className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:bg-[var(--zahed-petrol-hover)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] dark:hover:opacity-90 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {authLoading
@@ -1485,6 +1658,61 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </div>
           )}
           <AutoCacheAudioSettingCard />
+
+          {/* Optional Hands-Free Accessible Voice Mode Setting Card (Synced with Rafiqi) */}
+          <AccessibleVoiceSettingCard isAr={isAr} />
+
+          {/* Simple Grey-to-Green Biometric Quick Sign-In Setting Card */}
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    bioProfile?.enabled
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {bioBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Fingerprint className="w-4 h-4" />
+                  )}
+                </div>
+                <span className="text-sm font-bold text-[var(--text-primary)] truncate">
+                  {isAr ? 'الدخول بالبصمة' : 'Biometric Sign-In'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                disabled={bioBusy || (!bioSupported && !bioProfile?.enabled)}
+                aria-checked={Boolean(bioProfile?.enabled)}
+                onClick={handleToggleProfileBiometric}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                  bioProfile?.enabled ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
+                    bioProfile?.enabled
+                      ? isAr
+                        ? '-translate-x-5.5'
+                        : 'translate-x-5.5'
+                      : isAr
+                        ? '-translate-x-1'
+                        : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+            {bioProfileFeedback && (
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {bioProfileFeedback}
+              </p>
+            )}
+          </div>
+
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4">
             <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               {isAr ? 'ملخص الحساب والصلاحية' : 'Account & Access Summary'}
@@ -1798,3 +2026,74 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     </div>
   );
 };
+
+const AccessibleVoiceSettingCard: React.FC<{ isAr: boolean }> = ({ isAr }) => {
+  const [enabled, setEnabled] = useState<boolean>(() => loadAccessibleVoiceMode());
+
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled?: boolean }>;
+      if (typeof custom.detail?.enabled === 'boolean') {
+        setEnabled(custom.detail.enabled);
+      }
+    };
+    window.addEventListener(ACCESSIBLE_VOICE_EVENT, onSync);
+    return () => window.removeEventListener(ACCESSIBLE_VOICE_EVENT, onSync);
+  }, []);
+
+  const handleToggle = () => {
+    const next = !enabled;
+    setEnabled(next);
+    saveAccessibleVoiceMode(next);
+  };
+
+  return (
+    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              enabled
+                ? 'bg-emerald-600 text-white'
+                : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+            }`}
+          >
+            <AudioLines className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-sm font-bold text-[var(--text-primary)] leading-snug">
+              {isAr ? 'الوضع الصوتي الميسّر في رفيقي' : 'Accessible Voice Mode in Rafiqi'}
+            </span>
+            <span className="block text-[11px] text-[var(--text-muted)] leading-snug">
+              {isAr
+                ? 'اختياري لضعاف البصر والمكفوفين · إرسال تلقائي بعد ٣ ثوانٍ أو «إرسال» وتحكّم صوتي كامل'
+                : 'Optional hands-free mode · 3s silence auto-send & voice section control'}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={handleToggle}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+            enabled ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
+          }`}
+        >
+          <span
+            className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
+              enabled
+                ? isAr
+                  ? '-translate-x-5.5'
+                  : 'translate-x-5.5'
+                : isAr
+                  ? '-translate-x-1'
+                  : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+    </div>
+  );
+};
+

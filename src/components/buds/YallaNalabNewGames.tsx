@@ -456,7 +456,7 @@ export const LightRacerGamePanel: React.FC<NewKidsGameCommonProps> = ({
 
       {phase === 'quiz' && (
         <div className="rounded-2xl border-2 border-[var(--zahed-gold)] bg-[var(--bg-surface)] p-5 space-y-3 text-center">
-          <div className="text-3xl">🏁✨</div>
+          <div className="text-3xl">🏁🏆</div>
           <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
             {quiz.qAr}
           </h4>
@@ -1537,7 +1537,7 @@ export const WaqfBuilderGamePanel: React.FC<NewKidsGameCommonProps> = ({
           💚 {isAr ? 'الرحمة' : 'Mercy'}: <span className={stats.mercy >= targetEach ? 'text-emerald-600' : ''}>{stats.mercy}/{targetEach}</span>
         </div>
         <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2.5 text-center">
-          ✨ {isAr ? 'البركة' : 'Blessing'}: <span className={stats.blessing >= targetEach ? 'text-emerald-600' : ''}>{stats.blessing}/{targetEach}</span>
+          🌟 {isAr ? 'البركة' : 'Blessing'}: <span className={stats.blessing >= targetEach ? 'text-emerald-600' : ''}>{stats.blessing}/{targetEach}</span>
         </div>
       </div>
 

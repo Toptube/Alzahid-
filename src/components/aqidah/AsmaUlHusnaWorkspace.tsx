@@ -24,6 +24,9 @@ import {
 } from '../../data/asmaUlHusnaData';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { requireSignedInForFeature } from '../../lib/guestAuthGate';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
 
 type FilterValue = 'all' | 'favorites' | AsmaCategory;
 
@@ -47,6 +50,8 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
   const [selectedName, setSelectedName] = useState<AsmaUlHusnaItem | null>(null);
   const [justSavedNum, setJustSavedNum] = useState<number | null>(null);
   const [copiedNum, setCopiedNum] = useState<number | null>(null);
+
+  useBodyScrollLock(Boolean(selectedName));
 
   const nameOfTheDay = useMemo(() => getAsmaOfTheDay(new Date()), []);
 
@@ -80,6 +85,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
   const handleToggleFavorite = (num: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (!requireSignedInForFeature('bookmark')) return;
     const { ids, savedNow } = toggleFavoriteAsmaId(num);
     setFavorites(ids);
     if (savedNow) {
@@ -175,6 +181,17 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+              <SpeakArabicButton
+                id={`asma-day-${nameOfTheDay.number}-${locale}`}
+                textAr={
+                  isAr
+                    ? `${nameOfTheDay.arabic}. ${nameOfTheDay.meaningAr}. الدعاء: ${nameOfTheDay.duaAr}`
+                    : `${nameOfTheDay.transliteration}. ${nameOfTheDay.meaningEn}. Dua: ${nameOfTheDay.duaEn}`
+                }
+                speechLang={isAr ? 'ar' : locale}
+                voiceStyle="dua"
+                compact
+              />
               <button
                 type="button"
                 onClick={() => handleToggleFavorite(nameOfTheDay.number)}
@@ -362,6 +379,16 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <SpeakArabicButton
+                    id={`asma-detail-${selectedName.number}-${locale}`}
+                    textAr={
+                      isAr
+                        ? `${selectedName.arabic}. ${selectedName.meaningAr}. الدعاء: ${selectedName.duaAr}`
+                        : `${selectedName.transliteration}. ${selectedName.meaningEn}. Dua: ${selectedName.duaEn}`
+                    }
+                    speechLang={isAr ? 'ar' : locale}
+                    voiceStyle="dua"
+                  />
                   <button
                     type="button"
                     onClick={() => handleToggleFavorite(selectedName.number)}

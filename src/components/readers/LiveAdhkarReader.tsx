@@ -30,6 +30,7 @@ import { useApp } from '../../context/AppContext';
 import { LOCALE_MAP, suggestLocaleFromCityId } from '../../i18n/languages';
 import { useLiveCompass } from '../../hooks/useLiveCompass';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { formatDigits } from '../../lib/arabicDigits';
 import {
   getTodayKey,
   loadDailyTasksState,
@@ -77,6 +78,7 @@ import {
 } from '../WorshipGlobalScheduler';
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 import { HijriCalendarWorkspace } from '../adhkar/HijriCalendarWorkspace';
+import { ComprehensiveDuasWorkspace } from '../adhkar/ComprehensiveDuasWorkspace';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   ADHKAR_OFFLINE_UI_COPY,
@@ -94,7 +96,7 @@ import {
   type OfflineSpeechSnapshot,
 } from '../../lib/offlineSpeechService';
 
-type WorkspaceMode = 'adhkar' | 'tasbih' | 'tasks' | 'prayer' | 'hijri';
+type WorkspaceMode = 'adhkar' | 'duas' | 'tasbih' | 'tasks' | 'prayer' | 'hijri';
 type AdhkarCategory =
   | 'morning'
   | 'evening'
@@ -492,6 +494,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
   const isAr = lang === 'ar';
 
   const resolveInitialMode = (branch?: string): WorkspaceMode => {
+    if (branch === 'duas-mustajab' || branch === 'duas') return 'duas';
     if (branch === 'fasting' || branch === 'hijri') return 'hijri';
     if (branch === 'prayer') return 'prayer';
     if (branch === 'tasbih') return 'tasbih';
@@ -1124,10 +1127,11 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
           </div>
         </div>
 
-        {/* Clean 5-Tab Switcher (Adhkar | Tasbih | Daily Tasks | Prayer & Qibla | Hijri Calendar) */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-black/25">
+        {/* Clean 6-Tab Switcher (Adhkar | Comprehensive Duas | Tasbih | Daily Tasks | Prayer & Qibla | Hijri) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1 rounded-xl bg-black/25">
           {[
             { id: 'adhkar' as WorkspaceMode, ar: 'الأذكار والرقية', en: 'Adhkar' },
+            { id: 'duas' as WorkspaceMode, ar: 'الدعاء المستجاب', en: 'Authentic Duas' },
             { id: 'tasbih' as WorkspaceMode, ar: 'السبحة', en: 'Tasbih' },
             { id: 'tasks' as WorkspaceMode, ar: 'مهامي اليومية', en: 'Daily Tasks' },
             { id: 'prayer' as WorkspaceMode, ar: 'الصلاة والقبلة', en: 'Prayer & Qibla' },
@@ -1154,12 +1158,12 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
         </div>
 
         {/* One-Tap Offline Pack Strip (Adhkar + Duas + 12 Hijri Seasons + Selected Adhan Voice) */}
-        <div className="rounded-xl border border-white/15 bg-black/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-[var(--zahed-gold)] truncate">
+        <div className="rounded-xl border border-white/15 bg-black/20 p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="text-xs sm:text-sm font-bold text-[var(--zahed-gold)] leading-snug">
               {offlineCopy.title}
             </div>
-            <div className="text-[11px] text-[var(--zahed-ivory)]/80 leading-snug">
+            <p className="text-xs text-[var(--zahed-ivory)]/85 leading-relaxed">
               {offlinePack
                 ? offlineCopy.readySummary(
                     offlinePack.adhkarCount,
@@ -1168,15 +1172,15 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                     offlinePack.adhanCached
                   )
                 : offlineCopy.subtitle}
-            </div>
+            </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               disabled={savingOfflinePack}
               onClick={handleSaveOfflinePack}
-              className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60 ${
+              className={`flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-60 ${
                 offlinePackJustSaved
                   ? 'bg-emerald-600 text-white shadow-md scale-[1.02]'
                   : offlinePack
@@ -1186,12 +1190,12 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
             >
               {offlinePackJustSaved ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5 shrink-0" />
                   <span>{offlineCopy.savedToast}</span>
                 </>
               ) : (
                 <>
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {savingOfflinePack
                       ? offlineCopy.savingBtn
@@ -1208,7 +1212,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                 type="button"
                 onClick={handleClearOfflinePack}
                 title={offlineCopy.clearBtn}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white/80 cursor-pointer"
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 text-xs font-semibold text-white/85 cursor-pointer"
               >
                 {offlineCopy.clearBtn}
               </button>
@@ -1239,7 +1243,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
             <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs">
               <span className="font-semibold text-[var(--text-secondary)] tabular-nums">
                 {isAr
-                  ? `أتممت ${completedInCategory} من ${visibleItems.length}`
+                  ? `أتممت ${formatDigits(completedInCategory, true)} من ${formatDigits(visibleItems.length, true)}`
                   : `Completed ${completedInCategory} of ${visibleItems.length}`}
               </span>
               {canSpeak && (
@@ -1302,17 +1306,8 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                   }`}
                 >
                   <div className="space-y-3">
-                    <p
-                      className={
-                        isAr
-                          ? 'font-scripture text-xl sm:text-2xl text-[var(--text-primary)] leading-[2.05]'
-                          : 'text-sm sm:text-base text-[var(--text-primary)] leading-relaxed'
-                      }
-                    >
-                      {isAr ? item.textAr : item.textEn}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    {/* Top Action Toolbar & Source (Before Reading Text) */}
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
                       <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1 min-w-0">
                         <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
                         <span className="truncate">{isAr ? item.sourceAr : item.sourceEn}</span>
@@ -1364,6 +1359,16 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                         </button>
                       </div>
                     </div>
+
+                    <p
+                      className={
+                        isAr
+                          ? 'font-scripture text-xl sm:text-2xl text-[var(--text-primary)] leading-[2.05]'
+                          : 'text-sm sm:text-base text-[var(--text-primary)] leading-relaxed'
+                      }
+                    >
+                      {isAr ? item.textAr : item.textEn}
+                    </p>
                   </div>
 
                   <div className="space-y-2 w-full">
@@ -1387,7 +1392,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                         </span>
                       </span>
                       <span className="tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                        {cur} / {item.targetCount}
+                        {formatDigits(cur, isAr)} / {formatDigits(item.targetCount, isAr)}
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-[var(--border-hairline)] overflow-hidden">
@@ -2559,6 +2564,12 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                 : 'Note: Once notifications are enabled, Adhan audio and task reminders trigger automatically on time while the app is open or in background. Mobile OS policies restrict web/PWA apps from playing full MP3 audio after complete termination, so keep the installed app in background with notifications allowed for full Adhan playback.'}
             </p>
           </div>
+        </div>
+      )}
+
+      {mode === 'duas' && (
+        <div className="p-3 sm:p-5">
+          <ComprehensiveDuasWorkspace />
         </div>
       )}
 

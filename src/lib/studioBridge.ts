@@ -1,3 +1,5 @@
+import { requireSignedInForFeature } from './guestAuthGate';
+
 const PENDING_STUDIO_CARD_KEY = 'zahed_studio_pending_card_v1';
 
 export interface StudioCardTransferPayload {
@@ -11,6 +13,7 @@ export function queueStudioCardAndNavigate(
   payload: StudioCardTransferPayload,
   navigate: (route: { view: 'encyclopedia'; slug: string }) => void
 ): void {
+  if (!requireSignedInForFeature('studio')) return;
   try {
     sessionStorage.setItem(PENDING_STUDIO_CARD_KEY, JSON.stringify(payload));
   } catch {

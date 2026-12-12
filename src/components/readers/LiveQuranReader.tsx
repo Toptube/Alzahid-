@@ -88,6 +88,12 @@ import { QuranOfflineDownloadModal } from './QuranOfflineDownloadModal';
 import { ShaarawyInAppPlayer } from './ShaarawyInAppPlayer';
 import { QuranMemorizationTrainer } from '../quran/QuranMemorizationTrainer';
 import { PageBriefTipCard } from '../common/PageBriefTipCard';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import {
+  AUDIO_CONFLICT_EVENT,
+  notifyExternalAudioStarted,
+} from '../../lib/offlineSpeechService';
+import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import islamicSciencesBannerImg from '../../assets/images/zahed_islamic_sciences_banner_1796695457997.jpg';
 import sanctuaryBannerImg from '../../assets/images/zahed_library_sanctuary_banner_1796695457708.jpg';
 
@@ -1545,6 +1551,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
         if (p && typeof p.then === 'function') {
           p.then(() => {
             if (sessionId !== playSessionIdRef.current) return;
+            notifyExternalAudioStarted('quran');
             setPlayingAyahGlobal(target.number);
             setAyahAudioStatus('playing');
           }).catch((err: unknown) => {
@@ -1587,6 +1594,22 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
       setEchoPauseEnabled(true);
     }
   }, [initialLaunchMode, stopAyahAudio]);
+
+  // Never allow two voices simultaneously: if user taps Listen on written Tafsir, pause Quran recitation cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onAudioConflict = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === 'tts' || detail?.source === 'video') {
+        stopAyahAudio();
+        if (surahAudioRef.current && !surahAudioRef.current.paused) {
+          surahAudioRef.current.pause();
+        }
+      }
+    };
+    window.addEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
+    return () => window.removeEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
+  }, [stopAyahAudio]);
 
   // Clean, leak-free body scroll lock for ALL modals (ALWAYS restores scrolling when closed!)
   useEffect(() => {
@@ -1961,6 +1984,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
 
   const handleToggleAyahBookmark = useCallback(
     (ayah: AyahItem, idx: number) => {
+      if (!requireSignedInForFeature('bookmark')) return;
       positionDirtyRef.current = true;
       const res = toggleQuranBookmark({
         surahNumber: selectedSurah,
@@ -2442,6 +2466,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
               preload="metadata"
               src={resolvedSurahAudioSrc || surahAudioUrl}
               onPlay={() => {
+                notifyExternalAudioStarted('quran');
                 positionDirtyRef.current = true;
                 wantSurahPlayRef.current = true;
                 setIsSurahPlaying(true);
@@ -3377,20 +3402,47 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                           </div>
                         )}
 
-                        {translationLocale === 'ar' && tafsirBook === 'shaarawy' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              stopAyahAudio();
-                              surahAudioRef.current?.pause();
-                              setShaarawyPlayerOpen(true);
-                            }}
-                            className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                          >
-                            <Video className="w-3.5 h-3.5" />
-                            <span>مشاهدة الحلقة المرئية</span>
-                          </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {(() => {
+                            const activeSpokenTafsir =
+                              translationLocale === 'ar'
+                                ? getTafsirTextForAyah(activeAyah) ||
+                                  (tafsirBook === 'shaarawy'
+                                    ? activeAyah.tafsirWaseet || activeAyah.tafsirMuyassar
+                                    : activeAyah.tafsirMuyassar)
+                                : getLocalizedTafsirForAyah(activeAyah) || activeAyah.tafsirMuyassar;
+                            if (!activeSpokenTafsir) return null;
+                            const introPrefix =
+                              translationLocale === 'ar'
+                                ? `تفسير الآية ${activeAyah.numberInSurah} من سورة ${currentSurahMeta.nameAr}، ${activeTafsirMeta.ar}: `
+                                : `Tafsir of Surah ${currentSurahMeta.nameEn}, Verse ${activeAyah.numberInSurah}: `;
+                            return (
+                              <SpeakArabicButton
+                                id={`quran-tafsir-${selectedSurah}-${activeAyah.numberInSurah}-${translationLocale === 'ar' ? tafsirBook : translationLocale}`}
+                                textAr={`${introPrefix}${activeSpokenTafsir}`}
+                                speechLang={translationLocale}
+                                voiceStyle="scholar"
+                                compact
+                              />
+                            );
+                          })()}
+
+                          {translationLocale === 'ar' && tafsirBook === 'shaarawy' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                stopAyahAudio();
+                                surahAudioRef.current?.pause();
+                                notifyExternalAudioStarted('video');
+                                setShaarawyPlayerOpen(true);
+                              }}
+                              className="h-9 px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                              <span>مشاهدة الحلقة المرئية</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       {/* Bounded Scrollable Tafsir Body for ONLY the Selected Ayah */}
@@ -4238,7 +4290,7 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                       <span className="text-xs font-bold text-[var(--zahed-gold)]">
                         تفسير الآية {activeAyah.numberInSurah}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <select
                           value={tafsirBook}
                           onChange={(e) => setTafsirBook(e.target.value as TafsirBookId)}
@@ -4254,11 +4306,28 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                             </option>
                           ))}
                         </select>
+                        {(() => {
+                          const cinemaTafsirSpoken =
+                            getTafsirTextForAyah(activeAyah) ||
+                            activeAyah.tafsirWaseet ||
+                            activeAyah.tafsirMuyassar;
+                          if (!cinemaTafsirSpoken) return null;
+                          return (
+                            <SpeakArabicButton
+                              id={`quran-cinema-tafsir-${selectedSurah}-${activeAyah.numberInSurah}-${tafsirBook}`}
+                              textAr={`تفسير الآية ${activeAyah.numberInSurah} من سورة ${currentSurahMeta.nameAr}: ${cinemaTafsirSpoken}`}
+                              speechLang="ar"
+                              voiceStyle="scholar"
+                              compact
+                            />
+                          );
+                        })()}
                         {tafsirBook === 'shaarawy' && (
                           <button
                             type="button"
                             onClick={() => {
                               stopAyahAudio();
+                              notifyExternalAudioStarted('video');
                               setShaarawyPlayerOpen(true);
                             }}
                             className="h-8 px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
@@ -4295,9 +4364,20 @@ export const LiveQuranReader: React.FC<LiveQuranReaderProps> = ({
                   </div>
                 ) : (
                   <div className={`rounded-2xl border p-3.5 sm:p-5 space-y-2 max-w-4xl mx-auto w-full ${activeStageTheme.cardCls} ${activeStageTheme.cardTextCls}`}>
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--zahed-gold)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--zahed-gold)]">
                       <span>{activeLocaleDef.flag} {activeLocaleDef.tafsirNameNative}</span>
-                      <span className="text-[10px] opacity-80">{activeLocaleDef.authorityNative}</span>
+                      <div className="flex items-center gap-2">
+                        {getLocalizedTafsirForAyah(activeAyah) && (
+                          <SpeakArabicButton
+                            id={`quran-cinema-tafsir-${selectedSurah}-${activeAyah.numberInSurah}-${translationLocale}`}
+                            textAr={getLocalizedTafsirForAyah(activeAyah)}
+                            speechLang={translationLocale}
+                            voiceStyle="scholar"
+                            compact
+                          />
+                        )}
+                        <span className="text-[10px] opacity-80">{activeLocaleDef.authorityNative}</span>
+                      </div>
                     </div>
                     <p dir="ltr" className="text-xs sm:text-sm leading-relaxed max-h-36 overflow-y-auto">
                       {getLocalizedTafsirForAyah(activeAyah)}

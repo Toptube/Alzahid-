@@ -237,7 +237,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [contentLoading, setContentLoading] = useState(true);
   const [firestorePublished, setFirestorePublished] = useState<ContentEntryRecord[]>([]);
-  const [allEntries, setAllEntries] = useState<ContentEntryRecord[]>([]);
+  const [staffFirestoreEntries, setStaffFirestoreEntries] = useState<ContentEntryRecord[]>([]);
 
   // Combine Firestore published entries with the verified foundational catalog
   // (Firestore documents take priority by ID so any Super Admin edit overrides seamlessly).
@@ -258,6 +258,18 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return (b.updatedAt || '').localeCompare(a.updatedAt || '');
     });
   }, [firestorePublished]);
+
+  // Unified staff catalog (merges built-in foundational records + all Firestore docs so counts ALWAYS stay synchronized)
+  const allEntries = useMemo(() => {
+    if (!canReadAll) return [];
+    const byId = new Map<string, ContentEntryRecord>();
+    FOUNDATIONAL_CONTENT_RECORDS.forEach((item) => byId.set(item.id, item));
+    firestorePublished.forEach((item) => byId.set(item.id, item));
+    staffFirestoreEntries.forEach((item) => byId.set(item.id, item));
+    return Array.from(byId.values()).sort((a, b) =>
+      (b.updatedAt || '').localeCompare(a.updatedAt || '')
+    );
+  }, [canReadAll, firestorePublished, staffFirestoreEntries]);
 
   const refreshPublishedEntries = useCallback(async () => {
     try {
@@ -286,7 +298,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = snap.docs
         .map((d) => parseEntryDoc(d.id, d.data() as Record<string, unknown>))
         .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-      setAllEntries(list);
+      setStaffFirestoreEntries(list);
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, 'content_entries');
     }
@@ -300,7 +312,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (authReady && canReadAll) {
       loadStaffEntries();
     } else if (authReady && !canReadAll) {
-      setAllEntries([]);
+      setStaffFirestoreEntries([]);
     }
   }, [authReady, canReadAll, loadStaffEntries]);
 

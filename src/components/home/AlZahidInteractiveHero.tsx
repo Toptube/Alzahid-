@@ -31,6 +31,8 @@ import { SCHOLARS_ENCYCLOPEDIAS } from '../../data/scholarsRegistry';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
 import { openFounderLetterModal } from './FounderMessageModal';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { formatDigits } from '../../lib/arabicDigits';
 
 const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length;
 const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -330,16 +332,38 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Tilawah Langka',
     it: 'Recitazioni Rare',
   },
+  'hadith-qudsi': {
+    ar: 'الأحاديث القدسية',
+    en: 'Hadith Qudsi',
+    es: 'Hadiz Qudsi',
+    fr: 'Hadith Qudsi',
+    nl: 'Hadith Qudsi',
+    de: 'Hadith Qudsi',
+    tr: 'Kudsî Hadisler',
+    id: 'Hadis Qudsi',
+    it: 'Hadith Qudsi',
+  },
   hadith: {
-    ar: 'الحديث الشريف',
-    en: 'Hadith Books',
-    es: 'Libros de Hadiz',
-    fr: 'Hadith Authentique',
-    nl: 'Hadith-boeken',
-    de: 'Hadith-Werke',
-    tr: 'Hadis Külliyatı',
-    id: 'Kitab Hadis',
-    it: 'Raccolte Hadith',
+    ar: 'السنة النبوية والحديث',
+    en: 'Prophetic Sunnah',
+    es: 'Sunnah y Hadiz',
+    fr: 'Sunnah & Hadith',
+    nl: 'Sunnah & Hadith',
+    de: 'Sunnah & Hadith',
+    tr: 'Nebevi Sünnet',
+    id: 'Sunnah & Hadis',
+    it: 'Sunnah & Hadith',
+  },
+  fatwas: {
+    ar: 'الفتاوى والأحكام',
+    en: 'Verified Fatwas',
+    es: 'Fatwas Verificadas',
+    fr: 'Fatwas Vérifiées',
+    nl: 'Geverifieerde Fatwa’s',
+    de: 'Geprüfte Fatwas',
+    tr: 'Onaylı Fetvalar',
+    id: 'Fatwa Terpercaya',
+    it: 'Fatwa Verificate',
   },
   fiqh: {
     ar: 'فقه السنّة والمغترب',
@@ -353,26 +377,37 @@ const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     it: 'Fiqh & Viaggiatore',
   },
   aqidah: {
-    ar: 'العقيدة وأسماء الله',
-    en: 'Aqidah & 99 Names',
-    es: 'Credo y 99 Nombres',
-    fr: 'Foi & 99 Noms',
-    nl: 'Geloofsleer & 99',
-    de: 'Glaube & 99 Namen',
-    tr: 'Akaid & Esma',
-    id: 'Akidah & Asmaul Husna',
-    it: 'Fede & 99 Nomi',
+    ar: 'العقيدة والأربعون النووية',
+    en: 'Aqidah & 40 Nawawi',
+    es: 'Credo y 40 Nawawi',
+    fr: 'Foi & 40 Nawawi',
+    nl: 'Geloof & 40 Nawawi',
+    de: 'Glaube & 40 Nawawi',
+    tr: 'Akaid & 40 Hadis',
+    id: 'Akidah & Arbain',
+    it: 'Fede & 40 Nawawi',
   },
   seerah: {
-    ar: 'السيرة والتاريخ',
-    en: 'Seerah & History',
-    es: 'Sira e Historia',
-    fr: 'Sîra & Histoire',
-    nl: 'Sira & Geschiedenis',
-    de: 'Sira & Geschichte',
-    tr: 'Siyer & Tarih',
-    id: 'Sirah & Sejarah',
-    it: 'Sira & Storia',
+    ar: 'السيرة والشمائل والصحابة',
+    en: 'Seerah & Companions',
+    es: 'Sira y Compañeros',
+    fr: 'Sîra & Compagnons',
+    nl: 'Sira & Metgezellen',
+    de: 'Sira & Gefährten',
+    tr: 'Siyer & Sahabe',
+    id: 'Sirah & Sahabat',
+    it: 'Sira & Compagni',
+  },
+  'duas-mustajab': {
+    ar: 'الدعاء المستجاب',
+    en: 'Authentic Duas',
+    es: 'Súplicas Auténticas',
+    fr: 'Invocations Authentiques',
+    nl: 'Authentieke Smeekbeden',
+    de: 'Authentische Bittgebete',
+    tr: 'Sahih Dualar',
+    id: 'Doa Mustajab',
+    it: 'Suppliche Autentiche',
   },
   adhkar: {
     ar: 'الأذكار والمواقيت',
@@ -564,8 +599,19 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Buka Tilawah Langka',
     it: 'Apri Recitazioni Rare',
   },
+  'hadith-qudsi': {
+    ar: 'اقرأ واستمع للأحاديث القدسية الصحيحة',
+    en: 'Open Authentic Hadith Qudsi',
+    es: 'Abrir Hadiz Qudsi Auténtico',
+    fr: 'Ouvrir les Hadiths Qudsi',
+    nl: 'Open Authentieke Hadith Qudsi',
+    de: 'Authentische Hadith Qudsi öffnen',
+    tr: 'Sahih Kudsî Hadisleri Aç',
+    id: 'Buka Hadis Qudsi Shahih',
+    it: 'Apri Hadith Qudsi Autentici',
+  },
   hadith: {
-    ar: 'تصفّح موسوعة الحديث',
+    ar: 'تصفّح موسوعة السنة والحديث',
     en: 'Open Hadith Encyclopedia',
     es: 'Abrir Enciclopedia de Hadiz',
     fr: 'Ouvrir l’Encyclopédie Hadith',
@@ -574,6 +620,17 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     tr: 'Hadis Ansiklopedisini Aç',
     id: 'Buka Ensiklopedia Hadis',
     it: 'Apri Enciclopedia Hadith',
+  },
+  fatwas: {
+    ar: 'افتح باب الفتاوى والأحكام وفقه الصيام',
+    en: 'Open Verified Fatwas & Fasting Fiqh',
+    es: 'Abrir Fatwas Verificadas',
+    fr: 'Ouvrir Fatwas Vérifiées',
+    nl: 'Open Geverifieerde Fatwa’s',
+    de: 'Geprüfte Fatwas öffnen',
+    tr: 'Onaylı Fetvaları Aç',
+    id: 'Buka Fatwa Terpercaya',
+    it: 'Apri Fatwa Verificate',
   },
   fiqh: {
     ar: 'ادخل الفقه والشريعة',
@@ -587,26 +644,37 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     it: 'Apri Fiqh & Shariah',
   },
   aqidah: {
-    ar: 'افتح العقيدة وأسماء الله',
-    en: 'Open Aqidah & 99 Names',
-    es: 'Abrir Credo y 99 Nombres',
-    fr: 'Ouvrir Foi & 99 Noms',
-    nl: 'Open Geloofsleer & 99 Namen',
-    de: 'Glaube & 99 Namen öffnen',
-    tr: 'Akaid & Esmâ’yı Aç',
-    id: 'Buka Akidah & Asmaul Husna',
-    it: 'Apri Fede & 99 Nomi',
+    ar: 'افتح العقيدة والأربعين النووية',
+    en: 'Open Aqidah, 99 Names & 40 Nawawi',
+    es: 'Abrir Credo y 40 Nawawi',
+    fr: 'Ouvrir Foi & 40 Nawawi',
+    nl: 'Open Geloof & 40 Nawawi',
+    de: 'Glaube & 40 Nawawi öffnen',
+    tr: 'Akaid & Kırk Hadis’i Aç',
+    id: 'Buka Akidah & Arbain Nawawi',
+    it: 'Apri Fede & 40 Nawawi',
   },
   seerah: {
-    ar: 'تصفّح السيرة النبوية',
-    en: 'Explore Seerah Timeline',
-    es: 'Explorar la Sira Profética',
-    fr: 'Explorer la Sîra',
-    nl: 'Verken de Sira-tijdlijn',
-    de: 'Sira-Zeitstrahl öffnen',
-    tr: 'Siyer Zaman Çizgisini Aç',
-    id: 'Jelajahi Linimasa Sirah',
-    it: 'Esplora la Sira',
+    ar: 'تصفّح السيرة والشمائل والصحابة',
+    en: 'Explore Seerah, Shama’il & Companions',
+    es: 'Explorar Sira y Compañeros',
+    fr: 'Explorer Sîra & Compagnons',
+    nl: 'Verken Sira & Metgezellen',
+    de: 'Sira & Gefährten öffnen',
+    tr: 'Siyer ve Sahabeyi Aç',
+    id: 'Jelajahi Sirah & Sahabat',
+    it: 'Esplora Sira & Compagni',
+  },
+  'duas-mustajab': {
+    ar: 'افتح مجلدات الدعاء المستجاب',
+    en: 'Open Authentic Duas Volumes',
+    es: 'Abrir Súplicas Auténticas',
+    fr: 'Ouvrir les Invocations',
+    nl: 'Open Authentieke Smeekbeden',
+    de: 'Authentische Bittgebete öffnen',
+    tr: 'Sahih Duaları Aç',
+    id: 'Buka Kumpulan Doa Mustajab',
+    it: 'Apri Suppliche Autentiche',
   },
   adhkar: {
     ar: 'افتح الأذكار والمواقيت',
@@ -726,6 +794,30 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['quran', 'tafsir'],
   },
   {
+    id: 'hadith-qudsi',
+    emoji: '📜',
+    titleAr: 'الأحاديث القدسية الصحيحة — كلام الله عز وجل على لسان رسوله ﷺ',
+    titleEn: 'Authentic Hadith Qudsi — Sacred Words of Allah via His Messenger ﷺ',
+    storyAr: 'مختارات موثّقة من الأحاديث القدسية الصحيحة المنتقاة بدقة من صحيح البخاري وصحيح مسلم فقط، مع الشرح الميسّر والاستماع الصوتي البشري وبطاقات الاستوديو.',
+    storyEn: 'Strictly authenticated Hadith Qudsi curated exclusively from Sahih al-Bukhari & Sahih Muslim with accessible commentary, human audio narration, and Studio cards.',
+    highlightsAr: ['منتقاة من صحيح البخاري ومسلم فقط', 'أبواب الرحمة والمغفرة والتوحيد والقرب', 'قراءة صوتية وشرح وبطاقات للمشاركة'],
+    highlightsEn: ['Sahih al-Bukhari & Muslim only', 'Mercy, Sincerity, Nearness & Justice', 'Human narration, explanation & cards'],
+    route: { view: 'encyclopedia', slug: 'hadith', branchId: 'qudsi' },
+    slugs: ['hadith'],
+  },
+  {
+    id: 'hadith',
+    emoji: '📚',
+    titleAr: 'موسوعة السنة النبوية والحديث الشريف والدواوين التسعة الموثّقة',
+    titleEn: 'Authentic Hadith Encyclopedia & Nine Major Collections',
+    storyAr: 'تصفّح صحيح البخاري ومسلم وسنن أبي داود والترمذي والنسائي وابن ماجه والموطأ مع الشرح والتخريج وغريب الحديث ومختارات حديث اليوم.',
+    storyEn: 'Browse Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawud, Tirmidhi, Nasai, Ibn Majah, and Muwatta with verification grades, glossary, and daily curated Hadith.',
+    highlightsAr: ['دواوين السنة النبوية التسعة', 'درجة الصحة ومعجم الغريب', 'بحث فوري ونسخ موثّق'],
+    highlightsEn: ['Nine classic Hadith collections', 'Authenticity grades & glossary', 'Instant search & verified copy'],
+    route: { view: 'encyclopedia', slug: 'hadith', branchId: 'books' },
+    slugs: ['hadith'],
+  },
+  {
     id: 'khatmah',
     emoji: '🌙',
     titleAr: 'خطة ختم القرآن — قراءة فقط أو قراءة واستماع مع الترديد',
@@ -762,18 +854,6 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['audio'],
   },
   {
-    id: 'hadith',
-    emoji: '📜',
-    titleAr: 'موسوعة الحديث الشريف والدواوين التسعة الموثّقة',
-    titleEn: 'Authentic Hadith Encyclopedia & Nine Major Collections',
-    storyAr: 'تصفّح صحيح البخاري ومسلم وسنن أبي داود والترمذي والنسائي وابن ماجه والموطأ مع الشرح والتخريج وغريب الحديث ومختارات حديث اليوم.',
-    storyEn: 'Browse Sahih al-Bukhari, Sahih Muslim, Sunan Abu Dawud, Tirmidhi, Nasai, Ibn Majah, and Muwatta with verification grades, glossary, and daily curated Hadith.',
-    highlightsAr: ['دواوين السنة النبوية التسعة', 'درجة الصحة ومعجم الغريب', 'بحث فوري ونسخ موثّق'],
-    highlightsEn: ['Nine classic Hadith collections', 'Authenticity grades & glossary', 'Instant search & verified copy'],
-    route: { view: 'encyclopedia', slug: 'hadith' },
-    slugs: ['hadith'],
-  },
-  {
     id: 'scholars-compare',
     emoji: '📚',
     titleAr: 'مقارنة الآراء والمنهج بين ١٣ من كبار العلماء الأزهريين',
@@ -786,10 +866,22 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['library'],
   },
   {
+    id: 'fatwas',
+    emoji: '🏛️',
+    titleAr: 'الفتاوى والأحكام الموثّقة — دار الإفتاء والأزهر وفقه الصيام والمعاملات',
+    titleEn: 'Verified Fatwas & Rulings — Dar al-Ifta, Al-Azhar & Fasting Fiqh',
+    storyAr: 'إجابات شرعية موثّقة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى الإلكترونية وكبار العلماء في العبادات وفقه الصيام والاعتكاف والمعاملات والأسرة والنوازل المعاصرة.',
+    storyEn: 'Verified legal rulings from Dar al-Ifta al-Misriyyah, Al-Azhar Global Fatwa Center & Grand Scholars covering worship, fasting, transactions, family, and contemporary issues.',
+    highlightsAr: ['دار الإفتاء ومركز الأزهر للفتوى', 'فقه الصيام والاعتكاف والمعاملات', 'بحث وتصفية وقراءة صوتية موثّقة'],
+    highlightsEn: ['Dar al-Ifta & Al-Azhar Fatwa Center', 'Fasting, I’tikaf & modern rulings', 'Searchable with human narration'],
+    route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fatwas' },
+    slugs: ['fiqh', 'fatwa'],
+  },
+  {
     id: 'fiqh',
     emoji: '⚖️',
-    titleAr: 'موسوعة فقه السنّة (٣ مجلدات)، الزكاة والمواريث، ودليل المغترب',
-    titleEn: '3-Volume Fiqh al-Sunnah, Zakah/Inheritance & Traveler Guide',
+    titleAr: 'موسوعة فقه السنّة (٣ مجلدات)، الزكاة والمواريث، ودليل الحج والمغترب',
+    titleEn: '3-Volume Fiqh al-Sunnah, Zakah/Inheritance & Hajj/Traveler Guide',
     storyAr: 'اقرأ كتاب «فقه السنّة» كاملاً بفهرس منسدل واختبار فقهي تفاعلي، واحسب زكاتك حسب بلدك والمواريث الشرعية ودليل الحج والعمرة، وارجع لدليل المسافر والمغترب.',
     storyEn: 'Read all 3 volumes of Fiqh al-Sunnah with collapsible menus and quiz, calculate country-linked Zakah & Inheritance, follow Hajj/Umrah steps, and consult the Traveler & Abroad Guide.',
     highlightsAr: ['فقه السنّة الكاملة + اختبار', 'حاسبة الزكاة والمواريث والحج', 'دليل المسافر والمغترب'],
@@ -836,34 +928,46 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'aqidah',
     emoji: '☀️',
-    titleAr: 'أسماء الله الحسنى، العقيدة الصافية، واليقين والبراهين',
-    titleEn: '99 Beautiful Names of Allah, Pure Creed & Certainty Proofs',
-    storyAr: 'تدبّر في أسماء الله الحسنى التسعة والتسعين ومعانيها وأثرها الإيماني في حياتك اليومية مع أصول العقيدة الصافية وموسوعة اليقين والبراهين في الرد على الشبهات.',
-    storyEn: 'Reflect on all 99 Beautiful Names of Allah with daily takeaways, clear foundations of creed, and the Certainty & Proofs encyclopedia answering doubts.',
-    highlightsAr: ['أسماء الله الحسنى الـ ٩٩', 'اسم الله اليومي وتدبّره', 'موسوعة اليقين والبراهين (الرد على الشبهات)'],
-    highlightsEn: ['All 99 Beautiful Names', 'Daily Name reflection', 'Certainty & Proofs (Answering Doubts)'],
+    titleAr: 'أسماء الله الحسنى، الأربعون النووية مشروحة، والعقيدة واليقين',
+    titleEn: '99 Names of Allah, Explained 40 Nawawi Hadith & Pure Creed',
+    storyAr: 'تدبّر في أسماء الله الحسنى الـ ٩٩، واقرأ «الأربعين النووية» مشروحة وموثّقة مع القراءة الصوتية وبطاقات الاستوديو، إلى جانب أصول العقيدة الصافية واليقين والبراهين.',
+    storyEn: 'Reflect on all 99 Names of Allah, study the complete explained 40 Hadith of Imam al-Nawawi with narration and cards, alongside foundations of creed and certainty proofs.',
+    highlightsAr: ['أسماء الله الحسنى الـ ٩٩', 'الأربعون النووية مشروحة بالكامل', 'العقيدة الصافية واليقين والبراهين'],
+    highlightsEn: ['All 99 Beautiful Names', 'Explained 40 Nawawi Hadith', 'Pure Creed & Certainty Proofs'],
     route: { view: 'encyclopedia', slug: 'aqidah' },
     slugs: ['aqidah', 'yaqeen'],
   },
   {
     id: 'seerah',
     emoji: '🕌',
-    titleAr: 'الخط الزمني التفاعلي للسيرة النبوية والحضارة الإسلامية',
-    titleEn: 'Interactive Prophetic Seerah Timeline & Islamic Civilization',
-    storyAr: 'عِش محطات السيرة النبوية بالترتيب الزمني من المولد والهجرة حتى حجة الوداع، وتعرّف على سير الصحابة وعلماء الحضارة الإسلامية عبر العصور.',
-    storyEn: 'Walk chronologically through the life of the Prophet ﷺ from Makkah and Hijrah to the Farewell Pilgrimage, alongside biographies of the Companions and civilization milestones.',
-    highlightsAr: ['خط زمني تفاعلي للسيرة', 'دروس وعِبر من كل محطة', 'سير الصحابة والتاريخ الإسلامي'],
-    highlightsEn: ['Chronological Seerah timeline', 'Practical lessons per milestone', 'Companions & Civilization history'],
+    titleAr: 'حياة الرسول ﷺ والغزوات، الشمائل المحمدية، الصحابة، الخلفاء، وأمهات المؤمنين',
+    titleEn: 'Prophet’s Life & Ghazawat, Al-Shama’il, Companions, Caliphs & Mothers',
+    storyAr: 'موسوعة السيرة الكاملة بالترتيب: ١- حياة النبي ﷺ والغزوات والفتوحات، ٢- الشمائل المحمدية وأخلاقه (للإمام الترمذي)، ٣- سير الصحابة الكرام، ٤- الخلفاء الراشدون، ٥- أمهات المؤمنين رضي الله عنهن.',
+    storyEn: 'Complete ordered Seerah: 1) Life of the Prophet ﷺ & Ghazawat, 2) Al-Shama’il al-Muhammadiyyah (Imam al-Tirmidhi), 3) Noble Companions, 4) Rightly-Guided Caliphs, 5) All 11 Mothers of the Believers.',
+    highlightsAr: ['حياة الرسول ﷺ والغزوات والشمائل', 'سير الصحابة والخلفاء الراشدين', 'جميع أمهات المؤمنين (١١ سيرة كاملة)'],
+    highlightsEn: ['Prophet’s life, Ghazawat & Shama’il', 'Companions & Rightly-Guided Caliphs', 'All 11 Mothers of the Believers'],
     route: { view: 'encyclopedia', slug: 'seerah' },
     slugs: ['seerah', 'history', 'civilization'],
+  },
+  {
+    id: 'duas-mustajab',
+    emoji: '🤲',
+    titleAr: 'مجلدات الدعاء المستجاب — أدعية القرآن والسنة الصحيحة فقط',
+    titleEn: 'Authentic Duas Volumes — 100% Verified Quran & Sahih Sunnah',
+    storyAr: 'مجلدات شاملة لأدعية الرزق، الشفاء، تفريج الكرب، الهداية، الاستخارة، الأبناء، وجوامع الدعاء — ١٠٠٪ من القرآن الكريم والسنة الصحيحة بلا أدعية موضوعة، بتلاوة الشيخ محمد جبريل للآيات.',
+    storyEn: 'Organized volumes of authentic Duas for provision, healing, relief from distress, guidance, Istikharah & family — 100% Quran & Sahih Sunnah with Sheikh Muhammad Jibril reciting Quranic verses.',
+    highlightsAr: ['من القرآن والسنة الصحيحة فقط', 'تلاوة محمد جبريل للآيات القرآنية', 'مجلدات الرزق والشفاء والكرب والأسرة'],
+    highlightsEn: ['100% Quran & Sahih Sunnah only', 'Sheikh Jibril recites Quranic verses', 'Healing, Relief, Provision & Family'],
+    route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'duas' },
+    slugs: ['adhkar'],
   },
   {
     id: 'adhkar',
     emoji: '📿',
     titleAr: 'أذكار الصباح والمساء، المسبحة، مواقيت الصلاة، والتقويم الهجري',
     titleEn: 'Morning/Evening Adhkar, Tasbih, Prayer Times & Hijri Calendar',
-    storyAr: 'حافظ على أذكارك اليومية بعدّاد ذكي وصوت مريح، وتابع مواقيت الصلاة واتجاه القبلة والأيام البيض وصيام الاثنين والخميس ومواسم رمضان والعيد.',
-    storyEn: 'Keep daily Adhkar with a smart counter, accurate prayer times & Qibla compass, White Days & Ramadan fasting tracker, and automatic Hijri seasonal greetings.',
+    storyAr: 'حافظ على أذكارك اليومية بعدّاد ذكي وصوت بشري مريح، وتابع مواقيت الصلاة واتجاه القبلة والأيام البيض وصيام الاثنين والخميس ومواسم رمضان والعيد.',
+    storyEn: 'Keep daily Adhkar with a smart counter and human audio, accurate prayer times & Qibla compass, White Days & Ramadan fasting tracker, and automatic Hijri seasonal greetings.',
     highlightsAr: ['أذكار الصباح والمساء والمسبحة', 'مواقيت الصلاة وبوصلة القبلة', 'متابع الصيام والتقويم الهجري'],
     highlightsEn: ['Morning/Evening Adhkar & Tasbih', 'Prayer times & Qibla compass', 'Fasting & Hijri Calendar'],
     route: { view: 'encyclopedia', slug: 'adhkar' },
@@ -1000,11 +1104,41 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
   const orderedStations = useMemo(() => {
     const hidden = new Set(settings.menu.hiddenTourIds || []);
-    const customOrder = settings.menu.tourOrder;
-    const rankMap = new Map<string, number>();
-    if (Array.isArray(customOrder) && customOrder.length > 0) {
-      customOrder.forEach((id, i) => rankMap.set(id, i));
+    const customOrder = Array.isArray(settings.menu.tourOrder) ? settings.menu.tourOrder : [];
+    const baseOrder = [...customOrder];
+
+    // Ensure newly introduced canonical stations always land in their true canonical slots
+    // even when a user has an older saved tourOrder in Firestore.
+    const canonicalAnchors: Array<{ id: string; before?: string; after?: string }> = [
+      { id: 'hadith-qudsi', after: 'quran', before: 'hadith' },
+      { id: 'fatwas', before: 'fiqh' },
+      { id: 'duas-mustajab', before: 'adhkar' },
+    ];
+    for (const anchor of canonicalAnchors) {
+      if (baseOrder.length > 0 && !baseOrder.includes(anchor.id)) {
+        const afterIdx = anchor.after ? baseOrder.indexOf(anchor.after) : -1;
+        const beforeIdx = anchor.before ? baseOrder.indexOf(anchor.before) : -1;
+        if (afterIdx >= 0) {
+          baseOrder.splice(afterIdx + 1, 0, anchor.id);
+        } else if (beforeIdx >= 0) {
+          baseOrder.splice(beforeIdx, 0, anchor.id);
+        } else {
+          baseOrder.push(anchor.id);
+        }
+      }
     }
+
+    // Guarantee Hadith Qudsi is always immediately before Prophetic Hadith when both exist
+    const qIdx = baseOrder.indexOf('hadith-qudsi');
+    const hIdx = baseOrder.indexOf('hadith');
+    if (qIdx >= 0 && hIdx >= 0 && qIdx > hIdx) {
+      baseOrder.splice(qIdx, 1);
+      baseOrder.splice(hIdx, 0, 'hadith-qudsi');
+    }
+
+    const rankMap = new Map<string, number>();
+    baseOrder.forEach((id, i) => rankMap.set(id, i));
+
     return ALL_WORLD_STATIONS.filter((st) => !hidden.has(st.id)).sort((a, b) => {
       const ra = rankMap.has(a.id) ? rankMap.get(a.id)! : 999;
       const rb = rankMap.has(b.id) ? rankMap.get(b.id)! : 999;
@@ -1014,6 +1148,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   }, [settings.menu.tourOrder, settings.menu.hiddenTourIds]);
 
   const [focusedStationIdx, setFocusedStationIdx] = useState<number | null>(null);
+  useBodyScrollLock(focusedStationIdx !== null);
   const station =
     focusedStationIdx !== null
       ? orderedStations[focusedStationIdx] || orderedStations[0]
@@ -1419,7 +1554,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={getShortLabel(station.id)}
-          className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto flex flex-col"
+          className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto overscroll-contain flex flex-col"
         >
           {/* Sticky Focused Top Navigation Bar */}
           <div className="sticky top-0 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
@@ -1444,7 +1579,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               </div>
 
               <div className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
-                {focusedStationIdx + 1} / {orderedStations.length}
+                {formatDigits(focusedStationIdx + 1, isAr)} / {formatDigits(orderedStations.length, isAr)}
               </div>
 
               <button

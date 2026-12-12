@@ -12,7 +12,9 @@ import {
 import { useApp } from '../../context/AppContext';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import { TAZKIYAH_TRACKS, type TazkiyahTrack } from '../../data/tazkiyahTracksData';
+import { parseQuranRefFromSource } from '../../lib/humanAdhkarAudioService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
 
 const STORAGE_KEY = 'zahed_tazkiyah_tracks_progress_v1';
 
@@ -175,8 +177,8 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
           </div>
         </div>
 
-        {/* Anchor Quranic Verse */}
-        <div className="rounded-xl bg-white/10 border border-[var(--zahed-gold)]/35 px-4 py-3 text-center space-y-1">
+        {/* Anchor Quranic Verse with Real Sheikh Muhammad Jibril Recitation */}
+        <div className="rounded-xl bg-white/10 border border-[var(--zahed-gold)]/35 px-4 py-3 text-center space-y-2">
           <p dir="rtl" className="font-scripture text-xl sm:text-2xl text-[var(--zahed-ivory)] leading-relaxed">
             ﴿{activeTrack.anchorVerseAr}﴾
           </p>
@@ -185,9 +187,17 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
               {activeTrack.anchorVerseEn}
             </p>
           )}
-          <p className="text-[11px] text-[var(--zahed-gold)] font-semibold">
-            {activeTrack.anchorVerseRefAr}
-          </p>
+          <div className="flex items-center justify-center gap-2 pt-0.5">
+            <p className="text-[11px] text-[var(--zahed-gold)] font-semibold">
+              {activeTrack.anchorVerseRefAr}
+            </p>
+            <SpeakArabicButton
+              id={`tazkiyah-anchor-${activeTrack.id}`}
+              textAr={activeTrack.anchorVerseAr}
+              quranRef={parseQuranRefFromSource(activeTrack.anchorVerseRefAr) || undefined}
+              compact
+            />
+          </div>
         </div>
       </div>
 
@@ -244,30 +254,44 @@ export const TazkiyahTracksWorkspace: React.FC = () => {
                     </h3>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleDayDone(item.day)}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                      isJustSaved
-                        ? 'bg-emerald-600 text-white scale-105'
-                        : done
-                          ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
-                          : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    {done ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <Circle className="w-4 h-4 text-[var(--text-muted)]" />
-                    )}
-                    <span>
-                      {isJustSaved
-                        ? copy.savedToast
-                        : done
-                          ? copy.doneLabel
-                          : copy.markDone}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <SpeakArabicButton
+                      id={`tazkiyah-day-${activeTrack.id}-${item.day}`}
+                      textAr={
+                        isAr
+                          ? `${copy.dayLabel(item.day)}: ${item.titleAr}. الورد اليومي: ${item.wirdAr}. موقف نبوي: ${item.propheticMomentAr}. التدريب العملي لليوم: ${item.exerciseAr}`
+                          : `${copy.dayLabel(item.day)}: ${item.titleEn}. Daily Wird: ${item.wirdEn}. Prophetic Example: ${item.propheticMomentEn}. Today's Practical Action: ${item.exerciseEn}`
+                      }
+                      speechLang={lang}
+                      voiceStyle="dua"
+                      compact
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => toggleDayDone(item.day)}
+                      className={`min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                        isJustSaved
+                          ? 'bg-emerald-600 text-white scale-105'
+                          : done
+                            ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
+                            : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                      }`}
+                    >
+                      {done ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-[var(--text-muted)]" />
+                      )}
+                      <span>
+                        {isJustSaved
+                          ? copy.savedToast
+                          : done
+                            ? copy.doneLabel
+                            : copy.markDone}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs leading-relaxed">

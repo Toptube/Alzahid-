@@ -462,6 +462,7 @@ export const HajjUmrahWorkspace: React.FC = () => {
                 <SpeakArabicButton
                   id="manasik_rukn_yamani"
                   textAr="ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار"
+                  quranRef={{ surah: 2, fromAyah: 201 }}
                 />
               </div>
             )}

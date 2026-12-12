@@ -1,25 +1,84 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Square } from 'lucide-react';
+import { Loader2, Play, RotateCcw, Square } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import {
   getOfflineSpeechSnapshot,
+  getSavedSpeechCheckpoint,
   subscribeOfflineSpeech,
   toggleSpeakArabicOffline,
+  type HumanVoiceStyle,
   type OfflineSpeechSnapshot,
   type SpeakArabicOptions,
 } from '../../lib/offlineSpeechService';
 
-const BUTTON_LABELS: Record<AppLocale, { listen: string; stop: string }> = {
-  ar: { listen: 'استماع بصوت بشري', stop: 'إيقاف الصوت' },
-  en: { listen: 'Play human audio', stop: 'Stop audio' },
-  es: { listen: 'Escuchar voz humana', stop: 'Detener' },
-  fr: { listen: 'Écouter la voix', stop: 'Arrêter' },
-  nl: { listen: 'Afspelen', stop: 'Stop' },
-  de: { listen: 'Abspielen', stop: 'Stopp' },
-  tr: { listen: 'Dinle', stop: 'Durdur' },
-  id: { listen: 'Putar suara', stop: 'Henti' },
-  it: { listen: 'Ascolta', stop: 'Ferma' },
+const BUTTON_LABELS: Record<
+  AppLocale,
+  { listen: string; resume: string; restart: string; stop: string; loading: string }
+> = {
+  ar: {
+    listen: 'استماع بصوت بشري',
+    resume: 'أكمل من حيث توقفت',
+    restart: 'من البداية',
+    stop: 'إيقاف الصوت',
+    loading: 'جارٍ تجهيز الصوت...',
+  },
+  en: {
+    listen: 'Play human audio',
+    resume: 'Resume where you stopped',
+    restart: 'Start from beginning',
+    stop: 'Stop audio',
+    loading: 'Preparing voice...',
+  },
+  es: {
+    listen: 'Escuchar voz humana',
+    resume: 'Continuar',
+    restart: 'Desde el inicio',
+    stop: 'Detener',
+    loading: 'Preparando voz...',
+  },
+  fr: {
+    listen: 'Écouter la voix',
+    resume: 'Reprendre',
+    restart: 'Depuis le début',
+    stop: 'Arrêter',
+    loading: 'Préparation...',
+  },
+  nl: {
+    listen: 'Afspelen',
+    resume: 'Hervatten',
+    restart: 'Opnieuw',
+    stop: 'Stop',
+    loading: 'Laden...',
+  },
+  de: {
+    listen: 'Abspielen',
+    resume: 'Fortsetzen',
+    restart: 'Von vorn',
+    stop: 'Stopp',
+    loading: 'Wird geladen...',
+  },
+  tr: {
+    listen: 'Dinle',
+    resume: 'Devam et',
+    restart: 'Baştan',
+    stop: 'Durdur',
+    loading: 'Hazırlanıyor...',
+  },
+  id: {
+    listen: 'Putar suara',
+    resume: 'Lanjutkan',
+    restart: 'Dari awal',
+    stop: 'Henti',
+    loading: 'Menyiapkan...',
+  },
+  it: {
+    listen: 'Ascolta',
+    resume: 'Riprendi',
+    restart: 'Dall’inizio',
+    stop: 'Ferma',
+    loading: 'Caricamento...',
+  },
 };
 
 interface SpeakArabicButtonProps {
@@ -29,15 +88,20 @@ interface SpeakArabicButtonProps {
   className?: string;
   quranRef?: SpeakArabicOptions['quranRef'];
   humanAudioUrls?: string[];
+  voiceStyle?: HumanVoiceStyle;
+  speechLang?: string;
   noRobotFallback?: boolean;
 }
 
 export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
   id,
   textAr,
+  compact = false,
   className = '',
   quranRef,
   humanAudioUrls,
+  voiceStyle,
+  speechLang,
   noRobotFallback,
 }) => {
   const { locale } = useApp();
@@ -46,7 +110,59 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
 
   useEffect(() => subscribeOfflineSpeech(setSnap), []);
 
-  const isSpeaking = snap.speakingId === id;
+  const isActive = snap.speakingId === id;
+  const isLoading = isActive && snap.loading;
+  const checkpoint = !isActive ? getSavedSpeechCheckpoint(id) : null;
+  const hasResume = Boolean(checkpoint && checkpoint.index > 0);
+
+  const playOpts: SpeakArabicOptions = {
+    quranRef,
+    humanAudioUrls,
+    voiceStyle,
+    lang: speechLang,
+    noRobotFallback,
+  };
+
+  if (hasResume) {
+    return (
+      <span className={`inline-flex items-center gap-1 shrink-0 ${className}`}>
+        <button
+          type="button"
+          data-no-global-tick="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSpeakArabicOffline(id, textAr, { ...playOpts, startFromBeginning: false });
+          }}
+          aria-label={labels.resume}
+          title={labels.resume}
+          className={`inline-flex items-center justify-center gap-1 h-9 rounded-xl border border-emerald-500/60 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors ${
+            compact ? 'px-2' : 'px-2.5'
+          }`}
+        >
+          <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+          <span className="whitespace-nowrap">
+            {locale === 'ar' ? 'أكمل' : 'Resume'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          data-no-global-tick="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSpeakArabicOffline(id, textAr, { ...playOpts, startFromBeginning: true });
+          }}
+          aria-label={labels.restart}
+          title={labels.restart}
+          className="inline-flex items-center justify-center w-8 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] shrink-0 cursor-pointer transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+        </button>
+      </span>
+    );
+  }
 
   return (
     <button
@@ -55,21 +171,19 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
-        toggleSpeakArabicOffline(id, textAr, {
-          quranRef,
-          humanAudioUrls,
-          noRobotFallback,
-        });
+        toggleSpeakArabicOffline(id, textAr, playOpts);
       }}
-      aria-label={isSpeaking ? labels.stop : labels.listen}
-      title={isSpeaking ? labels.stop : labels.listen}
+      aria-label={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}
+      title={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}
       className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border text-xs font-bold shrink-0 cursor-pointer transition-colors ${
-        isSpeaking
+        isActive
           ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
           : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]'
       } ${className}`}
     >
-      {isSpeaking ? (
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+      ) : isActive ? (
         <Square className="w-3.5 h-3.5 fill-current shrink-0" />
       ) : (
         <Play className="w-4 h-4 fill-current shrink-0" />

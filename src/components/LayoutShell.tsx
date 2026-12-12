@@ -38,7 +38,7 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
-import { LOCALE_MAP, SUPPORTED_LOCALES } from '../i18n/languages';
+import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
@@ -56,7 +56,9 @@ import {
 } from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 import { QuickShareSheetModal } from './common/QuickShareControls';
+import { GuestAuthGateModal } from './common/GuestAuthGateModal';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -89,6 +91,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  useBodyScrollLock(mobileDrawerOpen || offlineModalOpen);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const currentLocaleDef = LOCALE_MAP[locale];
 
@@ -413,9 +416,43 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
                       {hasBranches && isExpanded && (
                         <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
-                          {/* Direct standalone calculators at top of Fiqh submenu */}
+                          {/* Direct Verified Fatwas + Standalone Calculators at top of Fiqh submenu */}
                           {enc.id === 'fiqh' && (
                             <>
+                              <li>
+                                <button
+                                  type="button"
+                                  onClick={() => handleGoToEncyclopedia('fiqh', 'fatwas')}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                    route.view === 'encyclopedia' &&
+                                    route.slug === 'fiqh' &&
+                                    (!route.branchId || route.branchId === 'fatwas')
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                  }`}
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                  <span>
+                                    {locale === 'ar'
+                                      ? 'الفتاوى والأحكام وفقه الصيام'
+                                      : locale === 'es'
+                                        ? 'Fatuas Verificadas y Ayuno'
+                                        : locale === 'fr'
+                                          ? 'Fatwas Vérifiées & Jeûne'
+                                          : locale === 'nl'
+                                            ? 'Geverifieerde Fatwa’s & Vasten'
+                                            : locale === 'de'
+                                              ? 'Geprüfte Fatwas & Fasten'
+                                              : locale === 'tr'
+                                                ? 'Güvenilir Fetvalar ve Oruç'
+                                                : locale === 'id'
+                                                  ? 'Fatwa Resmi & Fikih Puasa'
+                                                  : locale === 'it'
+                                                    ? 'Fatwa Verificate e Digiuno'
+                                                    : 'Verified Fatwas & Fasting'}
+                                  </span>
+                                </button>
+                              </li>
                               <li>
                                 <button
                                   type="button"
@@ -545,7 +582,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             enc.branches.map((branch) => {
                               if (
                                 (enc.id === 'fiqh' &&
-                                  (branch.id === 'inheritance-calc' || branch.id === 'zakah-calc')) ||
+                                  (branch.id === 'fatwas' ||
+                                    branch.id === 'inheritance-calc' ||
+                                    branch.id === 'zakah-calc')) ||
                                 (enc.id === 'quran' &&
                                   (branch.id === 'hifz' || branch.id === 'quran-memorization'))
                               ) {
@@ -556,7 +595,106 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 route.slug === enc.id &&
                                 route.branchId === branch.id;
 
-                              const isQuranMushaf = enc.id === 'quran' && branch.id === 'mushaf';
+                              const isHighlightedBranch =
+                                (enc.id === 'quran' && branch.id === 'mushaf') ||
+                                (enc.id === 'hadith' && branch.id === 'qudsi') ||
+                                (enc.id === 'adhkar' && branch.id === 'duas') ||
+                                (enc.id === 'aqidah' && branch.id === 'nawawi');
+
+                              const branchLabel9: Record<string, Partial<Record<AppLocale, string>>> = {
+                                qudsi: {
+                                  ar: 'الأحاديث القدسية الصحيحة',
+                                  en: 'Authentic Hadith Qudsi',
+                                  es: 'Hadiz Qudsi Auténtico',
+                                  fr: 'Hadith Qoudsi Authentique',
+                                  nl: 'Authentieke Hadith Qudsi',
+                                  de: 'Authentische Hadith Qudsi',
+                                  tr: 'Sahih Kudsi Hadisler',
+                                  id: 'Hadis Qudsi Shahih',
+                                  it: 'Hadith Qudsi Autentici',
+                                },
+                                duas: {
+                                  ar: 'مجلدات الدعاء المستجاب',
+                                  en: 'Authentic Duas Volumes',
+                                  es: 'Súplicas Auténticas',
+                                  fr: 'Invocations Authentiques',
+                                  nl: 'Authentieke Smeekbeden',
+                                  de: 'Authentische Bittgebete',
+                                  tr: 'Sahih Dualar',
+                                  id: 'Kumpulan Doa Shahih',
+                                  it: 'Suppliche Autentiche',
+                                },
+                                nawawi: {
+                                  ar: 'الأربعون النووية مشروحة',
+                                  en: 'Al-Nawawi’s 40 Hadith',
+                                  es: '40 Hadices de An-Nawawi',
+                                  fr: '40 Hadiths d’An-Nawawi',
+                                  nl: '40 Hadith van An-Nawawi',
+                                  de: '40 Hadithe von An-Nawawi',
+                                  tr: 'İmam Nevevi 40 Hadis',
+                                  id: 'Arbain Nawawi',
+                                  it: '40 Hadith di An-Nawawi',
+                                },
+                                prophet_life: {
+                                  ar: '١. السيرة النبوية والغزوات والفتوحات',
+                                  en: '1. Prophetic Seerah & Ghazawat',
+                                  es: '1. Sira Profética y Expediciones',
+                                  fr: '1. Sîra Prophétique & Expéditions',
+                                  nl: '1. Profetische Sira & Veldtochten',
+                                  de: '1. Prophetenbiografie & Züge',
+                                  tr: '1. Siyer-i Nebi ve Gazveler',
+                                  id: '1. Sirah Nabawiyah & Ghazwah',
+                                  it: '1. Sira Profetica e Spedizioni',
+                                },
+                                shamail: {
+                                  ar: '٢. الشمائل المحمدية (للإمام الترمذي)',
+                                  en: '2. Al-Shama’il al-Muhammadiyyah',
+                                  es: '2. Al-Shama’il al-Muhammadiyyah',
+                                  fr: '2. Al-Chama’il al-Mouhammadiyya',
+                                  nl: '2. Al-Shama’il al-Muhammadiyyah',
+                                  de: '2. Asch-Schama’il al-Muhammadiyya',
+                                  tr: '2. Şemâil-i Şerif (Tirmizî)',
+                                  id: '2. Syamail Muhammadiyah',
+                                  it: '2. Al-Shama’il al-Muhammadiyyah',
+                                },
+                                sahabah: {
+                                  ar: '٣. سير الصحابة الكرام',
+                                  en: '3. Biographies of the Companions',
+                                  es: '3. Los Nobles Compañeros',
+                                  fr: '3. Les Nobles Compagnons',
+                                  nl: '3. De Nobele Metgezellen',
+                                  de: '3. Die Edlen Gefährten',
+                                  tr: '3. Sahabe-i Kiram',
+                                  id: '3. Biografi Para Sahabat',
+                                  it: '3. I Nobili Compagni',
+                                },
+                                khulafa: {
+                                  ar: '٤. الخلفاء الراشدون',
+                                  en: '4. Rightly-Guided Caliphs',
+                                  es: '4. Los Califas Bien Guiados',
+                                  fr: '4. Les Califes Bien Guidés',
+                                  nl: '4. De Rechtgeleide Kaliefen',
+                                  de: '4. Die Rechtgeleiteten Kalifen',
+                                  tr: '4. Hulefâ-yi Râşidîn',
+                                  id: '4. Khulafaur Rasyidin',
+                                  it: '4. I Califfi Ben Guidati',
+                                },
+                                mothers: {
+                                  ar: '٥. أمهات المؤمنين رضي الله عنهن',
+                                  en: '5. Mothers of the Believers',
+                                  es: '5. Madres de los Creyentes',
+                                  fr: '5. Mères des Croyants',
+                                  nl: '5. Moeders van de Gelovigen',
+                                  de: '5. Mütter der Gläubigen',
+                                  tr: '5. Müminlerin Anneleri',
+                                  id: '5. Ummahatul Mukminin',
+                                  it: '5. Madri dei Credenti',
+                                },
+                              };
+
+                              const localizedBranchTitle =
+                                branchLabel9[branch.id]?.[locale] || branch.title[lang];
+
                               const quranBranchIcon =
                                 enc.id === 'quran'
                                   ? branch.id === 'mushaf'
@@ -578,17 +716,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                     className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
                                       quranBranchIcon ? 'inline-flex items-center gap-2' : ''
                                     } ${
-                                      isQuranMushaf
+                                      isHighlightedBranch
                                         ? isBranchActive
-                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
-                                          : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-semibold hover:bg-[var(--bg-surface-subtle)]/70'
+                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
+                                          : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold hover:bg-[var(--bg-surface-subtle)]/70'
                                         : isBranchActive
                                           ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
                                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
                                     }`}
                                   >
                                     {quranBranchIcon}
-                                    <span>{branch.title[lang]}</span>
+                                    <span>{localizedBranchTitle}</span>
                                   </button>
                                 </li>
                               );
@@ -1420,6 +1558,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         isAr={lang === 'ar'}
         onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
       />
+      <GuestAuthGateModal />
 
       {offlineModalOpen && (
         <QuranOfflineDownloadModal

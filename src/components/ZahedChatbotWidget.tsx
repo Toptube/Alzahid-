@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpLeft,
   ArrowUpRight,
+  AudioLines,
   BookOpen,
   Check,
   Copy,
@@ -15,12 +16,16 @@ import {
   Mic,
   Minimize2,
   Minus,
+  Radio,
   RefreshCw,
   RotateCcw,
   Send,
+  Square,
   ThumbsDown,
   ThumbsUp,
   UserCheck,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -46,6 +51,18 @@ import {
 import { calculateAgeFromBirthDate } from '../lib/demographics';
 import { saveLastQuranPosition } from '../lib/quranOfflineService';
 import {
+  parseQuranRefFromSource,
+  type QuranVerseRef,
+} from '../lib/humanAdhkarAudioService';
+import {
+  getOfflineSpeechSnapshot,
+  speakStructuredSegments,
+  stopOfflineSpeech,
+  subscribeOfflineSpeech,
+  type OfflineSpeechSnapshot,
+  type SpeechSegment,
+} from '../lib/offlineSpeechService';
+import {
   answerWithAlZahidEngineDeep,
   buildUserAddressing,
   type ChatbotClarification,
@@ -53,14 +70,189 @@ import {
   type ChatbotUserContext,
 } from '../lib/zahedChatbotEngine';
 import { openFounderLetterModal } from './home/FounderMessageModal';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import {
+  ACCESSIBLE_SILENCE_MS,
+  ACCESSIBLE_VOICE_EVENT,
+  extractExplicitSendTrigger,
+  loadAccessibleVoiceMode,
+  resolveVoiceNavigationCommand,
+  saveAccessibleVoiceMode,
+  type RafiqiNumberedChoice,
+} from '../lib/accessibleVoiceMode';
+import { formatDigits } from '../lib/arabicDigits';
 import type { AppLocale } from '../i18n/languages';
 import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed';
 
 const ASSISTANT_AVATAR_URL = '/assets/aistudio/____________________951f89fb.png';
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
 const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';
+const RAFIQI_VOICE_KEY = 'zahed_rafiqi_voice_v1';
 export const OPEN_RAFIQI_REPLY_EVENT = 'zahed:open-rafiqi-reply';
 export const OPEN_RAFIQI_SCHOOL_RADIO_EVENT = 'zahed:open-rafiqi-school-radio';
+
+interface RafiqiSmartIntentPayload {
+  action: 'open_surah' | 'navigate' | 'disambiguate_quran' | 'search_local';
+  surahNumber: number;
+  launchMode: 'read_only' | 'read_and_listen';
+  slug: string;
+  branchId: string;
+  normalizedQuery: string;
+  confirmAr: string;
+  confirmEn: string;
+}
+
+const VALID_ENCYCLOPEDIA_SLUGS = new Set([
+  'quran',
+  'tafsir',
+  'hadith',
+  'aqidah',
+  'fiqh',
+  'yaqeen',
+  'seerah',
+  'adhkar',
+  'audio',
+  'library',
+  'human-relations',
+  'manhood',
+  'woman',
+  'family',
+  'ambassador',
+  'youth',
+  'buds',
+  'studio',
+  'community',
+  'tazkiyah',
+]);
+
+function buildRouteFromSmartIntent(slug: string, branchId: string): AppRoute | null {
+  switch (slug) {
+    case 'home':
+      return { view: 'home' };
+    case 'radio':
+      return { view: 'radio' };
+    case 'zakah':
+      return { view: 'zakah' };
+    case 'inheritance':
+      return { view: 'inheritance' };
+    case 'memorization':
+      return { view: 'memorization' };
+    case 'group_khatmah':
+      return { view: 'group_khatmah' };
+    case 'family_challenge':
+      return { view: 'family_challenge' };
+    default:
+      if (VALID_ENCYCLOPEDIA_SLUGS.has(slug)) {
+        return {
+          view: 'encyclopedia',
+          slug,
+          branchId: branchId || undefined,
+        };
+      }
+      return null;
+  }
+}
+
+async function requestRafiqiSmartIntent(
+  message: string,
+  locale: AppLocale,
+  activeEncyclopediaId?: string
+): Promise<RafiqiSmartIntentPayload | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 3600);
+  try {
+    const res = await fetch('/api/rafiqi-understand', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        locale,
+        activeEncyclopediaId: activeEncyclopediaId || '',
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ok?: boolean; intent?: RafiqiSmartIntentPayload };
+    return data?.ok && data.intent ? data.intent : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+interface BrowserSpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface BrowserSpeechRecognitionResult {
+  isFinal: boolean;
+  length: number;
+  [index: number]: BrowserSpeechRecognitionAlternative;
+}
+
+interface BrowserSpeechRecognitionEvent {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: BrowserSpeechRecognitionResult;
+  };
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((ev: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type BrowserSpeechRecognitionCtor = new () => BrowserSpeechRecognition;
+
+function getSpeechRecognitionCtor(): BrowserSpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: BrowserSpeechRecognitionCtor;
+    webkitSpeechRecognition?: BrowserSpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
+function getSpeechRecognitionLocale(loc: AppLocale): string {
+  switch (loc) {
+    case 'ar':
+      return 'ar-EG';
+    case 'fr':
+      return 'fr-FR';
+    case 'de':
+      return 'de-DE';
+    case 'es':
+      return 'es-ES';
+    case 'tr':
+      return 'tr-TR';
+    case 'id':
+      return 'id-ID';
+    case 'it':
+      return 'it-IT';
+    case 'nl':
+      return 'nl-NL';
+    default:
+      return 'en-US';
+  }
+}
+
+function loadRafiqiVoiceEnabled(): boolean {
+  try {
+    return localStorage.getItem(RAFIQI_VOICE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 const SCHOOL_RADIO_I18N: Record<
   AppLocale,
@@ -244,6 +436,7 @@ interface ChatMessageItem {
   createdAt: string;
   findings?: ChatbotFindingItem[];
   clarification?: ChatbotClarification;
+  numberedChoices?: RafiqiNumberedChoice[];
   isUnanswered?: boolean;
   originalQuery?: string;
   didYouMean?: string | null;
@@ -514,8 +707,521 @@ export const ZahedChatbotWidget: React.FC = () => {
   const [supportSending, setSupportSending] = useState(false);
   const [supportSentNotice, setSupportSentNotice] = useState<'firestore' | 'local_pending' | null>(null);
 
+  // Prevent background page scrolling whenever Rafiqi chat is open
+  useBodyScrollLock(isOpen);
+
+  // Official Human Voice (auto-ON by default, icon-only speaker toggle in header)
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadRafiqiVoiceEnabled());
+  const [accessibleVoiceMode, setAccessibleVoiceMode] = useState<boolean>(() =>
+    loadAccessibleVoiceMode()
+  );
+  const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() => getOfflineSpeechSnapshot());
+  const voiceEnabledRef = useRef(voiceEnabled);
+  const accessibleVoiceModeRef = useRef(accessibleVoiceMode);
+  const isOpenRef = useRef(isOpen);
+  const isThinkingRef = useRef(isThinking);
+  const messagesRef = useRef(messages);
+
+  // 100% Free Live Web Speech Dictation (icon-only mic in composer + Accessible 3s auto-send)
+  const [isDictating, setIsDictating] = useState(false);
+  const [micNotice, setMicNotice] = useState<string | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const dictationPrefixRef = useRef<string>('');
+  const dictationFinalRef = useRef<string>('');
+  const latestDictatedTextRef = useRef<string>('');
+  const silenceTimerRef = useRef<number | null>(null);
+  const prevSpeakingIdRef = useRef<string | null>(null);
+  const suppressAutoRelistenRef = useRef<boolean>(false);
+  const handleSendMessageRef = useRef<(overrideText?: string) => Promise<void>>(async () => {});
+  const startLiveDictationRef = useRef<() => void>(() => {});
+
   const listEndRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+  }, [voiceEnabled]);
+
+  useEffect(() => {
+    accessibleVoiceModeRef.current = accessibleVoiceMode;
+  }, [accessibleVoiceMode]);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    isThinkingRef.current = isThinking;
+  }, [isThinking]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    const onAccessibleChange = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled?: boolean }>;
+      if (typeof custom.detail?.enabled === 'boolean') {
+        setAccessibleVoiceMode(custom.detail.enabled);
+        if (custom.detail.enabled) {
+          setVoiceEnabled(true);
+          try {
+            localStorage.setItem(RAFIQI_VOICE_KEY, '1');
+          } catch {
+            // ignore
+          }
+        }
+      }
+    };
+    window.addEventListener(ACCESSIBLE_VOICE_EVENT, onAccessibleChange);
+    return () => window.removeEventListener(ACCESSIBLE_VOICE_EVENT, onAccessibleChange);
+  }, []);
+
+  useEffect(() => {
+    return subscribeOfflineSpeech(setSpeechSnap);
+  }, []);
+
+  // Auto-grow multi-line composer up to ~3 lines (104px)
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 104)}px`;
+  }, [input, isOpen]);
+
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
+
+  const stopLiveDictation = useCallback(() => {
+    clearSilenceTimer();
+    const rec = recognitionRef.current;
+    if (rec) {
+      recognitionRef.current = null;
+      try {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        rec.stop();
+      } catch {
+        // ignore
+      }
+    }
+    setIsDictating(false);
+  }, [clearSilenceTimer]);
+
+  useEffect(() => {
+    return () => {
+      stopLiveDictation();
+    };
+  }, [stopLiveDictation]);
+
+  // Lock Rafiqi frame to visualViewport on mobile so opening/closing the keyboard
+  // NEVER pushes the header bar off-screen; only the inner messages feed resizes!
+  const [mobileViewportBox, setMobileViewportBox] = useState<{
+    top: number;
+    height: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') {
+      setMobileViewportBox(null);
+      return;
+    }
+
+    const syncViewport = () => {
+      if (window.innerWidth >= 640) {
+        setMobileViewportBox(null);
+        return;
+      }
+      const vv = window.visualViewport;
+      const top = vv ? Math.max(6, Math.round(vv.offsetTop + 6)) : 8;
+      const height = vv
+        ? Math.max(240, Math.round(vv.height - 12))
+        : Math.max(240, window.innerHeight - 16);
+      setMobileViewportBox({ top, height });
+    };
+
+    syncViewport();
+    const vv = window.visualViewport;
+    window.addEventListener('resize', syncViewport);
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+    };
+  }, [isOpen]);
+
+  const speakRafiqiMessage = useCallback(
+    (msg: ChatMessageItem, toggleIfSame = false) => {
+      const speakId = `rafiqi_${msg.id}`;
+      if (!toggleIfSame && getOfflineSpeechSnapshot().speakingId === speakId) {
+        return;
+      }
+
+      const replyLang = msg.lang || lang;
+      const replyIsAr = replyLang === 'ar';
+      const segments: SpeechSegment[] = [];
+
+      const hasQuranFinding = Boolean(msg.findings?.some((f) => f.kind === 'quran'));
+      let introText = msg.text
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/[🎧✨🌙📖]/g, '')
+        .trim();
+
+      if (hasQuranFinding) {
+        // Avoid TTS speaking bracketed Quranic text — Sheikh Muhammad Jibril recites it below
+        introText = introText.replace(/﴿[^﴾]+﴾/g, '').replace(/\s+/g, ' ').trim();
+      }
+
+      if (introText) {
+        segments.push({
+          kind: 'tts',
+          text: introText,
+          lang: replyLang,
+          style: 'dua',
+        });
+      }
+
+      // Narrate EVERY source/finding sequentially (1st, 2nd, 3rd...) so nothing is skipped!
+      const findings = msg.findings || [];
+      const ordinalsAr = [
+        'المصدر الأول',
+        'المصدر الثاني',
+        'المصدر الثالث',
+        'المصدر الرابع',
+        'المصدر الخامس',
+      ];
+
+      findings.slice(0, 5).forEach((item, idx) => {
+        const ordLabel = replyIsAr
+          ? ordinalsAr[idx] || `المصدر رقم ${idx + 1}`
+          : `Source ${idx + 1}`;
+        const headerLine = replyIsAr
+          ? `${ordLabel}، من ${item.sectionLabel}، ${item.reference}.`
+          : `${ordLabel}, from ${item.sectionLabel}, ${item.reference}.`;
+
+        let qRef: QuranVerseRef | undefined;
+        if (item.kind === 'quran') {
+          if (item.surahNumber && item.ayahNumber) {
+            qRef = { surah: item.surahNumber, fromAyah: item.ayahNumber };
+          } else if (item.reference) {
+            qRef = parseQuranRefFromSource(item.reference) || undefined;
+          }
+        }
+
+        segments.push({
+          kind: 'tts',
+          text: headerLine,
+          lang: replyLang,
+          style: 'dua',
+        });
+
+        if (qRef) {
+          // Real Sheikh Muhammad Jibril (#1) -> Mishary Alafasy (#2) recitation!
+          segments.push({ kind: 'quran', ref: qRef });
+          if (!replyIsAr && item.translatedSnippet) {
+            segments.push({
+              kind: 'tts',
+              text: item.translatedSnippet.slice(0, 360),
+              lang: replyLang,
+              style: 'dua',
+            });
+          }
+        } else {
+          const cleanSnippet = (
+            !replyIsAr && item.translatedSnippet ? item.translatedSnippet : item.snippet
+          )
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/[🎧✨🌙📖]/g, '')
+            .trim()
+            .slice(0, 420);
+          if (cleanSnippet && !introText.includes(cleanSnippet.slice(0, 32))) {
+            segments.push({
+              kind: 'tts',
+              text: cleanSnippet,
+              lang: replyLang,
+              style: 'dua',
+            });
+          }
+        }
+      });
+
+      if (findings.length > 0) {
+        segments.push({
+          kind: 'tts',
+          text: accessibleVoiceModeRef.current
+            ? replyIsAr
+              ? findings.length === 1
+                ? 'تحب أفتحلك المصدر الأول، ولا نروح لقسم تاني، ولا عندك سؤال جديد؟'
+                : 'تحب أفتحلك المصدر الأول أو الثاني، ولا نروح لقسم تاني، ولا عندك سؤال جديد؟'
+              : 'Would you like me to open the first source, go to another section, or answer a new question?'
+            : replyIsAr
+              ? findings.length === 1
+                ? 'ويمكنك الضغط على زر عرض المصدر لقراءة النص الكامل والتفاصيل.'
+                : 'ويمكنك الدخول إلى أي مصدر من المصادر السابقة بالضغط على زر عرض المصدر لقراءة النص الكامل والتفاصيل.'
+              : 'You can tap Open Source beside any source above to read the full text and details.',
+          lang: replyLang,
+          style: 'dua',
+        });
+      }
+
+      if (msg.numberedChoices && msg.numberedChoices.length > 0) {
+        const spokenChoices = msg.numberedChoices
+          .map((c) =>
+            replyIsAr
+              ? `رقم ${formatDigits(c.number, true)}: ${c.labelAr}`
+              : `Number ${c.number}: ${c.labelEn}`
+          )
+          .join('، ');
+        segments.push({
+          kind: 'tts',
+          text: replyIsAr
+            ? `${spokenChoices}. فقط قل الرقم المطلوب أو اضغط عليه.`
+            : `${spokenChoices}. Just say or tap the number you want.`,
+          lang: replyLang,
+          style: 'dua',
+        });
+      }
+
+      if (msg.clarification?.prompt) {
+        const clarOptions = msg.clarification.options
+          .slice(0, 4)
+          .map((opt, idx) =>
+            replyIsAr ? `رقم ${formatDigits(idx + 1, true)}: ${opt.label}` : `Number ${idx + 1}: ${opt.label}`
+          )
+          .join('، ');
+        segments.push({
+          kind: 'tts',
+          text: clarOptions ? `${msg.clarification.prompt} ${clarOptions}` : msg.clarification.prompt,
+          lang: replyLang,
+          style: 'dua',
+        });
+      }
+
+      if (segments.length === 0) return;
+
+      speakStructuredSegments(speakId, segments, {
+        startFromBeginning: true,
+        toggleIfSame,
+      });
+    },
+    [lang]
+  );
+
+  const handleToggleRafiqiVoice = useCallback(() => {
+    const next = !voiceEnabledRef.current;
+    voiceEnabledRef.current = next;
+    setVoiceEnabled(next);
+    try {
+      localStorage.setItem(RAFIQI_VOICE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    if (!next) {
+      stopOfflineSpeech();
+    }
+  }, []);
+
+  const startLiveDictation = useCallback(
+    (preserveExistingInput = false) => {
+      setMicNotice(null);
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        setMicNotice(
+          isAr
+            ? 'الإملاء الصوتي المباشر يتطلب متصفح Chrome أو Edge أو Safari.'
+            : 'Live voice typing requires Chrome, Edge, or Safari.'
+        );
+        return;
+      }
+
+      // Silence Rafiqi immediately so user can interrupt mid-speech anytime!
+      suppressAutoRelistenRef.current = true;
+      stopOfflineSpeech();
+      clearSilenceTimer();
+
+      try {
+        const rec = new Ctor();
+        rec.lang = getSpeechRecognitionLocale(locale);
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        dictationPrefixRef.current = preserveExistingInput ? input.trim() : '';
+        dictationFinalRef.current = '';
+        latestDictatedTextRef.current = dictationPrefixRef.current;
+
+        rec.onresult = (ev: BrowserSpeechRecognitionEvent) => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+            const res = ev.results[i];
+            const text = res?.[0]?.transcript || '';
+            if (res.isFinal) {
+              dictationFinalRef.current = `${dictationFinalRef.current} ${text}`.trim();
+            } else {
+              interim = `${interim} ${text}`.trim();
+            }
+          }
+          const combined = [
+            dictationPrefixRef.current,
+            dictationFinalRef.current,
+            interim,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .replace(/\s+/g, ' ');
+          latestDictatedTextRef.current = combined;
+          setInput(combined);
+
+          if (accessibleVoiceModeRef.current && combined.trim()) {
+            const { triggered, cleaned } = extractExplicitSendTrigger(combined);
+            if (triggered && cleaned) {
+              stopLiveDictation();
+              setInput('');
+              void handleSendMessageRef.current(cleaned);
+              return;
+            }
+            // Minimum 3 full seconds (3000ms) of silence before auto-sending so user can breathe comfortably
+            clearSilenceTimer();
+            silenceTimerRef.current = window.setTimeout(() => {
+              const readyText = latestDictatedTextRef.current.trim();
+              if (!readyText || isThinkingRef.current) return;
+              stopLiveDictation();
+              setInput('');
+              void handleSendMessageRef.current(readyText);
+            }, ACCESSIBLE_SILENCE_MS);
+          }
+        };
+
+        rec.onerror = (ev) => {
+          if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
+            setMicNotice(
+              isAr
+                ? 'يرجى السماح بإذن الميكروفون من المتصفح للكتابة بالصوت.'
+                : 'Please allow microphone permission in your browser.'
+            );
+          }
+          stopLiveDictation();
+        };
+
+        rec.onend = () => {
+          clearSilenceTimer();
+          recognitionRef.current = null;
+          setIsDictating(false);
+        };
+
+        recognitionRef.current = rec;
+        rec.start();
+        setIsDictating(true);
+      } catch {
+        stopLiveDictation();
+        setMicNotice(
+          isAr
+            ? 'تعذّر بدء الإملاء الصوتي حالياً.'
+            : 'Could not start voice typing right now.'
+        );
+      }
+    },
+    [clearSilenceTimer, input, isAr, locale, stopLiveDictation]
+  );
+
+  useEffect(() => {
+    startLiveDictationRef.current = () => startLiveDictation(false);
+  }, [startLiveDictation]);
+
+  const handleToggleLiveDictation = useCallback(() => {
+    if (isDictating) {
+      stopLiveDictation();
+      inputRef.current?.focus();
+      return;
+    }
+    startLiveDictation(!accessibleVoiceModeRef.current);
+  }, [isDictating, startLiveDictation, stopLiveDictation]);
+
+  const handleToggleAccessibleVoice = useCallback(() => {
+    const next = !accessibleVoiceModeRef.current;
+    accessibleVoiceModeRef.current = next;
+    setAccessibleVoiceMode(next);
+    saveAccessibleVoiceMode(next);
+    if (next) {
+      voiceEnabledRef.current = true;
+      setVoiceEnabled(true);
+      try {
+        localStorage.setItem(RAFIQI_VOICE_KEY, '1');
+      } catch {
+        // ignore
+      }
+      suppressAutoRelistenRef.current = false;
+      speakStructuredSegments(
+        `rafiqi_accessible_intro_${Date.now()}`,
+        [
+          {
+            kind: 'tts',
+            text: isAr
+              ? 'تم تفعيل الوضع الصوتي الميسّر في رفيقي. تكلّم بحرية وسأرسل رسالتك تلقائياً بعد ثلاث ثوانٍ من السكوت، أو عندما تقول إرسال. تقدر تقاطعني في أي وقت بلمس الميكروفون، وتقول لي افتح أي قسم زي المصحف أو الأحاديث القدسية أو السيرة أو الفتاوى.'
+              : 'Hands-free accessible voice mode is now active. Speak freely; I will send automatically after 3 seconds of silence or when you say send. You can interrupt me anytime or ask me to open any section.',
+            lang,
+            style: 'dua',
+          },
+        ],
+        { startFromBeginning: true }
+      );
+    } else {
+      stopLiveDictation();
+    }
+  }, [isAr, lang, stopLiveDictation]);
+
+  // Auto-relisten after Rafiqi finishes speaking while Accessible Voice Mode is ON
+  useEffect(() => {
+    const prevId = prevSpeakingIdRef.current;
+    const currId = speechSnap.speakingId;
+    prevSpeakingIdRef.current = currId;
+
+    if (
+      prevId?.startsWith('rafiqi_') &&
+      !currId &&
+      isOpenRef.current &&
+      accessibleVoiceModeRef.current &&
+      !isThinkingRef.current &&
+      !isDictating
+    ) {
+      if (suppressAutoRelistenRef.current) {
+        suppressAutoRelistenRef.current = false;
+        return;
+      }
+      const t = window.setTimeout(() => {
+        if (
+          isOpenRef.current &&
+          accessibleVoiceModeRef.current &&
+          !isThinkingRef.current &&
+          !recognitionRef.current
+        ) {
+          startLiveDictationRef.current();
+        }
+      }, 480);
+      return () => window.clearTimeout(t);
+    }
+  }, [speechSnap.speakingId, isDictating]);
+
+  // Allow Spacebar (outside inputs) to interrupt Rafiqi & start listening immediately in Accessible Voice Mode
+  useEffect(() => {
+    if (!isOpen || !accessibleVoiceMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'BUTTON') return;
+      e.preventDefault();
+      startLiveDictationRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, accessibleVoiceMode]);
 
   // Free drag-and-drop position for the floating Rafiqi avatar (saved offline)
   const [avatarPos, setAvatarPos] = useState<{ x: number; y: number } | null>(() => {
@@ -622,30 +1328,33 @@ export const ZahedChatbotWidget: React.FC = () => {
     (record: ChatbotUnansweredRecord) => {
       if (!record.adminReply) return;
       const msgId = `support_reply_${record.id}`;
+      const formatted = isAr
+        ? `تم التواصل مع الدعم الفني — وهذه إجابة الدعم عليك:\n\n${record.adminReply}`
+        : `Support has replied to your question:\n\n${record.adminReply}`;
+      const replyMsg: ChatMessageItem = {
+        id: msgId,
+        role: 'assistant',
+        text: formatted,
+        lang: record.lang || lang,
+        createdAt: record.repliedAt || new Date().toISOString(),
+        supportReplyMeta: {
+          ticketId: record.id,
+          originalQuestion: record.questionText,
+          repliedBy: record.repliedBy,
+        },
+      };
+      let added = false;
       setMessages((prev) => {
         if (prev.some((m) => m.id === msgId)) return prev;
-        const formatted = isAr
-          ? `تم التواصل مع الدعم الفني — وهذه إجابة الدعم عليك:\n\n${record.adminReply}`
-          : `Support has replied to your question:\n\n${record.adminReply}`;
-        return [
-          ...prev,
-          {
-            id: msgId,
-            role: 'assistant',
-            text: formatted,
-            lang: record.lang || lang,
-            createdAt: record.repliedAt || new Date().toISOString(),
-            supportReplyMeta: {
-              ticketId: record.id,
-              originalQuestion: record.questionText,
-              repliedBy: record.repliedBy,
-            },
-          },
-        ];
+        added = true;
+        return [...prev, replyMsg];
       });
+      if (added && voiceEnabledRef.current) {
+        speakRafiqiMessage(replyMsg);
+      }
       void markSupportReplyRead(record.id);
     },
-    [isAr, lang, markSupportReplyRead]
+    [isAr, lang, markSupportReplyRead, speakRafiqiMessage]
   );
 
   // Listen for Notification Bell click on a Support Reply -> open Rafiqi & deliver immediately
@@ -746,6 +1455,235 @@ export const ZahedChatbotWidget: React.FC = () => {
       const raw = (overrideText ?? input).trim();
       if (!raw || isThinking) return;
 
+      stopLiveDictation();
+      setMicNotice(null);
+      suppressAutoRelistenRef.current = false;
+
+      const queueQuranLaunchMode = (
+        launchMode: 'read_only' | 'read_and_listen',
+        surahNumber?: number
+      ) => {
+        try {
+          let targetSurah = surahNumber;
+          let targetAyah = 1;
+          if (!targetSurah) {
+            const savedRaw = localStorage.getItem('zahed_quran_last_position_v1');
+            if (savedRaw) {
+              const saved = JSON.parse(savedRaw) as { surahNumber?: number; ayahNumber?: number };
+              if (saved.surahNumber) targetSurah = saved.surahNumber;
+              if (saved.ayahNumber) targetAyah = saved.ayahNumber;
+            }
+          }
+          sessionStorage.setItem(
+            'zahed_quran_jump_target',
+            JSON.stringify({
+              surah: targetSurah || 1,
+              ayah: targetAyah || 1,
+              launchMode,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      };
+
+      // Full-App Natural Intent & Voice Navigation Commands
+      const voiceCmd = resolveVoiceNavigationCommand(raw);
+      if (voiceCmd) {
+        if (voiceCmd.kind === 'stop_speaking') {
+          if (!overrideText) setInput('');
+          suppressAutoRelistenRef.current = true;
+          stopOfflineSpeech();
+          return;
+        }
+
+        // Numbered Choice Selection ("1", "١", "واحد", "الأول", "رقم ٢", etc.)
+        if (voiceCmd.kind === 'select_choice') {
+          const lastAssistant = [...messagesRef.current]
+            .reverse()
+            .find(
+              (m) =>
+                m.role === 'assistant' &&
+                ((m.numberedChoices && m.numberedChoices.length > 0) ||
+                  (m.clarification && m.clarification.options.length > 0) ||
+                  (m.findings && m.findings.length > 0))
+            );
+
+          if (lastAssistant?.numberedChoices?.length) {
+            const picked = lastAssistant.numberedChoices.find((c) => c.number === voiceCmd.number);
+            if (picked) {
+              if (!overrideText) setInput('');
+              const uMsg: ChatMessageItem = {
+                id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                role: 'user',
+                text: raw,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              if (picked.query) {
+                setMessages((prev) => [...prev, uMsg]);
+                void handleSendMessageRef.current(picked.query);
+                return;
+              }
+              if (picked.launchMode) {
+                queueQuranLaunchMode(picked.launchMode, picked.surahNumber);
+              }
+              const confirmMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr ? picked.confirmAr : picked.confirmEn,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, uMsg, confirmMsg]);
+              if (picked.route) navigate(picked.route);
+              if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+              if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
+                window.setTimeout(() => setIsOpen(false), 650);
+              }
+              return;
+            }
+          }
+
+          if (lastAssistant?.clarification?.options?.length) {
+            const opt = lastAssistant.clarification.options[voiceCmd.number - 1];
+            if (opt) {
+              if (!overrideText) setInput('');
+              void handleSendMessageRef.current(opt.query);
+              return;
+            }
+          }
+
+          if (lastAssistant?.findings?.length) {
+            const target = lastAssistant.findings[voiceCmd.number - 1];
+            if (target) {
+              if (!overrideText) setInput('');
+              const uMsg: ChatMessageItem = {
+                id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                role: 'user',
+                text: raw,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              const confirmMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr
+                  ? `حاضر، فتحتلك المصدر رقم ${formatDigits(voiceCmd.number, true)}: ${target.reference}`
+                  : `Opening source #${voiceCmd.number}: ${target.reference}`,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, uMsg, confirmMsg]);
+              navigate(target.route);
+              if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+              return;
+            }
+          }
+          // If no active numbered list exists, fall through to normal search cleanly
+        } else {
+          if (!overrideText) setInput('');
+          const cmdUserMsg: ChatMessageItem = {
+            id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            role: 'user',
+            text: raw,
+            lang,
+            createdAt: new Date().toISOString(),
+          };
+
+          if (voiceCmd.kind === 'close_rafiqi') {
+            suppressAutoRelistenRef.current = true;
+            const byeMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, byeMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(byeMsg);
+            window.setTimeout(() => setIsOpen(false), 1200);
+            return;
+          }
+
+          if (voiceCmd.kind === 'disambiguate') {
+            const disMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.promptAr : voiceCmd.promptEn,
+              lang,
+              createdAt: new Date().toISOString(),
+              numberedChoices: voiceCmd.choices,
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, disMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(disMsg);
+            return;
+          }
+
+          if (voiceCmd.kind === 'open_surah') {
+            queueQuranLaunchMode(voiceCmd.launchMode, voiceCmd.surahNumber);
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+            navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+            if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+            if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
+              window.setTimeout(() => setIsOpen(false), 650);
+            }
+            return;
+          }
+
+          if (voiceCmd.kind === 'open_finding') {
+            const lastWithFindings = [...messagesRef.current]
+              .reverse()
+              .find((m) => m.role === 'assistant' && m.findings && m.findings.length > 0);
+            const target = lastWithFindings?.findings?.[voiceCmd.index];
+            if (target) {
+              const confirmMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr
+                  ? `${voiceCmd.confirmAr} (${target.reference})`
+                  : `${voiceCmd.confirmEn} (${target.reference})`,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+              navigate(target.route);
+              return;
+            }
+          }
+
+          if (voiceCmd.kind === 'navigate') {
+            if (voiceCmd.launchMode) {
+              queueQuranLaunchMode(voiceCmd.launchMode);
+            }
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? `${voiceCmd.confirmAr} تحب أسألك أو أقرألك حاجة من هنا ولا نروح لقسم تاني؟`
+                : `${voiceCmd.confirmEn} Would you like to ask something here or visit another section?`,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+            navigate(voiceCmd.route);
+            if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+            if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
+              window.setTimeout(() => setIsOpen(false), 650);
+            }
+            return;
+          }
+        }
+      }
+
       const userMsg: ChatMessageItem = {
         id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         role: 'user',
@@ -758,12 +1696,119 @@ export const ZahedChatbotWidget: React.FC = () => {
       if (!overrideText) setInput('');
       setIsThinking(true);
 
-      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 320));
+      const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 260));
 
       try {
-        const [engineReply] = await Promise.all([
+        const smartIntent = await requestRafiqiSmartIntent(raw, locale, activeEncyclopediaId);
+
+        if (
+          smartIntent?.action === 'open_surah' &&
+          smartIntent.surahNumber >= 1 &&
+          smartIntent.surahNumber <= 114
+        ) {
+          queueQuranLaunchMode(smartIntent.launchMode, smartIntent.surahNumber);
+          const confirmMsg: ChatMessageItem = {
+            id: `a_${Date.now() + 1}`,
+            role: 'assistant',
+            text: isAr
+              ? smartIntent.confirmAr ||
+                `حاضر، فتحتلك السورة في المصحف الشريف حالاً.`
+              : smartIntent.confirmEn || `Opening the Surah in the Noble Mushaf now.`,
+            lang,
+            createdAt: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, confirmMsg]);
+          navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+          if (voiceEnabledRef.current && isOpenRef.current) {
+            speakRafiqiMessage(confirmMsg);
+          }
+          if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
+            window.setTimeout(() => setIsOpen(false), 650);
+          }
+          return;
+        }
+
+        if (smartIntent?.action === 'disambiguate_quran') {
+          const choices: RafiqiNumberedChoice[] = [
+            {
+              number: 1,
+              labelAr: 'قراءة المصحف الصافية (تصفّح الصفحات وعلامة الورد)',
+              labelEn: 'Pure Mushaf Reading (page browse & bookmark)',
+              route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
+              launchMode: 'read_only',
+              confirmAr: 'حاضر، فتحتلك المصحف في وضع القراءة الصافية.',
+              confirmEn: 'Opening the Mushaf in pure reading mode.',
+            },
+            {
+              number: 2,
+              labelAr: 'القراءة والاستماع (التلاوة مع التفسير والآيات)',
+              labelEn: 'Read & Listen (recitation with Tafsir)',
+              route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
+              launchMode: 'read_and_listen',
+              confirmAr: 'حاضر، فتحتلك المصحف في وضع القراءة والاستماع.',
+              confirmEn: 'Opening the Mushaf in read & listen mode.',
+            },
+            {
+              number: 3,
+              labelAr: 'راديو القرآن الكريم (البث المباشر)',
+              labelEn: 'Live Quran Radio',
+              route: { view: 'radio' },
+              confirmAr: 'حاضر، فتحتلك إذاعة القرآن الكريم المباشرة.',
+              confirmEn: 'Opening Live Quran Radio.',
+            },
+          ];
+          const disMsg: ChatMessageItem = {
+            id: `a_${Date.now() + 1}`,
+            role: 'assistant',
+            text: isAr
+              ? 'تحب تفتح القرآن إزاي؟ اختار بالرقم أو اضغط:\n١- قراءة المصحف الصافية\n٢- القراءة والاستماع\n٣- راديو القرآن المباشر'
+              : 'How would you like to open the Quran? Say or tap a number:\n1- Pure Mushaf Reading\n2- Read & Listen\n3- Live Quran Radio',
+            lang,
+            createdAt: new Date().toISOString(),
+            numberedChoices: choices,
+          };
+          setMessages((prev) => [...prev, disMsg]);
+          if (voiceEnabledRef.current && isOpenRef.current) {
+            speakRafiqiMessage(disMsg);
+          }
+          return;
+        }
+
+        if (smartIntent?.action === 'navigate' && smartIntent.slug) {
+          const targetRoute = buildRouteFromSmartIntent(smartIntent.slug, smartIntent.branchId);
+          if (targetRoute) {
+            if (smartIntent.slug === 'quran' && smartIntent.branchId === 'mushaf') {
+              queueQuranLaunchMode(smartIntent.launchMode);
+            }
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? `${smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'} تحب أسألك أو أقرألك حاجة من هنا ولا نروح لقسم تاني؟`
+                : `${smartIntent.confirmEn || 'Opening the requested section now.'} Would you like to ask something here or visit another section?`,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, confirmMsg]);
+            navigate(targetRoute);
+            if (voiceEnabledRef.current && isOpenRef.current) {
+              speakRafiqiMessage(confirmMsg);
+            }
+            if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
+              window.setTimeout(() => setIsOpen(false), 650);
+            }
+            return;
+          }
+        }
+
+        const primaryQuery =
+          smartIntent?.action === 'search_local' && smartIntent.normalizedQuery
+            ? smartIntent.normalizedQuery
+            : raw;
+
+        const [firstReply] = await Promise.all([
           answerWithAlZahidEngineDeep({
-            userMessage: raw,
+            userMessage: primaryQuery,
             uiLang: lang,
             uiLocale: locale,
             publishedEntries,
@@ -773,6 +1818,29 @@ export const ZahedChatbotWidget: React.FC = () => {
           }),
           quickPause,
         ]);
+
+        // If dialect normalization missed a literal phrase that exists in the user's raw query, seamlessly check raw too.
+        let engineReply = firstReply;
+        if (
+          primaryQuery !== raw &&
+          (firstReply.isUnanswered || (firstReply.findings?.length ?? 0) === 0)
+        ) {
+          const fallbackReply = await answerWithAlZahidEngineDeep({
+            userMessage: raw,
+            uiLang: lang,
+            uiLocale: locale,
+            publishedEntries,
+            glossary: settings.glossary,
+            activeEncyclopediaId,
+            userContext,
+          });
+          if (
+            !fallbackReply.isUnanswered ||
+            (fallbackReply.findings?.length ?? 0) > (firstReply.findings?.length ?? 0)
+          ) {
+            engineReply = fallbackReply;
+          }
+        }
 
         const assistantMsg: ChatMessageItem = {
           id: `a_${Date.now() + 1}_${Math.random().toString(36).slice(2, 6)}`,
@@ -790,12 +1858,32 @@ export const ZahedChatbotWidget: React.FC = () => {
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
+        if (voiceEnabledRef.current && isOpenRef.current) {
+          speakRafiqiMessage(assistantMsg);
+        }
       } finally {
         setIsThinking(false);
       }
     },
-    [input, isThinking, lang, locale, publishedEntries, settings.glossary, activeEncyclopediaId, userContext]
+    [
+      input,
+      isAr,
+      isThinking,
+      lang,
+      locale,
+      navigate,
+      publishedEntries,
+      settings.glossary,
+      activeEncyclopediaId,
+      userContext,
+      stopLiveDictation,
+      speakRafiqiMessage,
+    ]
   );
+
+  useEffect(() => {
+    handleSendMessageRef.current = handleSendMessage;
+  }, [handleSendMessage]);
 
   const srUi = SCHOOL_RADIO_I18N[locale] || SCHOOL_RADIO_I18N.ar;
 
@@ -811,18 +1899,19 @@ export const ZahedChatbotWidget: React.FC = () => {
           : 'المرحلة الثانوية';
 
     setSupportFormOpen(false);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `a_sr_${Date.now()}`,
-        role: 'assistant',
-        text: srUi.readyIntro(stageLabel),
-        lang,
-        createdAt: new Date().toISOString(),
-        schoolRadio: { dayNumber, stage, stageAutoDetected: Boolean(detected) },
-      },
-    ]);
-  }, [userContext.age, srUi, lang]);
+    const srMsg: ChatMessageItem = {
+      id: `a_sr_${Date.now()}`,
+      role: 'assistant',
+      text: srUi.readyIntro(stageLabel),
+      lang,
+      createdAt: new Date().toISOString(),
+      schoolRadio: { dayNumber, stage, stageAutoDetected: Boolean(detected) },
+    };
+    setMessages((prev) => [...prev, srMsg]);
+    if (voiceEnabledRef.current && isOpenRef.current) {
+      speakRafiqiMessage(srMsg);
+    }
+  }, [userContext.age, srUi, lang, speakRafiqiMessage]);
 
   // Listen for direct School Radio open from Sidebar (Buds submenu) or Guided Tour
   useEffect(() => {
@@ -971,10 +2060,26 @@ export const ZahedChatbotWidget: React.FC = () => {
         <section
           role="dialog"
           aria-label={isAr ? 'رفيقي' : 'Rafiqi'}
-          className={`mb-2 flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden transition-all duration-200 ${
-            isMaximized
-              ? 'w-[min(780px,calc(100vw-1.5rem))] h-[min(86vh,780px)]'
-              : 'w-[min(430px,calc(100vw-1.5rem))] h-[min(620px,calc(100vh-5.5rem))]'
+          style={
+            mobileViewportBox
+              ? {
+                  position: 'fixed',
+                  top: `${mobileViewportBox.top}px`,
+                  height: `${mobileViewportBox.height}px`,
+                  left: '8px',
+                  right: '8px',
+                  zIndex: 60,
+                }
+              : undefined
+          }
+          className={`flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden ${
+            mobileViewportBox
+              ? 'w-auto'
+              : `mb-2 transition-all duration-200 ${
+                  isMaximized
+                    ? 'w-[min(780px,calc(100vw-1.5rem))] h-[min(86dvh,780px)]'
+                    : 'w-[min(430px,calc(100vw-1.5rem))] h-[min(620px,calc(100dvh-5.5rem))]'
+                }`
           }`}
         >
           {/* Clean Compact Header */}
@@ -991,10 +2096,81 @@ export const ZahedChatbotWidget: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              {/* Optional Hands-Free Accessible Voice Companion Toggle (For Visually Impaired & Blind Users) */}
+              <button
+                type="button"
+                onClick={handleToggleAccessibleVoice}
+                title={
+                  accessibleVoiceMode
+                    ? isAr
+                      ? 'إيقاف الوضع الصوتي الميسّر'
+                      : 'Disable Hands-Free Accessible Voice Mode'
+                    : isAr
+                      ? 'تفعيل الوضع الصوتي الميسّر (لضعاف البصر والمكفوفين)'
+                      : 'Enable Hands-Free Accessible Voice Mode'
+                }
+                aria-label={
+                  isAr
+                    ? 'الوضع الصوتي الميسّر لضعاف البصر والمكفوفين'
+                    : 'Hands-Free Accessible Voice Mode'
+                }
+                aria-pressed={accessibleVoiceMode}
+                className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                  accessibleVoiceMode
+                    ? 'bg-emerald-500 text-white shadow-sm ring-1 ring-white/50'
+                    : 'text-[var(--zahed-ivory)]/75 hover:bg-white/10 hover:text-[var(--zahed-gold)]'
+                }`}
+              >
+                <AudioLines className={`w-4 h-4 ${accessibleVoiceMode ? 'animate-pulse' : ''}`} />
+              </button>
+
+              {/* Icon-Only Official Human Voice Toggle (Auto-ON by default) */}
+              <button
+                type="button"
+                onClick={handleToggleRafiqiVoice}
+                title={
+                  voiceEnabled
+                    ? isAr
+                      ? 'إيقاف القراءة الصوتية التلقائية'
+                      : 'Mute automatic voice'
+                    : isAr
+                      ? 'تشغيل القراءة الصوتية التلقائية'
+                      : 'Enable automatic voice'
+                }
+                aria-label={
+                  voiceEnabled
+                    ? isAr
+                      ? 'إيقاف الصوت'
+                      : 'Mute voice'
+                    : isAr
+                      ? 'تشغيل الصوت'
+                      : 'Unmute voice'
+                }
+                aria-pressed={voiceEnabled}
+                className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                  voiceEnabled
+                    ? 'bg-white/15 text-[var(--zahed-gold)] hover:bg-white/20'
+                    : 'text-[var(--zahed-ivory)]/55 hover:bg-white/10 hover:text-[var(--zahed-ivory)]'
+                }`}
+              >
+                {voiceEnabled ? (
+                  <Volume2
+                    className={`w-4 h-4 ${
+                      speechSnap.speakingId?.startsWith('rafiqi_') ? 'animate-pulse' : ''
+                    }`}
+                  />
+                ) : (
+                  <VolumeX className="w-4 h-4" />
+                )}
+              </button>
+
               {messages.length > 0 && (
                 <button
                   type="button"
-                  onClick={handleResetChat}
+                  onClick={() => {
+                    stopOfflineSpeech();
+                    handleResetChat();
+                  }}
                   title={isAr ? 'محادثة جديدة' : 'New Chat'}
                   aria-label={isAr ? 'محادثة جديدة' : 'New Chat'}
                   className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--zahed-ivory)]/85 hover:bg-white/10 hover:text-[var(--zahed-gold)] cursor-pointer"
@@ -1014,7 +2190,11 @@ export const ZahedChatbotWidget: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  stopOfflineSpeech();
+                  stopLiveDictation();
+                  setIsOpen(false);
+                }}
                 aria-label={isAr ? 'تصغير' : 'Minimize'}
                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--zahed-ivory)]/85 hover:bg-white/10 hover:text-[var(--zahed-gold)] cursor-pointer"
               >
@@ -1024,6 +2204,8 @@ export const ZahedChatbotWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  stopOfflineSpeech();
+                  stopLiveDictation();
                   setIsMaximized(false);
                   setIsOpen(false);
                 }}
@@ -1035,6 +2217,38 @@ export const ZahedChatbotWidget: React.FC = () => {
             </div>
           </header>
 
+          {/* Accessible Voice Companion Status Strip (Only visible when user turns it ON) */}
+          {accessibleVoiceMode && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="px-3.5 py-2 border-b border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-between gap-2 shrink-0"
+            >
+              <div className="min-w-0 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 leading-snug">
+                {isDictating
+                  ? isAr
+                    ? '🎙️ أستمع إليك الآن… تكلّم بحرية (إرسال تلقائي بعد ٣ ثوانٍ من السكوت أو قول «إرسال»)'
+                    : '🎙️ Listening… Auto-sends after 3s silence or saying "send"'
+                  : isAr
+                    ? 'الوضع الصوتي الميسّر مفعّل · قل «افتح المصحف / القدسية / الفتاوى / السيرة» أو اسأل مباشرة'
+                    : 'Hands-Free Voice Mode ON · Say "Open Quran / Fatwas / Seerah" or ask anything'}
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleLiveDictation}
+                className="min-h-[34px] px-2.5 rounded-lg bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer hover:bg-emerald-800"
+              >
+                {isDictating
+                  ? isAr
+                    ? 'إيقاف'
+                    : 'Stop'
+                  : isAr
+                    ? 'تحدّث / قاطع'
+                    : 'Speak'}
+              </button>
+            </div>
+          )}
+
           {/* Compact Quick-Action Bar: School Radio + Direct Support */}
           <div className="px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)]/80 flex items-center gap-2 shrink-0">
             <button
@@ -1042,7 +2256,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               onClick={handleQuickSchoolRadio}
               className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Mic className="w-3.5 h-3.5 shrink-0" />
+              <Radio className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{srUi.btn}</span>
             </button>
 
@@ -1124,7 +2338,7 @@ export const ZahedChatbotWidget: React.FC = () => {
           )}
 
           {/* Messages Feed */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[var(--bg-canvas)]/60">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 bg-[var(--bg-canvas)]/60">
             {/* Concise 1-line Welcome */}
             <div className="rounded-2xl rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)]">
               <p>{welcomeMessage}</p>
@@ -1182,13 +2396,47 @@ export const ZahedChatbotWidget: React.FC = () => {
 
                   {!msg.supportReplyMeta && (
                     <div
-                      className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
-                        isUserMsg
-                          ? 'rounded-te-sm bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                          : 'rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      className={`max-w-[92%] flex items-end gap-1.5 ${
+                        isUserMsg ? 'flex-row-reverse' : 'flex-row'
                       }`}
                     >
-                      {msg.text}
+                      <div
+                        className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
+                          isUserMsg
+                            ? 'rounded-te-sm bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                            : 'rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+                      {!isUserMsg && (
+                        <button
+                          type="button"
+                          onClick={() => speakRafiqiMessage(msg, true)}
+                          aria-label={
+                            speechSnap.speakingId === `rafiqi_${msg.id}`
+                              ? isAr
+                                ? 'إيقاف الصوت'
+                                : 'Stop audio'
+                              : isAr
+                                ? 'استماع'
+                                : 'Listen'
+                          }
+                          className={`w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                            speechSnap.speakingId === `rafiqi_${msg.id}`
+                              ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-gold)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--accent-gold-line)]'
+                          }`}
+                        >
+                          {speechSnap.speakingId === `rafiqi_${msg.id}` && speechSnap.loading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : speechSnap.speakingId === `rafiqi_${msg.id}` ? (
+                            <VolumeX className="w-3.5 h-3.5" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -1287,21 +2535,46 @@ export const ZahedChatbotWidget: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Brief Clarifying Question + Clickable Chips */}
+                  {/* Numbered Interactive Choices (١ / ٢ / ٣ — Speak or Tap!) */}
+                  {!isUserMsg && msg.numberedChoices && msg.numberedChoices.length > 0 && (
+                    <div className="w-full max-w-[95%] space-y-1.5 pt-0.5">
+                      {msg.numberedChoices.map((choice) => (
+                        <button
+                          key={choice.number}
+                          type="button"
+                          onClick={() => handleSendMessage(String(choice.number))}
+                          className="w-full text-start px-3 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] text-xs sm:text-sm font-bold text-[var(--text-primary)] transition-colors flex items-center gap-2.5 cursor-pointer group"
+                        >
+                          <span className="w-6 h-6 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center justify-center shrink-0 tabular-nums">
+                            {formatDigits(choice.number, isAr)}
+                          </span>
+                          <span className="flex-1 leading-snug">
+                            {isAr ? choice.labelAr : choice.labelEn}
+                          </span>
+                          <OpenArrow className="w-3.5 h-3.5 text-[var(--accent-secondary)] group-hover:text-[var(--zahed-gold)] shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Brief Clarifying Question + Numbered Clickable Chips */}
                   {!isUserMsg && msg.clarification && (
                     <div className="w-full max-w-[95%] space-y-1.5 pt-0.5">
                       <p className="text-xs font-semibold text-[var(--text-secondary)]">
                         {msg.clarification.prompt}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {msg.clarification.options.map((opt) => (
+                        {msg.clarification.options.map((opt, idx) => (
                           <button
                             key={opt.query}
                             type="button"
                             onClick={() => handleSendMessage(opt.query)}
-                            className="h-8 px-3 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer"
+                            className="min-h-[34px] px-3 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] text-xs font-semibold text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            {opt.label}
+                            <span className="w-5 h-5 rounded-md bg-[var(--zahed-gold)]/25 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] text-[11px] font-extrabold inline-flex items-center justify-center shrink-0 tabular-nums">
+                              {formatDigits(idx + 1, isAr)}
+                            </span>
+                            <span>{opt.label}</span>
                           </button>
                         ))}
                       </div>
@@ -1445,31 +2718,70 @@ export const ZahedChatbotWidget: React.FC = () => {
             <div ref={listEndRef} />
           </div>
 
-          {/* Input Composer */}
+          {/* Auto-Growing 2-Line Composer with Icon-Only Live Voice Mic & Send */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSendMessage();
             }}
-            className="p-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center gap-2 shrink-0"
+            className="p-2.5 sm:p-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0 space-y-1.5"
           >
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              disabled={isThinking}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={uiStrings.rafiqiInputPlaceholder}
-              className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--zahed-gold)] disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || isThinking}
-              aria-label={isAr ? 'إرسال' : 'Send'}
-              className="w-11 h-11 inline-flex items-center justify-center rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] disabled:opacity-45 shrink-0 cursor-pointer"
-            >
-              {isThinking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </button>
+            {micNotice && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-400 px-1">
+                {micNotice}
+              </p>
+            )}
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                disabled={isThinking}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                placeholder={uiStrings.rafiqiInputPlaceholder}
+                className="flex-1 min-w-0 min-h-[44px] max-h-[104px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--zahed-gold)] disabled:opacity-60 resize-none overflow-y-auto"
+              />
+              <button
+                type="button"
+                disabled={isThinking}
+                onClick={handleToggleLiveDictation}
+                aria-label={
+                  isDictating
+                    ? isAr
+                      ? 'إيقاف الإملاء الصوتي'
+                      : 'Stop voice typing'
+                    : isAr
+                      ? 'الكتابة بالصوت'
+                      : 'Voice typing'
+                }
+                aria-pressed={isDictating}
+                className={`w-11 h-11 inline-flex items-center justify-center rounded-xl border transition-all shrink-0 cursor-pointer disabled:opacity-45 ${
+                  isDictating
+                    ? 'border-red-500 bg-red-600 text-white shadow-md shadow-red-500/30 animate-pulse'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]'
+                }`}
+              >
+                {isDictating ? (
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="submit"
+                disabled={!input.trim() || isThinking}
+                aria-label={isAr ? 'إرسال' : 'Send'}
+                className="w-11 h-11 inline-flex items-center justify-center rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] disabled:opacity-45 shrink-0 cursor-pointer"
+              >
+                {isThinking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              </button>
+            </div>
           </form>
         </section>
       )}

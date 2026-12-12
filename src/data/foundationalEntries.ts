@@ -795,6 +795,215 @@ export const FOUNDATIONAL_ENTRY_SEEDS: FoundationalEntrySeed[] = [
     rightsStatus: 'owned',
     status: 'published',
   },
+
+  // 22. AUTHENTIC HADITH QUDSI (BEFORE PROPHETIC SUNNAH)
+  {
+    id: 'foundation_hadith_qudsi_sahihayn',
+    encyclopediaId: 'hadith',
+    branchId: 'qudsi',
+    knowledgeLayer: 'scripture',
+    titleAr: 'موسوعة الأحاديث القدسية الصحيحة من الصحيحين',
+    titleEn: 'Authentic Hadith Qudsi from Sahih al-Bukhari & Sahih Muslim',
+    summaryAr:
+      'الأحاديث القدسية الصحيحة — كلام الله عز وجل المروي على لسان رسوله ﷺ في صحيح البخاري وصحيح مسلم مع الشرح والاستماع الصوتي.',
+    summaryEn:
+      'Strictly authenticated Hadith Qudsi from Sahih al-Bukhari & Sahih Muslim with commentary and narration.',
+    bodyAr:
+      'تجمع هذه الموسوعة الأحاديث القدسية الصحيحة التي يرويها النبي ﷺ عن ربه عز وجل، منتقاة حصرياً من صحيحي البخاري ومسلم دون أي روايات ضعيفة أو موضوعة؛ وتشمل أبواب الرحمة والمغفرة، والتوحيد والإخلاص، والقرب والذكر، وتحريم الظلم والبر، مع شرح ميسّر وقراءة صوتية بشرية وبطاقات للمشاركة.',
+    bodyEn:
+      'Presents strictly authenticated Sacred Hadiths from Sahih al-Bukhari and Sahih Muslim across mercy, sincerity, remembrance, and justice with accessible commentary and human narration.',
+    tags: ['الأحاديث القدسية', 'صحيح البخاري', 'صحيح مسلم', 'الحديث الشريف'],
+    sourceName: 'صحيح البخاري وصحيح مسلم — التحقيق الأزهري المعتمد',
+    sourceAuthor: 'الإمام البخاري والإمام مسلم',
+    hadithGrade: 'sahih',
+    rightsStatus: 'public_domain',
+    status: 'published',
+  },
+
+  // 23. COMPREHENSIVE VERIFIED DUAS VOLUMES
+  {
+    id: 'foundation_comprehensive_verified_duas',
+    encyclopediaId: 'adhkar',
+    branchId: 'duas',
+    knowledgeLayer: 'scripture',
+    titleAr: 'مجلدات الدعاء المستجاب — من القرآن والسنة الصحيحة فقط',
+    titleEn: 'Comprehensive Authentic Duas Volumes (Quran & Sahih Sunnah)',
+    summaryAr:
+      '٧ مجلدات شاملة لأدعية القرآن وجوامع الدعاء النبوي والرزق والشفاء وتفريج الكرب والوالدين والصلاة الصحيحة على النبي ﷺ بلا أي أدعية موضوعة.',
+    summaryEn:
+      'Seven verified volumes of Quranic & Sahih Sunnah supplications for relief, healing, provision, family, and Salawat—zero fabricated litanies.',
+    bodyAr:
+      'يضم قسم «الدعاء المستجاب» داخل حصن المسلم الأدعية الثابتة في القرآن الكريم والسنة الصحيحة فقط؛ حيث تُتلى الآيات القرآنية بصوت الشيخ محمد جبريل، وتُقرأ الأدعية النبوية بالصوت البشري المصري الأصيل، موزّعة على مجلدات الرزق، والشفاء، وتفريج الكرب، والوالدين والأبناء، وجوامع الدعاء، والصلاة الإبراهيمية.',
+    bodyEn:
+      'Curates 100% authentic Quranic and Prophetic supplications across 7 practical volumes with Sheikh Muhammad Jibril reciting Quranic verses.',
+    tags: ['الدعاء المستجاب', 'أدعية القرآن', 'جوامع الدعاء', 'الرزق', 'الشفاء'],
+    sourceName: 'القرآن الكريم والصحيحان وحصن المسلم الموثّق',
+    sourceAuthor: 'التوثيق الشرعي — موسوعة الزاهد',
+    rightsStatus: 'public_domain',
+    status: 'published',
+  },
+
+  // 24. VERIFIED FATWAS & FASTING FIQH (DAR AL-IFTA & AL-AZHAR)
+  {
+    id: 'foundation_verified_fatwas_azhar',
+    encyclopediaId: 'fiqh',
+    branchId: 'fatwas',
+    knowledgeLayer: 'fiqh_opinion',
+    titleAr: 'باب الفتاوى والأحكام الموثّقة وفقه الصيام والاعتكاف',
+    titleEn: 'Verified Fatwas & Fasting/I’tikaf Fiqh (Dar al-Ifta & Al-Azhar)',
+    summaryAr:
+      'إجابات شرعية معتمدة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى وكبار العلماء في العبادات والصيام والاعتكاف والمعاملات والأسرة والنوازل المعاصرة.',
+    summaryEn:
+      'Authenticated rulings from Dar al-Ifta al-Misriyyah, Al-Azhar Global Fatwa Center & Grand Scholars covering worship, fasting, transactions, family, and modern issues.',
+    bodyAr:
+      'يقدّم باب الفتاوى داخل موسوعة الفقه أحكاماً واضحة وميسّرة موثّقة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى الإلكترونية وكبار العلماء؛ بما في ذلك فقه الصيام والمفطرات الطبية والاعتكاف وزكاة الفطر والمسح على الجوربين والمعاملات المالية المعاصرة مع ذكر الدليل الشرعي والجهة الصادرة عنها.',
+    bodyEn:
+      'Provides authoritative Al-Azhar & Dar al-Ifta rulings with scriptural proofs across fasting, medical exemptions, I’tikaf, worship, family, and contemporary finance.',
+    tags: ['الفتاوى', 'دار الإفتاء المصرية', 'مركز الأزهر للفتوى', 'فقه الصيام', 'الاعتكاف'],
+    sourceName: 'دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى الإلكترونية',
+    sourceAuthor: 'هيئة كبار العلماء والأزهر الشريف',
+    rightsStatus: 'owned',
+    status: 'published',
+  },
+
+  // 25. PROPHETIC LIFE & GHAZAWAT
+  {
+    id: 'foundation_seerah_ghazawat_conquests',
+    encyclopediaId: 'seerah',
+    branchId: 'ghazawat',
+    knowledgeLayer: 'editorial_summary',
+    titleAr: 'حياة الرسول ﷺ كاملة والغزوات والفتوحات الموثّقة',
+    titleEn: 'Complete Life of the Prophet ﷺ & Major Ghazawat',
+    summaryAr:
+      'تغطية مرتّبة لسيرة النبي ﷺ وغزوات بدر وأحد والخندق وصلح الحديبية وخيبر وفتح مكة وحنين وتبوك مع الدروس والعِبر العملية.',
+    summaryEn:
+      'Chronological coverage of the Prophet’s life and major Ghazawat from Badr and Uhud to Hudaybiyah, Conquest of Makkah, and Tabuk.',
+    bodyAr:
+      'يتصدّر باب حياة الرسول ﷺ والغزوات موسوعة السيرة النبوية، متناولاً السيرة منذ المولد والبعثة والهجرة ثم الغزوات الكبرى والفتوحات ببيان أسبابها ومجرياتها الصحيحة ودروسها في القيادة والرحمة والعدل والتخطيط حتى حجة الوداع.',
+    bodyEn:
+      'Leads the Seerah encyclopedia with verified narratives of the Prophetic milestones and major Ghazawat, highlighting mercy, consultation, and steadfastness.',
+    tags: ['السيرة النبوية', 'غزوات الرسول', 'غزوة بدر', 'فتح مكة', 'الفتوحات'],
+    sourceName: 'الرحيق المختوم وصحيح البخاري وصحيح مسلم وسيرة ابن هشام',
+    sourceAuthor: 'التحقيق التاريخي — موسوعة الزاهد',
+    rightsStatus: 'owned',
+    status: 'published',
+  },
+
+  // 26. AL-SHAMA'IL AL-MUHAMMADIYYAH (IMAM AL-TIRMIDHI)
+  {
+    id: 'foundation_seerah_shamail_tirmidhi',
+    encyclopediaId: 'seerah',
+    branchId: 'shamail',
+    knowledgeLayer: 'scripture',
+    titleAr: 'الشمائل المحمدية — وصف الرسول ﷺ وأخلاقه وتعاملاته',
+    titleEn: 'Al-Shama’il al-Muhammadiyyah — Character & Portrait of the Prophet ﷺ',
+    summaryAr:
+      'صفات النبي ﷺ الخَلقية والخُلقية وتعامله مع أهله وأصحابه والأطفال، موثّقة من «الشمائل المحمدية» للإمام الترمذي والصحيحين.',
+    summaryEn:
+      'Authenticated portrait of the Prophet’s appearance, humility, gentleness, and family manners from Imam al-Tirmidhi’s Al-Shama’il.',
+    bodyAr:
+      'يعرض هذا الباب الموثّق من كتاب «الشمائل المحمدية» للإمام الترمذي المعتمد في الأزهر الشريف وصف النبي ﷺ الشريف، وتواضعه، وتبسّمه، ورفقه بأهله وأصحابه، ورحمته بالصغير والكبير، مع الشواهد الصحيحة والاستماع الصوتي.',
+    bodyEn:
+      'Draws directly on Imam al-Tirmidhi’s Al-Shama’il al-Muhammadiyyah (taught at Al-Azhar) to present the noble appearance, mercy, and daily manners of the Messenger of Allah ﷺ.',
+    tags: ['الشمائل المحمدية', 'الإمام الترمذي', 'أخلاق النبي', 'وصف الرسول'],
+    sourceName: 'الشمائل المحمدية للإمام الترمذي وصحيح البخاري ومسلم',
+    sourceAuthor: 'الإمام أبو عيسى الترمذي',
+    rightsStatus: 'public_domain',
+    status: 'published',
+  },
+
+  // 27. NOBLE COMPANIONS (SAHABAH)
+  {
+    id: 'foundation_seerah_sahabah_profiles',
+    encyclopediaId: 'seerah',
+    branchId: 'sahabah',
+    knowledgeLayer: 'editorial_summary',
+    titleAr: 'سير الصحابة الكرام رضي الله عنهم',
+    titleEn: 'Biographies of the Noble Companions (Sahabah)',
+    summaryAr:
+      'تراجم موثّقة لكبار الصحابة كخالد بن الوليد وبلال بن رباح وسلمان الفارسي وأبي عبيدة ومعاذ بن جبل وعبد الرحمن بن عوف وأنس بن مالك.',
+    summaryEn:
+      'Verified biographies of leading Companions including Khalid ibn al-Walid, Bilal, Salman al-Farisi, Abu Ubaidah, Muadh, and Abd al-Rahman ibn Awf.',
+    bodyAr:
+      'يقدّم قسم الصحابة الكرام بطاقات تعريفية تفتح كل منها سيرة مفصّلة وموثّقة مع القراءة الصوتية وأبرز المواقف والفضائل الثابتة في الصحيحين وكتب التراجم المعتمدة كالإصابة وسير أعلام النبلاء.',
+    bodyEn:
+      'Interactive biography cards opening full verified profiles of the Companions with audio narration, virtues, and classical scholarly sources.',
+    tags: ['الصحابة الكرام', 'سير الصحابة', 'التاريخ الإسلامي'],
+    sourceName: 'الإصابة لابن حجر وأسد الغابة وسير أعلام النبلاء',
+    sourceAuthor: 'التحقيق التاريخي — موسوعة الزاهد',
+    rightsStatus: 'owned',
+    status: 'published',
+  },
+
+  // 28. RIGHTLY-GUIDED CALIPHS (KHULAFA)
+  {
+    id: 'foundation_seerah_khulafa_rashidun',
+    encyclopediaId: 'seerah',
+    branchId: 'khulafa',
+    knowledgeLayer: 'editorial_summary',
+    titleAr: 'سير الخلفاء الراشدين رضي الله عنهم وعمر بن عبد العزيز',
+    titleEn: 'The Rightly-Guided Caliphs & Umar ibn Abd al-Aziz',
+    summaryAr:
+      'سير أبي بكر الصديق وعمر بن الخطاب وعثمان بن عفان وعلي بن أبي طالب والخليفة العادل عمر بن عبد العزيز رضي الله عنهم.',
+    summaryEn:
+      'Verified biographies of Abu Bakr, Umar, Uthman, Ali, and the fifth rightly-guided ruler Umar ibn Abd al-Aziz.',
+    bodyAr:
+      'يتناول هذا الباب سيرة الخلفاء الراشدين الأربعة ومعهم الإمام العادل عمر بن عبد العزيز، مبرزاً معالم الشورى والعدل وجمع القرآن وخدمة الرعية والزهد في الدنيا وفق المصادر الموثّقة.',
+    bodyEn:
+      'Explores the leadership, justice, Quranic preservation, and humility of the four Rightly-Guided Caliphs alongside Umar ibn Abd al-Aziz.',
+    tags: ['الخلفاء الراشدون', 'أبو بكر الصديق', 'عمر بن الخطاب', 'عثمان بن عفان', 'علي بن أبي طالب'],
+    sourceName: 'البداية والنهاية وتاريخ الخلفاء والصحيحان',
+    sourceAuthor: 'التحقيق التاريخي — موسوعة الزاهد',
+    rightsStatus: 'owned',
+    status: 'published',
+  },
+
+  // 29. ALL 11 MOTHERS OF THE BELIEVERS
+  {
+    id: 'foundation_seerah_mothers_of_believers',
+    encyclopediaId: 'seerah',
+    branchId: 'mothers',
+    knowledgeLayer: 'editorial_summary',
+    titleAr: 'سير أمهات المؤمنين رضي الله عنهن (١١ سيرة كاملة)',
+    titleEn: 'All 11 Mothers of the Believers (Complete Verified Biographies)',
+    summaryAr:
+      'سير جميع أمهات المؤمنين من السيدة خديجة وسودة وعائشة وحفصة حتى أم سلمة وزينب وصفية وميمونة رضي الله عنهن أجمعين.',
+    summaryEn:
+      'Complete verified biographies of all eleven Mothers of the Believers highlighting their scholarship, wisdom, generosity, and devotion.',
+    bodyAr:
+      'يجمع هذا الباب السير الموثّقة لجميع أمهات المؤمنين الأحد عشر رضي الله عنهن، مع إبراز أدوارهن العظيمة في نصرة الدعوة ورواية السنة النبوية وتعليم الأمة والإنفاق والزهد، في واجهة هادئة تدعم القراءة الصوتية وبطاقات المشاركة.',
+    bodyEn:
+      'Presents all eleven Mothers of the Believers with verified historical accounts, narration support, and Studio shareable cards.',
+    tags: ['أمهات المؤمنين', 'خديجة بنت خويلد', 'عائشة بنت أبي بكر', 'السيرة النبوية'],
+    sourceName: 'الطبقات الكبرى وسير أعلام النبلاء وصحيح البخاري ومسلم',
+    sourceAuthor: 'التحقيق التاريخي — موسوعة الزاهد',
+    rightsStatus: 'owned',
+    status: 'published',
+  },
+
+  // 30. AL-NAWAWI'S FORTY HADITH EXPLAINED
+  {
+    id: 'foundation_aqidah_nawawi_forty',
+    encyclopediaId: 'aqidah',
+    branchId: 'nawawi',
+    knowledgeLayer: 'scripture',
+    titleAr: 'الأربعون النووية مشروحة بالكامل — للإمام النووي',
+    titleEn: 'Imam al-Nawawi’s Forty Hadith Explained',
+    summaryAr:
+      'الأحاديث الجوامع التي يدور عليها الإسلام من «الأربعين النووية» للإمام يحيى بن شرف النووي مع شرح ميسّر وقراءة صوتية وبطاقات للاستوديو.',
+    summaryEn:
+      'Core foundational narrations of Imam al-Nawawi’s Forty Hadith with clear Al-Azhar commentary, human narration, and shareable cards.',
+    bodyAr:
+      'تُعدّ «الأربعون النووية» المدخل الأبرز لفهم أصول العقيدة والإيمان والإحسان والأخلاق؛ وتُعرض هنا داخل قسم العقيدة إلى جانب أسماء الله الحسنى مع تخريج كل حديث وشرحه التطبيقي الميسّر.',
+    bodyEn:
+      'Houses Imam al-Nawawi’s timeless collection of Islam’s foundational hadiths inside the Aqidah section alongside the 99 Names of Allah.',
+    tags: ['الأربعون النووية', 'الإمام النووي', 'العقيدة', 'جوامع الكلم'],
+    sourceName: 'الأربعون النووية — الإمام يحيى بن شرف النووي',
+    sourceAuthor: 'الإمام النووي رحمه الله',
+    hadithGrade: 'sahih',
+    rightsStatus: 'public_domain',
+    status: 'published',
+  },
 ];
 
 export const FOUNDATIONAL_CONTENT_RECORDS: ContentEntryRecord[] = FOUNDATIONAL_ENTRY_SEEDS.map(

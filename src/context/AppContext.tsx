@@ -26,6 +26,7 @@ import {
   parseHrefToRoute,
 } from '../lib/cleanRoutes';
 import { useAuth } from './AuthContext';
+import { requireSignedInForFeature } from '../lib/guestAuthGate';
 import type {
   AppRoute,
   Language,
@@ -611,6 +612,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleBookmark = useCallback(
     async (encyclopediaId: string, branchId?: string) => {
+      if (!requireSignedInForFeature('bookmark')) return;
       const targetId = makeSafeBookmarkId(encyclopediaId, branchId);
 
       if (isCloudSynced && uid) {

@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
+import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
 import { buildAbsoluteShareUrl } from '../lib/cleanRoutes';
 import type { ContentEntryRecord, HadithGrade, RightsStatus } from '../types/zahed';
 
@@ -230,6 +231,25 @@ export const EntryDetailPage: React.FC<EntryDetailPageProps> = ({ entryId }) => 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <SpeakArabicButton
+            id={`entry-detail-${entry.id}-${lang}`}
+            textAr={
+              isAr
+                ? `${entry.titleAr}. ${entry.bodyAr}`
+                : `${entry.titleEn || entry.titleAr}. ${entry.bodyEn || entry.summaryEn || entry.bodyAr}`
+            }
+            speechLang={isAr ? 'ar' : 'en'}
+            quranRef={
+              entry.surahNumber && entry.ayahNumber
+                ? {
+                    surah: entry.surahNumber,
+                    fromAyah: entry.ayahNumber,
+                    toAyah: entry.ayahEndNumber,
+                  }
+                : undefined
+            }
+            voiceStyle="scholar"
+          />
           <button
             type="button"
             onClick={handleCopyCitation}

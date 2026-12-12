@@ -18,6 +18,8 @@ import {
   getOgImagePathForRoute,
 } from '../../lib/cleanRoutes';
 import type { AppRoute } from '../../types/zahed';
+import { requireSignedInForFeature } from '../../lib/guestAuthGate';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 
 export interface ShareTargetPayload {
   route: AppRoute;
@@ -29,6 +31,7 @@ const SHARE_EVENT_NAME = 'zahed:open-share-sheet';
 
 export function openQuickShareSheet(payload: ShareTargetPayload): void {
   if (typeof window === 'undefined') return;
+  if (!requireSignedInForFeature('share')) return;
   window.dispatchEvent(new CustomEvent<ShareTargetPayload>(SHARE_EVENT_NAME, { detail: payload }));
 }
 
@@ -197,6 +200,8 @@ export const QuickShareSheetModal: React.FC<{
   const [copiedPost, setCopiedPost] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [showEmbedBox, setShowEmbedBox] = useState(false);
+
+  useBodyScrollLock(Boolean(target));
 
   useEffect(() => {
     const onOpen = (e: Event) => {

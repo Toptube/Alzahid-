@@ -202,37 +202,50 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 3,
     group: 'islamic',
     iconKey: 'shield-check',
-    title: { ar: 'السنة النبوية وعلوم الحديث', en: 'Prophetic Sunnah & Hadith Sciences' },
-    shortTitle: { ar: 'السنة والحديث', en: 'Sunnah & Hadith' },
+    title: { ar: 'الأحاديث القدسية والسنّة النبوية', en: 'Hadith Qudsi & Prophetic Sunnah' },
+    shortTitle: { ar: 'الأحاديث القدسية والنبوية', en: 'Hadith Qudsi & Sunnah' },
     subtitle: {
-      ar: 'تخريج موثّق بدرجة الحديث ومصدر الحكم وشروحه المعتمدة دون تخمين أو تساهل',
-      en: 'Authenticated narrations with explicit grading, grading authority, and attributed explanations',
+      ar: 'الأحاديث القدسية الصحيحة من الصحيحين، ودواوين السنة النبوية التسعة بالتخريج ودرجة الحديث ومعجم الغريب',
+      en: 'Authentic Hadith Qudsi & Nine Major Sunnah Collections with explicit grading and commentary',
     },
     mission: {
-      ar: 'عرض هدي النبي ﷺ بأمانة حديثية صارمة تبيّن نص الحديث، الراوي، المصدر، الكتاب والباب، الرقم، ودرجة الحديث ومصدر الحكم عليها، مع التصريح الفوري إذا كانت الدرجة غير متحققة.',
-      en: 'Present the Prophetic tradition with rigorous authenticity—displaying narrator, collection, book, chapter, number, grade, and grading scholar, and explicitly stating when verification is unavailable.',
+      ar: 'عرض الأحاديث القدسية الصحيحة وهدي النبي ﷺ بأمانة حديثية صارمة تبيّن نص الحديث، الراوي، المصدر، الكتاب والباب، الرقم، ودرجة الحديث ومصدر الحكم عليها، مع التصريح الفوري إذا كانت الدرجة غير متحققة.',
+      en: 'Present Authentic Hadith Qudsi and the Prophetic tradition with rigorous authenticity—displaying narrator, collection, book, chapter, number, grade, and grading scholar.',
     },
     whatYouWillFind: {
       ar: [
+        'موسوعة الأحاديث القدسية الصحيحة المنتقاة من صحيح البخاري وصحيح مسلم فقط مع الشرح والاستماع.',
         'بطاقة توثيق حديثية كاملة لكل رواية (الراوي، الكتاب، الباب، الرقم، الدرجة، والحاكم عليها).',
         'عدم عرض الحديث الضعيف أو الموضوع على أنه صحيح مطلقاً، وعدم تخمين الدرجة.',
-        'ربط الحديث بشروحه المعتمدة وتخريج الروايات ذات الصلة مع فصل الشرح عن المتن النبوي.',
-        'مقدمات مبسطة في مصطلح الحديث ومناهج المحدثين في حفظ السنة.',
+        'ربط الحديث بشروحه المعتمدة ومعجم غريب الحديث وتخريج الروايات ذات الصلة.',
       ],
       en: [
+        'Authentic Hadith Qudsi strictly verified from Sahih al-Bukhari & Sahih Muslim with narration.',
         'Complete Hadith provenance cards: narrator, collection, chapter, number, grade, and grading authority.',
         'Strict prohibition against presenting weak or fabricated reports as authentic—or guessing grades.',
-        'Attributed classical commentaries and related narration cross-references clearly separated from prophetic text.',
-        'Clear introductions to Hadith methodology and how scholars preserved the Sunnah.',
+        'Attributed classical commentaries and Gharib-al-Hadith vocabulary notes.',
       ],
     },
     branches: [
       {
-        id: 'hadith-collections',
-        title: { ar: 'دواوين السنة المعتمدة', en: 'Major Hadith Collections' },
+        id: 'qudsi',
+        title: { ar: 'الأحاديث القدسية الصحيحة', en: 'Authentic Hadith Qudsi' },
         summary: {
-          ar: 'تصفح منظم حسب الكتب والأبواب مع بيان المصدر ورقم الحديث والدرجة الموثّقة.',
-          en: 'Browse narrations by classical collection, book, and chapter with verified grading records.',
+          ar: 'كلام الله عز وجل المروي على لسان رسوله ﷺ في صحيح البخاري وصحيح مسلم فقط مع الشرح والاستماع.',
+          en: 'Sacred Words of Allah narrated by the Prophet ﷺ strictly from Sahih al-Bukhari & Sahih Muslim.',
+        },
+        focusTopics: {
+          ar: ['الرحمة والمغفرة', 'التوحيد والإخلاص', 'القرب والذكر', 'تحريم الظلم والبر'],
+          en: ['Mercy & forgiveness', 'Monotheism & sincerity', 'Nearness & Dhikr', 'Justice & kindness'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'books',
+        title: { ar: 'دواوين السنة النبوية التسعة', en: 'Nine Major Hadith Collections' },
+        summary: {
+          ar: 'تصفح منظم لصحيح البخاري ومسلم والسنن الأربعة والموطأ والدارمي ومسند أحمد بدرجات الصحة الموثّقة.',
+          en: 'Browse Sahih al-Bukhari, Muslim, the Four Sunan, Muwatta, Darimi, and Musnad Ahmad by chapter.',
         },
         focusTopics: {
           ar: ['الصحيحان', 'السنن الأربعة', 'المسانيد والموطأ', 'تخريج الروايات'],
@@ -310,7 +323,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'aqidah-asma',
-        title: { ar: 'أسماء الله الحسنى ومحبة الله', en: 'The Beautiful Names & Love of God' },
+        title: { ar: 'أسماء الله الحسنى الـ ٩٩', en: 'The 99 Beautiful Names of Allah' },
         summary: {
           ar: 'تأملات موثّقة في أسماء الله وصفاته وأثرها في بناء علاقة حب ورجاء وأنس بالله.',
           en: 'Grounded studies of the Divine Names and how they cultivate love, hope, and intimacy with God.',
@@ -320,6 +333,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: ['The Most Merciful', 'The Loving & Subtle', 'Repentance & hope', 'Nearness to God'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'nawawi',
+        title: { ar: 'الأربعون النووية مشروحة', en: 'Al-Nawawi’s Forty Hadith Explained' },
+        summary: {
+          ar: 'جوامع الكلم وأصول الدين التي جمعها الإمام يحيى بن شرف النووي رحمه الله مشروحة وموثّقة مع القراءة الصوتية.',
+          en: 'Complete explained collection of Imam al-Nawawi’s Forty Hadith with verified grading and audio.',
+        },
+        focusTopics: {
+          ar: ['الإخلاص والنية', 'أركان الإسلام والإيمان والإحسان', 'جوامع الأخلاق والزهد'],
+          en: ['Sincerity & intention', 'Islam, Iman & Ihsan', 'Comprehensive ethics'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
       },
       {
         id: 'aqidah-pillars',
@@ -356,31 +382,44 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 5,
     group: 'islamic',
     iconKey: 'scale',
-    title: { ar: 'الفقه والشريعة', en: 'Fiqh & Islamic Jurisprudence' },
-    shortTitle: { ar: 'الفقه والشريعة', en: 'Fiqh & Shariah' },
+    title: { ar: 'الفقه والفتاوى والشريعة', en: 'Fiqh, Verified Fatwas & Shariah' },
+    shortTitle: { ar: 'الفقه والفتاوى', en: 'Fiqh & Fatwas' },
     subtitle: {
-      ar: 'عرض فقهي منصف يميّز المتفق عليه عن الخلاف المعتبر ويحترم سعة الشريعة ومقاصدها',
-      en: 'Balanced jurisprudence distinguishing consensus from respected scholarly diversity—never automated personal fatwas',
+      ar: 'باب الفتاوى والأحكام الموثّقة من دار الإفتاء والأزهر، وفقه السنّة الكاملة، وحاسبات الزكاة والمواريث والحج',
+      en: 'Verified Fatwas from Dar al-Ifta & Al-Azhar, complete Fiqh al-Sunnah, Zakah/Inheritance calculators & Hajj guide',
     },
     mission: {
-      ar: 'تيسير فهم أحكام العبادات والمعاملات والأسرة ومقاصد الشريعة بإنصاف علمي ينسب الأقوال لمذاهبها ومصادرها، ويوضح أن المسائل الشخصية الدقيقة تُحال إلى العلماء وجهات الإفتاء المؤهلة.',
-      en: 'Make Islamic jurisprudence accessible and fair—explaining worship, transactions, and higher objectives while attributing legal schools accurately and referring personal rulings to qualified scholars.',
+      ar: 'تيسير فهم الفتاوى والأحكام الموثّقة وأبواب العبادات والصيام والمعاملات والأسرة ومقاصد الشريعة بإنصاف علمي ينسب الأقوال لمصادرها، ويحيل المسائل الشخصية الخاصة إلى دار الإفتاء ولجان الفتوى بالأزهر.',
+      en: 'Make verified Fatwas and Islamic jurisprudence accessible and fair—explaining worship, fasting, transactions, and higher objectives while referring personal rulings to qualified scholars.',
     },
     whatYouWillFind: {
       ar: [
-        'تدرّج واضح في العبادات والمعاملات المعاصرة وفقه الأسرة ومقاصد الشريعة.',
+        'باب الفتاوى والأحكام الموثّقة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى وفقه الصيام والاعتكاف.',
+        'كتاب فقه السنّة الكاملة (٣ مجلدات و١٢ كتاباً) للشيخ السيد سابق مع اختبار فقهي تفاعلي.',
+        'حاسبة المواريث الشرعية وحاسبة الزكاة ودليل الحج والعمرة ودليل المسافر والمغترب.',
         'تمييز صريح بين المتفق عليه وبين مسائل الخلاف الفقهي المعتبر وأدلة كل قول.',
-        'عدم إصدار فتوى شخصية آلية أو إسقاط حكم عام على حالة خاصة دون مختص.',
-        'تعريف دقيق بالمصطلحات الفقهية والقواعد الكلية (مثل: المشقة تجلب التيسير).',
       ],
       en: [
-        'Structured guides to worship, contemporary transactions, family jurisprudence, and higher objectives (Maqasid).',
+        'Verified Fatwas from Dar al-Ifta & Al-Azhar Global Fatwa Center including Fasting & I’tikaf rulings.',
+        'Complete 3-volume Fiqh al-Sunnah by Sheikh Sayyid Sabiq with an interactive Fiqh quiz.',
+        'Islamic Inheritance & Zakah calculators, Hajj/Umrah step-by-step guide, and Traveler & Abroad Guide.',
         'Clear differentiation between consensus rulings and respected madhhab differences with evidence.',
-        'Strict safeguard against automated personal fatwas for complex individual situations.',
-        'Accessible explanations of legal maxims such as hardship begetting ease.',
       ],
     },
     branches: [
+      {
+        id: 'fatwas',
+        title: { ar: 'الفتاوى والأحكام وفقه الصيام', en: 'Verified Fatwas & Fasting Fiqh' },
+        summary: {
+          ar: 'فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر للفتوى في العبادات والصيام والاعتكاف والمعاملات والأسرة.',
+          en: 'Verified rulings from Dar al-Ifta & Al-Azhar Global Fatwa Center on worship, fasting, finance & family.',
+        },
+        focusTopics: {
+          ar: ['دار الإفتاء والأزهر', 'فقه الصيام والاعتكاف', 'المعاملات المعاصرة', 'فقه الأسرة'],
+          en: ['Dar al-Ifta & Al-Azhar', 'Fasting & I’tikaf Fiqh', 'Modern finance', 'Family rulings'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
       {
         id: 'fiqh-sunnah',
         title: { ar: 'موسوعة فقه السنّة الكاملة', en: 'Complete Fiqh al-Sunnah Encyclopedia' },
@@ -609,43 +648,69 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     branches: [
       {
-        id: 'seerah-prophetic',
-        title: { ar: 'محطات السيرة النبوية الموثّقة', en: 'Authenticated Chapters of the Seerah' },
+        id: 'prophet_life',
+        title: { ar: '١. السيرة النبوية والغزوات والفتوحات', en: '1. Prophetic Seerah & Ghazawat' },
         summary: {
-          ar: 'من مكة إلى المدينة: الصبر، الهجرة، بناء المجتمع، الرحمة في السلم والنصر، والخطبة الجامعة.',
-          en: 'From Makkah to Madinah: patience, migration, community-building, mercy, and ethical leadership.',
+          ar: 'موسوعة تاريخية موثّقة من العهد المكي والهجرة وتأسيس الدولة حتى الغزوات والفتوحات وحجة الوداع.',
+          en: 'Documented chronological Seerah from Makkah & Hijrah through the major Ghazawat and Farewell Pilgrimage.',
         },
         focusTopics: {
-          ar: ['البيت النبوي', 'وثيقة المدينة والتعايش', 'الرحمة في المواقف الصعبة', 'القدوة العملية'],
-          en: ['The Prophetic household', 'Charter of Madinah', 'Mercy under pressure', 'Practical exemplar'],
+          ar: ['العهد المكي', 'الهجرة وصحيفة المدينة', 'الغزوات والفتوحات الكبرى', 'عام الوفود وحجة الوداع'],
+          en: ['Makkan Era', 'Hijrah & Madinah Charter', 'Major Ghazawat & Conquests', 'Farewell Pilgrimage'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
       {
-        id: 'seerah-companions',
-        title: { ar: 'قدوات من الصحابة والصحابيات', en: 'Inspiring Companions (Men & Women)' },
+        id: 'shamail',
+        title: { ar: '٢. الشمائل المحمدية (للإمام الترمذي)', en: '2. Al-Shama’il al-Muhammadiyyah' },
         summary: {
-          ar: 'سير واقعية تُظهر تنوع الشخصيات والمواهب في خدمة الخير والعلم والمجتمع.',
-          en: 'Human portraits illustrating diverse strengths in knowledge, service, courage, and compassion.',
+          ar: 'أبواب الشمائل النبوية الموثّقة في خَلْقه وخُلُقه وهديه ومعاملاته ﷺ من كتاب الإمام الترمذي والصحيحين.',
+          en: 'Verified chapters of Imam al-Tirmidhi’s Al-Shama’il on the Prophet’s character, demeanor, and household life.',
         },
         focusTopics: {
-          ar: ['نماذج في العلم والحكمة', 'المروءة والبذل', 'دور الصحابيات في المجتمع'],
-          en: ['Scholarship & wisdom', 'Generosity & chivalry', 'Women’s civic & scholarly roles'],
+          ar: ['أوصافه الخَلقية', 'مكارم أخلاقه ﷺ', 'معاملته لأهله وأصحابه'],
+          en: ['Noble traits', 'Prophetic ethics', 'Household & community life'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'sahabah',
+        title: { ar: '٣. سير الصحابة الكرام', en: '3. Biographies of the Companions' },
+        summary: {
+          ar: 'تراجم موثّقة لكبار الصحابة والصحابيات من الإصابة وسير أعلام النبلاء والصحيحين.',
+          en: 'Documented biographies of the noble Companions drawn from classical Sunni biographical works.',
+        },
+        focusTopics: {
+          ar: ['العشرة المبشرون', 'أعلام الفقه والرواية', 'صحابيات رائدات'],
+          en: ['Ten Promised Paradise', 'Scholars & narrators', 'Pioneering women Companions'],
         },
         requiredLayers: ['tafsir_commentary', 'editorial_summary'],
       },
       {
-        id: 'seerah-civilization',
-        title: { ar: 'الحضارة الإسلامية والعمران المعرفي', en: 'Islamic Civilization & Knowledge Heritage' },
+        id: 'khulafa',
+        title: { ar: '٤. الخلفاء الراشدون', en: '4. The Rightly-Guided Caliphs' },
         summary: {
-          ar: 'مساهمات المسلمين في العلوم الإنسانية والطبيعية والأوقاف الخيرية وأدب الاختلاف.',
-          en: 'Contributions to science, libraries, charitable endowments, and humane civic institutions.',
+          ar: 'سير أبي بكر وعمر وعثمان وعلي وعمر بن عبد العزيز ومنهجهم في العدل والشورى وحفظ الأمة.',
+          en: 'Lives and governance of Abu Bakr, Umar, Uthman, Ali, and Umar ibn Abd al-Aziz.',
         },
         focusTopics: {
-          ar: ['المكتبات ودور العلم', 'الأوقاف والتكافل', 'العلماء والرحلة في طلب العلم'],
-          en: ['Libraries & houses of wisdom', 'Waqf & social care', 'Scholars & intellectual journeys'],
+          ar: ['أبو بكر الصديق', 'عمر بن الخطاب', 'عثمان بن عفان', 'علي بن أبي طالب'],
+          en: ['Abu Bakr', 'Umar', 'Uthman', 'Ali'],
         },
-        requiredLayers: ['editorial_summary', 'human_sciences'],
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'mothers',
+        title: { ar: '٥. أمهات المؤمنين رضي الله عنهن', en: '5. Mothers of the Believers' },
+        summary: {
+          ar: 'السير الكاملة الموثّقة لجميع أمهات المؤمنين الأحد عشر رضي الله عنهن وأثرهن في العلم والرحمة.',
+          en: 'Complete verified biographies of all eleven Mothers of the Believers and their scholarly legacy.',
+        },
+        focusTopics: {
+          ar: ['خديجة وعائشة وحفصة', 'أم سلمة وزينب وميمونة', 'دورهن في حفظ السنة'],
+          en: ['Khadijah, Aishah & Hafsah', 'Umm Salamah & Zaynab', 'Preservation of Sunnah'],
+        },
+        requiredLayers: ['tafsir_commentary', 'editorial_summary'],
       },
     ],
     relatedIds: ['hadith', 'ambassador', 'woman'],
@@ -683,27 +748,27 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'adhkar-daily',
-        title: { ar: 'أذكار الصباح والمساء والنوم', en: 'Morning, Evening & Sleep Adhkar' },
+        title: { ar: 'أذكار الصباح والمساء والنوم والرقية', en: 'Morning, Evening, Sleep & Ruqyah' },
         summary: {
-          ar: 'أذكار اليوم والليلة الثابتة مع بيان مصدرها ومعانيها المبسّطة.',
+          ar: 'أذكار اليوم والليلة الثابتة مع بيان مصدرها ومعانيها المبسّطة والقراءة البشرية.',
           en: 'Authenticated daily remembrances with verified references and serene reflections.',
         },
         focusTopics: {
-          ar: ['أذكار الصباح', 'أذكار المساء', 'أذكار النوم والاستيقاظ', 'أذكار بعد الصلاة'],
-          en: ['Morning Adhkar', 'Evening Adhkar', 'Sleep & waking', 'After prayer'],
+          ar: ['أذكار الصباح', 'أذكار المساء', 'أذكار النوم والاستيقاظ', 'الرقية الشرعية'],
+          en: ['Morning Adhkar', 'Evening Adhkar', 'Sleep & waking', 'Verified Ruqyah'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },
       {
-        id: 'adhkar-quranic',
-        title: { ar: 'الأدعية القرآنية الجامعة', en: 'Comprehensive Quranic Supplications' },
+        id: 'duas',
+        title: { ar: 'مجلدات الدعاء المستجاب', en: 'Authentic Duas Volumes' },
         summary: {
-          ar: 'أدعية الأنبياء والصالحين من كتاب الله مع رقم السورة والآية ووقفة تدبّرية.',
-          en: 'Supplications of the prophets and righteous from the Quran with exact Surah/Ayah references.',
+          ar: 'مجلدات شاملة لأدعية القرآن وجوامع الدعاء النبوي الصحيح للرزق والشفاء والكرب والأسرة.',
+          en: 'Comprehensive verified Quranic & Sahih Sunnah supplications for relief, healing, provision, and family.',
         },
         focusTopics: {
-          ar: ['أدعية الرحمة والمغفرة', 'أدعية الأسرة والذرية', 'أدعية العلم والثبات'],
-          en: ['Mercy & forgiveness', 'Family & offspring', 'Knowledge & steadfastness'],
+          ar: ['أدعية القرآن', 'جوامع الدعاء النبوي', 'الرزق والشفاء والكرب', 'الوالدان والأبناء'],
+          en: ['Quranic Duas', 'Prophetic Duas', 'Provision, healing & relief', 'Parents & children'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
@@ -1828,6 +1893,65 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
     ],
     relatedIds: ['quran', 'hadith', 'companion'],
+    targetPhase: 1,
+    stage1Interactive: true,
+  },
+  {
+    id: 'tazkiyah',
+    order: 22,
+    group: 'islamic',
+    iconKey: 'heart',
+    title: { ar: 'التزكية والأخلاق وبناء النفس', en: 'Tazkiyah, Ethics & Heart Purification' },
+    shortTitle: { ar: 'التزكية والأخلاق', en: 'Tazkiyah & Ethics' },
+    subtitle: {
+      ar: 'مسارات عملية مرتّبة (٧ أيام) لبناء الخشوع، جبر الخاطر، برّ الوالدين، الصبر، وسلامة القلب',
+      en: 'Structured 7-day practical paths for Khushu, kindness, honoring parents, patience, and heart purity',
+    },
+    mission: {
+      ar: 'تقديم رحلة تزكية عملية منضبطة بالقرآن الكريم والسنّة الصحيحة تُعين المسلم على تهذيب النفس وبناء الأخلاق بتمارين يومية واقعية بعيداً عن الغلو أو الخرافات.',
+      en: 'Deliver practical, Quran-and-Sunnah-grounded character refinement tracks with daily actionable exercises for heart purity and ethical living.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'مسارات تزكية عملية (٧ أيام لكل مسار) تشمل الخشوع، سلامة الصدر، برّ الوالدين، الصبر، وترك الغضب.',
+        'آية قرآنية جامعة لكل مسار مع تلاوة صوتية بشرية وموقف نبوي موثّق وتدريب عملي يومي.',
+        'تتبّع فوري لتقدّمك اليومي مع إمكانية تصميم بطاقة إنجاز ومشاركتها.',
+      ],
+      en: [
+        'Practical 7-day Tazkiyah tracks for Khushu, sound heart, honoring parents, patience, and calm.',
+        'Anchor Quranic verse with real recitation, Prophetic model, daily Wird, and actionable exercise.',
+        'Instant daily progress tracking with shareable achievement cards.',
+      ],
+    },
+    branches: [
+      {
+        id: 'tazkiyah-tracks',
+        title: { ar: 'مسارات التزكية العملية (٧ أيام)', en: '7-Day Practical Tazkiyah Tracks' },
+        summary: {
+          ar: 'خطة يومية متدرّجة بالورد والموقف النبوي والتدريب العملي.',
+          en: 'Step-by-step daily plan combining Wird, Prophetic example, and practical action.',
+        },
+        focusTopics: {
+          ar: ['الخشوع في الصلاة', 'سلامة الصدر وجبر الخاطر', 'برّ الوالدين', 'الصبر والسكينة'],
+          en: ['Khushu in Prayer', 'Sound Heart & Kindness', 'Honoring Parents', 'Patience & Serenity'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'tazkiyah-heart',
+        title: { ar: 'أعمال القلوب والأخلاق النبوية', en: 'Actions of the Heart & Prophetic Ethics' },
+        summary: {
+          ar: 'الإخلاص، التوكّل، الرضا، الصدق، والأمانة على هدي القرآن والسنّة.',
+          en: 'Sincerity, reliance on Allah, contentment, truthfulness, and integrity.',
+        },
+        focusTopics: {
+          ar: ['الإخلاص والنية', 'التوكّل والرضا', 'الصدق والأمانة'],
+          en: ['Sincerity', 'Reliance & Contentment', 'Honesty & Trust'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+    ],
+    relatedIds: ['adhkar', 'hadith', 'quran', 'human-relations'],
     targetPhase: 1,
     stage1Interactive: true,
   },

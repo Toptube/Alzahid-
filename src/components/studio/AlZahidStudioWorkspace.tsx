@@ -33,6 +33,7 @@ import {
   type StudioQuoteCategory,
 } from '../../data/studioPresets';
 import { exportStudioCardBlob, renderStudioCardToCanvas } from '../../lib/studioCardRenderer';
+import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import {
   consumePendingStudioCard,
   type StudioCardTransferPayload,
@@ -258,6 +259,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
   };
 
   const handleDownloadPng = async () => {
+    if (!requireSignedInForFeature('studio')) return;
     setExporting(true);
     try {
       const blob = await exportStudioCardBlob(config, customBgImg);
@@ -283,6 +285,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
   };
 
   const handleShareCard = async () => {
+    if (!requireSignedInForFeature('studio')) return;
     setSharing(true);
     try {
       const blob = await exportStudioCardBlob(config, customBgImg);

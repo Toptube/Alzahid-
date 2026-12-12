@@ -1,12 +1,11 @@
 /**
- * Verified Real Human Audio Resolver for Quranic Verses & Hisn Al-Muslim Adhkar
- * -----------------------------------------------------------------------------
- * - Priority #1 for EVERY Quranic verse in Adhkar / sidebars:
- *     Sheikh Muhammad Jibreel (everyayah.com/data/Muhammad_Jibreel_128kbps)
- *     with automatic fallback to Sheikh Mishary Rashid Alafasy (Alafasy_128kbps).
- * - Verified human studio recordings for Morning, Evening, Post-Prayer, Sleep,
- *   Waking, Travel/Karb, Ruqyah, and Tasbih Adhkar (Hisn Al-Muslim studio MP3s)
- *   with automatic same-origin `/api/stream-proxy` fallback if a browser blocks CORS.
+ * Verified Real Human Quran Reciter Resolver
+ * ------------------------------------------
+ * - Priority #1 for EVERY Quranic verse in Adhkar, Duas, Ruqyah, Fiqh, & Sidebars:
+ *     Sheikh Muhammad Jibril (everyayah.com/data/Muhammad_Jibreel_128kbps)
+ * - Priority #2 Automatic Failover:
+ *     Sheikh Mishary Rashid Alafasy (everyayah.com/data/Alafasy_128kbps)
+ * - Automatic same-origin `/api/stream-proxy` failover if a browser blocks direct CDN audio.
  */
 
 export interface HumanAudioTrack {
@@ -21,12 +20,14 @@ export interface ResolvedHumanAudio {
   isQuran: boolean;
 }
 
-function pad3(n: number): string {
-  return String(n).padStart(3, '0');
+export interface QuranVerseRef {
+  surah: number;
+  fromAyah: number;
+  toAyah?: number;
 }
 
-function withProxyFallback(url: string): string[] {
-  return [url, `/api/stream-proxy?url=${encodeURIComponent(url)}`];
+function pad3(n: number): string {
+  return String(n).padStart(3, '0');
 }
 
 export function buildMuhammadJibreelAyahCandidates(
@@ -50,102 +51,135 @@ export function buildMuhammadJibreelRange(
   toAyah: number = fromAyah
 ): ResolvedHumanAudio {
   const tracks: HumanAudioTrack[] = [];
-  for (let a = fromAyah; a <= toAyah; a++) {
+  const end = Math.max(fromAyah, toAyah);
+  for (let a = fromAyah; a <= end; a++) {
     tracks.push({ candidates: buildMuhammadJibreelAyahCandidates(surah, a) });
   }
   return {
     tracks,
     reciterLabelAr: 'الشيخ محمد جبريل',
-    reciterLabelEn: 'Sheikh Muhammad Jibreel',
+    reciterLabelEn: 'Sheikh Muhammad Jibril',
     isQuran: true,
   };
 }
 
-function hisnAudio(id: number): ResolvedHumanAudio {
-  const direct = `https://www.hisnmuslim.com/audio/ar/${id}.mp3`;
-  return {
-    tracks: [{ candidates: withProxyFallback(direct) }],
-    reciterLabelAr: 'تلاوة بشرية · حصن المسلم',
-    reciterLabelEn: 'Human Voice · Hisn Al-Muslim',
-    isQuran: false,
-  };
+/**
+ * Parses a standard Quran citation such as "Surah Al-Baqarah 2:185" or "2:285-286"
+ */
+export function parseQuranRefFromSource(source?: string): QuranVerseRef | undefined {
+  if (!source) return undefined;
+  const normalized = source.replace(/[٠-٩]/g, (d) =>
+    String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  );
+  const match = normalized.match(/\b(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?\b/);
+  if (!match) return undefined;
+  const surah = Number(match[1]);
+  const fromAyah = Number(match[2]);
+  const toAyah = match[3] ? Number(match[3]) : fromAyah;
+  if (surah < 1 || surah > 114 || fromAyah < 1) return undefined;
+  return { surah, fromAyah, toAyah: Math.max(fromAyah, toAyah) };
 }
 
 /**
- * Exact verified real human audio mapping for EVERY Adhkar & Tasbih ID in Al-Zahid
+ * Known Quranic Dhikr/Dua button IDs -> exact Surah & Ayah range recited by Sheikh Muhammad Jibril
  */
-const DHIKR_ID_HUMAN_AUDIO: Record<string, () => ResolvedHumanAudio> = {
-  // Morning Adhkar
-  ayat_kursi_m: () => buildMuhammadJibreelRange(2, 255, 255),
-  sayyid_istighfar_m: () => hisnAudio(79),
-  asbahna_m: () => hisnAudio(77),
-  raditu_billah_m: () => hisnAudio(87),
-  bismillah_m: () => hisnAudio(86),
-  subhanallah_m: () => hisnAudio(91),
-
-  // Evening Adhkar
-  amsayna_e: () => hisnAudio(77),
-  sayyid_istighfar_e: () => hisnAudio(79),
-  kalimat_tammat_e: () => hisnAudio(97),
-  bismillah_e: () => hisnAudio(86),
-
-  // After Prayer
-  astaghfirullah_p: () => hisnAudio(66),
-  allahumma_antas_salam: () => hisnAudio(66),
-  tasbih_33: () => hisnAudio(240),
-  tahmid_33: () => hisnAudio(69),
-  takbir_33: () => hisnAudio(241),
-  tahlil_end_p: () => hisnAudio(67),
-
-  // Before Sleep
-  bismika_sleep: () => hisnAudio(105),
-  bismika_rabbi_sleep: () => hisnAudio(102),
-  qini_adhabak_sleep: () => hisnAudio(104),
-  tasbih_fatimah_sleep: () => hisnAudio(106),
-
-  // Waking Up
-  waking_main: () => hisnAudio(1),
-  waking_afani: () => hisnAudio(3),
-
-  // Travel & Relief from Distress
-  dua_travel: () => hisnAudio(207),
-  dua_karb: () => hisnAudio(122),
-  dua_yunus: () => buildMuhammadJibreelRange(21, 87, 87),
-
-  // Authentic Ruqyah
-  ruqyah_fatiha: () => buildMuhammadJibreelRange(1, 1, 7),
-  ruqyah_adhib_albas: () => hisnAudio(148),
-  ruqyah_jibril: () => hisnAudio(147),
-  ruqyah_taawudh: () => hisnAudio(146),
-
-  // Tasbih formulas
-  tasbih_subhan: () => hisnAudio(240),
-  tasbih_hamd: () => hisnAudio(69),
-  tasbih_akbar: () => hisnAudio(241),
-  tasbih_tahlil: () => hisnAudio(92),
-  tasbih_istighfar: () => hisnAudio(96),
-  tasbih_salawat: () => hisnAudio(98),
-  tasbih_hawqala: () => hisnAudio(68),
-  tasbih_subhan_bihamd: () => hisnAudio(91),
+const QURAN_DHIKR_ID_MAP: Record<string, QuranVerseRef> = {
+  ayat_kursi_m: { surah: 2, fromAyah: 255, toAyah: 255 },
+  dua_yunus: { surah: 21, fromAyah: 87, toAyah: 87 },
+  ruqyah_fatiha: { surah: 1, fromAyah: 1, toAyah: 7 },
+  manasik_rukn_yamani: { surah: 2, fromAyah: 201, toAyah: 201 },
 };
 
 function stripDiacriticsSimple(s: string): string {
   return s
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ى]/g, 'ي')
+    .replace(/[ة]/g, 'ه')
+    .replace(/[﴿﴾«»"“”.,،؛:!?]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+const QURAN_CONTENT_SIGNATURES: Array<{
+  mustInclude: string[];
+  ref: QuranVerseRef;
+}> = [
+  {
+    mustInclude: ['الله لا اله الا هو الحي القيوم'],
+    ref: { surah: 2, fromAyah: 255, toAyah: 255 },
+  },
+  {
+    mustInclude: ['الحمد لله رب العالمين', 'غير المغضوب عليهم'],
+    ref: { surah: 1, fromAyah: 1, toAyah: 7 },
+  },
+  {
+    mustInclude: ['قل هو الله احد', 'الله الصمد'],
+    ref: { surah: 112, fromAyah: 1, toAyah: 4 },
+  },
+  {
+    mustInclude: ['قل اعوذ برب الفلق'],
+    ref: { surah: 113, fromAyah: 1, toAyah: 5 },
+  },
+  {
+    mustInclude: ['قل اعوذ برب الناس'],
+    ref: { surah: 114, fromAyah: 1, toAyah: 6 },
+  },
+  {
+    mustInclude: ['لا اله الا انت سبحانك اني كنت من الظالمين'],
+    ref: { surah: 21, fromAyah: 87, toAyah: 87 },
+  },
+  {
+    mustInclude: ['امن الرسول بما انزل اليه من ربه'],
+    ref: { surah: 2, fromAyah: 285, toAyah: 286 },
+  },
+  {
+    mustInclude: ['ربنا اتنا في الدنيا حسنه وفي الاخره حسنه وقنا عذاب النار'],
+    ref: { surah: 2, fromAyah: 201, toAyah: 201 },
+  },
+  {
+    mustInclude: ['ربنا لا تزغ قلوبنا بعد اذ هديتنا'],
+    ref: { surah: 3, fromAyah: 8, toAyah: 8 },
+  },
+  {
+    mustInclude: ['ربنا ظلمنا انفسنا وان لم تغفر لنا'],
+    ref: { surah: 7, fromAyah: 23, toAyah: 23 },
+  },
+  {
+    mustInclude: ['رب اشرح لي صدري ويسر لي امري'],
+    ref: { surah: 20, fromAyah: 25, toAyah: 28 },
+  },
+  {
+    mustInclude: ['ربنا هب لنا من ازواجنا وذرياتنا قره اعين'],
+    ref: { surah: 25, fromAyah: 74, toAyah: 74 },
+  },
+  {
+    mustInclude: ['ربنا تقبل منا انك انت السميع العليم'],
+    ref: { surah: 2, fromAyah: 127, toAyah: 127 },
+  },
+  {
+    mustInclude: ['وقل رب زدني علما'],
+    ref: { surah: 20, fromAyah: 114, toAyah: 114 },
+  },
+  {
+    mustInclude: ['ان الصفا والمروه من شعائر الله'],
+    ref: { surah: 2, fromAyah: 158, toAyah: 158 },
+  },
+  {
+    mustInclude: ['واتخذوا من مقام ابراهيم مصلي'],
+    ref: { surah: 2, fromAyah: 125, toAyah: 125 },
+  },
+];
+
 /**
- * Automatically detects Quranic verses or verified Hisn Al-Muslim Adhkar
- * from either the button ID or the Arabic text so they ALWAYS play with
- * Sheikh Muhammad Jibreel or authentic human studio audio (never a robot).
+ * Resolves ANY Quranic verse (by explicit quranRef, known Dhikr ID, or Arabic text match)
+ * directly to real human recitation by Sheikh Muhammad Jibril (#1) -> Sheikh Mishary Alafasy (#2).
+ * Returns null for non-Quranic text so the server-side Authentic Egyptian Male Human Voice handles it.
  */
 export function resolveHumanAudioForIdOrText(
   id: string,
   textAr: string,
-  quranRef?: { surah: number; fromAyah: number; toAyah?: number }
+  quranRef?: QuranVerseRef
 ): ResolvedHumanAudio | null {
   if (quranRef) {
     return buildMuhammadJibreelRange(
@@ -156,52 +190,29 @@ export function resolveHumanAudioForIdOrText(
   }
 
   const normalizedId = id.replace(/^dhikr_/, '');
-  if (DHIKR_ID_HUMAN_AUDIO[normalizedId]) {
-    return DHIKR_ID_HUMAN_AUDIO[normalizedId]();
-  }
-  if (DHIKR_ID_HUMAN_AUDIO[id]) {
-    return DHIKR_ID_HUMAN_AUDIO[id]();
+  const mappedRef = QURAN_DHIKR_ID_MAP[normalizedId] || QURAN_DHIKR_ID_MAP[id];
+  if (mappedRef) {
+    return buildMuhammadJibreelRange(
+      mappedRef.surah,
+      mappedRef.fromAyah,
+      mappedRef.toAyah ?? mappedRef.fromAyah
+    );
   }
 
-  // Content-based automatic detection for embedded Quranic verses anywhere in the app
+  // Only match content-based Quranic audio when the text is primarily that Quranic verse/dua
+  // (avoid hijacking long scholarly essays that merely mention a short phrase in passing).
   const clean = stripDiacriticsSimple(textAr);
-  if (clean.includes('الله لا اله الا هو الحي القيوم')) {
-    return buildMuhammadJibreelRange(2, 255, 255);
+  if (clean.length <= 420) {
+    for (const sig of QURAN_CONTENT_SIGNATURES) {
+      if (sig.mustInclude.every((phrase) => clean.includes(phrase))) {
+        return buildMuhammadJibreelRange(
+          sig.ref.surah,
+          sig.ref.fromAyah,
+          sig.ref.toAyah ?? sig.ref.fromAyah
+        );
+      }
+    }
   }
-  if (clean.includes('الحمد لله رب العالمين') && clean.includes('غير المغضوب عليهم')) {
-    return buildMuhammadJibreelRange(1, 1, 7);
-  }
-  if (clean.includes('قل هو الله احد') && clean.includes('الله الصمد')) {
-    return buildMuhammadJibreelRange(112, 1, 4);
-  }
-  if (clean.includes('قل اعوذ برب الفلق')) {
-    return buildMuhammadJibreelRange(113, 1, 5);
-  }
-  if (clean.includes('قل اعوذ برب الناس')) {
-    return buildMuhammadJibreelRange(114, 1, 6);
-  }
-  if (clean.includes('لا اله الا انت سبحانك اني كنت من الظالمين')) {
-    return buildMuhammadJibreelRange(21, 87, 87);
-  }
-  if (clean.includes('امن الرسول بما انزل اليه من ربه')) {
-    return buildMuhammadJibreelRange(2, 285, 286);
-  }
-
-  // Content-based match for core Hisn Al-Muslim Adhkar
-  if (clean.includes('اللهم انت ربي لا اله الا انت خلقتني')) return hisnAudio(79);
-  if (clean.includes('اصبحنا واصبح الملك لله') || clean.includes('امسينا وامسى الملك لله')) {
-    return hisnAudio(77);
-  }
-  if (clean.includes('رضيت بالله ربا وبالاسلام دينا')) return hisnAudio(87);
-  if (clean.includes('بسم الله الذي لا يضر مع اسمه شيء')) return hisnAudio(86);
-  if (clean.includes('اعوذ بكلمات الله التامات من شر ما خلق')) return hisnAudio(97);
-  if (clean.includes('باسمك اللهم اموت واحيا')) return hisnAudio(105);
-  if (clean.includes('باسمك ربي وضعت جنبي')) return hisnAudio(102);
-  if (clean.includes('اللهم قني عذابك يوم تبعث عبادك')) return hisnAudio(104);
-  if (clean.includes('الحمد لله الذي احيانا بعد ما اماتنا')) return hisnAudio(1);
-  if (clean.includes('الحمد لله الذي عافاني في جسدي')) return hisnAudio(3);
-  if (clean.includes('لا اله الا الله العظيم الحليم')) return hisnAudio(122);
-  if (clean.includes('اللهم انت السلام ومنك السلام')) return hisnAudio(66);
 
   return null;
 }

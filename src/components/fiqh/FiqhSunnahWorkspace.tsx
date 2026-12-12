@@ -29,6 +29,8 @@ import {
 } from '../../data/fiqhSunnahData';
 import { NEW_FEATURES_LOCALES } from '../../i18n/newFeaturesLocales';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { parseQuranRefFromSource } from '../../lib/humanAdhkarAudioService';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { QuickTadabburDrawer } from '../library/QuickTadabburDrawer';
 import { FiqhSunnahQuizPanel } from './FiqhSunnahQuizPanel';
 
@@ -294,6 +296,11 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                 </h3>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <SpeakArabicButton
+                    id={`fiqh_chapter_${activeEntry.chapter.id}`}
+                    textAr={`${activeEntry.chapter.titleAr}. ${activeEntry.chapter.summaryAr}. ${activeEntry.chapter.rulingsAr.join('. ')}`}
+                    voiceStyle="scholar"
+                  />
                   <button
                     type="button"
                     onClick={() => toggleRead(activeEntry.chapter.id)}
@@ -410,26 +417,38 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                   <span>{nf.fiqhEvidencesHeading}</span>
                 </h4>
                 <div className="grid grid-cols-1 gap-3">
-                  {activeEntry.chapter.evidences.map((ev, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--accent-gold-soft)]/50 p-4 space-y-1.5"
-                    >
-                      <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
-                        {ev.type === 'quran' ? nf.fiqhQuranProof : nf.fiqhHadithProof}
-                      </div>
-                      <p
-                        className={`${
-                          ev.type === 'quran' ? 'font-quran text-lg sm:text-xl leading-loose' : 'text-sm sm:text-base leading-relaxed'
-                        } text-[var(--text-primary)]`}
+                  {activeEntry.chapter.evidences.map((ev, idx) => {
+                    const qRef =
+                      ev.type === 'quran' ? parseQuranRefFromSource(ev.sourceEn) : undefined;
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--accent-gold-soft)]/50 p-4 space-y-1.5"
                       >
-                        {isAr ? ev.textAr : ev.textEn}
-                      </p>
-                      <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                        {isAr ? ev.sourceAr : ev.sourceEn}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                            {ev.type === 'quran' ? nf.fiqhQuranProof : nf.fiqhHadithProof}
+                          </div>
+                          <SpeakArabicButton
+                            id={`fiqh_ev_${activeEntry.chapter.id}_${idx}`}
+                            textAr={ev.textAr}
+                            quranRef={qRef}
+                            voiceStyle={ev.type === 'hadith' ? 'hadith' : 'scholar'}
+                          />
+                        </div>
+                        <p
+                          className={`${
+                            ev.type === 'quran' ? 'font-quran text-lg sm:text-xl leading-loose' : 'text-sm sm:text-base leading-relaxed'
+                          } text-[var(--text-primary)]`}
+                        >
+                          {isAr ? ev.textAr : ev.textEn}
+                        </p>
+                        <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                          {isAr ? ev.sourceAr : ev.sourceEn}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -18,6 +18,8 @@ import {
   fetchShaarawyWrittenTafsir,
   type ShaarawyMediaEpisode,
 } from '../../lib/shaarawyService';
+import { notifyExternalAudioStarted } from '../../lib/offlineSpeechService';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import type { Language } from '../../types/zahed';
 
 export interface ShaarawyAyahPreview {
@@ -68,6 +70,13 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
   const [writtenShaarawy, setWrittenShaarawy] = useState<string>('');
   const [loadingWritten, setLoadingWritten] = useState<boolean>(false);
   const [companionTafsir, setCompanionTafsir] = useState<'shaarawy_text' | 'waseet' | 'muyassar' | 'jalalayn'>('shaarawy_text');
+
+  // Video ALWAYS takes priority over written TTS (saving any active TTS resume checkpoint!)
+  useEffect(() => {
+    if (activeMode === 'both') {
+      notifyExternalAudioStarted('video');
+    }
+  }, [activeMode, selectedEpIdx]);
 
   // Sync fullscreen state with native browser Fullscreen API (desktop)
   useEffect(() => {
@@ -333,6 +342,7 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
                       src={activeEpisode.streamUrl}
                       controls
                       preload="metadata"
+                      onPlay={() => notifyExternalAudioStarted('video')}
                       onError={() => setMediaError(true)}
                       className="w-full max-w-lg"
                     />
@@ -444,7 +454,24 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
                   </select>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeMode === 'read' && (writtenShaarawy || currentAyah.tafsirWaseet || currentAyah.tafsirMuyassar) && (
+                    <SpeakArabicButton
+                      id={`shaarawy-modal-tafsir-${surahNumber}-${currentAyah.numberInSurah}-${companionTafsir}`}
+                      textAr={`تفسير الآية ${currentAyah.numberInSurah} من سورة ${surahNameAr}: ${
+                        companionTafsir === 'shaarawy_text'
+                          ? writtenShaarawy || currentAyah.tafsirWaseet || currentAyah.tafsirMuyassar
+                          : companionTafsir === 'waseet'
+                            ? currentAyah.tafsirWaseet || currentAyah.tafsirMuyassar
+                            : companionTafsir === 'jalalayn'
+                              ? currentAyah.tafsirJalalayn || currentAyah.tafsirMuyassar
+                              : currentAyah.tafsirMuyassar
+                      }`}
+                      speechLang="ar"
+                      voiceStyle="scholar"
+                      compact
+                    />
+                  )}
                   <button
                     type="button"
                     disabled={ayahIdx <= 0}
