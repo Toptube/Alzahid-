@@ -38,21 +38,22 @@ const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.
 const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
-  ar: 'رسالتي لكم',
-  en: 'My Letter to You',
+  ar: 'رسالتي',
+  en: 'My Letter',
   es: 'Mi carta',
   fr: 'Ma lettre',
   nl: 'Mijn brief',
   de: 'Mein Brief',
-  tr: 'Size mesajım',
+  tr: 'Mesajım',
   id: 'Pesan saya',
   it: 'La mia lettera',
 };
 
 interface HeroShellCopy {
   welcomeTitle: string;
-  welcomeSubline: string;
-  welcomeBody: string;
+  manifestoLead: string;
+  manifestoParagraphs: [string, string, string];
+  manifestoClosing: string;
   tourHeading: string;
   tourHint: string;
   prevBtn: string;
@@ -69,10 +70,15 @@ interface HeroShellCopy {
 
 const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   ar: {
-    welcomeTitle: 'مرحباً بك في عالم الزاهد',
-    welcomeSubline: `أكثر من ${TOTAL_COUNT_AR} موسوعة إسلامية وإنسانية موثّقة · بالـ ٩ لغات · وتعمل أوفلاين`,
-    welcomeBody:
-      'هنا لا تجد مجرد صفحات تقرؤها وتغادر، بل بيتاً معرفياً دافئاً يجمع لك المصحف والختمة ومدرّب الحفظ والتسميع والراديو الإسلامي وكبار العلماء والسنّة وفقه الحياة وحاسبات المواريث والزكاة، مع عالم براعم الزاهد للأطفال ورفيق ذكي يمشي معك خطوة بخطوة.',
+    welcomeTitle: 'مرحبًا بك في عالم الزاهد',
+    manifestoLead: 'هنا لا نبني مجرد معرفة دينية… بل نسعى لبناء إنسان.',
+    manifestoParagraphs: [
+      'إنسان لا يكتفي بأن يعرف دينه، بل يجعل الناس ترى أثره في أخلاقه. لا يتحدث عن الأمانة، بل يكون أمينًا. ولا يدعو إلى الرحمة، بل يكون رحيمًا بمن حوله.',
+      'فالدين ليس عبارات تُردَّد، بل إيمان يظهر في السلوك، وأخلاق فرسان تُترجمها الأفعال قبل الأقوال.',
+      'نؤمن أن بناء المجتمع يبدأ ببناء الإنسان؛ إنسان يعرف حق الله، ويحسن معاملة خلقه، ويكون في بيته قدوة، وفي عمله أمينًا، وفي حياته نافعًا. أبًا يصنع الأمان، وأمًا تمنح الحنان، وأسرةً تتربى على الحب والاحترام، وأجيالًا تحمل الخير لمن حولها.',
+    ],
+    manifestoClosing:
+      'فالزاهد ليس فراغ اليد من الدنيا… ولكن فراغ القلب منها؛ أن تعيش فيها بقلبٍ عامر بالإيمان، ويدٍ تنفع، وخُلُقٍ يترك أثرًا طيبًا.',
     tourHeading: 'جولة تفاعلية في كل أقسام عالم الزاهد',
     tourHint: 'اضغط على أي قسم لفتحه مباشرة في صفحة كاملة مع التنقّل بين الأقسام',
     prevBtn: 'السابق',
@@ -88,9 +94,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   en: {
     welcomeTitle: 'Welcome to the World of Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Verified Islamic & Human Encyclopedias · 9 Languages · Offline Ready`,
-    welcomeBody:
-      'More than pages to browse — a calm, living sanctuary bringing together the Quran, Khatmah, Memorization & Voice Check, Live Islamic Radio, Grand Scholars, authentic Sunnah, Zakah & Inheritance calculators, joyful kids games, and your companion Rafiqi.',
+    manifestoLead: 'Here, we do not merely build religious knowledge… we strive to build a human being.',
+    manifestoParagraphs: [
+      'A person who is not content merely knowing their faith, but lets others see its light in their character—who does not just speak of trustworthiness, but is trustworthy; and does not merely preach mercy, but is merciful to everyone around them.',
+      'For faith is not phrases repeated on the tongue, but conviction lived through conduct, and noble chivalry translated into deeds before words.',
+      'We believe that building society begins with building the human being: one who honors the rights of Allah, treats His creation with excellence, leads by example at home, remains honest at work, and brings benefit through life—a father who builds safety, a mother who gives tenderness, a family raised on love and respect, and generations carrying goodness to the world.',
+    ],
+    manifestoClosing:
+      'True asceticism (Al-Zahid) is not an empty hand from the world… but a heart free from attachment to it—living in this world with a heart full of faith, a hand that serves, and character that leaves a lasting, gentle mark.',
     tourHeading: 'Interactive Tour of Every World in Al-Zahid',
     tourHint: 'Tap any section to open its full focused guide with Previous / Next navigation',
     prevBtn: 'Previous',
@@ -106,9 +117,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   es: {
     welcomeTitle: 'Bienvenido al mundo de Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enciclopedias verificadas · 9 Idiomas · Listo sin conexión`,
-    welcomeBody:
-      'Más que páginas para leer: un hogar sereno que reúne el Sagrado Corán, Radio Islámica, memorización, Sunnah auténtica, Fiqh y calculadoras de Zakah y Herencia, juegos infantiles y tu compañero Rafiqi.',
+    manifestoLead: 'Aquí no construimos solo conocimiento religioso… buscamos construir al ser humano.',
+    manifestoParagraphs: [
+      'Una persona que no se conforma con conocer su fe, sino que hace visible su huella en su carácter. No habla de la honestidad, sino que es honesta; no solo predica la misericordia, sino que es misericordiosa con quienes la rodean.',
+      'Porque la religión no son frases que se repiten, sino fe que se manifiesta en la conducta y nobleza de espíritu que se traduce en hechos antes que en palabras.',
+      'Creemos que construir la sociedad comienza por construir a la persona: alguien que conoce el derecho de Dios, trata bien a Su creación, es ejemplo en su hogar, íntegro en su trabajo y útil en su vida; un padre que brinda seguridad, una madre que regala ternura, una familia criada en el amor y el respeto, y generaciones que llevan el bien a su alrededor.',
+    ],
+    manifestoClosing:
+      'Ser Al-Zahid no significa tener las manos vacías del mundo… sino el corazón libre de apego a él: vivir en él con un corazón lleno de fe, una mano que ayuda y una ética que deja una huella noble.',
     tourHeading: 'Recorrido interactivo por cada sección de Al-Zahid',
     tourHint: 'Toca cualquier sección para abrir su guía completa con navegación Anterior / Siguiente',
     prevBtn: 'Anterior',
@@ -124,9 +140,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   fr: {
     welcomeTitle: 'Bienvenue dans l’univers d’Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Encyclopédies vérifiées · 9 Langues · Hors ligne`,
-    welcomeBody:
-      'Un espace apaisant réunissant le Saint Coran, la Radio Islamique, la mémorisation, la Sunnah, les calculateurs de Zakat et d’Héritage, les jeux pour enfants et votre compagnon Rafiqi.',
+    manifestoLead: 'Ici, nous ne bâtissons pas un simple savoir religieux… nous œuvrons à bâtir un être humain.',
+    manifestoParagraphs: [
+      'Un être qui ne se contente pas de connaître sa foi, mais qui en laisse rayonner l’effet dans son caractère. Il ne parle pas d’honnêteté, il est honnête ; il n’appelle pas seulement à la miséricorde, il est miséricordieux envers ceux qui l’entourent.',
+      'Car la religion n’est pas faite de paroles répétées, mais d’une foi qui se révèle dans le comportement, et d’une noblesse d’âme qui s’exprime par les actes avant les mots.',
+      'Nous croyons que bâtir la société commence par bâtir l’être humain : celui qui connaît le droit de Dieu, traite avec bonté Sa création, est un modèle dans son foyer, loyal dans son travail et utile dans sa vie — un père qui offre la sécurité, une mère qui donne la tendresse, une famille élevée dans l’amour et le respect, et des générations porteuses de bien.',
+    ],
+    manifestoClosing:
+      'Car le véritable renoncement (Al-Zahid) n’est pas d’avoir les mains vides de ce monde… mais d’en avoir le cœur libre : y vivre avec un cœur habité par la foi, une main qui sert et un caractère qui laisse une belle empreinte.',
     tourHeading: 'Visite interactive de tous les espaces d’Al-Zahid',
     tourHint: 'Touchez une rubrique pour ouvrir son aperçu complet avec navigation Précédent / Suivant',
     prevBtn: 'Précédent',
@@ -142,9 +163,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   nl: {
     welcomeTitle: 'Welkom in de wereld van Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Geverifieerde Encyclopedieën · 9 Talen · Offline klaar`,
-    welcomeBody:
-      'Een rustige kennisomgeving met de Edele Koran, Islamitische Radio, memorisatie, authentieke Sunnah, Zakaat- & Erfeniscalculators, kinderspellen en uw metgezel Rafiqi.',
+    manifestoLead: 'Hier bouwen wij niet alleen religieuze kennis op… wij streven ernaar een mens te vormen.',
+    manifestoParagraphs: [
+      'Een mens die niet enkel zijn geloof kent, maar anderen de vrucht ervan laat zien in zijn karakter. Hij praat niet over betrouwbaarheid, maar is betrouwbaar; en roept niet alleen op tot barmhartigheid, maar is barmhartig voor iedereen om zich heen.',
+      'Want geloof bestaat niet uit herhaalde woorden, maar uit overtuiging die zichtbaar wordt in gedrag, en edele ridderlijkheid die zich toont in daden vóór woorden.',
+      'Wij geloven dat het opbouwen van de samenleving begint bij het opbouwen van de mens: iemand die het recht van Allah kent, Zijn schepping goed behandelt, thuis een voorbeeld is, eerlijk is in zijn werk en van nut is in zijn leven — een vader die veiligheid biedt, een moeder die tederheid schenkt, een gezin opgevoed in liefde en respect, en generaties die goedheid brengen.',
+    ],
+    manifestoClosing:
+      'Al-Zahid betekent niet lege handen van de wereld… maar een hart dat er vrij van is: leven met een hart vol geloof, een helpende hand en een karakter dat een blijvende goede indruk achterlaat.',
     tourHeading: 'Interactieve rondleiding door alle onderdelen van Al-Zahid',
     tourHint: 'Tik op een onderdeel om direct het volledige overzicht te openen',
     prevBtn: 'Vorige',
@@ -160,9 +186,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   de: {
     welcomeTitle: 'Willkommen in der Welt von Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Geprüfte Enzyklopädien · 9 Sprachen · Offline bereit`,
-    welcomeBody:
-      'Ein ruhiger Wissensraum für Koran, Islamisches Radio, Auswendiglernen, authentische Sunnah, Zakah- & Erbrechtsrechner, Kinderspiele sowie Ihren Begleiter Rafiqi.',
+    manifestoLead: 'Hier vermitteln wir nicht bloß religiöses Wissen… wir streben danach, einen Menschen zu formen.',
+    manifestoParagraphs: [
+      'Einen Menschen, dem es nicht genügt, seinen Glauben zu kennen, sondern der dessen Wirkung in seinem Charakter sichtbar macht. Er redet nicht über Aufrichtigkeit, sondern ist aufrichtig; er ruft nicht nur zur Barmherzigkeit auf, sondern ist barmherzig zu allen um ihn herum.',
+      'Denn Religion besteht nicht aus wiederholten Phrasen, sondern aus Glauben, der sich im Verhalten zeigt, und edler Ritterlichkeit, die Taten vor Worte stellt.',
+      'Wir glauben, dass der Aufbau der Gesellschaft beim Menschen beginnt: einem Menschen, der das Recht Gottes kennt, Seine Schöpfung gut behandelt, zu Hause ein Vorbild ist, in seiner Arbeit ehrlich und in seinem Leben nützlich bleibt — ein Vater, der Geborgenheit schenkt, eine Mutter, die Wärme gibt, eine Familie, die in Liebe und Respekt wächst, und Generationen, die Gutes in die Welt tragen.',
+    ],
+    manifestoClosing:
+      'Wahrer Verzicht (Al-Zahid) bedeutet nicht leere Hände von der Welt… sondern ein Herz, das frei von ihr ist: in ihr zu leben mit einem Herzen voller Glauben, einer helfenden Hand und einem Charakter, der eine gute Spur hinterlässt.',
     tourHeading: 'Interaktive Tour durch alle Bereiche von Al-Zahid',
     tourHint: 'Tippen Sie auf einen Bereich, um die vollständige Übersicht direkt zu öffnen',
     prevBtn: 'Zurück',
@@ -178,9 +209,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   tr: {
     welcomeTitle: 'Al-Zahid Dünyasına Hoş Geldiniz',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Doğrulanmış Ansiklopedi · 9 Dil · Çevrimdışı Hazır`,
-    welcomeBody:
-      'Kur’an, İslami Radyo, ezber eğitmeni, sahih Sünnet, Zekat ve Miras hesaplayıcıları, çocuk oyunları ve yol arkadaşınız Rafiqi tek çatıda.',
+    manifestoLead: 'Burada yalnızca dinî bilgi inşa etmiyoruz… bir insan inşa etmeye gayret ediyoruz.',
+    manifestoParagraphs: [
+      'Dinini sadece bilmekle yetinmeyen, onun izini ahlakında insanlara gösteren bir insan. Emanetten söz etmekle kalmayıp emin olan; merhamete yalnızca çağırmayıp çevresine merhametle yaklaşan bir insan.',
+      'Çünkü din, dilde tekrarlanan cümleler değil; davranışa yansıyan iman ve sözden önce eylemle tercüme edilen asil bir ahlaktır.',
+      'İnanıyoruz ki toplumu inşa etmek insanı inşa etmekle başlar: Allah’ın hakkını bilen, yaratılmışlara güzel davranan, evinde örnek, işinde dürüst, hayatında faydalı olan bir insan; güven veren bir baba, şefkat sunan bir anne, sevgi ve saygıyla büyüyen bir aile ve çevresine iyilik taşıyan nesiller.',
+    ],
+    manifestoClosing:
+      'Gerçek zühd (Ez-Zahid), elin dünyadan boş olması değil… kalbin dünyadan arınmış olmasıdır: imanla dolu bir kalp, fayda sunan bir el ve güzel iz bırakan bir ahlakla bu dünyada yaşamak.',
     tourHeading: 'Al-Zahid’in Tüm Bölümlerinde Etkileşimli Tur',
     tourHint: 'Tam sayfa rehberini açmak için herhangi bir bölüme dokunun',
     prevBtn: 'Önceki',
@@ -196,9 +232,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   id: {
     welcomeTitle: 'Selamat Datang di Dunia Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ensiklopedia Terverifikasi · 9 Bahasa · Siap Offline`,
-    welcomeBody:
-      'Rumah ilmu tenang yang memadukan Al-Qur’an, Radio Islami, pelatih hafalan, Sunnah shahih, kalkulator Zakat & Waris, permainan anak, serta sahabat Rafiqi.',
+    manifestoLead: 'Di sini kami tidak sekadar membangun pengetahuan agama… kami berupaya membangun manusia.',
+    manifestoParagraphs: [
+      'Manusia yang tidak cukup hanya mengetahui agamanya, melainkan membuat orang lain melihat pengaruhnya dalam akhlaknya. Tidak sekadar berbicara tentang amanah, tetapi menjadi pribadi yang amanah; tidak sekadar menyeru pada kasih sayang, tetapi menjadi penyayang bagi sesama.',
+      'Sebab agama bukanlah ungkapan yang sekadar diulang, melainkan iman yang tampak dalam perilaku, dan akhlak kesatria yang diwujudkan melalui perbuatan sebelum perkataan.',
+      'Kami percaya membangun masyarakat dimulai dari membangun manusia: pribadi yang mengenal hak Allah, berbuat baik kepada makhluk-Nya, menjadi teladan di rumah, jujur dalam pekerjaan, dan bermanfaat dalam hidupnya — ayah yang menghadirkan rasa aman, ibu yang mencurahkan kasih sayang, keluarga yang tumbuh atas cinta dan hormat, serta generasi yang membawa kebaikan bagi sekitar.',
+    ],
+    manifestoClosing:
+      'Sebab zahid bukanlah kosongnya tangan dari dunia… melainkan kosongnya hati dari keterikatan padanya: hidup di dalamnya dengan hati penuh iman, tangan yang memberi manfaat, dan akhlak yang meninggalkan jejak kebaikan.',
     tourHeading: 'Tur Interaktif Lengkap di Dunia Al-Zahid',
     tourHint: 'Ketuk bagian mana saja untuk membuka tampilan penuh dengan tombol Sebelumnya / Berikutnya',
     prevBtn: 'Sebelumnya',
@@ -214,9 +255,14 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   it: {
     welcomeTitle: 'Benvenuto nel mondo di Al-Zahid',
-    welcomeSubline: `${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enciclopedie Verificate · 9 Lingue · Pronto Offline`,
-    welcomeBody:
-      'Una casa serena che unisce Corano, Radio Islamica, memorizzazione, Sunnah autentica, calcolatori Zakah ed Eredità, giochi per bambini e il compagno Rafiqi.',
+    manifestoLead: 'Qui non costruiamo soltanto conoscenza religiosa… ci impegniamo a costruire un essere umano.',
+    manifestoParagraphs: [
+      'Una persona che non si accontenta di conoscere la propria fede, ma ne lascia vedere il frutto nel proprio carattere. Non parla di lealtà, ma è leale; non predica soltanto la misericordia, ma è misericordiosa verso chi le sta accanto.',
+      'Perché la religione non è fatta di frasi ripetute, ma di una fede che si rivela nella condotta e di una nobiltà d’animo espressa nei fatti prima che nelle parole.',
+      'Crediamo che costruire la società inizi dal costruire la persona: chi conosce il diritto di Dio, tratta bene la Sua creazione, è d’esempio in casa, onesto nel lavoro e utile nella vita — un padre che dona sicurezza, una madre che offre tenerezza, una famiglia cresciuta nell’amore e nel rispetto, e generazioni che portano il bene intorno a sé.',
+    ],
+    manifestoClosing:
+      'Poiché essere Al-Zahid non significa avere le mani vuote dal mondo… ma avere il cuore libero da esso: viverci con un cuore colmo di fede, una mano che aiuta e un carattere che lascia un’impronta buona.',
     tourHeading: 'Tour interattivo di tutti i mondi di Al-Zahid',
     tourHint: 'Tocca una sezione per aprirla a schermo intero con navigazione Indietro / Avanti',
     prevBtn: 'Indietro',
@@ -1148,9 +1194,22 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   extraHeroButtons,
 }) => {
   const { lang, locale, navigate } = useApp();
-  const { settings } = useCms();
+  const { settings, resolvedHeroManifestoBgUrl } = useCms();
   const isAr = lang === 'ar';
   const copy = HERO_SHELL_COPY[locale] || HERO_SHELL_COPY.ar;
+
+  const showHeroManifestoBg =
+    settings.theme.heroManifestoBgVisible !== false &&
+    Boolean(resolvedHeroManifestoBgUrl?.trim());
+  const heroManifestoBgOpacity = Math.min(
+    0.75,
+    Math.max(
+      0.04,
+      typeof settings.theme.heroManifestoBgOpacity === 'number'
+        ? settings.theme.heroManifestoBgOpacity
+        : 0.14
+    )
+  );
 
   const orderedStations = useMemo(() => {
     const hidden = new Set(settings.menu.hiddenTourIds || []);
@@ -1431,27 +1490,59 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
   return (
     <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-5 sm:px-7 sm:py-7 space-y-6">
-      {/* 1. Warm Story Welcome + Compact Delicate Founder's Letter Trigger */}
-      <div className="space-y-2">
-        <div className="flex flex-nowrap items-center justify-between gap-2.5">
-          <h1 className="font-editorial text-[15px] sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight min-w-0 truncate">
-            {copy.welcomeTitle}
-          </h1>
-          <button
-            type="button"
-            onClick={openFounderLetterModal}
-            className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 rounded-xl border-2 border-[var(--zahed-gold)]/75 bg-[var(--zahed-gold)]/12 hover:bg-[var(--zahed-gold)]/22 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
+      {/* 1. Al-Zahid Editorial Manifesto + Compact "رسالتي" Trigger (Optional Translucent Background Behind Text ONLY) */}
+      <div
+        className={`relative overflow-hidden rounded-2xl ${
+          showHeroManifestoBg
+            ? 'px-4 py-5 sm:px-6 sm:py-6 border border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]'
+            : 'py-1'
+        }`}
+      >
+        {showHeroManifestoBg && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
           >
-            <MailOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--zahed-gold)] shrink-0" />
-            <span>{FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.en}</span>
-          </button>
+            <img
+              src={resolvedHeroManifestoBgUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center"
+              style={{ opacity: heroManifestoBgOpacity }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-surface)]/35 via-transparent to-[var(--bg-surface)]/55" />
+          </div>
+        )}
+
+        <div className="relative z-10 space-y-4">
+          <div className="flex flex-nowrap items-center justify-between gap-2.5">
+            <h1 className="font-editorial text-lg sm:text-2xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight min-w-0 truncate">
+              {copy.welcomeTitle}
+            </h1>
+            <button
+              type="button"
+              onClick={openFounderLetterModal}
+              className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 rounded-xl border-2 border-[var(--zahed-gold)]/75 bg-[var(--bg-surface)]/90 hover:bg-[var(--zahed-gold)]/20 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
+            >
+              <MailOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--zahed-gold)] shrink-0" />
+              <span>{FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.en}</span>
+            </button>
+          </div>
+
+          <p className="font-editorial text-base sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-snug max-w-3xl text-balance">
+            {copy.manifestoLead}
+          </p>
+
+          <div className="space-y-3 max-w-3xl text-sm sm:text-[15px] text-[var(--text-primary)]/90 dark:text-[var(--zahed-ivory)]/92 leading-relaxed">
+            {copy.manifestoParagraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
+          </div>
+
+          <p className="pt-3 border-t border-[var(--accent-gold-line)]/70 font-editorial text-sm sm:text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] max-w-3xl leading-relaxed">
+            {copy.manifestoClosing}
+          </p>
         </div>
-        <p className="text-xs sm:text-sm font-bold text-[var(--accent-secondary)]">
-          {copy.welcomeSubline}
-        </p>
-        <p className="text-sm text-[var(--text-secondary)] max-w-3xl leading-relaxed pt-0.5">
-          {copy.welcomeBody}
-        </p>
       </div>
 
       {/* 2. Compact 2-Column Mobile Grid for All 12 Interactive Worlds (Tap opens Full-Page Station View!) */}

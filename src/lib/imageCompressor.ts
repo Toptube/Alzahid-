@@ -1,4 +1,4 @@
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
 
 export interface CompressedImageResult {
@@ -215,5 +215,18 @@ export async function compressAndUploadCmsMedia(
       storageType: 'compressed_inline',
       stats,
     };
+  }
+}
+
+/**
+ * Best-effort cleanup of a replaced or deleted Firebase Storage asset so old images never linger.
+ */
+export async function deleteFirebaseStorageUrlIfPossible(url?: string): Promise<void> {
+  if (!url || !url.startsWith('https://firebasestorage.googleapis.com/')) return;
+  try {
+    const fileRef = ref(storage, url);
+    await deleteObject(fileRef);
+  } catch {
+    // Ignore if already deleted or storage rules do not permit deletion
   }
 }

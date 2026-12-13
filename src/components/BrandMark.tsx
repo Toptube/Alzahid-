@@ -17,8 +17,8 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
   className = '',
 }) => {
   const { lang } = useApp();
-  const { settings } = useCms();
-  const logoSrc = settings.theme.logoUrl?.trim() || OFFICIAL_LOGO_SRC;
+  const { settings, resolvedLogoUrl } = useCms();
+  const logoSrc = resolvedLogoUrl?.trim() || settings.theme.logoUrl?.trim() || OFFICIAL_LOGO_SRC;
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {

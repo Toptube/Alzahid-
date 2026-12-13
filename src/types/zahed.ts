@@ -297,6 +297,12 @@ export interface CmsThemeConfig {
   fontDisplayEn: string;
   fontBodyEn: string;
   logoUrl: string;
+  logoMediaId?: string;
+  preserveOriginalLogo?: boolean;
+  heroManifestoBgUrl?: string;
+  heroManifestoBgMediaId?: string;
+  heroManifestoBgVisible?: boolean;
+  heroManifestoBgOpacity?: number;
 }
 
 export interface CmsLocalizedLabelOverride {

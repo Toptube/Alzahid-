@@ -8,6 +8,7 @@ import {
   DatabaseBackup,
   Download,
   Eye,
+  EyeOff,
   FileEdit,
   FileSpreadsheet,
   History,
@@ -45,6 +46,7 @@ import { useChatbot } from '../context/ChatbotContext';
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { HUMAN_EDITORIAL_DRAFTS, type EditorialCopyDraft } from '../data/editorialDrafts';
 import { db } from '../lib/firebase';
+import { OFFICIAL_LOGO_SRC } from '../components/BrandMark';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { AdminBlockEditor } from '../components/admin/AdminBlockEditor';
 import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
@@ -125,6 +127,8 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
     allPages,
     mediaLibrary,
     revisions,
+    resolvedHeroManifestoBgUrl,
+    resolvedLogoUrl,
     loadStaffCmsData,
     saveSiteSettings,
     saveCmsPage,
@@ -159,6 +163,8 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
 
   // Settings drafts (Theme, Menu, Global Buttons)
   const [settingsDraft, setSettingsDraft] = useState<CmsSiteSettings>(settings);
+  const [localHeroBgPreview, setLocalHeroBgPreview] = useState<string>('');
+  const [localLogoPreview, setLocalLogoPreview] = useState<string>('');
 
   // Media upload state
   const [mediaAltAr, setMediaAltAr] = useState('');
@@ -463,6 +469,162 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       );
     } catch {
       notify('err', isAr ? 'تعذّر حفظ الإعدادات.' : 'Failed to save settings.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadHeroManifestoBg = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isEditor) return;
+    setBusy(true);
+    try {
+      const oldMediaId = settingsDraft.theme.heroManifestoBgMediaId?.trim() || '';
+      const uploaded = await uploadCompressedMedia(
+        file,
+        'خلفية مقدّمة صفحة الهبوط',
+        'Landing Manifesto Backdrop'
+      );
+      const isDirectRemote = uploaded.storageType === 'firebase_storage';
+      const nextSettings: CmsSiteSettings = {
+        ...settingsDraft,
+        theme: {
+          ...settingsDraft.theme,
+          heroManifestoBgUrl: isDirectRemote ? uploaded.url : '',
+          heroManifestoBgMediaId: uploaded.id,
+          heroManifestoBgVisible: true,
+          heroManifestoBgOpacity:
+            typeof settingsDraft.theme.heroManifestoBgOpacity === 'number'
+              ? settingsDraft.theme.heroManifestoBgOpacity
+              : 0.14,
+        },
+      };
+      setLocalHeroBgPreview(uploaded.url);
+      setSettingsDraft(nextSettings);
+      await saveSiteSettings(nextSettings, 'تحديث صورة خلفية مقدّمة صفحة الهبوط');
+      if (oldMediaId && oldMediaId !== uploaded.id && isSuperAdmin) {
+        await deleteMediaItem(oldMediaId).catch(() => undefined);
+      }
+      notify(
+        'ok',
+        isAr
+          ? `تم رفع صورة خلفية مقدّمة صفحة الهبوط وحذف الصورة السابقة تلقائياً (${uploaded.compressedKB} KB).`
+          : `Uploaded landing intro backdrop and cleaned up the previous image (${uploaded.compressedKB} KB).`
+      );
+    } catch {
+      notify(
+        'err',
+        isAr ? 'تعذّر رفع صورة الخلفية. جرّب صورة أخرى.' : 'Failed to upload backdrop image.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteHeroManifestoBg = async () => {
+    if (!isEditor) return;
+    setBusy(true);
+    try {
+      const oldMediaId = settingsDraft.theme.heroManifestoBgMediaId?.trim() || '';
+      const nextSettings: CmsSiteSettings = {
+        ...settingsDraft,
+        theme: {
+          ...settingsDraft.theme,
+          heroManifestoBgUrl: '',
+          heroManifestoBgMediaId: '',
+        },
+      };
+      setLocalHeroBgPreview('');
+      setSettingsDraft(nextSettings);
+      await saveSiteSettings(nextSettings, 'حذف صورة خلفية مقدّمة صفحة الهبوط');
+      if (oldMediaId && isSuperAdmin) {
+        await deleteMediaItem(oldMediaId).catch(() => undefined);
+      }
+      notify(
+        'ok',
+        isAr
+          ? 'تم حذف صورة خلفية المقدّمة نهائياً، وسيظهر الكلام مباشرةً على خلفية الصفحة.'
+          : 'Backdrop image permanently deleted; intro text now renders directly on the page canvas.'
+      );
+    } catch {
+      notify('err', isAr ? 'تعذّر حذف صورة الخلفية.' : 'Failed to delete backdrop image.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadProgramLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isEditor) return;
+    setBusy(true);
+    try {
+      const oldLogoMediaId = settingsDraft.theme.logoMediaId?.trim() || '';
+      const preserveOriginal = settingsDraft.theme.preserveOriginalLogo !== false;
+      const uploaded = await uploadCompressedMedia(
+        file,
+        'شعار وأيقونة برنامج الزاهد',
+        'Al-Zahid Program Logo'
+      );
+      const isDirectRemote = uploaded.storageType === 'firebase_storage';
+      const nextSettings: CmsSiteSettings = {
+        ...settingsDraft,
+        theme: {
+          ...settingsDraft.theme,
+          logoUrl: isDirectRemote ? uploaded.url : OFFICIAL_LOGO_SRC,
+          logoMediaId: uploaded.id,
+          preserveOriginalLogo: preserveOriginal,
+        },
+      };
+      setLocalLogoPreview(uploaded.url);
+      setSettingsDraft(nextSettings);
+      await saveSiteSettings(nextSettings, 'تحديث شعار وأيقونة البرنامج');
+      if (oldLogoMediaId && oldLogoMediaId !== uploaded.id && isSuperAdmin) {
+        await deleteMediaItem(oldLogoMediaId).catch(() => undefined);
+      }
+      notify(
+        'ok',
+        isAr
+          ? preserveOriginal
+            ? 'تم اعتماد الشعار الجديد مع الاحتفاظ بالشعار الرسمي الأصلي جاهزاً للاسترجاع الفوري.'
+            : 'تم إحلال وتجديد الشعار بنجاح وحذف الصورة السابقة تلقائياً.'
+          : 'Program logo updated successfully.'
+      );
+    } catch {
+      notify('err', isAr ? 'تعذّر رفع الشعار الجديد.' : 'Failed to upload logo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestoreOfficialLogo = async () => {
+    if (!isEditor) return;
+    setBusy(true);
+    try {
+      const oldLogoMediaId = settingsDraft.theme.logoMediaId?.trim() || '';
+      const nextSettings: CmsSiteSettings = {
+        ...settingsDraft,
+        theme: {
+          ...settingsDraft.theme,
+          logoUrl: OFFICIAL_LOGO_SRC,
+          logoMediaId: '',
+        },
+      };
+      setLocalLogoPreview('');
+      setSettingsDraft(nextSettings);
+      await saveSiteSettings(nextSettings, 'استرجاع الشعار الرسمي الأصلي للزاهد');
+      if (oldLogoMediaId && isSuperAdmin) {
+        await deleteMediaItem(oldLogoMediaId).catch(() => undefined);
+      }
+      notify(
+        'ok',
+        isAr
+          ? 'تم استرجاع الشعار الرسمي الأصلي للزاهد وحذف الشعار البديل السابق.'
+          : 'Official Al-Zahid emblem restored and previous custom logo cleaned up.'
+      );
+    } catch {
+      notify('err', isAr ? 'تعذّر استرجاع الشعار الرسمي.' : 'Failed to restore official logo.');
     } finally {
       setBusy(false);
     }
@@ -2015,31 +2177,350 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
             </div>
           </div>
 
-          {/* Logo Override */}
-          <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center gap-4">
-            <img
-              src={settingsDraft.theme.logoUrl || DEFAULT_CMS_THEME.logoUrl}
-              alt="Logo preview"
-              className="w-16 h-16 rounded-2xl object-contain border border-[var(--accent-gold)] bg-[var(--bg-surface)] shrink-0"
-            />
-            <div className="flex-1 space-y-1.5">
-              <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                {isAr ? 'رابط الشعار (يُترك افتراضياً للشعار الرسمي للزاهد)' : 'Logo URL (defaults to official Al-Zahid emblem)'}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={settingsDraft.theme.logoUrl}
-                onChange={(e) =>
-                  setSettingsDraft((prev) => ({
-                    ...prev,
-                    theme: { ...prev.theme, logoUrl: e.target.value },
-                  }))
-                }
-                className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs"
-              />
-            </div>
-          </div>
+          {/* Landing Page Manifesto Background Control (Behind Intro Text ONLY — Separate from Logo) */}
+          {(() => {
+            const activeBgPreview =
+              localHeroBgPreview ||
+              settingsDraft.theme.heroManifestoBgUrl?.trim() ||
+              (settingsDraft.theme.heroManifestoBgMediaId ? resolvedHeroManifestoBgUrl : '');
+            const isBgVisible = settingsDraft.theme.heroManifestoBgVisible !== false;
+            const bgOpacity = Math.min(
+              0.75,
+              Math.max(
+                0.04,
+                typeof settingsDraft.theme.heroManifestoBgOpacity === 'number'
+                  ? settingsDraft.theme.heroManifestoBgOpacity
+                  : 0.14
+              )
+            );
+            const transparencyPercent = Math.round((1 - bgOpacity) * 100);
+            const clarityPercent = Math.round(bgOpacity * 100);
+
+            return (
+              <div className="p-5 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                      <ImageIcon className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'خلفية مقدّمة صفحة الهبوط (خلف النص الترحيبي فقط)'
+                          : 'Landing Page Intro Backdrop (Behind Manifesto Text Only)'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+                      {isAr
+                        ? 'تظهر هذه الصورة بشفافية عالية بين خلفية الصفحة الطبيعية وبين نص المقدّمة قبل الجولة التعريفية فقط (ولا علاقة لها بشعار البرنامج). عند رفع صورة جديدة تُحذف القديمة تلقائياً.'
+                        : 'Renders softly between the normal page canvas and the landing intro text only (completely separate from the app logo). Uploading a new image automatically removes the previous one.'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {activeBgPreview
+                          ? isAr
+                            ? 'تغيير الصورة (حذف القديمة)'
+                            : 'Replace Image'
+                          : isAr
+                            ? 'رفع صورة خلفية'
+                            : 'Upload Backdrop'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={busy || !isEditor}
+                        onChange={handleUploadHeroManifestoBg}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={busy || !isEditor}
+                      onClick={() =>
+                        setSettingsDraft((prev) => ({
+                          ...prev,
+                          theme: {
+                            ...prev.theme,
+                            heroManifestoBgVisible: !(prev.theme.heroManifestoBgVisible !== false),
+                          },
+                        }))
+                      }
+                      className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        isBgVisible
+                          ? 'border-[var(--accent-gold)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                          : 'border-[var(--border-strong)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isBgVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>
+                        {isBgVisible
+                          ? isAr
+                            ? 'الخلفية ظاهرة (اضغط للإخفاء)'
+                            : 'Backdrop Visible (Hide)'
+                          : isAr
+                            ? 'الخلفية مخفية (اضغط للإظهار)'
+                            : 'Backdrop Hidden (Show)'}
+                      </span>
+                    </button>
+
+                    {activeBgPreview && (
+                      <button
+                        type="button"
+                        disabled={busy || !isEditor}
+                        onClick={handleDeleteHeroManifestoBg}
+                        className="min-h-[40px] px-3 py-2 rounded-xl border border-rose-500/40 text-rose-700 dark:text-rose-300 bg-rose-500/5 hover:bg-rose-500/15 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'حذف الصورة' : 'Delete Image'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Opacity / Transparency Slider */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                        <span>
+                          {isAr ? 'التحكم في درجة شفافية الخلفية' : 'Backdrop Transparency Control'}
+                        </span>
+                        <span className="tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold">
+                          {isAr
+                            ? `الشفافية ${transparencyPercent}% (وضوح الصورة ${clarityPercent}%)`
+                            : `Transparency ${transparencyPercent}% (Opacity ${clarityPercent}%)`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={4}
+                        max={65}
+                        step={1}
+                        value={clarityPercent}
+                        onChange={(e) => {
+                          const nextOpacity = Number(e.target.value) / 100;
+                          setSettingsDraft((prev) => ({
+                            ...prev,
+                            theme: {
+                              ...prev.theme,
+                              heroManifestoBgOpacity: nextOpacity,
+                            },
+                          }));
+                        }}
+                        className="w-full accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer"
+                      />
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <span>{isAr ? 'شفافية عالية جداً (أهدأ)' : 'Ultra-Subtle (4%)'}</span>
+                        <span>{isAr ? 'متوازن (١٤٪)' : 'Balanced (14%)'}</span>
+                        <span>{isAr ? 'وضوح أعلى (٦٥٪)' : 'Stronger (65%)'}</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        {isAr
+                          ? 'أو الصق رابط صورة مباشر (اختياري)'
+                          : 'Or paste a direct image URL (optional)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        placeholder="https://..."
+                        value={settingsDraft.theme.heroManifestoBgUrl || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setLocalHeroBgPreview('');
+                          setSettingsDraft((prev) => ({
+                            ...prev,
+                            theme: {
+                              ...prev.theme,
+                              heroManifestoBgUrl: val,
+                              heroManifestoBgMediaId: val.trim()
+                                ? ''
+                                : prev.theme.heroManifestoBgMediaId,
+                            },
+                          }));
+                        }}
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Preview Box of Text Over Normal Canvas + Translucent Image */}
+                  <div className="relative overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 min-h-[132px] flex flex-col justify-center">
+                    {activeBgPreview && isBgVisible && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+                      >
+                        <img
+                          src={activeBgPreview}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-center"
+                          style={{ opacity: bgOpacity }}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-surface)]/35 via-transparent to-[var(--bg-surface)]/55" />
+                      </div>
+                    )}
+                    <div className="relative z-10 space-y-1.5">
+                      <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                        {isAr ? 'معاينة حية لخلفية الكلام' : 'Live Text-Over-Backdrop Preview'}
+                      </div>
+                      <div className="font-editorial text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+                        {isAr ? 'مرحبًا بك في عالم الزاهد' : 'Welcome to the World of Al-Zahid'}
+                      </div>
+                      <p className="text-xs text-[var(--text-primary)]/90 leading-relaxed">
+                        {isAr
+                          ? 'هنا لا نبني مجرد معرفة دينية… بل نسعى لبناء إنسان.'
+                          : 'Here, we do not merely build religious knowledge… we strive to build a human being.'}
+                      </p>
+                      {!activeBgPreview && (
+                        <div className="text-[11px] text-[var(--text-muted)] pt-1">
+                          {isAr
+                            ? 'لا توجد صورة مرفوعة حالياً — يظهر النص مباشرة على خلفية الصفحة.'
+                            : 'No backdrop uploaded yet — text renders directly on the page background.'}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Primary Program Logo / Icon Control (Independent from Backgrounds, with Preserve vs Replace Toggle) */}
+          {(() => {
+            const activeLogoPreview =
+              localLogoPreview ||
+              resolvedLogoUrl ||
+              settingsDraft.theme.logoUrl ||
+              DEFAULT_CMS_THEME.logoUrl;
+            const preserveOriginal = settingsDraft.theme.preserveOriginalLogo !== false;
+            const isCustomLogoActive =
+              Boolean(settingsDraft.theme.logoMediaId) ||
+              (Boolean(settingsDraft.theme.logoUrl?.trim()) &&
+                settingsDraft.theme.logoUrl.trim() !== OFFICIAL_LOGO_SRC);
+
+            return (
+              <div className="p-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <img
+                    src={activeLogoPreview}
+                    alt="Logo preview"
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 rounded-2xl object-contain border border-[var(--accent-gold)] bg-[var(--bg-surface)] shrink-0"
+                  />
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-[var(--text-primary)]">
+                        {isAr
+                          ? 'أيقونة وشعار البرنامج الأساسي (منفصل تماماً عن خلفية المقدّمة)'
+                          : 'Primary Program Logo & Icon (Independent from Page Backdrops)'}
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'رفع شعار جديد' : 'Upload New Logo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={busy || !isEditor}
+                            onChange={handleUploadProgramLogo}
+                            className="sr-only"
+                          />
+                        </label>
+                        {isCustomLogoActive && (
+                          <button
+                            type="button"
+                            disabled={busy || !isEditor}
+                            onClick={handleRestoreOfficialLogo}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--accent-gold)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>
+                              {isAr ? 'استرجاع الشعار الرسمي الأصلي' : 'Restore Official Emblem'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={settingsDraft.theme.logoUrl}
+                      onChange={(e) => {
+                        setLocalLogoPreview('');
+                        setSettingsDraft((prev) => ({
+                          ...prev,
+                          theme: {
+                            ...prev.theme,
+                            logoUrl: e.target.value,
+                            logoMediaId: '',
+                          },
+                        }));
+                      }}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Preserve Original vs Replace-and-Refresh Mode Switch */}
+                <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    <span className="font-bold text-[var(--text-primary)]">
+                      {isAr ? 'سياسة تغيير أيقونة البرنامج:' : 'Program Icon Replacement Policy:'}
+                    </span>{' '}
+                    {preserveOriginal
+                      ? isAr
+                        ? 'الاحتفاظ بالأيقونة الأساسية محفوظة للرجوع إليها في أي وقت مع إظهار الجديدة.'
+                        : 'Keep the original official icon preserved for instant restore while showing the new one.'
+                      : isAr
+                        ? 'إحلال وتجديد مباشر: استبدال الشعار وحذف أي شعار مرفوع سابق تلقائياً.'
+                        : 'Direct replace & refresh: replaces logo and automatically deletes prior uploaded logo.'}
+                  </div>
+                  <div className="inline-flex items-center p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettingsDraft((prev) => ({
+                          ...prev,
+                          theme: { ...prev.theme, preserveOriginalLogo: true },
+                        }))
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        preserveOriginal
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {isAr ? 'الاحتفاظ بالأصلية' : 'Keep Original'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettingsDraft((prev) => ({
+                          ...prev,
+                          theme: { ...prev.theme, preserveOriginalLogo: false },
+                        }))
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        !preserveOriginal
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {isAr ? 'إحلال وتجديد' : 'Replace & Clean'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </section>
       )}
 

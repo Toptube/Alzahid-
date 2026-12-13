@@ -25,7 +25,10 @@ import {
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { OFFICIAL_LOGO_SRC } from '../components/BrandMark';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { compressAndUploadCmsMedia } from '../lib/imageCompressor';
+import {
+  compressAndUploadCmsMedia,
+  deleteFirebaseStorageUrlIfPossible,
+} from '../lib/imageCompressor';
 import {
   detectDeviceType,
   getAgeGroupFromBirthDate,
@@ -57,6 +60,12 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   fontDisplayEn: '"Cormorant Garamond", Georgia, serif',
   fontBodyEn: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
   logoUrl: OFFICIAL_LOGO_SRC,
+  logoMediaId: '',
+  preserveOriginalLogo: true,
+  heroManifestoBgUrl: '',
+  heroManifestoBgMediaId: '',
+  heroManifestoBgVisible: true,
+  heroManifestoBgOpacity: 0.14,
 };
 
 export const DEFAULT_QUICK_LAUNCH_ORDER: string[] = [
@@ -175,6 +184,8 @@ interface CmsContextValue {
   allPages: CmsPageRecord[]; // populated for staff
   mediaLibrary: CmsMediaRecord[];
   revisions: CmsRevisionRecord[];
+  resolvedHeroManifestoBgUrl: string;
+  resolvedLogoUrl: string;
   refreshPublicCms: () => Promise<void>;
   loadStaffCmsData: () => Promise<void>;
   getPublishedHomePage: () => CmsPageRecord | undefined;
@@ -215,6 +226,64 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [allPages, setAllPages] = useState<CmsPageRecord[]>([]);
   const [mediaLibrary, setMediaLibrary] = useState<CmsMediaRecord[]>([]);
   const [revisions, setRevisions] = useState<CmsRevisionRecord[]>([]);
+  const [resolvedHeroManifestoBgUrl, setResolvedHeroManifestoBgUrl] = useState<string>('');
+  const [resolvedLogoUrl, setResolvedLogoUrl] = useState<string>(OFFICIAL_LOGO_SRC);
+
+  // Resolve hero manifesto background image & custom logo (supports direct URL or cms_media document ID)
+  useEffect(() => {
+    let cancelled = false;
+    const directBg = settings.theme.heroManifestoBgUrl?.trim() || '';
+    const bgMediaId = settings.theme.heroManifestoBgMediaId?.trim() || '';
+
+    if (directBg) {
+      setResolvedHeroManifestoBgUrl(directBg);
+    } else if (bgMediaId) {
+      getDoc(doc(db, 'cms_media', bgMediaId))
+        .then((snap) => {
+          if (cancelled) return;
+          if (snap.exists()) {
+            const url = String(snap.data()?.url || '').trim();
+            setResolvedHeroManifestoBgUrl(url);
+          } else {
+            setResolvedHeroManifestoBgUrl('');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setResolvedHeroManifestoBgUrl('');
+        });
+    } else {
+      setResolvedHeroManifestoBgUrl('');
+    }
+
+    const directLogo = settings.theme.logoUrl?.trim() || '';
+    const logoMediaId = settings.theme.logoMediaId?.trim() || '';
+    if (logoMediaId && (!directLogo || directLogo === OFFICIAL_LOGO_SRC)) {
+      getDoc(doc(db, 'cms_media', logoMediaId))
+        .then((snap) => {
+          if (cancelled) return;
+          if (snap.exists()) {
+            const url = String(snap.data()?.url || '').trim();
+            setResolvedLogoUrl(url || OFFICIAL_LOGO_SRC);
+          } else {
+            setResolvedLogoUrl(directLogo || OFFICIAL_LOGO_SRC);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setResolvedLogoUrl(directLogo || OFFICIAL_LOGO_SRC);
+        });
+    } else {
+      setResolvedLogoUrl(directLogo || OFFICIAL_LOGO_SRC);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    settings.theme.heroManifestoBgUrl,
+    settings.theme.heroManifestoBgMediaId,
+    settings.theme.logoUrl,
+    settings.theme.logoMediaId,
+  ]);
 
   // Apply dynamic visual design system tokens to :root whenever settings.theme changes
   useEffect(() => {
@@ -793,9 +862,14 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteMediaItem = useCallback(
     async (mediaId: string) => {
-      if (!isSuperAdmin) return;
+      if (!isSuperAdmin || !mediaId) return;
       const docPath = `cms_media/${mediaId}`;
       try {
+        const existingSnap = await getDoc(doc(db, 'cms_media', mediaId));
+        if (existingSnap.exists()) {
+          const oldUrl = String(existingSnap.data()?.url || '');
+          await deleteFirebaseStorageUrlIfPossible(oldUrl);
+        }
         await deleteDoc(doc(db, 'cms_media', mediaId));
         await writeAuditLog({
           action: 'delete_cms_media',
@@ -869,6 +943,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       allPages,
       mediaLibrary,
       revisions,
+      resolvedHeroManifestoBgUrl,
+      resolvedLogoUrl,
       refreshPublicCms,
       loadStaffCmsData,
       getPublishedHomePage,
@@ -893,6 +969,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       allPages,
       mediaLibrary,
       revisions,
+      resolvedHeroManifestoBgUrl,
+      resolvedLogoUrl,
       refreshPublicCms,
       loadStaffCmsData,
       getPublishedHomePage,
