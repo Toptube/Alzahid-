@@ -7,6 +7,7 @@ import {
   PROPHETIC_GHAZAWAT,
   PROPHETIC_SHAMAIL,
   SEERAH_BIOGRAPHIES,
+  getCompanionIdentityCard,
 } from '../data/seerahComprehensiveData';
 import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
 import { QURANIC_PROPHETS } from '../data/prophetsEncyclopediaData';
@@ -485,10 +486,10 @@ export function searchRafiqiEncyclopediaBrain(params: {
         sectionLabel: isAr ? 'الشمائل المحمدية (للترمذي)' : 'Al-Shama’il al-Muhammadiyyah',
         reference: isAr ? sh.titleAr : sh.titleEn,
         snippet: trimClean(`${isAr ? sh.summaryAr : sh.summaryEn} · ${isAr ? sh.evidenceAr : sh.evidenceEn}`, 280),
-        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'shamail' },
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: sh.id },
         score: sc + 6,
-        introAr: 'إليك من كتاب «الشمائل المحمدية» الموثّق للإمام الترمذي عن وصف الرسول ﷺ وأخلاقه:',
-        introEn: 'Here from Al-Shama’il al-Muhammadiyyah describing the noble character of the Prophet ﷺ:',
+        introAr: 'إليك من كتاب «الشمائل المحمدية» الموثّق للإمام الترمذي (١٢ باباً كاملاً) عن وصف الرسول ﷺ وأخلاقه:',
+        introEn: 'Here from Al-Shama’il al-Muhammadiyyah (12 verified chapters) describing the noble character of the Prophet ﷺ:',
       });
     }
   }
@@ -513,10 +514,10 @@ export function searchRafiqiEncyclopediaBrain(params: {
         sectionLabel: isAr ? 'غزوات الرسول ﷺ والفتوحات' : 'Prophetic Ghazawat & Conquests',
         reference: `${isAr ? gz.nameAr : gz.nameEn} (${isAr ? gz.yearAr : gz.yearEn})`,
         snippet: trimClean(isAr ? gz.summaryAr : gz.summaryEn, 280),
-        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'ghazawat' },
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: gz.id },
         score: sc + 6,
-        introAr: 'إليك من موسوعة «السيرة النبوية والغزوات والفتوحات» الموثّقة:',
-        introEn: 'Here from our Verified Prophetic Seerah & Ghazawat:',
+        introAr: 'إليك من موسوعة «السيرة النبوية والغزوات والمشاهد الكبرى» الموثّقة:',
+        introEn: 'Here from our Verified Prophetic Seerah & Major Ghazawat:',
       });
     }
   }
@@ -565,7 +566,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
             : `${ms.summaryEn} — Source: ${ms.sourceEn}`,
           310
         ),
-        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'prophet_life' },
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: ms.id },
         score: sc + 8,
         introAr: 'إليك من فصول «موسوعة السيرة النبوية الكاملة» الموثّقة من الصحيحين وسيرة ابن هشام والرحيق المختوم:',
         introEn: 'Here from our Complete 63-Year Chronological Seerah (Sahihayn, Ibn Hisham & Al-Raheeq Al-Makhtoum):',
@@ -667,55 +668,111 @@ export function searchRafiqiEncyclopediaBrain(params: {
   const asksMothers =
     fuzzyContainsPhrase(normRaw, 'امهات المؤمنين') ||
     fuzzyContainsPhrase(normRaw, 'زوجات النبي') ||
-    rawLower.includes('mothers of the believers');
+    fuzzyContainsPhrase(normRaw, 'الصحابيات') ||
+    fuzzyContainsPhrase(normRaw, 'فاطمة الزهراء') ||
+    fuzzyContainsPhrase(normRaw, 'ذات النطاقين') ||
+    rawLower.includes('mothers of the believers') ||
+    rawLower.includes('sahabiyyat');
   const asksKhulafa =
     fuzzyContainsPhrase(normRaw, 'الخلفاء الراشدين') ||
     fuzzyContainsPhrase(normRaw, 'الخلفاء الراشدون') ||
-    rawLower.includes('rightly guided caliphs');
+    fuzzyContainsPhrase(normRaw, 'عمر بن عبد العزيز') ||
+    rawLower.includes('rightly guided caliphs') ||
+    rawLower.includes('umar ibn abd al-aziz');
+  const asksTenPromised =
+    fuzzyContainsPhrase(normRaw, 'العشرة المبشرين') ||
+    fuzzyContainsPhrase(normRaw, 'العشرة المبشرون') ||
+    fuzzyContainsPhrase(normRaw, 'المبشرين بالجنة') ||
+    rawLower.includes('ten promised paradise');
   const asksSahabah =
     fuzzyContainsPhrase(normRaw, 'الصحابة') ||
     fuzzyContainsPhrase(normRaw, 'سير الصحابة') ||
-    rawLower.includes('companions');
+    fuzzyContainsPhrase(normRaw, 'ابو ذر') ||
+    fuzzyContainsPhrase(normRaw, 'ابي ذر') ||
+    rawLower.includes('companions') ||
+    rawLower.includes('abu dharr');
+  const asksBioIdentity =
+    fuzzyContainsPhrase(normRaw, 'بطاقة') ||
+    fuzzyContainsPhrase(normRaw, 'نسب') ||
+    fuzzyContainsPhrase(normRaw, 'كنية') ||
+    fuzzyContainsPhrase(normRaw, 'لقب') ||
+    fuzzyContainsPhrase(normRaw, 'ولد') ||
+    fuzzyContainsPhrase(normRaw, 'توفي') ||
+    rawLower.includes('identity') ||
+    rawLower.includes('dossier') ||
+    rawLower.includes('lineage');
+
+  const TEN_PROMISED_SET = new Set([
+    'abu-bakr',
+    'umar-ibn-khattab',
+    'uthman-ibn-affan',
+    'ali-ibn-abi-talib',
+    'abu-ubaydah',
+    'talhah-ibn-ubaydullah',
+    'zubayr-ibn-awwam',
+    'abdurrahman-ibn-awf',
+    'saad-ibn-abi-waqqas',
+    'said-ibn-zayd',
+  ]);
 
   for (const bio of SEERAH_BIOGRAPHIES) {
+    const idCard = getCompanionIdentityCard(bio);
     const m = scoreDocumentAgainstQuery(userMessage, {
-      title: `${bio.nameAr} ${bio.nameEn} ${bio.epithetAr} ${bio.epithetEn}`,
-      subtitle: `${bio.summaryAr} ${bio.summaryEn}`,
-      body: `${bio.biographyAr} ${bio.biographyEn} ${bio.quoteOrVirtueAr}`,
+      title: `${bio.nameAr} ${bio.nameEn} ${bio.epithetAr} ${bio.epithetEn} ${idCard.kunyahAndTitleAr} ${idCard.kunyahAndTitleEn}`,
+      subtitle: `${bio.summaryAr} ${bio.summaryEn} ${idCard.fullNameAr} ${idCard.fullNameEn}`,
+      body: `${bio.biographyAr} ${bio.biographyEn} ${idCard.birthDeathAr} ${idCard.islamMilestoneAr} ${idCard.majorRoleAr} ${idCard.prophetTestimonyAr} ${bio.quoteOrVirtueAr}`,
     });
+    const cleanNameAr = normalizeArabicText(
+      bio.nameAr
+        .replace(/رضي الله عن[هما]+/g, '')
+        .replace(/رحمه الله/g, '')
+        .replace(/أم المؤمنين/g, '')
+        .replace(/السيدة/g, '')
+        .trim()
+    );
+    const directNameHit =
+      (cleanNameAr.length >= 4 && fuzzyContainsPhrase(normRaw, cleanNameAr)) ||
+      (bio.nameEn.length >= 4 && rawLower.includes(bio.nameEn.toLowerCase()));
     const groupBonus =
       (bio.group === 'mothers' && asksMothers) ||
       (bio.group === 'khulafa' && asksKhulafa) ||
-      (bio.group === 'sahabah' && asksSahabah)
+      (bio.group === 'sahabah' && asksSahabah) ||
+      (asksTenPromised && TEN_PROMISED_SET.has(bio.id))
         ? 28
         : 0;
-    const sc = (m?.score || 0) + groupBonus;
+    const sc = (m?.score || 0) + groupBonus + (directNameHit ? 26 : 0);
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       const secAr =
         bio.group === 'mothers'
-          ? 'أمهات المؤمنين رضي الله عنهن'
+          ? bio.id.startsWith('sahabiyyah-')
+            ? 'الصحابيات الجليلات رضي الله عنهن'
+            : 'أمهات المؤمنين رضي الله عنهن'
           : bio.group === 'khulafa'
-            ? 'الخلفاء الراشدون رضي الله عنهم'
+            ? 'الخلفاء الراشدون وعمر بن عبد العزيز'
             : 'الصحابة الكرام رضي الله عنهم';
       const secEn =
         bio.group === 'mothers'
-          ? 'Mothers of the Believers'
+          ? bio.id.startsWith('sahabiyyah-')
+            ? 'Noble Sahabiyyat'
+            : 'Mothers of the Believers'
           : bio.group === 'khulafa'
             ? 'Rightly-Guided Caliphs'
             : 'Noble Companions';
+      const snippetText = asksBioIdentity || directNameHit
+        ? isAr
+          ? `الاسم والنسب: ${idCard.fullNameAr} · الكنية واللقب: ${idCard.kunyahAndTitleAr} · المولد والوفاة: ${idCard.birthDeathAr} · ${bio.summaryAr}`
+          : `Full Name: ${idCard.fullNameEn} · Title: ${idCard.kunyahAndTitleEn} · Era: ${idCard.birthDeathEn} · ${bio.summaryEn}`
+        : `${isAr ? bio.summaryAr : bio.summaryEn} · ${isAr ? bio.quoteOrVirtueAr : bio.quoteOrVirtueEn}`;
       newEncHits.push({
         id: `tool:bio:${bio.id}`,
         kind: 'entry',
         sectionLabel: isAr ? secAr : secEn,
         reference: `${isAr ? bio.nameAr : bio.nameEn} — ${isAr ? bio.epithetAr : bio.epithetEn}`,
-        snippet: trimClean(
-          `${isAr ? bio.summaryAr : bio.summaryEn} · ${isAr ? bio.quoteOrVirtueAr : bio.quoteOrVirtueEn}`,
-          280
-        ),
-        route: { view: 'encyclopedia', slug: 'seerah', branchId: bio.group },
-        score: sc + 7,
-        introAr: `إليك السيرة الموثّقة من قسم «${secAr}» في موسوعة السيرة والتاريخ:`,
-        introEn: `Here is the verified biography from ${secEn}:`,
+        snippet: trimClean(snippetText, 320),
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: bio.id },
+        score: sc + 8,
+        introAr: `إليك السيرة والبطاقة التعريفية الرسمية من قسم «${secAr}» في موسوعة السيرة والصحابة:`,
+        introEn: `Here is the verified biography and Official Identity Card from ${secEn}:`,
       });
     }
   }

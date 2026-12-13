@@ -1,3 +1,21 @@
+import {
+  COMPANION_IDENTITY_CARDS,
+  EXTRA_PROPHETIC_SHAMAIL,
+  EXTRA_SEERAH_BIOGRAPHIES,
+  type CompanionIdentityCard,
+} from './seerahExtendedBiographies';
+
+export { COMPANION_IDENTITY_CARDS, type CompanionIdentityCard };
+
+export interface SeerahQuranRef {
+  surah: number;
+  ayah: number;
+  endAyah?: number;
+  textAr: string;
+  refAr: string;
+  refEn: string;
+}
+
 export interface ShamailChapter {
   id: string;
   category: 'physical' | 'character' | 'interactions';
@@ -9,6 +27,7 @@ export interface ShamailChapter {
   evidenceEn: string;
   sourceAr: string;
   sourceEn: string;
+  quranRef?: SeerahQuranRef;
 }
 
 export interface GhazwahRecord {
@@ -25,6 +44,7 @@ export interface GhazwahRecord {
   lessonsEn: string[];
   sourceAr: string;
   sourceEn: string;
+  quranRef?: SeerahQuranRef;
 }
 
 export interface BiographyProfile {
@@ -50,9 +70,9 @@ export interface BiographyProfile {
 
 /**
  * Authenticated from Imam al-Tirmidhi's "Al-Shama'il al-Muhammadiyyah" (officially taught at Al-Azhar)
- * and Sahih al-Bukhari & Sahih Muslim.
+ * and Sahih al-Bukhari & Sahih Muslim — 12 complete chapters.
  */
-export const PROPHETIC_SHAMAIL: ShamailChapter[] = [
+const BASE_PROPHETIC_SHAMAIL: ShamailChapter[] = [
   {
     id: 'shamail-01-face-radiance',
     category: 'physical',
@@ -136,6 +156,13 @@ export const PROPHETIC_SHAMAIL: ShamailChapter[] = [
     evidenceEn: 'Quran (68:4) & Lady Aishah in Sahih Muslim (746) & Al-Shama’il.',
     sourceAr: 'القرآن الكريم، الشمائل المحمدية للإمام الترمذي (باب الخلق)، وصحيح مسلم',
     sourceEn: 'Noble Quran, Al-Shama’il al-Muhammadiyyah & Sahih Muslim',
+    quranRef: {
+      surah: 68,
+      ayah: 4,
+      textAr: 'وَإِنَّكَ لَعَلَىٰ خُلُقٍ عَظِيمٍ',
+      refAr: 'سورة القلم · الآية ٤',
+      refEn: 'Surah Al-Qalam · 68:4',
+    },
   },
   {
     id: 'shamail-07-humility-service',
@@ -167,6 +194,24 @@ export const PROPHETIC_SHAMAIL: ShamailChapter[] = [
   },
 ];
 
+export const PROPHETIC_SHAMAIL: ShamailChapter[] = [
+  ...BASE_PROPHETIC_SHAMAIL,
+  ...EXTRA_PROPHETIC_SHAMAIL.map((ch) =>
+    ch.id === 'shamail-11-mercy-children-creation'
+      ? {
+          ...ch,
+          quranRef: {
+            surah: 21,
+            ayah: 107,
+            textAr: 'وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ',
+            refAr: 'سورة الأنبياء · الآية ١٠٧',
+            refEn: 'Surah Al-Anbiya · 21:107',
+          },
+        }
+      : ch
+  ),
+];
+
 export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
   {
     id: 'ghazwah-badr',
@@ -192,6 +237,13 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'سورة الأنفال، وصحيح البخاري (كتاب المغازي)، وسيرة ابن هشام',
     sourceEn: 'Surah Al-Anfal, Sahih al-Bukhari (Book of Expeditions), Sirah Ibn Hisham',
+    quranRef: {
+      surah: 8,
+      ayah: 9,
+      textAr: 'إِذْ تَسْتَغِيثُونَ رَبَّكُمْ فَاسْتَجَابَ لَكُمْ أَنِّي مُمِدُّكُم بِأَلْفٍ مِّنَ الْمَلَائِكَةِ مُرْدِفِينَ',
+      refAr: 'سورة الأنفال · الآية ٩',
+      refEn: 'Surah Al-Anfal · 8:9',
+    },
   },
   {
     id: 'ghazwah-uhud',
@@ -216,6 +268,13 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'سورة آل عمران (١٢١-١٧٥) وصحيح البخاري (كتاب المغازي)',
     sourceEn: 'Surah Aal-E-Imran (3:121-175) & Sahih al-Bukhari',
+    quranRef: {
+      surah: 3,
+      ayah: 159,
+      textAr: 'فَبِمَا رَحْمَةٍ مِّنَ اللَّهِ لِنتَ لَهُمْ ۖ وَلَوْ كُنتَ فَظًّا غَلِيظَ الْقَلْبِ لَانفَضُّوا مِنْ حَوْلِكَ',
+      refAr: 'سورة آل عمران · الآية ١٥٩',
+      refEn: 'Surah Aal-E-Imran · 3:159',
+    },
   },
   {
     id: 'ghazwah-khandaq',
@@ -239,6 +298,13 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'سورة الأحزاب وصحيح البخاري (٤١٠١)',
     sourceEn: 'Surah Al-Ahzab & Sahih al-Bukhari (4101)',
+    quranRef: {
+      surah: 33,
+      ayah: 9,
+      textAr: 'يَا أَيُّهَا الَّذِينَ آمَنُوا اذْكُرُوا نِعْمَةَ اللَّهِ عَلَيْكُمْ إِذْ جَاءَتْكُمْ جُنُودٌ فَأَرْسَلْنَا عَلَيْهِمْ رِيحًا وَجُنُودًا لَّمْ تَرَوْهَا',
+      refAr: 'سورة الأحزاب · الآية ٩',
+      refEn: 'Surah Al-Ahzab · 33:9',
+    },
   },
   {
     id: 'ghazwah-hudaybiyah',
@@ -262,6 +328,13 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'سورة الفتح وصحيح البخاري (٢٧٣١)',
     sourceEn: 'Surah Al-Fath & Sahih al-Bukhari (2731)',
+    quranRef: {
+      surah: 48,
+      ayah: 1,
+      textAr: 'إِنَّا فَتَحْنَا لَكَ فَتْحًا مُّبِينًا',
+      refAr: 'سورة الفتح · الآية ١',
+      refEn: 'Surah Al-Fath · 48:1',
+    },
   },
   {
     id: 'ghazwah-khaybar',
@@ -308,6 +381,13 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'صحيح البخاري (٤٢٨٧) وسيرة ابن هشام',
     sourceEn: 'Sahih al-Bukhari (4287) & Sirah Ibn Hisham',
+    quranRef: {
+      surah: 17,
+      ayah: 81,
+      textAr: 'وَقُلْ جَاءَ الْحَقُّ وَزَهَقَ الْبَاطِلُ ۚ إِنَّ الْبَاطِلَ كَانَ زَهُوقًا',
+      refAr: 'سورة الإسراء · الآية ٨١',
+      refEn: 'Surah Al-Isra · 17:81',
+    },
   },
   {
     id: 'ghazwah-hunayn-tabuk',
@@ -331,10 +411,17 @@ export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [
     ],
     sourceAr: 'سورة التوبة (٢٥، ١١٧) وصحيح البخاري (٤٣١٥، ٤٤١٦)',
     sourceEn: 'Surah At-Tawbah (9:25, 117) & Sahih al-Bukhari',
+    quranRef: {
+      surah: 9,
+      ayah: 25,
+      textAr: 'لَقَدْ نَصَرَكُمُ اللَّهُ فِي مَوَاطِنَ كَثِيرَةٍ ۙ وَيَوْمَ حُنَيْنٍ',
+      refAr: 'سورة التوبة · الآية ٢٥',
+      refEn: 'Surah At-Tawbah · 9:25',
+    },
   },
 ];
 
-export const SEERAH_BIOGRAPHIES: BiographyProfile[] = [
+const BASE_SEERAH_BIOGRAPHIES: BiographyProfile[] = [
   // ========================
   // 1. الخلفاء الراشدون (Khulafa — also accessible cleanly!)
   // ========================
@@ -661,34 +748,6 @@ export const SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     sourceEn: 'Sahih al-Bukhari (3725) & Sahih Muslim (2412)',
   },
   {
-    id: 'talhah-zubayr',
-    group: 'sahabah',
-    nameAr: 'طلحة بن عبيد الله والزبير بن العوام رضي الله عنهما',
-    nameEn: 'Talhah ibn Ubaydullah & Az-Zubayr ibn al-Awwam',
-    epithetAr: 'الشهيد الحي وحواريّ رسول الله ﷺ (من العشرة المبشرين بالجنة)',
-    epithetEn: 'The Living Martyr & The Disciple of the Prophet',
-    eraAr: 'توفيا ٣٦ هـ',
-    eraEn: 'd. 36 AH',
-    summaryAr: 'رمزان للفداء والشجاعة من العشرة المبشرين بالجنة؛ وقى طلحة النبي ﷺ بيده يوم أحد، وكان الزبير حواريّ رسول الله ﷺ وابن عمته.',
-    summaryEn: 'Two pillars among the Ten Promised Paradise: Talhah shielded the Prophet with his own hand at Uhud, and Az-Zubayr was honored as the Prophet’s special disciple.',
-    biographyAr:
-      'طلحة بن عبيد الله التيمي الملقب بـ«طلحة الخير» و«طلحة الفياض» لكرمه، ثبت مع النبي ﷺ يوم أحد وتلقى السهام بيده حتى شُلّت أصابعه وقال ﷺ: «من سره أن ينظر إلى شهيد يمشي على وجه الأرض فلينظر إلى طلحة». والزبير بن العوام ابن عمة النبي ﷺ صفية، أول من سلّ سيفاً في الإسلام، وقال فيه النبي ﷺ يوم الخندق: «إن لكل نبي حوارياً وحواريّ الزبير».',
-    biographyEn:
-      'Talhah protected the Prophet at Uhud with his bare hand and was renowned for vast generosity. Az-Zubayr, cousin of the Prophet, was honored on the Day of the Trench as his dedicated disciple.',
-    highlightsAr: [
-      'كلاهما من الستة أهل الشورى والعشرة المبشرين بالجنة.',
-      'شجاعة طلحة الفريدة يوم أحد ولقب الحواريّ للزبير يوم الخندق.',
-    ],
-    highlightsEn: [
-      'Both served on the six-member consultative council and were among the Ten Promised Paradise.',
-      'Heroic devotion to the Prophet in the most critical hours.',
-    ],
-    quoteOrVirtueAr: 'قال ﷺ: «إن لكل نبي حوارياً، وحواريّ الزبير» (متفق عليه).',
-    quoteOrVirtueEn: '"Every prophet has a special disciple, and my disciple is Az-Zubayr" (Agreed Upon).',
-    sourceAr: 'صحيح البخاري (٣٧١٩، ٣٧٢٤)',
-    sourceEn: 'Sahih al-Bukhari (3719, 3724)',
-  },
-  {
     id: 'abdullah-ibn-masud',
     group: 'sahabah',
     nameAr: 'عبد الله بن مسعود رضي الله عنه',
@@ -743,36 +802,6 @@ export const SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     quoteOrVirtueEn: 'After the Prophet prayed for his memory, he reported: "I never forgot a single word after that" (Sahih al-Bukhari 119).',
     sourceAr: 'صحيح البخاري (١١٩) وصحيح مسلم (٢٤٩١)',
     sourceEn: 'Sahih al-Bukhari (119) & Sahih Muslim (2491)',
-  },
-  {
-    id: 'musab-muadh-ibn-abbas',
-    group: 'sahabah',
-    nameAr: 'مصعب بن عمير ومعاذ بن جبل وعبد الله بن عباس رضي الله عنهم',
-    nameEn: 'Mus’ab ibn Umayr, Mu’adh ibn Jabal & Ibn Abbas',
-    epithetAr: 'سفراء الدعوة والعلم والتفسير',
-    epithetEn: 'Ambassadors of Faith, Jurisprudence & Tafsir',
-    eraAr: 'من أئمة شباب الصحابة',
-    eraEn: 'Leading Young Scholars of the Companions',
-    summaryAr: 'ثلاثة من أنجب شباب الصحابة: مصعب أول سفير للإسلام في المدينة، ومعاذ أعلم الأمة بالحلال والحرام، وابن عباس حبر الأمة وترجمان القرآن.',
-    summaryEn: 'Three luminous young companions: Mus’ab the first ambassador to Madinah, Mu’adh master of Fiqh, and Ibn Abbas interpreter of the Quran.',
-    biographyAr:
-      'مصعب بن عمير ترك نعيم قريش فبعثه النبي ﷺ أول سفير إلى يثرب ففتح القلوب بالقرآن واللين قبل الهجرة واستُشهد يوم أحد حاملاً للواء. ومعاذ بن جبل أرسله النبي ﷺ قاضياً ومعلماً إلى اليمن وأقرّ منهجه في الاجتهاد بالقرآن ثم السنة ثم إعمال الرأي السديد. وعبد الله بن عباس ابن عم النبي ﷺ الذي دعا له ﷺ: «اللهم فقّهه في الدين وعلّمه التأويل» فصار حبر الأمة وترجمان القرآن.',
-    biographyEn:
-      'Mus’ab won the hearts of Madinah through wisdom and gentleness; Mu’adh established the methodology of juristic reasoning in Yemen; and Ibn Abbas became the premier scholar of Quranic Tafsir.',
-    highlightsAr: [
-      'مصعب: قدوة الشباب في البذل والدعوة بالحكمة واللين.',
-      'معاذ: أصل الاجتهاد الفقهي في حديث بعثه إلى اليمن.',
-      'ابن عباس: ترجمان القرآن بدعوة النبي ﷺ.',
-    ],
-    highlightsEn: [
-      'Mus’ab: Youth ambassador who opened Madinah through wisdom.',
-      'Mu’adh: Established the classical framework of Islamic jurisprudence.',
-      'Ibn Abbas: Blessed by the Prophet as the premier interpreter of the Quran.',
-    ],
-    quoteOrVirtueAr: 'دعا النبي ﷺ لابن عباس: «اللهم فقّهه في الدين وعلّمه التأويل» (صحيح البخاري ١٤٣).',
-    quoteOrVirtueEn: '"O Allah, grant him deep understanding of the religion and teach him Quranic interpretation" (Sahih al-Bukhari).',
-    sourceAr: 'صحيح البخاري (١٤٣، ٣٨٠٣) وسنن أبي داود',
-    sourceEn: 'Sahih al-Bukhari & Sunan Abi Dawud',
   },
 
   // ========================
@@ -1089,3 +1118,87 @@ export const SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     sourceEn: 'Sahih al-Bukhari (249) & Siyar A’lam an-Nubala',
   },
 ];
+
+/**
+ * Curated honorific order across all 40 individual biographies:
+ * - 5 Caliphs (Abu Bakr, Umar, Uthman, Ali, Umar ibn Abd al-Aziz)
+ * - 20 Individual Sahabah (remaining 6 of Ten Promised Paradise -> Abu Dharr -> Bilal -> Khalid -> Salman -> Hamzah -> Ja'far -> Zayd -> Ibn Mas'ud -> Mus'ab -> Mu'adh -> Ibn Abbas -> Ibn Umar -> Abu Hurairah -> Anas -> Sa'd ibn Mu'adh -> Suhayb -> Ammar)
+ * - 11 Mothers of the Believers + 4 Noble Sahabiyyat (Fatimah, Asma, Nusaybah, Umm Sulaym)
+ */
+const PREFERRED_BIO_ORDER = [
+  'abu-bakr',
+  'umar-ibn-khattab',
+  'uthman-ibn-affan',
+  'ali-ibn-abi-talib',
+  'umar-ibn-abdul-aziz',
+  'abu-ubaydah',
+  'talhah-ibn-ubaydullah',
+  'zubayr-ibn-awwam',
+  'abdurrahman-ibn-awf',
+  'saad-ibn-abi-waqqas',
+  'said-ibn-zayd',
+  'abu-dharr-al-ghifari',
+  'bilal-ibn-rabah',
+  'khalid-ibn-walid',
+  'salman-al-farisi',
+  'hamzah-ibn-abdul-muttalib',
+  'jafar-ibn-abi-talib',
+  'zayd-ibn-harithah',
+  'abdullah-ibn-masud',
+  'musab-ibn-umayr',
+  'muadh-ibn-jabal',
+  'abdullah-ibn-abbas',
+  'abdullah-ibn-umar',
+  'abu-hurairah',
+  'anas-ibn-malik',
+  'saad-ibn-muadh',
+  'suhayb-ar-rumi',
+  'ammar-ibn-yasir',
+  'mother-khadijah',
+  'mother-sawdah',
+  'mother-aishah',
+  'mother-hafsah',
+  'mother-zaynab-khuzaymah',
+  'mother-umm-salamah',
+  'mother-zaynab-jahsh',
+  'mother-juwayriyah',
+  'mother-umm-habibah',
+  'mother-safiyyah',
+  'mother-maymunah',
+  'sahabiyyah-fatimah',
+  'sahabiyyah-asma-bint-abi-bakr',
+  'sahabiyyah-nusaybah',
+  'sahabiyyah-umm-sulaym',
+];
+
+const _allBiosMap = new Map<string, BiographyProfile>();
+for (const b of [...BASE_SEERAH_BIOGRAPHIES, ...EXTRA_SEERAH_BIOGRAPHIES]) {
+  _allBiosMap.set(b.id, b);
+}
+
+export const SEERAH_BIOGRAPHIES: BiographyProfile[] = [
+  ...PREFERRED_BIO_ORDER.map((id) => _allBiosMap.get(id)).filter(
+    (b): b is BiographyProfile => Boolean(b)
+  ),
+  ...Array.from(_allBiosMap.values()).filter((b) => !PREFERRED_BIO_ORDER.includes(b.id)),
+];
+
+export function getCompanionIdentityCard(profile: BiographyProfile): CompanionIdentityCard {
+  const exact = COMPANION_IDENTITY_CARDS[profile.id];
+  if (exact) return exact;
+  return {
+    fullNameAr: profile.nameAr,
+    fullNameEn: profile.nameEn,
+    kunyahAndTitleAr: profile.epithetAr,
+    kunyahAndTitleEn: profile.epithetEn,
+    birthDeathAr: profile.eraAr,
+    birthDeathEn: profile.eraEn,
+    islamMilestoneAr: profile.summaryAr,
+    islamMilestoneEn: profile.summaryEn,
+    majorRoleAr: profile.highlightsAr[0] || profile.epithetAr,
+    majorRoleEn: profile.highlightsEn[0] || profile.epithetEn,
+    prophetTestimonyAr: profile.quoteOrVirtueAr,
+    prophetTestimonyEn: profile.quoteOrVirtueEn,
+  };
+}
+

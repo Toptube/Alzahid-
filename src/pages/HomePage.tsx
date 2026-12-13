@@ -888,7 +888,11 @@ export const HomePage: React.FC = () => {
       <section id="encyclopedias-gateway" className="space-y-8 scroll-mt-24">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-bold text-[var(--accent-secondary)]">{t.home.viewAll21}</p>
+            <p className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+              {isAr
+                ? `${formatDigits(ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length, true)} موسوعة متكاملة (${formatDigits(ENCYCLOPEDIAS.length, true)} موسوعة رئيسية · ${formatDigits(SCHOLARS_ENCYCLOPEDIAS.length, true)} مكتبة لكبار العلماء)`
+                : `${ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length} Complete Encyclopedias (${ENCYCLOPEDIAS.length} Core · ${SCHOLARS_ENCYCLOPEDIAS.length} Grand Scholars)`}
+            </p>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               {t.home.gatewaysTitle}
             </h2>
