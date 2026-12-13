@@ -77,6 +77,8 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'quran',
   'hadith-qudsi',
   'hadith',
+  'prophets',
+  'seerah',
   'khatmah',
   'memorization',
   'radio',
@@ -87,8 +89,6 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'zakah',
   'rare-audio',
   'aqidah',
-  'prophets',
-  'seerah',
   'duas-mustajab',
   'adhkar',
   'tazkiyah',
@@ -101,9 +101,13 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'rafiqi',
 ];
 
+const DEFAULT_ENCYCLOPEDIA_ORDER: string[] = [...ENCYCLOPEDIAS]
+  .sort((a, b) => a.order - b.order)
+  .map((e) => e.id);
+
 export const DEFAULT_CMS_MENU: CmsMenuConfig = {
   groupOrder: ['islamic', 'human', 'tools'],
-  encyclopediaOrder: ENCYCLOPEDIAS.map((e) => e.id),
+  encyclopediaOrder: DEFAULT_ENCYCLOPEDIA_ORDER,
   hiddenEncyclopediaIds: [],
   encyclopediaLabels: {},
   quickLaunchOrder: DEFAULT_QUICK_LAUNCH_ORDER,
@@ -279,18 +283,26 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...DEFAULT_CMS_MENU,
             ...safeJsonParse<Partial<CmsMenuConfig>>(data.menuJson, {}),
           };
-          if (
-            Array.isArray(parsedMenu.encyclopediaOrder) &&
-            !parsedMenu.encyclopediaOrder.includes('yaqeen')
-          ) {
+          if (Array.isArray(parsedMenu.encyclopediaOrder)) {
             const nextOrder = [...parsedMenu.encyclopediaOrder];
-            const fiqhIdx = nextOrder.indexOf('fiqh');
-            if (fiqhIdx >= 0) {
-              nextOrder.splice(fiqhIdx + 1, 0, 'yaqeen');
-            } else {
-              nextOrder.splice(5, 0, 'yaqeen');
+            if (!nextOrder.includes('yaqeen')) {
+              const fiqhIdx = nextOrder.indexOf('fiqh');
+              if (fiqhIdx >= 0) {
+                nextOrder.splice(fiqhIdx + 1, 0, 'yaqeen');
+              } else {
+                nextOrder.splice(5, 0, 'yaqeen');
+              }
             }
-            parsedMenu.encyclopediaOrder = nextOrder;
+            // Enforce canonical placement: Quran -> Tafsir -> Hadith -> Prophets Tree -> Seerah & History
+            const hadithIdx = nextOrder.indexOf('hadith');
+            if (hadithIdx >= 0) {
+              const filtered = nextOrder.filter((id) => id !== 'prophets' && id !== 'seerah');
+              const newHadithIdx = filtered.indexOf('hadith');
+              filtered.splice(newHadithIdx + 1, 0, 'prophets', 'seerah');
+              parsedMenu.encyclopediaOrder = filtered;
+            } else {
+              parsedMenu.encyclopediaOrder = nextOrder;
+            }
           }
           const parsedButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
           setSettings({

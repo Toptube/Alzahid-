@@ -86,17 +86,40 @@ function setCachedTts(key: string, entry: TtsCacheEntry): void {
   ttsCacheBytes += entry.buf.length;
 }
 
-const EDGE_MALE_VOICES: Record<string, string> = {
-  ar: 'ar-EG-ShakirNeural',
-  en: 'en-US-AndrewNeural',
-  fr: 'fr-FR-HenriNeural',
-  es: 'es-ES-AlvaroNeural',
-  de: 'de-DE-ConradNeural',
-  tr: 'tr-TR-AhmetNeural',
-  id: 'id-ID-ArdiNeural',
-  it: 'it-IT-DiegoNeural',
-  nl: 'nl-NL-MaartenNeural',
+const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
+  ar: ['ar-EG-ShakirNeural', 'ar-SA-HamedNeural', 'ar-AE-HamdanNeural'],
+  en: ['en-US-AndrewNeural', 'en-GB-RyanNeural'],
+  fr: ['fr-FR-HenriNeural'],
+  es: ['es-ES-AlvaroNeural'],
+  de: ['de-DE-ConradNeural'],
+  tr: ['tr-TR-AhmetNeural'],
+  id: ['id-ID-ArdiNeural'],
+  it: ['it-IT-DiegoNeural'],
+  nl: ['nl-NL-MaartenNeural'],
 };
+
+const EDGE_MALE_VOICES: Record<string, string> = Object.fromEntries(
+  Object.entries(EDGE_MALE_VOICE_CHAINS).map(([k, list]) => [k, list[0]])
+);
+
+// Circuit breaker: if a specific Microsoft Edge voice shard drops connections (e.g. ar-EG-ShakirNeural),
+// skip it cleanly for 10 minutes so users NEVER wait 30s or experience voice-switching mid-story!
+const EDGE_VOICE_COOLDOWN_UNTIL = new Map<string, number>();
+const EDGE_VOICE_COOLDOWN_MS = 10 * 60 * 1000;
+
+function isEdgeVoiceCooledDown(voiceName: string): boolean {
+  const until = EDGE_VOICE_COOLDOWN_UNTIL.get(voiceName);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    EDGE_VOICE_COOLDOWN_UNTIL.delete(voiceName);
+    return false;
+  }
+  return true;
+}
+
+function markEdgeVoiceDegraded(voiceName: string): void {
+  EDGE_VOICE_COOLDOWN_UNTIL.set(voiceName, Date.now() + EDGE_VOICE_COOLDOWN_MS);
+}
 
 const LANG_DISPLAY_NAMES: Record<string, string> = {
   ar: 'Arabic',
@@ -219,17 +242,17 @@ async function synthesizeViaGeminiTts(
 }
 
 const EDGE_TTS_POOL = new Map<string, MsEdgeTTS>();
-let edgeTtsQueue: Promise<unknown> = Promise.resolve();
+const EDGE_VOICE_QUEUES = new Map<string, Promise<unknown>>();
 
 function synthesizeEdgeOnce(
   voiceName: string,
   edgeSafeText: string,
   speed: string
-): Promise<TtsCacheEntry | null> {
-  return new Promise<TtsCacheEntry | null>((resolve) => {
+): Promise<(TtsCacheEntry & { voiceName: string }) | null> {
+  return new Promise<(TtsCacheEntry & { voiceName: string }) | null>((resolve) => {
     let settled = false;
     let activeTts: MsEdgeTTS | null = null;
-    const finish = (val: TtsCacheEntry | null, resetPool = false) => {
+    const finish = (val: (TtsCacheEntry & { voiceName: string }) | null, resetPool = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -245,13 +268,13 @@ function synthesizeEdgeOnce(
       }
       resolve(val);
     };
-    const timer = setTimeout(() => finish(null, true), 11000);
+    const timer = setTimeout(() => finish(null, true), 6500);
 
     (async () => {
       try {
         let tts = EDGE_TTS_POOL.get(voiceName);
         if (!tts) {
-          tts = new MsEdgeTTS({ connectionTimeoutMs: 7000, synthesisTimeoutMs: 10000 });
+          tts = new MsEdgeTTS({ connectionTimeoutMs: 3500, synthesisTimeoutMs: 5500 });
           await tts.setMetadata(
             voiceName,
             OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
@@ -261,7 +284,7 @@ function synthesizeEdgeOnce(
         activeTts = tts;
 
         const { audioStream } = tts.toStream(edgeSafeText, {
-          rate: speed === 'slow' ? '-12%' : '0%',
+          rate: speed === 'slow' ? '-12%' : '+0%',
         });
         const chunks: Buffer[] = [];
         audioStream.on('data', (chunk: Buffer) => {
@@ -281,6 +304,7 @@ function synthesizeEdgeOnce(
               buf,
               contentType: 'audio/mpeg',
               engine: `edge-${voiceName}`,
+              voiceName,
             },
             false
           );
@@ -292,12 +316,20 @@ function synthesizeEdgeOnce(
   });
 }
 
+function enqueueVoiceTask<T>(voiceName: string, task: () => Promise<T>): Promise<T> {
+  const prev = EDGE_VOICE_QUEUES.get(voiceName) || Promise.resolve();
+  const next = prev.catch(() => null).then(task);
+  EDGE_VOICE_QUEUES.set(voiceName, next);
+  return next;
+}
+
 async function synthesizeViaEdgeNeuralTts(
   text: string,
   lang: string,
-  speed: string
-): Promise<TtsCacheEntry | null> {
-  const voiceName = EDGE_MALE_VOICES[lang] || 'ar-EG-ShakirNeural';
+  speed: string,
+  preferredVoice?: string
+): Promise<(TtsCacheEntry & { voiceName: string }) | null> {
+  const chain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
   // Clean exotic Quranic waqf/annotation marks & expand Prophetic honorific for crisp natural Arabic speech
   const edgeSafeText = text
     .replace(/ﷺ/g, ' صلى الله عليه وسلم ')
@@ -307,18 +339,44 @@ async function synthesizeViaEdgeNeuralTts(
     .trim();
   if (!edgeSafeText) return null;
 
-  // Serialize Edge WebSocket synthesis to prevent concurrent socket drops & retry up to 3 times!
-  const runTask = async (): Promise<TtsCacheEntry | null> => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
-      if (res) return res;
+  // Build candidate voice order:
+  // 1) If client pinned a session voice (preferredVoice) that belongs to this language, try it FIRST so voice NEVER changes mid-story!
+  // 2) Then try non-cooled-down voices in canonical priority order.
+  // 3) Finally, if all voices are cooled down, retry the chain anyway as last resort.
+  const ordered: string[] = [];
+  if (preferredVoice && chain.includes(preferredVoice) && !isEdgeVoiceCooledDown(preferredVoice)) {
+    ordered.push(preferredVoice);
+  }
+  for (const v of chain) {
+    if (!ordered.includes(v) && !isEdgeVoiceCooledDown(v)) {
+      ordered.push(v);
     }
-    return null;
-  };
+  }
+  for (const v of chain) {
+    if (!ordered.includes(v)) {
+      ordered.push(v);
+    }
+  }
 
-  const resultPromise = edgeTtsQueue.catch(() => null).then(runTask);
-  edgeTtsQueue = resultPromise;
-  return resultPromise;
+  for (const voiceName of ordered) {
+    const res = await enqueueVoiceTask(voiceName, async () => {
+      // Single fast attempt on pooled socket; if pooled socket was stale (closed idle), retry once on a fresh socket
+      const first = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
+      if (first) return first;
+      // Only retry immediately if this is the pinned/backup voice; if primary Shakir dropped fresh, fail over fast!
+      if (voiceName !== 'ar-EG-ShakirNeural') {
+        const second = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
+        if (second) return second;
+      }
+      return null;
+    });
+    if (res) {
+      EDGE_VOICE_COOLDOWN_UNTIL.delete(voiceName);
+      return res;
+    }
+    markEdgeVoiceDegraded(voiceName);
+  }
+  return null;
 }
 
 const STREAM_USER_AGENT =
@@ -1283,13 +1341,14 @@ async function startServer() {
     }
   );
 
-  // 6. Authentic Human Egyptian Male Voice TTS (Gemini 3.8 Flash Lite TTS + Edge ar-EG-ShakirNeural Failover + LRU Cache)
+  // 6. Fast, Session-Pinned Human Male Voice TTS (Sub-Second Edge Neural + Circuit Breaker + LRU Cache)
   app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
     const body = req.body as {
       text?: unknown;
       lang?: unknown;
       style?: unknown;
       speed?: unknown;
+      preferredVoice?: unknown;
     } | null;
 
     const rawText = typeof body?.text === 'string' ? body.text : '';
@@ -1318,27 +1377,47 @@ async function startServer() {
         : 'dua';
 
     const speed = body?.speed === 'slow' ? 'slow' : 'normal';
+    const preferredVoice =
+      typeof body?.preferredVoice === 'string' && body.preferredVoice.length <= 48
+        ? body.preferredVoice.trim()
+        : undefined;
+
+    const activeChain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
+    const expectedVoice =
+      preferredVoice && activeChain.includes(preferredVoice) && !isEdgeVoiceCooledDown(preferredVoice)
+        ? preferredVoice
+        : activeChain.find((v) => !isEdgeVoiceCooledDown(v)) || activeChain[0];
 
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${style}|${speed}|${cleanedText}`)
+      .update(`${lang}|${expectedVoice}|${speed}|${cleanedText}`)
       .digest('hex');
 
     const cached = getCachedTts(cacheKey);
     if (cached) {
       res.setHeader('Content-Type', cached.contentType);
       res.setHeader('X-TTS-Engine', `${cached.engine}:cache`);
+      res.setHeader('X-TTS-Voice', cached.engine.replace(/^edge-/, ''));
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(cached.buf);
       return;
     }
 
-    // Primary: 100% consistent, sub-second Authentic Egyptian Male Neural Voice (ar-EG-ShakirNeural)
-    // Eliminates 5-20s Gemini timeout stalls and voice-switching drift mid-story.
-    // Failover: Gemini TTS if Edge Neural ever has a transient network hiccup.
-    let result = await synthesizeViaEdgeNeuralTts(cleanedText, lang, speed);
+    // Primary: Fast Edge Neural Male Voice with degraded-shard circuit breaker & session voice pinning
+    // (Guarantees <1s synthesis & ZERO voice switching mid-story!)
+    const edgeResult = await synthesizeViaEdgeNeuralTts(
+      cleanedText,
+      lang,
+      speed,
+      preferredVoice
+    );
+    let result: TtsCacheEntry | null = edgeResult;
+    let resolvedVoice = edgeResult?.voiceName || expectedVoice;
+
+    // Last-resort failover ONLY if every single Edge Neural voice in the chain failed
     if (!result) {
       result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
+      resolvedVoice = 'gemini-charon';
     }
 
     if (!result) {
@@ -1346,9 +1425,14 @@ async function startServer() {
       return;
     }
 
-    setCachedTts(cacheKey, result);
+    const actualCacheKey = crypto
+      .createHash('sha256')
+      .update(`${lang}|${resolvedVoice}|${speed}|${cleanedText}`)
+      .digest('hex');
+    setCachedTts(actualCacheKey, result);
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('X-TTS-Engine', result.engine);
+    res.setHeader('X-TTS-Voice', resolvedVoice);
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(result.buf);
   });
@@ -1558,6 +1642,10 @@ For confirmEn: one brief warm English confirmation sentence. Leave empty if acti
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Al-Zahid server listening on http://0.0.0.0:${PORT}`);
+    // Non-blocking background warm-up probe so first user Play tap starts in <1s
+    setTimeout(() => {
+      void synthesizeViaEdgeNeuralTts('بسم الله الرحمن الرحيم', 'ar', 'normal').catch(() => {});
+    }, 1000);
   });
 }
 

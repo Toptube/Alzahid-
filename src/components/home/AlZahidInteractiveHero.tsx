@@ -1145,8 +1145,9 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
     // even when a user has an older saved tourOrder in Firestore.
     const canonicalAnchors: Array<{ id: string; before?: string; after?: string }> = [
       { id: 'hadith-qudsi', after: 'quran', before: 'hadith' },
+      { id: 'prophets', after: 'hadith' },
+      { id: 'seerah', after: 'prophets' },
       { id: 'fatwas', before: 'fiqh' },
-      { id: 'prophets', before: 'seerah' },
       { id: 'duas-mustajab', before: 'adhkar' },
     ];
     for (const anchor of canonicalAnchors) {
@@ -1171,12 +1172,14 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       baseOrder.splice(hIdx, 0, 'hadith-qudsi');
     }
 
-    // Guarantee Prophets & Tree of Prophethood sits immediately before Prophetic Seerah
-    const pIdx = baseOrder.indexOf('prophets');
-    const sIdx = baseOrder.indexOf('seerah');
-    if (pIdx >= 0 && sIdx >= 0 && pIdx > sIdx) {
-      baseOrder.splice(pIdx, 1);
-      baseOrder.splice(sIdx, 0, 'prophets');
+    // Guarantee Prophets Tree -> Seerah & History sit immediately after Hadith (matching Sidebar!)
+    const hadithPos = baseOrder.indexOf('hadith');
+    if (hadithPos >= 0) {
+      const cleaned = baseOrder.filter((id) => id !== 'prophets' && id !== 'seerah');
+      const newHadithPos = cleaned.indexOf('hadith');
+      cleaned.splice(newHadithPos + 1, 0, 'prophets', 'seerah');
+      baseOrder.length = 0;
+      baseOrder.push(...cleaned);
     }
 
     const rankMap = new Map<string, number>();

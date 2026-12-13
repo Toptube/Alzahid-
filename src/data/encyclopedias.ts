@@ -619,7 +619,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
   },
   {
     id: 'prophets',
-    order: 6,
+    order: 3.4,
     group: 'islamic',
     iconKey: 'git-branch',
     title: {
@@ -719,7 +719,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
   },
   {
     id: 'seerah',
-    order: 7,
+    order: 3.6,
     group: 'islamic',
     iconKey: 'landmark',
     title: { ar: 'السيرة النبوية والتاريخ الإسلامي', en: 'Prophetic Biography & Islamic History' },

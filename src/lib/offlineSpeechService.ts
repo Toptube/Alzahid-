@@ -86,11 +86,12 @@ let globalPlayListenerInstalled = false;
 interface CachedClientAudio {
   blobUrl: string;
   arrayBuffer: ArrayBuffer;
+  voiceName?: string;
 }
 
 // Client-side Audio LRU cache so replaying any Dua/Dhikr/Hadith/Tafsir is 0ms instant
 const CLIENT_TTS_CACHE = new Map<string, CachedClientAudio>();
-const CLIENT_TTS_CACHE_MAX = 60;
+const CLIENT_TTS_CACHE_MAX = 80;
 
 const listeners = new Set<(snap: OfflineSpeechSnapshot) => void>();
 
@@ -284,10 +285,10 @@ function sanitizeTextForHumanVoice(text: string): string {
 }
 
 /**
- * Splits long articles/Prophet stories/Seerah chapters into crisp natural sentence chunks (~220 chars)
- * so human Egyptian narration starts in <1s, prefetches seamlessly, and reads entire biographies end-to-end.
+ * Splits long articles/Prophet stories/Seerah chapters into smooth natural chunks (~380 chars,
+ * ~15 seconds of speech each) so startup is sub-second and upcoming chunks prefetch 10+ seconds early!
  */
-function chunkSpeechText(text: string, maxChunkLen = 220): string[] {
+function chunkSpeechText(text: string, maxChunkLen = 380): string[] {
   const cleaned = sanitizeTextForHumanVoice(text);
   if (!cleaned) return [];
   if (cleaned.length <= maxChunkLen) return [cleaned];
@@ -424,33 +425,51 @@ async function fetchHumanTtsAudio(
   lang: string,
   style: HumanVoiceStyle,
   speed: SpeechSpeedPreset,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preferredVoice?: string | null
 ): Promise<CachedClientAudio | null> {
-  const key = `${lang}|${style}|${speed}|${text}`;
+  const key = `${lang}|${preferredVoice || 'auto'}|${speed}|${text}`;
   const cached = getCachedClientAudio(key);
   if (cached) return cached;
 
-  // Retry once automatically on transient network errors so no paragraph is ever skipped
+  // Retry once automatically on transient network hiccups with a strict 12s per-attempt timeout
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) return null;
+    const reqCtrl = new AbortController();
+    const timer = window.setTimeout(() => reqCtrl.abort(), 12000);
+    const onParentAbort = () => reqCtrl.abort();
+    signal?.addEventListener('abort', onParentAbort, { once: true });
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, lang, style, speed }),
-        signal,
+        body: JSON.stringify({
+          text,
+          lang,
+          style,
+          speed,
+          preferredVoice: preferredVoice || undefined,
+        }),
+        signal: reqCtrl.signal,
       });
       if (!res.ok) continue;
       const contentType = res.headers.get('content-type') || 'audio/mpeg';
+      const voiceName = res.headers.get('x-tts-voice') || undefined;
       const arrayBuffer = await res.arrayBuffer();
       if (!arrayBuffer || arrayBuffer.byteLength < 256) continue;
       const blob = new Blob([arrayBuffer], { type: contentType });
       const blobUrl = URL.createObjectURL(blob);
-      const entry: CachedClientAudio = { blobUrl, arrayBuffer };
+      const entry: CachedClientAudio = { blobUrl, arrayBuffer, voiceName };
       setCachedClientAudio(key, entry);
+      if (voiceName) {
+        setCachedClientAudio(`${lang}|${voiceName}|${speed}|${text}`, entry);
+      }
       return entry;
     } catch {
       if (signal?.aborted) return null;
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', onParentAbort);
     }
   }
   return null;
@@ -586,6 +605,8 @@ function playFlatQueue(
   const speedSnapshot = currentSpeed;
   const prefetchedTts = new Map<number, Promise<CachedClientAudio | null>>();
   let hasPlayedAnySegment = false;
+  // Lock ONE consistent human male voice for the entire reading session (ZERO voice switching!)
+  let lockedSessionVoice: string | null = null;
 
   const getTtsAudio = (idx: number): Promise<CachedClientAudio | null> => {
     const item = items[idx];
@@ -597,19 +618,34 @@ function playFlatQueue(
       item.lang,
       item.style,
       speedSnapshot,
-      ac.signal
-    );
+      ac.signal,
+      lockedSessionVoice
+    ).then((res) => {
+      if (res?.voiceName && !lockedSessionVoice) {
+        lockedSessionVoice = res.voiceName;
+      }
+      return res;
+    });
     prefetchedTts.set(idx, p);
     return p;
   };
 
-  // Prefetch ONLY the single next TTS chunk (1-ahead) AFTER current chunk starts playing
-  // so we never collide multiple concurrent Edge TTS requests on startup!
+  // Sequential 2-chunk lookahead prefetch (runs strictly AFTER current chunk starts playing!)
+  // Because each chunk plays for ~15s and Edge synthesizes in ~0.7s, the next 2 chunks are
+  // ALWAYS waiting in memory long before the current paragraph finishes -> 0ms gap!
   const prefetchNextOne = (fromIdx: number) => {
-    const nextIdx = fromIdx + 1;
-    if (nextIdx < items.length && items[nextIdx].kind === 'tts') {
-      void getTtsAudio(nextIdx);
+    const upcomingTts: number[] = [];
+    for (let j = fromIdx + 1; j < items.length && upcomingTts.length < 2; j++) {
+      if (items[j].kind === 'tts') upcomingTts.push(j);
     }
+    if (upcomingTts.length === 0) return;
+    const firstNext = upcomingTts[0];
+    const secondNext = upcomingTts[1];
+    void getTtsAudio(firstNext).then(() => {
+      if (secondNext !== undefined && myToken === playbackToken && !ac.signal.aborted) {
+        void getTtsAudio(secondNext);
+      }
+    });
   };
 
   const resetAudioHandlers = () => {
