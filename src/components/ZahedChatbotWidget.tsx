@@ -65,6 +65,7 @@ import {
 import {
   answerWithAlZahidEngineDeep,
   buildUserAddressing,
+  isYouthGuidanceQuestion,
   type ChatbotClarification,
   type ChatbotFindingItem,
   type ChatbotUserContext,
@@ -1702,7 +1703,10 @@ export const ZahedChatbotWidget: React.FC = () => {
       const quickPause = new Promise<void>((resolve) => setTimeout(resolve, 260));
 
       try {
-        const smartIntent = await requestRafiqiSmartIntent(raw, locale, activeEncyclopediaId);
+        const isLifeGuidance = isYouthGuidanceQuestion(raw);
+        const smartIntent = isLifeGuidance
+          ? null
+          : await requestRafiqiSmartIntent(raw, locale, activeEncyclopediaId);
 
         if (
           smartIntent?.action === 'open_surah' &&

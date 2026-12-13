@@ -14,6 +14,11 @@ import {
   HADITH_GHARIB_GLOSSARY,
 } from '../data/hadithCuratedData';
 import { TAZKIYAH_TRACKS } from '../data/tazkiyahTracksData';
+import {
+  HEART_HEALING_CARDS,
+  SEVEN_SOUL_LEVELS,
+  TAZKIYAH_DOSSIERS,
+} from '../data/tazkiyahEncyclopediaData';
 import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
 import { ALL_YAQEEN_ARTICLES } from '../data/yaqeenDeepExpansion';
@@ -56,6 +61,188 @@ import type {
  * - Each direct finding carries an inline «عرض المصدر» link straight to the exact source
  * - Asks brief clarifying questions with clickable options whenever a query is broad or ambiguous
  */
+
+const YOUTH_STRENGTHEN_ALLAH_PHRASES = [
+  'اقوي علاقتي مع ربنا',
+  'اقوى علاقتى مع ربنا',
+  'اقوي علاقتي بالله',
+  'تقوية العلاقة بالله',
+  'تقويه العلاقه بالله',
+  'تقوية علاقتي بربنا',
+  'علاقتي مع ربنا',
+  'علاقتي بربنا',
+  'اقرب من ربنا',
+  'اقرب لربنا',
+  'اتقرب من ربنا',
+  'اتقرب لربنا',
+  'اتقرب الى الله',
+  'التقرب الى الله',
+  'كيف اتقرب الى الله',
+  'ازاي اقرب من ربنا',
+  'ازاي اقوي علاقتي بربنا',
+  'ازاي اقوي علاقتي مع ربنا',
+  'عايز ابدا التزم',
+  'عاوز ابدا التزم',
+  'عايز التزم',
+  'عاوز التزم',
+  'ابدا منين مع ربنا',
+  'ابدا ازاي مع ربنا',
+  'كيف ابدأ الالتزام',
+  'كيف ابدا مع الله',
+  'عايز ارجع لربنا',
+  'ازاي ارجع لربنا',
+  'نفسي اقرب من ربنا',
+  'strengthen my relationship with allah',
+  'closer to allah',
+  'closer to god',
+  'get closer to allah',
+  'start practicing islam',
+  'how to strengthen iman',
+  'how to increase iman',
+];
+
+const YOUTH_DAILY_ROUTINE_PHRASES = [
+  'انظم يومي',
+  'تنظيم يومي',
+  'ترتيب يومي',
+  'جدول يومي',
+  'جدول يوم المسلم',
+  'انظم وقتي',
+  'تنظيم الوقت',
+  'اوازن بين المذاكرة والعبادة',
+  'اوازن بين المذاكره والعباده',
+  'اوازن بين الدراسة والعبادة',
+  'ازاي انظم يومي',
+  'كيف انظم يومي',
+  'روتين المسلم',
+  'روتيني اليومي',
+  'يومي مع ربنا',
+  'organize my day',
+  'muslim daily routine',
+  'balance study and worship',
+  'daily schedule islam',
+];
+
+const YOUTH_PSYCHOLOGICAL_DISTRESS_PHRASES = [
+  'تعبان نفسيا',
+  'تعبانه نفسيا',
+  'مخنوق',
+  'مخنوقه',
+  'حاسس بضيق',
+  'حاسه بضيق',
+  'صدري ضايق',
+  'ضيق في الصدر',
+  'مكتئب',
+  'مكتئبه',
+  'عندي اكتئاب',
+  'قلقان جدا',
+  'قلقان',
+  'قلقانه',
+  'حزين جدا',
+  'حاسس بحزن',
+  'مهموم',
+  'مهمومه',
+  'زهقان من الدنيا',
+  'نفسي تعبانه',
+  'متضايق جدا',
+  'متضايق',
+  'حاسس بوحدة',
+  'حاسس بالوحده',
+  'مضغوط نفسيا',
+  'عندي هم',
+  'feeling down',
+  'feeling anxious',
+  'i am anxious',
+  'i feel depressed',
+  'i am depressed',
+  'heart hurts',
+  'overwhelmed',
+  'stressed out',
+  'feeling lonely',
+];
+
+const YOUTH_EXAM_STRESS_PHRASES = [
+  'عندي امتحان',
+  'امتحان بكره',
+  'امتحان بكرة',
+  'امتحانات',
+  'دعاء الامتحان',
+  'ادعية الامتحان',
+  'ادعيه الامتحان',
+  'دعاء المذاكرة',
+  'دعاء المذاكره',
+  'ادعية المذاكرة',
+  'خايف من الامتحان',
+  'خايفه من الامتحان',
+  'بنسي المذاكرة',
+  'بنسى المذاكرة',
+  'بنسى في الامتحان',
+  'تسهيل الامتحان',
+  'قبل الامتحان',
+  'exam tomorrow',
+  'have an exam',
+  'exam dua',
+  'study dua',
+  'afraid of exam',
+  'exam stress',
+];
+
+const YOUTH_SIN_REPENTANCE_PHRASES = [
+  'عايز ابطل ذنب',
+  'عاوز ابطل ذنب',
+  'ابطل ذنب',
+  'ابطل معصية',
+  'ابطل معصيه',
+  'وقعت في ذنب',
+  'وقعت في معصية',
+  'وقعت في معصيه',
+  'عملت ذنب',
+  'ربنا هيسامحني',
+  'هل الله يغفر لي',
+  'هل ربنا هيسامحني',
+  'مش قادر ابطل ذنب',
+  'بعيد عن ربنا',
+  'حاسس اني بعيد عن ربنا',
+  'برجع للذنب تاني',
+  'انتكست',
+  'توبة نصوح',
+  'توبه نصوح',
+  'ازاي اتوب',
+  'كيف اتوب',
+  'stop sinning',
+  'repeated sin',
+  'will allah forgive me',
+  'how to repent',
+  'far from allah',
+];
+
+export function isYouthGuidanceQuestion(rawMessage: string): boolean {
+  const norm = normalizeArabicText(rawMessage).toLowerCase();
+  const matchAny = (list: string[]) => list.some((p) => norm.includes(normalizeArabicText(p).toLowerCase()));
+  if (
+    matchAny(YOUTH_STRENGTHEN_ALLAH_PHRASES) ||
+    matchAny(YOUTH_DAILY_ROUTINE_PHRASES) ||
+    matchAny(YOUTH_PSYCHOLOGICAL_DISTRESS_PHRASES) ||
+    matchAny(YOUTH_EXAM_STRESS_PHRASES) ||
+    matchAny(YOUTH_SIN_REPENTANCE_PHRASES)
+  ) {
+    return true;
+  }
+  // Natural Arabic combinations (e.g., "اقوي علاقتي ... ربنا" or "ابدا ... ربنا ... اعمل ايه")
+  const hasAllah = norm.includes('ربنا') || norm.includes('الله');
+  if (
+    hasAllah &&
+    (norm.includes('علاقتي') ||
+      norm.includes('اقرب') ||
+      norm.includes('اتقرب') ||
+      norm.includes('التزم') ||
+      norm.includes('هيسامحني') ||
+      norm.includes('يغفر لي'))
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export interface ChatbotUserContext {
   isSignedIn: boolean;
@@ -1042,6 +1229,289 @@ export function answerWithAlZahidEngine(params: {
       fatwaDisclaimer: false,
       distressSupportNote: false,
       schoolRadioRequest: { stage, dayNumber, stageAutoDetected },
+    };
+  }
+
+  // 4c. HIGH-PRIORITY Youth & Everyday Spiritual Life Guidance Counselor
+  // Handles natural Egyptian Arabic, MSA, and multilingual everyday life/faith questions
+  // directly with warm, clear numbered action plans + verified Al-Zahid section links.
+  const normLower = normRaw.toLowerCase();
+  const hasGuidanceMatch = (list: string[]) =>
+    list.some((p) => normLower.includes(normalizeArabicText(p).toLowerCase()));
+  const mentionsAllah = normLower.includes('ربنا') || normLower.includes('الله');
+
+  // 4c-1. Strengthening relationship with Allah / starting to commit
+  if (
+    hasGuidanceMatch(YOUTH_STRENGTHEN_ALLAH_PHRASES) ||
+    (mentionsAllah &&
+      (normLower.includes('علاقتي') ||
+        normLower.includes('اقرب') ||
+        normLower.includes('اتقرب') ||
+        normLower.includes('التزم') ||
+        (normLower.includes('ابدا') && (normLower.includes('اعمل ايه') || normLower.includes('منين')))))
+  ) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `ما أجمل هذه النية الطيبة! مجرد تفكيرك في تقوية علاقتك بالله هو أول خطوة توفيق منه سبحانه. ابدأ بهدوء وثبات بهذه الخطوات الخمس العملية (ولا تكلّف نفسك فوق طاقتك حتى تستمر):\n\n١. الصلاة الخمس في وقتها: اجعلها موعدك المقدّس مع الله يومياً؛ ولو بهدوء وبساطة دون إطالة شاقة في البداية.\n٢. وِرد قرآني صغير وثابت (٥ دقائق يومياً): اقرأ ولو صفحة واحدة بتدبّر كل يوم؛ فقد قال النبي ﷺ: «أحبّ الأعمال إلى الله أدومها وإن قلّ».\n٣. أذكار الصباح والمساء (٣ دقائق): حصنك اليومي وسكينتك النفسية في بداية اليوم ونهايته.\n٤. مناجاة صادقة في السجود: كلّم ربنا بكلامك العادي واطلب منه الهداية والثبات والعون على طاعته.\n٥. ٣ دقائق محاسبة قبل النوم وصحبة طيبة: اشكر الله على نعم اليوم، واستغفره من أي تقصير، واقترب من أصدقاء يعينونك على الخير.\n\nافتح الدليل الكامل وأدوات البداية المباشرة أدناه:`
+          : `What a beautiful intention! Simply wanting to grow closer to Allah is already a sign of His guidance. Start calmly and sustainably with these 5 practical daily steps:\n\n1. Guard the five daily prayers on time — keep them calm and consistent.\n2. Read a small, fixed Quran portion (just 5 minutes / 1 page daily): "The most beloved deeds to Allah are the most consistent, even if small."\n3. Keep Morning & Evening Adhkar (3 minutes) as your daily spiritual shield.\n4. Speak honestly to Allah in Sujood in your own words — ask for steadfastness and guidance.\n5. Take 3 quiet minutes before sleep for gratitude, Istighfar, and keep good company.\n\nOpen the full practical guide and daily tools below:`,
+      findings: [
+        {
+          id: 'guidance:daily-ascent-allah',
+          kind: 'entry',
+          sectionLabel:
+            replyLang === 'ar'
+              ? 'التزكية والأخلاق · خطتك العملية'
+              : 'Tazkiyah & Ethics · Practical Blueprint',
+          reference:
+            replyLang === 'ar'
+              ? 'كيف تقوّي علاقتك بالله يوماً بعد يوم؟'
+              : 'How to Strengthen Your Relationship with Allah Day by Day',
+          snippet:
+            replyLang === 'ar'
+              ? 'منهج متدرّج للشباب والمبتدئين يجمع الصلاة الخاشعة، والوِرد الصغير الدائم، والمناجاة الصادقة، والمحاسبة الهادئة.'
+              : 'A gentle, realistic youth-friendly guide combining calm prayer, consistent small Quran portions, sincere Dua, and evening reflection.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'daily-ascent-with-allah' },
+        },
+        {
+          id: 'guidance:adhkar-daily',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar'
+              ? 'الأذكار والأدعية اليومية'
+              : 'Daily Adhkar & Serenity',
+          reference:
+            replyLang === 'ar'
+              ? 'أذكار الصباح والمساء والسكينة اليومية'
+              : 'Morning & Evening Adhkar with Smart Counter',
+          snippet:
+            replyLang === 'ar'
+              ? 'ابدأ بـ ٣ دقائق يومياً من الأذكار الصحيحة المأثورة مع العدّاد الذكي والاستماع الصوتي.'
+              : 'Start with 3 calm minutes of verified Morning & Evening Adhkar with an interactive counter and audio.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+        {
+          id: 'guidance:tazkiyah-tracks',
+          kind: 'encyclopedia',
+          sectionLabel:
+            replyLang === 'ar'
+              ? 'مسارات التزكية العملية (٧ أيام)'
+              : '7-Day Practical Tazkiyah Tracks',
+          reference:
+            replyLang === 'ar'
+              ? 'خطة أسبوع واحد لبناء الخشوع وسلامة القلب'
+              : 'One-Week Practical Habit Plans for Khushu & Heart Peace',
+          snippet:
+            replyLang === 'ar'
+              ? 'اختر مساراً عملياً واحداً لمدة ٧ أيام بآية وموقف نبوي وتدريب عملي يومي واضح.'
+              : 'Pick one focused 7-day track with a daily verse, Prophetic model, and actionable exercise.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'tazkiyah-tracks' },
+        },
+      ],
+      clarification: {
+        prompt:
+          replyLang === 'ar'
+            ? 'تحب نكمّل في إيه دلوقتي؟'
+            : 'What would you like to explore next?',
+        options:
+          replyLang === 'ar'
+            ? [
+                { label: 'إزاي أنظم يومي؟', query: 'إزاي أنظم يومي بين المذاكرة والعبادة؟' },
+                { label: 'مراتب النفس السبع', query: 'ما هي مراتب النفس السبع؟' },
+                { label: 'الزهد الحقيقي والتوكل', query: 'الفرق بين التوكل والتواكل' },
+              ]
+            : [
+                { label: 'Organize my daily routine', query: 'How to organize my daily routine in Islam?' },
+                { label: '7 Levels of the Soul', query: 'What are the seven levels of the soul?' },
+                { label: 'Tawakkul vs Tawakul', query: 'Difference between Tawakkul and Tawakul' },
+              ],
+      },
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 4c-2. Organizing a Muslim's day (study, work, worship balance)
+  if (hasGuidanceMatch(YOUTH_DAILY_ROUTINE_PHRASES)) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `سرّ البركة في يوم المسلم هو ترتيب اليوم حول الصلوات الخمس مع إتقان الدراسة أو العمل بنيّة صالحة. إليك خطة يوم متوازن:\n\n١. الفجر وبداية الصباح (وقت البركة): صلاة الفجر + أذكار الصباح + صفحة قرآن، ثم ابدأ أهم مهمة أو مذاكرة؛ ففي البكور بركة عظيمة.\n٢. الظهر والعصر (العمل والمذاكرة عبادة): انوِ بمذاكرتك أو عملك نفع أهلك وأمتك ليتحول كل جهد إلى حسنات، واجعل الصلاة فاصل راحة وتجديد نشاط.\n٣. المغرب (الأسرة والسكينة): أذكار المساء + جلسة دافئة مع الأهل + وقت للراحة أو الرياضة.\n٤. العشاء والوتر (الختام الهادئ): خطّط لـ ٣ مهام فقط لليوم التالي، وصلِّ ركعة وتر مع ٣ دقائق محاسبة وشكر.\n٥. النوم المبكر: لتحفظ صحة عقلك وجسدك وتقوم للفجر بنشاط.\n\nتصفّح المصادر العملية أدناه:`
+          : `The secret to a blessed Muslim day is anchoring your schedule around the five prayers while turning study and work into sincere worship:\n\n1. Fajr & Early Morning: Pray Fajr, Morning Adhkar, 1 page of Quran, then tackle your hardest study or work task.\n2. Dhuhr & Asr: Renew your intention so every hour of honest effort counts as reward; use prayer as a calm mental reset.\n3. Maghrib: Evening Adhkar, warm family time, and healthy rest/exercise.\n4. Isha & Witr: Write down just 3 priorities for tomorrow, pray Witr, and spend 3 quiet minutes in gratitude.\n5. Early Sleep: Protects your focus and makes Fajr effortless.\n\nExplore these guides below:`,
+      findings: [
+        {
+          id: 'guidance:worship-work-earth',
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'التزكية والأخلاق · التوازن الحضاري' : 'Tazkiyah · Balanced Living',
+          reference:
+            replyLang === 'ar'
+              ? 'العبادة والعمل وعمارة الأرض (قصة الأخوين)'
+              : 'Worship, Work & Building the Earth',
+          snippet:
+            replyLang === 'ar'
+              ? 'كيف يجمع المسلم بين الخشوع في المسجد والتفوّق في الدراسة والعمل والكسب الحلال دون تعارض.'
+              : 'How Islam unites devotion in prayer with excellence in study, work, and building the world.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'worship-work-earth' },
+        },
+        {
+          id: 'guidance:fiqh-daily',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'فقه المسلم · اليوم والليلة' : 'Muslim Fiqh · Daily Routine',
+          reference: replyLang === 'ar' ? 'سنن وآداب اليوم والليلة' : 'Prophetic Sunnahs of Day & Night',
+          snippet:
+            replyLang === 'ar'
+              ? 'آداب الاستيقاظ، الطعام، الخروج، التعامل مع الناس، والنوم وفق الهدي النبوي.'
+              : 'Authentic daily etiquette from waking up to sleeping.',
+          route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-daily' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 4c-3. Psychological distress, anxiety, heaviness, feeling down
+  if (hasGuidanceMatch(YOUTH_PSYCHOLOGICAL_DISTRESS_PHRASES)) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `سلامة قلبك واطمئن؛ ما تشعر به من ضيق أو تعب نفسي أمر إنساني يمر به الصالحون والشباب، ولست وحدك — والله سبحانه أقرب إليك الآن من أي وقت مضى. خذ نفساً عميقاً وجرّب هذه الخطوات الهادئة الآن:\n\n١. دعاء تفريج الكرب: ردّد بهدوء وقلب حاضر: «لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»، و«اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الهَمِّ وَالحَزَنِ، وَالعَجْزِ وَالكَسَلِ، وَالجُبْنِ وَالبُخْلِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ».\n٢. خطوة فورية للتهدئة: توضّأ بماء لطيف، وصلِّ ركعتين خفيفتين، واقرأ سورتَي «الشرح» و«الضحى» بتمهّل.\n٣. لا تحمل الثقل وحدك: تحدّث مع والديك أو صديق ثقة، وإذا استمر الضيق أو أثر على نومك وحياتك فلا تتردد في استشارة مختص نفسي — فالأخذ بالأسباب الطبية والنفسية من صميم التوكل على الله.\n\nافتح بطاقة علاج القلق وضيق الصدر والأذكار المأثورة أدناه:`
+          : `Peace be upon your heart. Feeling heavy, anxious, or emotionally drained is deeply human — you are not alone, and Allah is closest to a hurting heart. Take a slow breath and try these gentle steps right now:\n\n1. Recite the Prophetic Duas of relief slowly: "La ilaha illa Anta Subhanaka inni kuntu minaz-zalimin" and "Allahumma inni a'udhu bika minal-hammi wal-hazan..."\n2. Calm your body and soul: Make Wudu, pray two light Rak'ahs, and recite Surah Ash-Sharh & Ad-Duha.\n3. Do not carry it alone: Share with a trusted loved one, and if distress persists, reaching out to a qualified counselor or doctor is part of Islamic Tawakkul.\n\nOpen the Heart Healing Card for Anxiety & Distress below:`,
+      findings: [
+        {
+          id: 'guidance:cure-anxiety-distress',
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'بطاقة علاج أمراض القلوب' : 'Heart Healing Card',
+          reference:
+            replyLang === 'ar'
+              ? 'علاج القلق وضيق الصدر والحزن'
+              : 'Healing Anxiety, Heavy Chest & Sadness',
+          snippet:
+            replyLang === 'ar'
+              ? 'العلاج القرآني والنبوي الموثّق مع تدريب عملي فوري للسكينة، قابل للتنزيل كصورة وPDF.'
+              : 'Verified Quranic & Prophetic remedy with an immediate serenity exercise, exportable as PNG & PDF.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'cure-anxiety-distress' },
+        },
+        {
+          id: 'guidance:adhkar-relief',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'الأدعية والأذكار المأثورة' : 'Authentic Duas & Adhkar',
+          reference: replyLang === 'ar' ? 'أذكار تفريج الكرب والسكينة' : 'Duas for Relief & Inner Peace',
+          snippet:
+            replyLang === 'ar'
+              ? 'أدعية نبوية صحيحة لتفريج الهمّ والحزن مع الاستماع الصوتي.'
+              : 'Authentic Prophetic supplications for easing worry and grief with audio.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: true,
+    };
+  }
+
+  // 4c-4. Upcoming exam, study stress, exam duas
+  if (hasGuidanceMatch(YOUTH_EXAM_STRESS_PHRASES)) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `ربنا يوفقك ويفتح عليك فتوح العارفين! اطمئن؛ الله سبحانه لا يضيع أجر من أحسن عملاً، والتوتر الزائد هو عدو التركيز. إليك ٤ خطوات ذهبية للامتحان:\n\n١. أدعية المذاكرة والامتحان المأثورة:\n• «رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي يَفْقَهُوا قَوْلِي».\n• «اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلاً، وَأَنْتَ تَجْعَلُ الحَزْنَ إِذَا شِئْتَ سَهْلاً».\n• «رَبِّ زِدْنِي عِلْماً».\n٢. المراجعة الهادئة والنوم الكافي: لا تسهر حتى الإرهاق؛ العقل المرتاح يستدعي المعلومات أسرع بكثير.\n٣. عند النسيان داخل اللجنة: خذ نفساً عميقاً، استغفر وصلِّ على النبي ﷺ، وتذكّر قوله تعالى: ﴿وَاذْكُر رَّبَّكَ إِذَا نَسِيتَ﴾، ثم ابدأ بالسؤال الأسهل.\n٤. اعقلها وتوكل: ابذل جهدك كاملاً ثم سلّم النتيجة لله بقلب مطمئن.\n\nافتح ملف التوكل الحقيقي والأدعية أدناه:`
+          : `May Allah grant you clarity, calm, and excellence! Remember that Allah never wastes honest effort. Here are 4 practical exam keys:\n\n1. Authentic Duas before studying & entering the exam:\n• "Rabbi ishrah li sadri wa yassir li amri..." (Surah Taha 20:25–28)\n• "Allahumma la sahla illa ma ja'altahu sahlan..."\n• "Rabbi zidni 'ilma."\n2. Calm revision & proper sleep — a rested mind recalls far better than exhaustion.\n3. If you blank out: pause, breathe, make Istighfar & send Salawat on the Prophet ﷺ, and start with the easiest question.\n4. Do your absolute best, then place full Tawakkul in Allah.\n\nExplore the Tawakkul & Duas guides below:`,
+      findings: [
+        {
+          id: 'guidance:tawakkul-exam',
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'التزكية والأخلاق · التوكل العملي' : 'Tazkiyah · Active Tawakkul',
+          reference:
+            replyLang === 'ar'
+              ? 'الفرق بين التوكّل على الله والتواكل (اعقلها وتوكّل)'
+              : 'Tawakkul vs. Tawakul: Maximum Effort with a Calm Heart',
+          snippet:
+            replyLang === 'ar'
+              ? 'كيف تجمع بين تمام الأخذ بالأسباب في المذاكرة والعمل مع تمام طمأنينة القلب بالله.'
+              : 'Combining full preparation and smart effort with serene trust in Allah.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'tawakkul-vs-tawakul' },
+        },
+        {
+          id: 'guidance:adhkar-exam',
+          kind: 'encyclopedia',
+          sectionLabel: replyLang === 'ar' ? 'الأذكار والأدعية' : 'Adhkar & Duas',
+          reference: replyLang === 'ar' ? 'أذكار الصباح والأدعية الجامعة' : 'Daily Adhkar & Comprehensive Duas',
+          snippet:
+            replyLang === 'ar'
+              ? 'الأذكار والأدعية الصحيحة للسكينة والبركة والتوفيق.'
+              : 'Authentic daily supplications for peace, focus, and success.',
+          route: { view: 'encyclopedia', slug: 'adhkar' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  // 4c-5. Overcoming sin, guilt, repeated relapse, will Allah forgive me?
+  if (hasGuidanceMatch(YOUTH_SIN_REPENTANCE_PHRASES)) {
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `أبشر برحمة أرحم الراحمين؛ ندمك على الذنب ورغبتك في تركه علامة أكيدة على حياة قلبك! اقرأ هذا النداء الإلهي الدافئ: ﴿قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَى أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعاً﴾ [الزمر: ٥٣]. وإليك ٤ خطوات عملية للتوبة والثبات:\n\n١. لا تيأس مهما تكرر الذنب: الشيطان يريدك أن تيأس فتترك الصلاة والدعاء؛ بل كلما زللت فعد وتُب فوراً، فالله لا يملّ من المغفرة.\n٢. شروط التوبة الصادقة: الإقلاع عن الذنب، الندم الصادق، والعزم على عدم العودة (ورد الحقوق إن تعلّق بالناس).\n٣. اقطع الأسباب وبدّل الفراغ: أغلق الأبواب والمثيرات التي تجرّك للمعصية، واملأ وقت فراغك بنشاط نافع أو صحبة طيبة.\n٤. «وأتبع السيئة الحسنة تمحها»: بعد أي زلّة توضّأ وصلِّ ركعتين وتصدّق ولو بشيء يسير لتجدد العهد مع الله.\n\nافتح بطاقة علاج اليأس من المغفرة وباب التوبة أدناه:`
+          : `Rejoice in the mercy of the Most Merciful — your regret and desire to leave a sin prove your heart is alive! Remember Surah Az-Zumar (39:53): "Say: O My servants who have transgressed against themselves, do not despair of the mercy of Allah. Indeed, Allah forgives all sins."\n\n1. Never despair even after relapse: Return to Allah immediately every single time.\n2. Fulfill sincere Tawbah: Stop the sin, feel genuine regret, and firmly resolve not to return.\n3. Cut triggers and replace idle time with healthy habits and good company.\n4. Follow any slip with a good deed right away (Wudu, 2 Rak'ahs, or small charity).\n\nOpen the Heart Healing Card & Repentance guide below:`,
+      findings: [
+        {
+          id: 'guidance:cure-despair-sin',
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'بطاقة علاج أمراض القلوب' : 'Heart Healing Card',
+          reference:
+            replyLang === 'ar'
+              ? 'علاج اليأس من المغفرة والانتكاس بعد التوبة'
+              : 'Healing Despair of Forgiveness & Relapse',
+          snippet:
+            replyLang === 'ar'
+              ? 'كيف تنهض بعد الزلّة وتكسر دائرة اليأس بالعلاج القرآني والنبوي والتدريب العملي.'
+              : 'How to rise after slipping and break the cycle of guilt with Quranic hope and practical steps.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'cure-despair-sin' },
+        },
+        {
+          id: 'guidance:maqamat-tawbah',
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'التزكية والأخلاق · مقامات القلب' : 'Tazkiyah · Stations of the Heart',
+          reference:
+            replyLang === 'ar'
+              ? 'مقامات القلب الأربعة: الإخلاص والتوبة والصبر والشكر'
+              : 'The Four Stations of the Heart: Sincerity, Repentance, Patience & Gratitude',
+          snippet:
+            replyLang === 'ar'
+              ? 'منهج عملي لتصحيح النية وتجديد التوبة الصادقة والثبات على الطاعة.'
+              : 'A practical roadmap for renewing sincere repentance and building lasting steadfastness.',
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'maqamat-ikhlas-tawbah' },
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
     };
   }
 
@@ -2453,6 +2923,91 @@ export function answerWithAlZahidEngine(params: {
     },
     {
       patterns: [
+        'بطاقات علاج القلوب',
+        'علاج امراض القلوب',
+        'علاج أمراض القلوب',
+        'امراض القلوب',
+        'أمراض القلوب',
+        'بطاقة علاج القلب',
+        'heart healing cards',
+        'diseases of the heart',
+        'heart cards',
+      ],
+      id: 'tool:tazkiyah-heart-cards',
+      sectionAr: 'بطاقات علاج أمراض القلوب (١٠ بطاقات موثّقة)',
+      sectionEn: 'Heart Healing Diagnosis & Cure Cards (10 Verified Cards)',
+      refAr: 'التزكية والأخلاق · القلق، الغفلة، الحسد، الكبر، الغضب، التسويف، الغيبة، التعلّق، اليأس، الرياء',
+      refEn: 'Tazkiyah & Ethics · Anxiety, Heedlessness, Envy, Pride, Anger, Procrastination & More',
+      snippetAr:
+        'فهرس عملي لـ ١٠ بطاقات موثّقة تشخّص أشهر أمراض القلوب وتعرض علاجها القرآني والنبوي وتمرينها اليومي مع تنزيل كصورة HD أو PDF.',
+      snippetEn:
+        'Directory of 10 verified cards diagnosing common spiritual ailments with Quranic remedies, Prophetic cures, daily exercises, and instant PNG/PDF export.',
+      replyAr: 'افتح فهرس «بطاقات علاج أمراض القلوب» مباشرةً لتصفّح البطاقات الـ ١٠ وتنزيل أي بطاقة كصورة أو PDF:',
+      replyEn: 'Open the Heart Healing Diagnosis & Cure Cards directory to browse all 10 cards and export them as HD PNG or PDF:',
+      route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'heart-cards' },
+    },
+    {
+      patterns: [
+        'مراتب النفس السبع',
+        'مراتب النفس',
+        'درجات النفس',
+        'انواع النفس',
+        'أنواع النفس',
+        'النفس الامارة',
+        'النفس الأمارة',
+        'النفس اللوامة',
+        'النفس اللوّامة',
+        'النفس الملهمة',
+        'النفس المطمئنة',
+        'النفس الراضية',
+        'النفس المرضية',
+        'النفس الكاملة',
+        'seven levels of the soul',
+        'levels of the nafs',
+        'soul levels',
+      ],
+      id: 'tool:tazkiyah-soul-levels',
+      sectionAr: 'مراتب النفس السبع وبناء العلاقة بالله',
+      sectionEn: 'The 7 Levels of the Soul & Self-Mastery',
+      refAr: 'التزكية والأخلاق · الأمارة، اللوّامة، الملهَمة، المطمئنة، الراضية، المرضية، الكاملة',
+      refEn: 'Tazkiyah & Ethics · From Inciting Self to Tranquil, Content & Perfected Soul',
+      snippetAr:
+        'خريطة قرآنية واضحة لمراتب النفس السبع وعلامات كل مرتبة وكيف ترتقي بنفسك وتتحكم في الغضب والهوى وتقوّي علاقتك بالله يوماً بعد يوم.',
+      snippetEn:
+        'Clear Quranic map of the 7 stages of the Nafs, their signs, and practical steps for self-control and daily spiritual ascent.',
+      replyAr:
+        'مراتب النفس السبع في منهج التزكية الموثّق هي: ١- النفس الأمارة بالسوء · ٢- النفس اللوّامة · ٣- النفس الملهَمة · ٤- النفس المطمئنة · ٥- النفس الراضية · ٦- النفس المرضية · ٧- النفس الكاملة. افتح خريطة مراتب النفس السبع وملفات التحكم في النفس مباشرةً:',
+      replyEn:
+        'The 7 classical levels of the soul are: 1. Inciting (Ammarah), 2. Self-Reproaching (Lawwamah), 3. Inspired (Mulhamah), 4. Tranquil (Mutma’innah), 5. Content (Radiyah), 6. Pleasing to Allah (Mardiyyah), 7. Perfected (Kamilah). Open the full interactive map below:',
+      route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'soul-levels' },
+    },
+    {
+      patterns: [
+        'اختبار التزكية',
+        'اختبار التزكيه',
+        'اختبار الاخلاق',
+        'اختبار الأخلاق',
+        'اختبار الوعي القلبي',
+        'مسابقة التزكية',
+        'tazkiyah quiz',
+        'ethics quiz',
+        'heart awareness quiz',
+      ],
+      id: 'tool:tazkiyah-quiz',
+      sectionAr: 'اختبار الوعي القلبي والأخلاقي (١٢ سؤالاً)',
+      sectionEn: 'Heart Awareness & Prophetic Ethics Quiz (12 Questions)',
+      refAr: 'التزكية والأخلاق · ١٢ سؤالاً تطبيقياً مع التفسير الفوري والانتقال للملف الكامل',
+      refEn: 'Tazkiyah & Ethics · 12 Practical Questions with Instant Scholarly Explanations',
+      snippetAr:
+        'اختبر فهمك في حقيقة الزهد، والفرق بين التوكل والتواكل، وأخلاق النبي والفرسان والصحابة، ومراتب النفس السبع في ١٢ سؤالاً تفاعلياً.',
+      snippetEn:
+        'Test your mastery of true Zuhd, Tawakkul vs. Tawakul, Prophetic & Sahabah ethics, and the 7 levels of the soul across 12 interactive questions.',
+      replyAr: 'افتح «اختبار الوعي القلبي والأخلاقي» مباشرةً لاختبار وعيك في ١٢ سؤالاً تفاعلياً:',
+      replyEn: 'Open the Heart Awareness & Prophetic Ethics Quiz directly to test your understanding across 12 interactive questions:',
+      route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'tazkiyah-quiz' },
+    },
+    {
+      patterns: [
         'موسوعة العقيدة',
         'العقيدة الوسطية',
         'اركان الايمان الستة',
@@ -3726,6 +4281,126 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
+  // 5d-2. Full Tazkiyah Encyclopedia Search (13 Dossiers: True Zuhd, Tawakkul vs Tawakul, Prophetic/Chivalry/Sahabah Ethics, Soul Levels + 10 Heart Healing Cards + 7-Day Tracks)
+  const scoredTazkiyahDossiers = TAZKIYAH_DOSSIERS.map((d) => {
+    let score = 0;
+    const allKw = [...d.keywordsAr, ...d.keywordsEn];
+    for (const kw of allKw) {
+      const nkw = normalizeArabicText(kw).toLowerCase();
+      if (nkw.length >= 3 && normRaw.toLowerCase().includes(nkw)) {
+        score += nkw.length >= 6 ? 12 : 7;
+      }
+    }
+    const normTitle = normalizeArabicText(d.titleAr).toLowerCase();
+    if (normRaw.toLowerCase().includes(normTitle)) score += 18;
+    const normTitleEn = d.titleEn.toLowerCase();
+    if (normRaw.toLowerCase().includes(normTitleEn)) score += 18;
+    return { dossier: d, score };
+  })
+    .filter((x) => x.score >= 7)
+    .sort((a, b) => b.score - a.score);
+
+  const scoredHeartCards = HEART_HEALING_CARDS.map((c) => {
+    let score = 0;
+    const allKw = [...c.keywordsAr, ...c.keywordsEn];
+    for (const kw of allKw) {
+      const nkw = normalizeArabicText(kw).toLowerCase();
+      if (nkw.length >= 3 && normRaw.toLowerCase().includes(nkw)) {
+        score += nkw.length >= 5 ? 11 : 6;
+      }
+    }
+    return { card: c, score };
+  })
+    .filter((x) => x.score >= 10)
+    .sort((a, b) => b.score - a.score);
+
+  if (scoredTazkiyahDossiers.length > 0) {
+    const top = scoredTazkiyahDossiers[0].dossier;
+    const findings: ChatbotFindingItem[] = [
+      {
+        id: `tazkiyah:dossier:${top.id}`,
+        kind: 'entry',
+        sectionLabel: replyLang === 'ar' ? 'التزكية والأخلاق وبناء النفس' : 'Tazkiyah, Ethics & Soul Building',
+        reference: replyLang === 'ar' ? top.titleAr : top.titleEn,
+        snippet:
+          replyLang === 'ar'
+            ? `${top.summaryAr} — القاعدة الذهبية: «${top.goldenRuleAr}»`
+            : `${top.summaryEn} — Golden Rule: "${top.goldenRuleEn}"`,
+        route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: top.id },
+      },
+      {
+        id: `tazkiyah:quran:${top.id}`,
+        kind: 'quran',
+        sectionLabel: replyLang === 'ar' ? 'الشاهد القرآني' : 'Quranic Proof',
+        reference: replyLang === 'ar' ? top.quranRefAr : top.quranRefEn,
+        snippet:
+          replyLang === 'ar'
+            ? `﴿${top.quranVerseAr}﴾ — ${top.quranMeaningAr}`
+            : `﴿${top.quranVerseAr}﴾ — ${top.quranMeaningEn}`,
+        route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: top.id },
+        surahNumber: top.quranRef.surah,
+        ayahNumber: top.quranRef.ayah,
+      },
+    ];
+    if (scoredHeartCards.length > 0) {
+      const hc = scoredHeartCards[0].card;
+      findings.push({
+        id: `tazkiyah:heartcard:${hc.id}`,
+        kind: 'entry',
+        sectionLabel: replyLang === 'ar' ? 'بطاقة علاج قلبية مرتبطة' : 'Related Heart Healing Card',
+        reference: replyLang === 'ar' ? hc.diseaseAr : hc.diseaseEn,
+        snippet: replyLang === 'ar' ? `${hc.propheticCureAr} · التدريب اليومي: ${hc.dailyExerciseAr}` : `${hc.propheticCureEn} · Daily Action: ${hc.dailyExerciseEn}`,
+        route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: hc.id },
+      });
+    }
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `إليك الجواب الموثّق من موسوعة «التزكية والأخلاق وبناء النفس» حول «${top.titleAr}»:`
+          : `Here is the verified answer from Al-Zahid’s Tazkiyah & Ethics Encyclopedia on "${top.titleEn}":`,
+      findings,
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: false,
+    };
+  }
+
+  if (scoredHeartCards.length > 0) {
+    const hc = scoredHeartCards[0].card;
+    return {
+      replyLang,
+      replyLocale,
+      text:
+        replyLang === 'ar'
+          ? `إليك بطاقة العلاج القلبي الموثّقة لـ «${hc.diseaseAr}» من موسوعة التزكية والأخلاق:`
+          : `Here is the verified Heart Healing Card for "${hc.diseaseEn}":`,
+      findings: [
+        {
+          id: `tazkiyah:heartcard:${hc.id}`,
+          kind: 'entry',
+          sectionLabel: replyLang === 'ar' ? 'بطاقات علاج أمراض القلوب' : 'Heart Healing Cards',
+          reference: replyLang === 'ar' ? hc.diseaseAr : hc.diseaseEn,
+          snippet:
+            replyLang === 'ar'
+              ? `العلاج القرآني: ${hc.quranCureAr} · العلاج النبوي: ${hc.propheticCureAr} · تدريب اليوم: ${hc.dailyExerciseAr}`
+              : `Quranic Cure: ${hc.quranCureEn} · Prophetic Cure: ${hc.propheticCureEn} · Daily Exercise: ${hc.dailyExerciseEn}`,
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: hc.id },
+          surahNumber: hc.quranRef.surah,
+          ayahNumber: hc.quranRef.ayah,
+        },
+      ],
+      sources: [],
+      isUnanswered: false,
+      expandedTerms: [],
+      fatwaDisclaimer: false,
+      distressSupportNote: hc.id === 'cure-anxiety-distress',
+    };
+  }
+
   const wantsTazkiyahTrack = containsAnyPhrase(normRaw, [
     'مسار تزكيه',
     'مسار التزكيه',
@@ -3735,8 +4410,12 @@ export function answerWithAlZahidEngine(params: {
     'خطة 7 ايام',
     'خطة ٧ ايام',
     'تدريب اخلاقي',
+    'موسوعة التزكية',
+    'التزكية والاخلاق',
+    'التزكية والأخلاق',
     'tazkiyah track',
     '7 day track',
+    'tazkiyah',
   ]);
   const matchedTrack = TAZKIYAH_TRACKS.find(
     (tr) =>
@@ -3750,7 +4429,7 @@ export function answerWithAlZahidEngine(params: {
       replyLocale,
       text:
         replyLang === 'ar'
-          ? `إليك «${tr.titleAr}» من مسارات التزكية العملية (خطة ٧ أيام):`
+          ? `إليك «${tr.titleAr}» من موسوعة التزكية والأخلاق وبناء النفس (${SEVEN_SOUL_LEVELS.length} مراتب للنفس، ١٣ ملفاً، ١٠ بطاقات علاج قلبي، و٥ مسارات عملية):`
           : `${nativeCopy.intro(tr.titleEn)}`,
       findings: [
         {
@@ -3762,7 +4441,7 @@ export function answerWithAlZahidEngine(params: {
             replyLang === 'ar'
               ? `${tr.subtitleAr} — تدريب اليوم الأول: ${tr.days[0].exerciseAr}`
               : `${tr.subtitleEn} — Day 1 Action: ${tr.days[0].exerciseEn}`,
-          route: { view: 'encyclopedia', slug: 'tazkiyah' },
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: matchedTrack ? 'tazkiyah-tracks' : undefined },
         },
       ],
       sources: [],

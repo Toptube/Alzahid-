@@ -627,7 +627,12 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'seerah' && (
         <SeerahTimelineWorkspace key={`seerah_${hubResetKey}`} initialBranchId={initialBranchId} />
       )}
-      {slug === 'tazkiyah' && <TazkiyahTracksWorkspace key={`tazkiyah_${hubResetKey}`} />}
+      {slug === 'tazkiyah' && (
+        <TazkiyahTracksWorkspace
+          key={`tazkiyah_${hubResetKey}`}
+          initialBranchId={initialBranchId}
+        />
+      )}
       {slug === 'buds' && (
         <AlZahidBudsWorkspace
           key={`buds_${hubResetKey}`}
@@ -656,9 +661,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES
-          (Hidden on self-contained 3-level drill-down workspaces like Aqidah, Fiqh, Adhkar, Seerah & Yaqeen)
+          (Hidden on self-contained 3-level drill-down workspaces like Aqidah, Fiqh, Adhkar, Seerah, Yaqeen & Tazkiyah)
           ===================================================================== */}
-      {slug !== 'aqidah' && slug !== 'fiqh' && slug !== 'adhkar' && slug !== 'seerah' && slug !== 'yaqeen' && (
+      {slug !== 'aqidah' && slug !== 'fiqh' && slug !== 'adhkar' && slug !== 'seerah' && slug !== 'yaqeen' && slug !== 'tazkiyah' && (
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">

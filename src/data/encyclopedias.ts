@@ -2043,32 +2043,86 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     title: { ar: 'التزكية والأخلاق وبناء النفس', en: 'Tazkiyah, Ethics & Heart Purification' },
     shortTitle: { ar: 'التزكية والأخلاق', en: 'Tazkiyah & Ethics' },
     subtitle: {
-      ar: 'مسارات عملية مرتّبة (٧ أيام) لبناء الخشوع، جبر الخاطر، برّ الوالدين، الصبر، وسلامة القلب',
-      en: 'Structured 7-day practical paths for Khushu, kindness, honoring parents, patience, and heart purity',
+      ar: 'الزهد الحقيقي، الفرق بين التوكل والتواكل، أخلاق النبي والفرسان والصحابة، مراتب النفس السبع، ١٠ بطاقات علاج قلبي، مسارات ٧ أيام، واختبار الوعي',
+      en: 'True Zuhd, Tawakkul vs. Tawakul, Prophetic & Chivalry Ethics, 7 Levels of the Soul, 10 Heart Healing Cards, 7-Day Tracks & Quiz',
     },
     mission: {
-      ar: 'تقديم رحلة تزكية عملية منضبطة بالقرآن الكريم والسنّة الصحيحة تُعين المسلم على تهذيب النفس وبناء الأخلاق بتمارين يومية واقعية بعيداً عن الغلو أو الخرافات.',
-      en: 'Deliver practical, Quran-and-Sunnah-grounded character refinement tracks with daily actionable exercises for heart purity and ethical living.',
+      ar: 'تقديم منهج تزكيةٍ وأخلاقٍ متوازنٍ يقوم على روح «الزاهد» (الزهد ليس فراغ اليد من الدنيا بل فراغ القلب منها)، والجمع بين التوكل الصادق وعمارة الأرض، وبناء النفس عبر مراتبها السبع بالقرآن والسنّة الصحيحة.',
+      en: 'Deliver a balanced Quran-and-Sunnah curriculum of Zuhd, active Tawakkul, Prophetic and Sahabah ethics, the 7 levels of the soul, heart-healing cards, and practical daily transformation.',
     },
     whatYouWillFind: {
       ar: [
-        'مسارات تزكية عملية (٧ أيام لكل مسار) تشمل الخشوع، سلامة الصدر، برّ الوالدين، الصبر، وترك الغضب.',
-        'آية قرآنية جامعة لكل مسار مع تلاوة صوتية بشرية وموقف نبوي موثّق وتدريب عملي يومي.',
-        'تتبّع فوري لتقدّمك اليومي مع إمكانية تصميم بطاقة إنجاز ومشاركتها.',
+        'الزهد في منظور «الزاهد» والفرق بين التوكل والتواكل وقصة الأخوين في الجمع بين العبادة والعمل.',
+        'أخلاق النبي ﷺ والفرسان والصحابة كواجهةٍ حيّةٍ للإسلام في المعاملة والرحمة والعدل.',
+        'خريطة مراتب النفس السبع والتحكم في النفس والغضب وكيف تقوّي علاقتك بالله يوماً بعد يوم.',
+        '١٠ بطاقات موثّقة لعلاج أمراض القلوب (قابلة للتنزيل HD وPDF)، و٥ مسارات عملية (٧ أيام)، واختبار الوعي القلبي (١٢ سؤالاً).',
       ],
       en: [
-        'Practical 7-day Tazkiyah tracks for Khushu, sound heart, honoring parents, patience, and calm.',
-        'Anchor Quranic verse with real recitation, Prophetic model, daily Wird, and actionable exercise.',
-        'Instant daily progress tracking with shareable achievement cards.',
+        'Al-Zahid’s true philosophy of Zuhd, Tawakkul vs. Tawakul, and uniting worship with building the earth.',
+        'Prophetic ethics, Islamic chivalry (Muru’ah), and how the Companions embodied Islam in character.',
+        'Interactive map of the 7 Levels of the Soul, self-mastery, and strengthening your daily bond with Allah.',
+        '10 Heart Healing Cards (exportable as HD PNG & PDF), 5 practical 7-day tracks, and a 12-question awareness quiz.',
       ],
     },
     branches: [
       {
+        id: 'zahid-tawakkul',
+        title: { ar: 'الزهد الحقيقي والتوكّل مقابل التواكل', en: 'True Zuhd & Tawakkul vs. Tawakul' },
+        summary: {
+          ar: 'فراغ القلب لا فراغ اليد، التوكل بالأسباب، العبادة وعمارة الأرض، والقناعة والهمة.',
+          en: 'Detachment of the heart not the hand, active Tawakkul, worship with work, and noble ambition.',
+        },
+        focusTopics: {
+          ar: ['الزهد في منظور الزاهد', 'التوكّل مقابل التواكل', 'العبادة وعمارة الأرض', 'القناعة والهمّة'],
+          en: ['True Zuhd', 'Tawakkul vs. Tawakul', 'Worship & Work', 'Contentment & Ambition'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'prophetic-ethics',
+        title: { ar: 'أخلاق النبي ﷺ والفرسان والصحابة', en: 'Prophetic, Chivalry & Sahabah Ethics' },
+        summary: {
+          ar: 'الأخلاق واجهة الإسلام، القدوة النبوية، المروءة وأخلاق الفرسان، وتراحم الصحابة وأسرهم.',
+          en: 'Ethics as the soul of Islam, Prophetic model, Islamic chivalry, and Companion brotherhood & family mercy.',
+        },
+        focusTopics: {
+          ar: ['الأخلاق روح الإسلام', 'ولكم في رسول الله أسوة حسنة', 'أخلاق الفرسان والمروءة', 'أخلاق الصحابة'],
+          en: ['Ethics in Islam', 'Prophetic Example', 'Chivalry & Muru’ah', 'Companions’ Character'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'soul-levels',
+        title: { ar: 'مراتب النفس السبع وبناء العلاقة بالله', en: '7 Levels of the Soul & Daily Ascent' },
+        summary: {
+          ar: 'الأمارة، اللوّامة، الملهَمة، المطمئنة، الراضية، المرضية، الكاملة، والتحكم في النفس وتقوية العلاقة بالله.',
+          en: 'Complete map of the 7 stages of the Nafs, controlling anger & ego, and daily ascent toward Allah.',
+        },
+        focusTopics: {
+          ar: ['مراتب النفس السبع', 'التحكم في النفس والغضب', 'كيف تقوّي علاقتك بالله؟', 'مقامات الإخلاص والتوبة'],
+          en: ['7 Soul Levels', 'Self-Control & Anger', 'Closer to Allah Daily', 'Sincerity & Repentance'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'heart-cards',
+        title: { ar: 'بطاقات علاج أمراض القلوب (١٠ بطاقات)', en: 'Heart Healing Cards (10 Cards)' },
+        summary: {
+          ar: 'تشخيص القلق والغفلة والحسد والكبر والغضب والتسويف والغيبة واليأس مع تنزيل HD وPDF.',
+          en: 'Diagnose and cure anxiety, heedlessness, envy, pride, anger, procrastination, and despair with PNG/PDF export.',
+        },
+        focusTopics: {
+          ar: ['علاج القلق والضيق', 'علاج الغضب والحسد', 'علاج التسويف والغفلة', 'علاج اليأس من المغفرة'],
+          en: ['Anxiety Cure', 'Anger & Envy', 'Procrastination', 'Hope & Repentance'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
         id: 'tazkiyah-tracks',
         title: { ar: 'مسارات التزكية العملية (٧ أيام)', en: '7-Day Practical Tazkiyah Tracks' },
         summary: {
-          ar: 'خطة يومية متدرّجة بالورد والموقف النبوي والتدريب العملي.',
-          en: 'Step-by-step daily plan combining Wird, Prophetic example, and practical action.',
+          ar: 'خطة يومية متدرّجة بالورد والموقف النبوي والتدريب العملي مع حفظ الإنجاز.',
+          en: 'Step-by-step daily plan combining Wird, Prophetic example, and practical action with progress tracking.',
         },
         focusTopics: {
           ar: ['الخشوع في الصلاة', 'سلامة الصدر وجبر الخاطر', 'برّ الوالدين', 'الصبر والسكينة'],
@@ -2077,20 +2131,20 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'editorial_summary'],
       },
       {
-        id: 'tazkiyah-heart',
-        title: { ar: 'أعمال القلوب والأخلاق النبوية', en: 'Actions of the Heart & Prophetic Ethics' },
+        id: 'tazkiyah-quiz',
+        title: { ar: 'اختبار الوعي القلبي والأخلاقي (١٢ سؤالاً)', en: 'Heart & Ethics Awareness Quiz (12)' },
         summary: {
-          ar: 'الإخلاص، التوكّل، الرضا، الصدق، والأمانة على هدي القرآن والسنّة.',
-          en: 'Sincerity, reliance on Allah, contentment, truthfulness, and integrity.',
+          ar: '١٢ سؤالاً تفاعلياً مع التفسير العلمي الفوري والانتقال للملف الموثّق.',
+          en: '12 interactive questions with instant scholarly explanations and direct dossier links.',
         },
         focusTopics: {
-          ar: ['الإخلاص والنية', 'التوكّل والرضا', 'الصدق والأمانة'],
-          en: ['Sincerity', 'Reliance & Contentment', 'Honesty & Trust'],
+          ar: ['حقيقة الزهد', 'التوكّل والتواكل', 'مراتب النفس', 'أخلاق الفرسان'],
+          en: ['True Zuhd', 'Tawakkul', 'Soul Levels', 'Chivalry Ethics'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },
     ],
-    relatedIds: ['adhkar', 'hadith', 'quran', 'human-relations'],
+    relatedIds: ['adhkar', 'hadith', 'quran', 'yaqeen', 'seerah'],
     targetPhase: 1,
     stage1Interactive: true,
   },

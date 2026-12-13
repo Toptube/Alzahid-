@@ -1735,7 +1735,7 @@ async function startServer() {
     }
 
     if (!nluAi) {
-      res.status(503).json({ ok: false, error: 'NLU router unavailable: API key not configured' });
+      res.status(200).json({ ok: false, fallbackLocal: true });
       return;
     }
 
@@ -1766,24 +1766,26 @@ Allowed actions:
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
    - slug="audio", branchId="audio-recitations" (حفلات الزمن الجميل) | "audio-tawashih" (التواشيح والابتهالات)
    - slug="library" (مكتبة كبار العلماء: الشعراوي، ابن كثير، الغزالي، الطبري)
-   - slug="yaqeen" (موسوعة اليقين والرد على الشبهات)
-   - slug="tazkiyah" (التزكية والأخلاق)
+   - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
+   - slug="tazkiyah", branchId="zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
    - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
    - slug="family" | "woman" | "manhood" | "youth" | "human-relations" | "ambassador" | "studio"
    - Standalone routes (leave branchId=""): slug="radio" (الراديو وإذاعة القرآن) | "zakah" (حاسبة الزكاة) | "inheritance" (حاسبة المواريث) | "memorization" (مدرب الحفظ) | "group_khatmah" (الختمة الجماعية) | "family_challenge" (مسابقة العائلة) | "home"
-4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, expressing an emotion/struggle (e.g., exam anxiety, grief, debt, headache, marriage problem), or searching knowledge inside the encyclopedia.
-   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if the user wrote in English) so local search matches verified verses, hadiths, duas, fatwas, and Seerah chapters!
-   - Example: "عندي امتحان بكره ومش عارف أحفظ وخايف" -> action="search_local", normalizedQuery="دعاء الامتحان والحفظ والفهم للطلبة".
-   - Example: "مخنوق وعندي هم ودين كبير" -> action="search_local", normalizedQuery="دعاء الكرب والهم وقضاء الدين اللهم إني عبدك".
+4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, asking how to strengthen their relationship with Allah or organize their day, expressing an emotion/struggle (e.g., exam anxiety, grief, stress, sin/repentance, debt, marriage problem), or searching knowledge inside the encyclopedia.
+   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if the user wrote in English) so local search matches verified verses, hadiths, duas, fatwas, Tazkiyah, and Seerah chapters!
+   - Example: "أنا عايز أبدأ أقوي علاقتي مع ربنا أعمل إيه" -> action="search_local", normalizedQuery="كيف أقوي علاقتي بالله وأبدأ الالتزام خطوة بخطوة".
+   - Example: "عندي امتحان بكره ومش عارف أحفظ وخايف" -> action="search_local", normalizedQuery="دعاء الامتحان والحفظ والفهم للطلبة وتقوية التوكل".
+   - Example: "مخنوق وتعبان نفسيا وعندي هم" -> action="search_local", normalizedQuery="تعبان نفسيا علاج الهم والضيق ودعاء الكرب".
+   - Example: "إزاي أنظم يومي كمسلم بين الدراسة والعبادة" -> action="search_local", normalizedQuery="تنظيم يوم المسلم بين العبادة والدراسة والعمل".
+   - Example: "إيه الفرق بين التوكل والتواكل والزهد الحقيقي" -> action="search_local", normalizedQuery="الفرق بين التوكل والتواكل ومعنى الزهد الحقيقي".
    - Example: "حكم الصلاة وأنا قاعد عشان رجلي وجعاني" -> action="search_local", normalizedQuery="حكم صلاة المريض جالسا".
-   - Example: "قولي حديث قدسي عن رحمة ربنا" -> action="search_local", normalizedQuery="حديث قدسي رحمة الله".
 
 For confirmAr: write one brief, warm, respectful Egyptian Arabic sentence (no emojis, no sparkles) confirming the navigation or Surah opening. Leave empty if action="search_local".
 For confirmEn: one brief warm English confirmation sentence. Leave empty if action="search_local".`;
 
     try {
       const response = await nluAi.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-2.5-flash',
         contents: `User locale: ${locale}\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`,
         config: {
           systemInstruction,
@@ -1823,7 +1825,7 @@ For confirmEn: one brief warm English confirmation sentence. Leave empty if acti
 
       const text = response.text?.trim();
       if (!text) {
-        res.status(502).json({ ok: false, error: 'Empty NLU response' });
+        res.status(200).json({ ok: false, fallbackLocal: true });
         return;
       }
 
