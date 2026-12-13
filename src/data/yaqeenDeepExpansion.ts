@@ -1,6 +1,10 @@
 import type { AppLocale } from '../i18n/languages';
 import { loc8 } from './scholarsHelpers';
 import { YAQEEN_ARTICLES, type YaqeenArticle } from './yaqeenEncyclopediaData';
+import {
+  YAQEEN_CONTEMPORARY_ARTICLES,
+  YAQEEN_CONTEMPORARY_DEEP_MODULES,
+} from './yaqeenDoubtDossiers';
 
 export interface YaqeenDeepSection {
   headingAr: string;
@@ -392,6 +396,7 @@ export const YAQEEN_EXTRA_ARTICLES: YaqeenArticle[] = [
 export const ALL_YAQEEN_ARTICLES: YaqeenArticle[] = [
   ...YAQEEN_ARTICLES,
   ...YAQEEN_EXTRA_ARTICLES,
+  ...YAQEEN_CONTEMPORARY_ARTICLES,
 ];
 
 /**
@@ -857,6 +862,7 @@ export const YAQEEN_DEEP_MODULES: Record<string, YaqeenDeepModule> = {
     recommendedScholarLabelAr: 'اقرأ التأصيل الأزهري للسلام في موسوعة فضيلة الإمام محمود شلتوت',
     recommendedScholarLabelEn: 'Explore Islamic peace jurisprudence in Imam Shaltout’s Encyclopedia',
   },
+  ...YAQEEN_CONTEMPORARY_DEEP_MODULES,
 };
 
 const YAQEEN_READ_KEY = 'zahed_yaqeen_read_articles_v1';

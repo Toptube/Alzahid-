@@ -748,7 +748,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
             ? 'الصحابيات الجليلات رضي الله عنهن'
             : 'أمهات المؤمنين رضي الله عنهن'
           : bio.group === 'khulafa'
-            ? 'الخلفاء الراشدون وعمر بن عبد العزيز'
+            ? 'الخلفاء الراشدون رضي الله عنهم'
             : 'الصحابة الكرام رضي الله عنهم';
       const secEn =
         bio.group === 'mothers'

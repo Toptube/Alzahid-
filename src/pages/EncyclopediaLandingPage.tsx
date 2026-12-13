@@ -656,9 +656,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES
-          (Hidden on self-contained 3-level drill-down workspaces like Aqidah, Fiqh & Adhkar)
+          (Hidden on self-contained 3-level drill-down workspaces like Aqidah, Fiqh, Adhkar, Seerah & Yaqeen)
           ===================================================================== */}
-      {slug !== 'aqidah' && slug !== 'fiqh' && slug !== 'adhkar' && slug !== 'seerah' && (
+      {slug !== 'aqidah' && slug !== 'fiqh' && slug !== 'adhkar' && slug !== 'seerah' && slug !== 'yaqeen' && (
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">

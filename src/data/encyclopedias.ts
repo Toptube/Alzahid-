@@ -527,16 +527,16 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        '٧ أبواب مرتّبة زمنياً من نشأة الكون ووجود الله حتى التساؤلات المعاصرة وبناء المجتمع.',
-        'تاريخ بناء الكعبة وإعادة بنائها عبر العصور، وحقيقة سيدنا عيسى والسيدة مريم عليهما السلام.',
-        'براهين حفظ القرآن والسنّة النبوية وتوضيح الآيات المتشابهات والآيات الكونية.',
-        'حوار إنساني راقٍ يجمع بين آية القرآن والبرهان العقلي والعلمي ومرجعيات الأزهر الموثّقة.',
+        '٢٢ ملفاً ودليلاً موثّقاً في براهين وجود الله والتوحيد والفطرة، ودلائل النبوة وإعجاز القرآن والسنة، والرد العلمي على أبرز الشبهات المعاصرة.',
+        'بطاقة الشبهة والجواب الحاسم لكل ملف (الشبهة · أصل المغالطة · الجواب العقلي والعلمي · الشاهد القرآني · خلاصة اليقين) قابلة للحفظ كصورة وPDF.',
+        'اختبار ترسيخ اليقين والمناظرة الهادئة (١٢ سؤالاً تفاعلياً مع التفسير العلمي والانتقال المباشر للدليل الكامل).',
+        '٣ مسارات قراءة منهجية بشهادة إتمام عالية الدقة، مع القراءة الصوتية بـ ٩ لغات وتلاوة الآيات وتفسيرها الفوري.',
       ],
       en: [
-        '7 chronological chapters from cosmic origins and existence of God to contemporary ethics and society.',
-        'The complete history of building the Kaaba and the Quranic honor of Jesus and Mary (peace be upon them).',
-        'Documented preservation of the Quran and Sunnah, alongside clear context for Mutashabihat and cosmic verses.',
-        'Respectful, mature dialogue uniting Quranic evidence, reason, and recognized Al-Azhar scholarship.',
+        '22 verified dossiers covering proofs of God, Oneness & Fitrah, Prophethood, Quranic preservation & inimitability, and calm answers to contemporary doubts.',
+        'Official Doubt & Answer Dossier Card for every topic (Doubt · Fallacy Origin · Rational Proof · Quranic Evidence · Anchor of Certainty) with HD PNG & PDF export.',
+        'Interactive 12-question Yaqeen Mastery & Calm Dialogue Quiz with instant scholarly explanations and direct proof links.',
+        '3 structured Guided Reading Tracks with downloadable HD Completion Certificates, 9-language narration, and instant verse Tafsir.',
       ],
     },
     branches: [
@@ -762,7 +762,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       ar: [
         'كتاب السيرة النبوية (٢٠ فصلاً · ٦٣ عاماً) والبطاقة التعريفية الشريفة للنبي ﷺ.',
         'كتاب الشمائل المحمدية للإمام الترمذي كاملاً في ١٢ باباً موثّقاً بالصوت والآيات.',
-        '٤٠ سيرة فردية كاملة بالبطاقة التعريفية الرسمية (الخلفاء الراشدون وعمر بن عبد العزيز، العشرة المبشرون وأبو ذر وكبار الصحابة، جميع أمهات المؤمنين والصحابيات الجليلات).',
+        '٤٠ سيرة فردية كاملة بالبطاقة التعريفية الرسمية (الخلفاء الراشدون، العشرة المبشرون وأبو ذر وكبار الصحابة، جميع أمهات المؤمنين والصحابيات الجليلات).',
         'الغزوات والمشاهد النبوية الكبرى (٧ مشاهد) مع الدروس القيادية والآيات القرآنية.',
       ],
       en: [
@@ -814,7 +814,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'khulafa',
-        title: { ar: '٤. الخلفاء الراشدون وعمر بن عبد العزيز', en: '4. Rightly-Guided Caliphs & Umar II' },
+        title: { ar: '٤. الخلفاء الراشدون', en: '4. The Rightly-Guided Caliphs' },
         summary: {
           ar: '٥ سير كاملة بالبطاقة التعريفية الرسمية لأبي بكر وعمر وعثمان وعلي وعمر بن عبد العزيز ومآثر العدل والشورى.',
           en: '5 full dossiers with official identity cards for Abu Bakr, Umar, Uthman, Ali, and Umar ibn Abd al-Aziz.',

@@ -490,9 +490,45 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             </>
                           )}
 
-                          {/* Direct Yaqeen Guided Tracks & Certificates link at top of Yaqeen submenu */}
+                          {/* Direct Yaqeen Guided Tracks, Doubt Cards & Quiz links at top of Yaqeen submenu */}
                           {enc.id === 'yaqeen' && (
-                            <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/70">
+                            <li className="pb-1.5 mb-1.5 border-b border-[var(--border-hairline)]/70 space-y-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'doubt-cards')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'doubt-cards'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'بطاقة الشبهة والجواب الحاسم (٢٢)'
+                                    : 'Official Doubt Cards (22)'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'yaqeen-quiz')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'yaqeen-quiz'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <GraduationCap className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'اختبار ترسيخ اليقين (١٢ سؤالاً)'
+                                    : 'Yaqeen Mastery Quiz (12)'}
+                                </span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleGoToEncyclopedia('yaqeen', 'tracks')}

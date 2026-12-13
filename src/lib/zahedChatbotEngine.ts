@@ -2404,6 +2404,55 @@ export function answerWithAlZahidEngine(params: {
     },
     {
       patterns: [
+        'بطاقة الشبهة',
+        'بطاقات الشبهات',
+        'بطاقه الشبهه',
+        'الجواب الحاسم',
+        'ملخص الشبهات',
+        'فهرس الردود',
+        'doubt cards',
+        'doubt dossier',
+        'quick refutations',
+      ],
+      id: 'tool:yaqeen-doubt-cards',
+      sectionAr: 'بطاقة الشبهة والجواب الحاسم (٢٢ بطاقة)',
+      sectionEn: 'Official Doubt & Answer Dossier Cards (22 Cards)',
+      refAr: 'اليقين والرد على الشبهات · فهرس الردود الحاسمة القابلة للتنزيل',
+      refEn: 'Yaqeen & Doubts · 22 Downloadable Official Proof Cards',
+      snippetAr:
+        'فهرس سريع وموحّد لـ ٢٢ بطاقة موثّقة تلخّص الشبهة، أصل المغالطة، الجواب العقلي والعلمي، الشاهد القرآني، وخلاصة اليقين — مع تنزيل كصورة وPDF.',
+      snippetEn:
+        'Searchable directory of 22 verified cards summarizing the doubt, logical fallacy, rational proof, Quranic verse, and certainty anchor—exportable as HD PNG & PDF.',
+      replyAr: 'افتح فهرس «بطاقة الشبهة والجواب الحاسم» مباشرةً لتصفّح جميع البطاقات الـ ٢٢ وتنزيلها كصورة أو PDF:',
+      replyEn: 'Open the Official Doubt & Answer Dossier Cards directory to browse all 22 cards and export them as HD PNG or PDF:',
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'doubt-cards' },
+    },
+    {
+      patterns: [
+        'اختبار اليقين',
+        'اختبار ترسيخ اليقين',
+        'اختبار الشبهات',
+        'مسابقة اليقين',
+        'مناظرة هادئة',
+        'yaqeen quiz',
+        'certainty quiz',
+        'doubts quiz',
+      ],
+      id: 'tool:yaqeen-quiz',
+      sectionAr: 'اختبار ترسيخ اليقين والمناظرة الهادئة',
+      sectionEn: 'Yaqeen Mastery & Calm Dialogue Quiz',
+      refAr: 'اليقين والرد على الشبهات · ١٢ سؤالاً تفاعلياً مع التفسير العلمي',
+      refEn: 'Yaqeen & Doubts · 12 Interactive Questions with Instant Explanations',
+      snippetAr:
+        'اختبار تفاعلي في ١٢ سؤالاً يغطي براهين وجود الله والتوحيد والقدر والفطرة وإعجاز القرآن وتوثيق السنة ومقاصد الشريعة مع التفسير الفوري والانتقال للدليل الكامل.',
+      snippetEn:
+        '12 interactive questions covering existence of God, Tawheed, Qadar, Fitrah, Quranic preservation, Hadith Isnad, and Maqasid al-Shariah with instant scholarly feedback.',
+      replyAr: 'افتح «اختبار ترسيخ اليقين والمناظرة الهادئة» مباشرةً لاختبار استيعابك في ١٢ سؤالاً تفاعلياً:',
+      replyEn: 'Open the Yaqeen Mastery & Calm Dialogue Quiz directly to test your knowledge across 12 interactive questions:',
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'yaqeen-quiz' },
+    },
+    {
+      patterns: [
         'موسوعة العقيدة',
         'العقيدة الوسطية',
         'اركان الايمان الستة',
@@ -3303,6 +3352,11 @@ export function answerWithAlZahidEngine(params: {
     'keraguan islam',
     'certezza e prove',
     'dubbi islam',
+    'دليل التمانع',
+    'الفطرة والاخلاق',
+    'اعجاز القران',
+    'المعجزات والعلم',
+    'مقاصد الشريعة',
   ];
 
   // Supercharged 8-Language Encyclopedia Brain (13 Grand Scholars, Fiqh al-Sunnah, Yaqeen Q&A)
@@ -3480,17 +3534,17 @@ export function answerWithAlZahidEngine(params: {
       replyLang,
       replyLocale,
       text: isArabicReply
-        ? `موسوعة «اليقين والبراهين» مرتّبة زمنياً في ٧ أبواب موثّقة من الأقدم إلى المعاصر؛ اختر الموضوع الذي يشغلك وسأعرض لك الحجة والبيان فوراً مع رابط الباب كاملاً:`
-        : `Our Certainty & Proofs encyclopedia is arranged chronologically in 7 verified chapters. Choose the question on your mind below or open the full encyclopedia:`,
+        ? `موسوعة «اليقين والرد على الشبهات» تضم ٢٢ ملفاً وبطاقة موثّقة، وفهرس «بطاقة الشبهة والجواب الحاسم»، واختبار ترسيخ اليقين (١٢ سؤالاً)، و٣ مسارات بشهادات إتمام؛ اختر الموضوع الذي يشغلك وسأعرض لك الحجة فوراً:`
+        : `Our Yaqeen & Answering Doubts encyclopedia features 22 verified dossiers, Official Doubt & Answer Cards, a 12-question Mastery Quiz, and 3 Certified Tracks. Choose a topic below or open the full encyclopedia:`,
       findings: [
         {
           id: 'yaqeen:overview',
           kind: 'encyclopedia',
-          sectionLabel: isArabicReply ? 'افتح موسوعة اليقين والبراهين كاملة' : 'Open Certainty & Proofs Encyclopedia',
-          reference: isArabicReply ? '٧ أبواب زمنية · موثّقة على منهج الأزهر الشريف' : '7 Chronological Chapters · Verified Scholarship',
+          sectionLabel: isArabicReply ? 'افتح موسوعة اليقين والرد على الشبهات كاملة' : 'Open Yaqeen & Answering Doubts Encyclopedia',
+          reference: isArabicReply ? '٢٢ ملفاً وبطاقة موثّقة · اختبار ١٢ سؤالاً · ٣ مسارات بشهادات' : '22 Verified Dossiers & Cards · 12-Question Quiz · 3 Tracks',
           snippet: isArabicReply
-            ? 'نشأة الكون ووجود الله · سيدنا آدم وتاريخ الكعبة · سيدنا عيسى والسيدة مريم · حفظ القرآن والسنّة · المتشابهات · الآيات الكونية · التساؤلات المعاصرة.'
-            : 'Cosmic origins & God’s existence · Prophet Adam & Kaaba history · Jesus & Mary · Quran & Sunnah preservation · Mutashabihat · Cosmic verses · Contemporary ethics.',
+            ? 'براهين وجود الله والتوحيد والفطرة · دلائل النبوة وإعجاز القرآن والسنة · الرد العلمي على الشبهات المعاصرة · بطاقات الشبهة والجواب الحاسم · اختبار اليقين.'
+            : 'Proofs of God, Oneness & Fitrah · Prophethood, Quran & Sunnah · Scientific answers to modern doubts · Official Doubt Cards · Mastery Quiz.',
           route: { view: 'encyclopedia', slug: 'yaqeen' },
         },
       ],
