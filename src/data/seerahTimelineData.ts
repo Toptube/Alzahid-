@@ -16,6 +16,15 @@ export interface SeerahDossierFact {
   valueEn: string;
 }
 
+export interface SeerahQuranVerse {
+  surah: number;
+  fromAyah: number;
+  toAyah?: number;
+  arabicText: string;
+  referenceAr: string;
+  referenceEn: string;
+}
+
 export interface SeerahMilestone {
   id: string;
   era: Exclude<SeerahEraId, 'all'>;
@@ -29,6 +38,8 @@ export interface SeerahMilestone {
   summaryEn: string;
   /** Optional structured dossier facts (forces, commanders, Qur'anic revelation, turning points) */
   dossierFacts?: SeerahDossierFact[];
+  /** Optional verified Quranic verse linked to this milestone (auto-recited by Sheikh Muhammad Jibril) */
+  quranVerse?: SeerahQuranVerse;
   /** Authentic historical & juristic takeaways (scholarly register, no generic filler) */
   lessonsAr: string[];
   lessonsEn: string[];
@@ -40,10 +51,10 @@ export interface SeerahMilestone {
 }
 
 export const SEERAH_ERAS: Array<{ id: SeerahEraId; ar: string; en: string }> = [
-  { id: 'all', ar: 'الكتاب كاملاً (١٧ فصلاً)', en: 'Complete Book (17 Chapters)' },
-  { id: 'makkah', ar: 'المجلد ١: العهد المكي والبعثة', en: 'Vol. 1: Makkan Era & Revelation' },
-  { id: 'hijrah', ar: 'المجلد ٢: الهجرة وبناء الدولة', en: 'Vol. 2: Hijrah & Madinah State' },
-  { id: 'madinah', ar: 'المجلد ٣: الغزوات والفتوحات الكبرى', en: 'Vol. 3: Major Ghazawat & Conquests' },
+  { id: 'all', ar: 'السيرة كاملة (٢٠ فصلاً · ٦٣ عاماً)', en: 'Complete 63-Year Seerah (20 Chapters)' },
+  { id: 'makkah', ar: 'المجلد ١: المولد والشباب والعهد المكي', en: 'Vol. 1: Birth, Youth & Makkan Era' },
+  { id: 'hijrah', ar: 'المجلد ٢: بيعة العقبة والهجرة والدولة', en: 'Vol. 2: Aqabah, Hijrah & State' },
+  { id: 'madinah', ar: 'المجلد ٣: الغزوات والمراسلات والفتح', en: 'Vol. 3: Ghazawat, Envoys & Conquest' },
   { id: 'conquest', ar: 'المجلد ٤: الوفود وحجة الوداع والوفاة', en: 'Vol. 4: Delegations, Farewell & Passing' },
 ];
 
@@ -54,41 +65,75 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
   {
     id: 'birth_elephant',
     era: 'makkah',
-    yearLabelAr: 'عام الفيل (٥٧١م)',
-    yearLabelEn: 'Year of the Elephant (571 CE)',
-    titleAr: 'النسب الشريف والمولد ونشأة الصادق الأمين',
-    titleEn: 'Noble Lineage, Birth & Youth of Al-Sadiq Al-Amin',
-    locationAr: 'مكة المكرمة · بادية بني سعد',
-    locationEn: 'Makkah · Bani Sa’d',
+    yearLabelAr: 'عام الفيل · ربيع الأول (٢٠ أبريل ٥٧١م – ٥٧٩م)',
+    yearLabelEn: 'Year of the Elephant (20 April 571 – 579 CE)',
+    titleAr: 'النسب الشريف والمولد والرضاعة والطفولة وكفالة الجد والعم',
+    titleEn: 'Noble Lineage, Birth, Nursing & Childhood Guardianship',
+    locationAr: 'شعب بني هاشم بمكة · بادية بني سعد · الأبواء',
+    locationEn: 'Makkah · Bani Sa’d · Al-Abwa',
     summaryAr:
-      'هو محمد بن عبد الله بن عبد المطلب بن هاشم بن عبد مناف، ينتهي نسبه الشريف إلى إسماعيل بن إبراهيم عليهما السلام. وُلد ﷺ يتيماً يوم الاثنين في ربيع الأول عام الفيل الذي صرف الله فيه كيد أبرهة عن البيت الحرام، وأُرضع في بادية بني سعد عند حليمة السعدية فنشأ فصيح اللسان قوي البنية، وفيها وقعت حادثة شق الصدر الثابتة في صحيح مسلم.\n\nتوفيت أمه آمنة بالأبواء وهو ابن ست سنين، فكفله جده عبد المطلب حتى الثامنة ثم عمه أبو طالب. عمل في رعي الغنم ثم في التجارة حتى اشتهر بين بطون قريش بلقب «الصادق الأمين»، وشارك في العشرين من عمره في «حلف الفضول» بدار عبد الله بن جدعان لنصرة المظلوم، وتزوج بالسيدة خديجة بنت خويلد وهو ابن خمس وعشرين سنة، وحكّمته قريش في وضع الحجر الأسود عند إعادة بناء الكعبة قبل البعثة بخمس سنين.',
+      'هو محمد بن عبد الله بن عبد المطلب بن هاشم بن عبد مناف، ينتهي نسبه الشريف إلى إسماعيل بن إبراهيم عليهما السلام. وُلد ﷺ يتيماً فجر يوم الاثنين في شهر ربيع الأول (المشهور التاسع أو الثاني عشر منه، الموافق نحو ٢٠ أبريل ٥٧١م) في عام الفيل الذي صرف الله فيه كيد أبرهة عن البيت الحرام. استبشر به جده عبد المطلب فطاف به في الكعبة وسمّاه «محمداً» رجاء أن يُحمد في السماء والأرض، وأُقيمت عقيقته وخُتن يوم سابعه.\n\nكانت أول مرضعة أرضعته بعد أمه آمنة بنت وهب هي «ثويبة» مولاة أبي لهب (فصار عمّه حمزة وأبو سلمة إخوةً له من الرضاعة)، ثم استرضعته «حليمة السعدية» في بادية بني سعد حتى بلغ الرابعة أو الخامسة من عمره، فنشأ فصيح اللسان قوي البنية، وفي بادية بني سعد وقعت حادثة «شق الصدر» الثابتة في صحيح مسلم إذ أتاه جبريل عليه السلام فغسل قلبه الشريف بماء زمزم في طست من ذهب.\n\nأعادته حليمة إلى أمه آمنة فبقي في كنفها حتى سن السادسة، ثم صحبتْه لزيارة أخوال أبيه بالمدينة، وفي طريق العودة تُوفيت أمه آمنة بقرية «الأبواء» (٥٧٧م) وهو ابن ست سنين. فكفله جده عبد المطلب بعطف بالغ حتى تُوفي وهو ابن ثماني سنين (٥٧٩م)، فأوصى به إلى عمه أبي طالب الذي ضمّه إلى أولاده ورعاه أربعين عاماً.',
     summaryEn:
-      'Born an orphan in Makkah on Monday in Rabi’ al-Awwal during the Year of the Elephant, Muhammad ibn Abdullah (peace be upon him) grew up in Bani Sa’d, was cared for by his grandfather Abdul-Muttalib and uncle Abu Talib, earned the universal title Al-Sadiq Al-Amin (the Truthful and Trustworthy), joined Hilf al-Fudul to defend the oppressed, married Lady Khadijah at age 25, and peacefully resolved the Quraysh dispute over placing the Black Stone.',
+      'Born an orphan in Makkah on Monday in Rabi’ al-Awwal during the Year of the Elephant (around 20 April 571 CE), Muhammad ibn Abdullah ﷺ was joyfully carried to the Ka‘bah and named by his grandfather Abdul-Muttalib, and circumcised on his seventh day. After his mother Aminah, he was first nursed by Thuwaybah, then raised in the desert of Bani Sa‘d by Halimah al-Sa‘diyyah until ages 4–5, where Angel Jibril cleansed his heart (Shaq al-Sadr). Returning to Aminah until age 6, he lost her at Al-Abwa (577 CE), came under Abdul-Muttalib’s loving guardianship until age 8 (579 CE), and then entered the lifelong care of his uncle Abu Talib.',
     dossierFacts: [
-      { labelAr: 'الواقعة المحورية', valueAr: 'حادثة شق الصدر · حلف الفضول · تحكيم الحجر الأسود', labelEn: 'Key Milestones', valueEn: 'Opening of the Chest · Hilf al-Fudul · Black Stone Arbitration' },
-      { labelAr: 'السن قبل البعثة', valueAr: '٤٠ عاماً من الطهارة والأمانة المشهودة', labelEn: 'Pre-Prophethood Span', valueEn: '40 years of attested honesty and integrity' },
+      { labelAr: 'تاريخ المولد والتسمية', valueAr: 'الاثنين من ربيع الأول عام الفيل (٢٠ أبريل ٥٧١م) · سمّاه جده عبد المطلب', labelEn: 'Birth & Naming', valueEn: 'Monday, Rabi’ al-Awwal, Year of the Elephant (20 Apr 571 CE)' },
+      { labelAr: 'المرضعات والطفولة', valueAr: 'ثويبة مولاة أبي لهب ثم حليمة السعدية في بني سعد (٤–٥ سنوات) وحادثة شق الصدر', labelEn: 'Nursing & Shaq al-Sadr', valueEn: 'Thuwaybah, then Halimah al-Sa‘diyyah (ages 0–5) & Heart Cleansing' },
+      { labelAr: 'الكفالة بعد اليتم', valueAr: 'وفاة أمه بالأبواء (سن ٦ · ٥٧٧م) ثم كفالة عبد المطلب (حتى سن ٨ · ٥٧٩م) ثم أبي طالب', labelEn: 'Guardianship Timeline', valueEn: 'Aminah passed at Al-Abwa (age 6, 577 CE) · Abdul-Muttalib (to age 8, 579 CE) · Abu Talib' },
     ],
     lessonsAr: [
-      'أثبتت السيرة أن اختيار النبوة سبقه أربعون عاماً من الصدق والأمانة حتى لم يجد خصومه عليه مطعناً واحداً.',
-      'قال ﷺ بعد البعثة عن حلف الفضول: «لقد شهدت في دار عبد الله بن جدعان حلفاً ما أحب أن لي به حمر النعم، ولو أُدعى به في الإسلام لأجبت».',
-      'حلّت حكمته في بسط ردائه لرفع الحجر الأسود فتنةً كادت تُفني بطون قريش في الحرم.',
+      'أثبتت السيرة أن تربية اليتم وتنقّله في كنف آمنة وعبد المطلب وأبي طالب صاغت فيه أعمق الرحمة باليتامى والضعفاء ﴿أَلَمْ يَجِدْكَ يَتِيمًا فَآوَىٰ﴾.',
+      'أكسبته النشأة في بادية بني سعد عند حليمة السعدية صفاء الفطرة وفصاحة اللسان العربي المبين.',
+      'حفظ الله قلبه الشريف بحادثة شق الصدر في الصغر تهيئةً لحمل أمانة الوحي والرسالة الخاتمة.',
     ],
     lessonsEn: [
-      'Forty years of unblemished honesty left even his fiercest opponents unable to question his integrity.',
-      'He affirmed Hilf al-Fudul even after prophethood as an enduring model of civic justice.',
-      'His arbitration over the Black Stone prevented imminent tribal bloodshed in Makkah.',
+      'Growing up an orphan nurtured profound empathy for the vulnerable, affirmed in Surah Ad-Duha (93:6).',
+      'Early years in Bani Sa‘d with Halimah al-Sa‘diyyah gifted him eloquence, vigor, and serene clarity.',
+      'The miraculous cleansing of his heart prepared him early to bear the final divine revelation.',
     ],
-    sourceAr: 'صحيح مسلم (١٦٢، ١١٦٢)، سيرة ابن هشام (١/١٣٣–١٩٧)، الرحيق المختوم',
-    sourceEn: 'Sahih Muslim (162, 1162), Seerat Ibn Hisham, Al-Raheeq Al-Makhtoum',
-    cardQuoteAr: '«لقد شهدت في دار عبد الله بن جدعان حلفاً لو أُدعى به في الإسلام لأجبت» — الصادق الأمين ﷺ.',
-    cardQuoteEn: '“I witnessed a pact of justice in the house of Ibn Jud’an; were I invited to it in Islam, I would respond.”',
-    keywords: ['مولد النبي', 'عام الفيل', 'الصادق الامين', 'حلف الفضول', 'الحجر الاسود', 'birth', 'elephant'],
+    sourceAr: 'صحيح مسلم (١٦٢)، سيرة ابن هشام (١/١٥٨–١٧٩)، الرحيق المختوم للمباركفوري (ص ٤٥–٥٤)',
+    sourceEn: 'Sahih Muslim (162), Seerat Ibn Hisham, Al-Raheeq Al-Makhtoum (pp. 45–54)',
+    cardQuoteAr: '﴿أَلَمْ يَجِدْكَ يَتِيمًا فَآوَىٰ﴾ — نشأته ﷺ في كنف آمنة وعبد المطلب وأبي طالب، الرحيق المختوم.',
+    cardQuoteEn: '“Did He not find you an orphan and give you refuge?” — Early childhood of Prophet Muhammad ﷺ.',
+    keywords: ['مولد النبي', 'عام الفيل', 'ثويبة', 'حليمة السعدية', 'شق الصدر', 'الابواء', 'عبد المطلب', 'الرحيق المختوم', 'birth', 'elephant', 'thuwaybah', 'halimah'],
+  },
+  {
+    id: 'youth_khadijah_kabah',
+    era: 'makkah',
+    yearLabelAr: '٥٨٣ – ٦٠٥م (سن ١٢ – ٣٥ عاماً)',
+    yearLabelEn: '583 – 605 CE (Ages 12 – 35)',
+    titleAr: 'رحلة الشام وحلف الفضول وزواج خديجة وبناء الكعبة',
+    titleEn: 'Levant Trade, Hilf al-Fudul, Marriage to Khadijah & Ka‘bah',
+    locationAr: 'مكة المكرمة · بصرى الشام · المسجد الحرام',
+    locationEn: 'Makkah · Busra (Levant) · Sacred Mosque',
+    summaryAr:
+      'رعى النبي ﷺ الغنم لأهل مكة على قراريط لتخفيف العبء عن عمه أبي طالب وتدريباً إلهياً على الصبر والرفق، كما قال: «ما بعث الله نبياً إلا رعى الغنم». وخرج مع عمه في تجارة إلى بصرى الشام وهو في الثانية عشرة، وشهد في العشرين من عمره «حلف الفضول» في دار عبد الله بن جدعان لنصرة المظلوم بمكة حتى قال بعد البعثة: «لقد شهدت في دار عبد الله بن جدعان حلفاً ما أحب أن لي به حمر النعم، ولو أُدعى به في الإسلام لأجبت». ثم قاد تجارة السيدة خديجة بنت خويلد وهو في الخامسة والعشرين برفقة غلامها ميسرة، فعاد بربح مضاعف وأمانةٍ وخلقٍ عظيم بهر خديجة رضي الله عنها فعرضت عليه الزواج.\n\nكانت السيدة خديجة رضي الله عنها نعم الزوجة والسند، ورُزق منها جميع أولاده ﷺ سوى إبراهيم: القاسم (وبه يُكنّى أبا القاسم)، وزينب، ورقية، وأم كلثوم، وفاطمة الزهراء، وعبد الله. وفي الخامسة والثلاثين من عمره جدّدت قريش بناء الكعبة بعد سيل جارف، وكادت القبائل تقتتل على شرف وضع الحجر الأسود، فاتفقوا على تحكيم أول داخل من باب الحرم، فلما دخل محمد ﷺ هتفوا جميعاً: «هذا الأمين، رضينا، هذا محمد»، فبسط رداءه الشريف ووضع الحجر في وسطه وأمر زعماء القبائل برفع أطرافه معاً ثم وضعه بيده الشريفة في موضعه.',
+    summaryEn:
+      'Having shepherded flocks in Makkah, traveled to Busra with Abu Talib at age 12, and joined Hilf al-Fudul at age 20 to defend the oppressed, Muhammad ﷺ managed Lady Khadijah’s caravan at age 25, leading to a blessed 25-year marriage that bore six children (Al-Qasim, Zaynab, Ruqayyah, Umm Kulthum, Fatimah, Abdullah). At age 35, when Quraysh tribes nearly went to war over placing the Black Stone during the Ka‘bah’s reconstruction, they unanimously trusted “Al-Amin,” who placed the stone on his cloak so every clan lifted it together.',
+    dossierFacts: [
+      { labelAr: 'الذرية من خديجة', valueAr: 'القاسم · عبد الله · زينب · رقية · أم كلثوم · فاطمة رضي الله عنهم', labelEn: 'Children with Khadijah', valueEn: 'Al-Qasim, Abdullah, Zaynab, Ruqayyah, Umm Kulthum & Fatimah' },
+      { labelAr: 'حلف الفضول والحجر الأسود', valueAr: 'نصرة المظلوم (سن ٢٠) وبسط الرداء لرفع الحجر الأسود (سن ٣٥)', labelEn: 'Hilf al-Fudul & Black Stone', valueEn: 'Pact of Justice (age 20) & Shared Cloak Arbitration (age 35)' },
+    ],
+    lessonsAr: [
+      'كان رعي الغنم والتجارة بالأمانة وحلف الفضول مدرسة عملية في القيادة والعدل والرفق قبل النبوة.',
+      'أسّس زواجه بالسيدة خديجة بيتاً نبوياً قوامه المودة والوفاء والسكينة لربع قرن كامل.',
+      'قدّمت حادثة الحجر الأسود نموذجاً خالداً في الوساطة وحل النزاعات بإشراك الجميع في الشرف.',
+    ],
+    lessonsEn: [
+      'Shepherding, ethical commerce, and Hilf al-Fudul forged patience, justice, and trustworthiness before prophethood.',
+      'His 25-year marriage to Lady Khadijah modeled mutual devotion, counsel, and sanctuary.',
+      'The Black Stone resolution exemplifies inclusive mediation that preserves dignity for all sides.',
+    ],
+    sourceAr: 'صحيح البخاري (٢٢٦٢، ٣٨١٨)، سيرة ابن هشام (١/١٨٧–١٩٧)، الرحيق المختوم للمباركفوري',
+    sourceEn: 'Sahih al-Bukhari (2262, 3818), Seerat Ibn Hisham, Al-Raheeq Al-Makhtoum',
+    cardQuoteAr: '«هذا الأمين، رضينا، هذا محمد» — إجماع قريش على أمانته يوم بناء الكعبة.',
+    cardQuoteEn: '“This is the Trustworthy One; we accept his judgment — this is Muhammad!”',
+    keywords: ['خديجة', 'زواج النبي', 'حلف الفضول', 'الحجر الاسود', 'بناء الكعبة', 'ابناء النبي', 'khadijah', 'kabah', 'fudul'],
   },
   {
     id: 'revelation_hira',
     era: 'makkah',
-    yearLabelAr: 'رمضان ١٣ ق.هـ (٦١٠م)',
-    yearLabelEn: 'Ramadan 13 BH (610 CE)',
+    yearLabelAr: 'رمضان ١٣ ق.هـ (٦١٠م · سن ٤٠ عاماً)',
+    yearLabelEn: 'Ramadan 13 BH (610 CE · Age 40)',
     titleAr: 'بدء الوحي في غار حراء «اقرأ باسم ربك»',
     titleEn: 'First Revelation in Cave Hira (“Read”)',
     locationAr: 'جبل النور — غار حراء بمكة',
@@ -101,6 +146,14 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'أول ما نزل', valueAr: 'الآيات ١–٥ من سورة العلق، ثم صدر سورة المدثر', labelEn: 'First Verses', valueEn: 'Surah Al-Alaq (96:1–5), followed by Al-Muddaththir' },
       { labelAr: 'السابقون الأولون', valueAr: 'خديجة · أبو بكر · علي · زيد بن حارثة رضي الله عنهم', labelEn: 'First Believers', valueEn: 'Khadijah · Abu Bakr · Ali · Zayd ibn Harithah' },
     ],
+    quranVerse: {
+      surah: 96,
+      fromAyah: 1,
+      toAyah: 5,
+      arabicText: 'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ ۝ خَلَقَ الْإِنسَانَ مِنْ عَلَقٍ ۝ اقْرَأْ وَرَبُّكَ الْأَكْرَمُ ۝ الَّذِي عَلَّمَ بِالْقَلَمِ ۝ عَلَّمَ الْإِنسَانَ مَا لَمْ يَعْلَمْ',
+      referenceAr: 'سورة العلق · الآيات ١–٥',
+      referenceEn: 'Surah Al-Alaq · Ayat 1–5',
+    },
     lessonsAr: [
       'استُهلّ الوحي بالأمر بالقراءة والقلم والعلم المقترن باسم الله، مما أسّس لحضارة العلم والبرهان.',
       'استدلت خديجة رضي الله عنها بسنّة الله في أن مكارم الأخلاق وصلة الرحم والإحسان للخلق أمانٌ من الخزي.',
@@ -151,22 +204,60 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
     keywords: ['الحبشة', 'النجاشي', 'جعفر', 'دار الارقم', 'الجهر بالدعوة', 'سمية', 'abyssinia', 'negus'],
   },
   {
+    id: 'boycott_year_of_grief',
+    era: 'makkah',
+    yearLabelAr: '٧ – ١٠ للبعثة (٦١٧ – ٦٢٠م)',
+    yearLabelEn: 'Years 7 – 10 of Mission (617 – 620 CE)',
+    titleAr: 'حصار شعب أبي طالب ثلاث سنوات وعام الحزن',
+    titleEn: 'Three-Year Boycott of Shi‘b Abi Talib & The Year of Sorrow',
+    locationAr: 'شعب أبي طالب · مكة المكرمة',
+    locationEn: 'Valley of Abu Talib · Makkah',
+    summaryAr:
+      'حين رأت قريش انتشار الإسلام بعد إسلام حمزة وعمر، أجمعوا على حصار شامل لبني هاشم وبني المطلب في شعب أبي طالب، وعلّقوا في جوف الكعبة صحيفةً ظالمة تقضي بألا يُبايعوهم ولا يُناكحوهم ولا يُخالطوهم حتى يُسلّموا النبي ﷺ. استمر الحصار ثلاث سنوات كاملة حتى نفد الطعام وأكل المسلمون ورق الشجر وسُمع بكاء الصبية من وراء الشعب.\n\nثم أطلع الله نبيه على أن دودة الأرضة أكلت كل ما في الصحيفة من ظلم وقطيعة ولم تُبقِ إلا موضع «باسمك اللهم»، فقام خمسة من شرفاء مكة (هشام بن عمرو وزهير بن أبي أمية والمطعم بن عدي وأبو البختري وزمعة بن الأسود) بنقض الصحيفة وفكّ الحصار. ولم يلبث النبي ﷺ أن فُجع في السنة العاشرة للبعثة بوفاة عمه أبي طالب الذي كان يحميه، ثم بوفاة زوجته الحنون خديجة رضي الله عنها بعده بأيام قلائل، فعُرف ذلك العام بـ«عام الحزن».',
+    summaryEn:
+      'Quraysh imposed a brutal three-year total boycott on Banu Hashim and Banu al-Muttalib in Abu Talib’s valley until believers ate leaves from hunger. Miraculously, termites devoured every word of the unjust charter inside the Ka‘bah except “In Your Name, O Allah,” prompting five chivalrous Makkans to tear it down. Shortly afterward, the successive passing of Abu Talib and Lady Khadijah marked the Year of Sorrow.',
+    dossierFacts: [
+      { labelAr: 'مدة الحصار', valueAr: '٣ سنوات كاملة في شعب أبي طالب (٧–١٠ للبعثة)', labelEn: 'Duration', valueEn: '3 full years in Shi‘b Abi Talib' },
+      { labelAr: 'ناقضو الصحيفة', valueAr: 'هشام بن عمرو · المطعم بن عدي · زهير · أبو البختري · زمعة', labelEn: 'Charter Breakers', valueEn: 'Five noble Makkans who ended the unjust boycott' },
+    ],
+    lessonsAr: [
+      'أثبتت واقعة نقض الصحيفة أن الضمير الإنساني الحر قد يتحرك لنصرة المظلومين حتى من غير المسلمين.',
+      'جمع عام الحزن بين فقد الحماية الاجتماعية (أبو طالب) والسند الداخلي العاطفي (خديجة)، فكان التوطئة للتأييد الإلهي المباشر.',
+    ],
+    lessonsEn: [
+      'Human conscience can still rise to oppose systemic injustice even among non-believers.',
+      'Losing both external protection and inner companionship prepared the heart for direct divine solace.',
+    ],
+    sourceAr: 'صحيح البخاري (١٥٩٠، ٣٨٨٣)، سيرة ابن هشام (١/٣٥٠–٣٧٩)، الرحيق المختوم',
+    sourceEn: 'Sahih al-Bukhari (1590, 3883), Seerat Ibn Hisham, Al-Raheeq Al-Makhtoum',
+    cardQuoteAr: '«آمنت بي إذ كفر بي الناس، وصدّقتني إذ كذّبني الناس، وواستني بمالها إذ حرمني الناس» — في وفاء النبي ﷺ لخديجة.',
+    cardQuoteEn: '“She believed in me when people disbelieved, affirmed me when they denied me, and supported me with her wealth.”',
+    keywords: ['شعب ابي طالب', 'الحصار', 'عام الحزن', 'وفاة خديجة', 'ابو طالب', 'boycott', 'sorrow'],
+  },
+  {
     id: 'taif_isra',
     era: 'makkah',
-    yearLabelAr: '٣–١ ق.هـ (٦١٩–٦٢١م)',
-    yearLabelEn: '3–1 BH (619–621 CE)',
-    titleAr: 'حصار الشعب وعام الحزن ورحلة الطائف والإسراء والمعراج',
-    titleEn: 'Boycott, Year of Sorrow, Mercy at Ta’if & Isra wal-Mi’raj',
-    locationAr: 'شعب أبي طالب · الطائف · المسجد الحرام · المسجد الأقصى',
-    locationEn: 'Abu Talib Valley · Ta’if · Makkah · Al-Aqsa',
+    yearLabelAr: '٣–١ ق.هـ (٦٢٠–٦٢١م)',
+    yearLabelEn: '3–1 BH (620–621 CE)',
+    titleAr: 'رحلة الطائف ودعاء المستضعف والإسراء والمعراج',
+    titleEn: 'Mercy at Ta’if & The Night Journey (Isra’ wal-Mi‘raj)',
+    locationAr: 'الطائف · المسجد الحرام · المسجد الأقصى',
+    locationEn: 'Ta’if · Makkah · Al-Aqsa',
     summaryAr:
-      'كتبت قريش صحيفة المقاطعة الشاملة ضد بني هاشم والمطلب ثلاث سنوات كاملة في شعب أبي طالب، حتى أكل الصحابة ورق الشجر إلى أن نقضها خمسة من شرفاء مكة وأخبر النبي ﷺ أن الأرضة أكلت الصحيفة إلا «باسمك اللهم». ولم يلبث أن فُجع ﷺ بوفاة عمه أبي طالب ثم زوجته الحنون خديجة رضي الله عنها في عام واحد سُمّي «عام الحزن».\n\nانطلق النبي ﷺ ماشياً على قدميه مع زيد بن حارثة إلى الطائف التماساً للنصرة، فردّه سادتها بأقسى أذى وأغروا به السفهاء حتى أدموا عقبيه، فناجى ربه بدعاء الطائف الخالد، وحين عرض عليه ملك الجبال إطباق الأخشبين قال برحمة النبوة: «بل أرجو أن يخرج الله من أصلابهم من يعبد الله وحده». فجاءه التكريم الإلهي العظيم برحلة الإسراء من المسجد الحرام إلى المسجد الأقصى — حيث أمّ الأنبياء جميعاً — ثم المعراج إلى السماوات العلا وسدرة المنتهى، وهناك فُرضت الصلوات الخمس مباشرة بغير واسطة.',
+      'بعد عام الحزن، انطلق النبي ﷺ ماشياً على قدميه مع زيد بن حارثة إلى الطائف التماساً للنصرة، فردّه سادتها بأقسى أذى وأغروا به السفهاء حتى أدموا عقبيه، فلجأ إلى بستان يناجي ربه بدعاء الطائف الخالد: «اللهم إليك أشكو ضعف قوتي وقلة حيلتي وهواني على الناس»، وحين عرض عليه ملك الجبال إطباق الأخشبين قال برحمة النبوة: «بل أرجو أن يخرج الله من أصلابهم من يعبد الله وحده لا يشرك به شيئاً».\n\nفجاءه التكريم الإلهي العظيم برحلة الإسراء من المسجد الحرام إلى المسجد الأقصى — حيث أمّ الأنبياء جميعاً في مشهد يعلن وحدة الرسالات — ثم المعراج إلى السماوات العلا وسدرة المنتهى، وهناك فُرضت الصلوات الخمس مباشرة بغير واسطة (خمسٌ في العمل وخمسون في الأجر)، وعاد إلى مكة فصدّقه أبو بكر فوراً واستحق لقب «الصديق».',
     summaryEn:
-      'Following a harsh three-year boycott and the devastating losses of Abu Talib and Khadijah in the Year of Sorrow, the Prophet walked to Ta’if seeking support. Stoned until his heels bled, he declined the angel’s offer to crush the town, praying instead for future generations to worship Allah. Allah then honored him with the Night Journey to Al-Aqsa — leading all prophets in prayer — and Ascension to the heavens where the five daily prayers were prescribed.',
+      'Walking to Ta’if with Zayd ibn Harithah seeking refuge, the Prophet was stoned until his heels bled yet declined the angel’s offer to crush the town, praying instead for future believers among their children. Allah then honored him with the Night Journey to Al-Aqsa — leading all earlier Prophets in prayer — and Ascension to the highest heavens where the five daily prayers were prescribed.',
     dossierFacts: [
       { labelAr: 'الربط العقدي', valueAr: 'إمامته ﷺ للأنبياء في المسجد الأقصى إعلان لوحدة الرسالات', labelEn: 'Spiritual Sign', valueEn: 'Leading all prophets at Al-Aqsa affirmed unity of revelation' },
       { labelAr: 'الفريضة الخالدة', valueAr: 'فُرضت الصلوات الخمس في السماء السابعة (خمس في العمل وخمسون في الأجر)', labelEn: 'Divine Gift', valueEn: 'Five daily prayers prescribed directly above the seven heavens' },
     ],
+    quranVerse: {
+      surah: 17,
+      fromAyah: 1,
+      arabicText: 'سُبْحَانَ الَّذِي أَسْرَىٰ بِعَبْدِهِ لَيْلًا مِّنَ الْمَسْجِدِ الْحَرَامِ إِلَى الْمَسْجِدِ الْأَقْصَى الَّذِي بَارَكْنَا حَوْلَهُ لِنُرِيَهُ مِنْ آيَاتِنَا ۚ إِنَّهُ هُوَ السَّمِيعُ الْبَصِيرُ',
+      referenceAr: 'سورة الإسراء · الآية ١',
+      referenceEn: 'Surah Al-Isra · Ayah 1',
+    },
     lessonsAr: [
       'رسّخت رحلة الإسراء المكانة الإيمانية والتاريخية للمسجد الأقصى وربطته بالمسجد الحرام في مطلع سورة الإسراء.',
       'ثبّت أبو بكر الصديق موقفه يوم الإسراء بقوله: «إن كان قال فقد صدق» فاستحق لقب «الصديق».',
@@ -181,29 +272,67 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
     sourceEn: 'Surah Al-Isra (17:1), Sahih al-Bukhari (3231, 3887), Sahih Muslim (162)',
     cardQuoteAr: '«بل أرجو أن يخرج الله من أصلابهم من يعبد الله وحده لا يشرك به شيئاً» — صحيح البخاري.',
     cardQuoteEn: '“Rather, I hope Allah will bring forth from their descendants those who worship Allah alone.”',
-    keywords: ['الطائف', 'عام الحزن', 'شعب ابي طالب', 'الاسراء', 'المعراج', 'الاقصى', 'taif', 'isra', 'miraj'],
+    keywords: ['الطائف', 'الاسراء', 'المعراج', 'الاقصى', 'taif', 'isra', 'miraj'],
   },
 
   // =========================================================================
-  // المجلد ٢: الهجرة وبناء دولة المدينة (٣ فصول)
+  // المجلد ٢: بيعة العقبة والهجرة وبناء دولة المدينة (٤ فصول)
   // =========================================================================
+  {
+    id: 'aqabah_pledges_musab',
+    era: 'hijrah',
+    yearLabelAr: '١١ – ١٣ للبعثة (٦٢٠ – ٦٢٢م)',
+    yearLabelEn: 'Years 11 – 13 of Mission (620 – 622 CE)',
+    titleAr: 'بيعتا العقبة الأولى والثانية وسفارة مصعب بن عمير',
+    titleEn: 'First & Second Pledges of Aqabah & Mus‘ab’s Embassy',
+    locationAr: 'العقبة بمنى · يثرب (المدينة المنورة)',
+    locationEn: 'Al-Aqabah (Mina) · Yathrib (Madinah)',
+    summaryAr:
+      'لم ييأس النبي ﷺ بعد الطائف، بل استمر يعرض دعوته على قبائل العرب في مواسم الحج، حتى لقي ستة شبان من الخزرج عند العقبة بمنى فآمنوا وعادوا يبشّرون قومهم. وفي العام التالي قدم اثنا عشر رجلاً فبايعوه «بيعة العقبة الأولى» على التوحيد ومكارم الأخلاق، وبعث معهم ﷺ أول سفير في الإسلام وهو الصحابي الجليل «مصعب بن عمير»، ففتح الله على يديه القلوب بالقرآن والحكمة حتى أسلم زعيما الأوس سعد بن معاذ وأسيد بن حضير ودخلت دور الأنصار في الإسلام.\n\nوفي موسم الحج الثالث عشر للبعثة قدم ثلاثة وسبعون رجلاً وامرأتان (نسيبة بنت كعب وأسماء بنت عمرو) سراً في جوف الليل عند العقبة، فبايعوا النبي ﷺ «بيعة العقبة الثانية» الكبرى على السمع والطاعة والنصرة والحماية مما يمنعون منه نساءهم وأبناءهم، واختار منهم اثني عشر نقيباً لقيادة القبائل، فكان ذلك الميلاد الحقيقي لدار الهجرة.',
+    summaryEn:
+      'Patiently presenting Islam to pilgrim tribes at Mina, the Prophet met six youths from Khazraj, leading to the First Pledge of Aqabah (12 men) and the dispatch of Islam’s first ambassador, Mus‘ab ibn Umayr, whose serene Quranic teaching won over Yathrib’s leaders Sa‘d ibn Mu‘adh and Usayd ibn Hudayr. A year later, 73 men and 2 women swore the historic Second Pledge of Aqabah, guaranteeing protection and preparing the birth of Madinah.',
+    dossierFacts: [
+      { labelAr: 'أول سفير في الإسلام', valueAr: 'مصعب بن عمير رضي الله عنه في يثرب (المقرئ)', labelEn: 'First Ambassador', valueEn: 'Mus‘ab ibn Umayr in Yathrib' },
+      { labelAr: 'بيعة العقبة الثانية', valueAr: '٧٣ رجلاً وامرأتان واختيار ١٢ نقيباً (٩ من الخزرج و٣ من الأوس)', labelEn: 'Second Aqabah Pledge', valueEn: '73 men, 2 women & 12 tribal representatives' },
+    ],
+    lessonsAr: [
+      'أثبتت سفارة مصعب بن عمير أن الفتح الأكبر في الإسلام يكون بالقرآن والخلق والحكمة قبل السيف.',
+      'أشركت بيعة العقبة الثانية المرأة المسلمة (نسيبة وأسماء) في التأسيس السياسي والشرعي للدولة الأولى.',
+    ],
+    lessonsEn: [
+      'Mus‘ab’s mission proved that Islam’s deepest opening comes through the Quran, gentleness, and wisdom.',
+      'The presence of Nusaybah and Asma anchored women’s active partnership in the founding covenant.',
+    ],
+    sourceAr: 'صحيح البخاري (٣٨٩٢، ٣٩٩٥)، سيرة ابن هشام (٢/٧٣–٩١)، زاد المعاد',
+    sourceEn: 'Sahih al-Bukhari (3892, 3995), Seerat Ibn Hisham, Zad al-Ma’ad',
+    cardQuoteAr: '«يا رسول الله، ابسط يدك نبايعك، فوالله لنمنعنّك مما نمنع منه نساءنا وأبناءنا» — بيعة العقبة الثانية.',
+    cardQuoteEn: '“Extend your hand, O Messenger of Allah; we pledge to protect you as we protect our own families.”',
+    keywords: ['بيعة العقبة', 'مصعب بن عمير', 'الانصار', 'سعد بن معاذ', 'نسيبة', 'aqabah', 'musab'],
+  },
   {
     id: 'hijrah_madinah',
     era: 'hijrah',
-    yearLabelAr: 'ربيع الأول ١ هـ (٦٢٢م)',
-    yearLabelEn: 'Rabi’ al-Awwal 1 AH (622 CE)',
-    titleAr: 'بيعتا العقبة والهجرة النبوية الشريفة إلى المدينة',
-    titleEn: 'Pledges of Aqabah & The Prophetic Hijrah to Madinah',
-    locationAr: 'العقبة · غار ثور · قباء · المدينة المنورة',
-    locationEn: 'Aqabah · Cave Thawr · Quba · Madinah',
+    yearLabelAr: 'ربيع الأول ١ هـ (٦٢٢م · سن ٥٣ عاماً)',
+    yearLabelEn: 'Rabi’ al-Awwal 1 AH (622 CE · Age 53)',
+    titleAr: 'الهجرة النبوية الشريفة وغار ثور وتأسيس مسجد قباء',
+    titleEn: 'The Prophetic Hijrah, Cave Thawr & Quba Mosque',
+    locationAr: 'مكة · غار ثور · قباء · المدينة المنورة',
+    locationEn: 'Makkah · Cave Thawr · Quba · Madinah',
     summaryAr:
-      'عرض النبي ﷺ نفسه على القبائل في مواسم الحج حتى لقي نفراً من الخزرج بمنى، فكانت «بيعة العقبة الأولى» (١٢ رجلاً) وبعث معهم أول سفير في الإسلام «مصعب بن عمير» فأسلمت به بيوت الأوس والخزرج، ثم كانت «بيعة العقبة الثانية» الكبرى (٧٣ رجلاً وامرأتان: نسيبة بنت كعب وأسماء بنت عمرو) على النصرة والحماية.\n\nبعد اجتماع قريش في دار الندوة للتآمر على قتله ﷺ، أحكم النبي ﷺ خطة الهجرة بإتقان مذهل: نام علي بن أبي طالب في فراشه لردّ أمانات أهل مكة، وخرج ﷺ مع أبي بكر الصديق جنوباً إلى «غار ثور» ثلاث ليالٍ بينما كان عبد الله بن أبي بكر يأتيهما بالأخبار، وأسماء بنت أبي بكر ذات النطاقين بالزاد، وعامر بن فهيرة يعفّي الآثار، وعبد الله بن أريقط دليلاً خبيراً بالطريق الساحلي. وفي الغار نزل قوله تعالى: ﴿لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا﴾، ثم وصل ﷺ إلى قباء فأسّس أول مسجد في الإسلام ثم دخل يثرب فصارت «المدينة المنورة».',
+      'بعد اجتماع قريش في دار الندوة للتآمر على قتله ﷺ، أحكم النبي ﷺ خطة الهجرة بإتقان مذهل: نام علي بن أبي طالب في فراشه لردّ أمانات أهل مكة، وخرج ﷺ مع أبي بكر الصديق جنوباً إلى «غار ثور» ثلاث ليالٍ بينما كان عبد الله بن أبي بكر يأتيهما بالأخبار، وأسماء بنت أبي بكر ذات النطاقين بالزاد، وعامر بن فهيرة يعفّي الآثار، وعبد الله بن أريقط دليلاً خبيراً بالطريق الساحلي.\n\nوحين وقف المطاردون على باب الغار وهمس أبو بكر قلقاً: «لو نظر أحدهم تحت قدميه لأبصرنا»، طمأنه النبي ﷺ بيقين النبوة: «ما ظنك باثنين الله ثالثهما؟»، ونزل قوله تعالى: ﴿لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا﴾. ثم وصل ﷺ إلى قباء فأسّس أول مسجد أُسّس على التقوى، ودخل يثرب وسط فرحة الأنصار الغامرة فصارت «المدينة المنورة».',
     summaryEn:
-      'Following the First and Second Pledges of Aqabah and Mus’ab ibn Umayr’s mission in Yathrib, the Prophet executed an extraordinary strategic migration with Abu Bakr — leaving Ali to return Quraysh’s trusts, taking refuge for three nights in Cave Thawr supported by Abdullah, Asma, Amir ibn Fuhayrah, and guide Abdullah ibn Urayqit, founding Quba Mosque, and arriving in Madinah.',
+      'After Quraysh plotted his assassination at Dar al-Nadwah, the Prophet executed an extraordinary strategic migration with Abu Bakr — leaving Ali to return Quraysh’s trusts, sheltering three nights in Cave Thawr supported by Abdullah, Asma, Amir ibn Fuhayrah, and guide Abdullah ibn Urayqit, founding Quba Mosque, and arriving joyfully in Madinah.',
     dossierFacts: [
-      { labelAr: 'أول سفير في الإسلام', valueAr: 'مصعب بن عمير رضي الله عنه في يثرب', labelEn: 'First Envoy', valueEn: 'Mus’ab ibn Umayr in Yathrib' },
       { labelAr: 'فريق خطة الهجرة', valueAr: 'أبو بكر · علي · أسماء · عبد الله بن أبي بكر · عامر بن فهيرة · ابن أريقط', labelEn: 'Hijrah Team', valueEn: 'Abu Bakr · Ali · Asma · Abdullah · Amir · Ibn Urayqit' },
+      { labelAr: 'أول مسجد في الإسلام', valueAr: 'مسجد قباء — أول مسجد أُسّس على التقوى', labelEn: 'First Mosque', valueEn: 'Quba Mosque — founded upon piety' },
     ],
+    quranVerse: {
+      surah: 9,
+      fromAyah: 40,
+      arabicText: 'إِلَّا تَنصُرُوهُ فَقَدْ نَصَرَهُ اللَّهُ إِذْ أَخْرَجَهُ الَّذِينَ كَفَرُوا ثَانِيَ اثْنَيْنِ إِذْ هُمَا فِي الْغَارِ إِذْ يَقُولُ لِصَاحِبِهِ لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا',
+      referenceAr: 'سورة التوبة · الآية ٤٠',
+      referenceEn: 'Surah At-Tawbah · Ayah 40',
+    },
     lessonsAr: [
       'ردّ النبي ﷺ أمانات قريش عبر علي بن أبي طالب رغم تآمرهم على قتله، إقراراً لمبدأ الأمانة المطلق.',
       'استعان النبي ﷺ بعبد الله بن أريقط — وكان على غير الإسلام — لخبرته وأمانته دليلاً في الصحراء.',
@@ -218,7 +347,7 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
     sourceEn: 'Surah At-Tawbah (9:40), Sahih al-Bukhari (3905, 3906), Seerat Ibn Hisham',
     cardQuoteAr: '﴿إِذْ يَقُولُ لِصَاحِبِهِ لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا﴾ — غار ثور، السنة الأولى للهجرة.',
     cardQuoteEn: '“When he said to his companion: Do not grieve; indeed Allah is with us.”',
-    keywords: ['الهجرة', 'غار ثور', 'بيعة العقبة', 'مصعب بن عمير', 'اسماء', 'قباء', 'hijrah', 'thawr', 'aqabah'],
+    keywords: ['الهجرة', 'غار ثور', 'اسماء', 'قباء', 'سراقة', 'hijrah', 'thawr'],
   },
   {
     id: 'madinah_charter',
@@ -270,6 +399,13 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'الآية الفاصلة', valueAr: 'سورة البقرة (١٤٢–١٥٠) في الوسطية وتحويل القبلة', labelEn: 'Key Verses', valueEn: 'Surah Al-Baqarah (2:142–150)' },
       { labelAr: 'التشريعات المرافقة', valueAr: 'فرض صيام رمضان · زكاة الفطر · تشريع صلاة العيدين', labelEn: 'Legislation', valueEn: 'Ramadan fasting · Zakat al-Fitr · Eid prayers' },
     ],
+    quranVerse: {
+      surah: 2,
+      fromAyah: 144,
+      arabicText: 'قَدْ نَرَىٰ تَقَلُّبَ وَجْهِكَ فِي السَّمَاءِ ۖ فَلَنُوَلِّيَنَّكَ قِبْلَةً تَرْضَاهَا ۚ فَوَلِّ وَجْهَكَ شَطْرَ الْمَسْجِدِ الْحَرَامِ',
+      referenceAr: 'سورة البقرة · الآية ١٤٤',
+      referenceEn: 'Surah Al-Baqarah · Ayah 144',
+    },
     lessonsAr: [
       'أبرز تحويل القبلة معنى الطاعة المطلقة لله مع حفظ قدسية المسجد الأقصى قبلة المسلمين الأولى.',
       'ارتبط تشريع صيام رمضان والزكاة بتقوية الإرادة والتكافل قبيل أشد اختبارات الدولة الناشئة.',
@@ -306,6 +442,13 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'الخطة الميدانية', valueAr: 'شورى الحباب بن المنذر في آبار الماء + قتال الصفوف المنضبط', labelEn: 'Field Strategy', valueEn: 'Water-well control (Al-Hubab’s counsel) + unified rank formation' },
       { labelAr: 'النتائج والتوثيق', valueAr: '٧٠ قتيلاً و٧٠ أسيراً من قريش · ١٤ شهيداً · نزلت فيها سورة الأنفال', labelEn: 'Outcome & Source', valueEn: '70 Quraysh slain, 70 captured · 14 martyrs · Surah Al-Anfal revealed' },
     ],
+    quranVerse: {
+      surah: 8,
+      fromAyah: 9,
+      arabicText: 'إِذْ تَسْتَغِيثُونَ رَبَّكُمْ فَاسْتَجَابَ لَكُمْ أَنِّي مُمِدُّكُم بِأَلْفٍ مِّنَ الْمَلَائِكَةِ مُرْدِفِينَ',
+      referenceAr: 'سورة الأنفال · الآية ٩',
+      referenceEn: 'Surah Al-Anfal · Ayah 9',
+    },
     lessonsAr: [
       'أرست مشورة الحباب بن المنذر التفريق الشرعي الدقيق بين الوحي المنزل وبين الرأي البشري والخبرة الميدانية.',
       'أدخلت بدر نظام الصفوف والانضباط التكتيكي بدل الكرّ والفرّ العشوائي السائد في الجاهلية.',
@@ -340,6 +483,13 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'نقطة التحول الميدانية', valueAr: 'ترك ٤٠ رامياً لجبل عينين والتفاف فرسان خالد بن الوليد', labelEn: 'Turning Point', valueEn: '40 archers leaving the rear pass, enabling cavalry flanking' },
       { labelAr: 'الشهداء والتوثيق', valueAr: '٧٠ شهيداً (حمزة، مصعب، عبد الله بن جبير) · آل عمران (١٢١–١٧٩)', labelEn: 'Casualties & Text', valueEn: '70 martyrs (Hamzah, Mus’ab, Ibn Jubayr) · Aal-Imran 3:121–179' },
     ],
+    quranVerse: {
+      surah: 3,
+      fromAyah: 159,
+      arabicText: 'فَبِمَا رَحْمَةٍ مِّنَ اللَّهِ لِنتَ لَهُمْ ۖ وَلَوْ كُنتَ فَظًّا غَلِيظَ الْقَلْبِ لَانفَضُّوا مِنْ حَوْلِكَ ۖ فَاعْفُ عَنْهُمْ وَاسْتَغْفِرْ لَهُمْ وَشَاوِرْهُمْ فِي الْأَمْرِ',
+      referenceAr: 'سورة آل عمران · الآية ١٥٩',
+      referenceEn: 'Surah Aal-Imran · Ayah 159',
+    },
     lessonsAr: [
       'أثبتت أُحد أن سنن النصر الميدانية لا تحابي أحداً، وأن مخالفة أمر واحد في ثغر استراتيجي تغيّر موازين المعركة.',
       'كشفت الغزوة عن بطولة نساء الصحابة في الميدان مثل نسيبة بنت كعب رضي الله عنها في الدفاع المباشر عن النبي ﷺ.',
@@ -405,8 +555,15 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       'Leading 1,400 unarmed pilgrims for Umrah, the Prophet received the Pledge of Ridwan under the tree and negotiated a ten-year truce with Quraysh. Named a “Clear Victory” in Surah Al-Fath, the peace secured formal diplomatic recognition, enabled letters to world rulers (Heraclius, Chosroes, Muqawqis, Negus), and doubled the Muslim community within two years.',
     dossierFacts: [
       { labelAr: 'العدد والسياق', valueAr: '١٤٠٠ معتمر محرِم · بيعة الرضوان تحت الشجرة · هدنة ١٠ سنوات', labelEn: 'Scale & Context', valueEn: '1,400 pilgrims · Pledge of Ridwan · 10-year peace accord' },
-      { labelAr: 'الثمرة التاريخية', valueAr: 'عالمية الدعوة ومراسلة الملوك وإسلام خالد وعمرو بن العاص', labelEn: 'Historic Impact', valueEn: 'Global diplomatic letters; conversion of Khalid & Amr ibn al-As' },
+      { labelAr: 'الثمرة التاريخية', valueAr: 'اعتراف قريش بدولة المدينة وانطلاق عالمية الدعوة', labelEn: 'Historic Impact', valueEn: 'Diplomatic recognition & opening of global dawah' },
     ],
+    quranVerse: {
+      surah: 48,
+      fromAyah: 1,
+      arabicText: 'إِنَّا فَتَحْنَا لَكَ فَتْحًا مُّبِينًا',
+      referenceAr: 'سورة الفتح · الآية ١',
+      referenceEn: 'Surah Al-Fath · Ayah 1',
+    },
     lessonsAr: [
       'قال الإمام الزهري: «ما فُتح في الإسلام فتح قبله كان أعظم منه؛ إذ اختلط الناس وتكلموا في الإسلام فلم يبق ذو عقل إلا دخل فيه».',
       'أبرزت مشورة أم سلمة رضي الله عنها القيادة بالقدوة العملية قبل الأمر اللفظي.',
@@ -421,7 +578,38 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
     sourceEn: 'Surah Al-Fath, Sahih al-Bukhari (2731, 4180), Sahih Muslim (1783)',
     cardQuoteAr: '﴿إِنَّا فَتَحْنَا لَكَ فَتْحًا مُّبِينًا﴾ — وصف القرآن الكريم لصلح الحديبية.',
     cardQuoteEn: '“Indeed, We have granted you a clear victory.” — Surah Al-Fath 48:1.',
-    keywords: ['الحديبية', 'صلح الحديبية', 'بيعة الرضوان', 'ام سلمة', 'رسائل الملوك', 'hudaybiyyah', 'treaty'],
+    keywords: ['الحديبية', 'صلح الحديبية', 'بيعة الرضوان', 'ام سلمة', 'hudaybiyyah', 'treaty'],
+  },
+  {
+    id: 'kings_letters_umrah_qada',
+    era: 'madinah',
+    yearLabelAr: 'أواخر ٦ هـ – ذو القعدة ٧ هـ (٦٢٨–٦٢٩م)',
+    yearLabelEn: 'Late 6 AH – Dhul-Qi‘dah 7 AH (628–629 CE)',
+    titleAr: 'مراسلة ملوك العالم وعمرة القضاء وإسلام خالد وعمرو',
+    titleEn: 'Letters to World Rulers, Umrat al-Qada & Khalid’s Conversion',
+    locationAr: 'المدينة · الشام · مصر · فارس · مكة المكرمة',
+    locationEn: 'Madinah · Levant · Egypt · Persia · Makkah',
+    summaryAr:
+      'استثمر النبي ﷺ السلم الذي حققه صلح الحديبية لينتقل بالدعوة إلى آفاقها العالمية، فاتخذ خاتماً من فضة نُقش عليه «محمد رسول الله»، وأرسل سفراءه الكرام بكتب موثّقة إلى ملوك الأرض: دحية الكلبي إلى هرقل عظيم الروم الذي استدعى أبا سفيان واستجوبه فشهد بصدق نبوة محمد ﷺ، وحاطب بن أبي بلتعة إلى المقوقس عظيم مصر فأكرم الوفادة وأهدى للنبي ﷺ مارية القبطية (أم ابنه إبراهيم)، وعبد الله بن حذافة إلى كسرى فارس، وعمرو بن أمية إلى النجاشي ملك الحبشة.\n\nوفي ذي القعدة من السنة السابعة للهجرة دخل النبي ﷺ مكة بألفي معتمر لأداء «عمرة القضاء» التي نصّ عليها صلح الحديبية، فأقام بها ثلاث ليالٍ في مشهد إيماني مهيب هزّ وجدان قريش، فما لبث أن هاجر إلى المدينة مسلماً ثلاثة من أبرز عباقرة قريش: خالد بن الوليد وعمرو بن العاص وعثمان بن طلحة رضي الله عنهم جميعاً.',
+    summaryEn:
+      'Leveraging the peace of Hudaybiyyah, the Prophet engraved a silver diplomatic seal (“Muhammad, Messenger of Allah”) and dispatched envoys to world rulers — Heraclius of Byzantium, Al-Muqawqis of Egypt, Chosroes of Persia, and King Negus of Abyssinia. In 7 AH he led 2,000 pilgrims in the dignified Umrat al-Qada in Makkah, soon inspiring Khalid ibn al-Walid, Amr ibn al-As, and Uthman ibn Talhah to embrace Islam.',
+    dossierFacts: [
+      { labelAr: 'السفراء والملوك', valueAr: 'دحية لهرقل · حاطب للمقوقس بمصر · ابن حذافة لكسرى · ابن أمية للنجاشي', labelEn: 'Diplomatic Envoys', valueEn: 'Dihyah to Heraclius · Hatib to Egypt · Ibn Hudhafah to Persia · Ibn Umayyah to Abyssinia' },
+      { labelAr: 'عمرة القضاء (٧ هـ)', valueAr: '٢٠٠٠ معتمر لمدة ٣ أيام · تلاها إسلام خالد وعمرو وعثمان بن طلحة', labelEn: 'Umrat al-Qada (7 AH)', valueEn: '2,000 pilgrims for 3 days; followed by conversions of Khalid & Amr' },
+    ],
+    lessonsAr: [
+      'أعلنت مراسلة الملوك عالمية رسالة الإسلام وأسّست آداب الدبلوماسية والسفارات المحترمة.',
+      'أثبتت عمرة القضاء أن الوفاء بالعهود والقوة الهادئة يفتحان القلوب بأعمق مما تفتحه الصدامات.',
+    ],
+    lessonsEn: [
+      'The royal letters proclaimed Islam’s universal message and dignified diplomatic protocol.',
+      'Umrat al-Qada proved that serene dignity and honoring treaties transform hearts.',
+    ],
+    sourceAr: 'صحيح البخاري (٧ — حديث هرقل الطويل، ٤٢٥١)، سيرة ابن هشام (٤/١٣–١٥)، زاد المعاد',
+    sourceEn: 'Sahih al-Bukhari (7 — Heraclius narration, 4251), Seerat Ibn Hisham, Zad al-Ma’ad',
+    cardQuoteAr: '«إن كان ما تقول حقاً فسيملك موضع قدميّ هاتين» — شهادة هرقل عظيم الروم في صحيح البخاري.',
+    cardQuoteEn: '“If what you say is true, he will soon rule the ground beneath my feet.” — Heraclius in Sahih al-Bukhari.',
+    keywords: ['رسائل الملوك', 'هرقل', 'المقوقس', 'مصر', 'عمرة القضاء', 'خالد بن الوليد', 'heraclius', 'envoys'],
   },
   {
     id: 'khaybar_battle',
@@ -506,6 +694,14 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'قوة الفتح السلمي', valueAr: '١٠,٠٠٠ مقاتل دخلوا من أربعة محاور بحقن شبه تام للدماء', labelEn: 'Peaceful Entry', valueEn: '10,000 companions entering from four axes virtually bloodlessly' },
       { labelAr: 'القرارات التاريخية', valueAr: 'يوم المرحمة · العفو العام (الطلقاء) · رد مفتاح الكعبة لعثمان بن طلحة · أذان بلال', labelEn: 'Historic Decrees', valueEn: 'Day of Mercy · General Amnesty · Key returned · Bilal’s Adhan' },
     ],
+    quranVerse: {
+      surah: 110,
+      fromAyah: 1,
+      toAyah: 3,
+      arabicText: 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ ۝ وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا ۝ فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ ۚ إِنَّهُ كَانَ تَوَّابًا',
+      referenceAr: 'سورة النصر · الآيات ١–٣',
+      referenceEn: 'Surah An-Nasr · Ayat 1–3',
+    },
     lessonsAr: [
       'أحبطت السرية التامة والحشد السلمي أي مقاومة مسلحة، ففتحت مكة بأقل احتكاك ممكن في التاريخ العسكري.',
       'شكّل ردّ مفتاح الكعبة لعثمان بن طلحة بعد إسلامه تطبيقاً عملياً للعدل المؤسسي وعدم مصادرة الحقوق.',
@@ -557,46 +753,82 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
   },
 
   // =========================================================================
-  // المجلد ٤: عام الوفود وحجة الوداع والالتحاق بالرفيق الأعلى (فصلان)
+  // المجلد ٤: عام الوفود وحجة الوداع والالتحاق بالرفيق الأعلى (٣ فصول)
   // =========================================================================
+  {
+    id: 'year_of_delegations_teachers',
+    era: 'conquest',
+    yearLabelAr: '٩ – ١٠ هـ (٦٣٠ – ٦٣١م)',
+    yearLabelEn: '9 – 10 AH (630 – 631 CE)',
+    titleAr: 'عام الوفود وإرسال العلماء والقضاة إلى أقطار الجزيرة',
+    titleEn: 'Year of Delegations & Dispatching Scholars Across Arabia',
+    locationAr: 'المسجد النبوي · اليمن · الطائف · عُمان · البحرين · نجران',
+    locationEn: 'Madinah · Yemen · Ta’if · Oman · Bahrain · Najran',
+    summaryAr:
+      'بعد فتح مكة وتبوك، أدركت قبائل الجزيرة العربية صدق النبوة، فتوافدت على المدينة المنورة أكثر من سبعين وفداً من اليمن وعُمان والبحرين وتهامة ونجد وثقيف بالطائف وعبد القيس ونجران تدخل في دين الله أفواجاً، فخُصّصت لهم «أسطوانة الوفود» في المسجد النبوي حيث يستقبلهم النبي ﷺ بالبشر والرفق ويجيب أسئلتهم.\n\nولضمان رسوخ الفقه والعدل في الأقاليم الجديدة، أرسل النبي ﷺ كبار علمائه وقضاته مثل معاذ بن جبل وأبي موسى الأشعري وعلي بن أبي طالب إلى اليمن، والعلاء بن الحضرمي إلى البحرين، ووضع لهم الميثاق الذهبي في الدعوة والقضاء: «يسّرا ولا تعسّرا، وبشّرا ولا تنفّرا، وتطاوعا ولا تختلفا»، وعلّم معاذاً قاعدة التدرج في التعليم ومراعاة أحوال الناس.',
+    summaryEn:
+      'More than seventy tribal delegations arrived in Madinah from Yemen, Ta’if, Oman, Bahrain, Najd, and Najran to embrace Islam. To anchor sound knowledge and justice, the Prophet dispatched leading scholars and judges — including Mu‘adh ibn Jabal, Abu Musa al-Ash‘ari, and Ali ibn Abi Talib — instructing them with his golden pedagogical charter: “Make things easy and not difficult; give glad tidings and do not repel people.”',
+    dossierFacts: [
+      { labelAr: 'حجم الوفود', valueAr: 'أكثر من ٧٠ وفداً عربياً أقبلت على المسجد النبوي من سائر الجزيرة', labelEn: 'Scale of Delegations', valueEn: '70+ tribal delegations from across Arabia' },
+      { labelAr: 'ميثاق المعلمين والقضاة', valueAr: '«يسّرا ولا تعسّرا، وبشّرا ولا تنفّرا، وتطاوعا ولا تختلفا»', labelEn: 'Educators’ Charter', valueEn: '“Make things easy, give glad tidings, and cooperate in harmony.”' },
+    ],
+    lessonsAr: [
+      'أبرز عام الوفود أن التوسع الحقيقي للدولة الإسلامية كان بالتعليم والقضاء العادل لا بمجرد السيطرة.',
+      'أسّس حوار النبي ﷺ مع معاذ بن جبل (الكتاب ← السنة ← الاجتهاد) أصول القضاء والاجتهاد الإسلامي.',
+    ],
+    lessonsEn: [
+      'The Year of Delegations prioritized education, judgeship, and moral integration across all tribes.',
+      'The Prophet’s dialogue with Mu‘adh established the canonical hierarchy of Islamic jurisprudence.',
+    ],
+    sourceAr: 'صحيح البخاري (٤٣٤١–٤٣٩٦ كتاب المغازي — باب الوفود)، صحيح مسلم (١٩، ١٧٣٣)، سيرة ابن هشام',
+    sourceEn: 'Sahih al-Bukhari (4341–4396), Sahih Muslim (19, 1733), Seerat Ibn Hisham',
+    cardQuoteAr: '«يسّرا ولا تعسّرا، وبشّرا ولا تنفّرا، وتطاوعا ولا تختلفا» — وصية النبي ﷺ لمعاذ وأبي موسى.',
+    cardQuoteEn: '“Make things easy and not difficult; give glad tidings and do not drive people away.”',
+    keywords: ['عام الوفود', 'معاذ بن جبل', 'ابو موسى', 'اليمن', 'ثقيف', 'delegations', 'muadh'],
+  },
   {
     id: 'farewell_pilgrimage',
     era: 'conquest',
-    yearLabelAr: '٩ – ١٠ هـ (٦٣١–٦٣٢م)',
-    yearLabelEn: '9 – 10 AH (631–632 CE)',
-    titleAr: 'عام الوفود وحجة الوداع وخطبة عرفات الخالدة',
-    titleEn: 'Year of Delegations, Farewell Pilgrimage & Sermon of Arafat',
-    locationAr: 'المدينة المنورة · صعيد عرفات بمكة',
-    locationEn: 'Madinah · Plain of Arafat, Makkah',
+    yearLabelAr: 'ذو الحجة ١٠ هـ (٦٣٢م · سن ٦٢ عاماً)',
+    yearLabelEn: 'Dhul-Hijjah 10 AH (632 CE · Age 62)',
+    titleAr: 'حجة الوداع وخطبة عرفات الخالدة وإكمال الدين',
+    titleEn: 'The Farewell Pilgrimage, Sermon of Arafat & Perfection of Faith',
+    locationAr: 'مكة المكرمة · صعيد عرفات ومنى',
+    locationEn: 'Makkah · Plain of Arafat & Mina',
     summaryAr:
-      'توافدت على المدينة المنورة أكثر من سبعين وفداً من قبائل الجزيرة العربية (من اليمن وعُمان والبحرين وتهامة ونجد ونجران) تدخل في دين الله أفواجاً، فكان النبي ﷺ يستقبلها بالبشر ويعلّمها الإسلام ويبعث معها المعلمين والعلماء مثل معاذ بن جبل وأبي موسى الأشعري إلى اليمن بوصيته الذهبية: «يسّرا ولا تعسّرا، وبشّرا ولا تنفّرا».\n\nوفي ذي القعدة من السنة العاشرة هـ خرج النبي ﷺ لأداء «حجة الوداع» مع أكثر من مائة ألف صحابي، فعلّمهم مناسك الحج عملياً («خذوا عني مناسككم»). وعلى صعيد عرفات يوم الجمعة التاسع من ذي الحجة ألقى خطبته العالمية الجامعة التي أعلنت: حرمة الدماء والأموال والأعراض، وإلغاء الربا وثأر الجاهلية، والوصية الكريمة بالنساء («استوصوا بالنساء خيراً»)، والمساواة الإنسانية المطلقة («لا فضل لعربي على عجمي إلا بالتقوى»)، والتمسك بكتاب الله وسنته، ثم استشهد الأمة: «ألا هل بلّغت؟ اللهم فاشهد». وفي عشية عرفات نزل قوله تعالى: ﴿الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي وَرَضِيتُ لَكُمُ الْإِسْلَامَ دِينًا﴾.',
+      'في ذي القعدة من السنة العاشرة هـ خرج النبي ﷺ لأداء «حجة الوداع» مع أكثر من مائة ألف صحابي، فعلّمهم مناسك الحج عملياً قائلاً: «لتأخذوا عني مناسككم، فإني لا أدري لعلي لا أحجّ بعد حجتي هذه». وعلى صعيد عرفات يوم الجمعة التاسع من ذي الحجة ألقى خطبته العالمية الجامعة التي أعلنت حرمة الدماء والأموال والأعراض كحرمة يوم النحر والبلد الحرام، وإلغاء الربا وثأر الجاهلية، والوصية الكريمة بالنساء («اتقوا الله في النساء واستوصوا بهن خيراً»)، والمساواة الإنسانية المطلقة («لا فضل لعربي على عجمي إلا بالتقوى»)، والتمسك بكتاب الله.\n\nثم استشهد الأمة في ذلك الجمع العظيم: «ألا هل بلّغت؟» فهتف مائة ألف صوت: نشهد أنك قد بلّغت وأدّيت ونصحت، فرفع إصبعه الشريفة إلى السماء وقال: «اللهم فاشهد». وفي عشية عرفات نزل قوله تعالى: ﴿الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي وَرَضِيتُ لَكُمُ الْإِسْلَامَ دِينًا﴾.',
     summaryEn:
-      'Over seventy delegations streamed into Madinah from across Arabia, receiving teachers like Mu’adh ibn Jabal and Abu Musa with the counsel “Make things easy, give glad tidings.” In Dhul-Hijjah 10 AH, the Prophet led over 100,000 pilgrims in the Farewell Pilgrimage, proclaiming the sanctity of life and property, women’s dignity, and complete racial equality before receiving the verse perfecting the religion (Quran 5:3).',
+      'In Dhul-Hijjah 10 AH, the Prophet led over 100,000 pilgrims in the Farewell Pilgrimage, proclaiming on the plain of Arafat the inviolable sanctity of human life, property, and honor, abolishing usury and blood feuds, honoring women’s rights, and declaring complete racial equality before Allah revealed Surah Al-Ma’idah 5:3 perfecting the religion.',
     dossierFacts: [
-      { labelAr: 'الوفود والحضور', valueAr: 'أكثر من ٧٠ وفداً عربياً · أكثر من ١٠٠,٠٠٠ حاج في عرفات', labelEn: 'Scale', valueEn: '70+ tribal delegations · 100,000+ pilgrims at Arafat' },
+      { labelAr: 'جمع عرفات', valueAr: 'أكثر من ١٠٠,٠٠٠ صحابي في الجمعة ٩ ذي الحجة ١٠ هـ', labelEn: 'Arafat Gathering', valueEn: '100,000+ companions on Friday, 9 Dhul-Hijjah 10 AH' },
       { labelAr: 'المبادئ الخمسة', valueAr: 'حرمة الدماء والأموال · إلغاء الربا · الوصية بالنساء · المساواة الإنسانية · إكمال الدين', labelEn: 'Five Charter Pillars', valueEn: 'Sanctity of life/property · Abolition of usury · Care for women · Racial equality · Perfection of Deen' },
     ],
+    quranVerse: {
+      surah: 5,
+      fromAyah: 3,
+      arabicText: 'الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي وَرَضِيتُ لَكُمُ الْإِسْلَامَ دِينًا',
+      referenceAr: 'سورة المائدة · الآية ٣',
+      referenceEn: 'Surah Al-Ma’idah · Ayah 3',
+    },
     lessonsAr: [
       'أعلنت خطبة الوداع أجمع ميثاق عالمي للمساواة الإنسانية وحرمة النفس والمال والإنصاف الأسري.',
-      'رسّخت وصية النبي ﷺ لمعاذ بن جبل وأبي موسى منهج التيسير والتبشير في الدعوة والتعليم.',
       'شكّلت آية ﴿الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ﴾ الإعلان الإلهي عن تمام التشريع وكماله للأمة إلى يوم القيامة.',
     ],
     lessonsEn: [
       'The Farewell Sermon stands as a universal charter of human equality, dignity, and economic justice.',
-      'The instructions to Mu’adh and Abu Musa enshrined ease, compassion, and glad tidings as core dawah methodology.',
       'Surah Al-Ma’idah 5:3 announced the divine completion of Islamic law for all ages.',
     ],
     sourceAr: 'سورة المائدة (٣)، صحيح مسلم (١٢١٨ حديث جابر الطويل)، صحيح البخاري (٤٤٠٦)، مسند أحمد (٢٣٤٨٩)',
     sourceEn: 'Surah Al-Ma’idah (5:3), Sahih Muslim (1218), Sahih al-Bukhari (4406), Musnad Ahmad',
     cardQuoteAr: '«يا أيها الناس، ألا إن ربكم واحد، وإن أباكم واحد؛ لا فضل لعربي على عجمي إلا بالتقوى» — خطبة الوداع.',
     cardQuoteEn: '“Your Lord is One and your father is one; no Arab has superiority over a non-Arab except in piety.”',
-    keywords: ['حجة الوداع', 'خطبة الوداع', 'عام الوفود', 'المساواة', 'عرفات', 'معاذ', 'farewell', 'sermon'],
+    keywords: ['حجة الوداع', 'خطبة الوداع', 'المساواة', 'عرفات', 'farewell', 'sermon'],
   },
   {
     id: 'prophetic_passing',
     era: 'conquest',
-    yearLabelAr: '١٢ ربيع الأول ١١ هـ (٦٣٢م)',
-    yearLabelEn: '12 Rabi’ al-Awwal 11 AH (632 CE)',
+    yearLabelAr: '١٢ ربيع الأول ١١ هـ (٦٣٢م · سن ٦٣ عاماً)',
+    yearLabelEn: '12 Rabi’ al-Awwal 11 AH (632 CE · Age 63)',
     titleAr: 'مرض الوداع ووصاياه ﷺ والالتحاق بالرفيق الأعلى',
     titleEn: 'Final Illness, Last Counsels & Return to the Highest Companion',
     locationAr: 'حجرة السيدة عائشة — المسجد النبوي بالمدينة',
@@ -609,6 +841,13 @@ export const SEERAH_MILESTONES: SeerahMilestone[] = [
       { labelAr: 'الوصايا الأخيرة', valueAr: '«الصلاة الصلاة وما ملكت أيمانكم» · الوصية بالأنصار · التحذير من الغلو', labelEn: 'Final Counsels', valueEn: '“Guard the prayer and those under your care” · Honor the Ansar · Avoid excess' },
       { labelAr: 'الوفاة والمدفن', valueAr: 'الاثنين ١٢ ربيع الأول ١١ هـ عن ٦٣ عاماً في حجرة عائشة بالمدينة', labelEn: 'Date & Resting Place', valueEn: 'Monday 12 Rabi’ al-Awwal 11 AH, age 63, in Aishah’s chamber, Madinah' },
     ],
+    quranVerse: {
+      surah: 3,
+      fromAyah: 144,
+      arabicText: 'وَمَا مُحَمَّدٌ إِلَّا رَسُولٌ قَدْ خَلَتْ مِن قَبْلِهِ الرُّسُلُ ۚ أَفَإِن مَّاتَ أَوْ قُتِلَ انقَلَبْتُمْ عَلَىٰ أَعْقَابِكُمْ',
+      referenceAr: 'سورة آل عمران · الآية ١٤٤',
+      referenceEn: 'Surah Aal-Imran · Ayah 144',
+    },
     lessonsAr: [
       'أبرزت لحظة الوداع زهده ﷺ التام: توفي ودرعه مرهونة عند يهودي في ثلاثين صاعاً من شعير وتصدّق بآخر سبعة دنانير قبل لقائه ربه.',
       'رسّخ موقف أبي بكر الصديق قاعدة الولاء للدين الخالد: «من كان يعبد محمداً فإن محمداً قد مات، ومن كان يعبد الله فإن الله حي لا يموت».',

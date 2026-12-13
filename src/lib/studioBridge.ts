@@ -7,6 +7,8 @@ export interface StudioCardTransferPayload {
   mainText: string;
   source: string;
   isQuranText?: boolean;
+  /** Protects verified Quranic verses, Hadiths, and Prophet identity cards from text edits in Studio */
+  lockedContent?: boolean;
 }
 
 export function queueStudioCardAndNavigate(

@@ -8,7 +8,9 @@ import {
   PROPHETIC_SHAMAIL,
   SEERAH_BIOGRAPHIES,
 } from '../data/seerahComprehensiveData';
+import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
 import { QURANIC_PROPHETS } from '../data/prophetsEncyclopediaData';
+import { PROPHETS_DEEP_RECORDS } from '../data/prophetsDeepNarrativesPart2';
 import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
@@ -478,46 +480,145 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
+  // 0d-bis. Full 63-Year Chronological Seerah Book (20 Chapters — Sahihayn, Ibn Hisham & Al-Raheeq Al-Makhtoum)
+  const asksSeerahTimeline =
+    fuzzyContainsPhrase(normRaw, 'السيرة النبوية') ||
+    fuzzyContainsPhrase(normRaw, 'الرحيق المختوم') ||
+    fuzzyContainsPhrase(normRaw, 'مولد النبي') ||
+    fuzzyContainsPhrase(normRaw, 'رضاعة النبي') ||
+    fuzzyContainsPhrase(normRaw, 'ثويبة') ||
+    fuzzyContainsPhrase(normRaw, 'حليمة السعدية') ||
+    fuzzyContainsPhrase(normRaw, 'شق الصدر') ||
+    fuzzyContainsPhrase(normRaw, 'عام الحزن') ||
+    fuzzyContainsPhrase(normRaw, 'شعب ابي طالب') ||
+    fuzzyContainsPhrase(normRaw, 'بيعة العقبة') ||
+    fuzzyContainsPhrase(normRaw, 'صحيفة المدينة') ||
+    fuzzyContainsPhrase(normRaw, 'رسائل النبي للملوك') ||
+    fuzzyContainsPhrase(normRaw, 'حجة الوداع') ||
+    rawLower.includes('seerah') ||
+    rawLower.includes('raheeq') ||
+    rawLower.includes('thuwaybah') ||
+    rawLower.includes('halimah');
+  for (const ms of SEERAH_MILESTONES) {
+    const factsText = (ms.dossierFacts || [])
+      .map((f) => `${f.labelAr} ${f.valueAr} ${f.labelEn} ${f.valueEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ms.titleAr} ${ms.titleEn} ${ms.yearLabelAr} ${ms.yearLabelEn}`,
+      subtitle: `${ms.locationAr} ${ms.locationEn} ${ms.keywords.join(' ')}`,
+      body: `${ms.summaryAr} ${ms.summaryEn} ${factsText} ${ms.lessonsAr.join(' ')}`,
+    });
+    const kwHit = ms.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 22 : 0) + (asksSeerahTimeline ? 14 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:seerah-ch:${ms.id}`,
+        kind: ms.quranVerse ? 'quran' : 'entry',
+        surahNumber: ms.quranVerse?.surah,
+        ayahNumber: ms.quranVerse?.fromAyah,
+        sectionLabel: isAr ? 'السيرة النبوية (الرحيق المختوم والصحيحين)' : 'Chronological Seerah (63 Years)',
+        reference: `${isAr ? ms.titleAr : ms.titleEn} · ${isAr ? ms.yearLabelAr : ms.yearLabelEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ms.summaryAr.replace(/\n+/g, ' ')} — المصدر: ${ms.sourceAr}`
+            : `${ms.summaryEn} — Source: ${ms.sourceEn}`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'seerah', branchId: 'prophet_life' },
+        score: sc + 8,
+        introAr: 'إليك من فصول «موسوعة السيرة النبوية الكاملة» الموثّقة من الصحيحين وسيرة ابن هشام والرحيق المختوم:',
+        introEn: 'Here from our Complete 63-Year Chronological Seerah (Sahihayn, Ibn Hisham & Al-Raheeq Al-Makhtoum):',
+      });
+    }
+  }
+
   const asksProphets =
     fuzzyContainsPhrase(normRaw, 'شجرة النبوة') ||
     fuzzyContainsPhrase(normRaw, 'شجرة الانبياء') ||
     fuzzyContainsPhrase(normRaw, 'قصص الانبياء') ||
     fuzzyContainsPhrase(normRaw, 'موسوعة الانبياء') ||
+    fuzzyContainsPhrase(normRaw, 'بطاقة تعريفية') ||
     fuzzyContainsPhrase(normRaw, 'اولو العزم') ||
     fuzzyContainsPhrase(normRaw, 'أولو العزم') ||
     rawLower.includes('prophets tree') ||
     rawLower.includes('ulul azm') ||
     rawLower.includes('25 prophets');
+  const asksProphetIdentityDetails =
+    fuzzyContainsPhrase(normRaw, 'ابو') ||
+    fuzzyContainsPhrase(normRaw, 'والد') ||
+    fuzzyContainsPhrase(normRaw, 'ام ') ||
+    fuzzyContainsPhrase(normRaw, 'والدة') ||
+    fuzzyContainsPhrase(normRaw, 'زوجة') ||
+    fuzzyContainsPhrase(normRaw, 'زوجات') ||
+    fuzzyContainsPhrase(normRaw, 'ابناء') ||
+    fuzzyContainsPhrase(normRaw, 'اولاد') ||
+    fuzzyContainsPhrase(normRaw, 'نسب') ||
+    fuzzyContainsPhrase(normRaw, 'دفن') ||
+    fuzzyContainsPhrase(normRaw, 'قبر') ||
+    fuzzyContainsPhrase(normRaw, 'ولد') ||
+    fuzzyContainsPhrase(normRaw, 'مات') ||
+    fuzzyContainsPhrase(normRaw, 'عمر') ||
+    rawLower.includes('father') ||
+    rawLower.includes('mother') ||
+    rawLower.includes('wife') ||
+    rawLower.includes('children') ||
+    rawLower.includes('buried') ||
+    rawLower.includes('born');
+
   for (const pr of QURANIC_PROPHETS) {
+    const deep = PROPHETS_DEEP_RECORDS[pr.id];
+    const idRec = deep?.identity;
+    const identityIndexText = idRec
+      ? `${idRec.fullNameAr} ${idRec.fatherAr} ${idRec.motherAr} ${idRec.tribeOrLineageAr} ${idRec.spousesAr} ${idRec.childrenAr} ${idRec.birthPlaceAr} ${idRec.lifespanOrMissionAr} ${idRec.deathPlaceAr} ${idRec.fullNameEn} ${idRec.fatherEn} ${idRec.motherEn} ${idRec.spousesEn} ${idRec.childrenEn} ${idRec.birthPlaceEn} ${idRec.deathPlaceEn}`
+      : '';
+    const chaptersIndexText = deep
+      ? deep.chapters
+          .map((c) => `${c.headingAr} ${c.paragraphsAr.join(' ')} ${c.headingEn} ${c.paragraphsEn.join(' ')}`)
+          .join(' ')
+      : '';
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${pr.nameAr} ${pr.nameEn} ${pr.titleAr} ${pr.titleEn}`,
-      subtitle: `${pr.nationAr} ${pr.regionAr} ${pr.keywords.join(' ')}`,
-      body: `${pr.summaryAr} ${pr.summaryEn} ${pr.biographyAr.join(' ')} ${pr.miraclesAr.join(' ')}`,
+      subtitle: `${pr.nationAr} ${pr.regionAr} ${pr.lineageAr} ${pr.keywords.join(' ')}`,
+      body: `${pr.summaryAr} ${pr.summaryEn} ${identityIndexText} ${chaptersIndexText} ${pr.biographyAr.join(' ')} ${pr.miraclesAr.join(' ')}`,
     });
     const kwHit = pr.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
-    const sc = (m?.score || 0) + (kwHit ? 20 : 0) + (asksProphets && pr.isUlulAzm ? 18 : 0);
+    const nameDirectHit =
+      fuzzyContainsPhrase(normRaw, normalizeArabicText(pr.nameAr)) ||
+      rawLower.includes(pr.nameEn.toLowerCase());
+    const sc =
+      (m?.score || 0) +
+      (kwHit ? 20 : 0) +
+      (nameDirectHit ? 18 : 0) +
+      (asksProphets && pr.isUlulAzm ? 18 : 0);
+
     if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const identityBriefAr =
+        idRec && asksProphetIdentityDetails
+          ? `النسب: ${idRec.tribeOrLineageAr} · الأب: ${idRec.fatherAr} · الأم: ${idRec.motherAr} · الزوجة/الزوجات: ${idRec.spousesAr} · الأبناء: ${idRec.childrenAr} · المولد: ${idRec.birthPlaceAr} · الوفاة/المدفن: ${idRec.deathPlaceAr}.`
+          : `${pr.summaryAr} — ﴿${pr.quranVerse.arabicText}﴾ (${pr.quranVerse.referenceAr})`;
+      const identityBriefEn =
+        idRec && asksProphetIdentityDetails
+          ? `Lineage: ${idRec.tribeOrLineageEn} · Father: ${idRec.fatherEn} · Mother: ${idRec.motherEn} · Spouses: ${idRec.spousesEn} · Children: ${idRec.childrenEn} · Birthplace: ${idRec.birthPlaceEn} · Passing: ${idRec.deathPlaceEn}.`
+          : `${pr.summaryEn} — "${pr.quranVerse.translationEn}" (${pr.quranVerse.referenceEn})`;
+
       newEncHits.push({
         id: `tool:prophet:${pr.id}`,
-        kind: 'entry',
+        kind: 'quran',
+        surahNumber: pr.quranVerse.surah,
+        ayahNumber: pr.quranVerse.fromAyah,
         sectionLabel: isAr ? 'موسوعة الأنبياء وشجرة النبوة' : 'Prophets & Tree of Prophethood',
         reference: isAr
           ? `نبي الله ${pr.nameAr} ${pr.honorificAr} · ${pr.titleAr}`
           : `Prophet ${pr.nameEn} · ${pr.titleEn}`,
-        snippet: trimClean(
-          isAr
-            ? `${pr.summaryAr} — ﴿${pr.quranVerse.arabicText}﴾ (${pr.quranVerse.referenceAr})`
-            : `${pr.summaryEn} — "${pr.quranVerse.translationEn}" (${pr.quranVerse.referenceEn})`,
-          300
-        ),
+        snippet: trimClean(isAr ? identityBriefAr : identityBriefEn, 340),
         route: {
           view: 'encyclopedia',
           slug: 'prophets',
           branchId: pr.isUlulAzm && asksProphets ? 'ulul-azm' : 'tree',
         },
-        score: sc + 8,
-        introAr: 'إليك من «موسوعة الأنبياء والرسل الكرام وشجرة النبوة» الموثّقة:',
-        introEn: 'Here from Al-Zahid’s Verified Encyclopedia of the Prophets:',
+        score: sc + 9,
+        introAr: 'إليك من «موسوعة الأنبياء والرسل الكرام وشجرة النبوة» وبطاقاتها التعريفية الموثّقة:',
+        introEn: 'Here from Al-Zahid’s Verified Encyclopedia of the Prophets & Official Identity Cards:',
       });
     }
   }

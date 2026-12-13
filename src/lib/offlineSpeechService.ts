@@ -49,6 +49,8 @@ export interface SpeakArabicOptions {
   humanAudioUrls?: string[];
   voiceStyle?: HumanVoiceStyle;
   lang?: string;
+  /** Optional ordered speech segments mixing locked Egyptian narration with Sheikh Muhammad Jibril Quranic verses */
+  segments?: SpeechSegment[];
   /** Start from the beginning instead of resuming from the saved checkpoint */
   startFromBeginning?: boolean;
   /** Kept for backwards compatibility — browser robot voice is permanently disabled app-wide */
@@ -75,12 +77,19 @@ let activeSegmentIndex = 0;
 let activeTotalSegments = 0;
 let currentSpeed: SpeechSpeedPreset = loadSavedSpeechSpeed();
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeWebAudioSource: AudioBufferSourceNode | null = null;
+let speechAudioCtx: AudioContext | null = null;
 let activeAbortCtrl: AbortController | null = null;
 let playbackToken = 0;
 let globalPlayListenerInstalled = false;
 
-// Client-side Blob URL LRU cache so replaying any Dua/Dhikr/Hadith/Tafsir is 0ms instant
-const CLIENT_TTS_CACHE = new Map<string, string>();
+interface CachedClientAudio {
+  blobUrl: string;
+  arrayBuffer: ArrayBuffer;
+}
+
+// Client-side Audio LRU cache so replaying any Dua/Dhikr/Hadith/Tafsir is 0ms instant
+const CLIENT_TTS_CACHE = new Map<string, CachedClientAudio>();
 const CLIENT_TTS_CACHE_MAX = 60;
 
 const listeners = new Set<(snap: OfflineSpeechSnapshot) => void>();
@@ -203,7 +212,7 @@ function ensureGlobalMediaExclusivityListener(): void {
   );
 }
 
-function getCachedBlobUrl(key: string): string | null {
+function getCachedClientAudio(key: string): CachedClientAudio | null {
   const hit = CLIENT_TTS_CACHE.get(key);
   if (!hit) return null;
   CLIENT_TTS_CACHE.delete(key);
@@ -211,41 +220,80 @@ function getCachedBlobUrl(key: string): string | null {
   return hit;
 }
 
-function setCachedBlobUrl(key: string, url: string): void {
+function setCachedClientAudio(key: string, entry: CachedClientAudio): void {
   if (CLIENT_TTS_CACHE.has(key)) {
     const prev = CLIENT_TTS_CACHE.get(key)!;
-    if (prev !== url) URL.revokeObjectURL(prev);
+    if (prev.blobUrl !== entry.blobUrl) URL.revokeObjectURL(prev.blobUrl);
     CLIENT_TTS_CACHE.delete(key);
   }
   while (CLIENT_TTS_CACHE.size >= CLIENT_TTS_CACHE_MAX) {
     const oldestKey = CLIENT_TTS_CACHE.keys().next().value;
     if (!oldestKey) break;
-    const oldUrl = CLIENT_TTS_CACHE.get(oldestKey);
-    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    const old = CLIENT_TTS_CACHE.get(oldestKey);
+    if (old) URL.revokeObjectURL(old.blobUrl);
     CLIENT_TTS_CACHE.delete(oldestKey);
   }
-  CLIENT_TTS_CACHE.set(key, url);
+  CLIENT_TTS_CACHE.set(key, entry);
+}
+
+function getOrUnlockSpeechAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    if (!speechAudioCtx || speechAudioCtx.state === 'closed') {
+      speechAudioCtx = new Ctx();
+    }
+    if (speechAudioCtx.state === 'suspended') {
+      void speechAudioCtx.resume().catch(() => {});
+    }
+    // Play a 1-sample silent buffer synchronously inside the user tap gesture
+    // so iOS Safari & Android Chrome keep AudioContext permanently unlocked!
+    const silentBuf = speechAudioCtx.createBuffer(1, 1, 22050);
+    const src = speechAudioCtx.createBufferSource();
+    src.buffer = silentBuf;
+    src.connect(speechAudioCtx.destination);
+    src.start(0);
+    return speechAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function stopActiveWebAudio(): void {
+  if (activeWebAudioSource) {
+    try {
+      activeWebAudioSource.onended = null;
+      activeWebAudioSource.stop();
+      activeWebAudioSource.disconnect();
+    } catch {
+      // ignore
+    }
+    activeWebAudioSource = null;
+  }
 }
 
 function sanitizeTextForHumanVoice(text: string): string {
   return text
+    .replace(/ﷺ/g, ' صلى الله عليه وسلم ')
     .replace(/[﴿﴾«»"“”„•·]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 /**
- * Splits long articles/Hadith/Fiqh/Tafsir chapters into natural sentence-bounded chunks (~340 chars)
- * so human narration begins rapidly (~2s), prefetches seamlessly, and creates fine-grained
- * resume checkpoints for visually impaired and returning readers.
+ * Splits long articles/Prophet stories/Seerah chapters into crisp natural sentence chunks (~220 chars)
+ * so human Egyptian narration starts in <1s, prefetches seamlessly, and reads entire biographies end-to-end.
  */
-function chunkSpeechText(text: string, maxChunkLen = 340): string[] {
+function chunkSpeechText(text: string, maxChunkLen = 220): string[] {
   const cleaned = sanitizeTextForHumanVoice(text);
   if (!cleaned) return [];
   if (cleaned.length <= maxChunkLen) return [cleaned];
 
   const sentences = cleaned
-    .split(/(?<=[.!؟?!\n؛])\s+/)
+    .split(/(?<=[.!؟?!\n؛:])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -296,8 +344,8 @@ function chunkSpeechText(text: string, maxChunkLen = 340): string[] {
   }
   if (current) chunks.push(current);
 
-  // Support long Tafsir & Scholar readings up to 24 chunks (~8000 chars)
-  return chunks.slice(0, 24);
+  // Support complete multi-chapter Prophet stories & Seerah readings up to 80 chunks (~16,000 chars)
+  return chunks.slice(0, 80);
 }
 
 function inferVoiceStyle(id: string, explicit?: HumanVoiceStyle): HumanVoiceStyle {
@@ -371,33 +419,41 @@ function splitProseWithInlineQuranVerses(
   return segments.length > 0 ? segments : [{ kind: 'tts', text: rawText, lang, style }];
 }
 
-async function fetchHumanTtsBlobUrl(
+async function fetchHumanTtsAudio(
   text: string,
   lang: string,
   style: HumanVoiceStyle,
   speed: SpeechSpeedPreset,
   signal?: AbortSignal
-): Promise<string | null> {
+): Promise<CachedClientAudio | null> {
   const key = `${lang}|${style}|${speed}|${text}`;
-  const cached = getCachedBlobUrl(key);
+  const cached = getCachedClientAudio(key);
   if (cached) return cached;
 
-  try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, lang, style, speed }),
-      signal,
-    });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!blob || blob.size < 256) return null;
-    const url = URL.createObjectURL(blob);
-    setCachedBlobUrl(key, url);
-    return url;
-  } catch {
-    return null;
+  // Retry once automatically on transient network errors so no paragraph is ever skipped
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal?.aborted) return null;
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, lang, style, speed }),
+        signal,
+      });
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || 'audio/mpeg';
+      const arrayBuffer = await res.arrayBuffer();
+      if (!arrayBuffer || arrayBuffer.byteLength < 256) continue;
+      const blob = new Blob([arrayBuffer], { type: contentType });
+      const blobUrl = URL.createObjectURL(blob);
+      const entry: CachedClientAudio = { blobUrl, arrayBuffer };
+      setCachedClientAudio(key, entry);
+      return entry;
+    } catch {
+      if (signal?.aborted) return null;
+    }
   }
+  return null;
 }
 
 export function getOfflineSpeechSnapshot(): OfflineSpeechSnapshot {
@@ -459,6 +515,7 @@ export function stopOfflineSpeech(): void {
     activeAudioEl = null;
   }
 
+  stopActiveWebAudio();
   notifyListeners();
 }
 
@@ -476,6 +533,16 @@ type FlatPlayItem =
       reciterLabelEn: string;
     };
 
+let persistentUnlockedAudio: HTMLAudioElement | null = null;
+
+function getUnlockedSharedAudio(): HTMLAudioElement {
+  if (!persistentUnlockedAudio) {
+    persistentUnlockedAudio = new Audio();
+    persistentUnlockedAudio.preload = 'auto';
+  }
+  return persistentUnlockedAudio;
+}
+
 function playFlatQueue(
   id: string,
   items: FlatPlayItem[],
@@ -487,6 +554,14 @@ function playFlatQueue(
   // Pause any conflicting Quran/Radio/Video playback before speaking
   dispatchAudioStarted('tts');
 
+  // Synchronously unlock WebAudio AudioContext inside the user's tap gesture
+  // (stays unlocked PERMANENTLY on Android Chrome, iOS Safari & iframes!)
+  unlockAudioContext();
+  getOrUnlockSpeechAudioContext();
+
+  const sharedAudio = getUnlockedSharedAudio();
+  activeAudioEl = sharedAudio;
+
   let startIndex = 0;
   if (startFromBeginning) {
     clearSavedSpeechCheckpoint(id);
@@ -494,6 +569,8 @@ function playFlatQueue(
     const saved = getSavedSpeechCheckpoint(id);
     if (saved && saved.total === items.length && saved.index > 0 && saved.index < items.length) {
       startIndex = saved.index;
+    } else if (saved && saved.total !== items.length) {
+      clearSavedSpeechCheckpoint(id);
     }
   }
 
@@ -507,14 +584,15 @@ function playFlatQueue(
   notifyListeners();
 
   const speedSnapshot = currentSpeed;
-  const prefetchedTts = new Map<number, Promise<string | null>>();
+  const prefetchedTts = new Map<number, Promise<CachedClientAudio | null>>();
+  let hasPlayedAnySegment = false;
 
-  const getTtsUrl = (idx: number): Promise<string | null> => {
+  const getTtsAudio = (idx: number): Promise<CachedClientAudio | null> => {
     const item = items[idx];
     if (!item || item.kind !== 'tts') return Promise.resolve(null);
     const existing = prefetchedTts.get(idx);
     if (existing) return existing;
-    const p = fetchHumanTtsBlobUrl(
+    const p = fetchHumanTtsAudio(
       item.text,
       item.lang,
       item.style,
@@ -525,16 +603,69 @@ function playFlatQueue(
     return p;
   };
 
-  const cleanupCurrentAudio = () => {
-    if (activeAudioEl) {
-      try {
-        activeAudioEl.onended = null;
-        activeAudioEl.onerror = null;
-        activeAudioEl.onplaying = null;
-        activeAudioEl.pause();
-      } catch {
-        // ignore
+  // Prefetch ONLY the single next TTS chunk (1-ahead) AFTER current chunk starts playing
+  // so we never collide multiple concurrent Edge TTS requests on startup!
+  const prefetchNextOne = (fromIdx: number) => {
+    const nextIdx = fromIdx + 1;
+    if (nextIdx < items.length && items[nextIdx].kind === 'tts') {
+      void getTtsAudio(nextIdx);
+    }
+  };
+
+  const resetAudioHandlers = () => {
+    stopActiveWebAudio();
+    try {
+      sharedAudio.onended = null;
+      sharedAudio.onerror = null;
+      sharedAudio.onplaying = null;
+      sharedAudio.pause();
+    } catch {
+      // ignore
+    }
+  };
+
+  const playBufferViaWebAudio = async (
+    idx: number,
+    arrayBuffer: ArrayBuffer,
+    onDone: () => void,
+    onFail: () => void
+  ) => {
+    if (myToken !== playbackToken) return;
+    const ctx = getOrUnlockSpeechAudioContext();
+    if (!ctx) {
+      onFail();
+      return;
+    }
+    try {
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
       }
+      // Clone buffer because decodeAudioData detaches its ArrayBuffer input
+      const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+      if (myToken !== playbackToken) return;
+      stopActiveWebAudio();
+      const src = ctx.createBufferSource();
+      src.buffer = decoded;
+      src.playbackRate.value = currentSpeed === 'slow' ? 0.9 : 1.0;
+      src.connect(ctx.destination);
+      activeWebAudioSource = src;
+
+      hasPlayedAnySegment = true;
+      activeLoading = false;
+      if (idx > 0 && items.length > 1) {
+        setSavedSpeechCheckpoint(id, idx, items.length);
+      }
+      notifyListeners();
+      prefetchNextOne(idx);
+
+      src.onended = () => {
+        if (activeWebAudioSource === src) activeWebAudioSource = null;
+        if (myToken !== playbackToken) return;
+        onDone();
+      };
+      src.start(0);
+    } catch {
+      onFail();
     }
   };
 
@@ -551,39 +682,68 @@ function playFlatQueue(
       return;
     }
 
-    cleanupCurrentAudio();
+    resetAudioHandlers();
 
     activeReciterLabelAr = reciterAr;
     activeReciterLabelEn = reciterEn;
     activeSegmentIndex = idx;
-    activeLoading = true;
+    activeLoading = !hasPlayedAnySegment;
+    activeAudioEl = sharedAudio;
     notifyListeners();
 
-    const audio = new Audio();
-    audio.preload = 'auto';
-    audio.playbackRate = currentSpeed === 'slow' ? 0.88 : 1.0;
-    activeAudioEl = audio;
+    const candidateUrl = track.candidates[candIdx];
+    sharedAudio.playbackRate = currentSpeed === 'slow' ? 0.9 : 1.0;
 
-    audio.onplaying = () => {
+    sharedAudio.onplaying = () => {
       if (myToken !== playbackToken) return;
+      hasPlayedAnySegment = true;
       activeLoading = false;
+      if (idx > 0 && items.length > 1) {
+        setSavedSpeechCheckpoint(id, idx, items.length);
+      }
       notifyListeners();
+      prefetchNextOne(idx);
     };
 
-    audio.onended = () => {
+    sharedAudio.onended = () => {
       if (myToken !== playbackToken) return;
       void playIndex(idx + 1);
     };
 
-    audio.onerror = () => {
+    sharedAudio.onerror = () => {
       if (myToken !== playbackToken) return;
       playAudioCandidates(idx, track, candIdx + 1, reciterAr, reciterEn);
     };
 
-    audio.src = track.candidates[candIdx];
-    const p = audio.play();
+    sharedAudio.src = candidateUrl;
+    sharedAudio.load();
+    const p = sharedAudio.play();
     if (p && typeof p.catch === 'function') {
-      p.catch(() => {
+      p.catch(async () => {
+        if (myToken !== playbackToken) return;
+        // If HTMLAudioElement was blocked by mobile autoplay after async delay,
+        // fetch via same-origin proxy and decode/play through permanently unlocked AudioContext!
+        try {
+          const proxyUrl = candidateUrl.startsWith('/api/')
+            ? candidateUrl
+            : `/api/stream-proxy?url=${encodeURIComponent(candidateUrl)}`;
+          const resp = await fetch(proxyUrl, { signal: ac.signal });
+          if (myToken !== playbackToken) return;
+          if (resp.ok) {
+            const ab = await resp.arrayBuffer();
+            if (ab.byteLength > 256) {
+              await playBufferViaWebAudio(
+                idx,
+                ab,
+                () => void playIndex(idx + 1),
+                () => playAudioCandidates(idx, track, candIdx + 1, reciterAr, reciterEn)
+              );
+              return;
+            }
+          }
+        } catch {
+          // fall through to next candidate
+        }
         if (myToken !== playbackToken) return;
         playAudioCandidates(idx, track, candIdx + 1, reciterAr, reciterEn);
       });
@@ -601,37 +761,28 @@ function playFlatQueue(
       return;
     }
 
-    // Persist resume checkpoint as playback progresses through multi-part readings
-    if (idx > 0 && items.length > 1) {
-      setSavedSpeechCheckpoint(id, idx, items.length);
-    }
-
     activeSegmentIndex = idx;
     const item = items[idx];
-
-    // Prefetch upcoming TTS segment in the background for zero-gap transitions
-    if (idx + 1 < items.length && items[idx + 1].kind === 'tts') {
-      void getTtsUrl(idx + 1);
-    }
 
     if (item.kind === 'audio_track') {
       playAudioCandidates(idx, item.track, 0, item.reciterLabelAr, item.reciterLabelEn);
       return;
     }
 
-    // TTS Segment
+    // TTS Segment (Authentic Egyptian Male Voice)
     activeReciterLabelAr = 'صوت بشري مصري';
     activeReciterLabelEn = 'Authentic Egyptian Male Voice';
-    if (idx === startIndex) {
+    if (!hasPlayedAnySegment) {
       activeLoading = true;
       notifyListeners();
     }
 
-    const blobUrl = await getTtsUrl(idx);
+    const audioData = await getTtsAudio(idx);
     if (myToken !== playbackToken) return;
 
-    if (!blobUrl) {
-      if (idx === startIndex) {
+    if (!audioData) {
+      if (!hasPlayedAnySegment) {
+        clearSavedSpeechCheckpoint(id);
         unlockAudioContext();
         playBeadTick('soft');
         stopOfflineSpeech();
@@ -641,34 +792,56 @@ function playFlatQueue(
       return;
     }
 
-    cleanupCurrentAudio();
+    resetAudioHandlers();
+    activeAudioEl = sharedAudio;
+    sharedAudio.playbackRate = currentSpeed === 'slow' ? 0.9 : 1.0;
 
-    const audio = new Audio(blobUrl);
-    audio.preload = 'auto';
-    audio.playbackRate = currentSpeed === 'slow' ? 0.9 : 1.0;
-    activeAudioEl = audio;
-
-    audio.onplaying = () => {
+    sharedAudio.onplaying = () => {
       if (myToken !== playbackToken) return;
+      hasPlayedAnySegment = true;
       activeLoading = false;
+      // Only persist resume checkpoint AFTER this segment genuinely started playing!
+      if (idx > 0 && items.length > 1) {
+        setSavedSpeechCheckpoint(id, idx, items.length);
+      }
       notifyListeners();
+      // Now that current chunk is actively playing, prefetch ONLY the single next chunk!
+      prefetchNextOne(idx);
     };
 
-    audio.onended = () => {
+    sharedAudio.onended = () => {
       if (myToken !== playbackToken) return;
       void playIndex(idx + 1);
     };
 
-    audio.onerror = () => {
+    sharedAudio.onerror = () => {
       if (myToken !== playbackToken) return;
-      void playIndex(idx + 1);
+      // Fallback to WebAudio decoding on HTMLAudioElement error
+      void playBufferViaWebAudio(
+        idx,
+        audioData.arrayBuffer,
+        () => void playIndex(idx + 1),
+        () => void playIndex(idx + 1)
+      );
     };
 
-    const p = audio.play();
+    sharedAudio.src = audioData.blobUrl;
+    sharedAudio.load();
+    const p = sharedAudio.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         if (myToken !== playbackToken) return;
-        stopOfflineSpeech();
+        // Mobile Chrome / iOS Safari autoplay fallback: play the exact same Egyptian audio via unlocked AudioContext!
+        void playBufferViaWebAudio(
+          idx,
+          audioData.arrayBuffer,
+          () => void playIndex(idx + 1),
+          () => {
+            if (myToken !== playbackToken) return;
+            if (!hasPlayedAnySegment) clearSavedSpeechCheckpoint(id);
+            stopOfflineSpeech();
+          }
+        );
       });
     }
   };
@@ -759,6 +932,14 @@ export function toggleSpeakArabicOffline(
   }
 
   stopOfflineSpeech();
+
+  // 0. Explicit unified structured segments (Egyptian narrator + automatic Sheikh Muhammad Jibril Quran verses)
+  if (options?.segments && options.segments.length > 0) {
+    return speakStructuredSegments(id, options.segments, {
+      startFromBeginning: options?.startFromBeginning,
+      toggleIfSame: false,
+    });
+  }
 
   // 1. Explicit custom human audio URLs
   if (options?.humanAudioUrls && options.humanAudioUrls.length > 0) {

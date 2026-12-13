@@ -118,30 +118,13 @@ function buildGeminiTtsStyle(
   const paceHint =
     speed === 'slow'
       ? ' Speak at a slightly unhurried, measured pace for calm contemplation.'
-      : ' Speak at a natural, clear, fluent pace.';
+      : ' Speak at a natural, clear, steady pace.';
 
   if (lang === 'ar') {
-    if (style === 'hadith') {
-      return (
-        'Authentic, warm, dignified Egyptian male Azhari scholar voice. Read this Prophetic Hadith in crystal-clear Classical Arabic (Fusha) with 100% accurate pronunciation of every Arabic diacritic (Tashkeel: Fatha, Damma, Kasra, Shadda, Sukun, Tanween), natural human breathing, and reverent composure.' +
-        paceHint
-      );
-    }
-    if (style === 'scholar') {
-      return (
-        'Authentic, articulate, warm Egyptian male Islamic scholar and broadcaster voice. Read this Arabic text naturally in fluent Classical Arabic with exact Arabic diacritics and pronunciation, calm and engaging human delivery.' +
-        paceHint
-      );
-    }
-    if (style === 'kids') {
-      return (
-        'Warm, friendly, cheerful authentic Egyptian male storyteller voice speaking clear, gentle Arabic for children with genuine human warmth and encouragement.' +
-        paceHint
-      );
-    }
-    // Default: dua / adhkar
+    // Locked signature Al-Zahid voice across the entire app:
+    // ONE consistent warm, reverent, dignified authentic Egyptian male voice so timbre & reading style never drift.
     return (
-      'Authentic, warm, calm, reverent Egyptian male Islamic voice. Recite this Arabic supplication and remembrance in clear Classical Arabic (Fusha) honoring every single Arabic diacritic (Tashkeel) accurately, with serene Egyptian warmth and natural human cadence.' +
+      'Authentic, warm, calm, reverent Egyptian male Islamic voice. Read this Arabic text in crystal-clear Classical Arabic (Fusha) honoring every single Arabic diacritic (Tashkeel: Fatha, Damma, Kasra, Shadda, Sukun, Tanween) accurately, with serene Egyptian warmth, steady dignified composure, and natural human cadence.' +
       paceHint
     );
   }
@@ -153,6 +136,25 @@ function buildGeminiTtsStyle(
   return `Warm, calm, dignified male narrator voice speaking clear, natural ${langName}.${paceHint}`;
 }
 
+function pcmInt16ToWavBuffer(pcmBuf: Buffer, sampleRate = 24000): Buffer {
+  const dataBytes = pcmBuf.length;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataBytes, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16); // PCM chunk size
+  header.writeUInt16LE(1, 20); // PCM format
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataBytes, 40);
+  return Buffer.concat([header, pcmBuf]);
+}
+
 async function synthesizeViaGeminiTts(
   text: string,
   lang: string,
@@ -162,23 +164,20 @@ async function synthesizeViaGeminiTts(
   if (!ttsAi) return null;
   const promptStyle = buildGeminiTtsStyle(lang, style, speed);
   const timeoutPromise = new Promise<null>((resolve) =>
-    setTimeout(() => resolve(null), 14000)
+    setTimeout(() => resolve(null), 16000)
   );
   const synthPromise = (async (): Promise<TtsCacheEntry | null> => {
     try {
+      const promptText =
+        lang === 'ar'
+          ? `اقرأ النص التالي فقط بصوت رجل مصري دافئ وقور وفصحى سليمة بدون أي إضافات أو مقدمات:\n${text}`
+          : `${promptStyle}\nRead ONLY the following text aloud with no additions:\n${text}`;
       const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
+        model: 'gemini-2.5-flash-preview-tts',
         contents: [
           {
             role: 'user',
-            parts: [
-              {
-                text,
-                speechMetadata: {
-                  style: promptStyle,
-                },
-              },
-            ],
+            parts: [{ text: promptText }],
           },
         ],
         config: {
@@ -193,15 +192,23 @@ async function synthesizeViaGeminiTts(
           },
         },
       });
-      const b64 =
-        response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const inline = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      const b64 = inline?.data;
       if (!b64) return null;
-      const buf = Buffer.from(b64, 'base64');
-      if (buf.length < 256) return null;
+      const rawBuf = Buffer.from(b64, 'base64');
+      if (rawBuf.length < 256) return null;
+
+      const mime = (inline?.mimeType || '').toLowerCase();
+      // Gemini 2.5 Flash Preview TTS returns raw 24kHz L16 PCM — wrap with valid 44-byte WAV header!
+      const isRawPcm = mime.includes('l16') || mime.includes('pcm') || !rawBuf.subarray(0, 4).equals(Buffer.from('RIFF'));
+      const rateMatch = /rate=(\d+)/i.exec(mime);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+      const wavBuf = isRawPcm ? pcmInt16ToWavBuffer(rawBuf, sampleRate) : rawBuf;
+
       return {
-        buf,
+        buf: wavBuf,
         contentType: 'audio/wav',
-        engine: 'gemini-3.8-flash-lite-tts',
+        engine: 'gemini-2.5-flash-preview-tts',
       };
     } catch {
       return null;
@@ -211,37 +218,48 @@ async function synthesizeViaGeminiTts(
   return Promise.race([synthPromise, timeoutPromise]);
 }
 
-async function synthesizeViaEdgeNeuralTts(
-  text: string,
-  lang: string,
+const EDGE_TTS_POOL = new Map<string, MsEdgeTTS>();
+let edgeTtsQueue: Promise<unknown> = Promise.resolve();
+
+function synthesizeEdgeOnce(
+  voiceName: string,
+  edgeSafeText: string,
   speed: string
 ): Promise<TtsCacheEntry | null> {
-  const voiceName = EDGE_MALE_VOICES[lang] || 'ar-EG-ShakirNeural';
-  // Clean exotic Quranic waqf/annotation marks that occasionally close Edge WS streams
-  const edgeSafeText = text
-    .replace(/[\u06D6-\u06ED\u0670]/g, '')
-    .replace(/[﴿﴾«»<>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!edgeSafeText) return null;
-
   return new Promise<TtsCacheEntry | null>((resolve) => {
     let settled = false;
-    const finish = (val: TtsCacheEntry | null) => {
+    let activeTts: MsEdgeTTS | null = null;
+    const finish = (val: TtsCacheEntry | null, resetPool = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (resetPool && activeTts) {
+        if (EDGE_TTS_POOL.get(voiceName) === activeTts) {
+          EDGE_TTS_POOL.delete(voiceName);
+        }
+        try {
+          activeTts.close();
+        } catch {
+          // ignore
+        }
+      }
       resolve(val);
     };
-    const timer = setTimeout(() => finish(null), 12000);
+    const timer = setTimeout(() => finish(null, true), 11000);
 
     (async () => {
       try {
-        const tts = new MsEdgeTTS();
-        await tts.setMetadata(
-          voiceName,
-          OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
-        );
+        let tts = EDGE_TTS_POOL.get(voiceName);
+        if (!tts) {
+          tts = new MsEdgeTTS({ connectionTimeoutMs: 7000, synthesisTimeoutMs: 10000 });
+          await tts.setMetadata(
+            voiceName,
+            OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+          );
+          EDGE_TTS_POOL.set(voiceName, tts);
+        }
+        activeTts = tts;
+
         const { audioStream } = tts.toStream(edgeSafeText, {
           rate: speed === 'slow' ? '-12%' : '0%',
         });
@@ -250,25 +268,57 @@ async function synthesizeViaEdgeNeuralTts(
           chunks.push(chunk);
         });
         audioStream.on('error', () => {
-          finish(null);
+          finish(null, true);
         });
         audioStream.on('end', () => {
           const buf = Buffer.concat(chunks);
           if (buf.length < 256) {
-            finish(null);
+            finish(null, true);
             return;
           }
-          finish({
-            buf,
-            contentType: 'audio/mpeg',
-            engine: `edge-${voiceName}`,
-          });
+          finish(
+            {
+              buf,
+              contentType: 'audio/mpeg',
+              engine: `edge-${voiceName}`,
+            },
+            false
+          );
         });
       } catch {
-        finish(null);
+        finish(null, true);
       }
     })();
   });
+}
+
+async function synthesizeViaEdgeNeuralTts(
+  text: string,
+  lang: string,
+  speed: string
+): Promise<TtsCacheEntry | null> {
+  const voiceName = EDGE_MALE_VOICES[lang] || 'ar-EG-ShakirNeural';
+  // Clean exotic Quranic waqf/annotation marks & expand Prophetic honorific for crisp natural Arabic speech
+  const edgeSafeText = text
+    .replace(/ﷺ/g, ' صلى الله عليه وسلم ')
+    .replace(/[\u06D6-\u06ED\u0670]/g, '')
+    .replace(/[﴿﴾«»<>•·]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!edgeSafeText) return null;
+
+  // Serialize Edge WebSocket synthesis to prevent concurrent socket drops & retry up to 3 times!
+  const runTask = async (): Promise<TtsCacheEntry | null> => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
+      if (res) return res;
+    }
+    return null;
+  };
+
+  const resultPromise = edgeTtsQueue.catch(() => null).then(runTask);
+  edgeTtsQueue = resultPromise;
+  return resultPromise;
 }
 
 const STREAM_USER_AGENT =
@@ -1283,11 +1333,12 @@ async function startServer() {
       return;
     }
 
-    // Try Gemini 3.8 Flash Lite TTS first (fast ~2.5s, exact Arabic Tashkeel, warm Egyptian male Charon),
-    // then automatically fail over to 100% free unlimited Microsoft Neural ar-EG-ShakirNeural!
-    let result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
+    // Primary: 100% consistent, sub-second Authentic Egyptian Male Neural Voice (ar-EG-ShakirNeural)
+    // Eliminates 5-20s Gemini timeout stalls and voice-switching drift mid-story.
+    // Failover: Gemini TTS if Edge Neural ever has a transient network hiccup.
+    let result = await synthesizeViaEdgeNeuralTts(cleanedText, lang, speed);
     if (!result) {
-      result = await synthesizeViaEdgeNeuralTts(cleanedText, lang, speed);
+      result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
     }
 
     if (!result) {

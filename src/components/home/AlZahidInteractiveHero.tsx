@@ -1146,6 +1146,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
     const canonicalAnchors: Array<{ id: string; before?: string; after?: string }> = [
       { id: 'hadith-qudsi', after: 'quran', before: 'hadith' },
       { id: 'fatwas', before: 'fiqh' },
+      { id: 'prophets', before: 'seerah' },
       { id: 'duas-mustajab', before: 'adhkar' },
     ];
     for (const anchor of canonicalAnchors) {
@@ -1168,6 +1169,14 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
     if (qIdx >= 0 && hIdx >= 0 && qIdx > hIdx) {
       baseOrder.splice(qIdx, 1);
       baseOrder.splice(hIdx, 0, 'hadith-qudsi');
+    }
+
+    // Guarantee Prophets & Tree of Prophethood sits immediately before Prophetic Seerah
+    const pIdx = baseOrder.indexOf('prophets');
+    const sIdx = baseOrder.indexOf('seerah');
+    if (pIdx >= 0 && sIdx >= 0 && pIdx > sIdx) {
+      baseOrder.splice(pIdx, 1);
+      baseOrder.splice(sIdx, 0, 'prophets');
     }
 
     const rankMap = new Map<string, number>();

@@ -10,6 +10,7 @@ import {
   Download,
   ImagePlus,
   Loader2,
+  Lock,
   Palette,
   RefreshCw,
   Share2,
@@ -80,6 +81,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<EditorTab>('content');
   const [quoteCategory, setQuoteCategory] = useState<StudioQuoteCategory>('quran');
+  const [isContentLocked, setIsContentLocked] = useState<boolean>(true);
 
   // Live Quran Ayah Importer (114 Surahs)
   const [pickSurah, setPickSurah] = useState<number>(2);
@@ -138,10 +140,23 @@ export const AlZahidStudioWorkspace: React.FC = () => {
         isQuranText: Boolean(payload.isQuranText),
         fontId: payload.isQuranText ? 'scheherazade' : prev.fontId,
       }));
+      // Automatically lock text whenever Quran, Hadith, or explicitly verified Prophet/Seerah content arrives
+      const shouldLock =
+        payload.lockedContent !== false &&
+        (Boolean(payload.lockedContent) ||
+          Boolean(payload.isQuranText) ||
+          /قرآن|سورة|حديث|البخاري|مسلم|نبي|رسول|الأنبياء|السيرة|Quran|Hadith|Prophet/i.test(
+            `${payload.kicker} ${payload.source}`
+          ));
+      setIsContentLocked(shouldLock);
       setActiveTab('design');
       showToast(
         isAr
-          ? 'تم تجهيز النص في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
+          ? shouldLock
+            ? 'تم تجهيز النص الموثّق في الاستوديو (محمي من التعديل) — اختر التصميم وحمّل بطاقتك ✓'
+            : 'تم تجهيز النص في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
+          : shouldLock
+          ? 'Verified text loaded (protected from editing) — choose your design & download ✓'
           : 'Loaded into Studio — pick a theme & download your HD card ✓'
       );
     };
@@ -212,6 +227,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       const text = String(json?.data?.text || '').trim();
       if (!text) throw new Error('empty');
 
+      setIsContentLocked(true);
       setConfig((prev) => ({
         ...prev,
         kicker: isAr ? 'من كتاب الله الكريم' : 'From the Noble Quran',
@@ -632,15 +648,16 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setIsContentLocked(item.category === 'quran' || item.category === 'hadith');
                           setConfig((prev) => ({
                             ...prev,
                             kicker: isAr ? item.kickerAr : item.kickerEn,
                             mainText: isAr ? item.textAr : item.textEn,
                             source: isAr ? item.sourceAr : item.sourceEn,
                             isQuranText: Boolean(item.isQuran && isAr),
-                          }))
-                        }
+                          }));
+                        }}
                         className="w-full text-start p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
                       >
                         <div className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-relaxed">
@@ -656,16 +673,51 @@ export const AlZahidStudioWorkspace: React.FC = () => {
 
                 {/* Custom Text Fields */}
                 <div className="space-y-3">
+                  {isContentLocked && (
+                    <div className="p-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-elevated)] text-xs text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 font-bold text-[var(--text-primary)]">
+                        <Lock className="w-3.5 h-3.5 text-[var(--accent-gold)] shrink-0" />
+                        <span>
+                          {isAr
+                            ? 'النص القرآني / النبوي الموثّق محمي من التعديل حفاظاً على الأمانة العلمية؛ يمكنك تعديل التصميم والألوان والخطوط فقط.'
+                            : 'Verified sacred/prophetic text is locked to preserve authenticity; customize layout, colors, and fonts freely.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsContentLocked(false);
+                          setConfig((p) => ({
+                            ...p,
+                            kicker: isAr ? 'خاطرة إيمانية' : 'Personal Reflection',
+                            mainText: '',
+                            source: '',
+                            isQuranText: false,
+                          }));
+                        }}
+                        className="text-[11px] font-bold text-[var(--accent-emerald)] hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        {isAr ? 'كتابة خاطرة شخصية جديدة' : 'Write a new personal note'}
+                      </button>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-bold text-[var(--text-secondary)] mb-1">
                       {isAr ? 'العنوان العلوي (اختياري)' : 'Top Header Label (Optional)'}
                     </label>
                     <input
                       type="text"
+                      readOnly={isContentLocked}
                       value={config.kicker}
-                      onChange={(e) => setConfig((p) => ({ ...p, kicker: e.target.value }))}
+                      onChange={(e) => {
+                        if (isContentLocked) return;
+                        setConfig((p) => ({ ...p, kicker: e.target.value }));
+                      }}
                       placeholder={isAr ? 'مثال: آية وتدبّر · حديث شريف' : 'e.g., Quranic Reflection'}
-                      className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
+                      className={`w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-primary)] ${
+                        isContentLocked ? 'bg-[var(--bg-elevated)] opacity-85 cursor-not-allowed' : 'bg-[var(--bg-canvas)]'
+                      }`}
                     />
                   </div>
 
@@ -674,23 +726,31 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                       <label className="text-xs font-bold text-[var(--text-secondary)]">
                         {isAr ? 'النص الرئيسي للبطاقة' : 'Main Card Text'}
                       </label>
-                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={config.isQuranText}
-                          onChange={(e) =>
-                            setConfig((p) => ({ ...p, isQuranText: e.target.checked }))
-                          }
-                          className="accent-[var(--zahed-gold)]"
-                        />
-                        <span>{isAr ? 'أقواس قرآنية ﴿ ﴾' : 'Quranic Brackets'}</span>
-                      </label>
+                      {!isContentLocked && (
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.isQuranText}
+                            onChange={(e) =>
+                              setConfig((p) => ({ ...p, isQuranText: e.target.checked }))
+                            }
+                            className="accent-[var(--zahed-gold)]"
+                          />
+                          <span>{isAr ? 'أقواس قرآنية ﴿ ﴾' : 'Quranic Brackets'}</span>
+                        </label>
+                      )}
                     </div>
                     <textarea
                       rows={4}
+                      readOnly={isContentLocked}
                       value={config.mainText}
-                      onChange={(e) => setConfig((p) => ({ ...p, mainText: e.target.value }))}
-                      className="w-full p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] leading-relaxed resize-y"
+                      onChange={(e) => {
+                        if (isContentLocked) return;
+                        setConfig((p) => ({ ...p, mainText: e.target.value }));
+                      }}
+                      className={`w-full p-3 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-primary)] leading-relaxed resize-y ${
+                        isContentLocked ? 'bg-[var(--bg-elevated)] opacity-85 cursor-not-allowed' : 'bg-[var(--bg-canvas)]'
+                      }`}
                     />
                   </div>
 
@@ -700,10 +760,16 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                     </label>
                     <input
                       type="text"
+                      readOnly={isContentLocked}
                       value={config.source}
-                      onChange={(e) => setConfig((p) => ({ ...p, source: e.target.value }))}
+                      onChange={(e) => {
+                        if (isContentLocked) return;
+                        setConfig((p) => ({ ...p, source: e.target.value }));
+                      }}
                       placeholder={isAr ? 'مثال: سورة الرعد — الآية ٢٨' : 'e.g., Surah Ar-Ra’d — 28'}
-                      className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
+                      className={`w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] text-sm text-[var(--text-primary)] ${
+                        isContentLocked ? 'bg-[var(--bg-elevated)] opacity-85 cursor-not-allowed' : 'bg-[var(--bg-canvas)]'
+                      }`}
                     />
                   </div>
                 </div>

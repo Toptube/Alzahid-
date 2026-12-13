@@ -87,6 +87,7 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'zakah',
   'rare-audio',
   'aqidah',
+  'prophets',
   'seerah',
   'duas-mustajab',
   'adhkar',

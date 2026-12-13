@@ -10,6 +10,7 @@ import {
   type HumanVoiceStyle,
   type OfflineSpeechSnapshot,
   type SpeakArabicOptions,
+  type SpeechSegment,
 } from '../../lib/offlineSpeechService';
 
 const BUTTON_LABELS: Record<
@@ -87,6 +88,7 @@ interface SpeakArabicButtonProps {
   compact?: boolean;
   className?: string;
   quranRef?: SpeakArabicOptions['quranRef'];
+  segments?: SpeechSegment[];
   humanAudioUrls?: string[];
   voiceStyle?: HumanVoiceStyle;
   speechLang?: string;
@@ -99,6 +101,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
   compact = false,
   className = '',
   quranRef,
+  segments,
   humanAudioUrls,
   voiceStyle,
   speechLang,
@@ -117,6 +120,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
 
   const playOpts: SpeakArabicOptions = {
     quranRef,
+    segments,
     humanAudioUrls,
     voiceStyle,
     lang: speechLang,
@@ -136,9 +140,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
           }}
           aria-label={labels.resume}
           title={labels.resume}
-          className={`inline-flex items-center justify-center gap-1 h-9 rounded-xl border border-emerald-500/60 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors ${
-            compact ? 'px-2' : 'px-2.5'
-          }`}
+          className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border border-emerald-500/60 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" />
           <span className="whitespace-nowrap">
@@ -156,13 +158,32 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
           }}
           aria-label={labels.restart}
           title={labels.restart}
-          className="inline-flex items-center justify-center w-8 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] shrink-0 cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-1 h-9 px-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] shrink-0 cursor-pointer transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+          {!compact && (
+            <span className="whitespace-nowrap">
+              {locale === 'ar' ? 'من الأول' : 'Restart'}
+            </span>
+          )}
         </button>
       </span>
     );
   }
+
+  const activeStatusLabel = isLoading
+    ? locale === 'ar'
+      ? 'جارٍ التشغيل...'
+      : 'Loading...'
+    : isActive
+      ? locale === 'ar'
+        ? snap.activeReciterLabelAr?.includes('جبريل') || snap.activeReciterLabelAr?.includes('العفاسي')
+          ? `إيقاف · ${snap.activeReciterLabelAr}`
+          : 'إيقاف الاستماع'
+        : 'Stop'
+      : locale === 'ar'
+        ? 'استماع كامل'
+        : 'Listen';
 
   return (
     <button
@@ -175,7 +196,9 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
       }}
       aria-label={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}
       title={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}
-      className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+      className={`inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+        compact ? 'w-9 px-0' : 'px-3'
+      } ${
         isActive
           ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
           : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]'
@@ -188,6 +211,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
       ) : (
         <Play className="w-4 h-4 fill-current shrink-0" />
       )}
+      {!compact && <span className="whitespace-nowrap">{activeStatusLabel}</span>}
     </button>
   );
 };

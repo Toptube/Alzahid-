@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +10,9 @@ import {
   Compass,
   Copy,
   Crown,
+  Download,
+  FileBadge2,
+  FileText,
   Heart,
   Home,
   MapPin,
@@ -32,8 +35,16 @@ import {
   SEERAH_BIOGRAPHIES,
   type BiographyProfile,
 } from '../../data/seerahComprehensiveData';
+import { QURANIC_PROPHETS } from '../../data/prophetsEncyclopediaData';
+import { PROPHETS_DEEP_RECORDS } from '../../data/prophetsDeepNarrativesPart2';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { formatDigits } from '../../lib/arabicDigits';
+import type { SpeechSegment } from '../../lib/offlineSpeechService';
+import {
+  downloadProphetIdentityCardPng,
+  getProphetIdentityRows,
+  printProphetIdentityCard,
+} from '../../lib/prophetsExportUtils';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
@@ -122,16 +133,23 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
   const [selectedEra, setSelectedEra] = useState<SeerahEraId>(() =>
     initialBranchId === 'ghazawat' ? 'madinah' : 'all'
   );
-  const [activeId, setActiveId] = useState<string>(() =>
-    initialBranchId === 'ghazawat' ? 'badr_battle' : SEERAH_MILESTONES[0].id
+  /** null = clean chronological 20-chapter index; string = dedicated standalone chapter reader! */
+  const [openedChapterId, setOpenedChapterId] = useState<string | null>(() =>
+    initialBranchId === 'ghazawat' ? 'badr_battle' : null
   );
+  const [showProphetIdentityCard, setShowProphetIdentityCard] = useState<boolean>(false);
+  const [exportingProphetPng, setExportingProphetPng] = useState<boolean>(false);
+
+  const seerahTopRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!initialBranchId) return;
     setSectionTab(resolveTab(initialBranchId));
     if (initialBranchId === 'ghazawat') {
       setSelectedEra('madinah');
-      setActiveId('badr_battle');
+      setOpenedChapterId('badr_battle');
+    } else {
+      setOpenedChapterId(null);
     }
   }, [initialBranchId]);
 
@@ -151,28 +169,47 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
   }, [selectedEra]);
 
   const activeIndex = useMemo(() => {
-    const idx = visibleMilestones.findIndex((m) => m.id === activeId);
-    return idx >= 0 ? idx : 0;
-  }, [visibleMilestones, activeId]);
+    if (!openedChapterId) return -1;
+    return visibleMilestones.findIndex((m) => m.id === openedChapterId);
+  }, [visibleMilestones, openedChapterId]);
 
-  const current: SeerahMilestone = visibleMilestones[activeIndex] || SEERAH_MILESTONES[0];
+  const current: SeerahMilestone | null =
+    activeIndex >= 0 ? visibleMilestones[activeIndex] : null;
+
+  const muhammadEntry = useMemo(
+    () => QURANIC_PROPHETS.find((p) => p.id === 'muhammad') || QURANIC_PROPHETS[QURANIC_PROPHETS.length - 1],
+    []
+  );
+  const muhammadIdentity = PROPHETS_DEEP_RECORDS.muhammad?.identity;
+  const muhammadIdentityRows = useMemo(
+    () =>
+      muhammadIdentity
+        ? getProphetIdentityRows(muhammadEntry, muhammadIdentity, isAr)
+        : [],
+    [muhammadEntry, muhammadIdentity, isAr]
+  );
 
   const PrevIcon = isAr ? ChevronRight : ChevronLeft;
   const NextIcon = isAr ? ChevronLeft : ChevronRight;
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
+  const openChapter = (id: string) => {
+    setOpenedChapterId(id);
+    window.requestAnimationFrame(() => {
+      seerahTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const handleSelectEra = (era: SeerahEraId) => {
     setSelectedEra(era);
-    const nextList = era === 'all' ? SEERAH_MILESTONES : SEERAH_MILESTONES.filter((m) => m.era === era);
-    if (nextList.length > 0 && !nextList.some((m) => m.id === activeId)) {
-      setActiveId(nextList[0].id);
-    }
+    setOpenedChapterId(null);
   };
 
   const handleStep = (delta: number) => {
+    if (activeIndex < 0) return;
     const nextIdx = Math.max(0, Math.min(visibleMilestones.length - 1, activeIndex + delta));
     const target = visibleMilestones[nextIdx];
-    if (target) setActiveId(target.id);
+    if (target) openChapter(target.id);
   };
 
   // Sahabah view includes Khulafa (Abu Bakr, Umar, Uthman, Ali) plus all notable Companions!
@@ -243,10 +280,49 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
           ? 'رجوع للصحابة الكرام'
           : 'Back to Companions';
 
-  const currentParagraphs = (isAr ? current.summaryAr : current.summaryEn).split('\n\n');
+  const currentParagraphs = current
+    ? (isAr ? current.summaryAr : current.summaryEn).split('\n\n')
+    : [];
+
+  const currentSpeechSegments = useMemo<SpeechSegment[]>(() => {
+    if (!current) return [];
+    const ttsLang = isAr ? 'ar' : locale;
+    const segs: SpeechSegment[] = [
+      {
+        kind: 'tts',
+        text: isAr
+          ? `${current.titleAr}، ${current.yearLabelAr}. ${current.summaryAr.replace(/\n+/g, ' ')}`
+          : `${current.titleEn}, ${current.yearLabelEn}. ${current.summaryEn}`,
+        lang: ttsLang,
+        style: 'scholar',
+      },
+    ];
+    if (current.quranVerse) {
+      segs.push({
+        kind: 'quran',
+        ref: {
+          surah: current.quranVerse.surah,
+          fromAyah: current.quranVerse.fromAyah,
+          toAyah: current.quranVerse.toAyah,
+        },
+      });
+    }
+    segs.push({
+      kind: 'tts',
+      text: isAr
+        ? `الوقائع والمرتكزات التاريخية والشرعية: ${current.lessonsAr.join('، ')}.`
+        : `Historical and juristic foundations: ${current.lessonsEn.join('. ')}.`,
+      lang: ttsLang,
+      style: 'scholar',
+    });
+    return segs;
+  }, [current, isAr, locale]);
 
   return (
-    <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
+    <section
+      ref={seerahTopRef}
+      className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden"
+    >
       {/* Unified Noble Header & Ordered 5-Section Navigation */}
       <div className="p-4 sm:p-6 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -299,253 +375,415 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
       </div>
 
       {/* =================================================================
-          SECTION 1: UNIFIED SCHOLARLY SEERAH & GHAZAWAT BOOK (4 VOLUMES)
-          One unified reading flow — no duplicate Timeline vs Ghazawat split!
+          SECTION 1: FULL 63-YEAR PROPHETIC SEERAH (20 CHAPTERS + IDENTITY CARD)
+          Clean index -> Standalone full-page chapter reader (zero scrolling confusion!)
           ================================================================= */}
       {sectionTab === 'prophet_life' && (
         <div className="p-4 sm:p-6 space-y-5">
-          {/* 4-Volume Selector + Eastern Arabic Chapter Counter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {SEERAH_ERAS.map((era) => {
-                const active = selectedEra === era.id;
-                return (
-                  <button
-                    key={era.id}
-                    type="button"
-                    onClick={() => handleSelectEra(era.id)}
-                    className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {isAr ? era.ar : era.en}
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
-              {isAr
-                ? `الفصل ${formatDigits(activeIndex + 1, true)} من ${formatDigits(visibleMilestones.length, true)}`
-                : `Chapter ${activeIndex + 1} of ${visibleMilestones.length}`}
-            </span>
-          </div>
-
-          {/* Scrollable Chronological Chapter Track */}
-          <div className="flex items-stretch gap-2 overflow-x-auto pb-2">
-            {visibleMilestones.map((m, idx) => {
-              const isSelected = m.id === current.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setActiveId(m.id)}
-                  className={`min-w-[175px] max-w-[225px] text-start p-3 rounded-xl border transition-colors shrink-0 cursor-pointer space-y-1 ${
-                    isSelected
-                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
-                  }`}
-                >
-                  <div
-                    className={`text-[11px] font-bold tabular-nums ${
-                      isSelected ? 'text-[var(--zahed-gold)]' : 'text-[var(--accent-secondary)]'
-                    }`}
-                  >
-                    {formatDigits(idx + 1, isAr)}. {isAr ? m.yearLabelAr : m.yearLabelEn}
-                  </div>
-                  <div className="font-editorial text-xs sm:text-sm font-bold leading-snug line-clamp-2">
-                    {isAr ? m.titleAr : m.titleEn}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Chapter Reader Card — TOP-MOUNTED ACTION TOOLBAR BEFORE READING TEXT */}
-          <article className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/70 p-5 sm:p-6 space-y-4">
-            {/* Header */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[var(--accent-secondary)]">
-                <span className="tabular-nums">{isAr ? current.yearLabelAr : current.yearLabelEn}</span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{isAr ? current.locationAr : current.locationEn}</span>
-                </span>
-              </div>
-              <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
-                {isAr ? current.titleAr : current.titleEn}
-              </h3>
-            </div>
-
-            {/* TOP ACTION TOOLBAR (ALWAYS BEFORE THE READING TEXT) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-y border-[var(--border-hairline)]">
-              <div className="flex flex-wrap items-center gap-2">
-                <SpeakArabicButton
-                  id={`seerah-milestone-${current.id}-${locale}`}
-                  textAr={
-                    isAr
-                      ? `${current.titleAr}، ${current.yearLabelAr}. ${current.summaryAr.replace(/\n+/g, ' ')}. المرتكزات التاريخية والشرعية: ${current.lessonsAr.join('، ')}`
-                      : `${current.titleEn}, ${current.yearLabelEn}. ${current.summaryEn}`
-                  }
-                  speechLang={isAr ? 'ar' : locale}
-                  voiceStyle="scholar"
-                  compact
-                />
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyText(
-                      current.id,
-                      isAr
-                        ? `${current.titleAr} (${current.yearLabelAr})\n${current.summaryAr}\nالمصدر: ${current.sourceAr}`
-                        : `${current.titleEn} (${current.yearLabelEn})\n${current.summaryEn}\nSource: ${current.sourceEn}`
-                    )
-                  }
-                  className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-gold)]"
-                >
-                  {copiedId === current.id ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'نسخ' : 'Copy'}</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    queueStudioCardAndNavigate(
-                      {
-                        kicker: isAr
-                          ? `من السيرة النبوية · ${current.yearLabelAr}`
-                          : `Prophetic Seerah · ${current.yearLabelEn}`,
-                        mainText: isAr ? current.cardQuoteAr : current.cardQuoteEn,
-                        source: isAr ? current.sourceAr : current.sourceEn,
-                        isQuranText: false,
-                      },
-                      navigate
-                    )
-                  }
-                  className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Palette className="w-3.5 h-3.5" />
-                  <span>{copy.designCard}</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={activeIndex <= 0}
-                  onClick={() => handleStep(-1)}
-                  className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <PrevIcon className="w-4 h-4" />
-                  <span>{copy.prev}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={activeIndex >= visibleMilestones.length - 1}
-                  onClick={() => handleStep(1)}
-                  className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <span>{copy.next}</span>
-                  <NextIcon className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Structured Scholarly Dossier Metadata (Forces, Tactics, Turning Points) */}
-            {current.dossierFacts && current.dossierFacts.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {current.dossierFacts.map((fact) => (
-                  <div
-                    key={fact.labelAr}
-                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 space-y-0.5"
-                  >
-                    <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
-                      {isAr ? fact.labelAr : fact.labelEn}
+          {/* MUSEUM-GRADE OFFICIAL IDENTITY CARD FOR PROPHET MUHAMMAD ﷺ */}
+          {muhammadIdentity && (
+            <div className="rounded-2xl border-2 border-[var(--zahed-gold)]/90 bg-gradient-to-b from-[#FBF6E9] via-[#F7F1E2] to-[#F3E9D4] dark:from-[#0E1E21] dark:via-[#0B171A] dark:to-[#091316] p-1.5 shadow-sm">
+              <div className="rounded-[13px] border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/95 overflow-hidden">
+                <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-l from-[#0C2F33] via-[#0F3D42] to-[#0A272B] text-[var(--zahed-ivory)] flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--zahed-gold)]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl border border-[var(--zahed-gold)]/70 bg-[var(--zahed-gold)]/15 flex items-center justify-center shrink-0">
+                      <FileBadge2 className="w-5 h-5 text-[var(--zahed-gold)]" />
                     </div>
-                    <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] leading-snug">
-                      {isAr ? fact.valueAr : fact.valueEn}
+                    <div className="space-y-0.5">
+                      <div className="text-[10px] sm:text-[11px] font-bold text-[var(--zahed-gold)]">
+                        {isAr ? 'البطاقة التعريفية الشريفة الموثّقة · ٦٣ عاماً كاملة' : 'Authenticated Official Dossier · 63 Years'}
+                      </div>
+                      <div className="font-editorial text-base sm:text-lg font-bold text-white">
+                        {isAr ? 'النبي الخاتم محمد ﷺ' : 'The Seal of the Prophets Muhammad ﷺ'}
+                      </div>
                     </div>
                   </div>
-                ))}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowProphetIdentityCard((v) => !v)}
+                      className="min-h-[34px] px-3 rounded-lg bg-white/12 hover:bg-white/22 text-white text-xs font-bold cursor-pointer transition"
+                    >
+                      {showProphetIdentityCard
+                        ? isAr
+                          ? 'إخفاء البطاقة'
+                          : 'Hide Card'
+                        : isAr
+                          ? 'عرض البطاقة'
+                          : 'View Card'}
+                    </button>
+
+                    {/* Sleek Compact 3-Button Bar in Exact Order: كصورة · PDF · الاستوديو */}
+                    <div className="inline-flex items-center gap-1.5 rounded-xl bg-black/20 p-1 border border-white/10">
+                      <button
+                        type="button"
+                        disabled={exportingProphetPng}
+                        onClick={async () => {
+                          setExportingProphetPng(true);
+                          await downloadProphetIdentityCardPng(muhammadEntry, muhammadIdentity, isAr);
+                          setExportingProphetPng(false);
+                        }}
+                        className="min-h-[32px] px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:brightness-105 transition disabled:opacity-60"
+                        title={isAr ? 'تحميل البطاقة كصورة عالية الدقة' : 'Download HD PNG Image'}
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {exportingProphetPng
+                            ? isAr
+                              ? 'جارٍ...'
+                              : '...'
+                            : isAr
+                              ? 'كصورة'
+                              : 'Image'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => printProphetIdentityCard(muhammadEntry, muhammadIdentity, isAr)}
+                        className="min-h-[32px] px-2.5 rounded-lg bg-white/12 hover:bg-white/22 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                        title={isAr ? 'حفظ أو طباعة البطاقة بصيغة PDF' : 'Save or Print PDF'}
+                      >
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span>PDF</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          queueStudioCardAndNavigate(
+                            {
+                              kicker: isAr
+                                ? 'البطاقة التعريفية الشريفة · النبي محمد ﷺ'
+                                : 'Official Dossier · Prophet Muhammad ﷺ',
+                              mainText: isAr
+                                ? `﴿${muhammadEntry.quranVerse.arabicText}﴾\n\n${muhammadEntry.summaryAr}`
+                                : `“${muhammadEntry.quranVerse.translationEn}”\n\n${muhammadEntry.summaryEn}`,
+                              source: isAr
+                                ? `${muhammadEntry.quranVerse.referenceAr} · ${muhammadEntry.classicalSourceAr}`
+                                : `${muhammadEntry.quranVerse.referenceEn} · ${muhammadEntry.classicalSourceEn}`,
+                              isQuranText: true,
+                              lockedContent: true,
+                            },
+                            navigate
+                          )
+                        }
+                        className="min-h-[32px] px-2.5 rounded-lg border border-[var(--zahed-gold)]/55 bg-[var(--zahed-gold)]/12 hover:bg-[var(--zahed-gold)]/24 text-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                        title={isAr ? 'تصميم ومشاركة في استوديو الزاهد' : 'Design in Al-Zahid Studio'}
+                      >
+                        <Palette className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isAr ? 'الاستوديو' : 'Studio'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {showProphetIdentityCard && (
+                  <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {muhammadIdentityRows.map((row) => (
+                      <div
+                        key={row.label}
+                        className={`rounded-xl border border-[var(--accent-gold-line)]/75 bg-[var(--bg-surface)] px-3.5 py-3 flex flex-col gap-1 border-s-[3px] border-s-[var(--zahed-gold)] ${
+                          row.wide ? 'sm:col-span-2' : ''
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                          {row.label}
+                        </div>
+                        <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
+                          {row.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-
-            {/* Deep Multi-Paragraph Scholarly Narrative */}
-            <div className="space-y-3.5">
-              {currentParagraphs.map((para, i) => (
-                <p
-                  key={i}
-                  className="text-sm sm:text-base text-[var(--text-primary)] leading-[2]"
-                >
-                  {para}
-                </p>
-              ))}
             </div>
+          )}
 
-            {/* Scholarly Historical & Juristic Foundations */}
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2">
-              <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                <BookOpenCheck className="w-3.5 h-3.5" />
-                <span>
+          {/* STANDALONE FULL-PAGE CHAPTER READER OR CLEAN 20-CHAPTER INDEX */}
+          {current ? (
+            <article className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/75 p-4 sm:p-6 space-y-4">
+              {/* Top Back to Index & Chapter Counter */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
+                <button
+                  type="button"
+                  onClick={() => setOpenedChapterId(null)}
+                  className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BackIcon className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isAr
+                      ? `رجوع إلى فهرس السيرة (${formatDigits(visibleMilestones.length, true)} فصلاً)`
+                      : `Back to Seerah Chapters (${visibleMilestones.length})`}
+                  </span>
+                </button>
+
+                <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
                   {isAr
-                    ? 'الوقائع والمرتكزات التاريخية والشرعية:'
-                    : 'Historical & Juristic Foundations:'}
+                    ? `الفصل ${formatDigits(activeIndex + 1, true)} من ${formatDigits(visibleMilestones.length, true)}`
+                    : `Chapter ${activeIndex + 1} of ${visibleMilestones.length}`}
                 </span>
               </div>
-              <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] list-disc ps-5 leading-relaxed">
-                {(isAr ? current.lessonsAr : current.lessonsEn).map((lesson) => (
-                  <li key={lesson}>{lesson}</li>
+
+              {/* Header */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-[var(--accent-secondary)]">
+                  <span className="tabular-nums">{isAr ? current.yearLabelAr : current.yearLabelEn}</span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>{isAr ? current.locationAr : current.locationEn}</span>
+                  </span>
+                </div>
+                <h3 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
+                  {isAr ? current.titleAr : current.titleEn}
+                </h3>
+              </div>
+
+              {/* TOP UNIFIED ACTION TOOLBAR — ONE SINGLE PLAY BUTTON (Egyptian Voice + Auto Sheikh Jibril for Verses) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-y border-[var(--border-hairline)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <SpeakArabicButton
+                    id={`seerah-milestone-${current.id}-${locale}`}
+                    textAr={isAr ? current.summaryAr : current.summaryEn}
+                    segments={currentSpeechSegments}
+                    speechLang={isAr ? 'ar' : locale}
+                    voiceStyle="scholar"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        current.id,
+                        isAr
+                          ? `${current.titleAr} (${current.yearLabelAr})\n${current.summaryAr}\nالمصدر: ${current.sourceAr}`
+                          : `${current.titleEn} (${current.yearLabelEn})\n${current.summaryEn}\nSource: ${current.sourceEn}`
+                      )
+                    }
+                    className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-gold)]"
+                  >
+                    {copiedId === current.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'نسخ' : 'Copy'}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      queueStudioCardAndNavigate(
+                        {
+                          kicker: isAr
+                            ? `من السيرة النبوية · ${current.yearLabelAr}`
+                            : `Prophetic Seerah · ${current.yearLabelEn}`,
+                          mainText: isAr ? current.cardQuoteAr : current.cardQuoteEn,
+                          source: isAr ? current.sourceAr : current.sourceEn,
+                          isQuranText: Boolean(current.quranVerse),
+                          lockedContent: true,
+                        },
+                        navigate
+                      )
+                    }
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    <span>{copy.designCard}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={activeIndex <= 0}
+                    onClick={() => handleStep(-1)}
+                    className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <PrevIcon className="w-4 h-4" />
+                    <span>{copy.prev}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={activeIndex >= visibleMilestones.length - 1}
+                    onClick={() => handleStep(1)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>{copy.next}</span>
+                    <NextIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Structured Scholarly Dossier Metadata */}
+              {current.dossierFacts && current.dossierFacts.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {current.dossierFacts.map((fact) => (
+                    <div
+                      key={fact.labelAr}
+                      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 space-y-0.5"
+                    >
+                      <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                        {isAr ? fact.labelAr : fact.labelEn}
+                      </div>
+                      <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] leading-snug">
+                        {isAr ? fact.valueAr : fact.valueEn}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Embedded Verified Quranic Verse (Auto-recited by Sheikh Muhammad Jibril inside the unified Play button!) */}
+              {current.quranVerse && (
+                <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] px-4 py-4 text-center space-y-1.5">
+                  <p className="font-quran text-lg sm:text-xl leading-[2.1] text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+                    ﴿{current.quranVerse.arabicText}﴾
+                  </p>
+                  <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                    {isAr ? current.quranVerse.referenceAr : current.quranVerse.referenceEn}
+                  </div>
+                </div>
+              )}
+
+              {/* Deep Multi-Paragraph Scholarly Narrative */}
+              <div className="space-y-3.5">
+                {currentParagraphs.map((para, i) => (
+                  <p
+                    key={i}
+                    className="text-sm sm:text-base text-[var(--text-primary)] leading-[2]"
+                  >
+                    {para}
+                  </p>
                 ))}
-              </ul>
-            </div>
+              </div>
 
-            {/* Classical Source & Bottom Convenience Pager */}
-            <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                <BookOpenCheck className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-                <span>
-                  {copy.sourceLabel}:{' '}
-                  <strong className="text-[var(--text-secondary)]">
-                    {isAr ? current.sourceAr : current.sourceEn}
-                  </strong>
+              {/* Scholarly Historical & Juristic Foundations */}
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2">
+                <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  <span>
+                    {isAr
+                      ? 'الوقائع والمرتكزات التاريخية والشرعية:'
+                      : 'Historical & Juristic Foundations:'}
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] list-disc ps-5 leading-relaxed">
+                  {(isAr ? current.lessonsAr : current.lessonsEn).map((lesson) => (
+                    <li key={lesson}>{lesson}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Classical Source & Bottom Pager */}
+              <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                  <BookOpenCheck className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
+                  <span>
+                    {copy.sourceLabel}:{' '}
+                    <strong className="text-[var(--text-secondary)]">
+                      {isAr ? current.sourceAr : current.sourceEn}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={activeIndex <= 0}
+                    onClick={() => handleStep(-1)}
+                    className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <PrevIcon className="w-4 h-4" />
+                    <span>{copy.prev}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={activeIndex >= visibleMilestones.length - 1}
+                    onClick={() => handleStep(1)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>{copy.next}</span>
+                    <NextIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <div className="space-y-4">
+              {/* 4-Volume Selector */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {SEERAH_ERAS.map((era) => {
+                    const active = selectedEra === era.id;
+                    return (
+                      <button
+                        key={era.id}
+                        type="button"
+                        onClick={() => handleSelectEra(era.id)}
+                        className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                            : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {isAr ? era.ar : era.en}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+                  {isAr
+                    ? `${formatDigits(visibleMilestones.length, true)} فصلاً مرتبة زمنياً`
+                    : `${visibleMilestones.length} chronological chapters`}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={activeIndex <= 0}
-                  onClick={() => handleStep(-1)}
-                  className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <PrevIcon className="w-4 h-4" />
-                  <span>{copy.prev}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={activeIndex >= visibleMilestones.length - 1}
-                  onClick={() => handleStep(1)}
-                  className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                >
-                  <span>{copy.next}</span>
-                  <NextIcon className="w-4 h-4" />
-                </button>
+              {/* Clean Scannable Chronological Chapter Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {visibleMilestones.map((m, idx) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => openChapter(m.id)}
+                    className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 hover:border-[var(--zahed-gold)] hover:bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-[var(--accent-secondary)] tabular-nums">
+                        {isAr
+                          ? `الفصل ${formatDigits(idx + 1, true)} · ${m.yearLabelAr}`
+                          : `Chapter ${idx + 1} · ${m.yearLabelEn}`}
+                      </div>
+                      <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
+                        {isAr ? m.titleAr : m.titleEn}
+                      </h3>
+                      <div className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span>{isAr ? m.locationAr : m.locationEn}</span>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                        {isAr ? m.summaryAr.replace(/\n+/g, ' ') : m.summaryEn}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                      <span>{isAr ? 'افتح الفصل واستمع كاملاً' : 'Open Chapter & Listen'}</span>
+                      <NextIcon className="w-4 h-4 shrink-0" />
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
-          </article>
+          )}
         </div>
       )}
 
@@ -658,6 +896,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                           mainText: isAr ? item.evidenceAr : item.evidenceEn,
                           source: isAr ? item.sourceAr : item.sourceEn,
                           isQuranText: false,
+                          lockedContent: true,
                         },
                         navigate
                       )
@@ -866,6 +1105,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                       mainText: isAr ? target.quoteOrVirtueAr : target.quoteOrVirtueEn,
                       source: isAr ? target.sourceAr : target.sourceEn,
                       isQuranText: false,
+                      lockedContent: true,
                     },
                     navigate
                   );
