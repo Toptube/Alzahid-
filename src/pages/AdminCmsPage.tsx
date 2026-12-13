@@ -1038,10 +1038,12 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
               )}
             </div>
 
-            {/* 21 Encyclopedias */}
+            {/* Core Encyclopedias (dynamic count) */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold text-[var(--text-muted)]">
-                {isAr ? 'صفحات الهبوط للموسوعات الـ ٢١' : '21 Encyclopedia Landing Pages'}
+                {isAr
+                  ? `صفحات الهبوط للموسوعات والأقسام الرئيسية (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})`
+                  : `${ENCYCLOPEDIAS.length} Encyclopedia & Module Landing Pages`}
               </div>
               <div className="max-h-80 overflow-y-auto space-y-1 pe-1">
                 {ENCYCLOPEDIAS.map((enc) => {

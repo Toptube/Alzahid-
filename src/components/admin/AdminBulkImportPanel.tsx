@@ -157,7 +157,9 @@ export const AdminBulkImportPanel: React.FC<AdminBulkImportPanelProps> = ({ onNo
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {isAr ? 'خريطة المصادر الموثّقة للموسوعات الـ ٢١' : '21-Encyclopedia Verified Sources Guide'}
+            {isAr
+              ? `خريطة المصادر الموثّقة للموسوعات (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})`
+              : `${ENCYCLOPEDIAS.length}-Encyclopedia Verified Sources Guide`}
           </button>
         </div>
       </div>
@@ -615,8 +617,8 @@ export const AdminBulkImportPanel: React.FC<AdminBulkImportPanelProps> = ({ onNo
             <div>
               <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
                 {isAr
-                  ? 'خريطة تجهيز ملفات المصادر الموثّقة للموسوعات الـ ٢١'
-                  : 'Verified Source Preparation Roadmap (All 21 Encyclopedias)'}
+                  ? `خريطة تجهيز ملفات المصادر الموثّقة للموسوعات (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})`
+                  : `Verified Source Preparation Roadmap (All ${ENCYCLOPEDIAS.length} Encyclopedias)`}
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {isAr
@@ -637,7 +639,11 @@ export const AdminBulkImportPanel: React.FC<AdminBulkImportPanelProps> = ({ onNo
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {gid === 'all' ? (isAr ? 'الكل (٢١)' : 'All (21)') : t.groups[gid].title}
+                  {gid === 'all'
+                    ? isAr
+                      ? `الكل (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})`
+                      : `All (${ENCYCLOPEDIAS.length})`
+                    : t.groups[gid].title}
                 </button>
               ))}
             </div>

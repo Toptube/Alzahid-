@@ -21,7 +21,7 @@ import {
   DEFAULT_TOUR_ORDER,
 } from '../../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
-import { ALL_WORLD_STATIONS } from '../home/AlZahidInteractiveHero';
+import { ALL_WORLD_STATIONS, STATION_SHORT_LOCALE } from '../home/AlZahidInteractiveHero';
 import type {
   CmsLocalizedLabelOverride,
   CmsMenuConfig,
@@ -694,12 +694,15 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
           <div className="space-y-2">
             {orderedTourStations.map((st, idx) => {
               const override = menu.tourLabels?.[st.id];
-              const displayAr = override?.ar?.trim() || st.titleAr;
-              const displayEn = override?.en?.trim() || st.titleEn;
+              const shortAr = STATION_SHORT_LOCALE[st.id]?.ar || st.titleAr;
+              const shortEn = STATION_SHORT_LOCALE[st.id]?.en || st.titleEn;
+              const displayAr = override?.ar?.trim() || shortAr;
+              const displayEn = override?.en?.trim() || shortEn;
               if (
                 query &&
                 !displayAr.toLowerCase().includes(query) &&
                 !displayEn.toLowerCase().includes(query) &&
+                !st.titleAr.toLowerCase().includes(query) &&
                 !st.id.toLowerCase().includes(query)
               ) {
                 return null;
@@ -814,7 +817,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                   </div>
 
                   {isEditing &&
-                    renderInlineRenamePanel('tourLabels', st.id, st.titleAr, st.titleEn)}
+                    renderInlineRenamePanel('tourLabels', st.id, shortAr, shortEn)}
                 </div>
               );
             })}

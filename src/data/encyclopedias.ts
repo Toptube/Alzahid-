@@ -308,19 +308,58 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        'معرفة الله عبر أسمائه الحسنى ومعاني الرحمة والقرب والأنس به.',
-        'أركان الإيمان الستة بتدرّج يناسب المبتدئ والباحث على حد سواء.',
-        'تعريف دقيق بالمصطلحات العقدية وأثر الإيمان في الطمأنينة النفسية والسلوك.',
-        'إجابات رصينة ومحترمة للتساؤلات المعاصرة حول المعنى والقدر والابتلاء.',
+        'أركان الإيمان الستة كاملة غير مختصرة بالآيات القرآنية والأحاديث الصحيحة والبراهين العقلية.',
+        'متون ومراجع العقيدة الوسطية الأزهرية: العقيدة الطحاوية، جوهرة التوحيد وحاشية الباجوري، قواعد العقائد للغزالي، وعقيدة المسلم والوسطية.',
+        'فقه القدر والابتلاء والمحبة والأنس بالله وضوابط الوسطية ورفض التكفير.',
+        'أسماء الله الحسنى الـ ٩٩ والأربعون النووية المشروحة بالصوت الموحد وتلاوة الشيخ محمد جبريل.',
       ],
       en: [
-        'Knowing God through His Beautiful Names and the lived realities of mercy, hope, and nearness.',
-        'The six pillars of faith structured progressively for both newcomers and deeper learners.',
-        'Clear definitions of theological terms and how conviction nurtures inner calm and integrity.',
-        'Thoughtful, respectful engagement with contemporary questions on purpose, destiny, and hardship.',
+        'All Six Pillars of Iman in depth with verbatim Quranic verses, Sahih Hadiths, and rational proofs.',
+        'Al-Azhar moderate creed classics: Al-Tahawiyyah, Jawharat al-Tawhid & Al-Bajuri, Al-Ghazali, Shaltout, and Grand Imam Al-Tayeb.',
+        'Wisdom of trials, harmony of Divine decree and free will, intimacy with Allah, and firm rejection of extremism.',
+        'The 99 Beautiful Names of Allah and Al-Nawawi’s Forty Hadith with unified audio and Sheikh Jibril recitation.',
       ],
     },
     branches: [
+      {
+        id: 'aqidah-pillars',
+        title: { ar: 'أركان الإيمان الستة الكاملة', en: 'The Six Pillars of Faith (Complete)' },
+        summary: {
+          ar: 'عرض منهجي كامل للإيمان بالله وملائكته وكتبه ورسله واليوم الآخر والقدر خيره وشره بثلاث طبقات علمية.',
+          en: 'Complete structured exposition of belief in Allah, Angels, Scriptures, Messengers, the Last Day, and Divine Decree.',
+        },
+        focusTopics: {
+          ar: ['التوحيد والفطرة', 'الملائكة والكتب السماوية', 'النبوة والعصمة', 'اليوم الآخر ومراتب القدر'],
+          en: ['Monotheism & Fitrah', 'Angels & Scriptures', 'Prophethood', 'Hereafter & Qadar'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'aqidah-texts',
+        title: { ar: 'متون العقيدة الوسطية الأزهرية', en: 'Al-Azhar Moderate Creed Texts' },
+        summary: {
+          ar: 'العقيدة الطحاوية، وجوهرة التوحيد وحاشية الباجوري، وقواعد العقائد للغزالي، وعقيدة المسلم، ووسطية الأزهر الشريف.',
+          en: 'Al-Tahawiyyah, Jawharat al-Tawhid & Al-Bajuri, Imam al-Ghazali, Shaltout, and Al-Azhar balanced methodology.',
+        },
+        focusTopics: {
+          ar: ['العقيدة الطحاوية', 'جوهرة التوحيد والباجوري', 'حجة الإسلام الغزالي', 'الوسطية ووثيقة الأزهر'],
+          en: ['Al-Tahawiyyah', 'Jawharat al-Tawhid', 'Imam al-Ghazali', 'Al-Azhar Moderation'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'aqidah-questions',
+        title: { ar: 'القدر والابتلاء والأنس بالله', en: 'Destiny, Trials & Intimacy with Allah' },
+        summary: {
+          ar: 'حكمة الابتلاء، والتوفيق بين القدر وحرية الاختيار، والمحبة والأنس بالله، وضوابط الوسطية ورفض التكفير.',
+          en: 'Wisdom of hardship, Qadar and human responsibility, love and intimacy with Allah, and rejecting takfir.',
+        },
+        focusTopics: {
+          ar: ['حكمة الابتلاء', 'القدر وحرية الاختيار', 'المحبة والأنس بالله', 'ضوابط الوسطية ورفض التكفير'],
+          en: ['Wisdom of trials', 'Qadar & free will', 'Love & nearness', 'Rejecting extremism'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary', 'human_sciences'],
+      },
       {
         id: 'aqidah-asma',
         title: { ar: 'أسماء الله الحسنى الـ ٩٩', en: 'The 99 Beautiful Names of Allah' },
@@ -347,34 +386,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
-      {
-        id: 'aqidah-pillars',
-        title: { ar: 'أركان الإيمان بتدرّج منهجي', en: 'The Pillars of Faith' },
-        summary: {
-          ar: 'عرض متدرّج وموثّق للإيمان بالله وملائكته وكتبه ورسله واليوم الآخر والقدر.',
-          en: 'Clear, progressive foundations covering the six pillars of Islamic belief.',
-        },
-        focusTopics: {
-          ar: ['التوحيد والفطرة', 'الرسالة والوحي', 'الحكمة من القدر', 'الآخرة والعدل الإلهي'],
-          en: ['Monotheism & innate nature', 'Revelation & prophethood', 'Wisdom of destiny', 'Divine justice'],
-        },
-        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
-      },
-      {
-        id: 'aqidah-questions',
-        title: { ar: 'أسئلة المعنى واليقين المعاصرة', en: 'Contemporary Questions of Meaning & Certainty' },
-        summary: {
-          ar: 'معالجة فكرية رصينة تحترم عقل السائل وتناقش أسئلة الغاية والابتلاء والعقل والنقل.',
-          en: 'Respectful intellectual explorations of purpose, suffering, reason, and revelation.',
-        },
-        focusTopics: {
-          ar: ['معنى الوجود', 'حكمة الابتلاء', 'التكامل بين العقل والوحي', 'التعامل مع التساؤلات الصادقة'],
-          en: ['Meaning of existence', 'Understanding hardship', 'Reason & revelation', 'Navigating honest doubt'],
-        },
-        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary', 'human_sciences'],
-      },
     ],
-    relatedIds: ['quran', 'fiqh', 'youth'],
+    relatedIds: ['quran', 'fiqh', 'yaqeen', 'library'],
     targetPhase: 3,
   },
   {
@@ -382,34 +395,73 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 5,
     group: 'islamic',
     iconKey: 'scale',
-    title: { ar: 'الفقه والفتاوى والشريعة', en: 'Fiqh, Verified Fatwas & Shariah' },
-    shortTitle: { ar: 'الفقه والفتاوى', en: 'Fiqh & Fatwas' },
+    title: { ar: 'الفقه والشريعة وفقه المسلم اليومي', en: 'Fiqh, Shariah & Daily Muslim Life' },
+    shortTitle: { ar: 'الفقه والشريعة', en: 'Fiqh & Shariah' },
     subtitle: {
-      ar: 'باب الفتاوى والأحكام الموثّقة من دار الإفتاء والأزهر، وفقه السنّة الكاملة، وحاسبات الزكاة والمواريث والحج',
-      en: 'Verified Fatwas from Dar al-Ifta & Al-Azhar, complete Fiqh al-Sunnah, Zakah/Inheritance calculators & Hajj guide',
+      ar: 'فقه المسلم في يومه وليلته، أحكام الطهارة والاغتسال والصلاة، فقه الجنائز، الأسرة والمعاملات، الفتاوى المعتمدة وفقه السنّة',
+      en: 'Daily Muslim Fiqh, purification & Ghusl, Funeral Fiqh, family & halal trade, verified Fatwas, Fiqh al-Sunnah & calculators',
     },
     mission: {
-      ar: 'تيسير فهم الفتاوى والأحكام الموثّقة وأبواب العبادات والصيام والمعاملات والأسرة ومقاصد الشريعة بإنصاف علمي ينسب الأقوال لمصادرها، ويحيل المسائل الشخصية الخاصة إلى دار الإفتاء ولجان الفتوى بالأزهر.',
-      en: 'Make verified Fatwas and Islamic jurisprudence accessible and fair—explaining worship, fasting, transactions, and higher objectives while referring personal rulings to qualified scholars.',
+      ar: 'تيسير فهم فقه المسلم اليومي والفتاوى والأحكام الموثّقة وأبواب الطهارة والاغتسال والصلاة والجنائز والأسرة والمعاملات بإنصاف علمي ينسب الأقوال لمصادرها، ويحيل المسائل الشخصية الخاصة إلى دار الإفتاء ولجان الفتوى بالأزهر.',
+      en: 'Make daily Muslim jurisprudence and verified rulings accessible and fair—covering purification, Ghusl, prayer, funerals, family, and trade while referring complex personal cases to qualified scholars.',
     },
     whatYouWillFind: {
       ar: [
-        'باب الفتاوى والأحكام الموثّقة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى وفقه الصيام والاعتكاف.',
-        'كتاب فقه السنّة الكاملة (٣ مجلدات و١٢ كتاباً) للشيخ السيد سابق مع اختبار فقهي تفاعلي.',
-        'حاسبة المواريث الشرعية وحاسبة الزكاة ودليل الحج والعمرة ودليل المسافر والمغترب.',
-        'تمييز صريح بين المتفق عليه وبين مسائل الخلاف الفقهي المعتبر وأدلة كل قول.',
+        'فقه المسلم في يومه وليلته: من الفجر للنوم، الطهارة والوضوء، أحكام الاغتسال الكامل والمجزئ، التيمّم، الصلاة وسجود السهو، وسنن الفطرة.',
+        'فقه الجنائز كاملاً: عيادة المريض، تغسيل الميت وتكفينه خطوة بخطوة، صلاة الجنازة بالتكبيرات الأربع، الدفن والتعزية والصدقة الجارية.',
+        'فقه الأسرة والمعاملات والعبادات الكبرى: الزواج وحقوق الزوجين، البيع الحلال والديون، الزكاة ومصارفها، الصيام والاعتكاف.',
+        'باب الفتاوى الموثّقة من دار الإفتاء والأزهر، وفقه السنّة الكاملة، وحاسبات الزكاة والمواريث ودليل الحج والمسافر.',
       ],
       en: [
-        'Verified Fatwas from Dar al-Ifta & Al-Azhar Global Fatwa Center including Fasting & I’tikaf rulings.',
-        'Complete 3-volume Fiqh al-Sunnah by Sheikh Sayyid Sabiq with an interactive Fiqh quiz.',
-        'Islamic Inheritance & Zakah calculators, Hajj/Umrah step-by-step guide, and Traveler & Abroad Guide.',
-        'Clear differentiation between consensus rulings and respected madhhab differences with evidence.',
+        'Daily Muslim Fiqh: day & night rhythm, Wudu, complete & sufficient Ghusl, Tayammum, prayer & Sujud al-Sahw, and Fitrah manners.',
+        'Complete Funeral Fiqh: visiting the sick, washing & shrouding step by step, 4-Takbir Janazah prayer, burial & ongoing charity.',
+        'Family, Halal Trade & Worship: marriage rights, ethical trade & debts, Zakah & Nisab, and Fasting & I’tikaf.',
+        'Verified Fatwas from Dar al-Ifta & Al-Azhar, complete Fiqh al-Sunnah, Zakah/Inheritance calculators, Hajj & Traveler guides.',
       ],
     },
     branches: [
       {
+        id: 'fiqh-daily',
+        title: { ar: 'فقه المسلم في يومه وليلته', en: 'Daily Muslim Fiqh (Day & Night)' },
+        summary: {
+          ar: 'يوم المسلم من الفجر إلى النوم، الطهارة والوضوء، أحكام الاغتسال، التيمم، الصلاة وسجود السهو، وسنن الفطرة.',
+          en: 'Daily schedule, Wudu, complete & sufficient Ghusl, Tayammum, prayer & Sujud al-Sahw, and Fitrah manners.',
+        },
+        focusTopics: {
+          ar: ['يوم المسلم', 'الوضوء والمسح', 'أحكام الاغتسال', 'التيمم وسجود السهو'],
+          en: ['Daily routine', 'Wudu & wiping', 'Complete Ghusl', 'Tayammum & Salah'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-janazah',
+        title: { ar: 'فقه الجنائز وأحكام الموتى', en: 'Funeral Fiqh (Janazah & Condolences)' },
+        summary: {
+          ar: 'عيادة المريض وتلقين المحتضر، تغسيل الميت وتكفينه خطوة بخطوة، صلاة الجنازة بالتكبيرات الأربع، والدفن والتعزية.',
+          en: 'Visiting the sick, washing & shrouding, 4-Takbir Janazah prayer, burial, condolences & ongoing charity.',
+        },
+        focusTopics: {
+          ar: ['تغسيل الميت وتكفينه', 'صلاة الجنازة بالتكبيرات الأربع', 'الدفن والتعزية', 'ما ينفع الميت'],
+          en: ['Washing & shrouding', '4-Takbir Janazah prayer', 'Burial & solace', 'Ongoing charity'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-family',
+        title: { ar: 'فقه الأسرة والمعاملات والعبادات الكبرى', en: 'Family, Halal Trade & Major Worship' },
+        summary: {
+          ar: 'أحكام الزواج وحقوق الزوجين، البيع والشراء الحلال والديون، فقه الزكاة ومصارفها، والصيام والاعتكاف.',
+          en: 'Marriage rights, ethical trade & debts, Zakah & recipients, and Fasting & I’tikaf.',
+        },
+        focusTopics: {
+          ar: ['الزواج وحقوق الزوجين', 'الكسب الحلال والديون', 'الزكاة ومصارفها', 'الصيام وزكاة الفطر'],
+          en: ['Marriage & home', 'Halal trade', 'Zakah rules', 'Fasting & I’tikaf'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
         id: 'fatwas',
-        title: { ar: 'الفتاوى والأحكام وفقه الصيام', en: 'Verified Fatwas & Fasting Fiqh' },
+        title: { ar: 'الفتاوى والأحكام الموثّقة (دار الإفتاء والأزهر)', en: 'Verified Fatwas (Dar al-Ifta & Al-Azhar)' },
         summary: {
           ar: 'فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر للفتوى في العبادات والصيام والاعتكاف والمعاملات والأسرة.',
           en: 'Verified rulings from Dar al-Ifta & Al-Azhar Global Fatwa Center on worship, fasting, finance & family.',
@@ -422,55 +474,29 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'fiqh-sunnah',
-        title: { ar: 'موسوعة فقه السنّة الكاملة', en: 'Complete Fiqh al-Sunnah Encyclopedia' },
+        title: { ar: 'موسوعة فقه السنّة الكاملة واختبار الفقه', en: 'Complete Fiqh al-Sunnah & Quiz' },
         summary: {
-          ar: 'الموسوعة الفقهية الميسّرة للشيخ السيد سابق (عالم الأزهر) في ٣ مجلدات و١٢ كتاباً بالأدلة من الكتاب والسنّة.',
-          en: 'Sheikh Sayyid Sabiq’s structured 3-volume, 12-book encyclopedia of Islamic jurisprudence grounded in Quran and authentic Sunnah.',
+          ar: 'الموسوعة الفقهية الميسّرة للشيخ السيد سابق في ٣ مجلدات و١٢ كتاباً بالأدلة من الكتاب والسنّة مع اختبار تفاعلي.',
+          en: 'Sheikh Sayyid Sabiq’s 3-volume encyclopedia of jurisprudence with an interactive quiz.',
         },
         focusTopics: {
-          ar: ['المجلد الأول: العبادات', 'المجلد الثاني: الأسرة والحدود', 'المجلد الثالث: المعاملات والقضاء', 'اختبار فقه السنّة'],
-          en: ['Vol 1: Worship', 'Vol 2: Family & Legal Safeguards', 'Vol 3: Finance & Judiciary', 'Interactive Fiqh Quiz'],
+          ar: ['المجلد الأول: العبادات', 'المجلد الثاني: الأسرة', 'المجلد الثالث: المعاملات', 'اختبار فقه السنّة'],
+          en: ['Vol 1: Worship', 'Vol 2: Family', 'Vol 3: Finance', 'Interactive Quiz'],
         },
         requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
       },
       {
-        id: 'fiqh-worship',
-        title: { ar: 'فقه العبادات الميسّر', en: 'Accessible Jurisprudence of Worship' },
+        id: 'fiqh-tools',
+        title: { ar: 'الحاسبات الشرعية ودليل الحج والمسافر', en: 'Calculators, Hajj & Traveler Guides' },
         summary: {
-          ar: 'أحكام الطهارة والصلاة والزكاة والصيام والحج بوضوح وربطها بمقاصدها الروحية.',
-          en: 'Purification, prayer, zakat, fasting, and pilgrimage explained with clarity and spiritual purpose.',
+          ar: 'حاسبة الزكاة الشرعية، حاسبة المواريث، دليل الحج والعمرة خطوة بخطوة، ودليل فقه المسافر والمغترب.',
+          en: 'Zakah & Inheritance calculators, Hajj/Umrah guide, and Traveler & Abroad guide.',
         },
         focusTopics: {
-          ar: ['الطهارة والصلاة', 'الزكاة والصدقات', 'الصيام والاعتكاف', 'الحج والعمرة'],
-          en: ['Purification & prayer', 'Zakat & charity', 'Fasting', 'Pilgrimage'],
+          ar: ['حاسبة الزكاة', 'حاسبة المواريث', 'الحج والعمرة', 'المسافر والمغترب'],
+          en: ['Zakah calculator', 'Inheritance calculator', 'Hajj & Umrah', 'Traveler Fiqh'],
         },
         requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
-      },
-      {
-        id: 'fiqh-transactions',
-        title: { ar: 'فقه المعاملات والعمل والكسب', en: 'Transactions, Work & Ethical Livelihood' },
-        summary: {
-          ar: 'الضوابط الشرعية والأخلاقية للبيع والشراء والعقود والعمل الحلال وحفظ الحقوق.',
-          en: 'Ethical and legal principles governing trade, contracts, honest earnings, and fulfilling rights.',
-        },
-        focusTopics: {
-          ar: ['العقود والأمانة', 'الكسب الطيب', 'أخلاقيات التجارة', 'الحقوق المالية'],
-          en: ['Contracts & trust', 'Lawful livelihood', 'Trade ethics', 'Financial obligations'],
-        },
-        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
-      },
-      {
-        id: 'fiqh-maqasid',
-        title: { ar: 'مقاصد الشريعة والقواعد الفقهية', en: 'Higher Objectives & Legal Maxims' },
-        summary: {
-          ar: 'فهم روح الشريعة في حفظ الدين والنفس والعقل والنسل والمال ورفع الحرج.',
-          en: 'Understanding Shariah’s overarching wisdom in protecting faith, life, intellect, family, and dignity.',
-        },
-        focusTopics: {
-          ar: ['التيسير ورفع الحرج', 'الكليات الخمس', 'العدل والمصلحة المعتبرة', 'أدب الخلاف الفقهي'],
-          en: ['Ease & removing hardship', 'Five universal objectives', 'Justice & public good', 'Etiquette of disagreement'],
-        },
-        requiredLayers: ['tafsir_commentary', 'fiqh_opinion', 'editorial_summary'],
       },
     ],
     specialNotice: {

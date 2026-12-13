@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useCms } from '../../context/CmsContext';
+import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../../data/scholarsRegistry';
 import { SmartVideoPlayer } from '../SmartVideoPlayer';
 import type {
   CmsBlock,
@@ -187,10 +189,15 @@ export function createEmptyBlock(type: CmsBlockType): CmsBlock {
         headingAr: 'أرقام من الموسوعة',
         headingEn: 'Encyclopedia at a Glance',
         counters: [
-          { id: `cnt_${Date.now()}_1`, value: '21', labelAr: 'موسوعة متخصصة', labelEn: 'Encyclopedias' },
-          { id: `cnt_${Date.now()}_2`, value: '65+', labelAr: 'قسماً وفرعاً', labelEn: 'Branches' },
+          {
+            id: `cnt_${Date.now()}_1`,
+            value: String(ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length),
+            labelAr: 'موسوعة متخصصة',
+            labelEn: 'Encyclopedias',
+          },
+          { id: `cnt_${Date.now()}_2`, value: '100+', labelAr: 'قسماً وفرعاً', labelEn: 'Branches' },
           { id: `cnt_${Date.now()}_3`, value: '5', labelAr: 'طبقات توثيق', labelEn: 'Knowledge Layers' },
-          { id: `cnt_${Date.now()}_4`, value: '2', labelAr: 'لغتان (عربي / إنجليزي)', labelEn: 'Languages' },
+          { id: `cnt_${Date.now()}_4`, value: '9', labelAr: 'لغات عالمية', labelEn: 'Languages' },
         ],
       };
     case 'cta':

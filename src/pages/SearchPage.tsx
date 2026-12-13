@@ -10,6 +10,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { useContent } from '../context/ContentContext';
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import {
   buildExcerptSnippet,
   extractArabicRoot,
@@ -205,8 +206,8 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
           </h1>
           <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-3xl">
             {isAr
-              ? 'محرك بحث عربي متقدم يدعم تطبيع الهمزات والتاء المربوطة والألف المقصورة، تجاهل التشكيل، البحث بالجذر التقريبي، وتصحيح الأخطاء الإملائية عبر الموسوعات الـ ٢١ وكل المحتوى الموثّق المنشور.'
-              : 'Advanced Arabic & English search with hamza/diacritic normalization, approximate Arabic root matching, and typo tolerance across all 21 encyclopedias and published verified entries.'}
+              ? `محرك بحث عربي متقدم يدعم تطبيع الهمزات والتاء المربوطة والألف المقصورة، تجاهل التشكيل، البحث بالجذر التقريبي، وتصحيح الأخطاء الإملائية عبر ${(ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length).toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])} موسوعة وكل المحتوى الموثّق المنشور.`
+              : `Advanced Arabic & English search with hamza/diacritic normalization, approximate Arabic root matching, and typo tolerance across all ${ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length} encyclopedias and published verified entries.`}
           </p>
         </div>
 

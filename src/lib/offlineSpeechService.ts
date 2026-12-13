@@ -65,9 +65,38 @@ export interface SpeechResumeCheckpoint {
 
 export const AUDIO_CONFLICT_EVENT = 'zahed:audio-source-started';
 
+export type PreferredVoiceEngine = 'charon' | 'edge';
+
 const SPEED_KEY = 'zahed_speech_speed_v1';
+const VOICE_PREF_KEY = 'zahed_speech_voice_engine_v1';
 const RESUME_KEY = 'zahed_tts_resume_v1';
 const MAX_RESUME_ENTRIES = 60;
+
+function loadPreferredVoiceEngine(): PreferredVoiceEngine {
+  try {
+    const raw = localStorage.getItem(VOICE_PREF_KEY);
+    if (raw === 'edge') return 'edge';
+  } catch {
+    // ignore
+  }
+  return 'charon';
+}
+
+let currentPreferredVoiceEngine: PreferredVoiceEngine = loadPreferredVoiceEngine();
+
+export function getPreferredVoiceEngine(): PreferredVoiceEngine {
+  return currentPreferredVoiceEngine;
+}
+
+export function setPreferredVoiceEngine(engine: PreferredVoiceEngine): void {
+  currentPreferredVoiceEngine = engine;
+  try {
+    localStorage.setItem(VOICE_PREF_KEY, engine);
+  } catch {
+    // ignore
+  }
+  notifyListeners();
+}
 
 let activeSpeakingId: string | null = null;
 let activeLoading = false;
@@ -428,15 +457,17 @@ async function fetchHumanTtsAudio(
   signal?: AbortSignal,
   preferredVoice?: string | null
 ): Promise<CachedClientAudio | null> {
-  const key = `${lang}|${preferredVoice || 'auto'}|${speed}|${text}`;
+  const requestedPref =
+    preferredVoice || (currentPreferredVoiceEngine === 'edge' ? 'edge' : 'gemini-charon');
+  const key = `${lang}|${requestedPref}|${style}|${speed}|${text}`;
   const cached = getCachedClientAudio(key);
   if (cached) return cached;
 
-  // Retry once automatically on transient network hiccups with a strict 12s per-attempt timeout
+  // Retry once automatically on transient network hiccups with an 18s per-attempt timeout
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) return null;
     const reqCtrl = new AbortController();
-    const timer = window.setTimeout(() => reqCtrl.abort(), 12000);
+    const timer = window.setTimeout(() => reqCtrl.abort(), 18000);
     const onParentAbort = () => reqCtrl.abort();
     signal?.addEventListener('abort', onParentAbort, { once: true });
     try {
@@ -448,7 +479,7 @@ async function fetchHumanTtsAudio(
           lang,
           style,
           speed,
-          preferredVoice: preferredVoice || undefined,
+          preferredVoice: requestedPref,
         }),
         signal: reqCtrl.signal,
       });

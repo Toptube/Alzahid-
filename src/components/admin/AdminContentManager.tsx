@@ -218,8 +218,8 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
       onNotify(
         'ok',
         isAr
-          ? `تم حفظ ونشر ${res.savedCount} مادة تأسيسية موثّقة في قاعدة البيانات عبر جميع الموسوعات الـ ٢١! يمكنك تعديل أي مادة منها أو الإضافة عليها مباشرة.`
-          : `Saved and published ${res.savedCount} verified foundational entries across all 21 encyclopedias in Firestore!`
+          ? `تم حفظ ونشر ${res.savedCount} مادة تأسيسية موثّقة في قاعدة البيانات عبر جميع الموسوعات الـ ${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])}! يمكنك تعديل أي مادة منها أو الإضافة عليها مباشرة.`
+          : `Saved and published ${res.savedCount} verified foundational entries across all ${ENCYCLOPEDIAS.length} encyclopedias in Firestore!`
       );
     } catch (err) {
       onNotify('err', err instanceof Error ? err.message : 'Seed failed');
@@ -511,7 +511,9 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
-              {isAr ? 'محتوى الموسوعات الـ ٢١ ومسار المراجعة العلمية' : '21 Encyclopedias Content & Scholarly Review'}
+              {isAr
+                ? `محتوى الموسوعات (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])} قسماً رئيسياً) ومسار المراجعة العلمية`
+                : `${ENCYCLOPEDIAS.length} Encyclopedias Content & Scholarly Review`}
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               {isAr
@@ -536,8 +538,8 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
                         ? 'جاري الحفظ...'
                         : 'Saving...'
                       : isAr
-                        ? 'حفظ الأساس المعتمد للـ ٢١ موسوعة'
-                        : 'Seed 21-Encyclopedia Foundation'}
+                        ? `حفظ الأساس المعتمد للـ ${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])} موسوعة`
+                        : `Seed ${ENCYCLOPEDIAS.length}-Encyclopedia Foundation`}
                   </span>
                 </button>
                 {counts.draft + counts.in_review + counts.approved > 0 && (
@@ -593,7 +595,11 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
             onChange={(e) => setEncFilter(e.target.value)}
             className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)]"
           >
-            <option value="all">{isAr ? 'كل الموسوعات الـ ٢١' : 'All 21 Encyclopedias'}</option>
+            <option value="all">
+              {isAr
+                ? `كل الموسوعات (${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})`
+                : `All ${ENCYCLOPEDIAS.length} Encyclopedias`}
+            </option>
             {ENCYCLOPEDIAS.map((enc) => (
               <option key={enc.id} value={enc.id}>
                 {enc.order}. {enc.shortTitle[lang]}
@@ -673,7 +679,9 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="space-y-1.5 block">
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                {isAr ? 'الموسوعة (من الموسوعات الـ ٢١) *' : 'Encyclopedia *'}
+                {isAr
+                  ? `الموسوعة (من الموسوعات الـ ${ENCYCLOPEDIAS.length.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])}) *`
+                  : 'Encyclopedia *'}
               </span>
               <select
                 value={draft.encyclopediaId}

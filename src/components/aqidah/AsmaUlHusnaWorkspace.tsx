@@ -23,10 +23,12 @@ import {
   type AsmaUlHusnaItem,
 } from '../../data/asmaUlHusnaData';
 import { normalizeArabicText } from '../../lib/arabicSearch';
+import { formatDigits } from '../../lib/arabicDigits';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
 
 type FilterValue = 'all' | 'favorites' | AsmaCategory;
 
@@ -143,7 +145,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
           <div className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0">
             <Heart className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
             <span>
-              {copy.favoritesOnly}: <strong className="tabular-nums text-[var(--zahed-gold)]">{favorites.length}</strong>
+              {copy.favoritesOnly}: <strong className="tabular-nums text-[var(--zahed-gold)]">{formatDigits(favorites.length, isAr)}</strong>
             </span>
           </div>
         </div>
@@ -152,7 +154,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         <div className="rounded-xl border border-[var(--zahed-gold)]/45 bg-black/20 p-3.5 sm:p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--zahed-gold)]">
-              {copy.ofTheDayLabel} · #{nameOfTheDay.number}
+              {copy.ofTheDayLabel} · #{formatDigits(nameOfTheDay.number, isAr)}
             </span>
             <span className="text-[11px] text-[var(--zahed-ivory)]/75">
               {ASMA_CATEGORY_LABELS[nameOfTheDay.category][locale]}
@@ -329,9 +331,62 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
               </div>
 
               <div className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+                {/* Standardized 2-Row Top Action Toolbar BEFORE Meaning & Scripture */}
+                <EditorialActionToolbar
+                  speechId={`asma-detail-${selectedName.number}-${locale}`}
+                  speechText={
+                    isAr
+                      ? `${selectedName.arabic}. ${selectedName.meaningAr}. الدعاء: ${selectedName.duaAr}`
+                      : `${selectedName.transliteration}. ${selectedName.meaningEn}. Dua: ${selectedName.duaEn}`
+                  }
+                  speechLang={isAr ? 'ar' : locale}
+                  voiceStyle="dua"
+                  onCopy={() => handleCopyDua(selectedName)}
+                  copied={copiedNum === selectedName.number}
+                  copyLabel={copy.copyDua}
+                  copiedLabel={copy.copied}
+                  exportRowLabel={isAr ? 'حفظ وتصدير:' : 'Export:'}
+                  onOpenStudio={() => {
+                    const target = selectedName;
+                    setSelectedName(null);
+                    handleDesignCard(target);
+                  }}
+                  openStudioLabel={copy.designCard}
+                  extraRow1Action={
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFavorite(selectedName.number)}
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                        justSavedNum === selectedName.number
+                          ? 'border-emerald-500 bg-emerald-600 text-white'
+                          : favorites.includes(selectedName.number)
+                            ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {justSavedNum === selectedName.number ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{copy.savedToast}</span>
+                        </>
+                      ) : favorites.includes(selectedName.number) ? (
+                        <>
+                          <BookmarkCheck className="w-3.5 h-3.5" />
+                          <span>{copy.savedFavorite}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="w-3.5 h-3.5" />
+                          <span>{copy.saveFavorite}</span>
+                        </>
+                      )}
+                    </button>
+                  }
+                />
+
                 <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-[var(--accent-secondary)]">
-                    #{selectedName.number} · {ASMA_CATEGORY_LABELS[selectedName.category][locale]}
+                  <div className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+                    #{formatDigits(selectedName.number, isAr)} · {ASMA_CATEGORY_LABELS[selectedName.category][locale]}
                   </div>
                   <div className="flex flex-wrap items-baseline gap-3">
                     <h3 className="font-editorial text-4xl sm:text-5xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" dir="rtl">
@@ -376,78 +431,6 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                       </p>
                     )}
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <SpeakArabicButton
-                    id={`asma-detail-${selectedName.number}-${locale}`}
-                    textAr={
-                      isAr
-                        ? `${selectedName.arabic}. ${selectedName.meaningAr}. الدعاء: ${selectedName.duaAr}`
-                        : `${selectedName.transliteration}. ${selectedName.meaningEn}. Dua: ${selectedName.duaEn}`
-                    }
-                    speechLang={isAr ? 'ar' : locale}
-                    voiceStyle="dua"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleToggleFavorite(selectedName.number)}
-                    className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
-                      justSavedNum === selectedName.number
-                        ? 'border-emerald-500 bg-emerald-600 text-white'
-                        : favorites.includes(selectedName.number)
-                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {justSavedNum === selectedName.number ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{copy.savedToast}</span>
-                      </>
-                    ) : favorites.includes(selectedName.number) ? (
-                      <>
-                        <BookmarkCheck className="w-3.5 h-3.5" />
-                        <span>{copy.savedFavorite}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bookmark className="w-3.5 h-3.5" />
-                        <span>{copy.saveFavorite}</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDua(selectedName)}
-                    className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--accent-gold)]"
-                  >
-                    {copiedNum === selectedName.number ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{copy.copied}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copy.copyDua}</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = selectedName;
-                      setSelectedName(null);
-                      handleDesignCard(target);
-                    }}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Palette className="w-3.5 h-3.5" />
-                    <span>{copy.designCard}</span>
-                  </button>
                 </div>
 
                 {/* Prev / Next Name Navigation */}

@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { formatDigits } from '../../lib/arabicDigits';
 import { ENCYCLOPEDIA_MAP } from '../../data/encyclopedias';
 import type { AppLocale } from '../../i18n/languages';
 import {
@@ -1101,7 +1102,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             <div className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 tabular-nums">
               <Users className="w-4 h-4 text-[var(--accent-secondary)]" />
               <span>
-                {treeState.members.length} {copy.relativesCount}
+                {formatDigits(treeState.members.length, isAr)} {copy.relativesCount}
               </span>
             </div>
             <button
@@ -1111,7 +1112,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             >
               <Star className="w-4 h-4 fill-current" />
               <span>
-                {kidsProgress.totalStars} {copy.kidsStarsSummary}
+                {formatDigits(kidsProgress.totalStars, isAr)} {copy.kidsStarsSummary}
               </span>
             </button>
           </div>

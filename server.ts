@@ -186,59 +186,102 @@ async function synthesizeViaGeminiTts(
 ): Promise<TtsCacheEntry | null> {
   if (!ttsAi) return null;
   const promptStyle = buildGeminiTtsStyle(lang, style, speed);
-  const timeoutPromise = new Promise<null>((resolve) =>
-    setTimeout(() => resolve(null), 16000)
-  );
-  const synthPromise = (async (): Promise<TtsCacheEntry | null> => {
-    try {
-      const promptText =
-        lang === 'ar'
-          ? `اقرأ النص التالي فقط بصوت رجل مصري دافئ وقور وفصحى سليمة بدون أي إضافات أو مقدمات:\n${text}`
-          : `${promptStyle}\nRead ONLY the following text aloud with no additions:\n${text}`;
-      const response = await ttsAi.models.generateContent({
-        model: 'gemini-2.5-flash-preview-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: promptText }],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                // Charon: rich, warm, dignified male voice
-                voiceName: style === 'kids' ? 'Puck' : 'Charon',
+  const safeText = text
+    .replace(/ﷺ/g, ' صلى الله عليه وسلم ')
+    .replace(/[﴿﴾«»<>•·]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!safeText) return null;
+
+  const voiceName = style === 'kids' ? 'Puck' : 'Charon';
+
+  const runModel = async (
+    model: 'gemini-3.8-flash-lite-tts' | 'gemini-2.5-flash-preview-tts',
+    timeoutMs: number
+  ): Promise<TtsCacheEntry | null> => {
+    const timeoutPromise = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), timeoutMs)
+    );
+    const synthPromise = (async (): Promise<TtsCacheEntry | null> => {
+      try {
+        const contents =
+          model === 'gemini-3.8-flash-lite-tts'
+            ? [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text: safeText,
+                      speechMetadata: {
+                        style: promptStyle,
+                      },
+                    },
+                  ],
+                },
+              ]
+            : [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text:
+                        lang === 'ar'
+                          ? `اقرأ النص التالي فقط بصوت رجل مصري دافئ وقور وفصحى سليمة بدون أي إضافات أو مقدمات:\n${safeText}`
+                          : `${promptStyle}\nRead ONLY the following text aloud with no additions:\n${safeText}`,
+                    },
+                  ],
+                },
+              ];
+
+        const response = await ttsAi.models.generateContent({
+          model,
+          contents,
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName,
+                },
               },
             },
           },
-        },
-      });
-      const inline = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-      const b64 = inline?.data;
-      if (!b64) return null;
-      const rawBuf = Buffer.from(b64, 'base64');
-      if (rawBuf.length < 256) return null;
+        });
+        const inline = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        const b64 = inline?.data;
+        if (!b64) return null;
+        const rawBuf = Buffer.from(b64, 'base64');
+        if (rawBuf.length < 256) return null;
 
-      const mime = (inline?.mimeType || '').toLowerCase();
-      // Gemini 2.5 Flash Preview TTS returns raw 24kHz L16 PCM — wrap with valid 44-byte WAV header!
-      const isRawPcm = mime.includes('l16') || mime.includes('pcm') || !rawBuf.subarray(0, 4).equals(Buffer.from('RIFF'));
-      const rateMatch = /rate=(\d+)/i.exec(mime);
-      const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
-      const wavBuf = isRawPcm ? pcmInt16ToWavBuffer(rawBuf, sampleRate) : rawBuf;
+        const mime = (inline?.mimeType || '').toLowerCase();
+        // gemini-3.8-flash-lite-tts unary returns a complete WAV file (RIFF header);
+        // wrap with 44-byte WAV header only if raw L16 PCM was returned.
+        const hasRiffHeader = rawBuf.subarray(0, 4).equals(Buffer.from('RIFF'));
+        const isRawPcm = !hasRiffHeader && (mime.includes('l16') || mime.includes('pcm') || !mime.includes('wav'));
+        const rateMatch = /rate=(\d+)/i.exec(mime);
+        const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+        const wavBuf = isRawPcm ? pcmInt16ToWavBuffer(rawBuf, sampleRate) : rawBuf;
 
-      return {
-        buf: wavBuf,
-        contentType: 'audio/wav',
-        engine: 'gemini-2.5-flash-preview-tts',
-      };
-    } catch {
-      return null;
-    }
-  })();
+        return {
+          buf: wavBuf,
+          contentType: 'audio/wav',
+          engine: `${model}:${voiceName}`,
+        };
+      } catch (err) {
+        console.warn(`[TTS:${model}] synthesis failed:`, err instanceof Error ? err.message : String(err));
+        return null;
+      }
+    })();
 
-  return Promise.race([synthPromise, timeoutPromise]);
+    return Promise.race([synthPromise, timeoutPromise]);
+  };
+
+  // #1 Primary: Gemini 3.8 Flash Lite TTS (fast, accurate Arabic Tashkeel, Charon voice)
+  const primary = await runModel('gemini-3.8-flash-lite-tts', 14000);
+  if (primary) return primary;
+
+  // #2 Secondary Gemini failover before falling back to Edge Neural
+  return runModel('gemini-2.5-flash-preview-tts', 14000);
 }
 
 const EDGE_TTS_POOL = new Map<string, MsEdgeTTS>();
@@ -1341,7 +1384,9 @@ async function startServer() {
     }
   );
 
-  // 6. Fast, Session-Pinned Human Male Voice TTS (Sub-Second Edge Neural + Circuit Breaker + LRU Cache)
+  // 6. Primary Authentic Egyptian-Arabic Human Voice TTS:
+  //    #1 Primary: Gemini 3.8 Flash Lite TTS — Voice "Charon" (warm, dignified, 100% accurate Tashkeel)
+  //    #2 Backup:  Microsoft Edge Neural (ar-EG-ShakirNeural / ar-SA-HamedNeural) ONLY on failover or explicit user toggle
   app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
     const body = req.body as {
       text?: unknown;
@@ -1383,41 +1428,64 @@ async function startServer() {
         : undefined;
 
     const activeChain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
-    const expectedVoice =
-      preferredVoice && activeChain.includes(preferredVoice) && !isEdgeVoiceCooledDown(preferredVoice)
+    const requestedEdgeExplicitly =
+      preferredVoice === 'edge' ||
+      (Boolean(preferredVoice) && activeChain.includes(preferredVoice!));
+
+    const primaryVoiceTag = requestedEdgeExplicitly
+      ? preferredVoice && activeChain.includes(preferredVoice)
         ? preferredVoice
-        : activeChain.find((v) => !isEdgeVoiceCooledDown(v)) || activeChain[0];
+        : activeChain.find((v) => !isEdgeVoiceCooledDown(v)) || activeChain[0]
+      : style === 'kids'
+        ? 'gemini-puck'
+        : 'gemini-charon';
 
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${expectedVoice}|${speed}|${cleanedText}`)
+      .update(`${lang}|${primaryVoiceTag}|${style}|${speed}|${cleanedText}`)
       .digest('hex');
 
     const cached = getCachedTts(cacheKey);
     if (cached) {
       res.setHeader('Content-Type', cached.contentType);
       res.setHeader('X-TTS-Engine', `${cached.engine}:cache`);
-      res.setHeader('X-TTS-Voice', cached.engine.replace(/^edge-/, ''));
+      res.setHeader('X-TTS-Voice', primaryVoiceTag);
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(cached.buf);
       return;
     }
 
-    // Primary: Fast Edge Neural Male Voice with degraded-shard circuit breaker & session voice pinning
-    // (Guarantees <1s synthesis & ZERO voice switching mid-story!)
-    const edgeResult = await synthesizeViaEdgeNeuralTts(
-      cleanedText,
-      lang,
-      speed,
-      preferredVoice
-    );
-    let result: TtsCacheEntry | null = edgeResult;
-    let resolvedVoice = edgeResult?.voiceName || expectedVoice;
+    let result: TtsCacheEntry | null = null;
+    let resolvedVoice = primaryVoiceTag;
 
-    // Last-resort failover ONLY if every single Edge Neural voice in the chain failed
-    if (!result) {
-      result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
-      resolvedVoice = 'gemini-charon';
+    if (requestedEdgeExplicitly) {
+      const edgeResult = await synthesizeViaEdgeNeuralTts(
+        cleanedText,
+        lang,
+        speed,
+        preferredVoice === 'edge' ? undefined : preferredVoice
+      );
+      if (edgeResult) {
+        result = edgeResult;
+        resolvedVoice = edgeResult.voiceName;
+      } else if (ttsAi) {
+        result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
+        resolvedVoice = style === 'kids' ? 'gemini-puck' : 'gemini-charon';
+      }
+    } else {
+      // #1 PRIMARY: Gemini 3.8 Flash Lite TTS ("Charon" for dignified Egyptian Arabic Fusha)
+      if (ttsAi) {
+        result = await synthesizeViaGeminiTts(cleanedText, lang, style, speed);
+        resolvedVoice = style === 'kids' ? 'gemini-puck' : 'gemini-charon';
+      }
+      // #2 BACKUP: Microsoft Edge Neural ONLY if Gemini TTS is unavailable
+      if (!result) {
+        const edgeResult = await synthesizeViaEdgeNeuralTts(cleanedText, lang, speed);
+        if (edgeResult) {
+          result = edgeResult;
+          resolvedVoice = edgeResult.voiceName;
+        }
+      }
     }
 
     if (!result) {
@@ -1427,7 +1495,7 @@ async function startServer() {
 
     const actualCacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${resolvedVoice}|${speed}|${cleanedText}`)
+      .update(`${lang}|${resolvedVoice}|${style}|${speed}|${cleanedText}`)
       .digest('hex');
     setCachedTts(actualCacheKey, result);
     res.setHeader('Content-Type', result.contentType);
@@ -1597,7 +1665,7 @@ For confirmEn: one brief warm English confirmation sentence. Leave empty if acti
     try {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
-        server: { middlewareMode: true },
+        server: { middlewareMode: true, hmr: false },
         appType: 'custom',
       });
       app.use(vite.middlewares);
@@ -1612,7 +1680,11 @@ For confirmEn: one brief warm English confirmation sentence. Leave empty if acti
             'utf-8'
           );
           const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
-          const transformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
+          const rawTransformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
+          const transformed = rawTransformed.replace(
+            /<script type="module" src="\/@vite\/client"><\/script>\s*/g,
+            ''
+          );
           res
             .status(200)
             .setHeader('Content-Type', 'text/html; charset=utf-8')

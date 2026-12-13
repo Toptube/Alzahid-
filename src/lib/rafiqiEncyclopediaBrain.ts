@@ -12,6 +12,8 @@ import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
 import { QURANIC_PROPHETS } from '../data/prophetsEncyclopediaData';
 import { PROPHETS_DEEP_RECORDS } from '../data/prophetsDeepNarrativesPart2';
 import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
+import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
+import { FIQH_DAILY_CHAPTERS } from '../data/fiqhDailyEncyclopediaData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
@@ -706,6 +708,156 @@ export function searchRafiqiEncyclopediaBrain(params: {
         score: sc + 6,
         introAr: 'إليك من «الأربعين النووية المشروحة» للإمام النووي رحمه الله:',
         introEn: 'Here from Imam al-Nawawi’s Explained Forty Hadith:',
+      });
+    }
+  }
+
+  // 0f. Al-Azhar Balanced Creed Encyclopedia (16 full chapters: Six Pillars, Al-Azhar Creed Texts, Destiny/Trials/Love)
+  const asksAqidahBroad =
+    fuzzyContainsPhrase(normRaw, 'اركان الايمان') ||
+    fuzzyContainsPhrase(normRaw, 'العقيدة الطحاوية') ||
+    fuzzyContainsPhrase(normRaw, 'جوهرة التوحيد') ||
+    fuzzyContainsPhrase(normRaw, 'حاشية الباجوري') ||
+    fuzzyContainsPhrase(normRaw, 'قواعد العقائد') ||
+    fuzzyContainsPhrase(normRaw, 'عقيدة المسلم') ||
+    fuzzyContainsPhrase(normRaw, 'حكمة الابتلاء') ||
+    fuzzyContainsPhrase(normRaw, 'مسير ام مخير') ||
+    fuzzyContainsPhrase(normRaw, 'الانس بالله') ||
+    fuzzyContainsPhrase(normRaw, 'رفض التكفير') ||
+    fuzzyContainsPhrase(normRaw, 'ضوابط الوسطية') ||
+    fuzzyContainsPhrase(normRaw, 'مراتب القدر') ||
+    rawLower.includes('pillars of iman') ||
+    rawLower.includes('tahawiyyah') ||
+    rawLower.includes('jawharat') ||
+    rawLower.includes('al-azhar creed') ||
+    rawLower.includes('qadar') ||
+    rawLower.includes('free will');
+
+  for (const ch of AQIDAH_CHAPTERS) {
+    const refsText = ch.references
+      .map((r) => `${r.bookAr} ${r.authorAr} ${r.bookEn} ${r.authorEn}`)
+      .join(' ');
+    const quranText = ch.quranEvidences
+      .map((q) => `${q.surahNameAr} ${q.arabicText} ${q.translationEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title[replyLocale] || ch.title.en} ${ch.subtitleAr} ${ch.subtitleEn}`,
+      subtitle: `${ch.rationalProofTitleAr} ${refsText} ${ch.keywords.join(' ')}`,
+      body: `${quranText} ${ch.hadithEvidence.arabicText} ${ch.rationalProofParagraphsAr.join(' ')} ${ch.editorialSummaryAr} ${ch.editorialSummaryEn} ${ch.spiritualFruitsAr.join(' ')}`,
+    });
+    const kwHit = ch.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 24 : 0) + (asksAqidahBroad ? 16 : 0);
+
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const firstQ = ch.quranEvidences[0];
+      const firstRef = ch.references[0];
+      const localizedTitle = ch.title[replyLocale] || (isAr ? ch.title.ar : ch.title.en);
+      const moduleLabelAr =
+        ch.moduleId === 'pillars'
+          ? 'العقيدة الوسطية · أركان الإيمان الستة'
+          : ch.moduleId === 'texts'
+            ? 'العقيدة الوسطية · متون الأزهر'
+            : 'العقيدة الوسطية · القدر والابتلاء والأنس بالله';
+      const moduleLabelEn =
+        ch.moduleId === 'pillars'
+          ? 'Al-Azhar Creed · Six Pillars of Iman'
+          : ch.moduleId === 'texts'
+            ? 'Al-Azhar Creed · Foundational Texts'
+            : 'Al-Azhar Creed · Destiny, Trials & Nearness';
+
+      newEncHits.push({
+        id: `tool:aqidah:${ch.id}`,
+        kind: firstQ ? 'quran' : 'entry',
+        surahNumber: firstQ?.surah,
+        ayahNumber: firstQ?.ayah,
+        sectionLabel: isAr ? moduleLabelAr : moduleLabelEn,
+        reference: `${localizedTitle} · ${isAr ? firstRef.bookAr : firstRef.bookEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ch.editorialSummaryAr} — ﴿${firstQ.arabicText}﴾ (${firstQ.surahNameAr}: ${firstQ.ayah}${firstQ.endAyah ? `-${firstQ.endAyah}` : ''})`
+            : `${ch.editorialSummaryEn} — "${firstQ.translationEn}" (${firstQ.surahNameEn} ${firstQ.surah}:${firstQ.ayah}${firstQ.endAyah ? `-${firstQ.endAyah}` : ''})`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'aqidah', branchId: ch.id },
+        score: sc + 9,
+        introAr:
+          'إليك التأصيل العقدي الموثّق من موسوعة «العقيدة الوسطية وأركان الإيمان» على منهج الأزهر الشريف (مع فصل الدليل النقلي الأصلي عن الدليل العقلي والتبسيط التحريري):',
+        introEn:
+          'Here is the verified Al-Azhar balanced creed study (separating primary Quran & Sahih Sunnah evidences, rational proofs, and editorial summary):',
+      });
+    }
+  }
+
+  // Feed ALL Daily Muslim Fiqh, Ghusl, Janazah, and Family/Trade chapters into Rafiqi
+  const asksDailyFiqhBroad =
+    fuzzyContainsPhrase(normRaw, 'فقه المسلم') ||
+    fuzzyContainsPhrase(normRaw, 'الاغتسال') ||
+    fuzzyContainsPhrase(normRaw, 'الغسل من الجنابة') ||
+    fuzzyContainsPhrase(normRaw, 'فقه الجنائز') ||
+    fuzzyContainsPhrase(normRaw, 'تغسيل الميت') ||
+    fuzzyContainsPhrase(normRaw, 'تكفين الميت') ||
+    fuzzyContainsPhrase(normRaw, 'صلاة الجنازة') ||
+    fuzzyContainsPhrase(normRaw, 'التكبيرات الاربع') ||
+    fuzzyContainsPhrase(normRaw, 'سجود السهو') ||
+    fuzzyContainsPhrase(normRaw, 'المسح على الخفين') ||
+    fuzzyContainsPhrase(normRaw, 'التيمم') ||
+    fuzzyContainsPhrase(normRaw, 'الصدقة الجارية للميت') ||
+    rawLower.includes('ghusl') ||
+    rawLower.includes('janazah') ||
+    rawLower.includes('tayammum') ||
+    rawLower.includes('sujud al-sahw') ||
+    rawLower.includes('daily muslim fiqh');
+
+  for (const ch of FIQH_DAILY_CHAPTERS) {
+    const stepsText = ch.steps.map((s) => `${s.titleAr} ${s.detailAr} ${s.titleEn} ${s.detailEn}`).join(' ');
+    const quranText = ch.quranEvidences
+      .map((q) => `${q.surahNameAr} ${q.arabicText} ${q.translationEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title[replyLocale] || ch.title.en} ${ch.subtitleAr} ${ch.subtitleEn}`,
+      subtitle: `${ch.rulingTitleAr} ${ch.keywords.join(' ')}`,
+      body: `${quranText} ${ch.hadithEvidence.arabicText} ${stepsText} ${ch.editorialSummaryAr} ${ch.editorialSummaryEn}`,
+    });
+    const kwHit = ch.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 26 : 0) + (asksDailyFiqhBroad ? 14 : 0);
+
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const firstQ = ch.quranEvidences[0];
+      const firstRef = ch.references[0];
+      const localizedTitle = ch.title[replyLocale] || (isAr ? ch.title.ar : ch.title.en);
+      const modLabelAr =
+        ch.moduleId === 'daily'
+          ? 'الفقه والشريعة · فقه المسلم اليومي'
+          : ch.moduleId === 'janazah'
+            ? 'الفقه والشريعة · فقه الجنائز'
+            : 'الفقه والشريعة · الأسرة والمعاملات';
+      const modLabelEn =
+        ch.moduleId === 'daily'
+          ? 'Fiqh & Shariah · Daily Muslim Guide'
+          : ch.moduleId === 'janazah'
+            ? 'Fiqh & Shariah · Funeral Fiqh'
+            : 'Fiqh & Shariah · Family & Halal Trade';
+
+      newEncHits.push({
+        id: `tool:fiqh_daily:${ch.id}`,
+        kind: firstQ ? 'quran' : 'entry',
+        surahNumber: firstQ?.surah,
+        ayahNumber: firstQ?.ayah,
+        sectionLabel: isAr ? modLabelAr : modLabelEn,
+        reference: `${localizedTitle} · ${isAr ? firstRef.bookAr : firstRef.bookEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ch.editorialSummaryAr} — ﴿${firstQ.arabicText}﴾ (${firstQ.surahNameAr}: ${firstQ.ayah}${firstQ.endAyah ? `-${firstQ.endAyah}` : ''})`
+            : `${ch.editorialSummaryEn} — "${firstQ.translationEn}" (${firstQ.surahNameEn} ${firstQ.surah}:${firstQ.ayah}${firstQ.endAyah ? `-${firstQ.endAyah}` : ''})`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: ch.id },
+        score: sc + 10,
+        isFatwa: true,
+        introAr:
+          'إليك البيان الفقهي الموثّق خطوة بخطوة من موسوعة «الفقه والشريعة وفقه المسلم اليومي» (على هدي الكتاب والسنّة ومنهج المذاهب الأربعة والأزهر الشريف):',
+        introEn:
+          'Here is the verified step-by-step guidance from the Fiqh & Daily Muslim Encyclopedia (grounded in Quran, Sahih Sunnah, and mainstream Sunni scholarship):',
       });
     }
   }

@@ -29,7 +29,9 @@ import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { AlZahidInteractiveHero } from '../components/home/AlZahidInteractiveHero';
+import { ContinueReadingBanner } from '../components/common/ContinueReadingBanner';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
+import { formatDigits } from '../lib/arabicDigits';
 import { getTodayKey, loadDailyTasksState } from '../lib/dailyTasksService';
 import {
   getTotalFastingDaysCount,
@@ -298,6 +300,11 @@ export const HomePage: React.FC = () => {
       />
 
       {/* =====================================================================
+          1B. CLOUD-SYNCED "CONTINUE WHERE YOU LEFT OFF" RESUME BAR
+          ===================================================================== */}
+      <ContinueReadingBanner maxRecent={4} />
+
+      {/* =====================================================================
           2. INTERACTIVE DAILY SANCTUARY («وردك التفاعلي اليوم»)
           ===================================================================== */}
       <section className="space-y-4">
@@ -324,7 +331,9 @@ export const HomePage: React.FC = () => {
                 <span>{isAr ? 'سبحة سريعة فورية' : 'Instant Mini Tasbih'}</span>
               </span>
               <span className="text-xs text-white/80 tabular-nums">
-                {isAr ? `اليوم: ${progress.tasbihToday}` : `Today: ${progress.tasbihToday}`}
+                {isAr
+                  ? `اليوم: ${formatDigits(progress.tasbihToday, true)}`
+                  : `Today: ${progress.tasbihToday}`}
               </span>
             </div>
 
@@ -336,7 +345,7 @@ export const HomePage: React.FC = () => {
                 className="w-32 h-32 rounded-full border-4 border-[var(--zahed-gold)] bg-white/10 hover:bg-white/15 active:scale-95 flex flex-col items-center justify-center gap-1 cursor-pointer select-none transition-all shadow-md"
               >
                 <span className="font-editorial text-3xl font-bold tabular-nums text-white">
-                  {miniCount}
+                  {formatDigits(miniCount, isAr)}
                 </span>
                 <span className="text-xs font-bold text-[var(--zahed-gold)] px-2 leading-tight">
                   {isAr ? activeTasbih.ar : activeTasbih.en}

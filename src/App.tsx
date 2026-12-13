@@ -5,15 +5,23 @@
 
 import React, { useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CmsProvider, useCms } from './context/CmsContext';
 import { ContentProvider } from './context/ContentContext';
 import { ChatbotProvider } from './context/ChatbotContext';
 import { AppProvider, useApp } from './context/AppContext';
 import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
+import { ArabicDigitsGuard } from './components/common/ArabicDigitsGuard';
 import { FounderMessageModal } from './components/home/FounderMessageModal';
 import { WelcomeAuthModal } from './components/account/WelcomeAuthModal';
+import { ENCYCLOPEDIA_MAP } from './data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from './data/scholarsRegistry';
+import { buildCleanPath } from './lib/cleanRoutes';
+import {
+  recordReadingProgress,
+  syncReadingProgressFromCloud,
+} from './lib/readingProgressService';
 import { HomePage } from './pages/HomePage';
 import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
 import { EntryDetailPage } from './pages/EntryDetailPage';
@@ -33,6 +41,7 @@ import { GroupKhatmahPage } from './pages/GroupKhatmahPage';
 
 const AppRouter: React.FC = () => {
   const { route } = useApp();
+  const { user, authReady } = useAuth();
   const { trackRouteView, trackClickEvent } = useCms();
 
   const routePathKey =
@@ -49,6 +58,56 @@ const AppRouter: React.FC = () => {
             : route.view === 'custom_page'
               ? `page/${route.slug}`
               : route.view;
+
+  // Hydrate cloud-synced "Continue Where You Left Off" checkpoints once verified user signs in
+  useEffect(() => {
+    if (!authReady || !user?.uid || !user.emailVerified) return;
+    void syncReadingProgressFromCloud(user.uid);
+  }, [authReady, user?.uid, user?.emailVerified]);
+
+  // Automatically record reading checkpoints across all encyclopedias & scholars
+  // (Aqidah chapters/hadiths record their exact granular chapter directly inside AqidahEncyclopediaWorkspace)
+  useEffect(() => {
+    const cleanPath = buildCleanPath(route);
+    if (route.view === 'encyclopedia') {
+      if (route.slug === 'aqidah' || route.slug === 'fiqh' || route.slug === 'my-library') return;
+      const enc = ENCYCLOPEDIA_MAP[route.slug];
+      if (!enc) return;
+      const branch = route.branchId
+        ? enc.branches.find((b) => b.id === route.branchId)
+        : undefined;
+      recordReadingProgress({
+        sectionId: enc.id,
+        titleAr: branch ? `${enc.shortTitle.ar}: ${branch.title.ar}` : enc.title.ar,
+        titleEn: branch ? `${enc.shortTitle.en}: ${branch.title.en}` : enc.title.en,
+        subtitleAr: enc.subtitle.ar,
+        subtitleEn: enc.subtitle.en,
+        routePath: cleanPath,
+        itemId: route.branchId,
+      });
+    } else if (route.view === 'scholar') {
+      const scholar = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === route.scholarId);
+      if (!scholar) return;
+      recordReadingProgress({
+        sectionId: `scholar_${scholar.id}`,
+        titleAr: scholar.name.ar,
+        titleEn: scholar.name.en,
+        subtitleAr: scholar.epithet.ar,
+        subtitleEn: scholar.epithet.en,
+        routePath: cleanPath,
+        itemId: route.chapterId || route.volumeId,
+      });
+    } else if (route.view === 'memorization') {
+      recordReadingProgress({
+        sectionId: 'memorization',
+        titleAr: 'مدرب الحفظ والتسميع القرآني',
+        titleEn: 'Quran Memorization Coach',
+        subtitleAr: 'مواصلة الحفظ والمراجعة اليومية',
+        subtitleEn: 'Resume daily Quran memorization',
+        routePath: cleanPath,
+      });
+    }
+  }, [route]);
 
   // Quota-efficient batched route view tracking
   useEffect(() => {
@@ -127,6 +186,7 @@ export default function App() {
             <ChatbotProvider>
               <AppProvider>
                 <BackgroundAudioProvider>
+                  <ArabicDigitsGuard />
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>

@@ -185,6 +185,63 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidReadingProgress(data, userId, sectionId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'sectionId',
+          'titleAr',
+          'titleEn',
+          'subtitleAr',
+          'subtitleEn',
+          'routePath',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'sectionId',
+          'titleAr',
+          'titleEn',
+          'subtitleAr',
+          'subtitleEn',
+          'routePath',
+          'itemId',
+          'updatedAtMs',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.id == sectionId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.sectionId is string
+        && isValidId(data.sectionId)
+        && data.sectionId.size() <= 64
+        && data.sectionId == sectionId
+        && data.titleAr is string
+        && data.titleAr.size() >= 1
+        && data.titleAr.size() <= 200
+        && data.titleEn is string
+        && data.titleEn.size() >= 1
+        && data.titleEn.size() <= 200
+        && data.subtitleAr is string
+        && data.subtitleAr.size() <= 200
+        && data.subtitleEn is string
+        && data.subtitleEn.size() <= 200
+        && data.routePath is string
+        && data.routePath.size() >= 1
+        && data.routePath.size() <= 240
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 120))
+        && data.updatedAtMs is number
+        && data.updatedAtMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
     function isValidContentEntry(data, entryId) {
       return data.keys().hasAll([
           'id',
@@ -881,6 +938,39 @@ service cloud.firestore {
           ]);
 
         allow delete: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+      }
+
+      // Cloud-synced "Continue Where You Left Off" Reading Checkpoints
+      match /reading_progress/{sectionId} {
+        allow get: if isValidId(userId) && isValidId(sectionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(sectionId)
+          && isOwner(userId)
+          && isValidReadingProgress(incoming(), userId, sectionId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(sectionId)
+          && isOwner(userId)
+          && isValidReadingProgress(incoming(), userId, sectionId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().sectionId == existing().sectionId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'titleAr',
+            'titleEn',
+            'subtitleAr',
+            'subtitleEn',
+            'routePath',
+            'itemId',
+            'updatedAtMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(sectionId) && isOwner(userId);
       }
     }
 

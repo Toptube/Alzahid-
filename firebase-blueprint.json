@@ -137,6 +137,66 @@
       },
       "required": ["id", "ownerId", "type", "encyclopediaId", "createdAt"]
     },
+    "UserReadingProgress": {
+      "title": "UserReadingProgress",
+      "description": "Cloud-synced per-section reading checkpoint allowing verified members to resume from the exact chapter or page across devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titleAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subtitleAr": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitleEn": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "routePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "sectionId", "titleAr", "titleEn", "subtitleAr", "subtitleEn", "routePath", "updatedAtMs", "updatedAt"]
+    },
     "UserReminder": {
       "title": "UserReminder",
       "description": "Personal study reminder or task with optional due date/time belonging to a signed-in member.",
@@ -944,6 +1004,10 @@
     "/users/{userId}/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/UserReminder" },
       "description": "Personal reminders and tasks owned by userId."
+    },
+    "/users/{userId}/reading_progress/{sectionId}": {
+      "schema": { "$ref": "#/entities/UserReadingProgress" },
+      "description": "Personal cloud-synced Continue Where You Left Off reading checkpoints owned by userId."
     },
     "/roles/{userId}": {
       "schema": { "$ref": "#/entities/RoleAssignment" },

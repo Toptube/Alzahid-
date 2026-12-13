@@ -1,5 +1,11 @@
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
+import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { FOUNDATIONAL_CONTENT_RECORDS } from '../data/foundationalEntries';
+
+const CORE_ENC_COUNT = ENCYCLOPEDIAS.length;
+const SCHOLARS_ENC_COUNT = SCHOLARS_ENCYCLOPEDIAS.length;
+const TOTAL_ENC_COUNT = CORE_ENC_COUNT + SCHOLARS_ENC_COUNT;
+const toArNum = (n: number) => n.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 import { PROPHET_STORIES } from '../data/budsProphetStories';
 import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
 import {
@@ -1136,14 +1142,14 @@ export function answerWithAlZahidEngine(params: {
         'al-zahid sections',
       ],
       id: 'tool:all-35-encyclopedias',
-      sectionAr: 'منظومة الزاهد الشاملة (٣٥ موسوعة موثّقة)',
-      sectionEn: 'Complete Al-Zahid Ecosystem (35 Verified Encyclopedias)',
-      refAr: '٢٢ موسوعة تفاعلية حية + ١٣ موسوعة لكبار علماء الأزهر والأمة = ٣٥ موسوعة',
-      refEn: '22 Living Interactive Encyclopedias + 13 Grand Scholars Encyclopedias = 35 Encyclopedias',
-      snippetAr: 'يضم «الزاهد» ٣٥ موسوعة متكاملة: ٢٢ موسوعة أساسية (القرآن الكريم، التفسير، الحديث، العقيدة، الفقه والمواريث والزكاة، اليقين، السيرة والتاريخ، الأذكار، الصوتيات، الأسرة، المرأة، الشباب، براعم الزاهد، الحضارة، اللسان العربي، القيم، الدعوة، المسلم العالمي، وغيرها) + ١٣ موسوعة شاملة لكبار العلماء والمقارنة العلمية بينهم.',
-      snippetEn: 'Al-Zahid unites 35 encyclopedias: 22 living interactive encyclopedias (Quran, Tafsir, Hadith, Creed, Fiqh, Inheritance, Zakah, Yaqeen, Seerah, Adhkar, Family, Youth, Buds, Civilization, Language & more) plus 13 Grand Scholars encyclopedias with side-by-side comparison.',
-      replyAr: 'يضم «الزاهد» ٣٥ موسوعة موثّقة في منظومة واحدة متكاملة: ٢٢ موسوعة معرفية وتفاعلية حية (القرآن، الحديث، الفقه والمواريث والزكاة، اليقين، السيرة، الأذكار، الأسرة، الشباب، براعم الزاهد، وغيرها) + ١٣ موسوعة كاملة لكبار العلماء! يمكنك سؤالي عن أي موضوع داخل أي موسوعة منها، أو استعراض الدليل الشامل مباشرة:',
-      replyEn: 'Al-Zahid brings together 35 verified encyclopedias in one unified ecosystem: 22 living interactive encyclopedias plus 13 complete Grand Scholars encyclopedias! Ask me about any topic inside them or browse the full hub:',
+      sectionAr: `منظومة الزاهد الشاملة (${toArNum(TOTAL_ENC_COUNT)} موسوعة موثّقة)`,
+      sectionEn: `Complete Al-Zahid Ecosystem (${TOTAL_ENC_COUNT} Verified Encyclopedias)`,
+      refAr: `${toArNum(CORE_ENC_COUNT)} موسوعة وقسماً رئيسياً + ${toArNum(SCHOLARS_ENC_COUNT)} موسوعة لكبار علماء الأزهر والأمة = ${toArNum(TOTAL_ENC_COUNT)} موسوعة`,
+      refEn: `${CORE_ENC_COUNT} Living Core Encyclopedias & Modules + ${SCHOLARS_ENC_COUNT} Grand Scholars Encyclopedias = ${TOTAL_ENC_COUNT} Encyclopedias`,
+      snippetAr: `يضم «الزاهد» ${toArNum(TOTAL_ENC_COUNT)} موسوعة متكاملة: ${toArNum(CORE_ENC_COUNT)} موسوعة وقسماً رئيسياً (القرآن الكريم، التفسير، الأحاديث القدسية والنبوية، شجرة الأنبياء، السيرة والتاريخ، العقيدة، الفقه والفتاوى والمواريث والزكاة، اليقين، الأذكار، الصوتيات، الأسرة، المرأة، الرجل، الشباب، براعم الزاهد، التزكية، وغيرها) + ${toArNum(SCHOLARS_ENC_COUNT)} موسوعة شاملة لكبار العلماء والمقارنة العلمية بينهم.`,
+      snippetEn: `Al-Zahid unites ${TOTAL_ENC_COUNT} encyclopedias: ${CORE_ENC_COUNT} living interactive encyclopedias & modules (Quran, Tafsir, Hadith, Prophets Tree, Seerah, Creed, Fiqh & Fatwas, Yaqeen, Adhkar, Family, Woman, Youth, Buds, Tazkiyah & more) plus ${SCHOLARS_ENC_COUNT} Grand Scholars encyclopedias with side-by-side comparison.`,
+      replyAr: `يضم «الزاهد» ${toArNum(TOTAL_ENC_COUNT)} موسوعة موثّقة في منظومة واحدة متكاملة: ${toArNum(CORE_ENC_COUNT)} موسوعة وقسماً رئيسياً تفاعلياً (القرآن، التفسير، الأحاديث القدسية والنبوية، شجرة الأنبياء، السيرة، العقيدة، الفقه والفتاوى، اليقين، الأذكار، الأسرة، الشباب، براعم الزاهد، وغيرها) + ${toArNum(SCHOLARS_ENC_COUNT)} موسوعة كاملة لكبار العلماء! يمكنك سؤالي عن أي موضوع داخل أي موسوعة منها، أو استعراض الدليل الشامل مباشرة:`,
+      replyEn: `Al-Zahid brings together ${TOTAL_ENC_COUNT} verified encyclopedias in one unified ecosystem: ${CORE_ENC_COUNT} living interactive encyclopedias & modules plus ${SCHOLARS_ENC_COUNT} complete Grand Scholars encyclopedias! Ask me about any topic inside them or browse the full hub:`,
       route: { view: 'home' },
     },
     {
@@ -1342,8 +1348,8 @@ export function answerWithAlZahidEngine(params: {
       id: 'tool:alzahid-full-overview',
       sectionAr: 'الدليل التعريفي الشامل لموسوعة الزاهد',
       sectionEn: 'Complete Overview of Al-Zahid Islamic Encyclopedia',
-      refAr: '٣٥ موسوعة علمية ومعرفية · ١٣ عالماً أزهرياً · ٩ لغات · يعمل أوفلاين ومجاناً ١٠٠٪',
-      refEn: '35 Verified Encyclopedias · 13 Al-Azhar Grand Scholars · 9 Languages · 100% Free & Offline-Ready',
+      refAr: `${toArNum(TOTAL_ENC_COUNT)} موسوعة علمية ومعرفية · ${toArNum(SCHOLARS_ENC_COUNT)} عالماً أزهرياً · ٩ لغات · يعمل أوفلاين ومجاناً ١٠٠٪`,
+      refEn: `${TOTAL_ENC_COUNT} Verified Encyclopedias · ${SCHOLARS_ENC_COUNT} Al-Azhar Grand Scholars · 9 Languages · 100% Free & Offline-Ready`,
       snippetAr:
         'موسوعة الزاهد هي بيتك الرقمي المتكامل للعلم والعبادة والأسرة: المصحف الشريف بـ ٢٧٠+ قارئاً وميزة الترديد خلف القارئ و٦ تفاسير بـ ٩ لغات، الشجرة الموضوعية للتدبر، مدرب الحفظ والتسميع الصوتي المجاني بتقييم التجويد، خطة الختمة الفردية والختمة الجماعية بالرابط (٣٠ جزءاً بالمزامنة الفورية)، ١٥٣+ محطة راديو إسلامي مباشر مع تسجيل MP3، دواوين الحديث التسعة، مكتبة كبار العلماء الأزهريين (١٣ موسوعة مع مقارنة الآراء)، فقه السنّة الكامل، حاسبتا المواريث والزكاة المستقلتان، اليقين والبراهين مع شهادات الإتمام، العقيدة وأسماء الله الـ ٩٩، السيرة والتاريخ والحضارة، الأذكار والمسبحة ومواقيت الصلاة والقبلة وتنبيهات المتصفح الخارجية، وضع الرفيق اليومي، التزكية والأخلاق، الأسرة والمجتمع وشجرة العائلة وتحدّي الأسرة الأسبوعي، عالم براعم الزاهد بـ ٢٣ حلقة قصص أنبياء وألعاب «يلا نلعب» والإذاعة المدرسية المتجددة للطباعة، واستوديو البطاقات الدعائية بباقة الأسبوع الإيماني (٧ أيام) وميزة التضمين المباشر للمواقع.',
       snippetEn:
@@ -2395,6 +2401,51 @@ export function answerWithAlZahidEngine(params: {
         es: 'Abre directamente las Rutas Guiadas y Certificados de Certeza y Pruebas para seguir las 3 rutas y descargar tu certificado HD:',
       },
       route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'tracks' },
+    },
+    {
+      patterns: [
+        'موسوعة العقيدة',
+        'العقيدة الوسطية',
+        'اركان الايمان الستة',
+        'أركان الإيمان الستة',
+        'متون العقيدة',
+        'العقيدة الازهرية',
+        'العقيدة الأزهرية',
+        'العقيدة الطحاوية',
+        'جوهرة التوحيد',
+        'حاشية الباجوري',
+        'عقيدة المسلم',
+        'القدر والابتلاء',
+        'islamic creed',
+        'six pillars of faith',
+        'six pillars of iman',
+        'al-azhar creed',
+        'credo islamico',
+        'croyance islamique',
+      ],
+      id: 'tool:aqidah-creed-encyclopedia',
+      sectionAr: 'موسوعة العقيدة الوسطية وأركان الإيمان',
+      sectionEn: 'Al-Azhar Balanced Creed & Six Pillars',
+      refAr: 'العقيدة وعلوم الدين · ١٦ باباً موثّقاً + أسماء الله الـ ٩٩ + الأربعون النووية',
+      refEn: 'Creed & Islamic Sciences · 16 Deep Chapters + 99 Names + 40 Nawawi',
+      snippetAr:
+        'تضم موسوعة العقيدة ٣ محاور كبرى: أركان الإيمان الستة كاملة، ومتون العقيدة الوسطية الأزهرية (الطحاوية، جوهرة التوحيد والباجوري، الغزالي، شلتوت، والإمام الطيب)، وباب القدر والابتلاء والأنس بالله وضوابط الوسطية، مع القراءة الصوتية الموحدة وتلاوة الشيخ محمد جبريل للآيات.',
+      snippetEn:
+        'Features 3 comprehensive modules: the Six Pillars of Iman, Al-Azhar moderate creed classics (Al-Tahawiyyah, Jawharat al-Tawhid, Al-Ghazali, Shaltout, Grand Imam Al-Tayeb), and Destiny, Trials & Intimacy with Allah — with unified audio and Sheikh Jibril Quran recitation.',
+      replyAr:
+        'تفضّل بالدخول مباشرةً إلى «موسوعة العقيدة الوسطية وأركان الإيمان» الموثّقة على منهج الأزهر الشريف (بثلاث طبقات علمية واضحة: الدليل النقلي، الدليل العقلي، والتبسيط التحريري):',
+      replyEn:
+        'Open the Al-Azhar Balanced Creed & Six Pillars Encyclopedia directly (with strict separation between Quran/Sunnah texts, rational proofs, and editorial summary):',
+      replyByLocale: {
+        es: 'Abre directamente la Enciclopedia de Credo Moderado de Al-Azhar y los Seis Pilares de la Fe:',
+        fr: 'Ouvrez directement l’Encyclopédie de la Croyance Équilibrée d’Al-Azhar et des Six Piliers de la Foi :',
+        de: 'Öffnen Sie direkt die Al-Azhar-Enzyklopädie der ausgewogenen Glaubenslehre und der sechs Säulen des Glaubens:',
+        tr: 'El-Ezher Dengeli Akide ve İmanın Altı Esası Ansiklopedisini doğrudan açın:',
+        id: 'Buka langsung Ensiklopedia Akidah Wasathiyyah Al-Azhar dan Rukun Iman:',
+        nl: 'Open direct de Al-Azhar Encyclopedie van Evenwichtige Geloofsleer en de Zes Zuilen van Geloof:',
+        it: 'Apri direttamente l’Enciclopedia del Credo Moderato di Al-Azhar e dei Sei Pilastri della Fede:',
+      },
+      route: { view: 'encyclopedia', slug: 'aqidah' },
     },
     {
       patterns: [
