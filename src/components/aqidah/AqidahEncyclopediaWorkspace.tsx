@@ -38,6 +38,7 @@ import {
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { ContinueReadingBanner } from '../common/ContinueReadingBanner';
 import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
+import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { AsmaUlHusnaWorkspace } from './AsmaUlHusnaWorkspace';
 import { NawawiFortyWorkspace } from './NawawiFortyWorkspace';
 
@@ -97,20 +98,75 @@ function resolveAqidahView(branchId?: string): AqidahViewState {
   return { kind: 'hub' };
 }
 
-function buildOrderedSpeechSegments(chapter: AqidahChapter): SpeechSegment[] {
+function buildOrderedSpeechSegments(
+  chapter: AqidahChapter,
+  activeLocale: string
+): SpeechSegment[] {
   const segs: SpeechSegment[] = [];
+  const isAr = activeLocale === 'ar';
 
+  if (isAr) {
+    segs.push({
+      kind: 'tts',
+      lang: 'ar',
+      style: 'scholar',
+      text: `${chapter.title.ar}. ${chapter.subtitleAr}. أولاً: الدليل النقلي الأصلي من كتاب الله عز وجل.`,
+    });
+
+    for (const q of chapter.quranEvidences) {
+      segs.push({
+        kind: 'tts',
+        lang: 'ar',
+        style: 'scholar',
+        text: `قال الله تعالى في ${q.surahNameAr}:`,
+      });
+      segs.push({
+        kind: 'quran',
+        ref: {
+          surah: q.surah,
+          fromAyah: q.ayah,
+          toAyah: q.endAyah,
+        },
+      });
+    }
+
+    segs.push({
+      kind: 'tts',
+      lang: 'ar',
+      style: 'hadith',
+      text: `ومن السنة النبوية الصحيحة، عن ${chapter.hadithEvidence.narratorAr}: ${chapter.hadithEvidence.arabicText}. المصدر: ${chapter.hadithEvidence.sourceAr}.`,
+    });
+
+    segs.push({
+      kind: 'tts',
+      lang: 'ar',
+      style: 'scholar',
+      text: `ثانياً: ${chapter.rationalProofTitleAr}. ${chapter.rationalProofParagraphsAr.join(' ')}`,
+    });
+
+    segs.push({
+      kind: 'tts',
+      lang: 'ar',
+      style: 'scholar',
+      text: `ثالثاً: التبسيط التحريري والأثر الإيماني في الحياة. ${chapter.editorialSummaryAr} ومن أبرز ثمرات هذا الأصل الإيماني: ${chapter.spiritualFruitsAr.join('، ')}.`,
+    });
+    return segs;
+  }
+
+  // Non-Arabic locales: speak explanations natively in activeLocale + Sheikh Jibril verbatim Arabic Quran recitation
   segs.push({
     kind: 'tts',
+    lang: activeLocale,
     style: 'scholar',
-    text: `${chapter.title.ar}. ${chapter.subtitleAr}. أولاً: الدليل النقلي الأصلي من كتاب الله عز وجل.`,
+    text: `${chapter.title.en}. ${chapter.subtitleEn}. First, the scriptural evidence from the Noble Quran.`,
   });
 
   for (const q of chapter.quranEvidences) {
     segs.push({
       kind: 'tts',
+      lang: activeLocale,
       style: 'scholar',
-      text: `قال الله تعالى في ${q.surahNameAr}:`,
+      text: `Allah says in ${q.surahNameEn}:`,
     });
     segs.push({
       kind: 'quran',
@@ -120,24 +176,35 @@ function buildOrderedSpeechSegments(chapter: AqidahChapter): SpeechSegment[] {
         toAyah: q.endAyah,
       },
     });
+    if (q.translationEn) {
+      segs.push({
+        kind: 'tts',
+        lang: activeLocale,
+        style: 'scholar',
+        text: `Meaning: ${q.translationEn}`,
+      });
+    }
   }
 
   segs.push({
     kind: 'tts',
+    lang: activeLocale,
     style: 'hadith',
-    text: `ومن السنة النبوية الصحيحة، عن ${chapter.hadithEvidence.narratorAr}: ${chapter.hadithEvidence.arabicText}. المصدر: ${chapter.hadithEvidence.sourceAr}.`,
+    text: `From the authentic Sunnah, narrated by ${chapter.hadithEvidence.narratorEn}: ${chapter.hadithEvidence.translationEn}. Source: ${chapter.hadithEvidence.sourceEn}.`,
   });
 
   segs.push({
     kind: 'tts',
+    lang: activeLocale,
     style: 'scholar',
-    text: `ثانياً: ${chapter.rationalProofTitleAr}. ${chapter.rationalProofParagraphsAr.join(' ')}`,
+    text: `Second, ${chapter.rationalProofTitleEn}. ${chapter.rationalProofParagraphsEn.join(' ')}`,
   });
 
   segs.push({
     kind: 'tts',
+    lang: activeLocale,
     style: 'scholar',
-    text: `ثالثاً: التبسيط التحريري والأثر الإيماني في الحياة. ${chapter.editorialSummaryAr} ومن أبرز ثمرات هذا الأصل الإيماني: ${chapter.spiritualFruitsAr.join('، ')}.`,
+    text: `Third, practical reflection and spiritual fruits. ${chapter.editorialSummaryEn} ${chapter.spiritualFruitsEn.join('. ')}.`,
   });
 
   return segs;
@@ -684,29 +751,32 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
   if (view.kind === 'asma') {
     return (
       <div className="space-y-4">
-        <nav className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+              {isAr ? 'أسماء الله الحسنى الـ ٩٩' : 'The 99 Beautiful Names of Allah'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'aqidah' })}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <BackIcon className="w-4 h-4" />
-              <span>{isAr ? 'الرجوع إلى العقيدة وعلوم الدين' : 'Back to Creed & Sciences'}</span>
+              <BackIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'العقيدة وعلوم الدين' : 'Creed Hub'}</span>
             </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
               <span>{isAr ? 'الرئيسية' : 'Home'}</span>
             </button>
           </div>
-          <span className="text-xs font-bold text-[var(--accent-secondary)]">
-            {isAr ? 'العقيدة وعلوم الدين › أسماء الله الحسنى الـ ٩٩' : 'Creed › 99 Names of Allah'}
-          </span>
-        </nav>
+        </div>
 
         <AsmaUlHusnaWorkspace />
       </div>
@@ -719,29 +789,32 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
   if (view.kind === 'nawawi') {
     return (
       <div className="space-y-4">
-        <nav className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+              {isAr ? 'الأربعون النووية مشروحة' : 'Al-Nawawi’s Forty Hadith'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'aqidah' })}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <BackIcon className="w-4 h-4" />
-              <span>{isAr ? 'الرجوع إلى العقيدة وعلوم الدين' : 'Back to Creed & Sciences'}</span>
+              <BackIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'العقيدة وعلوم الدين' : 'Creed Hub'}</span>
             </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
               <span>{isAr ? 'الرئيسية' : 'Home'}</span>
             </button>
           </div>
-          <span className="text-xs font-bold text-[var(--accent-secondary)]">
-            {isAr ? 'العقيدة وعلوم الدين › الأربعون النووية مشروحة' : 'Creed › Al-Nawawi’s 40 Hadith'}
-          </span>
-        </nav>
+        </div>
 
         <NawawiFortyWorkspace initialHadithNumber={view.hadithNumber} />
       </div>
@@ -776,32 +849,34 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
       : modChapters;
 
     return (
-      <div className="space-y-5">
-        {/* Clean Back & Breadcrumb Bar */}
-        <nav className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-4">
+        {/* Secondary Emerald Sub-Section Bar */}
+        <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+              {modTitle}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'aqidah' })}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <BackIcon className="w-4 h-4" />
-              <span>{isAr ? 'الرجوع إلى العقيدة وعلوم الدين' : 'Back to Creed & Sciences'}</span>
+              <BackIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'العقيدة وعلوم الدين' : 'Creed Hub'}</span>
             </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
               <span>{isAr ? 'الرئيسية' : 'Home'}</span>
             </button>
           </div>
-
-          <span className="text-xs font-bold text-[var(--accent-secondary)]">
-            {isAr ? `العقيدة وعلوم الدين › ${modTitle}` : `Creed › ${modTitle}`}
-          </span>
-        </nav>
+        </div>
 
         {/* Focused Section Header + Search */}
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5 shadow-xs">
@@ -922,15 +997,23 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
       ? parentModuleChapters[activeIndex + 1]
       : null;
 
-  const speechSegments = buildOrderedSpeechSegments(activeChapter);
-  const fullPlainSpeechText = [
-    activeChapter.title.ar,
-    activeChapter.subtitleAr,
-    ...activeChapter.quranEvidences.map((q) => q.arabicText),
-    activeChapter.hadithEvidence.arabicText,
-    ...activeChapter.rationalProofParagraphsAr,
-    activeChapter.editorialSummaryAr,
-  ].join('\n\n');
+  const speechSegments = buildOrderedSpeechSegments(activeChapter, locale);
+  const fullPlainSpeechText = isAr
+    ? [
+        activeChapter.title.ar,
+        activeChapter.subtitleAr,
+        ...activeChapter.quranEvidences.map((q) => q.arabicText),
+        activeChapter.hadithEvidence.arabicText,
+        ...activeChapter.rationalProofParagraphsAr,
+        activeChapter.editorialSummaryAr,
+      ].join('\n\n')
+    : [
+        activeChapter.title.en,
+        activeChapter.subtitleEn,
+        activeChapter.hadithEvidence.translationEn,
+        ...activeChapter.rationalProofParagraphsEn,
+        activeChapter.editorialSummaryEn,
+      ].join('\n\n');
 
   const handleCopyChapter = async () => {
     const lines = [
@@ -989,10 +1072,11 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
   const parentBranchId = MODULE_BRANCH_ID[activeChapter.moduleId];
 
   return (
-    <div className="space-y-5">
-      {/* Clean Dedicated Navigation Bar: Back to List · Back to Aqidah Hub · Home · Prev/Next */}
-      <nav className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4">
+      {/* Secondary Emerald Sub-Section Indicator Bar */}
+      <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
           <button
             type="button"
             onClick={() =>
@@ -1002,18 +1086,32 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
                 branchId: parentBranchId,
               })
             }
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline truncate cursor-pointer"
           >
-            <BackIcon className="w-4 h-4" />
-            <span>
-              {isAr ? `الرجوع إلى ${parentModuleTitle}` : `Back to ${parentModuleTitle}`}
-            </span>
+            {parentModuleTitle}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              navigate({
+                view: 'encyclopedia',
+                slug: 'aqidah',
+                branchId: parentBranchId,
+              })
+            }
+            className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          >
+            <BackIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>{isAr ? 'قائمة القسم' : 'Section List'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate({ view: 'encyclopedia', slug: 'aqidah' })}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--zahed-gold)] cursor-pointer"
           >
             {isAr ? 'العقيدة وعلوم الدين' : 'Creed Hub'}
           </button>
@@ -1021,55 +1119,55 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
           <button
             type="button"
             onClick={() => navigate({ view: 'home' })}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap hover:border-[var(--zahed-gold)] cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5 shrink-0" />
             <span>{isAr ? 'الرئيسية' : 'Home'}</span>
           </button>
         </div>
+      </div>
 
-        {/* Top Prev / Next Chapter Switcher */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={!prevChapter}
-            onClick={() =>
-              prevChapter &&
-              navigate({ view: 'encyclopedia', slug: 'aqidah', branchId: prevChapter.id })
-            }
-            className="min-h-[36px] px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--zahed-gold)]"
-          >
-            <PrevIcon className="w-3.5 h-3.5" />
-            <span>{ui.prevChapter}</span>
-          </button>
+      {/* Compact Prev / Next Chapter Switcher */}
+      <nav className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2">
+        <button
+          type="button"
+          disabled={!prevChapter}
+          onClick={() =>
+            prevChapter &&
+            navigate({ view: 'encyclopedia', slug: 'aqidah', branchId: prevChapter.id })
+          }
+          className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--zahed-gold)]"
+        >
+          <PrevIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>{ui.prevChapter}</span>
+        </button>
 
-          <span className="px-2.5 text-xs font-bold text-[var(--text-muted)] tabular-nums">
-            {formatDigits(activeIndex + 1, isAr)} / {formatDigits(parentModuleChapters.length, isAr)}
-          </span>
+        <span className="px-2 text-xs font-bold text-[var(--text-muted)] tabular-nums">
+          {formatDigits(activeIndex + 1, isAr)} / {formatDigits(parentModuleChapters.length, isAr)}
+        </span>
 
-          <button
-            type="button"
-            disabled={!nextChapter}
-            onClick={() =>
-              nextChapter &&
-              navigate({ view: 'encyclopedia', slug: 'aqidah', branchId: nextChapter.id })
-            }
-            className="min-h-[36px] px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--zahed-gold)]"
-          >
-            <span>{ui.nextChapter}</span>
-            <NextIcon className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={!nextChapter}
+          onClick={() =>
+            nextChapter &&
+            navigate({ view: 'encyclopedia', slug: 'aqidah', branchId: nextChapter.id })
+          }
+          className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:border-[var(--zahed-gold)]"
+        >
+          <span>{ui.nextChapter}</span>
+          <NextIcon className="w-3.5 h-3.5 shrink-0" />
+        </button>
       </nav>
 
       {/* Dedicated Full-Width Topic Article */}
       <article className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-8 space-y-6 shadow-xs">
-        {/* TOP ACTION TOOLBAR — STANDARD 2-ROW LAYOUT (ROW 1: LISTEN + COPY, ROW 2: IMAGE · PDF · STUDIO) */}
+        {/* TOP ACTION TOOLBAR — STANDARD 2-ROW LAYOUT (ROW 1: LISTEN + COPY, ROW 2: SINGLE-LINE IMAGE · PDF · STUDIO) */}
         <EditorialActionToolbar
-          speechId={`aqidah_chapter_${activeChapter.id}`}
+          speechId={`aqidah_chapter_${activeChapter.id}_${locale}`}
           speechText={fullPlainSpeechText}
           speechSegments={speechSegments}
-          speechLang="ar"
+          speechLang={locale}
           voiceStyle="scholar"
           onCopy={handleCopyChapter}
           copied={copiedId === activeChapter.id}
@@ -1145,27 +1243,39 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
                           q.endAyah ? `-${q.endAyah}` : ''
                         }`}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem(
-                          'zahed_quran_jump_target',
-                          JSON.stringify({
-                            surah: q.surah,
-                            ayah: q.ayah,
-                            launchMode: 'read_only',
-                          })
-                        );
-                      } catch {
-                        // ignore
-                      }
-                      navigate({ view: 'encyclopedia', slug: 'quran' });
-                    }}
-                    className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
-                  >
-                    {isAr ? 'افتح في المصحف الشريف' : 'Open in Mushaf'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <QuranVerseTafsirButton
+                      surah={q.surah}
+                      ayah={q.ayah}
+                      endAyah={q.endAyah}
+                      surahNameAr={q.surahNameAr}
+                      surahNameEn={q.surahNameEn}
+                      arabicText={q.arabicText}
+                      fallbackTranslationEn={q.translationEn}
+                      compact
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem(
+                            'zahed_quran_jump_target',
+                            JSON.stringify({
+                              surah: q.surah,
+                              ayah: q.ayah,
+                              launchMode: 'read_only',
+                            })
+                          );
+                        } catch {
+                          // ignore
+                        }
+                        navigate({ view: 'encyclopedia', slug: 'quran' });
+                      }}
+                      className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'افتح في المصحف الشريف' : 'Open in Mushaf'}
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

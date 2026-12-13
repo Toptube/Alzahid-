@@ -24,7 +24,7 @@ import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { LiveQuranReader } from '../components/readers/LiveQuranReader';
 import { LiveHadithReader } from '../components/readers/LiveHadithReader';
-import { LiveAdhkarReader } from '../components/readers/LiveAdhkarReader';
+import { AdhkarEncyclopediaWorkspace } from '../components/adhkar/AdhkarEncyclopediaWorkspace';
 import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
 import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommunityWorkspace';
 import { QuranKhatmahPlanner } from '../components/quran/QuranKhatmahPlanner';
@@ -607,7 +607,10 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         <LiveHadithReader key={`hadith_${hubResetKey}`} initialBranchId={initialBranchId} />
       )}
       {slug === 'adhkar' && (
-        <LiveAdhkarReader key={`adhkar_${hubResetKey}`} initialBranchId={initialBranchId} />
+        <AdhkarEncyclopediaWorkspace
+          key={`adhkar_${hubResetKey}`}
+          initialBranchId={initialBranchId}
+        />
       )}
       {slug === 'aqidah' && (
         <AqidahEncyclopediaWorkspace
@@ -653,9 +656,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES
-          (Hidden on self-contained 3-level drill-down workspaces like Aqidah & Fiqh)
+          (Hidden on self-contained 3-level drill-down workspaces like Aqidah, Fiqh & Adhkar)
           ===================================================================== */}
-      {slug !== 'aqidah' && slug !== 'fiqh' && (
+      {slug !== 'aqidah' && slug !== 'fiqh' && slug !== 'adhkar' && (
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">

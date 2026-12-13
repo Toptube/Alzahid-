@@ -70,7 +70,14 @@ const AppRouter: React.FC = () => {
   useEffect(() => {
     const cleanPath = buildCleanPath(route);
     if (route.view === 'encyclopedia') {
-      if (route.slug === 'aqidah' || route.slug === 'fiqh' || route.slug === 'my-library') return;
+      if (
+        route.slug === 'aqidah' ||
+        route.slug === 'fiqh' ||
+        route.slug === 'adhkar' ||
+        route.slug === 'my-library'
+      ) {
+        return;
+      }
       const enc = ENCYCLOPEDIA_MAP[route.slug];
       if (!enc) return;
       const branch = route.branchId

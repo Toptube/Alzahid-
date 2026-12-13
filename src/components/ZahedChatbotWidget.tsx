@@ -70,6 +70,7 @@ import {
   type ChatbotUserContext,
 } from '../lib/zahedChatbotEngine';
 import { openFounderLetterModal } from './home/FounderMessageModal';
+import { QuranVerseTafsirButton } from './common/QuranVerseTafsirButton';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   ACCESSIBLE_SILENCE_MS,
@@ -866,7 +867,8 @@ export const ZahedChatbotWidget: React.FC = () => {
         return;
       }
 
-      const replyLang = msg.lang || lang;
+      // True 9-language voice: honor active locale for all non-Quran narration (never Arabic when user chose EN/DE/ES/FR/TR/ID/IT/NL)
+      const replyLang = locale !== 'ar' ? locale : msg.lang || locale;
       const replyIsAr = replyLang === 'ar';
       const segments: SpeechSegment[] = [];
 
@@ -1013,7 +1015,7 @@ export const ZahedChatbotWidget: React.FC = () => {
         toggleIfSame,
       });
     },
-    [lang]
+    [lang, locale]
   );
 
   const handleToggleRafiqiVoice = useCallback(() => {
@@ -1167,7 +1169,7 @@ export const ZahedChatbotWidget: React.FC = () => {
             text: isAr
               ? 'تم تفعيل الوضع الصوتي الميسّر في رفيقي. تكلّم بحرية وسأرسل رسالتك تلقائياً بعد ثلاث ثوانٍ من السكوت، أو عندما تقول إرسال. تقدر تقاطعني في أي وقت بلمس الميكروفون، وتقول لي افتح أي قسم زي المصحف أو الأحاديث القدسية أو السيرة أو الفتاوى.'
               : 'Hands-free accessible voice mode is now active. Speak freely; I will send automatically after 3 seconds of silence or when you say send. You can interrupt me anytime or ask me to open any section.',
-            lang,
+            lang: locale,
             style: 'dua',
           },
         ],
@@ -2531,6 +2533,27 @@ export const ZahedChatbotWidget: React.FC = () => {
                               )}
                             </div>
                           )}
+
+                          {(() => {
+                            if (item.kind !== 'quran') return null;
+                            const qRef =
+                              item.surahNumber && item.ayahNumber
+                                ? { surah: item.surahNumber, fromAyah: item.ayahNumber }
+                                : parseQuranRefFromSource(item.reference);
+                            if (!qRef) return null;
+                            return (
+                              <div className="pt-1.5 flex items-center justify-end">
+                                <QuranVerseTafsirButton
+                                  surah={qRef.surah}
+                                  ayah={qRef.fromAyah}
+                                  endAyah={qRef.toAyah}
+                                  arabicText={item.snippet}
+                                  fallbackTranslationEn={item.translatedSnippet}
+                                  compact
+                                />
+                              </div>
+                            );
+                          })()}
                         </div>
                       ))}
                     </div>

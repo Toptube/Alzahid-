@@ -363,32 +363,71 @@ export function searchRafiqiEncyclopediaBrain(params: {
   // 0b. Comprehensive Verified Duas (Quran & Sahih Sunnah — with Quranic Surah/Ayah ref for Sheikh Jibril audio!)
   const asksDuaBroad =
     fuzzyContainsPhrase(normRaw, 'الدعاء المستجاب') ||
+    fuzzyContainsPhrase(normRaw, 'اوقات الدعاء') ||
+    fuzzyContainsPhrase(normRaw, 'ساعة الجمعة') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء القنوت') ||
+    fuzzyContainsPhrase(normRaw, 'قنوت الوتر') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء المتوفى') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء للميت') ||
+    fuzzyContainsPhrase(normRaw, 'صلاة الجنازة') ||
+    fuzzyContainsPhrase(normRaw, 'فوق القبر') ||
+    fuzzyContainsPhrase(normRaw, 'زيارة القبور') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الرزق') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الشفاء') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الكرب') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الهم') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الاستخارة') ||
-    rawLower.includes('authentic dua');
+    rawLower.includes('authentic dua') ||
+    rawLower.includes('qunut') ||
+    rawLower.includes('deceased') ||
+    rawLower.includes('janazah') ||
+    rawLower.includes('answered dua');
+
+  const asksQunut =
+    fuzzyContainsPhrase(normRaw, 'قنوت') ||
+    fuzzyContainsPhrase(normRaw, 'الوتر') ||
+    rawLower.includes('qunut');
+  const asksDeceased =
+    fuzzyContainsPhrase(normRaw, 'متوفى') ||
+    fuzzyContainsPhrase(normRaw, 'الميت') ||
+    fuzzyContainsPhrase(normRaw, 'القبر') ||
+    fuzzyContainsPhrase(normRaw, 'الجنازة') ||
+    fuzzyContainsPhrase(normRaw, 'الدفن') ||
+    rawLower.includes('deceased') ||
+    rawLower.includes('grave') ||
+    rawLower.includes('janazah');
+  const asksAnsweredTimes =
+    fuzzyContainsPhrase(normRaw, 'اوقات الدعاء') ||
+    fuzzyContainsPhrase(normRaw, 'ابواب الدعاء') ||
+    fuzzyContainsPhrase(normRaw, 'الدعاء المستجاب') ||
+    fuzzyContainsPhrase(normRaw, 'ساعة الجمعة') ||
+    fuzzyContainsPhrase(normRaw, 'الثلث الاخير') ||
+    rawLower.includes('answered dua');
+
   for (const d of COMPREHENSIVE_VERIFIED_DUAS) {
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${d.titleAr} ${d.titleEn}`,
       subtitle: `${d.sourceAr} ${d.sourceEn}`,
       body: `${d.textAr} ${d.textEn} ${d.noteAr} ${d.noteEn}`,
     });
-    const sc = (m?.score || 0) + (asksDuaBroad ? 26 : 0);
+    const volBoost =
+      (asksQunut && d.volume === 'qunut' ? 32 : 0) +
+      (asksDeceased && d.volume === 'deceased_janazah_grave' ? 32 : 0) +
+      (asksAnsweredTimes && d.volume === 'answered_dua_times' ? 32 : 0);
+    const sc = (m?.score || 0) + (asksDuaBroad ? 22 : 0) + volBoost;
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       newEncHits.push({
         id: `tool:dua:${d.id}`,
         kind: d.quranRef ? 'quran' : 'entry',
         surahNumber: d.quranRef?.surah,
         ayahNumber: d.quranRef?.fromAyah,
-        sectionLabel: isAr ? 'مجلدات الدعاء المستجاب' : 'Authentic Duas Volumes',
+        sectionLabel: isAr ? 'موسوعة الأدعية والأذكار الجامعة' : 'Verified Duas & Adhkar Encyclopedia',
         reference: `${isAr ? d.titleAr : d.titleEn} · ${isAr ? d.sourceAr : d.sourceEn}`,
         snippet: trimClean(`${isAr ? d.textAr : d.textEn} — ${isAr ? d.noteAr : d.noteEn}`, 280),
-        route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'duas' },
-        score: sc + 5,
-        introAr: 'إليك من مجلدات «الدعاء المستجاب» الصحيحة من القرآن والسنة النبوية:',
-        introEn: 'Here from our Authenticated Quran & Sunnah Duas:',
+        route: { view: 'encyclopedia', slug: 'adhkar', branchId: d.id },
+        score: sc + 6,
+        introAr: 'إليك من «موسوعة الأدعية والأذكار الجامعة» الصحيحة من القرآن والسنة النبوية:',
+        introEn: 'Here from our Verified Quran & Sunnah Duas Encyclopedia:',
       });
     }
   }

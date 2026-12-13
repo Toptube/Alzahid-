@@ -42,7 +42,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
   speechId,
   speechText,
   speechSegments,
-  speechLang = 'ar',
+  speechLang,
   voiceStyle = 'scholar',
   onCopy,
   copied,
@@ -61,7 +61,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
   const hasExportRow = Boolean(onExportImage || onExportPdf || onOpenStudio);
 
   return (
-    <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3.5 sm:p-4 space-y-3">
+    <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3 sm:p-4 space-y-2.5">
       {/* ROW 1: Listen + Copy right next to each other */}
       <div className="flex flex-wrap items-center gap-2">
         <SpeakArabicButton
@@ -75,7 +75,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
         <button
           type="button"
           onClick={onCopy}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           {copied ? (
             <>
@@ -93,11 +93,11 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
         {extraRow1Action}
       </div>
 
-      {/* ROW 2: Export & Download cleanly organized beneath Row 1: Image · PDF · Studio */}
+      {/* ROW 2: Export & Download on ONE single compact horizontal line: Label + Image · PDF · Studio */}
       {hasExportRow && (
-        <div className="pt-2.5 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2">
+        <div className="pt-2.5 border-t border-[var(--border-hairline)] flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
           {exportRowLabel && (
-            <span className="text-[11px] font-bold text-[var(--text-muted)] me-1 whitespace-nowrap">
+            <span className="text-[11px] font-bold text-[var(--text-muted)] me-0.5 whitespace-nowrap shrink-0">
               {exportRowLabel}
             </span>
           )}
@@ -106,7 +106,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
             <button
               type="button"
               onClick={onExportImage}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] sm:text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
               <span>{exportImageLabel}</span>
@@ -117,7 +117,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
             <button
               type="button"
               onClick={onExportPdf}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] sm:text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <FileDown className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
               <span>{exportPdfLabel}</span>
@@ -128,7 +128,7 @@ export const EditorialActionToolbar: React.FC<EditorialActionToolbarProps> = ({
             <button
               type="button"
               onClick={onOpenStudio}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--zahed-gold)]/55 bg-[var(--zahed-gold)]/12 text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--zahed-gold)]/20 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl border border-[var(--zahed-gold)]/55 bg-[var(--zahed-gold)]/12 text-[11px] sm:text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--zahed-gold)]/20 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Palette className="w-3.5 h-3.5 shrink-0" />
               <span>{openStudioLabel}</span>

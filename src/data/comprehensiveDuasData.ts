@@ -3,6 +3,9 @@ import type { QuranVerseRef } from '../lib/humanAdhkarAudioService';
 export type DuaVolumeId =
   | 'quranic'
   | 'prophetic_jawami'
+  | 'qunut'
+  | 'answered_dua_times'
+  | 'deceased_janazah_grave'
   | 'distress_relief'
   | 'students_knowledge'
   | 'khatm_yasin'
@@ -28,14 +31,17 @@ export interface VerifiedDuaEntry {
 
 export const DUA_VOLUMES: Array<{ id: DuaVolumeId | 'all'; ar: string; en: string }> = [
   { id: 'all', ar: 'جميع مجلدات الدعاء', en: 'All Dua Volumes' },
-  { id: 'quranic', ar: 'أدعية القرآن الكريم', en: 'Quranic Duas' },
-  { id: 'prophetic_jawami', ar: 'جوامع الدعاء النبوي', en: 'Prophetic Jawami' },
+  { id: 'quranic', ar: 'أدعية القرآن الكريم الجامعة', en: 'Comprehensive Quranic Duas' },
+  { id: 'prophetic_jawami', ar: 'جوامع الدعاء النبوي الصحيح', en: 'Authentic Prophetic Jawami' },
+  { id: 'qunut', ar: 'أدعية القنوت (الوتر والنوازل)', en: 'Qunut Supplications (Witr & Trials)' },
+  { id: 'answered_dua_times', ar: 'أبواب وأوقات الدعاء المستجاب', en: 'Doors & Times of Answered Dua' },
+  { id: 'deceased_janazah_grave', ar: 'أدعية المتوفى والجنائز وفوق القبر', en: 'Duas for the Deceased, Janazah & Grave' },
   { id: 'distress_relief', ar: 'تفريج الكرب والهم والحزن', en: 'Relief from Distress & Grief' },
   { id: 'students_knowledge', ar: 'أدعية أبنائنا الطلبة والفهم والحفظ', en: 'Students, Knowledge & Exams' },
   { id: 'khatm_yasin', ar: 'ختم القرآن وسورة يس والاستخارة', en: 'Khatm, Yasin & Istikharah' },
   { id: 'rizq_barakah', ar: 'الرزق والبركة وقضاء الدين', en: 'Provision & Debt Relief' },
   { id: 'healing_wellbeing', ar: 'الشفاء والعافية والتحصين', en: 'Healing, Wellbeing & Protection' },
-  { id: 'family_parents', ar: 'الوالدين والأهل والذرية والمتوفى', en: 'Parents, Family & Deceased' },
+  { id: 'family_parents', ar: 'الوالدين والأهل والذرية', en: 'Parents, Family & Children' },
   { id: 'forgiveness_repentance', ar: 'الاستغفار والتوبة وحسن الخاتمة', en: 'Forgiveness & Good Ending' },
   { id: 'salawat', ar: 'الصلاة الصحيحة على النبي ﷺ', en: 'Authentic Salawat' },
 ];
@@ -920,5 +926,503 @@ export const COMPREHENSIVE_VERIFIED_DUAS: VerifiedDuaEntry[] = [
     sourceEn: 'Sahih al-Bukhari (3369) & Sahih Muslim (407)',
     noteAr: 'صيغة نبوية صحيحة في الصحيحين يُستحب الإكثار منها ليلة الجمعة ويومها وفي مفتتح الدعاء وخاتمته.',
     noteEn: 'Authentic narration in both Sahihs, especially cherished on Friday and when opening or closing any supplication.',
+  },
+
+  // =========================================================================
+  // توسعة ١: أدعية قرآنية جامعة إضافية (١٠ أدعية قرآنية موثّقة بتلاوة الشيخ محمد جبريل)
+  // =========================================================================
+  {
+    id: 'dua-q-15-ibrahim-salah',
+    volume: 'quranic',
+    titleAr: 'دعاء نبي الله إبراهيم عليه السلام لإقامة الصلاة والمغفرة للوالدين',
+    titleEn: 'Prophet Ibrahim’s Prayer for Steadfast Prayer & Parents',
+    textAr:
+      '﴿رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِن ذُرِّيَّتِي ۚ رَبَّنَا وَتَقَبَّلْ دُعَاءِ ۝ رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ﴾',
+    textEn:
+      'My Lord, make me an establisher of prayer, and from my descendants. Our Lord, and accept my supplication. Our Lord, forgive me and my parents and the believers the Day the account is established.',
+    sourceAr: 'سورة إبراهيم (٤٠–٤١)',
+    sourceEn: 'Surah Ibrahim (14:40–41)',
+    noteAr: 'من أجمع الأدعية القرآنية لصلاح الذرية والمحافظة على الصلاة والبر بالوالدين وعموم المؤمنين.',
+    noteEn: 'One of the most comprehensive Quranic prayers for righteous offspring, prayer, parents, and all believers.',
+    quranRef: { surah: 14, fromAyah: 40, toAyah: 41 },
+  },
+  {
+    id: 'dua-q-16-isra-truth',
+    volume: 'quranic',
+    titleAr: 'دعاء المدخل والمخرج الصادق والسلطان النصير',
+    titleEn: 'Prayer for Truthful Entry, Exit & Divine Support',
+    textAr:
+      '﴿رَّبِّ أَدْخِلْنِي مُدْخَلَ صِدْقٍ وَأَخْرِجْنِي مُخْرَجَ صِدْقٍ وَاجْعَل لِّي مِن لَّدُنكَ سُلْطَانًا نَّصِيرًا﴾',
+    textEn:
+      'My Lord, cause me to enter a sound entrance and to exit a sound exit and grant me from Yourself a supporting authority.',
+    sourceAr: 'سورة الإسراء (٨٠)',
+    sourceEn: 'Surah Al-Isra (17:80)',
+    noteAr: 'يُدعى به عند كل خطوة جديدة أو سفر أو عمل أو انتقال، طلباً للتوفيق والثبات على الحق.',
+    noteEn: 'Recited before every new endeavor, journey, or transition seeking sincerity and Allah’s support.',
+    quranRef: { surah: 17, fromAyah: 80 },
+  },
+  {
+    id: 'dua-q-17-kahf-guidance',
+    volume: 'quranic',
+    titleAr: 'دعاء الفتية أصحاب الكهف للرحمة والرشد في الأمر',
+    titleEn: 'Supplication of the Companions of the Cave for Mercy & Guidance',
+    textAr: '﴿رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا﴾',
+    textEn:
+      'Our Lord, grant us from Yourself mercy and prepare for us from our affair right guidance.',
+    sourceAr: 'سورة الكهف (١٠)',
+    sourceEn: 'Surah Al-Kahf (18:10)',
+    noteAr: 'دعاء مبارك عند الحيرة وتيسير السبل؛ طلبوا رحمة خاصة من الله وتهيئة أسباب الرشد والصواب.',
+    noteEn: 'A blessed supplication during uncertainty, asking Allah to ease righteous guidance in every matter.',
+    quranRef: { surah: 18, fromAyah: 10 },
+  },
+  {
+    id: 'dua-q-18-sulaiman-gratitude',
+    volume: 'quranic',
+    titleAr: 'دعاء نبي الله سليمان عليه السلام لشكر النعمة والعمل الصالح',
+    titleEn: 'Prophet Sulaiman’s Prayer for Gratitude & Righteous Deeds',
+    textAr:
+      '﴿رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَدْخِلْنِي بِرَحْمَتِكَ فِي عِبَادِكَ الصَّالِحِينَ﴾',
+    textEn:
+      'My Lord, enable me to be grateful for Your favor which You have bestowed upon me and upon my parents and to do righteousness of which You approve. And admit me by Your mercy into the ranks of Your righteous servants.',
+    sourceAr: 'سورة النمل (١٩)',
+    sourceEn: 'Surah An-Naml (27:19)',
+    noteAr: 'يُقال عند تذكر نعم الله أو عند تجدد نعمة ليدوم الفضل والبركة والرضا.',
+    noteEn: 'Recited in gratitude for Allah’s favors so blessings endure and grow.',
+    quranRef: { surah: 27, fromAyah: 19 },
+  },
+  {
+    id: 'dua-q-19-musa-good',
+    volume: 'quranic',
+    titleAr: 'دعاء نبي الله موسى عليه السلام عند الحاجة وطلب الرزق',
+    titleEn: 'Prophet Musa’s Humble Plea for Every Good',
+    textAr: '﴿رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ﴾',
+    textEn: 'My Lord, indeed I am, for whatever good You would send down to me, in need.',
+    sourceAr: 'سورة القصص (٢٤)',
+    sourceEn: 'Surah Al-Qasas (28:24)',
+    noteAr: 'أعظم دعاء في إظهار الافتقار التام إلى الله؛ دعا به موسى عليه السلام ففتح الله له أبواب الرزق والأمن والزوجة الصالحة.',
+    noteEn: 'The purest expression of humble dependence upon Allah; followed immediately by relief, shelter, and provision.',
+    quranRef: { surah: 28, fromAyah: 24 },
+  },
+  {
+    id: 'dua-q-20-ahqaf-forty',
+    volume: 'quranic',
+    titleAr: 'دعاء بلوغ الأشد وصلاح الذرية والتوبة النصوح',
+    titleEn: 'Prayer of Maturity, Righteous Offspring & Repentance',
+    textAr:
+      '﴿رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَصْلِحْ لِي فِي ذُرِّيَّتِي ۖ إِنِّي تُبْتُ إِلَيْكَ وَإِنِّي مِنَ الْمُسْلِمِينَ﴾',
+    textEn:
+      'My Lord, enable me to be grateful for Your favor which You have bestowed upon me and upon my parents and to work righteousness of which You will approve and make righteous for me my offspring. Indeed, I have repented to You, and indeed, I am of the Muslims.',
+    sourceAr: 'سورة الأحقاف (١٥)',
+    sourceEn: 'Surah Al-Ahqaf (46:15)',
+    noteAr: 'دعاء قرآني مبارك للآباء والأمهات عند النضج لجمع الشكر والعمل الصالح وصلاح الأولاد.',
+    noteEn: 'A cherished Quranic supplication for parents asking gratitude, righteous deeds, and upright children.',
+    quranRef: { surah: 46, fromAyah: 15 },
+  },
+  {
+    id: 'dua-q-21-hashr-hearts',
+    volume: 'quranic',
+    titleAr: 'دعاء سلامة الصدر والمغفرة لإخواننا المؤمنين',
+    titleEn: 'Prayer for Pure Hearts & Forgiveness for All Believers',
+    textAr:
+      '﴿رَبَّنَا اغْفِرْ لَنَا وَلِإِخْوَانِنَا الَّذِينَ سَبَقُونَا بِالْإِيمَانِ وَلَا تَجْعَلْ فِي قُلُوبِنَا غِلًّا لِّلَّذِينَ آمَنُوا رَبَّنَا إِنَّكَ رَءُوفٌ رَّحِيمٌ﴾',
+    textEn:
+      'Our Lord, forgive us and our brothers who preceded us in faith and put not in our hearts any resentment toward those who have believed. Our Lord, indeed You are Kind and Merciful.',
+    sourceAr: 'سورة الحشر (١٠)',
+    sourceEn: 'Surah Al-Hashr (59:10)',
+    noteAr: 'يطهّر القلب من الغل والحسد ويجمع بين الدعاء للمتوفين السابقين بالإيمان وللأحياء.',
+    noteEn: 'Purifies the heart from resentment while invoking mercy on believers past and present.',
+    quranRef: { surah: 59, fromAyah: 10 },
+  },
+  {
+    id: 'dua-q-22-muminun-devils',
+    volume: 'quranic',
+    titleAr: 'دعاء الاستعاذة القرآنية من همزات الشياطين وحضورهم',
+    titleEn: 'Quranic Refuge from Whisperings of Devils',
+    textAr: '﴿رَّبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ ۝ وَأَعُوذُ بِكَ رَبِّ أَن يَحْضُرُونِ﴾',
+    textEn:
+      'My Lord, I seek refuge in You from the incitements of the devils, and I seek refuge in You, my Lord, lest they be present with me.',
+    sourceAr: 'سورة المؤمنون (٩٧–٩٨)',
+    sourceEn: 'Surah Al-Mu’minun (23:97–98)',
+    noteAr: 'حصن قرآني متين ضد الوسواس والغضب وحضور الشياطين في البيت أو عند النوم.',
+    noteEn: 'A strong Quranic shield against intrusive thoughts, anger, and satanic whisperings.',
+    quranRef: { surah: 23, fromAyah: 97, toAyah: 98 },
+  },
+  {
+    id: 'dua-q-23-furqan-family',
+    volume: 'quranic',
+    titleAr: 'دعاء عباد الرحمن لقرة العين في الأزواج والذرية',
+    titleEn: 'Prayer of the Servants of the Most Merciful for Family Joy',
+    textAr:
+      '﴿رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا﴾',
+    textEn:
+      'Our Lord, grant us from among our wives and offspring comfort to our eyes and make us an example for the righteous.',
+    sourceAr: 'سورة الفرقان (٧٤)',
+    sourceEn: 'Surah Al-Furqan (25:74)',
+    noteAr: 'من أجمل أدعية السكينة الأسرية وصلاح الزوجين والأبناء في الدين والدنيا.',
+    noteEn: 'A beloved prayer for marital harmony, peaceful homes, and exemplary righteousness.',
+    quranRef: { surah: 25, fromAyah: 74 },
+  },
+  {
+    id: 'dua-q-24-nuh-forgiveness',
+    volume: 'quranic',
+    titleAr: 'دعاء نبي الله نوح عليه السلام لأهل البيت والمؤمنين',
+    titleEn: 'Prophet Nuh’s Prayer for Parents, Household & Believers',
+    textAr:
+      '﴿رَّبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِمَن دَخَلَ بَيْتِيَ مُؤْمِنًا وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ﴾',
+    textEn:
+      'My Lord, forgive me and my parents and whoever enters my house a believer and the believing men and believing women.',
+    sourceAr: 'سورة نوح (٢٨)',
+    sourceEn: 'Surah Nuh (71:28)',
+    noteAr: 'يجمع المغفرة للنفس والوالدين وكل ضيف مؤمن يدخل البيت ولعموم المؤمنين والمؤمنات.',
+    noteEn: 'Encompasses forgiveness for oneself, parents, every believing guest, and the entire Ummah.',
+    quranRef: { surah: 71, fromAyah: 28 },
+  },
+
+  // =========================================================================
+  // ١١. أدعية القنوت (قنوت الوتر وقنوت النوازل — صحيح السنة والآثار الموثّقة)
+  // =========================================================================
+  {
+    id: 'dua-qn-01-witr-hasan',
+    volume: 'qunut',
+    titleAr: 'دعاء قنوت الوتر النبوي الصحيح (علّمه النبي ﷺ للحسن بن علي)',
+    titleEn: 'Authentic Prophetic Qunut of Witr Prayer',
+    textAr:
+      'اللَّهُمَّ اهْدِنِي فِيمَنْ هَدَيْتَ، وَعَافِنِي فِيمَنْ عَافَيْتَ، وَتَوَلَّنِي فِيمَنْ تَوَلَّيْتَ، وَبَارِكْ لِي فِيمَا أَعْطَيْتَ، وَقِنِي شَرَّ مَا قَضَيْتَ، فَإِنَّكَ تَقْضِي وَلَا يُقْضَى عَلَيْكَ، وَإِنَّهُ لَا يَذِلُّ مَنْ وَالَيْتَ، وَلَا يَعِزُّ مَنْ عَادَيْتَ، تَبَارَكْتَ رَبَّنَا وَتَعَالَيْتَ.',
+    textEn:
+      'O Allah, guide me among those You have guided, grant me wellbeing among those You have granted wellbeing, take me into Your care among those You have taken into Your care, bless me in what You have given, and protect me from the evil of what You have decreed. For surely You decree and none decrees over You; none whom You befriend is humiliated, and none whom You oppose is honored. Blessed are You, our Lord, and Exalted.',
+    sourceAr: 'سنن أبي داود (١٤٢٥) وسنن الترمذي (٤٦٤) وسنن النسائي (١٧٤٥) — حديث صحيح عن الحسن بن علي رضي الله عنهما',
+    sourceEn: 'Sunan Abi Dawud (1425), At-Tirmidhi (464) & An-Nasa’i (1745) — Sahih',
+    noteAr:
+      'أصح صيغة ثابتة عن النبي ﷺ في قنوت صلاة الوتر؛ وإذا قنت الإمام بالناس أتى بصيغة الجمع (اهدنا، عافنا، تولنا...)، ويستحب ختمه بالصلاة على النبي ﷺ.',
+    noteEn:
+      'The most authentic Witr Qunut taught directly by the Prophet (peace be upon him) to Al-Hasan ibn Ali; when leading prayer, the Imam uses plural pronouns.',
+  },
+  {
+    id: 'dua-qn-02-witr-refuge',
+    volume: 'qunut',
+    titleAr: 'دعاء آخر الوتر (الاستعاذة برضا الله ومعافاته)',
+    titleEn: 'Closing Witr Supplication Seeking Allah’s Pleasure',
+    textAr:
+      'اللَّهُمَّ إِنِّي أَعُوذُ بِرِضَاكَ مِنْ سَخَطِكَ، وَبِمُعَافَاتِكَ مِنْ عُقُوبَتِكَ، وَأَعُوذُ بِكَ مِنْكَ، لَا أُحْصِي ثَنَاءً عَلَيْكَ، أَنْتَ كَمَا أَثْنَيْتَ عَلَى نَفْسِكَ.',
+    textEn:
+      'O Allah, I seek refuge in Your pleasure from Your anger, and in Your pardon from Your punishment, and I seek refuge in You from You. I cannot enumerate Your praise; You are as You have praised Yourself.',
+    sourceAr: 'صحيح مسلم (٤٨٦) وسنن أبي داود (١٤٢٧) عن علي بن أبي طالب وعائشة رضي الله عنهما',
+    sourceEn: 'Sahih Muslim (486) & Sunan Abi Dawud (1427)',
+    noteAr:
+      'كان النبي ﷺ يقوله في آخر وتره وفي سجوده بالليل؛ وهو من أرقّ وأبلغ ما يُناجى به الله عز وجل في ختام القنوت.',
+    noteEn:
+      'Recited by the Prophet at the close of Witr and in night prostration; one of the deepest expressions of reverence and humility.',
+  },
+  {
+    id: 'dua-qn-03-umar-qunut',
+    volume: 'qunut',
+    titleAr: 'قنوت الفاروق عمر بن الخطاب رضي الله عنه المأثور',
+    titleEn: 'Authentic Qunut of Umar ibn al-Khattab (ra)',
+    textAr:
+      'اللَّهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ، وَنُثْنِي عَلَيْكَ الْخَيْرَ وَلَا نَكْفُرُكَ، وَنُؤْمِنُ بِكَ وَنَخْضَعُ لَكَ، وَنَخْلَعُ مَنْ يَكْفُرُكَ. اللَّهُمَّ إِيَّاكَ نَعْبُدُ، وَلَكَ نُصَلِّي وَنَسْجُدُ، وَإِلَيْكَ نَسْعَى وَنَحْفِدُ، نَرْجُو رَحْمَتَكَ وَنَخْشَى عَذَابَكَ، إِنَّ عَذَابَكَ الْجِدَّ بِالْكَافِرِينَ مُلْحِقٌ.',
+    textEn:
+      'O Allah, we seek Your help and Your forgiveness, we praise You with all good and are never ungrateful to You, we believe in You and submit to You. O Allah, You alone we worship, to You we pray and prostrate, toward You we hasten and strive; we hope for Your mercy and fear Your punishment.',
+    sourceAr: 'السنن الكبرى للبيهقي (٣١٤٤) ومصنف ابن أبي شيبة — إسناد صحيح عن عمر بن الخطاب رضي الله عنه',
+    sourceEn: 'Al-Sunan al-Kubra by Al-Bayhaqi (3144) — Sahih chain from Umar (ra)',
+    noteAr:
+      'من أعظم ما ورد عن الخلفاء الراشدين في القنوت، ويجوز الجمع بينه وبين قنوت الحسن بن علي رضي الله عنهما في الوتر والفجر عند الشافعية والمالكية.',
+    noteEn:
+      'A classic authentic Qunut preserved from Umar ibn al-Khattab, widely recited alongside the Prophetic Witr Qunut.',
+  },
+  {
+    id: 'dua-qn-04-nawazil',
+    volume: 'qunut',
+    titleAr: 'قنوت النوازل والشدائد لنجاة المستضعفين ورفع البلاء',
+    titleEn: 'Qunut al-Nawazil During Calamities & Hardship Upon the Ummah',
+    textAr:
+      'اللَّهُمَّ أَنْجِ الْمُسْتَضْعَفِينَ مِنَ الْمُؤْمِنِينَ، اللَّهُمَّ احْقِنْ دِمَاءَهُمْ، وَآمِنْ رَوْعَاتِهِمْ، وَاشْفِ جَرْحَاهُمْ، وَارْحَمْ مَوْتَاهُمْ، وَأَطْعِمْ جَائِعَهُمْ، وَفَرِّجْ كَرْبَهُمْ، وَأَلْطُفْ بِهِمْ فِي جَمِيعِ أَحْوَالِهِمْ يَا أَرْحَمَ الرَّاحِمِينَ.',
+    textEn:
+      'O Allah, rescue the oppressed among the believers, protect their lives, calm their fears, heal their wounded, have mercy upon their deceased, feed their hungry, relieve their distress, and surround them with Your gentle care, O Most Merciful.',
+    sourceAr: 'أصل قنوت النوازل ثابت في صحيح البخاري (٤٥٦٠) وصحيح مسلم (٦٧٥) عن أبي هريرة رضي الله عنه',
+    sourceEn: 'Rooted in Sahih al-Bukhari (4560) & Sahih Muslim (675)',
+    noteAr:
+      'يُشرع قنوت النوازل في الركعة الأخيرة من الصلوات المكتوبات بعد الرفع من الركوع إذا نزلت بالمسلمين نازلة أو شدة عامة.',
+    noteEn:
+      'Prescribed in the final Rakaah after rising from Ruku whenever a grave crisis or calamity befalls the Muslim community.',
+  },
+  {
+    id: 'dua-qn-05-after-witr',
+    volume: 'qunut',
+    titleAr: 'الذكر المشروع عقب السلام من صلاة الوتر مباشرة',
+    titleEn: 'Sunnah Dhikr Immediately After Completing Witr',
+    textAr: 'سُبْحَانَ الْمَلِكِ الْقُدُّوسِ (ثلاث مرات، ويمدّ صوته في الثالثة) — رَبِّ الْمَلَائِكَةِ وَالرُّوحِ.',
+    textEn:
+      'Glory be to the Sovereign, the Most Holy (three times, lengthening the voice on the third) — Lord of the Angels and the Spirit.',
+    sourceAr: 'سنن أبي داود (١٤٣٠) وسنن النسائي (١٦٩٩) — حديث صحيح عن أُبيّ بن كعب رضي الله عنه',
+    sourceEn: 'Sunan Abi Dawud (1430) & Sunan An-Nasa’i (1699) — Sahih',
+    noteAr: 'سنة نبوية ثابتة يُختم بها قيام الليل وصلاة الوتر لتكميل أجر الليلة بالسكينة والتعظيم.',
+    noteEn: 'An authentic Prophetic Sunnah sealing night prayer and Witr with serenity and glorification.',
+  },
+
+  // =========================================================================
+  // ١٢. أبواب وأوقات وأسباب الدعاء المستجاب (موسّعة بالأدلة الصحيحة فقط)
+  // =========================================================================
+  {
+    id: 'dua-ans-01-last-third-night',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الأول: الثلث الأخير من الليل (وقت النزول الإلهي والسحر)',
+    titleEn: 'Door 1: The Last Third of the Night (Pre-Dawn Hours)',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «يَنْزِلُ رَبُّنَا تَبَارَكَ وَتَعَالَى كُلَّ لَيْلَةٍ إِلَى السَّمَاءِ الدُّنْيَا حِينَ يَبْقَى ثُلُثُ اللَّيْلِ الْآخِرُ، يَقُولُ: مَنْ يَدْعُونِي فَأَسْتَجِيبَ لَهُ؟ مَنْ يَسْأَلُنِي فَأُعْطِيَهُ؟ مَنْ يَسْتَغْفِرُنِي فَأَغْفِرَ لَهُ؟».',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "Our Lord descends every night to the lowest heaven when the last third of the night remains and says: Who is calling upon Me that I may answer him? Who is asking of Me that I may give him? Who is seeking My forgiveness that I may forgive him?"',
+    sourceAr: 'صحيح البخاري (١١٤٥) وصحيح مسلم (٧٥٨)',
+    sourceEn: 'Sahih al-Bukhari (1145) & Sahih Muslim (758)',
+    noteAr:
+      'أعظم وأشرف أبواب الإجابة على الإطلاق؛ ساعة السحر قبل الفجر حيث تخلو القلوب من شواغل الدنيا وتُفتح أبواب السماء.',
+    noteEn:
+      'The supreme nightly window of answered prayer, in the quiet pre-dawn hours before Fajr.',
+  },
+  {
+    id: 'dua-ans-02-sujud',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الثاني: حال السجود في الصلاة (أقرب موضع من الله)',
+    titleEn: 'Door 2: During Prostration (Sujud)',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «أَقْرَبُ مَا يَكُونُ الْعَبْدُ مِنْ رَبِّهِ وَهُوَ سَاجِدٌ، فَأَكْثِرُوا الدُّعَاءَ».',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "The closest a servant comes to his Lord is while prostrating, so increase your supplication therein."',
+    sourceAr: 'صحيح مسلم (٤٨٢) عن أبي هريرة رضي الله عنه',
+    sourceEn: 'Sahih Muslim (482)',
+    noteAr:
+      'سجودك في الفريضة والنافلة هو أقرب لحظة بينك وبين خالقك؛ فأطل السجود بقدر استطاعتك وادعُ بخيري الدنيا والآخرة.',
+    noteEn:
+      'Prostration in obligatory and voluntary prayers is the moment of closest spiritual nearness to Allah.',
+  },
+  {
+    id: 'dua-ans-03-adhan-iqamah',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الثالث: ما بين الأذان والإقامة وعند النداء للصلاة',
+    titleEn: 'Door 3: Between the Adhan and the Iqamah',
+    textAr: 'قَالَ رَسُولُ اللَّهِ ﷺ: «الدُّعَاءُ لَا يُرَدُّ بَيْنَ الْأَذَانِ وَالْإِقَامَةِ».',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "Supplication made between the Adhan and the Iqamah is not rejected."',
+    sourceAr: 'سنن أبي داود (٥٢١) وسنن الترمذي (٢١٢) — حديث صحيح عن أنس بن مالك رضي الله عنه',
+    sourceEn: 'Sunan Abi Dawud (521) & At-Tirmidhi (212) — Sahih',
+    noteAr:
+      'خمس مرات كل يوم يتيح الله لك فيها باباً مضموناً لا يُرد؛ فبعد ترديد الأذان والصلاة على النبي ﷺ وسؤال الوسيلة، ادعُ بكل ما في قلبك.',
+    noteEn:
+      'Five daily guaranteed windows of answered prayer: repeat the Adhan, invoke Salawat, ask Al-Wasilah, then supplicate freely.',
+  },
+  {
+    id: 'dua-ans-04-friday-hour',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الرابع: ساعة الإجابة يوم الجمعة (خاصة آخر ساعة قبل المغرب)',
+    titleEn: 'Door 4: The Blessed Hour of Friday',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «فِي الْجُمُعَةِ سَاعَةٌ لَا يُوَافِقُهَا عَبْدٌ مُسْلِمٌ وَهُوَ قَائِمٌ يُصَلِّي، يَسْأَلُ اللَّهَ تَعَالَى شَيْئًا، إِلَّا أَعْطَاهُ إِيَّاهُ».',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "On Friday there is an hour during which no Muslim stands in prayer asking Allah for anything except that He grants it to him."',
+    sourceAr: 'صحيح البخاري (٩٣٥) وصحيح مسلم (٨٥٢) + سنن أبي داود (١٠٤٨): «فالتمسوها آخر ساعة بعد العصر»',
+    sourceEn: 'Sahih al-Bukhari (935), Sahih Muslim (852) & Sunan Abi Dawud (1048)',
+    noteAr:
+      'أرجح أقوال العلماء أنها إما من جلوس الإمام للخطبة حتى تقضى الصلاة، وإما في آخر ساعة بعد العصر قبل غروب الشمس يوم الجمعة.',
+    noteEn:
+      'The two strongest scholarly views place it between the Khutbah and Friday prayer, and in the final hour after Asr before sunset.',
+  },
+  {
+    id: 'dua-ans-05-greatest-name',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الخامس: التوسل باسم الله الأعظم الذي إذا دُعي به أجاب',
+    titleEn: 'Door 5: Calling Upon Allah by His Greatest Name',
+    textAr:
+      'اللَّهُمَّ إِنِّي أَسْأَلُكَ بِأَنِّي أَشْهَدُ أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ، الْأَحَدُ الصَّمَدُ، الَّذِي لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ. (وكذلك: اللَّهُمَّ إِنِّي أَسْأَلُكَ بِأَنَّ لَكَ الْحَمْدَ، لَا إِلَهَ إِلَّا أَنْتَ، الْمَنَّانُ بَدِيعُ السَّمَاوَاتِ وَالْأَرْضِ، يَا ذَا الْجَلَالِ وَالْإِكْرَامِ، يَا حَيُّ يَا قَيُّومُ).',
+    textEn:
+      'O Allah, I ask You by bearing witness that You are Allah, there is no deity except You, the One, the Eternal Refuge, who neither begets nor is born, nor is there to Him any equivalent. And: O Allah, I ask You as all praise belongs to You, there is no deity except You, the Bestower, Originator of the heavens and earth, O Possessor of Majesty and Honor, O Ever-Living, O Sustainer.',
+    sourceAr: 'سنن أبي داود (١٤٩٣، ١٤٩٥) وسنن الترمذي (٣٤٧٥) — حديثان صحيحان',
+    sourceEn: 'Sunan Abi Dawud (1493, 1495) & At-Tirmidhi (3475) — Sahih',
+    noteAr:
+      'سمع النبي ﷺ رجلاً يدعو بهذه الكلمات فقال: «لقد سأل الله بالاسم الأعظم الذي إذا دعي به أجاب وإذا سئل به أعطى».',
+    noteEn:
+      'The Prophet affirmed that whoever opens their prayer with these words has invoked Allah by His Greatest Name.',
+  },
+  {
+    id: 'dua-ans-06-fasting-traveler-parent',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب السادس: دعوة الصائم والمسافر والوالد والمظلوم والمضطر',
+    titleEn: 'Door 6: The Fasting Person, Traveler, Parent & Oppressed',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «ثَلَاثُ دَعَوَاتٍ مُسْتَجَابَاتٌ لَا شَكَّ فِيهِنَّ: دَعْوَةُ الْمَظْلُومِ، وَدَعْوَةُ الْمُسَافِرِ، وَدَعْوَةُ الْوَالِدِ عَلَى وَلَدِهِ» (وفي رواية: لِوَلَدِهِ). وقال تعالى: ﴿أَمَّن يُجِيبُ الْمُضْطَرَّ إِذَا دَعَاهُ وَيَكْشِفُ السُّوءَ﴾.',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "Three supplications are answered without any doubt: the supplication of the oppressed, the supplication of the traveler, and the supplication of a parent for their child."',
+    sourceAr: 'سنن أبي داود (١٥٣٦) وسنن الترمذي (١٩٠٥) — حديث حسن صحيح · وسورة النمل (٦٢)',
+    sourceEn: 'Sunan Abi Dawud (1536), At-Tirmidhi (1905) & Quran 27:62',
+    noteAr:
+      'اغتنم ساعات السفر وأوقات الصيام وعند الإفطار، واطلب دائماً دعاء والديك، واحذر أشد الحذر من ظلم أي إنسان.',
+    noteEn:
+      'Treasure every journey and fast for heartfelt prayer, seek your parents’ blessings, and strictly guard against wronging anyone.',
+  },
+  {
+    id: 'dua-ans-07-unseen-brother',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب السابع: الدعاء لأخيك بظهر الغيب (بتأمين الملائكة)',
+    titleEn: 'Door 7: Supplicating for Others in Their Absence',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «دَعْوَةُ الْمَرْءِ الْمُسْلِمِ لِأَخِيهِ بِظَهْرِ الْغَيْبِ مُسْتَجَابَةٌ، عِنْدَ رَأْسِهِ مَلَكٌ مُوَكَّلٌ، كُلَّمَا دَعَا لِأَخِيهِ بِخَيْرٍ قَالَ الْمَلَكُ الْمُوَكَّلُ بِهِ: آمِينَ، وَلَكَ بِمِثْلٍ».',
+    textEn:
+      'The Messenger of Allah (peace be upon him) said: "The supplication of a Muslim for his brother in his absence is readily accepted. An angel appointed by his head says whenever he prays for good for him: Ameen, and may you receive the same."',
+    sourceAr: 'صحيح مسلم (٢٧٣٣) عن أبي الدرداء رضي الله عنه',
+    sourceEn: 'Sahih Muslim (2733)',
+    noteAr:
+      'من أسرع أبواب استجابة الدعاء وأعظمها صفاءً للقلب؛ إذا أردت حاجة فادعُ بها لغيرك بظهر الغيب ليؤمّن الملك لك بمثلها.',
+    noteEn:
+      'A secret key to rapid answered prayer: whenever you long for a blessing, sincerely ask Allah to grant it to someone else.',
+  },
+  {
+    id: 'dua-ans-08-rain-arafah-waking',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب الثامن: عند نزول المطر ويوم عرفة وليلة القدر والتعارّ من الليل',
+    titleEn: 'Door 8: Rainfall, Day of Arafah, Laylatul Qadr & Waking at Night',
+    textAr:
+      'قَالَ رَسُولُ اللَّهِ ﷺ: «خَيْرُ الدُّعَاءِ دُعَاءُ يَوْمِ عَرَفَةَ». وَقَالَ ﷺ: «مَنْ تَعَارَّ مِنَ اللَّيْلِ فَقَالَ: لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، الْحَمْدُ لِلَّهِ، وَسُبْحَانَ اللَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ، ثُمَّ قَالَ: اللَّهُمَّ اغْفِرْ لِي — أَوْ دَعَا — اسْتُجِيبَ لَهُ».',
+    textEn:
+      'The Prophet said: "The best supplication is the supplication on the Day of Arafah." And whoever wakes during the night and praises Allah with Tawhid, Tasbih, and Hawqalah, then asks forgiveness or supplicates — it will be answered.',
+    sourceAr: 'صحيح البخاري (١١٥٤) وسنن الترمذي (٣٥٨٥) والمستدرك للحاكم (٢٥٣٤ — عند المطر)',
+    sourceEn: 'Sahih al-Bukhari (1154), At-Tirmidhi (3585) & Al-Hakim (2534)',
+    noteAr:
+      'حديث التعارّ من الليل في صحيح البخاري كنز عظيم يغفل عنه كثيرون: لحظة استيقاظك في جوف الليل باب فوري للإجابة.',
+    noteEn:
+      'The Sahih al-Bukhari hadith of waking in the night is a hidden treasure: a direct, immediate gate to answered prayer.',
+  },
+  {
+    id: 'dua-ans-09-etiquette-conditions',
+    volume: 'answered_dua_times',
+    titleAr: 'الباب التاسع: آداب الدعاء الصحيح وأسباب الإجابة وموانعها',
+    titleEn: 'Door 9: Etiquette of Accepted Dua & Obstacles to Avoid',
+    textAr:
+      '١. البدء بحمد الله والثناء عليه ثم الصلاة على النبي ﷺ ثم الدعاء ثم الختم بالصلاة عليه (سنن أبي داود ١٤٨١).\n٢. طيب المطعم والمكسب الحلال؛ فإنه من أعظم أسباب قبول الدعاء (صحيح مسلم ١٠١٥).\n٣. حضور القلب وحسن الظن واليقين بالإجابة: «ادعوا الله وأنتم موقنون بالإجابة» (الترمذي ٣٤٧٩).\n٤. ترك الاستعجال واليأس: «يُستجاب لأحدكم ما لم يعجل، يقول: دعوت فلم يُستجب لي» (صحيح البخاري ٦٣٤٠).\n٥. العلم بأن الإجابة ثلاث صور: تعجيل المطلوب، أو صرف سوء مثله، أو ادخاره أجراً عظيماً في الآخرة (مسند أحمد ١١١٣٣).',
+    textEn:
+      '1. Open with praise of Allah and Salawat upon the Prophet (Abu Dawud 1481). 2. Ensure pure Halal livelihood (Sahih Muslim 1015). 3. Pray with a present heart and certainty (At-Tirmidhi 3479). 4. Never grow impatient or say "I was not answered" (Sahih al-Bukhari 6340). 5. Know every sincere Dua is granted directly, averts a harm, or is stored as reward in the Hereafter (Ahmad 11133).',
+    sourceAr: 'صحيح البخاري (٦٣٤٠) وصحيح مسلم (١٠١٥) وسنن أبي داود (١٤٨١) ومسند أحمد (١١١٣٣)',
+    sourceEn: 'Sahih al-Bukhari (6340), Sahih Muslim (1015), Abu Dawud (1481) & Ahmad (11133)',
+    noteAr:
+      'الدعاء الصادق لا يضيع أبداً؛ إما أن يتحقق في الدنيا، أو يُدفع به بلاء لم تكن تعلمه، أو تجده جبالاً من الحسنات يوم القيامة.',
+    noteEn:
+      'No sincere prayer is ever lost: it is either fulfilled, averts an unseen calamity, or awaits you as enduring reward.',
+  },
+
+  // =========================================================================
+  // ١٣. أدعية المتوفى والجنائز وفوق القبر (قسم مستقل كامل — صحيح السنة فقط)
+  // =========================================================================
+  {
+    id: 'dua-dec-01-janazah-main',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'الدعاء الجامع في صلاة الجنازة (اللهم اغفر له وارحمه)',
+    titleEn: 'The Primary Janazah Prayer Supplication',
+    textAr:
+      'اللَّهُمَّ اغْفِرْ لَهُ وَارْحَمْهُ، وَعَافِهِ وَاعْفُ عَنْهُ، وَأَكْرِمْ نُزُلَهُ، وَوَسِّعْ مُدْخَلَهُ، وَاغْسِلْهُ بِالْمَاءِ وَالثَّلْجِ وَالْبَرَدِ، وَنَقِّهِ مِنَ الْخَطَايَا كَمَا نَقَّيْتَ الثَّوْبَ الْأَبْيَضَ مِنَ الدَّنَسِ، وَأَبْدِلْهُ دَارًا خَيْرًا مِنْ دَارِهِ، وَأَهْلًا خَيْرًا مِنْ أَهْلِهِ، وَزَوْجًا خَيْرًا مِنْ زَوْجِهِ، وَأَدْخِلْهُ الْجَنَّةَ، وَأَعِذْهُ مِنْ عَذَابِ الْقَبْرِ وَمِنْ عَذَابِ النَّارِ.',
+    textEn:
+      'O Allah, forgive him and have mercy upon him, grant him peace and pardon him, honor his resting place, expand his entry, wash him with water, snow, and hail, cleanse him of sins as a white garment is cleansed of stain, grant him a home better than his home, admit him into Paradise, and protect him from the trial of the grave and the Fire.',
+    sourceAr: 'صحيح مسلم (٩٦٣) عن عوف بن مالك رضي الله عنه',
+    sourceEn: 'Sahih Muslim (963)',
+    noteAr:
+      'يُقرأ بعد التكبيرة الثالثة في صلاة الجنازة وفي كل وقت يُدعى فيه للمتوفى؛ وللمتوفاة تُؤَنَّث الضمائر (اللهم اغفر لها وارحمها وعافها واعف عنها...).',
+    noteEn:
+      'Recited after the 3rd Takbir in the Janazah prayer and at any time thereafter; switch pronouns to feminine for a deceased woman.',
+  },
+  {
+    id: 'dua-dec-02-janazah-living-dead',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'الدعاء النبوي الثاني في صلاة الجنازة (لحينا وميتنا)',
+    titleEn: 'Janazah Supplication for the Living & the Departed',
+    textAr:
+      'اللَّهُمَّ اغْفِرْ لِحَيِّنَا وَمَيِّتِنَا، وَشَاهِدِنَا وَغَائِبِنَا، وَصَغِيرِنَا وَكَبِيرِنَا، وَذَكَرِنَا وَأُنْثَانَا. اللَّهُمَّ مَنْ أَحْيَيْتَهُ مِنَّا فَأَحْيِهِ عَلَى الْإِسْلَامِ، وَمَنْ تَوَفَّيْتَهُ مِنَّا فَتَوَفَّهُ عَلَى الْإِيمَانِ. اللَّهُمَّ لَا تَحْرِمْنَا أَجْرَهُ، وَلَا تُضِلَّنَا بَعْدَهُ.',
+    textEn:
+      'O Allah, forgive our living and our dead, those present and those absent, our young and our old, our males and our females. O Allah, whomever of us You keep alive, keep him alive upon Islam, and whomever of us You take, take him upon Iman. O Allah, do not deprive us of his reward and do not let us go astray after him.',
+    sourceAr: 'سنن أبي داود (٣٢٠١) وسنن الترمذي (١٠٢٤) وسنن ابن ماجه (١٤٩٨) — حديث صحيح عن أبي هريرة رضي الله عنه',
+    sourceEn: 'Sunan Abi Dawud (3201), At-Tirmidhi (1024) & Ibn Majah (1498) — Sahih',
+    noteAr: 'يصلح للرجل والمرأة والجمع، ويُدعى به في صلاة الجنازة وفي مجالس التعزية والدعاء اليومي.',
+    noteEn: 'Appropriate for men, women, or multiple deceased, both in Janazah prayer and daily remembrance.',
+  },
+  {
+    id: 'dua-dec-03-janazah-dhimmah',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'دعاء إيداع الميت في ذمة الله وحبل جواره (النجاة من فتنة القبر)',
+    titleEn: 'Entrusting the Deceased to Allah’s Covenant & Protection',
+    textAr:
+      'اللَّهُمَّ إِنَّ (فُلَانَ بْنَ فُلَانٍ / فُلَانَةَ بِنْتَ فُلَانٍ) فِي ذِمَّتِكَ، وَحَبْلِ جِوَارِكَ، فَقِهِ مِنْ فِتْنَةِ الْقَبْرِ وَعَذَابِ النَّارِ، وَأَنْتَ أَهْلُ الْوَفَاءِ وَالْحَقِّ، فَاغْفِرْ لَهُ وَارْحَمْهُ، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ.',
+    textEn:
+      'O Allah, surely [Name] is under Your protection and within Your sanctuary, so protect him from the trial of the grave and the torment of the Fire. You are worthy of faithfulness and truth, so forgive him and have mercy upon him; indeed You are the Most Forgiving, Most Merciful.',
+    sourceAr: 'سنن أبي داود (٣٢٠٢) وسنن ابن ماجه (١٤٩٩) — حديث صحيح عن واثلة بن الأسقع رضي الله عنه',
+    sourceEn: 'Sunan Abi Dawud (3202) & Ibn Majah (1499) — Sahih',
+    noteAr: 'يذكر الداعي اسم المتوفى أو المتوفاة، وهو دعاء عظيم الأثر في صلاة الجنازة وعند القبر.',
+    noteEn: 'Mention the name of the departed loved one in this tender Prophetic prayer.',
+  },
+  {
+    id: 'dua-dec-04-child-janazah',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'دعاء صلاة الجنازة على الطفل الصغير (السقط والفرَط)',
+    titleEn: 'Janazah Supplication for a Deceased Child',
+    textAr:
+      'اللَّهُمَّ اجْعَلْهُ لَنَا فَرَطًا وَسَلَفًا وَأَجْرًا. اللَّهُمَّ أَعِذْهُ مِنْ عَذَابِ الْقَبْرِ، وَاجْعَلْهُ ذُخْرًا لِوَالِدَيْهِ وَشَفِيعًا مُجَابًا، وَثَقِّلْ بِهِ مَوَازِينَهُمَا وَأَعْظِمْ بِهِ أُجُورَهُمَا.',
+    textEn:
+      'O Allah, make him for us a forerunner, a precursor, and a reward. O Allah, protect him from the trial of the grave, make him a treasure and an accepted intercessor for his parents, and weigh heavy their scales of good deeds through him.',
+    sourceAr: 'صحيح البخاري (كتاب الجنائز عن الحسن) وموطأ مالك (٥٣٥) عن أبي هريرة رضي الله عنه بإسناد صحيح',
+    sourceEn: 'Sahih al-Bukhari (Book of Janazah) & Muwatta Malik (535) — Sahih',
+    noteAr: 'يُقال في صلاة الجنازة على الطفل الذي لم يبلغ، وهو جبر عظيم لقلوب الوالدين المكلومين.',
+    noteEn: 'Recited in the funeral prayer for a young child, bringing deep solace and hope to grieving parents.',
+  },
+  {
+    id: 'dua-dec-05-burial-placing',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'ما يُقال عند وضع الميت في القبر لحظة الدفن',
+    titleEn: 'What to Say When Placing the Deceased in the Grave',
+    textAr: 'بِسْمِ اللَّهِ، وَعَلَى سُنَّةِ رَسُولِ اللَّهِ ﷺ (أو: بِسْمِ اللَّهِ، وَعَلَى مِلَّةِ رَسُولِ اللَّهِ ﷺ).',
+    textEn:
+      'In the Name of Allah, and upon the Sunnah (way) of the Messenger of Allah (peace be upon him).',
+    sourceAr: 'سنن أبي داود (٣٢١٣) وسنن الترمذي (١٠٤٦) — حديث صحيح عن ابن عمر رضي الله عنهما',
+    sourceEn: 'Sunan Abi Dawud (3213) & At-Tirmidhi (1046) — Sahih',
+    noteAr: 'سنة نبوية ثابتة يقولها من يتولى إنزال الميت في اللحد أو القبر عند وضعه متجهاً إلى القبلة.',
+    noteEn: 'Recited gently when laying the deceased in the grave facing the Qiblah.',
+  },
+  {
+    id: 'dua-dec-06-above-grave-tathbit',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'الدعاء فوق القبر بعد الفراغ من الدفن مباشرة (سؤال التثبيت)',
+    titleEn: 'Supplication Standing at the Grave Immediately After Burial',
+    textAr:
+      'اللَّهُمَّ اغْفِرْ لَهُ، اللَّهُمَّ ثَبِّتْهُ عِنْدَ السُّؤَالِ. (ثلاثاً أو ما تيسر مع الدعاء بالرحمة والتثبيت بالقول الثابت). وَقَالَ النَّبِيُّ ﷺ: «اسْتَغْفِرُوا لِأَخِيكُمْ، وَسَلُوا لَهُ التَّثْبِيتَ، فَإِنَّهُ الْآنَ يُسْأَلُ».',
+    textEn:
+      'O Allah, forgive him; O Allah, make him steadfast at the questioning. The Prophet (peace be upon him) stood at the grave after burial and said: "Ask forgiveness for your brother and ask steadfastness for him, for he is being questioned right now."',
+    sourceAr: 'سنن أبي داود (٣٢٢١) — حديث صحيح عن عثمان بن عفان رضي الله عنه',
+    sourceEn: 'Sunan Abi Dawud (3221) — Sahih',
+    noteAr:
+      'أهم لحظة يقف فيها الأهل والمحبون عند القبر بعد إهالة التراب؛ يدعون الله له بالمغفرة والتثبيت بالقول الثابت.',
+    noteEn:
+      'The most vital moment right after burial: pause peacefully at the grave and pray fervently for forgiveness and steadfastness.',
+  },
+  {
+    id: 'dua-dec-07-visiting-graves',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'دعاء زيارة القبور والسلام على أهلها من المؤمنين',
+    titleEn: 'Prophetic Greeting & Prayer When Visiting Graves',
+    textAr:
+      'السَّلَامُ عَلَيْكُمْ أَهْلَ الدِّيَارِ مِنَ الْمُؤْمِنِينَ وَالْمُسْلِمِينَ، وَإِنَّا إِنْ شَاءَ اللَّهُ بِكُمْ لَلَاحِقُونَ، نَسْأَلُ اللَّهَ لَنَا وَلَكُمُ الْعَافِيَةَ. (وفي رواية: وَيَرْحَمُ اللَّهُ الْمُسْتَقْدِمِينَ مِنَّا وَالْمُسْتَأْخِرِينَ).',
+    textEn:
+      'Peace be upon you, O inhabitants of these abodes from among the believers and Muslims. Indeed we, if Allah wills, will join you. We ask Allah for wellbeing for us and for you. May Allah have mercy on those who preceded us and those who follow.',
+    sourceAr: 'صحيح مسلم (٩٧٥، ٩٧٤) عن بريدة وعائشة رضي الله عنهما',
+    sourceEn: 'Sahih Muslim (975, 974)',
+    noteAr: 'يُقال عند دخول المقابر أو المرور بها، ثم يستقبل الزائر القبلة ويدعو لميته بالمغفرة والرحمة والجنة.',
+    noteEn: 'Recited upon entering a cemetery, followed by facing the Qiblah and supplicating for the deceased.',
+  },
+  {
+    id: 'dua-dec-08-parents-quran-continuous',
+    volume: 'deceased_janazah_grave',
+    titleAr: 'الدعاء القرآني والنبوي اليومي للوالدين الراحلين (الصدقة المستمرة)',
+    titleEn: 'Daily Quranic Prayer for Departed Parents',
+    textAr: '﴿رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا﴾',
+    textEn: 'My Lord, have mercy upon them as they brought me up when I was small.',
+    sourceAr: 'سورة الإسراء (٢٤) — ومعه حديث صحيح مسلم (١٦٣١): «أو ولد صالح يدعو له»',
+    sourceEn: 'Surah Al-Isra (17:24) & Sahih Muslim (1631)',
+    noteAr:
+      'في صحيح مسلم أن عمل الإنسان ينقطع بموته إلا من ثلاث، منها «ولد صالح يدعو له»؛ فاجعل هذا الدعاء القرآني ورداً لا ينقطع في كل سجدة وصلاة.',
+    noteEn:
+      'In Sahih Muslim, a righteous child praying for departed parents is one of the three ongoing deeds that never cease after death.',
+    quranRef: { surah: 17, fromAyah: 24 },
   },
 ];

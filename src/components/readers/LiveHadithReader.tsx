@@ -155,7 +155,7 @@ interface LiveHadithReaderProps {
 }
 
 export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranchId }) => {
-  const { lang, navigate } = useApp();
+  const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
   const editionPrefix: 'ara' | 'eng' = isAr ? 'ara' : 'eng';
 
@@ -438,12 +438,12 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
   };
 
   const getHadithSpeechId = (hadithNum: number) =>
-    `hadith_${collectionId}_${hadithNum}`;
+    `hadith_${collectionId}_${hadithNum}::${locale}`;
 
   const handleToggleSpeech = (item: LoadedHadithItem) => {
     toggleSpeakArabicOffline(getHadithSpeechId(item.hadithnumber), item.text, {
       voiceStyle: 'hadith',
-      lang: isAr ? 'ar' : 'en',
+      lang: locale,
     });
   };
 

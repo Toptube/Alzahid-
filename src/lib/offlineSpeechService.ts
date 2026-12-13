@@ -457,17 +457,16 @@ async function fetchHumanTtsAudio(
   signal?: AbortSignal,
   preferredVoice?: string | null
 ): Promise<CachedClientAudio | null> {
-  const requestedPref =
-    preferredVoice || (currentPreferredVoiceEngine === 'edge' ? 'edge' : 'gemini-charon');
+  const requestedPref = preferredVoice || 'auto';
   const key = `${lang}|${requestedPref}|${style}|${speed}|${text}`;
   const cached = getCachedClientAudio(key);
   if (cached) return cached;
 
-  // Retry once automatically on transient network hiccups with an 18s per-attempt timeout
+  // Retry once automatically on transient network hiccups with a snappy 10s per-attempt timeout
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) return null;
     const reqCtrl = new AbortController();
-    const timer = window.setTimeout(() => reqCtrl.abort(), 18000);
+    const timer = window.setTimeout(() => reqCtrl.abort(), 10000);
     const onParentAbort = () => reqCtrl.abort();
     signal?.addEventListener('abort', onParentAbort, { once: true });
     try {
@@ -479,7 +478,7 @@ async function fetchHumanTtsAudio(
           lang,
           style,
           speed,
-          preferredVoice: requestedPref,
+          preferredVoice: preferredVoice || undefined,
         }),
         signal: reqCtrl.signal,
       });
@@ -566,7 +565,56 @@ export function stopOfflineSpeech(): void {
   }
 
   stopActiveWebAudio();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
   notifyListeners();
+}
+
+const BCP47_BY_LANG: Record<string, string> = {
+  ar: 'ar-EG',
+  en: 'en-US',
+  fr: 'fr-FR',
+  es: 'es-ES',
+  de: 'de-DE',
+  tr: 'tr-TR',
+  id: 'id-ID',
+  it: 'it-IT',
+  nl: 'nl-NL',
+};
+
+function speakOfflineDeviceFallback(
+  text: string,
+  lang: string,
+  speed: SpeechSpeedPreset,
+  onStart: () => void,
+  onEnd: () => void,
+  onFail: () => void
+): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  try {
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    const bcp47 = BCP47_BY_LANG[lang] || 'en-US';
+    utt.lang = bcp47;
+    utt.rate = speed === 'slow' ? 0.88 : 1.0;
+    const voices = window.speechSynthesis.getVoices();
+    const match =
+      voices.find((v) => v.lang.toLowerCase() === bcp47.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(`${lang.toLowerCase()}-`));
+    if (match) utt.voice = match;
+    utt.onstart = onStart;
+    utt.onend = onEnd;
+    utt.onerror = onFail;
+    window.speechSynthesis.speak(utt);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 type FlatPlayItem =
@@ -636,24 +684,25 @@ function playFlatQueue(
   const speedSnapshot = currentSpeed;
   const prefetchedTts = new Map<number, Promise<CachedClientAudio | null>>();
   let hasPlayedAnySegment = false;
-  // Lock ONE consistent human male voice for the entire reading session (ZERO voice switching!)
-  let lockedSessionVoice: string | null = null;
+  // Lock ONE consistent human voice PER LANGUAGE for the entire reading session
+  const lockedVoiceByLang = new Map<string, string>();
 
   const getTtsAudio = (idx: number): Promise<CachedClientAudio | null> => {
     const item = items[idx];
     if (!item || item.kind !== 'tts') return Promise.resolve(null);
     const existing = prefetchedTts.get(idx);
     if (existing) return existing;
+    const pinnedForLang = lockedVoiceByLang.get(item.lang) || null;
     const p = fetchHumanTtsAudio(
       item.text,
       item.lang,
       item.style,
       speedSnapshot,
       ac.signal,
-      lockedSessionVoice
+      pinnedForLang
     ).then((res) => {
-      if (res?.voiceName && !lockedSessionVoice) {
-        lockedSessionVoice = res.voiceName;
+      if (res?.voiceName && !lockedVoiceByLang.has(item.lang)) {
+        lockedVoiceByLang.set(item.lang, res.voiceName);
       }
       return res;
     });
@@ -848,13 +897,42 @@ function playFlatQueue(
     if (myToken !== playbackToken) return;
 
     if (!audioData) {
-      if (!hasPlayedAnySegment) {
-        clearSavedSpeechCheckpoint(id);
-        unlockAudioContext();
-        playBeadTick('soft');
-        stopOfflineSpeech();
-      } else {
-        void playIndex(idx + 1);
+      // Built-in offline emergency fallback (only when server is completely unreachable)
+      const startedDevice = speakOfflineDeviceFallback(
+        item.text,
+        item.lang,
+        currentSpeed,
+        () => {
+          if (myToken !== playbackToken) return;
+          hasPlayedAnySegment = true;
+          activeLoading = false;
+          notifyListeners();
+        },
+        () => {
+          if (myToken !== playbackToken) return;
+          void playIndex(idx + 1);
+        },
+        () => {
+          if (myToken !== playbackToken) return;
+          if (!hasPlayedAnySegment) {
+            clearSavedSpeechCheckpoint(id);
+            unlockAudioContext();
+            playBeadTick('soft');
+            stopOfflineSpeech();
+          } else {
+            void playIndex(idx + 1);
+          }
+        }
+      );
+      if (!startedDevice) {
+        if (!hasPlayedAnySegment) {
+          clearSavedSpeechCheckpoint(id);
+          unlockAudioContext();
+          playBeadTick('soft');
+          stopOfflineSpeech();
+        } else {
+          void playIndex(idx + 1);
+        }
       }
       return;
     }

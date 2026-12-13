@@ -113,17 +113,36 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
 
   useEffect(() => subscribeOfflineSpeech(setSnap), []);
 
-  const isActive = snap.speakingId === id;
+  // CRITICAL 9-LANGUAGE RULE:
+  // 1. Pure Quranic verses (quranRef without narration segments) ALWAYS recite verbatim in Arabic by Sheikh Muhammad Jibril.
+  // 2. All non-Quranic prose ALWAYS speaks in the user's active locale (unless a specialized Quran translation selector explicitly chose another non-ar/non-en language).
+  const effectiveLang =
+    quranRef && (!segments || segments.length === 0)
+      ? 'ar'
+      : speechLang && speechLang !== 'ar' && speechLang !== 'en'
+        ? speechLang
+        : locale;
+
+  const scopedId = `${id}::${effectiveLang}`;
+  const isActive = snap.speakingId === scopedId;
   const isLoading = isActive && snap.loading;
-  const checkpoint = !isActive ? getSavedSpeechCheckpoint(id) : null;
+  const checkpoint = !isActive ? getSavedSpeechCheckpoint(scopedId) : null;
   const hasResume = Boolean(checkpoint && checkpoint.index > 0);
+
+  const localizedSegments = segments
+    ? segments.map((seg) =>
+        seg.kind === 'tts'
+          ? { ...seg, lang: effectiveLang }
+          : seg
+      )
+    : undefined;
 
   const playOpts: SpeakArabicOptions = {
     quranRef,
-    segments,
+    segments: localizedSegments,
     humanAudioUrls,
     voiceStyle,
-    lang: speechLang,
+    lang: effectiveLang,
     noRobotFallback,
   };
 
@@ -136,7 +155,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            toggleSpeakArabicOffline(id, textAr, { ...playOpts, startFromBeginning: false });
+            toggleSpeakArabicOffline(scopedId, textAr, { ...playOpts, startFromBeginning: false });
           }}
           aria-label={labels.resume}
           title={labels.resume}
@@ -144,7 +163,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" />
           <span className="whitespace-nowrap">
-            {locale === 'ar' ? 'أكمل' : 'Resume'}
+            {locale === 'ar' ? 'أكمل' : labels.resume}
           </span>
         </button>
 
@@ -154,7 +173,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            toggleSpeakArabicOffline(id, textAr, { ...playOpts, startFromBeginning: true });
+            toggleSpeakArabicOffline(scopedId, textAr, { ...playOpts, startFromBeginning: true });
           }}
           aria-label={labels.restart}
           title={labels.restart}
@@ -163,7 +182,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
           <RotateCcw className="w-3.5 h-3.5 shrink-0" />
           {!compact && (
             <span className="whitespace-nowrap">
-              {locale === 'ar' ? 'من الأول' : 'Restart'}
+              {locale === 'ar' ? 'من الأول' : labels.restart}
             </span>
           )}
         </button>
@@ -174,16 +193,16 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
   const activeStatusLabel = isLoading
     ? locale === 'ar'
       ? 'جارٍ التشغيل...'
-      : 'Loading...'
+      : labels.loading
     : isActive
       ? locale === 'ar'
         ? snap.activeReciterLabelAr?.includes('جبريل') || snap.activeReciterLabelAr?.includes('العفاسي')
           ? `إيقاف · ${snap.activeReciterLabelAr}`
           : 'إيقاف الاستماع'
-        : 'Stop'
+        : labels.stop
       : locale === 'ar'
         ? 'استماع كامل'
-        : 'Listen';
+        : labels.listen;
 
   return (
     <button
@@ -192,7 +211,7 @@ export const SpeakArabicButton: React.FC<SpeakArabicButtonProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
-        toggleSpeakArabicOffline(id, textAr, playOpts);
+        toggleSpeakArabicOffline(scopedId, textAr, playOpts);
       }}
       aria-label={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}
       title={isLoading ? labels.loading : isActive ? labels.stop : labels.listen}

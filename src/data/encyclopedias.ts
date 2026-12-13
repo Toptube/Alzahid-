@@ -395,7 +395,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 5,
     group: 'islamic',
     iconKey: 'scale',
-    title: { ar: 'الفقه والشريعة وفقه المسلم اليومي', en: 'Fiqh, Shariah & Daily Muslim Life' },
+    title: { ar: 'الفقه والشريعة', en: 'Fiqh & Shariah' },
     shortTitle: { ar: 'الفقه والشريعة', en: 'Fiqh & Shariah' },
     subtitle: {
       ar: 'فقه المسلم في يومه وليلته، أحكام الطهارة والاغتسال والصلاة، فقه الجنائز، الأسرة والمعاملات، الفتاوى المعتمدة وفقه السنّة',
