@@ -5,12 +5,14 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
+      ...(command === 'build'
+        ? [
+            VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -108,6 +110,8 @@ export default defineConfig(() => {
           enabled: false,
         },
       }),
+          ]
+        : []),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

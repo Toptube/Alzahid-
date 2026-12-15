@@ -7,6 +7,10 @@ import { Readable } from 'stream';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
+});
+
 const nluAi = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
@@ -1875,6 +1879,11 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  // 0. Instant Health Check Endpoint (always responds immediately on port 3000)
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+
   // 1. Live ICY Metadata Endpoint (currently playing Surah / program)
   app.get('/api/stream-meta', async (req, res) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
@@ -2624,63 +2633,97 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
   const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
   let serveStaticDist = process.env.NODE_ENV === 'production' && hasDist;
 
-  if (!serveStaticDist) {
-    try {
-      const { createServer: createViteServer } = await import('vite');
-      const vite = await createViteServer({
-        server: { middlewareMode: true, hmr: false },
-        appType: 'custom',
-      });
-      app.use(vite.middlewares);
-      app.get('*', async (req, res, next) => {
-        if (req.originalUrl.startsWith('/api/')) {
-          next();
-          return;
-        }
-        try {
-          const rawHtml = fs.readFileSync(
-            path.resolve(process.cwd(), 'index.html'),
-            'utf-8'
-          );
-          const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
-          const rawTransformed = await vite.transformIndexHtml(req.originalUrl, seoHtml);
-          const transformed = rawTransformed.replace(
-            /<script type="module" src="\/@vite\/client"><\/script>\s*/g,
-            ''
-          );
-          res
-            .status(200)
-            .setHeader('Content-Type', 'text/html; charset=utf-8')
-            .send(transformed);
-        } catch (err) {
-          vite.ssrFixStacktrace(err as Error);
-          next(err);
-        }
-      });
-    } catch {
-      if (hasDist) {
-        serveStaticDist = true;
-      } else {
-        throw new Error('Production dist/ directory is missing and Vite is not installed.');
-      }
+  let viteInstance: Awaited<ReturnType<typeof import('vite').createServer>> | null = null;
+  let templateHtmlCache: string | null = null;
+
+  const getStaticTemplateHtml = () => {
+    if (!templateHtmlCache && hasDist) {
+      templateHtmlCache = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
     }
-  }
+    return templateHtmlCache;
+  };
+
+  let frontendReadyPromise: Promise<void> = Promise.resolve();
 
   if (serveStaticDist) {
-    const templateHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
     app.use(express.static(distDir, { index: false, maxAge: '7d' }));
-    app.get('*', (req, res) => {
-      const html = injectRouteSeoIntoHtml(templateHtml, req);
-      res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+  } else {
+    // Initialize Vite asynchronously while Express is ALREADY listening on PORT
+    frontendReadyPromise = (async () => {
+      try {
+        const { createServer: createViteServer } = await import('vite');
+        viteInstance = await createViteServer({
+          server: {
+            middlewareMode: true,
+            hmr: false,
+            watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
+          },
+          appType: 'custom',
+        });
+      } catch (err) {
+        if (hasDist) {
+          serveStaticDist = true;
+        } else {
+          console.error('[Al-Zahid] Failed to initialize Vite dev middleware:', err);
+        }
+      }
+    })();
+
+    app.use(async (req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      await frontendReadyPromise;
+      if (viteInstance) {
+        viteInstance.middlewares(req, res, next);
+        return;
+      }
+      if (serveStaticDist) {
+        express.static(distDir, { index: false, maxAge: '7d' })(req, res, next);
+        return;
+      }
+      next();
     });
   }
 
+  app.get('*', async (req, res, next) => {
+    if (req.originalUrl.startsWith('/api/')) {
+      next();
+      return;
+    }
+    await frontendReadyPromise;
+
+    if (viteInstance) {
+      try {
+        const rawHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+        const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
+        const rawTransformed = await viteInstance.transformIndexHtml(req.originalUrl, seoHtml);
+        const transformed = rawTransformed.replace(
+          /<script type="module" src="\/@vite\/client"><\/script>\s*/g,
+          ''
+        );
+        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(transformed);
+        return;
+      } catch (err) {
+        viteInstance.ssrFixStacktrace(err as Error);
+        next(err);
+        return;
+      }
+    }
+
+    const staticHtml = getStaticTemplateHtml();
+    if (staticHtml) {
+      const html = injectRouteSeoIntoHtml(staticHtml, req);
+      res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+      return;
+    }
+
+    res.status(503).send('Server initializing, please refresh.');
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Al-Zahid server listening on http://0.0.0.0:${PORT}`);
-    // Non-blocking background warm-up probe so first user Play tap starts in <1s
-    setTimeout(() => {
-      void synthesizeViaEdgeNeuralTts('بسم الله الرحمن الرحيم', 'ar', 'normal').catch(() => {});
-    }, 1000);
   });
 }
 
