@@ -83,6 +83,7 @@ import {
   type RafiqiNumberedChoice,
 } from '../lib/accessibleVoiceMode';
 import { formatDigits } from '../lib/arabicDigits';
+import { translateTextsForLocale } from '../lib/liveTranslateClient';
 import type { AppLocale } from '../i18n/languages';
 import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed';
 
@@ -1849,14 +1850,70 @@ export const ZahedChatbotWidget: React.FC = () => {
           }
         }
 
+        // True 9-language reply guarantee: when user chose es/fr/nl/de/tr/id/it,
+        // live-translate Rafiqi's intro, findings, and clarification options so both screen text AND male voice match 100%.
+        let localizedReplyText = engineReply.text;
+        let localizedFindings = engineReply.findings;
+        let localizedClarification = engineReply.clarification;
+        if (locale !== 'ar' && locale !== 'en') {
+          try {
+            const batch: string[] = [engineReply.text || ''];
+            const findingList = engineReply.findings || [];
+            for (const f of findingList) {
+              batch.push(f.sectionLabel || '');
+              batch.push(f.reference || '');
+              batch.push(f.kind === 'quran' ? f.translatedSnippet || '' : f.translatedSnippet || f.snippet || '');
+            }
+            const clarOpts = engineReply.clarification?.options || [];
+            if (engineReply.clarification) {
+              batch.push(engineReply.clarification.prompt || '');
+              for (const o of clarOpts) {
+                batch.push(o.label || '');
+              }
+            }
+            const translated = await translateTextsForLocale(batch, locale);
+            let cursor = 0;
+            localizedReplyText = translated[cursor++] || engineReply.text;
+            if (findingList.length > 0) {
+              localizedFindings = findingList.map((f) => {
+                const sec = translated[cursor++] || f.sectionLabel;
+                const ref = translated[cursor++] || f.reference;
+                const body = translated[cursor++] || (f.translatedSnippet || f.snippet);
+                return {
+                  ...f,
+                  sectionLabel: sec,
+                  reference: ref,
+                  ...(f.kind === 'quran'
+                    ? { translatedSnippet: body || f.translatedSnippet }
+                    : { snippet: body || f.snippet, translatedSnippet: body || f.translatedSnippet }),
+                };
+              });
+            }
+            if (engineReply.clarification) {
+              const p = translated[cursor++] || engineReply.clarification.prompt;
+              const opts = clarOpts.map((o) => ({
+                ...o,
+                label: translated[cursor++] || o.label,
+              }));
+              localizedClarification = {
+                ...engineReply.clarification,
+                prompt: p,
+                options: opts,
+              };
+            }
+          } catch {
+            // Keep original engineReply gracefully if offline
+          }
+        }
+
         const assistantMsg: ChatMessageItem = {
           id: `a_${Date.now() + 1}_${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
-          text: engineReply.text,
+          text: localizedReplyText,
           lang: engineReply.replyLang,
           createdAt: new Date().toISOString(),
-          findings: engineReply.findings,
-          clarification: engineReply.clarification,
+          findings: localizedFindings,
+          clarification: localizedClarification,
           isUnanswered: engineReply.isUnanswered,
           originalQuery: raw,
           didYouMean: engineReply.didYouMean,

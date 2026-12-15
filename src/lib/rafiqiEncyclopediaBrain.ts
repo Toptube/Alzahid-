@@ -13,6 +13,13 @@ import { SEERAH_MILESTONES } from '../data/seerahTimelineData';
 import { QURANIC_PROPHETS } from '../data/prophetsEncyclopediaData';
 import { PROPHETS_DEEP_RECORDS } from '../data/prophetsDeepNarrativesPart2';
 import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
+import { RIYAD_SALIHIN_BOOKS, RIYAD_SALIHIN_HADITHS } from '../data/riyadSalihinData';
+import { HADITH_SCIENCES_CHAPTERS } from '../data/hadithSciencesData';
+import { TAFSIR_SCIENCES_CHAPTERS } from '../data/tafsirSciencesData';
+import {
+  ALL_HUMAN_SUITE_CHAPTERS,
+  WOMAN_PIONEER_PROFILES,
+} from '../data/womanYouthRelationsSuiteData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
 import { FIQH_DAILY_CHAPTERS } from '../data/fiqhDailyEncyclopediaData';
 import { pickLoc8 } from '../data/scholarsHelpers';
@@ -800,10 +807,306 @@ export function searchRafiqiEncyclopediaBrain(params: {
           `${isAr ? nh.textAr : nh.textEn} — ${isAr ? nh.explanationAr : nh.explanationEn}`,
           280
         ),
-        route: { view: 'encyclopedia', slug: 'aqidah', branchId: 'nawawi' },
+        route: { view: 'encyclopedia', slug: 'hadith', branchId: 'nawawi' },
         score: sc + 6,
         introAr: 'إليك من «الأربعين النووية المشروحة» للإمام النووي رحمه الله:',
         introEn: 'Here from Imam al-Nawawi’s Explained Forty Hadith:',
+      });
+    }
+  }
+
+  // 0e2. Riyad as-Salihin (Imam al-Nawawi) — 10 thematic chapters with verified explanations & audio
+  const asksRiyad =
+    fuzzyContainsPhrase(normRaw, 'رياض الصالحين') ||
+    rawLower.includes('riyad') ||
+    rawLower.includes('riyadh as-salihin') ||
+    rawLower.includes('gardens of the righteous');
+  for (const rh of RIYAD_SALIHIN_HADITHS) {
+    const bookMeta = RIYAD_SALIHIN_BOOKS.find((b) => b.id === rh.bookId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${rh.titleAr} ${rh.titleEn} ${bookMeta?.titleAr || ''} ${bookMeta?.titleEn || ''}`,
+      subtitle: `${rh.narratorAr} ${rh.narratorEn} ${rh.sourceAr} ${rh.sourceEn}`,
+      body: `${rh.textAr} ${rh.textEn} ${rh.explanationAr} ${rh.explanationEn} ${rh.benefitsAr.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksRiyad ? 32 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      newEncHits.push({
+        id: `tool:riyad:${rh.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'رياض الصالحين · الإمام النووي' : 'Riyad as-Salihin · Imam al-Nawawi',
+        reference: `${isAr ? rh.titleAr : rh.titleEn} · ${isAr ? rh.sourceAr : rh.sourceEn}`,
+        snippet: trimClean(
+          `${isAr ? rh.textAr : rh.textEn} — ${isAr ? rh.explanationAr : rh.explanationEn}`,
+          300
+        ),
+        route: { view: 'encyclopedia', slug: 'hadith', branchId: 'riyad' },
+        score: sc + 7,
+        introAr: 'إليك حديثاً موثّقاً من كتاب «رياض الصالحين» للإمام النووي رحمه الله:',
+        introEn: 'Here is a verified narration from Imam al-Nawawi’s Riyad as-Salihin:',
+      });
+    }
+  }
+
+  // 0e3. Canonical Hadith Books Direct Routing (Bukhari, Muslim, Tirmidhi, Ibn Majah, Abu Dawud, Nasa'i, Malik)
+  const canonicalHadithMatchers: Array<{
+    id: string;
+    branchId: string;
+    patternsAr: string[];
+    patternsEn: string[];
+    titleAr: string;
+    titleEn: string;
+    snippetAr: string;
+    snippetEn: string;
+  }> = [
+    {
+      id: 'bukhari',
+      branchId: 'bukhari',
+      patternsAr: ['صحيح البخاري', 'البخاري'],
+      patternsEn: ['sahih al-bukhari', 'sahih bukhari', 'bukhari'],
+      titleAr: 'صحيح الإمام البخاري',
+      titleEn: 'Sahih al-Bukhari',
+      snippetAr:
+        'الجامع المسند الصحيح المختصر للإمام محمد بن إسماعيل البخاري — أصحّ كتب السنة النبوية، متاح للبحث والقراءة والاستماع الموثّق في موسوعة الحديث.',
+      snippetEn:
+        'Imam al-Bukhari’s authentic collection — browse, search, and listen to verified narrations in the Hadith Encyclopedia.',
+    },
+    {
+      id: 'muslim',
+      branchId: 'muslim',
+      patternsAr: ['صحيح مسلم', 'الامام مسلم'],
+      patternsEn: ['sahih muslim', 'imam muslim'],
+      titleAr: 'صحيح الإمام مسلم',
+      titleEn: 'Sahih Muslim',
+      snippetAr:
+        'المسند الصحيح المختصر للإمام مسلم بن الحجاج النيسابوري — أجمع الكتب ترتيباً للأبواب والأسانيد، متاح للتصفح والاستماع في موسوعة الحديث.',
+      snippetEn:
+        'Imam Muslim’s renowned collection arranged by thematic chapters with full Arabic text, translation, and male voice narration.',
+    },
+    {
+      id: 'tirmidhi',
+      branchId: 'tirmidhi',
+      patternsAr: ['جامع الترمذي', 'سنن الترمذي', 'الترمذي'],
+      patternsEn: ['jami at-tirmidhi', 'sunan tirmidhi', 'tirmidhi'],
+      titleAr: 'جامع الإمام الترمذي',
+      titleEn: 'Jami‘ at-Tirmidhi',
+      snippetAr:
+        'جامع الإمام أبي عيسى الترمذي المشهور ببيان درجات الأحاديث ومذاهب الفقهاء، متاح مباشرة في موسوعة الحديث الشريف.',
+      snippetEn:
+        'Imam at-Tirmidhi’s collection noting Hadith grades and juristic rulings, available directly inside the Hadith Encyclopedia.',
+    },
+    {
+      id: 'ibnmajah',
+      branchId: 'ibnmajah',
+      patternsAr: ['سنن ابن ماجه', 'ابن ماجه'],
+      patternsEn: ['sunan ibn majah', 'ibn majah'],
+      titleAr: 'سنن الإمام ابن ماجه',
+      titleEn: 'Sunan Ibn Majah',
+      snippetAr:
+        'سنن الإمام ابن ماجه القزويني سادس الكتب الستة بحُسن تبويبه الفقهي، متاح للبحث والاستماع مباشرة في موسوعة الحديث.',
+      snippetEn:
+        'Sunan Ibn Majah, sixth of the canonical collections, available to read and listen to inside the Hadith Encyclopedia.',
+    },
+    {
+      id: 'sunan-others',
+      branchId: 'sunan-others',
+      patternsAr: ['سنن ابي داود', 'ابو داود', 'ابي داود', 'سنن النسائي', 'النسائي', 'موطا مالك', 'الموطا'],
+      patternsEn: ['abu dawud', 'abi dawud', 'nasai', "nasa'i", 'muwatta', 'imam malik'],
+      titleAr: 'سنن أبي داود والنسائي وموطأ مالك',
+      titleEn: 'Sunan Abi Dawud, An-Nasa’i & Muwatta Malik',
+      snippetAr:
+        'أمهات كتب السنن والأحكام (سنن أبي داود، سنن النسائي، وموطأ الإمام مالك) متاحة بتصفح مباشر واستماع صوتي داخل موسوعة الحديث.',
+      snippetEn:
+        'Sunan Abi Dawud, Sunan an-Nasa’i, and Imam Malik’s Muwatta are ready to browse and listen to inside the Hadith Encyclopedia.',
+    },
+  ];
+  for (const cm of canonicalHadithMatchers) {
+    const matched =
+      cm.patternsAr.some((p) => fuzzyContainsPhrase(normRaw, normalizeArabicText(p))) ||
+      cm.patternsEn.some((p) => rawLower.includes(p));
+    if (matched) {
+      newEncHits.push({
+        id: `tool:hadith-book:${cm.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'موسوعة الحديث الشريف · الكتب الستة' : 'Hadith Encyclopedia · Canonical Books',
+        reference: isAr ? cm.titleAr : cm.titleEn,
+        snippet: isAr ? cm.snippetAr : cm.snippetEn,
+        route: { view: 'encyclopedia', slug: 'hadith', branchId: cm.branchId },
+        score: 48,
+        introAr: `يمكنك فتح «${cm.titleAr}» مباشرةً من موسوعة الحديث الشريف للقراءة والبحث والاستماع:`,
+        introEn: `You can open ${cm.titleEn} directly inside the Hadith Encyclopedia to browse, search, and listen:`,
+      });
+    }
+  }
+
+  // 0e4. Hadith Sciences & Terminology (HADITH_SCIENCES_CHAPTERS)
+  const asksHadithSciences =
+    fuzzyContainsPhrase(normRaw, 'علوم الحديث') ||
+    fuzzyContainsPhrase(normRaw, 'مصطلح الحديث') ||
+    fuzzyContainsPhrase(normRaw, 'الاسناد') ||
+    fuzzyContainsPhrase(normRaw, 'شروط الحديث الصحيح') ||
+    fuzzyContainsPhrase(normRaw, 'الجرح والتعديل') ||
+    fuzzyContainsPhrase(normRaw, 'الكتب الستة') ||
+    rawLower.includes('hadith science') ||
+    rawLower.includes('isnad') ||
+    rawLower.includes('mustalah') ||
+    rawLower.includes('six canonical');
+  for (const ch of HADITH_SCIENCES_CHAPTERS) {
+    const secBody = ch.sections
+      .map((s) => `${s.headingAr} ${s.headingEn} ${s.bodyAr} ${s.bodyEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.titleAr} ${ch.titleEn} ${ch.kickerAr} ${ch.kickerEn}`,
+      subtitle: `${ch.subtitleAr} ${ch.subtitleEn} ${ch.sourcesAr.join(' ')}`,
+      body: secBody,
+    });
+    const sc = (m?.score || 0) + (asksHadithSciences ? 26 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const firstSec = ch.sections[0];
+      newEncHits.push({
+        id: `tool:hadith-science:${ch.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'علوم الحديث والمصطلح' : 'Hadith Sciences & Terminology',
+        reference: isAr ? ch.titleAr : ch.titleEn,
+        snippet: trimClean(
+          `${isAr ? ch.subtitleAr : ch.subtitleEn}${firstSec ? ` — ${isAr ? firstSec.bodyAr : firstSec.bodyEn}` : ''}`,
+          300
+        ),
+        route: { view: 'encyclopedia', slug: 'hadith', branchId: ch.id },
+        score: sc + 6,
+        introAr: 'إليك من باب «علوم الحديث ومصطلحه» في موسوعة الحديث الشريف:',
+        introEn: 'Here from the Hadith Sciences & Terminology chapter:',
+      });
+    }
+  }
+
+  // 0e5. Tafsir & Quranic Sciences (TAFSIR_SCIENCES_CHAPTERS + Comparative Tafsir)
+  const asksTafsirSciences =
+    fuzzyContainsPhrase(normRaw, 'علوم القران') ||
+    fuzzyContainsPhrase(normRaw, 'اسباب النزول') ||
+    fuzzyContainsPhrase(normRaw, 'المكي والمدني') ||
+    fuzzyContainsPhrase(normRaw, 'المحكم والمتشابه') ||
+    fuzzyContainsPhrase(normRaw, 'جمع القران') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز البياني') ||
+    fuzzyContainsPhrase(normRaw, 'قواعد التفسير') ||
+    rawLower.includes('quranic science') ||
+    rawLower.includes('asbab al-nuzul') ||
+    rawLower.includes('makki') ||
+    rawLower.includes('muhkam');
+  for (const ch of TAFSIR_SCIENCES_CHAPTERS) {
+    const secBody = ch.sections
+      .map((s) => `${s.headingAr} ${s.headingEn} ${s.bodyAr} ${s.bodyEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title.en} ${ch.kickerAr} ${ch.kickerEn}`,
+      subtitle: `${ch.subtitle.ar} ${ch.subtitle.en} ${ch.sourcesAr.join(' ')}`,
+      body: secBody,
+    });
+    const sc = (m?.score || 0) + (asksTafsirSciences ? 26 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const firstSec = ch.sections[0];
+      newEncHits.push({
+        id: `tool:tafsir-science:${ch.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'التفسير وعلوم القرآن' : 'Tafsir & Quranic Sciences',
+        reference: isAr ? ch.title.ar : ch.title.en,
+        snippet: trimClean(
+          `${isAr ? ch.subtitle.ar : ch.subtitle.en}${firstSec ? ` — ${isAr ? firstSec.bodyAr : firstSec.bodyEn}` : ''}`,
+          300
+        ),
+        route: { view: 'encyclopedia', slug: 'tafsir', branchId: ch.id },
+        score: sc + 6,
+        introAr: 'إليك من باب «علوم القرآن وأسباب النزول» في موسوعة التفسير:',
+        introEn: 'Here from Quranic Sciences & Asbab al-Nuzul in the Tafsir Encyclopedia:',
+      });
+    }
+  }
+  if (
+    fuzzyContainsPhrase(normRaw, 'مقارنة التفاسير') ||
+    rawLower.includes('compare tafsir') ||
+    rawLower.includes('comparative tafsir')
+  ) {
+    newEncHits.push({
+      id: 'tool:tafsir-compare',
+      kind: 'entry',
+      sectionLabel: isAr ? 'موسوعة التفسير · مقارنة التفاسير' : 'Tafsir Encyclopedia · Comparative Studio',
+      reference: isAr ? 'مقارنة التفاسير آيةً بآية' : 'Comparative Tafsir Studio',
+      snippet: isAr
+        ? 'قارن أقوال المفسرين (الميسّر، ابن كثير، السعدي، الوسيط، الجلالين، والقرطبي) جنباً إلى جنب لكل آية مع التلاوة والقراءة الصوتية.'
+        : 'Compare classical exegetes side by side on any Ayah with Quran recitation and narrated audio.',
+      route: { view: 'encyclopedia', slug: 'tafsir', branchId: 'tafsir-compare' },
+      score: 52,
+      introAr: 'يمكنك فتح «مقارنة التفاسير» مباشرةً لاختيار أي آية والمقارنة بين أمهات كتب التفسير:',
+      introEn: 'You can open the Comparative Tafsir Studio directly to compare classical exegetes side by side:',
+    });
+  }
+
+  // 0e6. Human & Family 5-Encyclopedia Suite (Family, Woman, Manhood & Qiwamah, Youth, Human Relations + Pioneer Profiles)
+  const suiteSectionNames: Record<string, { ar: string; en: string }> = {
+    family: { ar: 'موسوعة الأسرة والحياة', en: 'Family & Life Encyclopedia' },
+    woman: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
+    manhood: { ar: 'موسوعة الرجل والمروءة', en: 'Manhood & Chivalry' },
+    youth: { ar: 'شباب الزاهد', en: 'Al-Zahid Youth' },
+    'human-relations': { ar: 'موسوعة الإنسان والعلاقات', en: 'Human Nature & Relationships' },
+  };
+  for (const ch of ALL_HUMAN_SUITE_CHAPTERS) {
+    const secBody = [
+      ...ch.scholarlySections.map((s) => `${s.headingAr} ${s.headingEn} ${s.bodyAr} ${s.bodyEn}`),
+      ...ch.humanScienceInsights.map((s) => `${s.headingAr} ${s.headingEn} ${s.bodyAr} ${s.bodyEn}`),
+      ch.hadith.textAr,
+      ch.hadith.textEn,
+      ch.scenario.situationAr,
+      ch.scenario.wisePathAr,
+    ].join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.titleAr} ${ch.titleEn} ${ch.kickerAr} ${ch.kickerEn}`,
+      subtitle: `${ch.subtitleAr} ${ch.subtitleEn} ${ch.keywords.join(' ')}`,
+      body: secBody,
+    });
+    const kwHit = ch.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return (nkw && fuzzyContainsPhrase(normRaw, nkw)) || rawLower.includes(kw.toLowerCase());
+    });
+    const sc = (m?.score || 0) + (kwHit ? 26 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const secMeta = suiteSectionNames[ch.encyclopediaSlug] || suiteSectionNames.family;
+      const firstScholarly = ch.scholarlySections[0];
+      newEncHits.push({
+        id: `tool:human:${ch.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? secMeta.ar : secMeta.en,
+        reference: isAr ? ch.titleAr : ch.titleEn,
+        snippet: trimClean(
+          `${isAr ? ch.subtitleAr : ch.subtitleEn}${firstScholarly ? ` — ${isAr ? firstScholarly.bodyAr : firstScholarly.bodyEn}` : ''}`,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: ch.encyclopediaSlug, branchId: ch.id },
+        score: sc + 7,
+        introAr: `إليك من «${secMeta.ar}» بالتأصيل الشرعي والرؤية التربوية والموقف العملي:`,
+        introEn: `Here from ${secMeta.en} with verified scriptural, scholarly, and practical insight:`,
+      });
+    }
+  }
+  for (const pioneer of WOMAN_PIONEER_PROFILES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${pioneer.nameAr} ${pioneer.nameEn} ${pioneer.titleAr} ${pioneer.titleEn}`,
+      subtitle: `${pioneer.eraAr} ${pioneer.eraEn}`,
+      body: `${pioneer.summaryAr} ${pioneer.summaryEn} ${pioneer.impactAr} ${pioneer.impactEn}`,
+    });
+    const sc = m?.score || 0;
+    if (sc >= (mode === 'high_priority' ? 28 : 20)) {
+      newEncHits.push({
+        id: `tool:woman-pioneer:${pioneer.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'موسوعة المرأة · رائدات التاريخ الإسلامي' : 'Woman’s Encyclopedia · Pioneers',
+        reference: `${isAr ? pioneer.nameAr : pioneer.nameEn} — ${isAr ? pioneer.titleAr : pioneer.titleEn}`,
+        snippet: trimClean(
+          `${isAr ? pioneer.summaryAr : pioneer.summaryEn} · ${isAr ? pioneer.impactAr : pioneer.impactEn}`,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'woman', branchId: 'woman-pioneers' },
+        score: sc + 8,
+        introAr: 'إليك البطاقة التعريفية الموثّقة من قسم «رائدات التاريخ الإسلامي» في موسوعة المرأة:',
+        introEn: 'Here is the documented profile from Pioneering Women in Islamic History:',
       });
     }
   }

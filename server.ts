@@ -74,27 +74,33 @@ function setCachedTts(key: string, entry: TtsCacheEntry): void {
   ttsCacheBytes += entry.buf.length;
 }
 
-// 100% Free, Unlimited, Verified Human Neural Voices for ALL 9 Languages (ZERO daily quota!)
+// 100% Free, Unlimited, Verified Male Human Neural Voices for ALL 9 Languages (ZERO daily quota, ZERO robotic/female fallback!)
 const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
-  ar: ['ar-EG-ShakirNeural', 'ar-SA-HamedNeural', 'ar-AE-HamdanNeural', 'ar-QA-MoazNeural'],
+  ar: [
+    'ar-EG-ShakirNeural',
+    'ar-SA-HamedNeural',
+    'ar-AE-HamdanNeural',
+    'ar-QA-MoazNeural',
+    'ar-KW-FahedNeural',
+    'ar-JO-TaimNeural',
+  ],
   en: ['en-US-GuyNeural', 'en-US-ChristopherNeural', 'en-GB-RyanNeural', 'en-US-BrianNeural'],
-  fr: ['fr-FR-HenriNeural', 'fr-CA-AntoineNeural'],
-  es: ['es-ES-AlvaroNeural', 'es-MX-JorgeNeural'],
-  de: ['de-DE-ConradNeural', 'de-DE-KillianNeural'],
+  fr: ['fr-FR-HenriNeural', 'fr-CA-AntoineNeural', 'fr-BE-GerardNeural'],
+  es: ['es-ES-AlvaroNeural', 'es-MX-JorgeNeural', 'es-AR-TomasNeural'],
+  de: ['de-DE-ConradNeural', 'de-DE-KillianNeural', 'de-AT-JonasNeural'],
   tr: ['tr-TR-AhmetNeural'],
   id: ['id-ID-ArdiNeural'],
-  it: ['it-IT-DiegoNeural'],
-  nl: ['nl-BE-ArnaudNeural', 'nl-NL-ColetteNeural'],
+  it: ['it-IT-DiegoNeural', 'it-IT-GiuseppeNeural'],
+  nl: ['nl-NL-MaartenNeural', 'nl-BE-ArnaudNeural'],
 };
 
 const EDGE_MALE_VOICES: Record<string, string> = Object.fromEntries(
   Object.entries(EDGE_MALE_VOICE_CHAINS).map(([k, list]) => [k, list[0]])
 );
 
-// Circuit breaker: if a specific voice shard drops connections, skip it cleanly for 5 minutes
-// so users NEVER wait or experience voice-switching mid-story!
+// Short circuit breaker: recover primary male Egyptian voice rapidly after any transient blip
 const EDGE_VOICE_COOLDOWN_UNTIL = new Map<string, number>();
-const EDGE_VOICE_COOLDOWN_MS = 5 * 60 * 1000;
+const EDGE_VOICE_COOLDOWN_MS = 20 * 1000;
 
 function isEdgeVoiceCooledDown(voiceName: string): boolean {
   const until = EDGE_VOICE_COOLDOWN_UNTIL.get(voiceName);
@@ -185,6 +191,112 @@ async function translateChunkViaMyMemory(
   }
 }
 
+async function translateBatchViaNluAi(
+  texts: string[],
+  targetLang: string
+): Promise<string[] | null> {
+  if (!nluAi || texts.length === 0 || targetLang === 'ar') return null;
+  const targetName = LANG_DISPLAY_NAMES[targetLang] || targetLang;
+  const models = ['gemini-3.5-flash-lite'];
+  const prompt = [
+    `Translate every string in the JSON array into natural, dignified, scholarly ${targetName} (locale: ${targetLang}).`,
+    `Rules:`,
+    `1. Return a JSON object {"translations": [...]} with the EXACT same length (${texts.length}) and order as the input array.`,
+    `2. Preserve Islamic scholarly tone and accuracy (Hadith, Tafsir, Quranic sciences, Companions). Render ﷺ gracefully in ${targetName} (e.g., "peace be upon him" / "paix et bénédictions sur lui" / etc.).`,
+    `3. Do NOT leave Arabic script behind unless it is explicitly a quoted Quranic verse inside ﴿...﴾; otherwise translate everything completely into ${targetName}.`,
+    `4. Never add commentary, notes, or markdown. If an item is empty, return "".`,
+    `Input JSON array:`,
+    JSON.stringify(texts),
+  ].join('\n');
+
+  for (const model of models) {
+    try {
+      const response = await nluAi.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              translations: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['translations'],
+          },
+        },
+      });
+      const raw = response.text?.trim();
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { translations?: unknown };
+      if (
+        Array.isArray(parsed?.translations) &&
+        parsed.translations.length === texts.length
+      ) {
+        return parsed.translations.map((item, i) =>
+          typeof item === 'string' && item.trim() ? item.trim() : texts[i]
+        );
+      }
+    } catch {
+      // Try next model cleanly
+    }
+  }
+  return null;
+}
+
+async function translateSingleViaNluAi(
+  text: string,
+  targetLang: string
+): Promise<string | null> {
+  if (!nluAi || targetLang === 'ar') return null;
+  const targetName = LANG_DISPLAY_NAMES[targetLang] || targetLang;
+  const models = ['gemini-3.5-flash-lite'];
+  const prompt = `Translate the following text faithfully into clear, dignified, natural ${targetName} (${targetLang}) suitable for spoken narration. Return ONLY the translated ${targetName} text with no quotes, labels, or Arabic script:\n\n${text}`;
+  for (const model of models) {
+    try {
+      const response = await nluAi.models.generateContent({
+        model,
+        contents: prompt,
+        config: { temperature: 0.1 },
+      });
+      const out = response.text?.replace(/\s+/g, ' ').trim();
+      if (out && !/^[\u0600-\u06FF\s\d.,،؛:!؟-]+$/.test(out)) {
+        return out;
+      }
+    } catch {
+      // Try next model cleanly
+    }
+  }
+  return null;
+}
+
+function getSpeechTranslationCacheKey(text: string, targetLang: string): string {
+  return `${targetLang}|${crypto
+    .createHash('sha1')
+    .update(text)
+    .digest('hex')}`;
+}
+
+function setSpeechTranslationCache(
+  text: string,
+  targetLang: string,
+  translated: string
+): void {
+  if (!translated || translated === text) return;
+  if (targetLang !== 'ar' && /^[\u0600-\u06FF\s\d.,،؛:!؟«»﴿﴾-]+$/.test(translated)) {
+    return;
+  }
+  const cacheKey = getSpeechTranslationCacheKey(text, targetLang);
+  if (SPEECH_TRANSLATION_CACHE.size >= SPEECH_TRANSLATION_CACHE_MAX) {
+    const oldest = SPEECH_TRANSLATION_CACHE.keys().next().value;
+    if (oldest) SPEECH_TRANSLATION_CACHE.delete(oldest);
+  }
+  SPEECH_TRANSLATION_CACHE.set(cacheKey, translated);
+}
+
 async function translateTextForSpeech(
   text: string,
   targetLang: string
@@ -196,10 +308,7 @@ async function translateTextForSpeech(
     return text;
   }
 
-  const cacheKey = `${targetLang}|${crypto
-    .createHash('sha1')
-    .update(text)
-    .digest('hex')}`;
+  const cacheKey = getSpeechTranslationCacheKey(text, targetLang);
   const cached = SPEECH_TRANSLATION_CACHE.get(cacheKey);
   if (cached) {
     SPEECH_TRANSLATION_CACHE.delete(cacheKey);
@@ -207,7 +316,14 @@ async function translateTextForSpeech(
     return cached;
   }
 
-  // Split long strings into <=450-char natural chunks so free GTX translates in ~300ms with zero truncation
+  // #1 Primary: Fast structured server translation (works reliably in every environment + scholarly Islamic accuracy)
+  const aiTranslated = await translateSingleViaNluAi(text, targetLang);
+  if (aiTranslated) {
+    setSpeechTranslationCache(text, targetLang, aiTranslated);
+    return aiTranslated;
+  }
+
+  // #2 Fallback: Free GTX -> MyMemory chunked translation
   const chunks: string[] = [];
   if (text.length <= 450) {
     chunks.push(text);
@@ -225,24 +341,27 @@ async function translateTextForSpeech(
     if (cur) chunks.push(cur);
   }
 
+  let anyTranslated = false;
   const translatedParts = await Promise.all(
     chunks.map(async (chunk) => {
       const gtx = await translateChunkViaFreeGtx(chunk, targetLang);
-      if (gtx) return gtx;
+      if (gtx) {
+        anyTranslated = true;
+        return gtx;
+      }
       const mm = await translateChunkViaMyMemory(chunk, targetLang);
-      if (mm) return mm;
+      if (mm) {
+        anyTranslated = true;
+        return mm;
+      }
       return chunk;
     })
   );
 
   const translated = translatedParts.join(' ').replace(/\s+/g, ' ').trim();
-  if (!translated) return text;
+  if (!translated || !anyTranslated) return text;
 
-  if (SPEECH_TRANSLATION_CACHE.size >= SPEECH_TRANSLATION_CACHE_MAX) {
-    const oldest = SPEECH_TRANSLATION_CACHE.keys().next().value;
-    if (oldest) SPEECH_TRANSLATION_CACHE.delete(oldest);
-  }
-  SPEECH_TRANSLATION_CACHE.set(cacheKey, translated);
+  setSpeechTranslationCache(text, targetLang, translated);
   return translated;
 }
 
@@ -313,7 +432,7 @@ function synthesizeEdgeOnce(
       }
       resolve(val);
     };
-    const timer = setTimeout(() => finish(null, true), 3500);
+    const timer = setTimeout(() => finish(null, true), 15500);
 
     (async () => {
       try {
@@ -329,7 +448,7 @@ function synthesizeEdgeOnce(
         }
         let tts = pooled?.tts;
         if (!tts) {
-          tts = new MsEdgeTTS({ connectionTimeoutMs: 2500, synthesisTimeoutMs: 3200 });
+          tts = new MsEdgeTTS({ connectionTimeoutMs: 6500, synthesisTimeoutMs: 14000 });
           await tts.setMetadata(
             voiceName,
             OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
@@ -426,14 +545,11 @@ async function synthesizeViaEdgeNeuralTts(
 
   for (const voiceName of ordered) {
     const res = await enqueueVoiceTask(voiceName, async () => {
-      const hadPooledSocket = EDGE_TTS_POOL.has(voiceName);
       const first = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
       if (first) return first;
-      // Only retry once on a fresh socket if the first attempt used an existing pooled socket
-      if (hadPooledSocket) {
-        const second = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
-        if (second) return second;
-      }
+      // Always retry once on a clean fresh WebSocket if the first stream closed prematurely
+      const second = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
+      if (second) return second;
       return null;
     });
     if (res) {
@@ -655,10 +771,10 @@ async function transcribeWavViaGeminiRest(
   const timer = setTimeout(() => ac.abort(), 14000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'aistudio-build' },
         signal: ac.signal,
         body: JSON.stringify({
           contents: [
@@ -1536,18 +1652,16 @@ async function startServer() {
       return;
     }
 
-    // #1 Primary: 100% Free Unlimited Neural Human Voice (~0.8s)
+    // #1 Primary: 100% Free Unlimited Male Neural Human Voice across all 9 languages
+    // (ZERO robotic or female fallback ever!)
     let result: (TtsCacheEntry & { voiceName: string }) | null =
       await synthesizeViaEdgeNeuralTts(spokenText, lang, speed, pinnedVoice);
 
-    // #2 Instant Failover: 100% Free Unlimited Multilingual Voice (~150ms)
-    if (!result) {
-      result = await synthesizeViaGoogleFreeTts(spokenText, lang);
-    }
-
-    // #3 Last-resort safeguard if translated text remained purely Arabic
-    if (!result && lang !== 'ar' && /[\u0600-\u06FF]/.test(spokenText)) {
-      result = await synthesizeViaGoogleFreeTts(cleanedText, 'ar');
+    let usedArabicFallback = false;
+    // #2 Clean retry on Arabic male neural voice ONLY if translated text remained purely Arabic
+    if (!result && lang !== 'ar' && /[\u0600-\u06FF]/.test(cleanedText)) {
+      result = await synthesizeViaEdgeNeuralTts(cleanedText, 'ar', speed);
+      usedArabicFallback = Boolean(result);
     }
 
     if (!result) {
@@ -1557,16 +1671,88 @@ async function startServer() {
 
     const actualCacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${result.voiceName}|${speed}|${spokenText}`)
+      .update(`${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${speed}|${spokenText}`)
       .digest('hex');
     setCachedTts(actualCacheKey, result);
-    if (actualCacheKey !== cacheKey) {
+    if (!usedArabicFallback && actualCacheKey !== cacheKey) {
       setCachedTts(cacheKey, result);
     }
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('X-TTS-Voice', result.voiceName);
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(result.buf);
+  });
+
+  // 6b. Fast, cached 9-language batch translation for live Hadith, Tafsir, Riyad as-Salihin & Rafiqi replies
+  app.post('/api/translate-batch', express.json({ limit: '128kb' }), async (req, res) => {
+    const body = req.body as { texts?: unknown; locale?: unknown } | null;
+    const rawLocale =
+      typeof body?.locale === 'string' ? body.locale.toLowerCase().slice(0, 2) : 'ar';
+    const targetLang = rawLocale in EDGE_MALE_VOICES ? rawLocale : 'ar';
+    const rawTexts = Array.isArray(body?.texts) ? body.texts : [];
+    const safeTexts = rawTexts
+      .slice(0, 40)
+      .map((t) => (typeof t === 'string' ? t.trim().slice(0, 2200) : ''));
+
+    if (safeTexts.length === 0) {
+      res.json({ ok: true, translations: [] });
+      return;
+    }
+
+    if (targetLang === 'ar') {
+      res.json({ ok: true, translations: safeTexts });
+      return;
+    }
+
+    try {
+      const results: string[] = new Array(safeTexts.length).fill('');
+      const missingIndices: number[] = [];
+      const missingTexts: string[] = [];
+
+      safeTexts.forEach((txt, idx) => {
+        if (!txt) {
+          results[idx] = '';
+          return;
+        }
+        if (targetLang === 'en' && !/[\u0600-\u06FF]/.test(txt)) {
+          results[idx] = txt;
+          return;
+        }
+        const key = getSpeechTranslationCacheKey(txt, targetLang);
+        const hit = SPEECH_TRANSLATION_CACHE.get(key);
+        if (hit) {
+          SPEECH_TRANSLATION_CACHE.delete(key);
+          SPEECH_TRANSLATION_CACHE.set(key, hit);
+          results[idx] = hit;
+        } else {
+          missingIndices.push(idx);
+          missingTexts.push(txt);
+        }
+      });
+
+      if (missingTexts.length > 0) {
+        const batchOut = await translateBatchViaNluAi(missingTexts, targetLang);
+        if (batchOut && batchOut.length === missingTexts.length) {
+          batchOut.forEach((tr, i) => {
+            const origIdx = missingIndices[i];
+            results[origIdx] = tr;
+            setSpeechTranslationCache(missingTexts[i], targetLang, tr);
+          });
+        } else {
+          const fallbackOut = await Promise.all(
+            missingTexts.map((txt) => translateTextForSpeech(txt, targetLang))
+          );
+          fallbackOut.forEach((tr, i) => {
+            results[missingIndices[i]] = tr;
+          });
+        }
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.json({ ok: true, translations: results });
+    } catch {
+      res.json({ ok: false, translations: safeTexts });
+    }
   });
 
   // 7. Localized Quranic Verse Meaning & Concise Tafsir (All 9 App Languages)
@@ -1654,7 +1840,7 @@ async function startServer() {
                 ? `للآية الكريمة من سورة رقم ${surah} آية ${ayah}${endAyah ? ` إلى ${endAyah}` : ''}${arabicHint ? ` (${arabicHint})` : ''}، ومعناها الميسر: "${fetchedMeaning || 'غير متوفر'}". اكتب JSON يحتوي على:\n- meaning: شرح ميسر ودقيق لمعنى الآية بأسلوب التفسير الميسر وابن كثير.\n- tafsirBrief: فائدة إيمانية وعملية موجزة في جملتين بلغة عربية فصحى ميسّرة وفق منهج الأزهر الوسطي.`
                 : `For Quran Surah ${surah}, Ayah ${ayah}${endAyah ? `-${endAyah}` : ''}${arabicHint ? ` (${arabicHint})` : ''}, with reference translation: "${fetchedMeaning || 'not fetched'}". Return JSON in clear, accurate, respectful ${langName} containing:\n- meaning: faithful meaning translation of the verse(s) in ${langName} (preserve the reference translation if provided and accurate).\n- tafsirBrief: concise 2-sentence classical Tafsir explanation (based on Al-Muyassar / Ibn Kathir) in clear ${langName}.`;
             const response = await nluAi.models.generateContent({
-              model: 'gemini-2.5-flash',
+              model: 'gemini-3.5-flash-lite',
               contents: prompt,
               config: {
                 temperature: 0.15,
@@ -1756,10 +1942,10 @@ Allowed actions:
 2. "disambiguate_quran": User asks generally for the Quran/Mushaf ("افتح القرآن", "عايز القرآن", "شغلي قرآن") WITHOUT naming a specific Surah AND without clearly choosing read-only vs audio radio.
 3. "navigate": User wants to open a specific app section/encyclopedia directly rather than asking a specific question.
    Valid slugs & optional branchIds:
-   - slug="quran", branchId="mushaf" (with launchMode "read_only" or "read_and_listen") | "khatmah" | "hifz"
-   - slug="tafsir", branchId="tafsir-shaarawi" | "tafsir-classical" | "tafsir-compare"
-   - slug="hadith", branchId="qudsi" (الأحاديث القدسية) | "books" (السنة والدواوين التسعة)
-   - slug="aqidah", branchId="aqidah-asma" (أسماء الله الحسنى) | "nawawi" (الأربعون النووية) | "aqidah-pillars"
+   - slug="quran", branchId="mushaf" (with launchMode "read_only" or "read_and_listen") | "surah-index" (فهرس السور الـ ١١٤) | "thematic" (الشجرة الموضوعية للتدبّر) | "khatmah" (خطة ختم القرآن) | "hifz"
+   - slug="tafsir", branchId="tafsir-classical" (أمهات كتب التفسير الستة) | "tafsir-shaarawi" (خواطر الشيخ محمد متولي الشعراوي) | "tafsir-compare" (مقارنة التفاسير جنباً إلى جنب) | "tafsir-sciences" (علوم القرآن وأسباب النزول)
+   - slug="hadith", branchId="qudsi" (الأحاديث القدسية الصحيحة) | "bukhari" (صحيح البخاري كاملاً ٩٧ كتاباً) | "muslim" (صحيح مسلم كاملاً ٥٦ كتاباً) | "tirmidhi" (جامع الترمذي ٤٩ كتاباً) | "ibnmajah" (سنن ابن ماجه ٣٧ كتاباً) | "nawawi" (الأربعون النووية مشروحة ٤٢ حديثاً) | "riyad" (رياض الصالحين للإمام النووي) | "sunan-others" (سنن أبي داود والنسائي وموطأ مالك) | "hadith-ethics" (حديث اليوم والأحاديث الجامعة في الأخلاق) | "hadith-sciences" (مصطلح الحديث وعلوم الإسناد ومناهج الأئمة)
+   - slug="aqidah", branchId="aqidah-asma" (أسماء الله الحسنى) | "aqidah-pillars" (أركان الإيمان الستة) | "aqidah-texts" (متون العقيدة الوسطية) | "aqidah-questions" (القدر والابتلاء والأنس بالله)
    - slug="fiqh", branchId="fatwas" (الفتاوى والأحكام ودار الإفتاء والأزهر) | "fiqh-sunnah" | "fiqh-worship" | "fiqh-transactions"
    - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة)
    - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
@@ -1769,24 +1955,31 @@ Allowed actions:
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
    - slug="tazkiyah", branchId="zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
    - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
-   - slug="family" | "woman" | "manhood" | "youth" | "human-relations" | "ambassador" | "studio"
-   - Standalone routes (leave branchId=""): slug="radio" (الراديو وإذاعة القرآن) | "zakah" (حاسبة الزكاة) | "inheritance" (حاسبة المواريث) | "memorization" (مدرب الحفظ) | "group_khatmah" (الختمة الجماعية) | "family_challenge" (مسابقة العائلة) | "home"
-4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, asking how to strengthen their relationship with Allah or organize their day, expressing an emotion/struggle (e.g., exam anxiety, grief, stress, sin/repentance, debt, marriage problem), or searching knowledge inside the encyclopedia.
-   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if the user wrote in English) so local search matches verified verses, hadiths, duas, fatwas, Tazkiyah, and Seerah chapters!
+   - slug="family", branchId="family-marriage" (الاختيار والزواج والمودة) | "family-parenting" (تربية الأبناء والمراهقة) | "family-conflicts" (حل الخلافات الزوجية وبر الوالدين ورفض العنف)
+   - slug="woman", branchId="woman-dignity-faith" (كرامة المرأة والعلم) | "woman-rights-agency" (حقوق المرأة والميراث والذمة المالية) | "woman-vocation-society" (التعليم والعمل والتوازن) | "woman-pioneers" (رائدات التاريخ الإسلامي: خديجة وعائشة وفاطمة الفهرية والشفاء ورفيدة وأم الدرداء)
+   - slug="manhood", branchId="manhood-muruah" (أخلاق المروءة وضبط النفس) | "manhood-qiwamah" (ملف القوامة الموثّق) | "manhood-work-fatherhood" (الكسب الحلال والأبوة الحانية)
+   - slug="youth", branchId="youth-identity" (الهوية ومعنى النجاح والمقارنة) | "youth-relationships" (الصداقة والحب الواعي والحدود) | "youth-anxiety-god" (القلق والتعثر والعودة إلى الله)
+   - slug="human-relations", branchId="hr-self" (فهم المشاعر والرحمة بالذات) | "hr-communication" (فن الإنصات والاعتذار الناضج) | "hr-boundaries" (الحدود الصحية والوقاية من الأذى العاطفي)
+   - slug="ambassador" | "studio"
+   - Standalone routes (leave branchId=""): slug="radio" (الراديو وإذاعة القرآن) | "zakah" (حاسبة الزكاة) | "inheritance" (حاسبة المواريث) | "memorization" (مدرب الحفظ) | "group_khatmah" (الختمة الجماعية) | "family_challenge" (مسابقة وتحدي العائلة القرآني) | "home"
+4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, asking how to strengthen their relationship with Allah or organize their day, expressing an emotion/struggle (e.g., exam anxiety, grief, stress, sin/repentance, debt, marriage problem), or searching knowledge inside the encyclopedia across ANY of the 9 supported languages (ar, en, es, fr, nl, de, tr, id, it).
+   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) or non-Arabic question into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if non-Arabic) so local search matches verified verses, hadiths, Riyad as-Salihin, Nawawi 40, Bukhari, Muslim, Tafsir sciences, Hadith sciences, Family, Woman, Manhood/Qiwamah, Youth, Human Relations, duas, fatwas, Tazkiyah, and Seerah chapters!
    - Example: "أنا عايز أبدأ أقوي علاقتي مع ربنا أعمل إيه" -> action="search_local", normalizedQuery="كيف أقوي علاقتي بالله وأبدأ الالتزام خطوة بخطوة".
    - Example: "عندي امتحان بكره ومش عارف أحفظ وخايف" -> action="search_local", normalizedQuery="دعاء الامتحان والحفظ والفهم للطلبة وتقوية التوكل".
    - Example: "مخنوق وتعبان نفسيا وعندي هم" -> action="search_local", normalizedQuery="تعبان نفسيا علاج الهم والضيق ودعاء الكرب".
-   - Example: "إزاي أنظم يومي كمسلم بين الدراسة والعبادة" -> action="search_local", normalizedQuery="تنظيم يوم المسلم بين العبادة والدراسة والعمل".
-   - Example: "إيه الفرق بين التوكل والتواكل والزهد الحقيقي" -> action="search_local", normalizedQuery="الفرق بين التوكل والتواكل ومعنى الزهد الحقيقي".
-   - Example: "حكم الصلاة وأنا قاعد عشان رجلي وجعاني" -> action="search_local", normalizedQuery="حكم صلاة المريض جالسا".
+   - Example: "افتحلي رياض الصالحين" -> action="navigate", slug="hadith", branchId="riyad".
+   - Example: "افتح ملف القوامة" -> action="navigate", slug="manhood", branchId="manhood-qiwamah".
+   - Example: "افتح رائدات التاريخ الإسلامي في موسوعة المرأة" -> action="navigate", slug="woman", branchId="woman-pioneers".
+   - Example: "Ouvre l'encyclopédie de la famille" (fr) -> action="navigate", slug="family", branchId="".
+   - Example: "Abrir sección de jóvenes" (es) -> action="navigate", slug="youth", branchId="".
 
 For confirmAr: write one brief, warm, respectful Egyptian Arabic sentence (no emojis, no sparkles) confirming the navigation or Surah opening. Leave empty if action="search_local".
-For confirmEn: one brief warm English confirmation sentence. Leave empty if action="search_local".`;
+For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (user active locale: "${locale}") — NEVER write English if locale is fr, es, de, tr, id, it, or nl! Write one brief, warm confirmation sentence strictly in ${LANG_DISPLAY_NAMES[locale] || 'English'} (e.g., if locale="es" write "Abriendo Riyad as-Salihin...", if locale="fr" write "Ouverture de Sahih al-Boukhari..."). Leave empty if action="search_local".`;
 
     try {
       const response = await nluAi.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `User locale: ${locale}\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`,
+        model: 'gemini-3.5-flash-lite',
+        contents: `User locale: ${locale} (${LANG_DISPLAY_NAMES[locale] || locale})\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`,
         config: {
           systemInstruction,
           temperature: 0.1,
@@ -1807,7 +2000,10 @@ For confirmEn: one brief warm English confirmation sentence. Leave empty if acti
               branchId: { type: Type.STRING },
               normalizedQuery: { type: Type.STRING },
               confirmAr: { type: Type.STRING },
-              confirmEn: { type: Type.STRING },
+              confirmEn: {
+                type: Type.STRING,
+                description: `Confirmation sentence written strictly in ${LANG_DISPLAY_NAMES[locale] || 'English'} (locale=${locale}).`,
+              },
             },
             required: [
               'action',

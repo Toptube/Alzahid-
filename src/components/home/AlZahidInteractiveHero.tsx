@@ -78,7 +78,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'نؤمن أن بناء المجتمع يبدأ ببناء الإنسان؛ إنسان يعرف حق الله، ويحسن معاملة خلقه، ويكون في بيته قدوة، وفي عمله أمينًا، وفي حياته نافعًا. أبًا يصنع الأمان، وأمًا تمنح الحنان، وأسرةً تتربى على الحب والاحترام، وأجيالًا تحمل الخير لمن حولها.',
     ],
     manifestoClosing:
-      'فالزاهد ليس فراغ اليد من الدنيا… ولكن فراغ القلب منها؛ أن تعيش فيها بقلبٍ عامر بالإيمان، ويدٍ تنفع، وخُلُقٍ يترك أثرًا طيبًا.',
+      'فالزهد ليس فراغ اليد من الدنيا… ولكن فراغ القلب منها؛ أن تعيش فيها بقلبٍ عامر بالإيمان، ويدٍ تنفع، وخُلُقٍ يترك أثرًا طيبًا.',
     tourHeading: 'جولة تفاعلية في كل أقسام عالم الزاهد',
     tourHint: 'اضغط على أي قسم لفتحه مباشرة في صفحة كاملة مع التنقّل بين الأقسام',
     prevBtn: 'السابق',
@@ -101,7 +101,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'We believe that building society begins with building the human being: one who honors the rights of Allah, treats His creation with excellence, leads by example at home, remains honest at work, and brings benefit through life—a father who builds safety, a mother who gives tenderness, a family raised on love and respect, and generations carrying goodness to the world.',
     ],
     manifestoClosing:
-      'True asceticism (Al-Zahid) is not an empty hand from the world… but a heart free from attachment to it—living in this world with a heart full of faith, a hand that serves, and character that leaves a lasting, gentle mark.',
+      'For true asceticism (Zuhd) is not an empty hand from the world… but a heart free from attachment to it—living in this world with a heart full of faith, a hand that serves, and character that leaves a lasting, gentle mark.',
     tourHeading: 'Interactive Tour of Every World in Al-Zahid',
     tourHint: 'Tap any section to open its full focused guide with Previous / Next navigation',
     prevBtn: 'Previous',
@@ -124,7 +124,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Creemos que construir la sociedad comienza por construir a la persona: alguien que conoce el derecho de Dios, trata bien a Su creación, es ejemplo en su hogar, íntegro en su trabajo y útil en su vida; un padre que brinda seguridad, una madre que regala ternura, una familia criada en el amor y el respeto, y generaciones que llevan el bien a su alrededor.',
     ],
     manifestoClosing:
-      'Ser Al-Zahid no significa tener las manos vacías del mundo… sino el corazón libre de apego a él: vivir en él con un corazón lleno de fe, una mano que ayuda y una ética que deja una huella noble.',
+      'Porque el verdadero desapego (Zuhd) no significa tener las manos vacías del mundo… sino el corazón libre de apego a él: vivir en él con un corazón lleno de fe, una mano que ayuda y una ética que deja una huella noble.',
     tourHeading: 'Recorrido interactivo por cada sección de Al-Zahid',
     tourHint: 'Toca cualquier sección para abrir su guía completa con navegación Anterior / Siguiente',
     prevBtn: 'Anterior',
@@ -147,7 +147,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Nous croyons que bâtir la société commence par bâtir l’être humain : celui qui connaît le droit de Dieu, traite avec bonté Sa création, est un modèle dans son foyer, loyal dans son travail et utile dans sa vie — un père qui offre la sécurité, une mère qui donne la tendresse, une famille élevée dans l’amour et le respect, et des générations porteuses de bien.',
     ],
     manifestoClosing:
-      'Car le véritable renoncement (Al-Zahid) n’est pas d’avoir les mains vides de ce monde… mais d’en avoir le cœur libre : y vivre avec un cœur habité par la foi, une main qui sert et un caractère qui laisse une belle empreinte.',
+      'Car le véritable détachement (Zuhd) n’est pas d’avoir les mains vides de ce monde… mais d’en avoir le cœur libre : y vivre avec un cœur habité par la foi, une main qui sert et un caractère qui laisse une belle empreinte.',
     tourHeading: 'Visite interactive de tous les espaces d’Al-Zahid',
     tourHint: 'Touchez une rubrique pour ouvrir son aperçu complet avec navigation Précédent / Suivant',
     prevBtn: 'Précédent',
@@ -170,7 +170,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Wij geloven dat het opbouwen van de samenleving begint bij het opbouwen van de mens: iemand die het recht van Allah kent, Zijn schepping goed behandelt, thuis een voorbeeld is, eerlijk is in zijn werk en van nut is in zijn leven — een vader die veiligheid biedt, een moeder die tederheid schenkt, een gezin opgevoed in liefde en respect, en generaties die goedheid brengen.',
     ],
     manifestoClosing:
-      'Al-Zahid betekent niet lege handen van de wereld… maar een hart dat er vrij van is: leven met een hart vol geloof, een helpende hand en een karakter dat een blijvende goede indruk achterlaat.',
+      'Want ware onthechting (Zuhd) betekent niet lege handen van de wereld… maar een hart dat er vrij van is: leven met een hart vol geloof, een helpende hand en een karakter dat een blijvende goede indruk achterlaat.',
     tourHeading: 'Interactieve rondleiding door alle onderdelen van Al-Zahid',
     tourHint: 'Tik op een onderdeel om direct het volledige overzicht te openen',
     prevBtn: 'Vorige',
@@ -193,7 +193,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Wir glauben, dass der Aufbau der Gesellschaft beim Menschen beginnt: einem Menschen, der das Recht Gottes kennt, Seine Schöpfung gut behandelt, zu Hause ein Vorbild ist, in seiner Arbeit ehrlich und in seinem Leben nützlich bleibt — ein Vater, der Geborgenheit schenkt, eine Mutter, die Wärme gibt, eine Familie, die in Liebe und Respekt wächst, und Generationen, die Gutes in die Welt tragen.',
     ],
     manifestoClosing:
-      'Wahrer Verzicht (Al-Zahid) bedeutet nicht leere Hände von der Welt… sondern ein Herz, das frei von ihr ist: in ihr zu leben mit einem Herzen voller Glauben, einer helfenden Hand und einem Charakter, der eine gute Spur hinterlässt.',
+      'Denn wahre Genügsamkeit (Zuhd) bedeutet nicht leere Hände von der Welt… sondern ein Herz, das frei von ihr ist: in ihr zu leben mit einem Herzen voller Glauben, einer helfenden Hand und einem Charakter, der eine gute Spur hinterlässt.',
     tourHeading: 'Interaktive Tour durch alle Bereiche von Al-Zahid',
     tourHint: 'Tippen Sie auf einen Bereich, um die vollständige Übersicht direkt zu öffnen',
     prevBtn: 'Zurück',
@@ -216,7 +216,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'İnanıyoruz ki toplumu inşa etmek insanı inşa etmekle başlar: Allah’ın hakkını bilen, yaratılmışlara güzel davranan, evinde örnek, işinde dürüst, hayatında faydalı olan bir insan; güven veren bir baba, şefkat sunan bir anne, sevgi ve saygıyla büyüyen bir aile ve çevresine iyilik taşıyan nesiller.',
     ],
     manifestoClosing:
-      'Gerçek zühd (Ez-Zahid), elin dünyadan boş olması değil… kalbin dünyadan arınmış olmasıdır: imanla dolu bir kalp, fayda sunan bir el ve güzel iz bırakan bir ahlakla bu dünyada yaşamak.',
+      'Çünkü gerçek zühd, elin dünyadan boş olması değil… kalbin dünyadan arınmış olmasıdır: imanla dolu bir kalp, fayda sunan bir el ve güzel iz bırakan bir ahlakla bu dünyada yaşamak.',
     tourHeading: 'Al-Zahid’in Tüm Bölümlerinde Etkileşimli Tur',
     tourHint: 'Tam sayfa rehberini açmak için herhangi bir bölüme dokunun',
     prevBtn: 'Önceki',
@@ -239,7 +239,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Kami percaya membangun masyarakat dimulai dari membangun manusia: pribadi yang mengenal hak Allah, berbuat baik kepada makhluk-Nya, menjadi teladan di rumah, jujur dalam pekerjaan, dan bermanfaat dalam hidupnya — ayah yang menghadirkan rasa aman, ibu yang mencurahkan kasih sayang, keluarga yang tumbuh atas cinta dan hormat, serta generasi yang membawa kebaikan bagi sekitar.',
     ],
     manifestoClosing:
-      'Sebab zahid bukanlah kosongnya tangan dari dunia… melainkan kosongnya hati dari keterikatan padanya: hidup di dalamnya dengan hati penuh iman, tangan yang memberi manfaat, dan akhlak yang meninggalkan jejak kebaikan.',
+      'Sebab zuhud bukanlah kosongnya tangan dari dunia… melainkan kosongnya hati dari keterikatan padanya: hidup di dalamnya dengan hati penuh iman, tangan yang memberi manfaat, dan akhlak yang meninggalkan jejak kebaikan.',
     tourHeading: 'Tur Interaktif Lengkap di Dunia Al-Zahid',
     tourHint: 'Ketuk bagian mana saja untuk membuka tampilan penuh dengan tombol Sebelumnya / Berikutnya',
     prevBtn: 'Sebelumnya',
@@ -262,7 +262,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
       'Crediamo che costruire la società inizi dal costruire la persona: chi conosce il diritto di Dio, tratta bene la Sua creazione, è d’esempio in casa, onesto nel lavoro e utile nella vita — un padre che dona sicurezza, una madre che offre tenerezza, una famiglia cresciuta nell’amore e nel rispetto, e generazioni che portano il bene intorno a sé.',
     ],
     manifestoClosing:
-      'Poiché essere Al-Zahid non significa avere le mani vuote dal mondo… ma avere il cuore libero da esso: viverci con un cuore colmo di fede, una mano che aiuta e un carattere che lascia un’impronta buona.',
+      'Poiché il vero distacco (Zuhd) non significa avere le mani vuote dal mondo… ma avere il cuore libero da esso: viverci con un cuore colmo di fede, una mano che aiuta e un carattere che lascia un’impronta buona.',
     tourHeading: 'Tour interattivo di tutti i mondi di Al-Zahid',
     tourHint: 'Tocca una sezione per aprirla a schermo intero con navigazione Indietro / Avanti',
     prevBtn: 'Indietro',
@@ -1507,7 +1507,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               src={resolvedHeroManifestoBgUrl}
               alt=""
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-cover object-[50%_22%]"
               style={{ opacity: heroManifestoBgOpacity }}
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-surface)]/35 via-transparent to-[var(--bg-surface)]/55" />

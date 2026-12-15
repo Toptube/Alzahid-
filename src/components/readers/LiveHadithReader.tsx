@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useLiveTranslatedText } from '../../lib/liveTranslateClient';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { QuickTadabburDrawer } from '../library/QuickTadabburDrawer';
 import { normalizeArabicText } from '../../lib/arabicSearch';
@@ -152,24 +153,76 @@ const FONT_SIZE_AR_CLASSES: Record<MushafFontSize, string> = {
 
 interface LiveHadithReaderProps {
   initialBranchId?: string;
+  /** Render directly in full canonical books mode without inner Qudsi/Insights tabs */
+  standaloneBooksMode?: boolean;
+  /** Lock reader to a specific full book (e.g., bukhari, muslim, tirmidhi, ibnmajah) */
+  lockedCollectionId?: HadithCollectionId;
+  /** Optional subset of collections shown in dropdown (e.g. abudawud, nasai, malik) */
+  allowedCollectionIds?: HadithCollectionId[];
 }
 
-export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranchId }) => {
+export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
+  initialBranchId,
+  standaloneBooksMode = false,
+  lockedCollectionId,
+  allowedCollectionIds,
+}) => {
   const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
   const editionPrefix: 'ara' | 'eng' = isAr ? 'ara' : 'eng';
 
+  const visibleCollections = useMemo(() => {
+    if (lockedCollectionId) {
+      return HADITH_COLLECTIONS.filter((c) => c.id === lockedCollectionId);
+    }
+    if (allowedCollectionIds && allowedCollectionIds.length > 0) {
+      return HADITH_COLLECTIONS.filter((c) => allowedCollectionIds.includes(c.id));
+    }
+    return HADITH_COLLECTIONS;
+  }, [lockedCollectionId, allowedCollectionIds]);
+
   const [hadithModeTab, setHadithModeTab] = useState<'qudsi' | 'insights' | 'books'>(() =>
-    initialBranchId === 'hadith-qudsi' ? 'qudsi' : initialBranchId ? 'books' : 'qudsi'
+    standaloneBooksMode
+      ? 'books'
+      : initialBranchId === 'hadith-qudsi'
+        ? 'qudsi'
+        : initialBranchId
+          ? 'books'
+          : 'qudsi'
   );
   useEffect(() => {
+    if (standaloneBooksMode) {
+      setHadithModeTab('books');
+      return;
+    }
     if (initialBranchId === 'hadith-qudsi') {
       setHadithModeTab('qudsi');
     } else if (initialBranchId === 'books') {
       setHadithModeTab('books');
     }
-  }, [initialBranchId]);
-  const [collectionId, setCollectionId] = useState<HadithCollectionId>('nawawi');
+  }, [initialBranchId, standaloneBooksMode]);
+
+  const defaultColId: HadithCollectionId =
+    lockedCollectionId ||
+    (allowedCollectionIds && allowedCollectionIds[0]) ||
+    'bukhari';
+
+  const [collectionId, setCollectionId] = useState<HadithCollectionId>(defaultColId);
+
+  useEffect(() => {
+    if (lockedCollectionId && collectionId !== lockedCollectionId) {
+      setCollectionId(lockedCollectionId);
+      setChapterNum(1);
+    } else if (
+      allowedCollectionIds &&
+      allowedCollectionIds.length > 0 &&
+      !allowedCollectionIds.includes(collectionId)
+    ) {
+      setCollectionId(allowedCollectionIds[0]);
+      setChapterNum(1);
+    }
+  }, [lockedCollectionId, allowedCollectionIds, collectionId]);
+
   const [chapterNum, setChapterNum] = useState<number>(1);
   const [chapters, setChapters] = useState<HadithChapterOption[]>([]);
   const [hadiths, setHadiths] = useState<LoadedHadithItem[]>([]);
@@ -440,8 +493,18 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
   const getHadithSpeechId = (hadithNum: number) =>
     `hadith_${collectionId}_${hadithNum}::${locale}`;
 
+  const localizedHadithText = useLiveTranslatedText(
+    currentHadith?.text || '',
+    locale,
+    locale === 'ar' || locale === 'en' || !currentHadith
+  );
+
   const handleToggleSpeech = (item: LoadedHadithItem) => {
-    toggleSpeakArabicOffline(getHadithSpeechId(item.hadithnumber), item.text, {
+    const textToSpeak =
+      currentHadith && currentHadith.hadithnumber === item.hadithnumber
+        ? localizedHadithText || item.text
+        : item.text;
+    toggleSpeakArabicOffline(getHadithSpeechId(item.hadithnumber), textToSpeak, {
       voiceStyle: 'hadith',
       lang: locale,
     });
@@ -499,8 +562,12 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
 
   const showResumeBanner =
     lastPos &&
-    (lastPos.collectionId !== collectionId ||
-      (activeCollection.hasChapters && lastPos.chapterNum !== chapterNum));
+    (lockedCollectionId
+      ? lastPos.collectionId === collectionId &&
+        activeCollection.hasChapters &&
+        lastPos.chapterNum !== chapterNum
+      : lastPos.collectionId !== collectionId ||
+        (activeCollection.hasChapters && lastPos.chapterNum !== chapterNum));
 
   const matchedGharib = useMemo(
     () => (currentHadith ? extractMatchingGharibTerms(currentHadith.text) : []),
@@ -509,46 +576,47 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
 
   return (
     <div className="space-y-4">
-      {/* Clean 3-Tab Switcher: Authentic Hadith Qudsi FIRST (Divine Word) BEFORE Prophetic Sunnah */}
-      <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
-        <button
-          type="button"
-          onClick={() => setHadithModeTab('qudsi')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-            hadithModeTab === 'qudsi'
-              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          {isAr ? 'الأحاديث القدسية الصحيحة' : 'Authentic Hadith Qudsi'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setHadithModeTab('insights')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-            hadithModeTab === 'insights'
-              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          {isAr ? 'حديث اليوم والمواضيع' : 'Hadith of the Day & Topics'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setHadithModeTab('books')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-            hadithModeTab === 'books'
-              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          {isAr ? 'دواوين السنة التسعة' : 'Nine Canonical Books'}
-        </button>
-      </div>
+      {!standaloneBooksMode && (
+        <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => setHadithModeTab('qudsi')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              hadithModeTab === 'qudsi'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {isAr ? 'الأحاديث القدسية الصحيحة' : 'Authentic Hadith Qudsi'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setHadithModeTab('insights')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              hadithModeTab === 'insights'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {isAr ? 'حديث اليوم والمواضيع' : 'Hadith of the Day & Topics'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setHadithModeTab('books')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              hadithModeTab === 'books'
+                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {isAr ? 'دواوين السنة التسعة' : 'Nine Canonical Books'}
+          </button>
+        </div>
+      )}
 
-      {hadithModeTab === 'qudsi' ? (
+      {!standaloneBooksMode && hadithModeTab === 'qudsi' ? (
         <HadithQudsiWorkspace />
-      ) : hadithModeTab === 'insights' ? (
+      ) : !standaloneBooksMode && hadithModeTab === 'insights' ? (
         <HadithInsightsPanel />
       ) : (
         <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
@@ -560,8 +628,8 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--zahed-gold)]">
               {isAr
-                ? 'دواوين السنة النبوية التسعة — قراءة موثّقة وتخزين محلي أوفلاين'
-                : 'Nine Canonical Hadith Collections — Verified & Offline-Ready'}
+                ? `${activeCollection.authorAr} · ${chapters.length > 0 ? `${formatDigits(chapters.length, true)} كتاباً وباباً موثّقاً` : 'قراءة موثّقة وتخزين أوفلاين'}`
+                : `${activeCollection.authorEn} · ${chapters.length > 0 ? `${chapters.length} Verified Books` : 'Verified & Offline-Ready'}`}
             </p>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5 truncate">
               {isAr ? activeCollection.titleAr : activeCollection.titleEn}
@@ -582,25 +650,33 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
           </div>
         </div>
 
-        {/* Clean Dropdown Selectors: Book + Chapter */}
-        <div className={`grid gap-2.5 ${activeCollection.hasChapters ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-          <div className="space-y-1">
-            <label className="text-[11px] text-[var(--zahed-ivory)]/80 font-semibold block">
-              {isAr ? 'اختر الكتاب / الديوان' : 'Select Collection'}
-            </label>
-            <select
-              value={collectionId}
-              onChange={(e) => handleSelectCollection(e.target.value as HadithCollectionId)}
-              aria-label={isAr ? 'اختر كتاب الحديث' : 'Select Hadith Collection'}
-              className="w-full h-11 px-3 rounded-xl border border-white/20 bg-[#0b232e] text-white text-xs sm:text-sm font-semibold"
-            >
-              {HADITH_COLLECTIONS.map((col) => (
-                <option key={col.id} value={col.id}>
-                  {isAr ? col.titleAr : col.titleEn}
-                </option>
-              ))}
-            </select>
-          </div>
+        {/* Clean Dropdown Selectors: Book (when multiple allowed) + Chapter */}
+        <div
+          className={`grid gap-2.5 ${
+            !lockedCollectionId && activeCollection.hasChapters
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : 'grid-cols-1'
+          }`}
+        >
+          {!lockedCollectionId && (
+            <div className="space-y-1">
+              <label className="text-[11px] text-[var(--zahed-ivory)]/80 font-semibold block">
+                {isAr ? 'اختر الكتاب / الديوان' : 'Select Collection'}
+              </label>
+              <select
+                value={collectionId}
+                onChange={(e) => handleSelectCollection(e.target.value as HadithCollectionId)}
+                aria-label={isAr ? 'اختر كتاب الحديث' : 'Select Hadith Collection'}
+                className="w-full h-11 px-3 rounded-xl border border-white/20 bg-[#0b232e] text-white text-xs sm:text-sm font-semibold"
+              >
+                {visibleCollections.map((col) => (
+                  <option key={col.id} value={col.id}>
+                    {isAr ? col.titleAr : col.titleEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {activeCollection.hasChapters && chapters.length > 0 && (
             <div className="space-y-1">
@@ -626,28 +702,30 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
           )}
         </div>
 
-        {/* Quiet Single-Line Thematic Quick Jumps */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {HADITH_THEMATIC_SHORTCUTS.map((topic) => {
-            const active =
-              collectionId === topic.collectionId &&
-              (topic.chapterNum === 0 || chapterNum === topic.chapterNum);
-            return (
-              <button
-                key={topic.id}
-                type="button"
-                onClick={() => jumpToPosition(topic.collectionId, topic.chapterNum)}
-                className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                    : 'bg-white/10 text-white/90 hover:bg-white/20'
-                }`}
-              >
-                {isAr ? topic.labelAr : topic.labelEn}
-              </button>
-            );
-          })}
-        </div>
+        {/* Quiet Single-Line Thematic Quick Jumps (hidden when locked to a single collection) */}
+        {!lockedCollectionId && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {HADITH_THEMATIC_SHORTCUTS.map((topic) => {
+              const active =
+                collectionId === topic.collectionId &&
+                (topic.chapterNum === 0 || chapterNum === topic.chapterNum);
+              return (
+                <button
+                  key={topic.id}
+                  type="button"
+                  onClick={() => jumpToPosition(topic.collectionId, topic.chapterNum)}
+                  className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                      : 'bg-white/10 text-white/90 hover:bg-white/20'
+                  }`}
+                >
+                  {isAr ? topic.labelAr : topic.labelEn}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Search + Balanced 2 Primary Controls (Focus Reader + Bookmarks) */}
         <div className="flex flex-col sm:flex-row gap-2">
@@ -1030,7 +1108,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
                 </div>
               </div>
 
-              {/* Authentic Prophetic Text */}
+              {/* Authentic Prophetic Text (Live 9-Language Translation) */}
               <p
                 dir={isAr ? 'rtl' : 'ltr'}
                 className={
@@ -1039,7 +1117,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({ initialBranc
                     : 'text-base sm:text-lg text-[var(--text-primary)] leading-[1.85]'
                 }
               >
-                {isAr ? formatDigits(currentHadith.text, true) : currentHadith.text}
+                {isAr ? formatDigits(currentHadith.text, true) : localizedHadithText || currentHadith.text}
               </p>
 
               {/* Automatic Gharib-al-Hadith Vocabulary Notes when rare Prophetic terms appear */}

@@ -7,6 +7,8 @@
  * - Strictly renders real scholarly grades returned by the source JSON (never guesses!)
  */
 
+import { COMPLETE_HADITH_BOOK_TITLES_AR } from '../data/hadithCompleteBooksAr';
+
 export type HadithCollectionId =
   | 'nawawi'
   | 'qudsi'
@@ -494,28 +496,37 @@ export async function fetchCollectionChaptersCached(
     }
 
     const sections = json?.[collection.id]?.metadata?.sections;
+    const fullArTitles = COMPLETE_HADITH_BOOK_TITLES_AR[collection.id];
     if (sections && typeof sections === 'object') {
       const merged: HadithChapterOption[] = [];
       Object.entries(sections).forEach(([k, labelEn]) => {
         const num = Number(k);
         if (!Number.isFinite(num) || num <= 0 || !labelEn || !labelEn.trim()) return;
         const foundCurated = curatedMap.get(num);
-        if (foundCurated) {
-          merged.push(foundCurated);
-        } else {
-          merged.push({
-            num,
-            ar: `الكتاب ${num} — ${labelEn.trim()}`,
-            en: labelEn.trim(),
-          });
-        }
+        const arTitle = fullArTitles?.[num] || foundCurated?.ar || `الكتاب ${num} — ${labelEn.trim()}`;
+        merged.push({
+          num,
+          ar: arTitle,
+          en: foundCurated?.en || labelEn.trim(),
+        });
       });
       if (merged.length > 0) {
         return merged.sort((a, b) => a.num - b.num);
       }
     }
   } catch {
-    // offline fallback to curated chapters
+    // offline fallback to complete Arabic titles or curated chapters
+  }
+
+  const fullArTitles = COMPLETE_HADITH_BOOK_TITLES_AR[collection.id];
+  if (fullArTitles) {
+    return Object.entries(fullArTitles)
+      .map(([k, ar]) => ({
+        num: Number(k),
+        ar,
+        en: curatedMap.get(Number(k))?.en || `Book ${k}`,
+      }))
+      .sort((a, b) => a.num - b.num);
   }
 
   return curated;

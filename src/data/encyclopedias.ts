@@ -241,41 +241,119 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
       {
-        id: 'books',
-        title: { ar: 'دواوين السنة النبوية التسعة', en: 'Nine Major Hadith Collections' },
+        id: 'bukhari',
+        title: { ar: 'صحيح الإمام البخاري (٩٧ كتاباً)', en: 'Sahih al-Bukhari (97 Books)' },
         summary: {
-          ar: 'تصفح منظم لصحيح البخاري ومسلم والسنن الأربعة والموطأ والدارمي ومسند أحمد بدرجات الصحة الموثّقة.',
-          en: 'Browse Sahih al-Bukhari, Muslim, the Four Sunan, Muwatta, Darimi, and Musnad Ahmad by chapter.',
+          ar: 'الجامع المسند الصحيح المختصر كاملاً بجميع كتبه السبعة والتسعين وبأبوابه العربية المحققة والقراءة أوفلاين.',
+          en: 'Complete Sahih al-Bukhari across all 97 authenticated books with offline caching and narration.',
         },
         focusTopics: {
-          ar: ['الصحيحان', 'السنن الأربعة', 'المسانيد والموطأ', 'تخريج الروايات'],
-          en: ['Sahih collections', 'The Four Sunan', 'Muwatta & Musnads', 'Cross-narration tracing'],
+          ar: ['بدء الوحي والإيمان', 'العلم والطهارة والصلاة', 'التفسير والمغازي', 'الرقاق والأدب والتوحيد'],
+          en: ['Revelation & Faith', 'Knowledge & Worship', 'Tafsir & Seerah', 'Heart-softeners & Ethics'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'muslim',
+        title: { ar: 'صحيح الإمام مسلم (٥٦ كتاباً)', en: 'Sahih Muslim (56 Books)' },
+        summary: {
+          ar: 'المسند الصحيح للإمام مسلم بن الحجاج كاملاً في ٥٦ كتاباً بأدق ترتيب موضوعي للأحاديث الصحيحة.',
+          en: 'Complete Sahih Muslim across all 56 thematically ordered books with full verification.',
+        },
+        focusTopics: {
+          ar: ['الإيمان والطهارة', 'الصلاة والزكاة والصيام', 'البر والصلة والآداب', 'الذكر والدعاء والزهد'],
+          en: ['Faith & Purification', 'Prayer & Fasting', 'Kindness & Manners', 'Dhikr, Dua & Zuhd'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'tirmidhi',
+        title: { ar: 'جامع الإمام الترمذي (٤٩ كتاباً)', en: 'Jami’ at-Tirmidhi (49 Books)' },
+        summary: {
+          ar: 'سنن وجامع الإمام الترمذي كاملاً في ٤٩ كتاباً شاملاً الفقه والزهد والبر والصلة والمناقب والتفسير.',
+          en: 'Complete Jami’ at-Tirmidhi across all 49 books of jurisprudence, manners, asceticism, and Tafsir.',
+        },
+        focusTopics: {
+          ar: ['أبواب الفقه والعبادات', 'البر والصلة والزهد', 'الدعوات والمناقب', 'تفسير القرآن'],
+          en: ['Jurisprudence', 'Kindness & Zuhd', 'Supplications & Virtues', 'Quranic Tafsir'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'ibnmajah',
+        title: { ar: 'سنن ابن ماجه (٣٧ كتاباً)', en: 'Sunan Ibn Majah (37 Books)' },
+        summary: {
+          ar: 'سنن الإمام ابن ماجه القزويني كاملاً في ٣٧ كتاباً شاملاً المقدمة في اتباع السنة والعبادات والتجارات والزهد.',
+          en: 'Complete Sunan Ibn Majah across all 37 books from following the Sunnah to ethics and Zuhd.',
+        },
+        focusTopics: {
+          ar: ['اتباع السنة', 'العبادات والمعاملات', 'التجارات والطب', 'الأدب والزهد'],
+          en: ['Following the Sunnah', 'Worship & Trade', 'Manners & Medicine', 'Detachment (Zuhd)'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'nawawi',
+        title: { ar: 'الأربعون النووية مشروحة (٤٢ حديثاً)', en: 'Al-Nawawi’s 40 Hadith Explained' },
+        summary: {
+          ar: 'جوامع الكلم وأصول الدين التي جمعها الإمام يحيى بن شرف النووي رحمه الله مشروحة وموثّقة مع القراءة الصوتية.',
+          en: 'All 42 foundational Hadiths compiled by Imam al-Nawawi with full explanations and narration.',
+        },
+        focusTopics: {
+          ar: ['الإخلاص والنية', 'أركان الإسلام والإيمان والإحسان', 'جوامع الأخلاق والزهد'],
+          en: ['Sincerity & intention', 'Islam, Iman & Ihsan', 'Comprehensive ethics'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'riyad',
+        title: { ar: 'رياض الصالحين للإمام النووي', en: 'Riyad as-Salihin (Imam al-Nawawi)' },
+        summary: {
+          ar: 'أبواب الإخلاص والتوبة والصبر واليقين والتوكل وحسن الخلق والرحمة وبر الوالدين والذكر من الصحيحين.',
+          en: 'Structured chapters of Riyad as-Salihin on sincerity, patience, Tawakkul, character, and remembrance.',
+        },
+        focusTopics: {
+          ar: ['الإخلاص والتوبة', 'الصبر واليقين والتوكل', 'حسن الخلق والرحمة', 'الزهد وذكر الله'],
+          en: ['Sincerity & Repentance', 'Patience & Tawakkul', 'Good Character & Mercy', 'Zuhd & Dhikr'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'sunan-others',
+        title: { ar: 'سنن أبي داود والنسائي وموطأ مالك', en: 'Abu Dawud, Nasa’i & Muwatta Malik' },
+        summary: {
+          ar: 'بقية الدواوين الكبرى: سنن أبي داود (٤٣ كتاباً)، وسنن النسائي (٥١ كتاباً)، وموطأ الإمام مالك (٦١ كتاباً).',
+          en: 'Sunan Abi Dawud (43 books), Sunan an-Nasa’i (51 books), and Muwatta Imam Malik (61 books).',
+        },
+        focusTopics: {
+          ar: ['سنن أبي داود', 'سنن النسائي', 'موطأ الإمام مالك', 'التخريج والحكم'],
+          en: ['Sunan Abi Dawud', 'Sunan an-Nasa’i', 'Muwatta Malik', 'Grading & references'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
       {
         id: 'hadith-ethics',
-        title: { ar: 'الأحاديث الجامعة في الأخلاق والرحمة', en: 'Foundational Hadith on Mercy & Character' },
+        title: { ar: 'حديث اليوم والأحاديث الجامعة في الأخلاق', en: 'Daily Hadith & Prophetic Character' },
         summary: {
-          ar: 'باقة موضوعية موثّقة في الرحمة والرفق والصدق وحسن الخلق وبرّ الوالدين والإنصاف.',
-          en: 'Authenticated thematic collections centered on mercy, gentleness, honesty, and ethical conduct.',
+          ar: 'حديث اليوم المتجدد وباقة موضوعية موثّقة في الرحمة والرفق والصدق وحسن الخلق وبرّ الوالدين والإنصاف.',
+          en: 'Daily Hadith plus authenticated thematic gems on mercy, gentleness, honesty, and character.',
         },
         focusTopics: {
-          ar: ['الرحمة والرفق', 'أخلاق المعاملة', 'صفاء القلب', 'المسؤولية والأمانة'],
-          en: ['Mercy & gentleness', 'Interpersonal ethics', 'Purity of heart', 'Trustworthiness'],
+          ar: ['حديث اليوم', 'الرحمة والرفق', 'أخلاق المعاملة', 'صفاء القلب'],
+          en: ['Daily Hadith', 'Mercy & gentleness', 'Interpersonal ethics', 'Purity of heart'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
       {
         id: 'hadith-sciences',
-        title: { ar: 'مصطلح الحديث ومناهج النقد', en: 'Hadith Terminology & Authentication' },
+        title: { ar: 'مصطلح الحديث ومناهج الأئمة', en: 'Hadith Sciences & Methodologies' },
         summary: {
-          ar: 'تعريف مبسّط بالصحيح والحسن والضعيف والسند والمتن والعلل لفهم دقة علم الحديث.',
-          en: 'Accessible explanations of chains of transmission, authenticity grades, and scholarly verification.',
+          ar: 'تعريف مبسّط بالإسناد والمتن ومراتب القبول (الصحيح والحسن والضعيف والموضوع) ومناهج البخاري ومسلم والسنن.',
+          en: 'Accessible guide to Isnad preservation, authenticity grades, and the methodologies of the Six Imams.',
         },
         focusTopics: {
-          ar: ['الإسناد والمتن', 'مراتب القبول والرد', 'تراجم الرواة', 'مناهج المحدثين'],
-          en: ['Isnad & Matn', 'Grading criteria', 'Biographical evaluation', 'Classical rigor'],
+          ar: ['الإسناد والمتن', 'مراتب القبول والرد', 'منهج البخاري ومسلم', 'مناهج السنن الأربعة والموطأ'],
+          en: ['Isnad & Matn', 'Grading criteria', 'Bukhari & Muslim method', 'Four Sunan & Muwatta'],
         },
         requiredLayers: ['tafsir_commentary', 'editorial_summary'],
       },
@@ -311,13 +389,13 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         'أركان الإيمان الستة كاملة غير مختصرة بالآيات القرآنية والأحاديث الصحيحة والبراهين العقلية.',
         'متون ومراجع العقيدة الوسطية الأزهرية: العقيدة الطحاوية، جوهرة التوحيد وحاشية الباجوري، قواعد العقائد للغزالي، وعقيدة المسلم والوسطية.',
         'فقه القدر والابتلاء والمحبة والأنس بالله وضوابط الوسطية ورفض التكفير.',
-        'أسماء الله الحسنى الـ ٩٩ والأربعون النووية المشروحة بالصوت الموحد وتلاوة الشيخ محمد جبريل.',
+        'أسماء الله الحسنى الـ ٩٩ مشروحة بالصوت الموحد وتلاوة الشيخ محمد جبريل.',
       ],
       en: [
         'All Six Pillars of Iman in depth with verbatim Quranic verses, Sahih Hadiths, and rational proofs.',
         'Al-Azhar moderate creed classics: Al-Tahawiyyah, Jawharat al-Tawhid & Al-Bajuri, Al-Ghazali, Shaltout, and Grand Imam Al-Tayeb.',
         'Wisdom of trials, harmony of Divine decree and free will, intimacy with Allah, and firm rejection of extremism.',
-        'The 99 Beautiful Names of Allah and Al-Nawawi’s Forty Hadith with unified audio and Sheikh Jibril recitation.',
+        'The 99 Beautiful Names of Allah with unified audio and Sheikh Jibril recitation.',
       ],
     },
     branches: [
@@ -372,19 +450,6 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: ['The Most Merciful', 'The Loving & Subtle', 'Repentance & hope', 'Nearness to God'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
-      },
-      {
-        id: 'nawawi',
-        title: { ar: 'الأربعون النووية مشروحة', en: 'Al-Nawawi’s Forty Hadith Explained' },
-        summary: {
-          ar: 'جوامع الكلم وأصول الدين التي جمعها الإمام يحيى بن شرف النووي رحمه الله مشروحة وموثّقة مع القراءة الصوتية.',
-          en: 'Complete explained collection of Imam al-Nawawi’s Forty Hadith with verified grading and audio.',
-        },
-        focusTopics: {
-          ar: ['الإخلاص والنية', 'أركان الإسلام والإيمان والإحسان', 'جوامع الأخلاق والزهد'],
-          en: ['Sincerity & intention', 'Islam, Iman & Ihsan', 'Comprehensive ethics'],
-        },
-        requiredLayers: ['scripture', 'tafsir_commentary'],
       },
     ],
     relatedIds: ['quran', 'fiqh', 'yaqeen', 'library'],

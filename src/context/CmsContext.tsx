@@ -49,6 +49,9 @@ import type {
   RightsStatus,
 } from '../types/zahed';
 
+export const DEFAULT_HERO_MANIFESTO_BG_SRC =
+  '/assets/aistudio/hero_manifesto_bg.webp';
+
 export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   petrol: '#123b46',
   gold: '#c6a15b',
@@ -62,10 +65,10 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   logoUrl: OFFICIAL_LOGO_SRC,
   logoMediaId: '',
   preserveOriginalLogo: true,
-  heroManifestoBgUrl: '',
+  heroManifestoBgUrl: DEFAULT_HERO_MANIFESTO_BG_SRC,
   heroManifestoBgMediaId: '',
   heroManifestoBgVisible: true,
-  heroManifestoBgOpacity: 0.14,
+  heroManifestoBgOpacity: 0.16,
 };
 
 export const DEFAULT_QUICK_LAUNCH_ORDER: string[] = [

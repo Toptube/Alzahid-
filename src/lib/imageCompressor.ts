@@ -193,10 +193,10 @@ export async function compressAndUploadCmsMedia(
   stats: CompressedImageResult;
 }> {
   const stats = await compressImageFile(file, {
-    maxDimension: 1200,
-    targetMaxKB: 100,
-    initialQuality: 0.78,
-    minQuality: 0.36,
+    maxDimension: 1440,
+    targetMaxKB: 85,
+    initialQuality: 0.8,
+    minQuality: 0.44,
   });
 
   try {

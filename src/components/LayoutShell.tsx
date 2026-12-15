@@ -633,9 +633,13 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
                               const isHighlightedBranch =
                                 (enc.id === 'quran' && branch.id === 'mushaf') ||
-                                (enc.id === 'hadith' && branch.id === 'qudsi') ||
-                                (enc.id === 'adhkar' && branch.id === 'duas') ||
-                                (enc.id === 'aqidah' && branch.id === 'nawawi');
+                                (enc.id === 'hadith' &&
+                                  (branch.id === 'qudsi' ||
+                                    branch.id === 'bukhari' ||
+                                    branch.id === 'muslim' ||
+                                    branch.id === 'nawawi' ||
+                                    branch.id === 'riyad')) ||
+                                (enc.id === 'adhkar' && branch.id === 'duas');
 
                               const branchLabel9: Record<string, Partial<Record<AppLocale, string>>> = {
                                 qudsi: {
@@ -649,6 +653,94 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   id: 'Hadis Qudsi Shahih',
                                   it: 'Hadith Qudsi Autentici',
                                 },
+                                bukhari: {
+                                  ar: 'صحيح الإمام البخاري (٩٧ كتاباً)',
+                                  en: 'Sahih al-Bukhari (97 Books)',
+                                  es: 'Sahih al-Bujari (97 Libros)',
+                                  fr: 'Sahih al-Boukhari (97 Livres)',
+                                  nl: 'Sahih al-Bukhari (97 Boeken)',
+                                  de: 'Sahih al-Buchari (97 Bücher)',
+                                  tr: 'Sahih-i Buhari (97 Kitap)',
+                                  id: 'Shahih al-Bukhari (97 Kitab)',
+                                  it: 'Sahih al-Bukhari (97 Libri)',
+                                },
+                                muslim: {
+                                  ar: 'صحيح الإمام مسلم (٥٦ كتاباً)',
+                                  en: 'Sahih Muslim (56 Books)',
+                                  es: 'Sahih Muslim (56 Libros)',
+                                  fr: 'Sahih Mouslim (56 Livres)',
+                                  nl: 'Sahih Muslim (56 Boeken)',
+                                  de: 'Sahih Muslim (56 Bücher)',
+                                  tr: 'Sahih-i Müslim (56 Kitap)',
+                                  id: 'Shahih Muslim (56 Kitab)',
+                                  it: 'Sahih Muslim (56 Libri)',
+                                },
+                                tirmidhi: {
+                                  ar: 'جامع الإمام الترمذي (٤٩ كتاباً)',
+                                  en: 'Jami’ at-Tirmidhi (49 Books)',
+                                  es: 'Yami’ at-Tirmidhi (49 Libros)',
+                                  fr: 'Jami’ at-Tirmidhi (49 Livres)',
+                                  nl: 'Jami’ at-Tirmidhi (49 Boeken)',
+                                  de: 'Dschami’ at-Tirmidhi (49 Bücher)',
+                                  tr: 'Sünen-i Tirmizi (49 Kitap)',
+                                  id: 'Jami’ at-Tirmidzi (49 Kitab)',
+                                  it: 'Jami’ at-Tirmidhi (49 Libri)',
+                                },
+                                ibnmajah: {
+                                  ar: 'سنن ابن ماجه (٣٧ كتاباً)',
+                                  en: 'Sunan Ibn Majah (37 Books)',
+                                  es: 'Sunan Ibn Mayah (37 Libros)',
+                                  fr: 'Sounan Ibn Majah (37 Livres)',
+                                  nl: 'Sunan Ibn Majah (37 Boeken)',
+                                  de: 'Sunan Ibn Madscha (37 Bücher)',
+                                  tr: 'Sünen-i İbn Mace (37 Kitap)',
+                                  id: 'Sunan Ibnu Majah (37 Kitab)',
+                                  it: 'Sunan Ibn Majah (37 Libri)',
+                                },
+                                riyad: {
+                                  ar: 'رياض الصالحين للإمام النووي',
+                                  en: 'Riyad as-Salihin (An-Nawawi)',
+                                  es: 'Riyad as-Salihin (An-Nawawi)',
+                                  fr: 'Riyad as-Salihin (An-Nawawi)',
+                                  nl: 'Riyad as-Salihin (An-Nawawi)',
+                                  de: 'Riyad as-Salihin (An-Nawawi)',
+                                  tr: 'Riyâzü’s-Sâlihîn (Nevevî)',
+                                  id: 'Riyadhus Shalihin (An-Nawawi)',
+                                  it: 'Riyad as-Salihin (An-Nawawi)',
+                                },
+                                'sunan-others': {
+                                  ar: 'أبي داود والنسائي وموطأ مالك',
+                                  en: 'Abu Dawud, Nasa’i & Muwatta',
+                                  es: 'Abu Dawud, Nasa’i y Muwatta',
+                                  fr: 'Abou Daoud, Nasa’i & Mouwatta',
+                                  nl: 'Abu Dawud, Nasa’i & Muwatta',
+                                  de: 'Abu Dawud, Nasa’i & Muwatta',
+                                  tr: 'Ebû Dâvûd, Nesâî ve Muvatta',
+                                  id: 'Abu Dawud, Nasa’i & Muwatta',
+                                  it: 'Abu Dawud, Nasa’i e Muwatta',
+                                },
+                                'hadith-ethics': {
+                                  ar: 'حديث اليوم وأحاديث الأخلاق',
+                                  en: 'Daily Hadith & Ethics Gems',
+                                  es: 'Hadiz del Día y Ética',
+                                  fr: 'Hadith du Jour & Éthique',
+                                  nl: 'Hadith van de Dag & Ethiek',
+                                  de: 'Hadith des Tages & Ethik',
+                                  tr: 'Günün Hadisi ve Ahlak',
+                                  id: 'Hadis Harian & Akhlak',
+                                  it: 'Hadith del Giorno ed Etica',
+                                },
+                                'hadith-sciences': {
+                                  ar: 'مصطلح الحديث ومناهج الأئمة',
+                                  en: 'Hadith Sciences & Imams',
+                                  es: 'Ciencias del Hadiz e Imames',
+                                  fr: 'Sciences du Hadith & Imams',
+                                  nl: 'Hadith-wetenschappen',
+                                  de: 'Hadith-Wissenschaften',
+                                  tr: 'Hadis Usulü ve İmamlar',
+                                  id: 'Ilmu Musthalah Hadis',
+                                  it: 'Scienze dell’Hadith',
+                                },
                                 duas: {
                                   ar: 'مجلدات الدعاء المستجاب',
                                   en: 'Authentic Duas Volumes',
@@ -661,14 +753,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   it: 'Suppliche Autentiche',
                                 },
                                 nawawi: {
-                                  ar: 'الأربعون النووية مشروحة',
-                                  en: 'Al-Nawawi’s 40 Hadith',
+                                  ar: 'الأربعون النووية مشروحة (٤٢ حديثاً)',
+                                  en: 'Al-Nawawi’s 40 Hadith (42)',
                                   es: '40 Hadices de An-Nawawi',
                                   fr: '40 Hadiths d’An-Nawawi',
                                   nl: '40 Hadith van An-Nawawi',
                                   de: '40 Hadithe von An-Nawawi',
                                   tr: 'İmam Nevevi 40 Hadis',
-                                  id: 'Arbain Nawawi',
+                                  id: 'Arbain Nawawi (42 Hadis)',
                                   it: '40 Hadith di An-Nawawi',
                                 },
                                 prophet_life: {

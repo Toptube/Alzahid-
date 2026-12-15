@@ -39,6 +39,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import {
   DEFAULT_CMS_THEME,
+  DEFAULT_HERO_MANIFESTO_BG_SRC,
   useCms,
 } from '../context/CmsContext';
 import { useContent } from '../context/ContentContext';
@@ -509,8 +510,8 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       notify(
         'ok',
         isAr
-          ? `تم رفع صورة خلفية مقدّمة صفحة الهبوط وحذف الصورة السابقة تلقائياً (${uploaded.compressedKB} KB).`
-          : `Uploaded landing intro backdrop and cleaned up the previous image (${uploaded.compressedKB} KB).`
+          ? 'تم تحديث صورة خلفية مقدّمة صفحة الهبوط وحذف الصورة السابقة تلقائياً.'
+          : 'Landing intro backdrop updated and previous image removed automatically.'
       );
     } catch {
       notify(
@@ -635,14 +636,14 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
     if (!file || !isEditor) return;
     setBusy(true);
     try {
-      const rec = await uploadCompressedMedia(file, mediaAltAr, mediaAltEn);
+      await uploadCompressedMedia(file, mediaAltAr, mediaAltEn);
       setMediaAltAr('');
       setMediaAltEn('');
       notify(
         'ok',
         isAr
-          ? `تم ضغط الصورة تلقائياً (${rec.originalKB} KB ← ${rec.compressedKB} KB) وإضافتها لمكتبة الوسائط.`
-          : `Auto-compressed image (${rec.originalKB} KB → ${rec.compressedKB} KB) and added to Media Library.`
+          ? 'تم رفع الصورة وإضافتها إلى مكتبة الوسائط بنجاح.'
+          : 'Image uploaded and added to the Media Library.'
       );
     } catch {
       notify('err', isAr ? 'تعذّر رفع الصورة.' : 'Image upload failed.');
@@ -999,7 +1000,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
               className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
             >
               <div className="text-xs font-semibold text-[var(--text-muted)]">
-                {isAr ? 'الصور المضغوطة' : 'Compressed Media'}
+                {isAr ? 'مكتبة الصور' : 'Media Assets'}
               </div>
               <div className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
                 {mediaLibrary.length}
@@ -1051,7 +1052,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                   tab: 'visuals' as AdminTab,
                   arTitle: 'الألوان والخطوط والشعار والصفحات',
                   enTitle: 'Theme, Fonts, Logo & Pages',
-                  arDesc: 'تحكّم في هوية الألوان والخطوط والشعار ومكتبة الصور المضغوطة.',
+                  arDesc: 'تحكّم في هوية الألوان والخطوط والشعار والخلفيات ومكتبة الصور.',
                   enDesc: 'Customize brand colors, typography, logo, and media assets.',
                 },
                 ...(isSuperAdmin
@@ -1897,12 +1898,12 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
         <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-6">
           <div className="space-y-1">
             <h2 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
-              {isAr ? 'مكتبة الصور والوسائط (ضغط تلقائي فائق الخفّة)' : 'Auto-Compressed Media Library'}
+              {isAr ? 'مكتبة الصور والوسائط' : 'Media Library'}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
               {isAr
-                ? 'كل صورة ترفعها تُضغط تلقائياً إلى صيغة WebP بأقل كيلوهات ممكنة (≤ 100 KB) لتفتح الموسوعة بسرعة وتستوعب أكبر عدد من الزوار.'
-                : 'Every image is automatically compressed to ultra-light WebP (≤ 100 KB) for fast loading and high visitor capacity.'}
+                ? 'ارفع صور الموسوعة وصفحاتها هنا واحصل على رابطها المباشر بضغطة واحدة.'
+                : 'Upload encyclopedia images here and copy their direct links in one click.'}
             </p>
           </div>
 
@@ -1936,11 +1937,11 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                 <span>
                   {busy
                     ? isAr
-                      ? 'جاري الضغط والرفع...'
-                      : 'Compressing & Uploading...'
+                      ? 'جاري الرفع...'
+                      : 'Uploading...'
                     : isAr
-                      ? 'اختر صورة للضغط والرفع'
-                      : 'Select Image to Compress & Upload'}
+                      ? 'اختر صورة للرفع'
+                      : 'Select Image to Upload'}
                 </span>
                 <input
                   type="file"
@@ -1973,8 +1974,8 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                     <div className="text-xs font-bold text-[var(--text-primary)] truncate">
                       {m.name}
                     </div>
-                    <div className="text-[11px] text-[var(--status-approved)] font-semibold tabular-nums">
-                      {m.originalKB} KB → {m.compressedKB} KB ({m.width}×{m.height})
+                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {m.width}×{m.height}
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
@@ -2266,6 +2267,29 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                       </span>
                     </button>
 
+                    {activeBgPreview !== DEFAULT_HERO_MANIFESTO_BG_SRC && (
+                      <button
+                        type="button"
+                        disabled={busy || !isEditor}
+                        onClick={() => {
+                          setLocalHeroBgPreview('');
+                          setSettingsDraft((prev) => ({
+                            ...prev,
+                            theme: {
+                              ...prev.theme,
+                              heroManifestoBgUrl: DEFAULT_HERO_MANIFESTO_BG_SRC,
+                              heroManifestoBgMediaId: '',
+                              heroManifestoBgVisible: true,
+                            },
+                          }));
+                        }}
+                        className="min-h-[40px] px-3 py-2 rounded-xl border border-[var(--accent-gold)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'استرجاع الخلفية الأساسية' : 'Restore Default Backdrop'}</span>
+                      </button>
+                    )}
+
                     {activeBgPreview && (
                       <button
                         type="button"
@@ -2314,7 +2338,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                       />
                       <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                         <span>{isAr ? 'شفافية عالية جداً (أهدأ)' : 'Ultra-Subtle (4%)'}</span>
-                        <span>{isAr ? 'متوازن (١٤٪)' : 'Balanced (14%)'}</span>
+                        <span>{isAr ? 'متوازن (١٦٪)' : 'Balanced (16%)'}</span>
                         <span>{isAr ? 'وضوح أعلى (٦٥٪)' : 'Stronger (65%)'}</span>
                       </div>
                     </div>
@@ -2360,7 +2384,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                           src={activeBgPreview}
                           alt=""
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover object-center"
+                          className="w-full h-full object-cover object-[50%_22%]"
                           style={{ opacity: bgOpacity }}
                         />
                         <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-surface)]/35 via-transparent to-[var(--bg-surface)]/55" />
