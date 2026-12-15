@@ -49,7 +49,7 @@ type FiqhViewState =
   | { kind: 'hub' }
   | { kind: 'module_list'; moduleId: FiqhDailyModuleId }
   | { kind: 'chapter_reader'; chapter: FiqhDailyChapter }
-  | { kind: 'fatwas'; initialCategory: 'all' | 'fasting_itikaf' }
+  | { kind: 'fatwas'; initialCategory: 'all' | 'fasting_itikaf'; initialFatwaId?: string }
   | { kind: 'fiqh_sunnah'; initialMode: 'index' | 'quiz' }
   | { kind: 'tools'; initialTab: 'zakah' | 'inheritance' | 'hajj-umrah' }
   | { kind: 'traveler' };
@@ -81,6 +81,9 @@ function resolveFiqhView(branchId?: string): FiqhViewState {
   }
   if (branchId === 'fatwas') return { kind: 'fatwas', initialCategory: 'all' };
   if (branchId === 'fasting-itikaf') return { kind: 'fatwas', initialCategory: 'fasting_itikaf' };
+  if (branchId.startsWith('fatwa-') && VERIFIED_FATWAS.some((f) => f.id === branchId)) {
+    return { kind: 'fatwas', initialCategory: 'all', initialFatwaId: branchId };
+  }
   if (branchId === 'fiqh-sunnah') return { kind: 'fiqh_sunnah', initialMode: 'index' };
   if (branchId === 'fiqh-quiz') return { kind: 'fiqh_sunnah', initialMode: 'quiz' };
   if (branchId === 'traveler-fiqh') return { kind: 'traveler' };
@@ -739,7 +742,10 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
     return (
       <div className="space-y-4">
         {renderStandaloneBackBar(ui.moduleFatwasTitle)}
-        <VerifiedFatwasWorkspace initialCategory={view.initialCategory} />
+        <VerifiedFatwasWorkspace
+          initialCategory={view.initialCategory}
+          initialFatwaId={view.initialFatwaId}
+        />
       </div>
     );
   }

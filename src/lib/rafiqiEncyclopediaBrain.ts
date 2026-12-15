@@ -549,43 +549,71 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // 0c. Verified Fatwas (Dar al-Ifta, Al-Azhar Fatwa Center, International Fiqh Academy, Medical & Abroad)
-  const asksFatwaBroad =
-    fuzzyContainsPhrase(normRaw, 'الفتاوى') ||
-    fuzzyContainsPhrase(normRaw, 'دار الافتاء') ||
-    fuzzyContainsPhrase(normRaw, 'مجمع الفقه') ||
-    fuzzyContainsPhrase(normRaw, 'فقه الصيام') ||
-    fuzzyContainsPhrase(normRaw, 'الاعتكاف') ||
+  // 0c. Verified Fatwas (104 Fatwas: Grand Imam Ahmed el-Tayeb, Dar al-Ifta, Al-Azhar, OIC Fiqh Academy, Abroad Councils, Senior Scholars)
+  const asksTayebFatwa =
+    fuzzyContainsPhrase(normRaw, 'احمد الطيب') ||
+    fuzzyContainsPhrase(normRaw, 'الامام الاكبر') ||
+    fuzzyContainsPhrase(normRaw, 'شيخ الازهر') ||
+    fuzzyContainsPhrase(normRaw, 'الكد والسعاية') ||
+    rawLower.includes('tayeb');
+  const asksAbroadFatwa =
     fuzzyContainsPhrase(normRaw, 'فقه المغتربين') ||
     fuzzyContainsPhrase(normRaw, 'المغتربين') ||
     fuzzyContainsPhrase(normRaw, 'الاقليات') ||
+    fuzzyContainsPhrase(normRaw, 'المجلس الاوروبي') ||
     fuzzyContainsPhrase(normRaw, 'لحم حلال') ||
-    fuzzyContainsPhrase(normRaw, 'ذبائح اهل الكتاب') ||
+    fuzzyContainsPhrase(normRaw, 'الجيلاتين') ||
+    fuzzyContainsPhrase(normRaw, 'التمويل العقاري') ||
     fuzzyContainsPhrase(normRaw, 'الصيام في اوروبا') ||
-    rawLower.includes('fatwa') ||
     rawLower.includes('halal meat') ||
+    rawLower.includes('mortgage') ||
     rawLower.includes('muslims abroad');
+  const asksFatwaBroad =
+    asksTayebFatwa ||
+    asksAbroadFatwa ||
+    fuzzyContainsPhrase(normRaw, 'الفتاوى') ||
+    fuzzyContainsPhrase(normRaw, 'دار الافتاء') ||
+    fuzzyContainsPhrase(normRaw, 'مجمع الفقه') ||
+    fuzzyContainsPhrase(normRaw, 'كفارة اليمين') ||
+    fuzzyContainsPhrase(normRaw, 'الحلف بالطلاق') ||
+    fuzzyContainsPhrase(normRaw, 'صك الاضحية') ||
+    fuzzyContainsPhrase(normRaw, 'الوصية الواجبة') ||
+    fuzzyContainsPhrase(normRaw, 'العقيقة') ||
+    fuzzyContainsPhrase(normRaw, 'صلاة الاستخارة') ||
+    fuzzyContainsPhrase(normRaw, 'سجدة التلاوة') ||
+    fuzzyContainsPhrase(normRaw, 'المراهنات الالكترونية') ||
+    fuzzyContainsPhrase(normRaw, 'فقه الصيام') ||
+    fuzzyContainsPhrase(normRaw, 'الاعتكاف') ||
+    rawLower.includes('fatwa') ||
+    rawLower.includes('kaffarah') ||
+    rawLower.includes('udhiyah') ||
+    rawLower.includes('sukuk');
   for (const fw of VERIFIED_FATWAS) {
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${fw.questionAr} ${fw.questionEn}`,
-      subtitle: `${fw.rulingSummaryAr} ${fw.rulingSummaryEn}`,
-      body: `${fw.detailsAr} ${fw.detailsEn} ${fw.evidenceAr} ${fw.sourceRefAr}`,
+      subtitle: `${fw.rulingSummaryAr} ${fw.rulingSummaryEn} ${fw.sourceRefAr}`,
+      body: `${fw.detailsAr} ${fw.detailsEn} ${fw.evidenceAr} ${fw.sourceRefEn}`,
     });
-    const sc = (m?.score || 0) + (asksFatwaBroad ? 26 : 0);
+    const authBoost =
+      (asksTayebFatwa && fw.authority === 'grand_imam_tayeb' ? 22 : 0) +
+      (asksAbroadFatwa && fw.authority === 'abroad_minorities' ? 22 : 0);
+    const sc = (m?.score || 0) + (asksFatwaBroad ? 22 : 0) + authBoost;
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       newEncHits.push({
         id: `tool:fatwa:${fw.id}`,
         kind: 'entry',
-        sectionLabel: isAr ? 'الفتاوى والأحكام الموثّقة' : 'Verified Fatwas & Rulings',
+        sectionLabel: isAr ? 'موسوعة الفتاوى والأحكام الكبرى' : 'Grand Verified Fatwas Encyclopedia',
         reference: `${isAr ? fw.questionAr : fw.questionEn} (${isAr ? fw.sourceRefAr : fw.sourceRefEn})`,
         snippet: trimClean(
           `${isAr ? fw.rulingSummaryAr : fw.rulingSummaryEn} — ${isAr ? fw.detailsAr : fw.detailsEn}`,
           280
         ),
-        route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fatwas' },
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: fw.id },
         score: sc + 8,
-        introAr: 'إليك الإجابة الشرعية الموثّقة من «موسوعة الفتاوى والأحكام» (دار الإفتاء المصرية والأزهر ومجمع الفقه الدولي):',
-        introEn: 'Here is the verified ruling from Dar al-Ifta, Al-Azhar & the International Fiqh Academy:',
+        introAr:
+          'إليك الإجابة الشرعية الموثّقة من «موسوعة الفتاوى والأحكام الكبرى» (الإمام الأكبر أ.د. أحمد الطيب ودار الإفتاء والأزهر ومجمع الفقه الدولي وفقه المغتربين):',
+        introEn:
+          'Here is the verified ruling from our Grand Fatwas Encyclopedia (Grand Imam Dr. Ahmed el-Tayeb, Dar al-Ifta, Al-Azhar, OIC Fiqh Academy & Muslims Abroad Councils):',
         isFatwa: true,
       });
     }

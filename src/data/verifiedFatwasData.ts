@@ -1,15 +1,24 @@
+import type { AppLocale } from '../i18n/languages';
+import { VERIFIED_FATWAS_PART_2 } from './verifiedFatwasPart2';
+import { VERIFIED_FATWAS_PART_3 } from './verifiedFatwasPart3';
+
 export type FatwaAuthorityId =
+  | 'grand_imam_tayeb'
   | 'dar_ifta'
   | 'azhar_fatwa'
-  | 'grand_scholars'
   | 'international_academy'
-  | 'abroad_minorities';
+  | 'abroad_minorities'
+  | 'grand_scholars';
+
 export type FatwaCategoryId =
   | 'worship'
   | 'fasting_itikaf'
+  | 'hajj_umrah'
   | 'transactions'
   | 'medical'
   | 'family'
+  | 'oaths_vows'
+  | 'abroad'
   | 'contemporary';
 
 export interface VerifiedFatwaRecord {
@@ -28,23 +37,312 @@ export interface VerifiedFatwaRecord {
   sourceRefEn: string;
 }
 
-export const FATWA_AUTHORITIES: Array<{ id: FatwaAuthorityId | 'all'; ar: string; en: string }> = [
-  { id: 'all', ar: 'جميع الجهات المعتمدة', en: 'All Authorities' },
-  { id: 'dar_ifta', ar: 'دار الإفتاء المصرية', en: 'Dar al-Ifta al-Misriyyah' },
-  { id: 'azhar_fatwa', ar: 'مركز الأزهر العالمي للفتوى', en: 'Al-Azhar Global Fatwa Center' },
-  { id: 'international_academy', ar: 'مجمع الفقه الإسلامي الدولي', en: 'International Islamic Fiqh Academy' },
-  { id: 'grand_scholars', ar: 'فتاوى كبار العلماء', en: 'Grand Scholars’ Fatwas' },
-  { id: 'abroad_minorities', ar: 'فقه المغتربين والأقليات', en: 'Muslims Abroad & Minority Fiqh' },
+export interface FatwaAuthorityMeta {
+  id: FatwaAuthorityId | 'all';
+  ar: string;
+  en: string;
+  labels: Record<AppLocale, string>;
+  subtitleAr: string;
+  subtitleEn: string;
+}
+
+export interface FatwaCategoryMeta {
+  id: FatwaCategoryId | 'all';
+  ar: string;
+  en: string;
+  labels: Record<AppLocale, string>;
+}
+
+export const FATWA_AUTHORITIES: FatwaAuthorityMeta[] = [
+  {
+    id: 'all',
+    ar: 'جميع الموسوعات والجهات',
+    en: 'All Authorities',
+    labels: {
+      ar: 'جميع الموسوعات والجهات',
+      en: 'All Authorities',
+      fr: 'Toutes les institutions',
+      es: 'Todas las instituciones',
+      de: 'Alle Gremien',
+      tr: 'Tüm Kurumlar',
+      id: 'Semua Lembaga',
+      it: 'Tutte le istituzioni',
+      nl: 'Alle instanties',
+    },
+    subtitleAr: 'الموسوعة الجامعة للفتاوى الموثّقة',
+    subtitleEn: 'Complete Verified Fatwa Library',
+  },
+  {
+    id: 'grand_imam_tayeb',
+    ar: 'الإمام الأكبر أ.د. أحمد الطيب',
+    en: 'Grand Imam Dr. Ahmed el-Tayeb',
+    labels: {
+      ar: 'الإمام الأكبر أ.د. أحمد الطيب',
+      en: 'Grand Imam Dr. Ahmed el-Tayeb',
+      fr: 'Grand Imam Dr Ahmed el-Tayeb',
+      es: 'Gran Imán Dr. Ahmed el-Tayeb',
+      de: 'Großimam Dr. Ahmed el-Tayeb',
+      tr: 'Büyük İmam Dr. Ahmed et-Tayyib',
+      id: 'Imam Besar Dr. Ahmed el-Tayeb',
+      it: 'Grande Imam Dr. Ahmed el-Tayeb',
+      nl: 'Grootimam Dr. Ahmed el-Tayeb',
+    },
+    subtitleAr: 'شيخ الأزهر الشريف — فتاوى وبيانات موثّقة',
+    subtitleEn: 'Sheikh of Al-Azhar — Verified Rulings',
+  },
+  {
+    id: 'dar_ifta',
+    ar: 'دار الإفتاء المصرية وكبار المفتين',
+    en: 'Dar al-Ifta al-Misriyyah',
+    labels: {
+      ar: 'دار الإفتاء المصرية وكبار المفتين',
+      en: 'Dar al-Ifta al-Misriyyah',
+      fr: 'Dar al-Ifta d’Égypte',
+      es: 'Dar al-Ifta de Egipto',
+      de: 'Dar al-Ifta Ägypten',
+      tr: 'Mısır Darülifta Kurumu',
+      id: 'Dar al-Ifta Mesir',
+      it: 'Dar al-Ifta d’Egitto',
+      nl: 'Dar al-Ifta Egypte',
+    },
+    subtitleAr: 'شلتوت، جاد الحق، طنطاوي، شوقي علام، نظير عياد',
+    subtitleEn: 'Shaltout, Gad al-Haq, Tantawy, Shawki Allam, Nazir Ayyad',
+  },
+  {
+    id: 'azhar_fatwa',
+    ar: 'مركز الأزهر العالمي للفتوى',
+    en: 'Al-Azhar Global Fatwa Center',
+    labels: {
+      ar: 'مركز الأزهر العالمي للفتوى',
+      en: 'Al-Azhar Global Fatwa Center',
+      fr: 'Centre Mondial de Fatwa d’Al-Azhar',
+      es: 'Centro Global de Fatwa de Al-Azhar',
+      de: 'Weltweites Fatwa-Zentrum Al-Azhar',
+      tr: 'El-Ezher Küresel Fetva Merkezi',
+      id: 'Pusat Fatwa Global Al-Azhar',
+      it: 'Centro Globale Fatwa di Al-Azhar',
+      nl: 'Al-Azhar Wereldwijd Fatwa-Centrum',
+    },
+    subtitleAr: 'ووحدة لمّ الشمل وفتاوى الشباب والفضاء الرقمي',
+    subtitleEn: 'Family Unity, Youth & Digital Ethics',
+  },
+  {
+    id: 'international_academy',
+    ar: 'مجمع الفقه الإسلامي الدولي',
+    en: 'International Islamic Fiqh Academy',
+    labels: {
+      ar: 'مجمع الفقه الإسلامي الدولي',
+      en: 'International Islamic Fiqh Academy',
+      fr: 'Académie Internationale du Fiqh (OCI)',
+      es: 'Academia Internacional de Fiqh (OCI)',
+      de: 'Internationale Fiqh-Akademie (OIC)',
+      tr: 'Uluslararası İslam Fıkıh Akademisi',
+      id: 'Akademi Fikih Islam Internasional',
+      it: 'Accademia Internazionale di Fiqh (OIC)',
+      nl: 'Internationale Islamitische Fiqh-Academie',
+    },
+    subtitleAr: 'قرارات منظمة التعاون الإسلامي (جدة)',
+    subtitleEn: 'OIC Collective Resolutions (Jeddah)',
+  },
+  {
+    id: 'abroad_minorities',
+    ar: 'فقه المغتربين والأقليات بالخارج',
+    en: 'Muslims Abroad & Minority Fiqh',
+    labels: {
+      ar: 'فقه المغتربين والأقليات بالخارج',
+      en: 'Muslims Abroad & Minority Fiqh',
+      fr: 'Fiqh des Musulmans en Occident',
+      es: 'Fiqh de Musulmanes en el Exterior',
+      de: 'Fiqh für Muslime im Ausland',
+      tr: 'Yurt Dışındaki Müslümanlar Fıkhı',
+      id: 'Fikih Muslim Rantau & Minoritas',
+      it: 'Fiqh dei Musulmani all’Estero',
+      nl: 'Fiqh voor Moslims in het Buitenland',
+    },
+    subtitleAr: 'المجلس الأوروبي للإفتاء ومجمع فقهاء أمريكا (AMJA)',
+    subtitleEn: 'ECFR (Europe) & AMJA (North America)',
+  },
+  {
+    id: 'grand_scholars',
+    ar: 'هيئة كبار العلماء والأئمة',
+    en: 'Council of Senior Scholars',
+    labels: {
+      ar: 'هيئة كبار العلماء والأئمة',
+      en: 'Council of Senior Scholars',
+      fr: 'Conseil des Grands Savants',
+      es: 'Consejo de Grandes Eruditos',
+      de: 'Rat der Obersten Gelehrten',
+      tr: 'Büyük Âlimler Kurulu',
+      id: 'Dewan Ulama Senior Al-Azhar',
+      it: 'Consiglio dei Grandi Sapienti',
+      nl: 'Raad van Grote Geleerden',
+    },
+    subtitleAr: 'مجمع البحوث الإسلامية وفقه السنّة والأئمة',
+    subtitleEn: 'Al-Azhar Senior Scholars & Classical Imams',
+  },
 ];
 
-export const FATWA_CATEGORIES: Array<{ id: FatwaCategoryId | 'all'; ar: string; en: string }> = [
-  { id: 'all', ar: 'كل الأبواب', en: 'All Topics' },
-  { id: 'worship', ar: 'العبادات والطهارة', en: 'Worship & Purification' },
-  { id: 'fasting_itikaf', ar: 'فقه الصيام والاعتكاف', en: 'Fasting & I’tikaf' },
-  { id: 'transactions', ar: 'المعاملات والبنوك والعمل', en: 'Finance & Work' },
-  { id: 'medical', ar: 'الفقه الطبي والمرضى', en: 'Medical & Health Fiqh' },
-  { id: 'family', ar: 'الأسرة والزواج والوالدين', en: 'Family & Marriage' },
-  { id: 'contemporary', ar: 'النوازل المعاصرة', en: 'Contemporary Issues' },
+export const FATWA_CATEGORIES: FatwaCategoryMeta[] = [
+  {
+    id: 'all',
+    ar: 'كل الأبواب',
+    en: 'All Topics',
+    labels: {
+      ar: 'كل الأبواب',
+      en: 'All Topics',
+      fr: 'Tous les thèmes',
+      es: 'Todos los temas',
+      de: 'Alle Themen',
+      tr: 'Tüm Konular',
+      id: 'Semua Topik',
+      it: 'Tutti i temi',
+      nl: 'Alle onderwerpen',
+    },
+  },
+  {
+    id: 'worship',
+    ar: 'العبادات والطهارة',
+    en: 'Worship & Prayer',
+    labels: {
+      ar: 'العبادات والطهارة',
+      en: 'Worship & Prayer',
+      fr: 'Adoration & Prière',
+      es: 'Culto y Oración',
+      de: 'Gebet & Reinigung',
+      tr: 'İbadet ve Taharet',
+      id: 'Ibadah & Thaharah',
+      it: 'Culto e Preghiera',
+      nl: 'Aanbidding & Gebed',
+    },
+  },
+  {
+    id: 'fasting_itikaf',
+    ar: 'الصيام والاعتكاف والزكاة',
+    en: 'Fasting, I’tikaf & Zakah',
+    labels: {
+      ar: 'الصيام والاعتكاف والزكاة',
+      en: 'Fasting, I’tikaf & Zakah',
+      fr: 'Jeûne, I’tikaf & Zakat',
+      es: 'Ayuno, I’tikaf y Zakat',
+      de: 'Fasten, I’tikaf & Zakat',
+      tr: 'Oruç, İtikâf ve Zekât',
+      id: 'Puasa, I’tikaf & Zakat',
+      it: 'Digiuno, I’tikaf e Zakat',
+      nl: 'Vasten, I’tikaf & Zakaat',
+    },
+  },
+  {
+    id: 'hajj_umrah',
+    ar: 'الحج والعمرة والأضحية',
+    en: 'Hajj, Umrah & Udhiyah',
+    labels: {
+      ar: 'الحج والعمرة والأضحية',
+      en: 'Hajj, Umrah & Udhiyah',
+      fr: 'Hajj, Omra & Sacrifice',
+      es: 'Hayy, Umrah y Sacrificio',
+      de: 'Hadsch, Umra & Opfer',
+      tr: 'Hac, Umre ve Kurban',
+      id: 'Haji, Umrah & Kurban',
+      it: 'Hajj, Umrah e Sacrificio',
+      nl: 'Hadj, Umrah & Offer',
+    },
+  },
+  {
+    id: 'transactions',
+    ar: 'المعاملات والبنوك والعمل',
+    en: 'Finance & Work',
+    labels: {
+      ar: 'المعاملات والبنوك والعمل',
+      en: 'Finance & Work',
+      fr: 'Finances & Travail',
+      es: 'Finanzas y Trabajo',
+      de: 'Finanzen & Arbeit',
+      tr: 'Finans ve Ticaret',
+      id: 'Keuangan & Kerja',
+      it: 'Finanza e Lavoro',
+      nl: 'Financiën & Werk',
+    },
+  },
+  {
+    id: 'medical',
+    ar: 'الفقه الطبي والمرضى',
+    en: 'Medical & Health',
+    labels: {
+      ar: 'الفقه الطبي والمرضى',
+      en: 'Medical & Health',
+      fr: 'Fiqh Médical',
+      es: 'Fiqh Médico',
+      de: 'Medizin-Fiqh',
+      tr: 'Tıp ve Hasta Fıkhı',
+      id: 'Fikih Medis',
+      it: 'Fiqh Medico',
+      nl: 'Medische Fiqh',
+    },
+  },
+  {
+    id: 'family',
+    ar: 'الأسرة والمرأة والمواريث',
+    en: 'Family, Women & Estates',
+    labels: {
+      ar: 'الأسرة والمرأة والمواريث',
+      en: 'Family, Women & Estates',
+      fr: 'Famille, Femme & Héritage',
+      es: 'Familia, Mujer y Herencia',
+      de: 'Familie, Frau & Erbe',
+      tr: 'Aile, Kadın ve Miras',
+      id: 'Keluarga, Wanita & Waris',
+      it: 'Famiglia, Donna ed Eredità',
+      nl: 'Gezin, Vrouw & Erfenis',
+    },
+  },
+  {
+    id: 'oaths_vows',
+    ar: 'الأيمان والنذور والكفارات',
+    en: 'Oaths, Vows & Kaffarah',
+    labels: {
+      ar: 'الأيمان والنذور والكفارات',
+      en: 'Oaths, Vows & Kaffarah',
+      fr: 'Serments, Vœux & Expiation',
+      es: 'Juramentos y Votos',
+      de: 'Eide, Gelübde & Sühne',
+      tr: 'Yemin, Adak ve Kefaret',
+      id: 'Sumpah, Nazar & Kafarat',
+      it: 'Giuramenti e Voti',
+      nl: 'Eed, Gelofte & Boete',
+    },
+  },
+  {
+    id: 'abroad',
+    ar: 'فقه المغتربين والأقليات',
+    en: 'Muslims Abroad',
+    labels: {
+      ar: 'فقه المغتربين والأقليات',
+      en: 'Muslims Abroad',
+      fr: 'Musulmans à l’étranger',
+      es: 'Musulmanes en el exterior',
+      de: 'Muslime im Ausland',
+      tr: 'Yurt Dışı ve Gurbet',
+      id: 'Muslim di Luar Negeri',
+      it: 'Musulmani all’estero',
+      nl: 'Moslims in het buitenland',
+    },
+  },
+  {
+    id: 'contemporary',
+    ar: 'النوازل المعاصرة والرقمية',
+    en: 'Contemporary & Digital',
+    labels: {
+      ar: 'النوازل المعاصرة والرقمية',
+      en: 'Contemporary & Digital',
+      fr: 'Enjeux contemporains',
+      es: 'Temas contemporáneos',
+      de: 'Zeitgenössisches & Digitales',
+      tr: 'Güncel ve Dijital Meseleler',
+      id: 'Isu Kontemporer & Digital',
+      it: 'Temi contemporanei',
+      nl: 'Hedendaags & Digitaal',
+    },
+  },
 ];
 
 /**
@@ -480,7 +778,7 @@ export const VERIFIED_FATWAS: VerifiedFatwaRecord[] = [
   {
     id: 'fatwa-26-abroad-halal-meat',
     authority: 'abroad_minorities',
-    category: 'contemporary',
+    category: 'abroad',
     questionAr: 'ما ضابط أكل اللحوم والدواجن للمسلمين المغتربين في الدول غير الإسلامية؟',
     questionEn: 'What are the guidelines for halal meat and poultry for Muslims living abroad?',
     rulingSummaryAr: 'الأصل التحري التام بشراء اللحوم المذبوحة شرعاً (الحلال الموثّق) والمتوفرة اليوم على نطاق واسع في معظم المدن الأوروبية والغربية، ويجوز أكل المأكولات البحرية والنباتية بكل يسر.',
@@ -530,4 +828,6 @@ export const VERIFIED_FATWAS: VerifiedFatwaRecord[] = [
     sourceRefAr: 'دار الإفتاء المصرية ومجمع البحوث الإسلامية بالأزهر — فقه المغتربين',
     sourceRefEn: 'Dar al-Ifta al-Misriyyah & Al-Azhar — High-Latitude Fiqh',
   },
+  ...VERIFIED_FATWAS_PART_2,
+  ...VERIFIED_FATWAS_PART_3,
 ];
