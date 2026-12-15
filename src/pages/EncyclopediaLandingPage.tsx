@@ -78,7 +78,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
   const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
   const effectiveSlug = slug === 'scholars' ? 'library' : slug;
-  const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat' | 'mushaf'>('rare-concerts');
+  const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat'>('rare-concerts');
   const [hubResetKey, setHubResetKey] = useState(0);
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
@@ -91,11 +91,11 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setShowOverviewDrawer(false);
     if (effectiveSlug === 'audio') {
       setAudioSubTab(
-        initialBranchId === 'ibtihalat'
+        initialBranchId === 'ibtihalat' ||
+          initialBranchId === 'audio-tawashih' ||
+          initialBranchId?.startsWith('munshid:')
           ? 'ibtihalat'
-          : initialBranchId === 'mushaf'
-            ? 'mushaf'
-            : 'rare-concerts'
+          : 'rare-concerts'
       );
     }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
@@ -303,90 +303,79 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'audio' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 gap-1">
+          <div className="grid grid-cols-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5">
             <button
               type="button"
               onClick={() => setAudioSubTab('rare-concerts')}
-              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
                 audioSubTab === 'rare-concerts'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {locale === 'ar'
-                ? 'نوادر الحفلات'
-                : locale === 'fr'
-                  ? 'Concerts Rares'
-                  : locale === 'nl'
-                    ? 'Zeldzaam'
-                    : locale === 'de'
-                      ? 'Seltenheiten'
-                      : locale === 'tr'
-                        ? 'Nadir Kayıtlar'
-                        : locale === 'id'
-                          ? 'Rekaman Langka'
-                          : locale === 'it'
-                            ? 'Concerti Rari'
-                            : 'Rare Concerts'}
+                ? 'التلاوات النادرة'
+                : locale === 'es'
+                  ? 'Recitaciones Raras'
+                  : locale === 'fr'
+                    ? 'Récitations Rares'
+                    : locale === 'nl'
+                      ? 'Zeldzame Recitaties'
+                      : locale === 'de'
+                        ? 'Seltene Rezitationen'
+                        : locale === 'tr'
+                          ? 'Nadir Tilavetler'
+                          : locale === 'id'
+                            ? 'Tilawah Langka'
+                            : locale === 'it'
+                              ? 'Recitazioni Rare'
+                              : 'Rare Recitations'}
             </button>
             <button
               type="button"
               onClick={() => setAudioSubTab('ibtihalat')}
-              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
+              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
                 audioSubTab === 'ibtihalat'
                   ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {locale === 'ar'
-                ? 'ابتهالات وأدعية'
-                : locale === 'fr'
-                  ? 'Ibtihalat & Douas'
-                  : locale === 'nl'
-                    ? 'Ibtihalat & Dua'
-                    : locale === 'de'
-                      ? 'Ibtihalat & Dua'
-                      : locale === 'tr'
-                        ? 'İbtihal & Dua'
-                        : locale === 'id'
-                          ? 'Ibtihal & Doa'
-                          : locale === 'it'
-                            ? 'Ibtihalat & Dua'
-                            : 'Ibtihalat & Duas'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAudioSubTab('mushaf')}
-              className={`min-h-[42px] min-w-0 px-2 py-2 rounded-lg text-xs sm:text-sm font-bold text-center leading-tight cursor-pointer transition-colors ${
-                audioSubTab === 'mushaf'
-                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {locale === 'ar'
-                ? 'المصحف الصوتي'
-                : locale === 'fr'
-                  ? 'Coran Audio'
-                  : locale === 'nl'
-                    ? 'Audio Koran'
-                    : locale === 'de'
-                      ? 'Audio-Koran'
-                      : locale === 'tr'
-                        ? 'Sesli Mushaf'
-                        : locale === 'id'
-                          ? 'Mushaf Audio'
-                          : locale === 'it'
-                            ? 'Corano Audio'
-                            : 'Full Audio Quran'}
+                ? 'التواشيح والابتهالات'
+                : locale === 'es'
+                  ? 'Ibtihalat y Tawashih'
+                  : locale === 'fr'
+                    ? 'Ibtihalat & Tawashih'
+                    : locale === 'nl'
+                      ? 'Ibtihalat & Tawashih'
+                      : locale === 'de'
+                        ? 'Ibtihalat & Tawashih'
+                        : locale === 'tr'
+                          ? 'İbtihal ve Tevşih'
+                          : locale === 'id'
+                            ? 'Ibtihal & Tawasyih'
+                            : locale === 'it'
+                              ? 'Ibtihalat e Tawashih'
+                              : 'Ibtihalat & Tawashih'}
             </button>
           </div>
 
           {audioSubTab === 'rare-concerts' ? (
-            <RareConcertsWorkspace />
-          ) : audioSubTab === 'ibtihalat' ? (
-            <IbtihalatTawashihStudio />
+            <RareConcertsWorkspace
+              initialMasterId={
+                initialBranchId?.startsWith('rare:')
+                  ? (initialBranchId.slice('rare:'.length) as any)
+                  : undefined
+              }
+            />
           ) : (
-            <LiveQuranReader mode="audio" initialSchool="rare" />
+            <IbtihalatTawashihStudio
+              initialMunshidId={
+                initialBranchId?.startsWith('munshid:')
+                  ? (initialBranchId.slice('munshid:'.length) as any)
+                  : undefined
+              }
+            />
           )}
         </div>
       )}
@@ -554,9 +543,11 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   onClick={() => {
                     setSelectedBranchId(branch.id);
                     if (effectiveSlug === 'audio') {
-                      if (branch.id === 'ibtihalat') setAudioSubTab('ibtihalat');
-                      else if (branch.id === 'mushaf') setAudioSubTab('mushaf');
-                      else setAudioSubTab('rare-concerts');
+                      if (branch.id === 'ibtihalat' || branch.id === 'audio-tawashih') {
+                        setAudioSubTab('ibtihalat');
+                      } else {
+                        setAudioSubTab('rare-concerts');
+                      }
                     }
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${

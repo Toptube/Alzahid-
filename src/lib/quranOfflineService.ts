@@ -100,10 +100,17 @@ export const OFFLINE_RECITERS: OfflineReciterMeta[] = [
   },
   {
     id: 'ar.abdulsamad',
-    nameAr: 'الشيخ عبد الباسط عبد الصمد',
-    nameEn: 'Sheikh Abdul Basit',
-    lightFolder: 'Abdul_Basit_Murattal_64kbps',
+    nameAr: 'الشيخ عبد الباسط عبد الصمد (مجوّد)',
+    nameEn: 'Sheikh Abdul Basit Abdus Samad (Mujawwad)',
+    lightFolder: 'Abdul_Basit_Mujawwad_128kbps',
     hdFolder: 'Abdul_Basit_Mujawwad_128kbps',
+  },
+  {
+    id: 'ar.abdulbasitmurattal',
+    nameAr: 'الشيخ عبد الباسط عبد الصمد (مرتّل)',
+    nameEn: 'Sheikh Abdul Basit Abdus Samad (Murattal)',
+    lightFolder: 'Abdul_Basit_Murattal_64kbps',
+    hdFolder: 'Abdul_Basit_Murattal_192kbps',
   },
   {
     id: 'ar.muhammadjibreel',
@@ -202,13 +209,6 @@ export const OFFLINE_RECITERS: OfflineReciterMeta[] = [
     nameEn: 'Sheikh Muhammad Siddiq Al-Minshawi (Mujawwad)',
     lightFolder: 'Minshawy_Mujawwad_192kbps',
     hdFolder: 'Minshawy_Mujawwad_192kbps',
-  },
-  {
-    id: 'ar.abdulbasitmurattal',
-    nameAr: 'الشيخ عبد الباسط عبد الصمد (مرتّل)',
-    nameEn: 'Sheikh Abdul Basit (Murattal)',
-    lightFolder: 'Abdul_Basit_Murattal_64kbps',
-    hdFolder: 'Abdul_Basit_Murattal_192kbps',
   },
   {
     id: 'ar.mahmoudbanna',

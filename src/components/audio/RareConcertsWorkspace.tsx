@@ -1,19 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   Car,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Loader2,
   Moon,
   Palette,
   Pause,
   Play,
+  Plus,
   Radio,
   Search,
   SkipBack,
   SkipForward,
   Star,
+  UserCheck,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -21,9 +27,10 @@ import type { AppLocale } from '../../i18n/languages';
 import {
   getRareConcertStreamUrl,
   RARE_CONCERT_TRACKS,
-  RARE_MASTER_FILTERS,
+  RARE_MASTER_PROFILES,
   type RareConcertTrack,
   type RareMasterId,
+  type RareMasterProfile,
 } from '../../data/rareConcertsArchive';
 import { matchesArabicNameSmart } from '../../lib/arabicSearch';
 import { isAutoCacheAudioEnabled } from '../../lib/audioAutoCacheService';
@@ -36,6 +43,24 @@ import { DrivingAudioModeModal } from './DrivingAudioModeModal';
 
 const RARE_CACHE_NAME = 'zahed-rare-concerts-v1';
 
+interface LiveArchiveApiTrack {
+  id: string;
+  archiveId: string;
+  fileName: string;
+  titleAr: string;
+  duration: string;
+  streamUrl: string;
+}
+
+interface RareMasterCacheEntry {
+  tracks: RareConcertTrack[];
+  page: number;
+  hasMore: boolean;
+  totalAvailable: number;
+}
+
+const CLIENT_RARE_ARCHIVE_CACHE = new Map<string, RareMasterCacheEntry>();
+
 const RARE_COPY: Record<
   AppLocale,
   {
@@ -43,140 +68,200 @@ const RARE_COPY: Record<
     heading: string;
     subtitle: string;
     searchPlaceholder: string;
+    filterInsideMaster: string;
+    backToAllMasters: string;
+    openFullArchive: string;
+    loadingArchive: string;
+    loadMore: string;
     autoSaveNote: string;
     sleepTimer: string;
-    sleepOff: string;
     designCard: string;
     saved: string;
     saveOffline: string;
     errorPlayback: string;
+    noMatches: string;
+    nowPlayingMini: string;
     countLabel: (n: number) => string;
   }
 > = {
   ar: {
-    badge: 'نوادر الحفلات والأسطوانات التاريخية · ١٩٣٠–١٩٩٩',
-    heading: 'مكتبة التلاوات النادرة والحفلات الخارجية',
-    subtitle: 'تسجيلات حية نادرة وأسطوانات الزمن الجميل لعباقرة التلاوة — منفصلة تماماً عن المصحف الإذاعي العادي.',
-    searchPlaceholder: 'ابحث باسم الشيخ أو السورة أو المحفل (عبد الباسط، رفعت، مصطفى إسماعيل، شعيشع، نعينع)...',
+    badge: 'التلاوات النادرة (مجود ومرتّل) · أسطوانات وحفلات ١٩٣٠–١٩٩٩',
+    heading: 'اختر القارئ لعرض أرشيفه الكامل من التلاوات النادرة',
+    subtitle: 'عشرون علَماً من عباقرة التلاوة — اضغط على اسم أي شيخ لفتح عشرات الحفلات والتلاوات النادرة (مجود ومرتّل) منفصلة تماماً عن المصحف المعروض في القسم الأول.',
+    searchPlaceholder: 'ابحث باسم الشيخ أو السورة أو المحفل (عبد الباسط، رفعت، مصطفى إسماعيل، الطبلاوي، غلوش، البهتيمي...)',
+    filterInsideMaster: 'ابحث داخل تلاوات هذا الشيخ...',
+    backToAllMasters: 'العودة لقائمة القرّاء',
+    openFullArchive: 'عرض التلاوات النادرة',
+    loadingArchive: 'جارٍ جلب أرشيف التلاوات النادرة للشيخ...',
+    loadMore: 'تحميل المزيد من تلاوات الشيخ',
     autoSaveNote: 'يُحفظ تلقائياً أوفلاين عند الاستماع',
     sleepTimer: 'مؤقت النوم',
-    sleepOff: 'إيقاف',
     designCard: 'بطاقة',
     saved: 'محفوظ',
     saveOffline: 'حفظ بدون إنترنت',
-    errorPlayback: 'تعذّر بدء التشغيل الآن — اضغط تشغيل مجدداً أو تحقق من الاتصال.',
-    countLabel: (n) => `${n} تسجيلاً نادراً`,
+    errorPlayback: 'تعذّر بدء التشغيل الآن — اضغط تشغيل مجدداً أو اختر تلاوة أخرى.',
+    noMatches: 'لا توجد تلاوات مطابقة لهذا البحث.',
+    nowPlayingMini: 'يعمل الآن',
+    countLabel: (n) => `${n} تلاوة نادرة`,
   },
   en: {
-    badge: 'Historic Rare Concerts & Vintage Records · 1930–1999',
-    heading: 'Rare Live Recitations & Vintage Archive',
-    subtitle: 'Authentic live concerts and vintage broadcasts of Egypt’s Golden-Age masters — separate from the standard Mushaf.',
-    searchPlaceholder: 'Search by master, surah, or venue (Abdul Basit, Rifaat, Mustafa Ismail, Shuaisha)...',
+    badge: 'Rare Recitations (Mujawwad & Murattal) · Vintage Records 1930–1999',
+    heading: 'Choose a Master to Open Their Full Rare Recitations Archive',
+    subtitle: 'Twenty Golden-Age masters — click any Sheikh to browse dozens of rare Mujawwad & Murattal live concerts completely separate from the standard Mushaf.',
+    searchPlaceholder: 'Search by master or surah (Abdul Basit, Rifaat, Mustafa Ismail, Tablawi, Gholosh, Bahtimi...)',
+    filterInsideMaster: 'Filter recitations by this master...',
+    backToAllMasters: 'Back to All Masters',
+    openFullArchive: 'Open Rare Archive',
+    loadingArchive: 'Loading rare live recordings archive...',
+    loadMore: 'Load More Recitations',
     autoSaveNote: 'Auto-saves offline as you listen',
     sleepTimer: 'Sleep Timer',
-    sleepOff: 'Off',
     designCard: 'Card',
     saved: 'Saved',
     saveOffline: 'Save offline',
-    errorPlayback: 'Could not start playback right now — tap Play again or check your connection.',
+    errorPlayback: 'Could not start playback right now — tap Play again or choose another track.',
+    noMatches: 'No matching recitations found.',
+    nowPlayingMini: 'Now Playing',
     countLabel: (n) => `${n} Rare Recordings`,
   },
   es: {
     badge: 'Conciertos Raros y Archivos Históricos · 1930–1999',
-    heading: 'Recitaciones Raras y Conciertos en Vivo',
-    subtitle: 'Grabaciones históricas auténticas de los grandes maestros egipcios — separadas del Mushaf estándar.',
-    searchPlaceholder: 'Buscar por recitador, sura o lugar (Abdul Basit, Rifaat, Mustafa Ismail)...',
+    heading: 'Elige un Maestro para Abrir su Archivo de Recitaciones Raras',
+    subtitle: 'Veinte grandes maestros de la época dorada — haz clic en cualquier nombre para abrir sus grabaciones raras.',
+    searchPlaceholder: 'Buscar por recitador o sura (Abdul Basit, Rifaat, Mustafa Ismail, Tablawi...)',
+    filterInsideMaster: 'Filtrar recitaciones de este maestro...',
+    backToAllMasters: 'Volver a Todos los Maestros',
+    openFullArchive: 'Abrir archivo raro',
+    loadingArchive: 'Cargando archivo histórico...',
+    loadMore: 'Cargar más recitaciones',
     autoSaveNote: 'Se guarda automáticamente sin conexión',
     sleepTimer: 'Temporizador',
-    sleepOff: 'Apagado',
     designCard: 'Tarjeta',
     saved: 'Guardado',
     saveOffline: 'Guardar sin conexión',
-    errorPlayback: 'No se pudo iniciar la reproducción ahora — intenta nuevamente.',
+    errorPlayback: 'No se pudo iniciar la reproducción ahora.',
+    noMatches: 'No se encontraron recitaciones.',
+    nowPlayingMini: 'Reproduciendo',
     countLabel: (n) => `${n} grabaciones raras`,
   },
   fr: {
     badge: 'Concerts Rares & Archives Historiques · 1930–1999',
-    heading: 'Récitations Rares & Concerts en Direct',
-    subtitle: 'Enregistrements historiques authentiques des grands maîtres égyptiens.',
+    heading: 'Choisissez un Maître pour Ouvrir ses Récitations Rares',
+    subtitle: 'Vingt grands maîtres de l’âge d’or — cliquez sur un maître pour découvrir des dizaines d’enregistrements rares.',
     searchPlaceholder: 'Rechercher un maître ou une sourate...',
+    filterInsideMaster: 'Filtrer les récitations de ce maître...',
+    backToAllMasters: 'Retour à Tous les Maîtres',
+    openFullArchive: 'Ouvrir les archives',
+    loadingArchive: 'Chargement des archives rares...',
+    loadMore: 'Charger plus de récitations',
     autoSaveNote: 'Enregistrement hors ligne automatique',
     sleepTimer: 'Minuteur',
-    sleepOff: 'Arrêt',
     designCard: 'Carte',
     saved: 'Enregistré',
     saveOffline: 'Enregistrer hors ligne',
     errorPlayback: 'Impossible de démarrer la lecture maintenant.',
+    noMatches: 'Aucune récitation trouvée.',
+    nowPlayingMini: 'En cours',
     countLabel: (n) => `${n} enregistrements rares`,
   },
   nl: {
     badge: 'Zeldzame Concerten & Historisch Archief',
-    heading: 'Zeldzame Live Recitaties',
-    subtitle: 'Authentieke historische opnames van de gouden eeuw — apart van de standaard Mushaf.',
+    heading: 'Kies een Meester voor zijn Zeldzame Recitaties',
+    subtitle: 'Twintig meesters uit de gouden eeuw — klik op een naam om het volledige archief te openen.',
     searchPlaceholder: 'Zoek op reciteur of soera...',
+    filterInsideMaster: 'Filter recitaties van deze meester...',
+    backToAllMasters: 'Terug naar Alle Meesters',
+    openFullArchive: 'Open archief',
+    loadingArchive: 'Archief wordt geladen...',
+    loadMore: 'Meer recitaties laden',
     autoSaveNote: 'Automatisch offline opgeslagen',
     sleepTimer: 'Slaaptimer',
-    sleepOff: 'Uit',
     designCard: 'Kaart',
     saved: 'Opgeslagen',
     saveOffline: 'Offline opslaan',
     errorPlayback: 'Afspelen kon niet worden gestart.',
+    noMatches: 'Geen resultaten gevonden.',
+    nowPlayingMini: 'Nu aan het spelen',
     countLabel: (n) => `${n} zeldzame opnames`,
   },
   de: {
     badge: 'Seltene Konzerte & Historische Aufnahmen',
-    heading: 'Seltene Live-Rezitationen',
-    subtitle: 'Authentische historische Aufnahmen der großen ägyptischen Rezitatoren.',
+    heading: 'Wählen Sie einen Meister für seine seltenen Rezitationen',
+    subtitle: 'Zwanzig Meister der goldenen Ära — klicken Sie auf einen Namen, um das gesamte Archiv zu öffnen.',
     searchPlaceholder: 'Nach Rezitator oder Sure suchen...',
+    filterInsideMaster: 'Aufnahmen dieses Meisters filtern...',
+    backToAllMasters: 'Zurück zu allen Meistern',
+    openFullArchive: 'Archiv öffnen',
+    loadingArchive: 'Archiv wird geladen...',
+    loadMore: 'Weitere Rezitationen laden',
     autoSaveNote: 'Speichert automatisch offline',
     sleepTimer: 'Schlaftimer',
-    sleepOff: 'Aus',
     designCard: 'Karte',
     saved: 'Gespeichert',
     saveOffline: 'Offline speichern',
     errorPlayback: 'Wiedergabe konnte nicht gestartet werden.',
+    noMatches: 'Keine Rezitationen gefunden.',
+    nowPlayingMini: 'Läuft gerade',
     countLabel: (n) => `${n} seltene Aufnahmen`,
   },
   tr: {
     badge: 'Nadir Konserler & Tarihi Kayıtlar',
-    heading: 'Nadir Canlı Tilavetler Arşivi',
-    subtitle: 'Altın çağın büyük hafızlarından gerçek tarihi canlı kayıtlar ve plaklar.',
+    heading: 'Nadir Tilavet Arşivini Açmak İçin Bir Kari Seçin',
+    subtitle: 'Altın çağın yirmi büyük hafızı — onlarca nadir canlı kaydı açmak için bir üstat adına tıklayın.',
     searchPlaceholder: 'Kari veya sure ara...',
+    filterInsideMaster: 'Bu karinin kayıtlarında ara...',
+    backToAllMasters: 'Tüm Karilere Dön',
+    openFullArchive: 'Arşivi Aç',
+    loadingArchive: 'Nadir tilavet arşivi yükleniyor...',
+    loadMore: 'Daha Fazla Tilavet Yükle',
     autoSaveNote: 'Dinlerken otomatik kaydedilir',
     sleepTimer: 'Uyku Zamanlayıcı',
-    sleepOff: 'Kapalı',
     designCard: 'Kart',
     saved: 'Kaydedildi',
     saveOffline: 'Çevrimdışı kaydet',
     errorPlayback: 'Oynatma başlatılamadı.',
+    noMatches: 'Eşleşen kayıt bulunamadı.',
+    nowPlayingMini: 'Şimdi Çalıyor',
     countLabel: (n) => `${n} nadir kayıt`,
   },
   id: {
     badge: 'Rekaman Langka & Konser Bersejarah',
-    heading: 'Arsip Tilawah Langka & Klasik',
-    subtitle: 'Rekaman panggung dan radio bersejarah dari para qari legendaris Mesir.',
+    heading: 'Pilih Qari untuk Membuka Arsip Tilawah Langka',
+    subtitle: 'Dua puluh qari legendaris era emas — klik nama qari untuk membuka puluhan rekaman langka.',
     searchPlaceholder: 'Cari qari atau surah...',
+    filterInsideMaster: 'Cari tilawah qari ini...',
+    backToAllMasters: 'Kembali ke Semua Qari',
+    openFullArchive: 'Buka Arsip Langka',
+    loadingArchive: 'Memuat arsip tilawah langka...',
+    loadMore: 'Muat Lebih Banyak Tilawah',
     autoSaveNote: 'Tersimpan otomatis saat diputar',
     sleepTimer: 'Timer Tidur',
-    sleepOff: 'Mati',
     designCard: 'Kartu',
     saved: 'Tersimpan',
     saveOffline: 'Simpan offline',
     errorPlayback: 'Gagal memulai pemutaran saat ini.',
+    noMatches: 'Tidak ada tilawah yang cocok.',
+    nowPlayingMini: 'Sedang Diputar',
     countLabel: (n) => `${n} rekaman langka`,
   },
   it: {
     badge: 'Concerti Rari & Archivi Storici',
-    heading: 'Recitazioni Rare dal Vivo',
-    subtitle: 'Registrazioni storiche autentiche dei grandi maestri egiziani.',
+    heading: 'Scegli un Maestro per le sue Recitazioni Rare',
+    subtitle: 'Venti grandi maestri dell’età d’oro — clicca su un maestro per aprire decine di registrazioni rare.',
     searchPlaceholder: 'Cerca maestro o sura...',
+    filterInsideMaster: 'Filtra le recitazioni di questo maestro...',
+    backToAllMasters: 'Torna a Tutti i Maestri',
+    openFullArchive: 'Apri archivio raro',
+    loadingArchive: 'Caricamento archivio raro...',
+    loadMore: 'Carica altre recitazioni',
     autoSaveNote: 'Salvataggio offline automatico',
     sleepTimer: 'Timer sonno',
-    sleepOff: 'Spento',
     designCard: 'Scheda',
     saved: 'Salvato',
     saveOffline: 'Salva offline',
     errorPlayback: 'Impossibile avviare la riproduzione ora.',
+    noMatches: 'Nessuna registrazione trovata.',
+    nowPlayingMini: 'In riproduzione',
     countLabel: (n) => `${n} registrazioni rare`,
   },
 };
@@ -188,14 +273,56 @@ function formatSeconds(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export const RareConcertsWorkspace: React.FC = () => {
+function mapLiveApiTracksToRare(
+  master: RareMasterProfile,
+  apiTracks: LiveArchiveApiTrack[]
+): RareConcertTrack[] {
+  return apiTracks.map((t) => ({
+    id: t.id,
+    masterId: master.id,
+    masterAr: master.ar,
+    masterEn: master.en,
+    titleAr: t.titleAr,
+    titleEn: `${t.titleAr} — ${master.en}`,
+    eraVenueAr: 'أرشيف التلاوات النادرة والمحافل التاريخية',
+    eraVenueEn: 'Golden-Age Rare Live Archive',
+    duration: t.duration || '—',
+    highlightAr: `تسجيل نادر موثّق بصوت ${master.ar} — ${t.titleAr}.`,
+    archiveId: t.archiveId,
+    fileName: t.fileName,
+  }));
+}
+
+export interface RareConcertsWorkspaceProps {
+  initialMasterId?: RareMasterId;
+}
+
+export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
+  initialMasterId,
+}) => {
   const { lang, locale, navigate } = useApp();
   const isAr = lang === 'ar';
   const copy = RARE_COPY[locale] || RARE_COPY.en;
 
-  const [selectedMaster, setSelectedMaster] = useState<RareMasterId>('all');
+  const [selectedMaster, setSelectedMaster] = useState<RareMasterId>(initialMasterId || 'all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTrack, setActiveTrack] = useState<RareConcertTrack>(RARE_CONCERT_TRACKS[0]);
+  const [masterFilterQuery, setMasterFilterQuery] = useState('');
+  const [activeTrack, setActiveTrack] = useState<RareConcertTrack>(() => {
+    if (initialMasterId && initialMasterId !== 'all') {
+      const first = RARE_CONCERT_TRACKS.find((t) => t.masterId === initialMasterId);
+      if (first) return first;
+    }
+    return RARE_CONCERT_TRACKS[0];
+  });
+
+  // Live Archive.org full-catalog expansion state
+  const [liveMasterTracks, setLiveMasterTracks] = useState<RareConcertTrack[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveLoadingMore, setLiveLoadingMore] = useState(false);
+  const [livePage, setLivePage] = useState(1);
+  const [liveHasMore, setLiveHasMore] = useState(false);
+  const [liveTotalAvailable, setLiveTotalAvailable] = useState(0);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
@@ -210,43 +337,193 @@ export const RareConcertsWorkspace: React.FC = () => {
   const [drivingOpen, setDrivingOpen] = useState(false);
   const [drivingSource, setDrivingSource] = useState<'playlist' | 'concerts' | 'ibtihalat'>('concerts');
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const sleepTimeoutRef = useRef<number | null>(null);
+  const isPlayingRef = useRef(false);
+  isPlayingRef.current = isPlaying;
+
+  // Sync deep-link from Rafiqi or sidebar
+  useEffect(() => {
+    if (initialMasterId && initialMasterId !== 'all') {
+      setSelectedMaster(initialMasterId);
+      setMasterFilterQuery('');
+      const first = RARE_CONCERT_TRACKS.find((t) => t.masterId === initialMasterId);
+      if (first && !isPlayingRef.current) setActiveTrack(first);
+    }
+  }, [initialMasterId]);
+
   useEffect(() => {
     const sync = () => setPlaylistIds(new Set(loadAudioPlaylist().map((i) => i.id)));
     window.addEventListener('zahed:playlist-updated', sync);
     return () => window.removeEventListener('zahed:playlist-updated', sync);
   }, []);
 
-  const handleTogglePlaylist = (track: RareConcertTrack, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const res = toggleAudioPlaylistItem({
-      id: track.id,
-      kind: 'rare_concert',
-      titleAr: track.titleAr,
-      titleEn: track.titleEn,
-      artistAr: track.masterAr,
-      artistEn: track.masterEn,
-      url: getRareConcertStreamUrl(track),
-      duration: track.duration,
-    });
-    setPlaylistIds(new Set(res.items.map((i) => i.id)));
+  const activeMasterProfile: RareMasterProfile | undefined = useMemo(
+    () =>
+      selectedMaster !== 'all'
+        ? RARE_MASTER_PROFILES.find((m) => m.id === selectedMaster)
+        : undefined,
+    [selectedMaster]
+  );
+
+  // Fetch full live rare recitations archive whenever a Sheikh is clicked
+  useEffect(() => {
+    if (selectedMaster === 'all' || !activeMasterProfile) {
+      setLiveMasterTracks([]);
+      setLivePage(1);
+      setLiveHasMore(false);
+      setLiveTotalAvailable(0);
+      setLiveLoading(false);
+      return;
+    }
+
+    const masterId = activeMasterProfile.id;
+    const cached = CLIENT_RARE_ARCHIVE_CACHE.get(masterId);
+    if (cached) {
+      setLiveMasterTracks(cached.tracks);
+      setLivePage(cached.page);
+      setLiveHasMore(cached.hasMore);
+      setLiveTotalAvailable(cached.totalAvailable);
+      setLiveLoading(false);
+      if (!isPlayingRef.current && cached.tracks.length > 0) {
+        const hasStatic = RARE_CONCERT_TRACKS.some((t) => t.masterId === masterId);
+        if (!hasStatic) setActiveTrack(cached.tracks[0]);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    setLiveMasterTracks([]);
+    setLivePage(1);
+    setLiveHasMore(false);
+    setLiveTotalAvailable(0);
+    setLiveLoading(true);
+
+    fetch(`/api/audio/master-archive?kind=rare&masterId=${encodeURIComponent(masterId)}&page=1&limit=40`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { tracks?: LiveArchiveApiTrack[]; hasMore?: boolean; totalAvailable?: number } | null) => {
+        if (cancelled || !data) return;
+        const mapped = mapLiveApiTracksToRare(activeMasterProfile, data.tracks || []);
+        const total = Number(data.totalAvailable || mapped.length);
+        const hasMore = Boolean(data.hasMore);
+        CLIENT_RARE_ARCHIVE_CACHE.set(masterId, {
+          tracks: mapped,
+          page: 1,
+          hasMore,
+          totalAvailable: total,
+        });
+        setLiveMasterTracks(mapped);
+        setLiveHasMore(hasMore);
+        setLiveTotalAvailable(total);
+        if (!isPlayingRef.current && mapped.length > 0) {
+          const hasStatic = RARE_CONCERT_TRACKS.some((t) => t.masterId === masterId);
+          if (!hasStatic) setActiveTrack(mapped[0]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLiveLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMaster, activeMasterProfile]);
+
+  const handleLoadMore = async () => {
+    if (!activeMasterProfile || liveLoadingMore || !liveHasMore) return;
+    const nextPage = livePage + 1;
+    setLiveLoadingMore(true);
+    try {
+      const res = await fetch(
+        `/api/audio/master-archive?kind=rare&masterId=${encodeURIComponent(
+          activeMasterProfile.id
+        )}&page=${nextPage}&limit=40`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        tracks?: LiveArchiveApiTrack[];
+        hasMore?: boolean;
+        totalAvailable?: number;
+      };
+      const incoming = mapLiveApiTracksToRare(activeMasterProfile, data.tracks || []);
+      setLiveMasterTracks((prev) => {
+        const seen = new Set(prev.map((x) => `${x.archiveId}/${x.fileName}`));
+        const merged = [...prev];
+        for (const item of incoming) {
+          const key = `${item.archiveId}/${item.fileName}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(item);
+          }
+        }
+        CLIENT_RARE_ARCHIVE_CACHE.set(activeMasterProfile.id, {
+          tracks: merged,
+          page: nextPage,
+          hasMore: Boolean(data.hasMore),
+          totalAvailable: Math.max(merged.length, Number(data.totalAvailable || 0)),
+        });
+        return merged;
+      });
+      setLivePage(nextPage);
+      setLiveHasMore(Boolean(data.hasMore));
+      if (data.totalAvailable) setLiveTotalAvailable(Number(data.totalAvailable));
+    } catch {
+      // ignore transient error
+    } finally {
+      setLiveLoadingMore(false);
+    }
   };
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
-  const sleepTimeoutRef = useRef<number | null>(null);
+  // Progressive disclosure: hide track list until a Sheikh is clicked or user searches
+  const showTracksView = selectedMaster !== 'all' || searchQuery.trim().length > 0;
+
+  const visibleMasters = useMemo(() => {
+    if (!searchQuery.trim()) return RARE_MASTER_PROFILES;
+    return RARE_MASTER_PROFILES.filter((m) =>
+      matchesArabicNameSmart(searchQuery, `${m.ar} ${m.en} ${m.epithetAr} ${m.epithetEn}`)
+    );
+  }, [searchQuery]);
 
   const filteredTracks = useMemo(() => {
-    return RARE_CONCERT_TRACKS.filter((track) => {
-      if (selectedMaster !== 'all' && track.masterId !== selectedMaster) return false;
-      if (searchQuery.trim()) {
-        return matchesArabicNameSmart(
-          searchQuery,
-          `${track.titleAr} ${track.titleEn} ${track.masterAr} ${track.masterEn} ${track.eraVenueAr} ${track.highlightAr}`
+    if (selectedMaster !== 'all') {
+      const curated = RARE_CONCERT_TRACKS.filter((t) => t.masterId === selectedMaster);
+      const seenKeys = new Set<string>();
+      const seenTitles = new Set<string>();
+      const merged: RareConcertTrack[] = [];
+
+      const pushIfUnique = (t: RareConcertTrack) => {
+        const key = `${t.archiveId}/${t.fileName}`;
+        const normTitle = t.titleAr.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (seenKeys.has(key)) return;
+        if (normTitle.length > 8 && seenTitles.has(normTitle)) return;
+        seenKeys.add(key);
+        seenTitles.add(normTitle);
+        merged.push(t);
+      };
+
+      for (const t of curated) pushIfUnique(t);
+      for (const t of liveMasterTracks) pushIfUnique(t);
+
+      if (masterFilterQuery.trim()) {
+        return merged.filter((t) =>
+          matchesArabicNameSmart(masterFilterQuery, `${t.titleAr} ${t.titleEn} ${t.highlightAr}`)
         );
       }
-      return true;
-    });
-  }, [selectedMaster, searchQuery]);
+      return merged;
+    }
+
+    if (searchQuery.trim()) {
+      return RARE_CONCERT_TRACKS.filter((track) =>
+        matchesArabicNameSmart(
+          searchQuery,
+          `${track.titleAr} ${track.titleEn} ${track.masterAr} ${track.masterEn} ${track.eraVenueAr} ${track.highlightAr}`
+        )
+      );
+    }
+    return [];
+  }, [selectedMaster, searchQuery, liveMasterTracks, masterFilterQuery]);
 
   // Check cached rare concerts
   useEffect(() => {
@@ -259,7 +536,7 @@ export const RareConcertsWorkspace: React.FC = () => {
         if (!mounted) return;
         const urlSet = new Set(keys.map((k) => k.url));
         const found = new Set<string>();
-        for (const t of RARE_CONCERT_TRACKS) {
+        for (const t of [...RARE_CONCERT_TRACKS, ...liveMasterTracks]) {
           if (urlSet.has(getRareConcertStreamUrl(t))) found.add(t.id);
         }
         setCachedIds(found);
@@ -268,7 +545,7 @@ export const RareConcertsWorkspace: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [liveMasterTracks]);
 
   useEffect(() => {
     return () => {
@@ -328,7 +605,7 @@ export const RareConcertsWorkspace: React.FC = () => {
           return obj;
         }
       } catch {
-        // fallback to stream
+        // fallback to live stream
       }
     }
     return url;
@@ -386,6 +663,21 @@ export const RareConcertsWorkspace: React.FC = () => {
     void playTrack(list[nextIdx]);
   };
 
+  const handleTogglePlaylist = (track: RareConcertTrack, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const res = toggleAudioPlaylistItem({
+      id: track.id,
+      kind: 'rare_concert',
+      titleAr: track.titleAr,
+      titleEn: track.titleEn,
+      artistAr: track.masterAr,
+      artistEn: track.masterEn,
+      url: getRareConcertStreamUrl(track),
+      duration: track.duration,
+    });
+    setPlaylistIds(new Set(res.items.map((i) => i.id)));
+  };
+
   const handleManualDownload = async (track: RareConcertTrack, e: React.MouseEvent) => {
     e.stopPropagation();
     if (typeof window === 'undefined' || !('caches' in window)) return;
@@ -416,8 +708,29 @@ export const RareConcertsWorkspace: React.FC = () => {
     );
   };
 
+  const handleOpenMaster = (masterId: RareMasterId) => {
+    setSelectedMaster(masterId);
+    setMasterFilterQuery('');
+    if (masterId !== 'all') {
+      const first = RARE_CONCERT_TRACKS.find((t) => t.masterId === masterId);
+      if (first && first.id !== activeTrack.id && !isPlaying) {
+        setActiveTrack(first);
+      }
+    }
+  };
+
+  const handleBackToDirectory = () => {
+    setSelectedMaster('all');
+    setMasterFilterQuery('');
+    setSearchQuery('');
+  };
+
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
+  const ForwardChevron = isAr ? ChevronLeft : ChevronRight;
+
   return (
     <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
+      {/* Persistent audio element so playback never cuts off when going back to the Master Directory */}
       <audio
         ref={audioRef}
         preload="none"
@@ -439,309 +752,481 @@ export const RareConcertsWorkspace: React.FC = () => {
         }}
       />
 
-      {/* Golden-Age Heritage Concert Deck */}
-      <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="space-y-1.5 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--zahed-gold)]">
-              <Radio className="w-3.5 h-3.5 shrink-0" />
-              <span>{copy.badge}</span>
+      {/* Slim Now-Playing Mini-Bar ONLY when browsing the 20-Master Grid while audio is playing */}
+      {!showTracksView && isPlaying && (
+        <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-white/10">
+          <div className="min-w-0 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void togglePlay()}
+              aria-label={isAr ? 'إيقاف مؤقت' : 'Pause'}
+              className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <Pause className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
+                {copy.nowPlayingMini} · {isAr ? activeTrack.masterAr : activeTrack.masterEn}
+              </div>
+              <div className="text-sm font-bold truncate">
+                {isAr ? activeTrack.titleAr : activeTrack.titleEn}
+              </div>
             </div>
-            <h2 className="font-editorial text-lg sm:text-2xl font-bold leading-snug">
-              {isAr ? activeTrack.titleAr : activeTrack.titleEn}
-            </h2>
-            <p className="text-xs font-bold text-[var(--zahed-gold)]">
-              {isAr ? activeTrack.masterAr : activeTrack.masterEn} ·{' '}
-              {isAr ? activeTrack.eraVenueAr : activeTrack.eraVenueEn}
-            </p>
-            <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/80 leading-relaxed">
-              {activeTrack.highlightAr}
-            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start">
-            <button
-              type="button"
-              onClick={() => {
-                audioRef.current?.pause();
-                setDrivingSource('concerts');
-                setDrivingOpen(true);
-              }}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--zahed-gold)]/70 bg-white/12 hover:bg-white/20 text-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Car className="w-3.5 h-3.5" />
-              <span>{isAr ? 'وضع السيارة' : 'Driving Mode'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                audioRef.current?.pause();
-                setDrivingSource(playlistIds.size > 0 ? 'playlist' : 'concerts');
-                setDrivingOpen(true);
-              }}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Star className="w-3.5 h-3.5 fill-current text-[var(--zahed-gold)]" />
-              <span>{isAr ? `قائمتي (${playlistIds.size})` : `Playlist (${playlistIds.size})`}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleSleepTimer}
-              className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                sleepMinutes > 0
-                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                  : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" />
-              <span>{sleepMinutes > 0 ? `${sleepMinutes}m` : copy.sleepTimer}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDesignCard(activeTrack)}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Palette className="w-3.5 h-3.5" />
-              <span>{copy.designCard}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Scrubber */}
-        <div className="space-y-1.5">
-          <input
-            type="range"
-            min={0}
-            max={duration || 100}
-            value={Math.min(currentTime, duration || 100)}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              if (audioRef.current) audioRef.current.currentTime = val;
-              setCurrentTime(val);
-            }}
-            aria-label={isAr ? 'شريط التقديم' : 'Seek'}
-            className="w-full accent-[var(--zahed-gold)] cursor-pointer"
-          />
-          <div className="flex items-center justify-between text-[11px] text-[var(--zahed-ivory)]/75 tabular-nums">
-            <span>{formatSeconds(currentTime)}</span>
-            <span className="inline-flex items-center gap-1 text-[var(--zahed-gold)]/90">
-              <Award className="w-3 h-3" />
-              <span>{copy.autoSaveNote}</span>
-            </span>
-            <span>{duration > 0 ? formatSeconds(duration) : activeTrack.duration}</span>
-          </div>
-        </div>
-
-        {/* Transport */}
-        <div className="flex items-center justify-center gap-3">
           <button
             type="button"
-            onClick={() => playStep(-1)}
-            aria-label={isAr ? 'التسجيل السابق' : 'Previous concert'}
-            className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+            onClick={() => handleOpenMaster(activeTrack.masterId)}
+            className="px-3 py-1.5 rounded-xl border border-[var(--zahed-gold)]/70 bg-white/10 hover:bg-white/20 text-[var(--zahed-gold)] text-xs font-bold cursor-pointer"
           >
-            <SkipForward className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void togglePlay()}
-            aria-label={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : isAr ? 'تشغيل' : 'Play'}
-            className="w-12 h-12 rounded-2xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 inline-flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            {isLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : isPlaying ? (
-              <Pause className="w-5 h-5" />
-            ) : (
-              <Play className="w-5 h-5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => playStep(1)}
-            aria-label={isAr ? 'التسجيل التالي' : 'Next concert'}
-            className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
-          >
-            <SkipBack className="w-4 h-4" />
+            {copy.openFullArchive}
           </button>
         </div>
+      )}
 
-        {audioError && <p className="text-center text-xs text-amber-300 font-medium">{audioError}</p>}
-      </div>
+      {/* =====================================================================
+          VIEW 1: SPACIOUS 20-MASTER GOLDEN-AGE DIRECTORY GRID (ZERO CLUTTER!)
+         ===================================================================== */}
+      {!showTracksView ? (
+        <div className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-gold)]">
+                <Radio className="w-4 h-4 shrink-0" />
+                <span>{copy.badge}</span>
+              </div>
+              <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+                {copy.heading}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                {copy.subtitle}
+              </p>
+            </div>
 
-      {/* Filters & Concert Catalog */}
-      <div className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              {copy.heading}
-            </h3>
-            <p className="text-xs text-[var(--text-secondary)]">{copy.subtitle}</p>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  audioRef.current?.pause();
+                  setDrivingSource('concerts');
+                  setDrivingOpen(true);
+                }}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Car className="w-3.5 h-3.5 text-[var(--accent-gold)]" />
+                <span>{isAr ? 'وضع السيارة' : 'Driving Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioRef.current?.pause();
+                  setDrivingSource(playlistIds.size > 0 ? 'playlist' : 'concerts');
+                  setDrivingOpen(true);
+                }}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Star className="w-3.5 h-3.5 fill-current text-[var(--zahed-gold)]" />
+                <span>{isAr ? `قائمتي (${playlistIds.size})` : `Playlist (${playlistIds.size})`}</span>
+              </button>
+            </div>
           </div>
-          <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
-            {copy.countLabel(filteredTracks.length)}
-          </span>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Search Input */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={copy.searchPlaceholder}
-              className="w-full h-10 ps-9 pe-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
+              className="w-full h-12 ps-10 pe-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm sm:text-base text-[var(--text-primary)]"
             />
           </div>
 
-          <select
-            value={selectedMaster}
-            onChange={(e) => setSelectedMaster(e.target.value as RareMasterId)}
-            aria-label={isAr ? 'اختر الشيخ' : 'Choose Master'}
-            className="h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm font-bold text-[var(--text-primary)]"
-          >
-            {RARE_MASTER_FILTERS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {isAr ? m.ar : m.en}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Quick Master Filter Chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {RARE_MASTER_FILTERS.slice(0, 8).map((m) => {
-            const active = selectedMaster === m.id;
-            const shortAr = m.id === 'all' ? 'الكل' : m.ar.replace(/^الشيخ\s+/, '').replace(/\s*\(.*\)$/, '');
-            const shortEn = m.id === 'all' ? 'All' : m.en.replace(/^Sheikh\s+/, '').replace(/\s*\(.*\)$/, '');
-            return (
+          {/* LARGE, SPACIOUS, UNCLIPPED 20-MASTER GRID */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {visibleMasters.map((master) => (
               <button
-                key={m.id}
+                key={master.id}
                 type="button"
-                onClick={() => setSelectedMaster(m.id)}
-                className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+                onClick={() => handleOpenMaster(master.id)}
+                className="group p-4 sm:p-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 hover:bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-start transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-xs hover:shadow-md"
               >
-                {isAr ? shortAr : shortEn}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Concert List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[520px] overflow-y-auto pe-1">
-          {filteredTracks.map((track) => {
-            const isCurrent = track.id === activeTrack.id;
-            const isCached = cachedIds.has(track.id);
-            const isDownloading = downloadingId === track.id;
-
-            return (
-              <div
-                key={track.id}
-                onClick={() => void playTrack(track)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    void playTrack(track);
-                  }
-                }}
-                className={`p-3.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                  isCurrent
-                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--accent-gold)] text-[var(--text-primary)]'
-                }`}
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-bold leading-snug">
-                    {isAr ? track.titleAr : track.titleEn}
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] leading-snug">
+                      {isAr ? master.ar : master.en}
+                    </h3>
+                    <span className="w-8 h-8 rounded-xl bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] group-hover:bg-[var(--zahed-petrol)] group-hover:text-[var(--zahed-ivory)] dark:group-hover:bg-[var(--zahed-gold)] dark:group-hover:text-[var(--zahed-midnight)] inline-flex items-center justify-center shrink-0 transition-colors">
+                      <ForwardChevron className="w-4 h-4" />
+                    </span>
                   </div>
-                  <div
-                    className={`text-[11px] font-semibold leading-snug ${
-                      isCurrent ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {isAr ? track.masterAr : track.masterEn} · {track.duration}
-                  </div>
-                  <div
-                    className={`text-[10px] leading-snug ${
-                      isCurrent ? 'text-white/75' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {isAr ? track.eraVenueAr : track.eraVenueEn}
-                  </div>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                    {isAr ? master.epithetAr : master.epithetEn}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={(e) => handleTogglePlaylist(track, e)}
-                    aria-label={isAr ? 'أضف لقائمتي المفضّلة' : 'Add to My Playlist'}
-                    title={isAr ? 'أضف لقائمتي المفضّلة' : 'Add to My Playlist'}
-                    className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
-                      playlistIds.has(track.id)
-                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                        : isCurrent
-                          ? 'bg-white/15 text-white/80 hover:bg-white/25'
-                          : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    <Star className={`w-3.5 h-3.5 ${playlistIds.has(track.id) ? 'fill-current' : ''}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => void handleManualDownload(track, e)}
-                    aria-label={isCached ? copy.saved : copy.saveOffline}
-                    title={isCached ? copy.saved : copy.saveOffline}
-                    className={`h-8 px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[10px] font-bold cursor-pointer ${
-                      isCached
-                        ? 'bg-emerald-600 text-white border border-emerald-500'
-                        : isCurrent
-                          ? 'bg-white/15 text-[var(--zahed-ivory)] hover:bg-white/25'
-                          : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {isDownloading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : isCached ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">{copy.saved}</span>
-                      </>
-                    ) : (
-                      <Download className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  <span
-                    className={`w-8 h-8 rounded-lg inline-flex items-center justify-center ${
-                      isCurrent
-                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                        : 'bg-[var(--zahed-petrol)]/10 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    {isCurrent && isPlaying ? (
-                      <Volume2 className="w-4 h-4" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5" />
-                    )}
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--text-muted)] font-semibold">
+                    {isAr ? 'مجود ومرتّل · نوادر' : 'Rare Live Archive'}
+                  </span>
+                  <span className="font-bold text-[var(--accent-primary)] dark:text-[var(--zahed-gold)]">
+                    {copy.openFullArchive}
                   </span>
                 </div>
-              </div>
-            );
-          })}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        /* =====================================================================
+           VIEW 2: OPENED MASTER WORKSPACE (PLAYER + FULL LIVE RARE ARCHIVE)
+           ===================================================================== */
+        <div>
+          {/* Back to All Masters Bar */}
+          <div className="px-4 sm:px-6 py-3.5 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleBackToDirectory}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer hover:opacity-95"
+            >
+              <BackIcon className="w-4 h-4" />
+              <span>
+                {copy.backToAllMasters} ({RARE_MASTER_PROFILES.length})
+              </span>
+            </button>
+
+            {activeMasterProfile ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-[var(--accent-gold)] shrink-0" />
+                  <span>{isAr ? activeMasterProfile.ar : activeMasterProfile.en}</span>
+                </span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="font-bold text-[var(--accent-primary)] dark:text-[var(--zahed-gold)] tabular-nums">
+                  {liveLoading && filteredTracks.length === 0
+                    ? copy.loadingArchive
+                    : copy.countLabel(Math.max(filteredTracks.length, liveTotalAvailable))}
+                </span>
+              </div>
+            ) : (
+              <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                {copy.countLabel(filteredTracks.length)}
+              </div>
+            )}
+          </div>
+
+          {/* Golden-Age Heritage Concert Deck */}
+          <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1.5 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--zahed-gold)]">
+                  <Radio className="w-3.5 h-3.5 shrink-0" />
+                  <span>{copy.badge}</span>
+                </div>
+                <h2 className="font-editorial text-lg sm:text-2xl font-bold leading-snug">
+                  {isAr ? activeTrack.titleAr : activeTrack.titleEn}
+                </h2>
+                <p className="text-xs font-bold text-[var(--zahed-gold)]">
+                  {isAr ? activeTrack.masterAr : activeTrack.masterEn} ·{' '}
+                  {isAr ? activeTrack.eraVenueAr : activeTrack.eraVenueEn}
+                </p>
+                <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/80 leading-relaxed">
+                  {activeTrack.highlightAr}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioRef.current?.pause();
+                    setDrivingSource('concerts');
+                    setDrivingOpen(true);
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--zahed-gold)]/70 bg-white/12 hover:bg-white/20 text-[var(--zahed-gold)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Car className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'وضع السيارة' : 'Driving Mode'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioRef.current?.pause();
+                    setDrivingSource(playlistIds.size > 0 ? 'playlist' : 'concerts');
+                    setDrivingOpen(true);
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Star className="w-3.5 h-3.5 fill-current text-[var(--zahed-gold)]" />
+                  <span>{isAr ? `قائمتي (${playlistIds.size})` : `Playlist (${playlistIds.size})`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cycleSleepTimer}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    sleepMinutes > 0
+                      ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                      : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
+                  }`}
+                >
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>{sleepMinutes > 0 ? `${sleepMinutes}m` : copy.sleepTimer}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDesignCard(activeTrack)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>{copy.designCard}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Scrubber */}
+            <div className="space-y-1.5">
+              <input
+                type="range"
+                min={0}
+                max={duration || 100}
+                value={Math.min(currentTime, duration || 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (audioRef.current) audioRef.current.currentTime = val;
+                  setCurrentTime(val);
+                }}
+                aria-label={isAr ? 'شريط التقديم' : 'Seek'}
+                className="w-full accent-[var(--zahed-gold)] cursor-pointer"
+              />
+              <div className="flex items-center justify-between text-[11px] text-[var(--zahed-ivory)]/75 tabular-nums">
+                <span>{formatSeconds(currentTime)}</span>
+                <span className="inline-flex items-center gap-1 text-[var(--zahed-gold)]/90">
+                  <Award className="w-3 h-3" />
+                  <span>{copy.autoSaveNote}</span>
+                </span>
+                <span>{duration > 0 ? formatSeconds(duration) : activeTrack.duration}</span>
+              </div>
+            </div>
+
+            {/* Transport */}
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => playStep(-1)}
+                aria-label={isAr ? 'التسجيل السابق' : 'Previous concert'}
+                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void togglePlay()}
+                aria-label={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : isAr ? 'تشغيل' : 'Play'}
+                className="w-12 h-12 rounded-2xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 inline-flex items-center justify-center shadow-lg cursor-pointer"
+              >
+                {isLoading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="w-5 h-5" />
+                ) : (
+                  <Play className="w-5 h-5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playStep(1)}
+                aria-label={isAr ? 'التسجيل التالي' : 'Next concert'}
+                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+            </div>
+
+            {audioError && <p className="text-center text-xs text-amber-300 font-medium">{audioError}</p>}
+          </div>
+
+          {/* Sheikh's Full Rare Recordings Catalog */}
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {activeMasterProfile ? (
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                    {isAr ? activeMasterProfile.ar : activeMasterProfile.en}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    {isAr ? activeMasterProfile.epithetAr : activeMasterProfile.epithetEn}
+                  </p>
+                </div>
+              ) : (
+                <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                  {searchQuery}
+                </h3>
+              )}
+
+              <div className="relative w-full sm:w-72 shrink-0">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                <input
+                  type="search"
+                  value={selectedMaster !== 'all' ? masterFilterQuery : searchQuery}
+                  onChange={(e) =>
+                    selectedMaster !== 'all'
+                      ? setMasterFilterQuery(e.target.value)
+                      : setSearchQuery(e.target.value)
+                  }
+                  placeholder={
+                    selectedMaster !== 'all' ? copy.filterInsideMaster : copy.searchPlaceholder
+                  }
+                  className="w-full h-10 ps-9 pe-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)]"
+                />
+              </div>
+            </div>
+
+            {liveLoading && (
+              <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-gold)] shrink-0" />
+                <span>{copy.loadingArchive}</span>
+              </div>
+            )}
+
+            {filteredTracks.length === 0 && !liveLoading ? (
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 p-6 text-center text-sm text-[var(--text-secondary)]">
+                {copy.noMatches}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredTracks.map((track, idx) => {
+                  const isCurrent = track.id === activeTrack.id;
+                  const isCached = cachedIds.has(track.id);
+                  const isDownloading = downloadingId === track.id;
+
+                  return (
+                    <div
+                      key={track.id}
+                      onClick={() => void playTrack(track)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void playTrack(track);
+                        }
+                      }}
+                      className={`p-3.5 sm:p-4 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                        isCurrent
+                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/65 hover:border-[var(--accent-gold)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex items-start gap-2.5">
+                        <span
+                          className={`text-xs font-bold tabular-nums mt-0.5 shrink-0 ${
+                            isCurrent ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {idx + 1}.
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-sm font-bold leading-snug">
+                            {isAr ? track.titleAr : track.titleEn}
+                          </div>
+                          <div
+                            className={`text-[11px] font-semibold leading-snug ${
+                              isCurrent ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {isAr ? track.masterAr : track.masterEn} · {track.duration}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleTogglePlaylist(track, e)}
+                          aria-label={isAr ? 'أضف لقائمتي المفضّلة' : 'Add to My Playlist'}
+                          title={isAr ? 'أضف لقائمتي المفضّلة' : 'Add to My Playlist'}
+                          className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+                            playlistIds.has(track.id)
+                              ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                              : isCurrent
+                                ? 'bg-white/15 text-white/80 hover:bg-white/25'
+                                : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--zahed-gold)]'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${playlistIds.has(track.id) ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => void handleManualDownload(track, e)}
+                          aria-label={isCached ? copy.saved : copy.saveOffline}
+                          title={isCached ? copy.saved : copy.saveOffline}
+                          className={`h-8 px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[10px] font-bold cursor-pointer ${
+                            isCached
+                              ? 'bg-emerald-600 text-white border border-emerald-500'
+                              : isCurrent
+                                ? 'bg-white/15 text-[var(--zahed-ivory)] hover:bg-white/25'
+                                : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isCached ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">{copy.saved}</span>
+                            </>
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+
+                        <span
+                          className={`w-8 h-8 rounded-lg inline-flex items-center justify-center ${
+                            isCurrent
+                              ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                              : 'bg-[var(--zahed-petrol)]/10 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                          }`}
+                        >
+                          {isCurrent && isPlaying ? (
+                            <Volume2 className="w-4 h-4" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Load More Recitations Button for 100+ Archive Expansion */}
+            {selectedMaster !== 'all' && liveHasMore && (
+              <div className="pt-2 flex justify-center">
+                <button
+                  type="button"
+                  disabled={liveLoadingMore}
+                  onClick={() => void handleLoadMore()}
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-sm font-bold inline-flex items-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-60"
+                >
+                  {liveLoadingMore ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span>{copy.loadMore}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <DrivingAudioModeModal
         open={drivingOpen}
         initialSource={drivingSource}

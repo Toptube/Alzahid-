@@ -34,6 +34,7 @@ import {
   scoreDocumentAgainstQuery,
 } from './arabicSearch';
 import type { ChatbotEngineReply, ChatbotFindingItem } from './zahedChatbotEngine';
+import { queryRafiqiAudioDirectory } from './rafiqiAudioDirectory';
 import type { Language } from '../types/zahed';
 
 interface ScholarAliasEntry {
@@ -1275,6 +1276,12 @@ export function searchRafiqiEncyclopediaBrain(params: {
       fatwaDisclaimer: Boolean(topNew.isFatwa),
       distressSupportNote: false,
     };
+  }
+
+  // 0f. All 34 Mubtahilin & Tawashih Masters, 145+ Ibtihalat tracks, Rare Concert Masters & Quran Reciters (9 languages)
+  const audioDirReply = queryRafiqiAudioDirectory(userMessage, replyLang, replyLocale);
+  if (audioDirReply) {
+    return audioDirReply;
   }
 
   // 1. Direct Grand Scholars Library directory inquiry ("مكتبة كبار العلماء", "مين العلماء", etc.)

@@ -16,7 +16,17 @@ export type RareMasterId =
   | 'nuinaa'
   | 'shahat'
   | 'laythi'
-  | 'fashni';
+  | 'fashni'
+  | 'husary_rare'
+  | 'tablawi_rare'
+  | 'bahtimi_rare'
+  | 'shaashai_rare'
+  | 'gholosh_rare'
+  | 'zamel_rare'
+  | 'zaher_rare'
+  | 'zanati_rare'
+  | 'imran_rare'
+  | 'sayyad_rare';
 
 export interface RareConcertTrack {
   id: string;
@@ -33,18 +43,40 @@ export interface RareConcertTrack {
   fileName: string;
 }
 
+export interface RareMasterProfile {
+  id: Exclude<RareMasterId, 'all'>;
+  ar: string;
+  en: string;
+  epithetAr: string;
+  epithetEn: string;
+}
+
+export const RARE_MASTER_PROFILES: RareMasterProfile[] = [
+  { id: 'abdulbasit', ar: 'الشيخ عبد الباسط عبد الصمد', en: 'Sheikh Abdul Basit Abdus Samad', epithetAr: 'الحنجرة الذهبية ونوادر المحافل الخارجية والأقصى والأموي', epithetEn: 'Golden-Age Live Concerts Worldwide' },
+  { id: 'minshawi', ar: 'الشيخ محمد صديق المنشاوي', en: 'Sheikh Muhammad Siddiq Al-Minshawi', epithetAr: 'الصوت الباكي الخاشع ونوادر الحفلات الخارجية والإذاعة', epithetEn: 'Rare Live Concerts & Moving Recitations' },
+  { id: 'mustafa', ar: 'الشيخ مصطفى إسماعيل', en: 'Sheikh Mustafa Ismail', epithetAr: 'ملك المقامات وحفلات الإسكندرية والأقصى والقصر الملكي', epithetEn: 'Master of Maqamat & Rare Concerts' },
+  { id: 'rifaat', ar: 'الشيخ محمد رفعت', en: 'Sheikh Muhammad Rifaat', epithetAr: 'قيثارة السماء ونوادر الثلاثينيات والأربعينيات التاريخية', epithetEn: 'Historic 1930s–1940s Radio Gems' },
+  { id: 'husary_rare', ar: 'الشيخ محمود خليل الحصري', en: 'Sheikh Mahmoud Khalil Al-Husary', epithetAr: 'شيخ المقارئ المصرية — نوادر الإذاعة والحفلات والروايات', epithetEn: 'Rare Broadcasts & Classic Riwayat' },
+  { id: 'banna', ar: 'الشيخ محمود علي البنا', en: 'Sheikh Mahmoud Ali Al-Banna', epithetAr: 'سفير القرآن ونوادر المحافل المصرية والعربية', epithetEn: 'Golden-Age Egyptian Live Gatherings' },
+  { id: 'tablawi_rare', ar: 'الشيخ محمد محمود الطبلاوي', en: 'Sheikh Muhammad Mahmoud Al-Tablawi', epithetAr: 'آخر حبات العقد الذهبي ومئات المحافل النادرة', epithetEn: 'Hundreds of Rare Live Concerts' },
+  { id: 'shuaisha', ar: 'الشيخ أبو العينين شعيشع', en: 'Sheikh Abu al-Aynayn Shuaisha', epithetAr: 'أسطوانات فيليبس الأصلية وتلاوات المسجد الأقصى', epithetEn: 'Original Philips Vinyls & Al-Aqsa' },
+  { id: 'shaashai_rare', ar: 'الشيخ عبد الفتاح الشعشاعي', en: 'Sheikh Abdel-Fattah Al-Shaashai', epithetAr: 'أول من قرأ بالمكبرات في الحرم المكي ونوادر الخمسينيات', epithetEn: 'Pioneer of 1950s Rare Recitations' },
+  { id: 'bahtimi_rare', ar: 'الشيخ كامل يوسف البهتيمي', en: 'Sheikh Kamel Youssef Al-Bahtimi', epithetAr: 'صاحب الصوت الجوهري ونوادر المحافل المجوّدة', epithetEn: 'Rare Mujawwad Live Concerts' },
+  { id: 'gholosh_rare', ar: 'الشيخ راغب مصطفى غلوش', en: 'Sheikh Ragheb Mustafa Gholosh', epithetAr: 'أستاذ التلاوة المجوّدة وأكثر من ٢٠٠ تسجيل نادر', epithetEn: '200+ Rare Mujawwad Recordings' },
+  { id: 'zamel_rare', ar: 'الشيخ حمدي الزامل', en: 'Sheikh Hamdi Al-Zamel', epithetAr: 'القارئ العبقري صاحب النوادر المحفلية النقية', epithetEn: 'Beloved Rare Concert Master' },
+  { id: 'shahat', ar: 'الشيخ الشحات محمد أنور', en: 'Sheikh Al-Shahat Muhammad Anwar', epithetAr: 'عملاق الحفلات الخارجية ونجوم السهرات القرآنية', epithetEn: 'Legendary Live Concert Reciter' },
+  { id: 'laythi', ar: 'الشيخ محمد الليثي', en: 'Sheikh Muhammad Al-Laythi', epithetAr: 'عملاق المحافل المصرية والسهرات الخاشعة', epithetEn: 'Master of Egyptian Quranic Evenings' },
+  { id: 'nuinaa', ar: 'الشيخ أحمد نعينع', en: 'Sheikh Ahmad Nuinaa', epithetAr: 'الطبيب القارئ وحفلات الزمن الأصيل', epithetEn: 'Renowned Live Concert Master' },
+  { id: 'fashni', ar: 'الشيخ طه الفشني', en: 'Sheikh Taha Al-Fashni', epithetAr: 'تلاوات الإذاعة المصرية النادرة (١٩٥٧–١٩٦١م)', epithetEn: 'Rare 1957–1961 Egyptian Radio' },
+  { id: 'zaher_rare', ar: 'الشيخ عبد العظيم زاهر', en: 'Sheikh Abdel-Azim Zaher', epithetAr: 'صاحب الأداء الرصين ونوادر الإذاعة المصرية القديمة', epithetEn: 'Classic Egyptian Radio Rarities' },
+  { id: 'zanati_rare', ar: 'الشيخ السعيد عبد الصمد الزناتي', en: 'Sheikh Al-Saeed Al-Zanati', epithetAr: 'من روائع الحفلات الخارجية المجوّدة في الدلتا ومصر', epithetEn: 'Rare Mujawwad Live Gatherings' },
+  { id: 'imran_rare', ar: 'الشيخ محمد عمران (تلاوات نادرة)', en: 'Sheikh Muhammad Imran (Rare Recitations)', epithetAr: 'نوادر التلاوات القرآنية الخاشعة لقيثارة السماء', epithetEn: 'Rare Live Quran Recitations' },
+  { id: 'sayyad_rare', ar: 'الشيخ شعبان الصياد', en: 'Sheikh Shaban Al-Sayyad', epithetAr: 'صاحب الصوت الشجي ونوادر المحافل الرمضانية', epithetEn: 'Rare Ramadan Live Recitations' },
+];
+
 export const RARE_MASTER_FILTERS: Array<{ id: RareMasterId; ar: string; en: string }> = [
-  { id: 'all', ar: 'جميع أعلام التلاوة النادرة', en: 'All Golden-Age Masters' },
-  { id: 'abdulbasit', ar: 'الشيخ عبد الباسط عبد الصمد', en: 'Sheikh Abdul Basit Abdus Samad' },
-  { id: 'rifaat', ar: 'الشيخ محمد رفعت (نوادر الأربعينيات)', en: 'Sheikh Muhammad Rifaat (1940s)' },
-  { id: 'mustafa', ar: 'الشيخ مصطفى إسماعيل', en: 'Sheikh Mustafa Ismail' },
-  { id: 'minshawi', ar: 'الشيخ محمد صديق المنشاوي', en: 'Sheikh Muhammad Siddiq Al-Minshawi' },
-  { id: 'banna', ar: 'الشيخ محمود علي البنا', en: 'Sheikh Mahmoud Ali Al-Banna' },
-  { id: 'shuaisha', ar: 'الشيخ أبو العينين شعيشع (أسطوانات فيليبس)', en: 'Sheikh Abu al-Aynayn Shuaisha' },
-  { id: 'nuinaa', ar: 'الشيخ أحمد نعينع', en: 'Sheikh Ahmad Nuinaa' },
-  { id: 'shahat', ar: 'الشيخ الشحات محمد أنور', en: 'Sheikh Al-Shahat Muhammad Anwar' },
-  { id: 'laythi', ar: 'الشيخ محمد الليثي (الحفلات الخارجية)', en: 'Sheikh Muhammad Al-Laythi' },
-  { id: 'fashni', ar: 'الشيخ طه الفشني (الإذاعة ١٩٥٧–١٩٦١)', en: 'Sheikh Taha Al-Fashni (1957–1961)' },
+  { id: 'all', ar: 'جميع أعلام التلاوة النادرة (٢٠)', en: 'All Rare Recitation Masters (20)' },
+  ...RARE_MASTER_PROFILES.map((p) => ({ id: p.id as RareMasterId, ar: p.ar, en: p.en })),
 ];
 
 export const RARE_CONCERT_TRACKS: RareConcertTrack[] = [

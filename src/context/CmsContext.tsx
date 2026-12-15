@@ -74,10 +74,10 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
 export const DEFAULT_QUICK_LAUNCH_ORDER: string[] = [
   'quran',
   'tafsir',
+  'audio',
   'hadith',
   'fiqh',
   'library',
-  'audio',
   'community',
   'yaqeen',
   'buds-videos',
@@ -365,16 +365,23 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 nextOrder.splice(5, 0, 'yaqeen');
               }
             }
-            // Enforce canonical placement: Quran -> Tafsir -> Hadith -> Prophets Tree -> Seerah & History
-            const hadithIdx = nextOrder.indexOf('hadith');
-            if (hadithIdx >= 0) {
-              const filtered = nextOrder.filter((id) => id !== 'prophets' && id !== 'seerah');
-              const newHadithIdx = filtered.indexOf('hadith');
-              filtered.splice(newHadithIdx + 1, 0, 'prophets', 'seerah');
-              parsedMenu.encyclopediaOrder = filtered;
+            // Enforce canonical placement: Quran -> Tafsir -> Rare Recitations & Ibtihalat (audio) -> Adhkar -> Hadith -> Prophets -> Seerah
+            const filtered = nextOrder.filter(
+              (id) => id !== 'audio' && id !== 'adhkar' && id !== 'prophets' && id !== 'seerah'
+            );
+            const tafsirIdx = filtered.indexOf('tafsir');
+            if (tafsirIdx >= 0) {
+              filtered.splice(tafsirIdx + 1, 0, 'audio', 'adhkar');
             } else {
-              parsedMenu.encyclopediaOrder = nextOrder;
+              filtered.splice(Math.min(2, filtered.length), 0, 'audio', 'adhkar');
             }
+            const newHadithIdx = filtered.indexOf('hadith');
+            if (newHadithIdx >= 0) {
+              filtered.splice(newHadithIdx + 1, 0, 'prophets', 'seerah');
+            } else {
+              filtered.push('prophets', 'seerah');
+            }
+            parsedMenu.encyclopediaOrder = filtered;
           }
           const parsedButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
           setSettings({

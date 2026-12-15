@@ -5,6 +5,17 @@
  * Every single track uses a verified live HTTP-200 Archive.org MP3 stream.
  */
 
+import {
+  EXPANDED_IBTIHALAT_TRACKS,
+  MUNSHID_PROFILES,
+  type ExpandedMunshidId,
+  type MunshidEra,
+  type MunshidProfile,
+} from './ibtihalatArchiveExpanded';
+
+export { MUNSHID_PROFILES };
+export type { MunshidEra, MunshidProfile };
+
 export type MunshidId =
   | 'all'
   | 'naqshabandi'
@@ -13,7 +24,8 @@ export type MunshidId =
   | 'fashni'
   | 'bayumi'
   | 'jibril'
-  | 'khatm_duas';
+  | 'khatm_duas'
+  | ExpandedMunshidId;
 
 export type IbtihalKind =
   | 'ibtihal'
@@ -34,22 +46,17 @@ export interface IbtihalTrack {
   ramadanNight?: number;
   duration: string;
   excerptAr: string;
+  stanzasAr?: string[];
   archiveId: string;
   fileName: string;
 }
 
 export const MUNSHID_FILTERS: Array<{ id: MunshidId; ar: string; en: string }> = [
-  { id: 'all', ar: 'جميع الأعلام والأدعية', en: 'All Masters & Duas' },
-  { id: 'jibril', ar: 'الشيخ محمد جبريل (أدعية وليلة القدر)', en: 'Sheikh Muhammad Jibril (Duas)' },
-  { id: 'khatm_duas', ar: 'أدعية ختم القرآن (كبار القراء)', en: 'Khatm al-Quran Duas' },
-  { id: 'naqshabandi', ar: 'الشيخ سيد النقشبندي', en: 'Sheikh Sayed Al-Naqshabandi' },
-  { id: 'tobar', ar: 'الشيخ نصر الدين طوبار', en: 'Sheikh Nasr El-Din Tobar' },
-  { id: 'imran', ar: 'الشيخ محمد عمران', en: 'Sheikh Muhammad Imran' },
-  { id: 'fashni', ar: 'الشيخ طه الفشني', en: 'Sheikh Taha Al-Fashni' },
-  { id: 'bayumi', ar: 'الشيخ عبد السميع بيومي وبطانته', en: 'Sheikh Abdel-Samee Bayumi & Chorus' },
+  { id: 'all', ar: 'جميع الأعلام والمبتهلين (٣٤)', en: 'All Masters & Duas (34)' },
+  ...MUNSHID_PROFILES.map((p) => ({ id: p.id as MunshidId, ar: p.ar, en: p.en })),
 ];
 
-export const IBTIHALAT_TRACKS: IbtihalTrack[] = [
+const CORE_IBTIHALAT_TRACKS: IbtihalTrack[] = [
   // =========================================================================
   // 1) موسوعة أدعية الشيخ محمد جبريل (التسعينات ومسجد عمرو بن العاص وليلة القدر)
   // =========================================================================
@@ -876,6 +883,34 @@ export const IBTIHALAT_TRACKS: IbtihalTrack[] = [
     fileName: 'عمدة التواشيح طه الفشني يتألق في فن التلاوة سورة القمر وأول سورة الرحمن  الإذاعة المصرية 1961 نادر.mp3',
   },
 ];
+
+export const IBTIHALAT_TRACKS: IbtihalTrack[] = [
+  ...CORE_IBTIHALAT_TRACKS,
+  ...EXPANDED_IBTIHALAT_TRACKS,
+];
+
+/**
+ * Returns clean poetic/devotional stanzas for any Ibtihal track so live
+ * 9-language written translation and sequential voice-alternating translation
+ * work seamlessly for every single recording in the archive.
+ */
+export function getTrackStanzasAr(track: IbtihalTrack): string[] {
+  if (track.stanzasAr && track.stanzasAr.length > 0) {
+    return track.stanzasAr;
+  }
+  const cleanExcerpt = track.excerptAr.trim();
+  // Split longer excerpts gracefully by punctuation while keeping meaningful segments
+  const parts = cleanExcerpt
+    .split(/(?<=[.،؛!؟])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 10);
+
+  if (parts.length >= 2) return parts;
+  return [
+    cleanExcerpt,
+    `مناجاةٌ روحانيةٌ خاشعة بصوت ${track.munshidAr} بعنوان: ${track.titleAr}.`,
+  ];
+}
 
 export function getIbtihalStreamUrl(track: IbtihalTrack): string {
   const encodedPath = track.fileName

@@ -6,6 +6,7 @@ import path from 'path';
 import { Readable } from 'stream';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { resolveMasterArchivePage } from './serverAudioArchive';
 
 const nluAi = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({
@@ -1076,9 +1077,9 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     image: '/og/scholars.jpg',
   },
   audio: {
-    title: 'نوادر الحفلات والابتهالات والتواشيح | الزاهد',
+    title: 'التلاوات النادرة والابتهالات والتواشيح | الزاهد',
     description:
-      'أندر التسجيلات القرآنية والابتهالات والتواشيح لكبار قرّاء ومبتهلين مصر والعالم الإسلامي.',
+      'أندر التلاوات القرآنية المجوّدة والمرتّلة وحفلات الزمن الجميل والابتهالات والتواشيح لكبار قرّاء ومبتهلي مصر والعالم الإسلامي.',
     image: '/og/radio.jpg',
   },
   adhkar: {
@@ -1950,7 +1951,8 @@ Allowed actions:
    - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة)
    - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
-   - slug="audio", branchId="audio-recitations" (حفلات الزمن الجميل) | "audio-tawashih" (التواشيح والابتهالات)
+   - slug="audio", branchId="audio-recitations" (التلاوات النادرة مجوّد ومرتّل وحفلات الزمن الجميل) | "rare:<id>" for direct Rare Recitation Master deep-link (abdulbasit, minshawi, mustafa, rifaat, husary_rare, banna, tablawi_rare, shuaisha, shaashai_rare, bahtimi_rare, gholosh_rare, zamel_rare, shahat, laythi, nuinaa, fashni, zaher_rare, zanati_rare, imran_rare, sayyad_rare) | "audio-tawashih" (الابتهالات والتواشيح وأدعية ليلة القدر) | "munshid:<id>" for direct Mubtahil deep-link (naqshabandi, tobar, imran, fashni, ali_mahmoud, toukhi, bahtimi, fayoumi, kahlawi, bayumi, helbawi, samkari, hassan_qasim, ali_zawi, mamdouh, saeed_hafez, iskandarani, basatini, duwaidar, montaser_akrat, azab_wahdan, shaban_abdelgayyed, abu_saree, diaa_nazer, omar_farhan, mahmoud_awadallah, hossam_saqr, ahmed_maraghi, yahya_sharqawi, ahmed_bashtili, belal_mokhtar, mahmoud_helal, ali_hazin, yousry_matouk, abdelmajeed_surayhi, yassin_tohamy, mahmoud_tohamy, ehab_younis, mostafa_atef, tawfiq_munajjid, halab_masters, jibril, khatm_duas)
+   - NOTE: If the user asks about a specific Mubtahil (e.g., "سعيد حافظ", "حسام صقر", "المراغي", "البشتيلي", "بلال مختار", "علي حزين", "يسري معتوق", "السريحي", "دويدار", "الأكرت", "إبراهيم الإسكندراني", "النقشبندي", "طوبار", "ياسين التهامي", "علي محمود", "مصطفى عاطف", "محمد جبريل"), route directly with action="navigate" slug="audio" branchId="munshid:<id>". If they ask for rare live concerts of a Quran reciter (e.g., "حفلات عبد الباسط النادرة", "نوادر الطبلاوي", "نوادر غلوش", "نوادر البهتيمي", "نوادر الشعشاعي", "حمدي الزامل", "محمد رفعت"), route directly with action="navigate" slug="audio" branchId="rare:<id>".
    - slug="library" (مكتبة كبار العلماء: الشعراوي، ابن كثير، الغزالي، الطبري)
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
    - slug="tazkiyah", branchId="zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
@@ -2063,6 +2065,32 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
       res.json({ ok: true, intent });
     } catch {
       res.status(200).json({ ok: false, fallbackLocal: true });
+    }
+  });
+
+  // 8. Live Verified Archive.org Master Catalog Endpoint (43 Mubtahilin + 20 Golden-Age Rare Reciters)
+  app.get('/api/audio/master-archive', async (req, res) => {
+    const kind = req.query.kind === 'rare' ? 'rare' : req.query.kind === 'ibtihal' ? 'ibtihal' : null;
+    const masterId = typeof req.query.masterId === 'string' ? req.query.masterId.trim() : '';
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 36);
+
+    if (!kind || !/^[a-z0-9_]{2,40}$/.test(masterId)) {
+      res.status(400).json({ ok: false, error: 'Valid kind and masterId are required' });
+      return;
+    }
+
+    try {
+      const result = await resolveMasterArchivePage(
+        kind,
+        masterId,
+        Number.isFinite(page) ? page : 1,
+        Number.isFinite(limit) ? limit : 36
+      );
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.json(result);
+    } catch {
+      res.status(200).json({ ok: false, totalAvailable: 0, tracks: [], hasMore: false });
     }
   });
 
