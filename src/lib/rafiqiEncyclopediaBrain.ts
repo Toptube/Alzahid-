@@ -391,6 +391,19 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'الدعاء المستجاب') ||
     fuzzyContainsPhrase(normRaw, 'اوقات الدعاء') ||
     fuzzyContainsPhrase(normRaw, 'ساعة الجمعة') ||
+    fuzzyContainsPhrase(normRaw, 'الاسم الاعظم') ||
+    fuzzyContainsPhrase(normRaw, 'اسم الله الاعظم') ||
+    fuzzyContainsPhrase(normRaw, 'الرقية الشرعية') ||
+    fuzzyContainsPhrase(normRaw, 'رقية العين') ||
+    fuzzyContainsPhrase(normRaw, 'رقية الحسد') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء السفر') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء المطر') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الزواج') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الذرية') ||
+    fuzzyContainsPhrase(normRaw, 'عيادة المريض') ||
+    fuzzyContainsPhrase(normRaw, 'الصلاة الابراهيمية') ||
+    fuzzyContainsPhrase(normRaw, 'صيغ الصلاة على النبي') ||
+    fuzzyContainsPhrase(normRaw, 'جوامع الدعاء') ||
     fuzzyContainsPhrase(normRaw, 'دعاء القنوت') ||
     fuzzyContainsPhrase(normRaw, 'قنوت الوتر') ||
     fuzzyContainsPhrase(normRaw, 'دعاء المتوفى') ||
@@ -404,6 +417,13 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'دعاء الهم') ||
     fuzzyContainsPhrase(normRaw, 'دعاء الاستخارة') ||
     rawLower.includes('authentic dua') ||
+    rawLower.includes('greatest name') ||
+    rawLower.includes('ruqyah') ||
+    rawLower.includes('travel dua') ||
+    rawLower.includes('marriage dua') ||
+    rawLower.includes('visiting sick') ||
+    rawLower.includes('ibrahimi') ||
+    rawLower.includes('salawat') ||
     rawLower.includes('qunut') ||
     rawLower.includes('deceased') ||
     rawLower.includes('janazah') ||
@@ -429,6 +449,61 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'ساعة الجمعة') ||
     fuzzyContainsPhrase(normRaw, 'الثلث الاخير') ||
     rawLower.includes('answered dua');
+  const asksGreatestName =
+    fuzzyContainsPhrase(normRaw, 'الاسم الاعظم') ||
+    fuzzyContainsPhrase(normRaw, 'اسم الله الاعظم') ||
+    fuzzyContainsPhrase(normRaw, 'حديث بريدة') ||
+    fuzzyContainsPhrase(normRaw, 'دعوة ذي النون') ||
+    fuzzyContainsPhrase(normRaw, 'الحي القيوم') ||
+    rawLower.includes('greatest name') ||
+    rawLower.includes('ism al-azam');
+  const asksRuqyah =
+    fuzzyContainsPhrase(normRaw, 'الرقية') ||
+    fuzzyContainsPhrase(normRaw, 'رقية شرعية') ||
+    fuzzyContainsPhrase(normRaw, 'رقية العين') ||
+    fuzzyContainsPhrase(normRaw, 'الحسد') ||
+    fuzzyContainsPhrase(normRaw, 'باسم الله ارقيك') ||
+    rawLower.includes('ruqyah') ||
+    rawLower.includes('evil eye');
+  const asksTravelWeather =
+    fuzzyContainsPhrase(normRaw, 'دعاء السفر') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الركوب') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء المطر') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الرعد') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الريح') ||
+    fuzzyContainsPhrase(normRaw, 'دخول البيت') ||
+    fuzzyContainsPhrase(normRaw, 'الخروج من البيت') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الهلال') ||
+    fuzzyContainsPhrase(normRaw, 'الكسوف') ||
+    rawLower.includes('travel dua') ||
+    rawLower.includes('rain dua');
+  const asksMarriageOffspring =
+    fuzzyContainsPhrase(normRaw, 'دعاء الزواج') ||
+    fuzzyContainsPhrase(normRaw, 'بارك الله لك') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الذرية') ||
+    fuzzyContainsPhrase(normRaw, 'الذرية الصالحة') ||
+    fuzzyContainsPhrase(normRaw, 'المولود') ||
+    fuzzyContainsPhrase(normRaw, 'قرة اعين') ||
+    rawLower.includes('marriage dua') ||
+    rawLower.includes('offspring');
+  const asksVisitingSick =
+    fuzzyContainsPhrase(normRaw, 'عيادة المريض') ||
+    fuzzyContainsPhrase(normRaw, 'زيارة المريض') ||
+    fuzzyContainsPhrase(normRaw, 'لا بأس طهور') ||
+    fuzzyContainsPhrase(normRaw, 'الاحتضار') ||
+    fuzzyContainsPhrase(normRaw, 'تلقين المحتضر') ||
+    rawLower.includes('visiting sick') ||
+    rawLower.includes('visit the sick');
+  const asksSalawat =
+    fuzzyContainsPhrase(normRaw, 'الصلاة الابراهيمية') ||
+    fuzzyContainsPhrase(normRaw, 'صيغ الصلاة على النبي') ||
+    fuzzyContainsPhrase(normRaw, 'الصلاة على النبي') ||
+    rawLower.includes('salawat') ||
+    rawLower.includes('ibrahimi');
+  const asksPropheticJawami =
+    fuzzyContainsPhrase(normRaw, 'جوامع الدعاء') ||
+    fuzzyContainsPhrase(normRaw, 'الدعاء النبوي') ||
+    rawLower.includes('jawami');
 
   for (const d of COMPREHENSIVE_VERIFIED_DUAS) {
     const m = scoreDocumentAgainstQuery(userMessage, {
@@ -439,7 +514,14 @@ export function searchRafiqiEncyclopediaBrain(params: {
     const volBoost =
       (asksQunut && d.volume === 'qunut' ? 32 : 0) +
       (asksDeceased && d.volume === 'deceased_janazah_grave' ? 32 : 0) +
-      (asksAnsweredTimes && d.volume === 'answered_dua_times' ? 32 : 0);
+      (asksAnsweredTimes && d.volume === 'answered_dua_times' ? 32 : 0) +
+      (asksGreatestName && d.volume === 'greatest_name' ? 36 : 0) +
+      (asksRuqyah && d.volume === 'ruqyah_shariyyah' ? 36 : 0) +
+      (asksTravelWeather && d.volume === 'travel_home_weather' ? 34 : 0) +
+      (asksMarriageOffspring && d.volume === 'marriage_offspring' ? 34 : 0) +
+      (asksVisitingSick && d.volume === 'visiting_sick' ? 34 : 0) +
+      (asksSalawat && d.volume === 'salawat' ? 34 : 0) +
+      (asksPropheticJawami && d.volume === 'prophetic_jawami' ? 28 : 0);
     const sc = (m?.score || 0) + (asksDuaBroad ? 22 : 0) + volBoost;
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       newEncHits.push({

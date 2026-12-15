@@ -378,7 +378,9 @@ const ADHKAR_UI: Record<AppLocale, AdhkarUiCopy> = {
 
 const VALID_VOLUME_IDS: DuaVolumeId[] = [
   'quranic',
+  'greatest_name',
   'prophetic_jawami',
+  'ruqyah_shariyyah',
   'qunut',
   'answered_dua_times',
   'deceased_janazah_grave',
@@ -387,6 +389,9 @@ const VALID_VOLUME_IDS: DuaVolumeId[] = [
   'khatm_yasin',
   'rizq_barakah',
   'healing_wellbeing',
+  'travel_home_weather',
+  'marriage_offspring',
+  'visiting_sick',
   'family_parents',
   'forgiveness_repentance',
   'salawat',
@@ -396,7 +401,10 @@ function resolveAdhkarView(branchId?: string): AdhkarViewState {
   if (!branchId || branchId === 'all' || branchId === 'duas') {
     return { kind: 'hub' };
   }
-  if (branchId === 'adhkar-daily' || branchId === 'adhkar-heart' || branchId === 'ruqyah') {
+  if (branchId === 'ruqyah') {
+    return { kind: 'volume_list', volumeId: 'ruqyah_shariyyah' };
+  }
+  if (branchId === 'adhkar-daily' || branchId === 'adhkar-heart') {
     return { kind: 'live_tool', toolBranch: 'adhkar-daily' };
   }
   if (branchId === 'tasbih') return { kind: 'live_tool', toolBranch: 'tasbih' };
@@ -622,17 +630,25 @@ const VOLUME_DESC: Record<DuaVolumeId, { ar: string; en: string }> = {
     ar: '٢٤ دعاءً قرآنياً جامعاً من أواخر البقرة وآل عمران وإبراهيم والكهف والقصص والحشر ونوح بتلاوة الشيخ محمد جبريل والتفسير.',
     en: '24 comprehensive Quranic supplications recited by Sheikh Muhammad Jibril with instant Meaning & Tafsir.',
   },
+  greatest_name: {
+    ar: 'الأحاديث الخمسة الصحيحة في اسم الله الأعظم: حديث بريدة، حديث أنس، حديث أسماء بنت يزيد، دعوة ذي النون، والاستغاثة بالحي القيوم.',
+    en: 'The 5 authenticated Hadiths of Allah’s Greatest Name (Buraydah, Anas, Asma’, Prophet Yunus, and Al-Hayy Al-Qayyum).',
+  },
   prophetic_jawami: {
-    ar: 'جوامع الكلم النبوي الصحيحة من الصحيحين والسنن التي تجمع خيري الدنيا والآخرة في كلمات مباركات.',
-    en: 'Comprehensive Prophetic supplications from Sahih al-Bukhari & Muslim encompassing every worldly and eternal good.',
+    ar: '٢٥ دعاءً من أصح جوامع الكلم النبوي في الصحيحين والسنن تجمع خيري الدنيا والآخرة وحسن الخلق والنور واليقين.',
+    en: '25 comprehensive Prophetic supplications from Sahih al-Bukhari, Muslim & Sunan encompassing every worldly and eternal good.',
+  },
+  ruqyah_shariyyah: {
+    ar: 'الرقية الشرعية الكاملة بالقرآن الكريم (الفاتحة، آية الكرسي، المعوذات) ورقية جبريل والنبي ﷺ مع ضوابط الأزهر والتكامل الطبي.',
+    en: 'Complete Quranic & Sahih Prophetic Ruqyah (Al-Fatihah, Ayat al-Kursi, Jibril’s Ruqyah) with Al-Azhar medical safeguards.',
   },
   qunut: {
     ar: 'قنوت الوتر النبوي الصحيح، ودعاء آخر الوتر، وقنوت عمر بن الخطاب رضي الله عنه، وقنوت النوازل والشدائد.',
     en: 'Authentic Witr Qunut taught to Al-Hasan, closing Witr supplication, Umar’s Qunut, and Qunut al-Nawazil.',
   },
   answered_dua_times: {
-    ar: '٩ أبواب موثّقة بالأحاديث الصحيحة لأوقات وأسباب إجابة الدعاء: الثلث الأخير، السجود، بين الأذان والإقامة، ساعة الجمعة، الاسم الأعظم.',
-    en: '9 verified Sahih gates of answered Dua: last third of the night, Sujud, between Adhan & Iqamah, Friday hour, and Greatest Name.',
+    ar: '٩ أبواب موثّقة بالأحاديث الصحيحة لأوقات وأسباب إجابة الدعاء: الثلث الأخير، السجود، بين الأذان والإقامة، ساعة الجمعة.',
+    en: '9 verified Sahih gates of answered Dua: last third of the night, Sujud, between Adhan & Iqamah, and Friday’s special hour.',
   },
   deceased_janazah_grave: {
     ar: 'قسم مستقل كامل: أدعية صلاة الجنازة للرجل والمرأة والطفل، ما يقال عند الدفن، الدعاء فوق القبر بالتثبيت، وزيارة القبور والوالدين.',
@@ -658,6 +674,18 @@ const VOLUME_DESC: Record<DuaVolumeId, { ar: string; en: string }> = {
     ar: 'الرقية النبوية وأدعية الشفاء والعافية في البدن والسمع والبصر وتحصين النفس.',
     en: 'Prophetic healing prayers, bodily wellbeing, and daily spiritual protection.',
   },
+  travel_home_weather: {
+    ar: 'دعاء الركوب والسفر، وتوديع المسافر، ودخول المنزل والخروج منه، وأدعية المطر والريح والرعد والهلال والكسوف.',
+    en: 'Boarding & travel prayer, entering/leaving home, rain, wind, thunder, new crescent moon, and eclipse supplications.',
+  },
+  marriage_offspring: {
+    ar: 'أدعية التهنئة بالزواج وليلة البناء وتحصين الذرية ودعاء زكريا وعباد الرحمن وموسى عليه السلام.',
+    en: 'Newlywed blessings, wedding-night prayer, protecting offspring, and Quranic prayers for righteous spouses and children.',
+  },
+  visiting_sick: {
+    ar: 'آداب وأدعية عيادة المريض («لا بأس طهور»، «أسأل الله العظيم سبعاً»)، ودعاء أيوب، وتلقين المحتضر بلطف.',
+    en: 'Bedside prayers when visiting the sick, Prophet Ayyub’s patience prayer, and gentle care for the dying.',
+  },
   family_parents: {
     ar: 'أدعية بر الوالدين وصلاح الأزواج وتحصين الأبناء والسكينة الأسرية.',
     en: 'Supplications for honoring parents, marital harmony, and protecting children.',
@@ -667,8 +695,8 @@ const VOLUME_DESC: Record<DuaVolumeId, { ar: string; en: string }> = {
     en: 'Sayyid al-Istighfar, Abu Bakr’s prayer, forgiveness in Sujud, and a noble ending.',
   },
   salawat: {
-    ar: 'الصلاة الإبراهيمية وأصح صيغ الصلاة على النبي ﷺ في الصحيحين.',
-    en: 'The Abrahamic Salawat and the most authentic ways to send blessings upon the Prophet.',
+    ar: '١٠ صيغ صحيحة ثابتة للصلاة الإبراهيمية والصلاة على النبي ﷺ في الصحيحين والسنن وفضلها يوم الجمعة.',
+    en: '10 authentic Sahih formulas of the Abrahamic Salawat and sending blessings upon the Prophet ﷺ.',
   },
 };
 
@@ -797,7 +825,9 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
       icon: React.ComponentType<{ className?: string }>;
     }> = [
       { id: 'quranic', icon: BookOpen },
+      { id: 'greatest_name', icon: Award },
       { id: 'prophetic_jawami', icon: ShieldCheck },
+      { id: 'ruqyah_shariyyah', icon: ShieldCheck },
       { id: 'qunut', icon: Moon },
       { id: 'answered_dua_times', icon: Clock },
       { id: 'deceased_janazah_grave', icon: Heart },
@@ -812,6 +842,9 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
       { id: 'khatm_yasin', icon: BookOpen },
       { id: 'rizq_barakah', icon: Compass },
       { id: 'healing_wellbeing', icon: ShieldCheck },
+      { id: 'travel_home_weather', icon: Compass },
+      { id: 'marriage_offspring', icon: Heart },
+      { id: 'visiting_sick', icon: Heart },
       { id: 'family_parents', icon: Heart },
       { id: 'forgiveness_repentance', icon: Moon },
       { id: 'salawat', icon: Award },

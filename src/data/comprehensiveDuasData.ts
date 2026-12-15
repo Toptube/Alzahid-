@@ -1,8 +1,11 @@
 import type { QuranVerseRef } from '../lib/humanAdhkarAudioService';
+import { COMPREHENSIVE_VERIFIED_DUAS_PART2 } from './comprehensiveDuasDataPart2';
 
 export type DuaVolumeId =
   | 'quranic'
+  | 'greatest_name'
   | 'prophetic_jawami'
+  | 'ruqyah_shariyyah'
   | 'qunut'
   | 'answered_dua_times'
   | 'deceased_janazah_grave'
@@ -11,6 +14,9 @@ export type DuaVolumeId =
   | 'khatm_yasin'
   | 'rizq_barakah'
   | 'healing_wellbeing'
+  | 'travel_home_weather'
+  | 'marriage_offspring'
+  | 'visiting_sick'
   | 'family_parents'
   | 'forgiveness_repentance'
   | 'salawat';
@@ -32,7 +38,9 @@ export interface VerifiedDuaEntry {
 export const DUA_VOLUMES: Array<{ id: DuaVolumeId | 'all'; ar: string; en: string }> = [
   { id: 'all', ar: 'جميع مجلدات الدعاء', en: 'All Dua Volumes' },
   { id: 'quranic', ar: 'أدعية القرآن الكريم الجامعة', en: 'Comprehensive Quranic Duas' },
+  { id: 'greatest_name', ar: 'أدعية الاسم الأعظم الخمسة الصحيحة', en: 'The 5 Authentic Greatest-Name Duas' },
   { id: 'prophetic_jawami', ar: 'جوامع الدعاء النبوي الصحيح', en: 'Authentic Prophetic Jawami' },
+  { id: 'ruqyah_shariyyah', ar: 'الرقية الشرعية الكاملة بضوابطها', en: 'Complete Authentic Ruqyah Shariyyah' },
   { id: 'qunut', ar: 'أدعية القنوت (الوتر والنوازل)', en: 'Qunut Supplications (Witr & Trials)' },
   { id: 'answered_dua_times', ar: 'أبواب وأوقات الدعاء المستجاب', en: 'Doors & Times of Answered Dua' },
   { id: 'deceased_janazah_grave', ar: 'أدعية المتوفى والجنائز وفوق القبر', en: 'Duas for the Deceased, Janazah & Grave' },
@@ -41,9 +49,12 @@ export const DUA_VOLUMES: Array<{ id: DuaVolumeId | 'all'; ar: string; en: strin
   { id: 'khatm_yasin', ar: 'ختم القرآن وسورة يس والاستخارة', en: 'Khatm, Yasin & Istikharah' },
   { id: 'rizq_barakah', ar: 'الرزق والبركة وقضاء الدين', en: 'Provision & Debt Relief' },
   { id: 'healing_wellbeing', ar: 'الشفاء والعافية والتحصين', en: 'Healing, Wellbeing & Protection' },
+  { id: 'travel_home_weather', ar: 'أدعية السفر والمنزل والمطر والكسوف', en: 'Travel, Home, Rain & Weather Duas' },
+  { id: 'marriage_offspring', ar: 'أدعية الزواج والألفة والذرية الصالحة', en: 'Marriage, Harmony & Offspring' },
+  { id: 'visiting_sick', ar: 'أدعية المريض وعيادته والاحتضار', en: 'Visiting the Sick & Compassionate Care' },
   { id: 'family_parents', ar: 'الوالدين والأهل والذرية', en: 'Parents, Family & Children' },
   { id: 'forgiveness_repentance', ar: 'الاستغفار والتوبة وحسن الخاتمة', en: 'Forgiveness & Good Ending' },
-  { id: 'salawat', ar: 'الصلاة الصحيحة على النبي ﷺ', en: 'Authentic Salawat' },
+  { id: 'salawat', ar: 'الصلاة الإبراهيمية وصيغ الصلاة على النبي ﷺ', en: 'Authentic Salawat Formulas' },
 ];
 
 /**
@@ -1425,4 +1436,5 @@ export const COMPREHENSIVE_VERIFIED_DUAS: VerifiedDuaEntry[] = [
       'In Sahih Muslim, a righteous child praying for departed parents is one of the three ongoing deeds that never cease after death.',
     quranRef: { surah: 17, fromAyah: 24 },
   },
+  ...COMPREHENSIVE_VERIFIED_DUAS_PART2,
 ];

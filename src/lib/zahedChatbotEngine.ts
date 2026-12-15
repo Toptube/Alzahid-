@@ -20,6 +20,7 @@ import {
   TAZKIYAH_DOSSIERS,
 } from '../data/tazkiyahEncyclopediaData';
 import { ASMA_UL_HUSNA, getAsmaOfTheDay } from '../data/asmaUlHusnaData';
+import { getAsmaDeepProfile } from '../data/asmaUlHusnaDeepData';
 import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
 import { ALL_YAQEEN_ARTICLES } from '../data/yaqeenDeepExpansion';
 import { searchRafiqiEncyclopediaBrain } from './rafiqiEncyclopediaBrain';
@@ -4509,6 +4510,8 @@ export function answerWithAlZahidEngine(params: {
     'اسماء الله الحسنى',
     'أسماء الله الحسنى',
     'اسماء الله الحسني',
+    'حفظ اسماء الله',
+    'اختبار اسماء الله',
     'اسم الله اليوم',
     'اسم الله للتدبر',
     '99 names',
@@ -4538,30 +4541,34 @@ export function answerWithAlZahidEngine(params: {
 
   if (matchedAsma || asksAsmaGeneral) {
     const chosen = matchedAsma || getAsmaOfTheDay();
+    const deep = getAsmaDeepProfile(chosen);
     return {
       replyLang,
       replyLocale,
       text: matchedAsma
         ? replyLang === 'ar'
-          ? `من موسوعة أسماء الله الحسنى — اسم الله «${chosen.arabic}» (#${chosen.number}):`
+          ? `من موسوعة أسماء الله الحسنى الموسّعة — اسم الله «${chosen.arabic}» (${chosen.number}/٩٩):`
           : `${nativeCopy.intro(`${chosen.arabic} (${chosen.transliteration})`)}`
         : replyLang === 'ar'
-          ? `من موسوعة أسماء الله الحسنى (٩٩ اسماً) — اسم الله للتدبّر اليوم:`
-          : `From the 99 Names of Allah Encyclopedia — Name to Contemplate Today:`,
+          ? `من موسوعة أسماء الله الحسنى الموسّعة (٩٩ اسماً مع التدبّر ومسار الحفظ والاختبار) — اسم الله للتدبّر اليوم:`
+          : `From the Expanded 99 Names of Allah Encyclopedia (Contemplation, Hifz Tracker & Quiz) — Name for Today:`,
       findings: [
         {
           id: `tool:asma:${chosen.number}`,
           kind: 'encyclopedia',
-          sectionLabel: replyLang === 'ar' ? 'موسوعة أسماء الله الحسنى · العقيدة' : '99 Names of Allah · Islamic Creed',
+          sectionLabel:
+            replyLang === 'ar'
+              ? 'موسوعة أسماء الله الحسنى (٩٩ اسماً) · العقيدة'
+              : '99 Names of Allah Encyclopedia · Islamic Creed',
           reference:
             replyLang === 'ar'
               ? `${chosen.arabic} (${chosen.number}/٩٩) — ${chosen.quranRefAr}`
               : `${chosen.arabic} (${chosen.transliteration} · #${chosen.number}/99)`,
           snippet:
             replyLang === 'ar'
-              ? `${chosen.meaningAr} · الدعاء: «${chosen.duaAr}»`
-              : `${chosen.meaningEn} · Dua: "${chosen.duaEn}"`,
-          route: { view: 'encyclopedia', slug: 'aqidah' },
+              ? `${chosen.meaningAr} • حظّ العبد من الاسم: ${deep.servantShareAr} • متى تدعو به: ${deep.whenToInvokeAr} • الدعاء الجامع: «${deep.expandedDuaAr}»`
+              : `${chosen.meaningEn} • Practical share: ${deep.servantShareEn} • When to invoke: ${deep.whenToInvokeEn} • Dua: "${deep.expandedDuaEn}"`,
+          route: { view: 'encyclopedia', slug: 'aqidah', branchId: 'aqidah-asma' },
         },
       ],
       sources: [],
