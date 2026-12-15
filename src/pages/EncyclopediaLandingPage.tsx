@@ -36,6 +36,7 @@ import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
 import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
 import { AqidahEncyclopediaWorkspace } from '../components/aqidah/AqidahEncyclopediaWorkspace';
 import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
+import { MiraclesEncyclopediaWorkspace } from '../components/miracles/MiraclesEncyclopediaWorkspace';
 import { ScholarsDirectoryWorkspace } from '../components/scholars/ScholarsDirectoryWorkspace';
 import { HumanSocialSuiteWorkspace } from '../components/human/HumanSocialSuiteWorkspace';
 import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
@@ -390,6 +391,12 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'yaqeen' && (
         <YaqeenProofsWorkspace key={`yaqeen_${hubResetKey}`} initialBranchId={initialBranchId} />
       )}
+      {slug === 'miracles' && (
+        <MiraclesEncyclopediaWorkspace
+          key={`miracles_${hubResetKey}`}
+          initialBranchId={initialBranchId}
+        />
+      )}
       {slug === 'hadith' && (
         <HadithEncyclopediaWorkspace
           key={`hadith_${hubResetKey}`}
@@ -472,6 +479,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         slug !== 'adhkar' &&
         slug !== 'seerah' &&
         slug !== 'yaqeen' &&
+        slug !== 'miracles' &&
         slug !== 'tazkiyah' &&
         slug !== 'family' &&
         slug !== 'woman' &&

@@ -34,6 +34,8 @@ import {
 import { getCachedJson, putCachedJson } from '../../lib/quranOfflineService';
 import { fetchShaarawyWrittenTafsir } from '../../lib/shaarawyService';
 import { ShaarawyInAppPlayer } from '../readers/ShaarawyInAppPlayer';
+import { LATAIF_UI_9 } from '../../data/quranLataifData';
+import { QuranLataifPanel } from './QuranLataifPanel';
 
 type TafsirViewState =
   | { kind: 'hub' }
@@ -41,7 +43,8 @@ type TafsirViewState =
   | { kind: 'shaarawi' }
   | { kind: 'compare' }
   | { kind: 'sciences_list' }
-  | { kind: 'sciences_reader'; chapter: TafsirScienceChapter };
+  | { kind: 'sciences_reader'; chapter: TafsirScienceChapter }
+  | { kind: 'lataif' };
 
 type ClassicalBookId =
   | 'muyassar'
@@ -134,6 +137,7 @@ function resolveTafsirView(branchId?: string): TafsirViewState {
   if (branchId === 'tafsir-shaarawi') return { kind: 'shaarawi' };
   if (branchId === 'tafsir-compare') return { kind: 'compare' };
   if (branchId === 'tafsir-sciences') return { kind: 'sciences_list' };
+  if (branchId === 'tafsir-lataif') return { kind: 'lataif' };
   const scienceChap = TAFSIR_SCIENCES_CHAPTERS.find((c) => c.id === branchId);
   if (scienceChap) return { kind: 'sciences_reader', chapter: scienceChap };
   return { kind: 'hub' };
@@ -588,6 +592,13 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
             { id: 'tafsir-shaarawi', icon: Sparkles, title: ui.shaarawiTitle, desc: ui.shaarawiDesc, cta: ui.shaarawiCta },
             { id: 'tafsir-compare', icon: Columns2, title: ui.compareTitle, desc: ui.compareDesc, cta: ui.compareCta },
             { id: 'tafsir-sciences', icon: ScrollText, title: ui.sciencesTitle, desc: ui.sciencesDesc, cta: ui.sciencesCta },
+            {
+              id: 'tafsir-lataif',
+              icon: BookOpenCheck,
+              title: (LATAIF_UI_9[locale] || LATAIF_UI_9.en).title,
+              desc: (LATAIF_UI_9[locale] || LATAIF_UI_9.en).subtitle,
+              cta: isAr ? 'افتح لطائف وحقائق القرآن' : 'Explore Quranic Facts & Q&A',
+            },
           ].map((door) => {
             const Icon = door.icon;
             return (
@@ -631,7 +642,9 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
           ? ui.compareTitle
           : view.kind === 'sciences_list'
             ? ui.sciencesTitle
-            : translatedActiveScience[1] || (isAr ? view.chapter.title.ar : view.chapter.title.en);
+            : view.kind === 'lataif'
+              ? (LATAIF_UI_9[locale] || LATAIF_UI_9.en).title
+              : translatedActiveScience[1] || (isAr ? view.chapter.title.ar : view.chapter.title.en);
 
   return (
     <div className="space-y-4">
@@ -1179,6 +1192,8 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
           </article>
         );
       })()}
+
+      {view.kind === 'lataif' && <QuranLataifPanel />}
     </div>
   );
 };

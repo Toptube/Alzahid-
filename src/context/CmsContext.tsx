@@ -365,6 +365,14 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 nextOrder.splice(5, 0, 'yaqeen');
               }
             }
+            if (!nextOrder.includes('miracles')) {
+              const yaqeenIdx = nextOrder.indexOf('yaqeen');
+              if (yaqeenIdx >= 0) {
+                nextOrder.splice(yaqeenIdx + 1, 0, 'miracles');
+              } else {
+                nextOrder.push('miracles');
+              }
+            }
             // Enforce canonical placement: Quran -> Tafsir -> Rare Recitations & Ibtihalat (audio) -> Adhkar -> Hadith -> Prophets -> Seerah
             const filtered = nextOrder.filter(
               (id) => id !== 'audio' && id !== 'adhkar' && id !== 'prophets' && id !== 'seerah'

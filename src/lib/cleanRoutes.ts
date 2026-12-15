@@ -375,7 +375,13 @@ export function getOgImagePathForRoute(route: AppRoute): string {
       if (slug === 'fiqh') return '/og/inheritance.jpg';
       if (slug === 'hadith' || slug === 'seerah') return '/og/hadith.jpg';
       if (slug === 'audio') return '/og/radio.jpg';
-      if (slug === 'library' || slug === 'yaqeen' || slug === 'aqidah' || slug === 'ambassador') {
+      if (
+        slug === 'library' ||
+        slug === 'yaqeen' ||
+        slug === 'miracles' ||
+        slug === 'aqidah' ||
+        slug === 'ambassador'
+      ) {
         return '/og/scholars.jpg';
       }
       if (slug === 'adhkar') return '/og/adhkar.jpg';

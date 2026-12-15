@@ -48,8 +48,10 @@ import {
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { QURAN_STORIES_UI_9 } from '../../data/quranStoriesData';
+import { QuranStoriesPanel } from './QuranStoriesPanel';
 
-type WorkspaceTab = 'tree' | 'ulul-azm' | 'all-prophets' | 'miracles-lessons';
+type WorkspaceTab = 'tree' | 'ulul-azm' | 'all-prophets' | 'miracles-lessons' | 'quran-stories';
 type TreeHighlightFilter = 'all' | 'ulul-azm' | 'ishmael' | 'isaac' | 'roots';
 
 interface ProphetsEncyclopediaWorkspaceProps {
@@ -102,6 +104,12 @@ const ROOT_UP_COORDS: Record<string, { x: number; y: number }> = {
 };
 
 function mapBranchToTab(branchId?: string): WorkspaceTab {
+  if (branchId === 'quran-stories' || branchId?.startsWith('story:')) {
+    return 'quran-stories';
+  }
+  if (branchId?.startsWith('prophet:')) {
+    return 'all-prophets';
+  }
   switch (branchId) {
     case 'ulul-azm':
       return 'ulul-azm';
@@ -224,7 +232,9 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => mapBranchToTab(initialBranchId));
   /** When non-null, renders the dedicated standalone Prophet Page cleanly at the top! */
-  const [openedProphetId, setOpenedProphetId] = useState<string | null>(null);
+  const [openedProphetId, setOpenedProphetId] = useState<string | null>(() =>
+    initialBranchId?.startsWith('prophet:') ? initialBranchId.slice('prophet:'.length) : null
+  );
   const [hoveredTreeId, setHoveredTreeId] = useState<string>('muhammad');
   const [treeFilter, setTreeFilter] = useState<TreeHighlightFilter>('all');
   const [treeZoom, setTreeZoom] = useState<number>(1);
@@ -240,7 +250,11 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
   useEffect(() => {
     if (initialBranchId) {
       setActiveTab(mapBranchToTab(initialBranchId));
-      setOpenedProphetId(null);
+      if (initialBranchId.startsWith('prophet:')) {
+        setOpenedProphetId(initialBranchId.slice('prophet:'.length));
+      } else {
+        setOpenedProphetId(null);
+      }
     }
   }, [initialBranchId]);
 
@@ -545,7 +559,11 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
               </button>
 
               <ShareDirectLinkButton
-                route={{ view: 'encyclopedia', slug: 'prophets', branchId: activeTab }}
+                route={{
+                  view: 'encyclopedia',
+                  slug: 'prophets',
+                  branchId: `prophet:${openedProphet.id}`,
+                }}
                 title={
                   isAr
                     ? `قصة وبطاقة ${openedProphet.nameAr} ${openedProphet.honorificAr} — موسوعة الزاهد`
@@ -828,6 +846,11 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
             { id: 'ulul-azm' as WorkspaceTab, label: ui.tabUlulAzm, icon: <ShieldCheck className="w-3.5 h-3.5" /> },
             { id: 'all-prophets' as WorkspaceTab, label: ui.tabAll, icon: <ScrollText className="w-3.5 h-3.5" /> },
             { id: 'miracles-lessons' as WorkspaceTab, label: ui.tabMiracles, icon: <Compass className="w-3.5 h-3.5" /> },
+            {
+              id: 'quran-stories' as WorkspaceTab,
+              label: (QURAN_STORIES_UI_9[locale] || QURAN_STORIES_UI_9.en).tabLabel,
+              icon: <BookOpen className="w-3.5 h-3.5" />,
+            },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -1663,6 +1686,18 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
               );
             })}
           </div>
+        </div>
+      )}
+
+      {activeTab === 'quran-stories' && (
+        <div className="p-4 sm:p-6">
+          <QuranStoriesPanel
+            initialStoryId={
+              initialBranchId?.startsWith('story:')
+                ? initialBranchId.slice('story:'.length)
+                : null
+            }
+          />
         </div>
       )}
     </section>

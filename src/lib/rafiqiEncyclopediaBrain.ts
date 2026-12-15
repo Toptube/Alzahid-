@@ -16,6 +16,9 @@ import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { RIYAD_SALIHIN_BOOKS, RIYAD_SALIHIN_HADITHS } from '../data/riyadSalihinData';
 import { HADITH_SCIENCES_CHAPTERS } from '../data/hadithSciencesData';
 import { TAFSIR_SCIENCES_CHAPTERS } from '../data/tafsirSciencesData';
+import { QURAN_LATAIF_FACTS } from '../data/quranLataifData';
+import { QURAN_STORIES } from '../data/quranStoriesData';
+import { MIRACLES_ARTICLES, MIRACLES_PILLARS } from '../data/scientificMiraclesData';
 import {
   ALL_HUMAN_SUITE_CHAPTERS,
   WOMAN_PIONEER_PROFILES,
@@ -656,7 +659,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
         kind: 'quran',
         surahNumber: pr.quranVerse.surah,
         ayahNumber: pr.quranVerse.fromAyah,
-        sectionLabel: isAr ? 'موسوعة الأنبياء وشجرة النبوة' : 'Prophets & Tree of Prophethood',
+        sectionLabel: isAr ? 'موسوعة الأنبياء وقصص القرآن' : 'Prophets & Quranic Stories',
         reference: isAr
           ? `نبي الله ${pr.nameAr} ${pr.honorificAr} · ${pr.titleAr}`
           : `Prophet ${pr.nameEn} · ${pr.titleEn}`,
@@ -664,11 +667,155 @@ export function searchRafiqiEncyclopediaBrain(params: {
         route: {
           view: 'encyclopedia',
           slug: 'prophets',
-          branchId: pr.isUlulAzm && asksProphets ? 'ulul-azm' : 'tree',
+          branchId: nameDirectHit
+            ? `prophet:${pr.id}`
+            : pr.isUlulAzm && asksProphets
+              ? 'ulul-azm'
+              : 'tree',
         },
-        score: sc + 9,
-        introAr: 'إليك من «موسوعة الأنبياء والرسل الكرام وشجرة النبوة» وبطاقاتها التعريفية الموثّقة:',
-        introEn: 'Here from Al-Zahid’s Verified Encyclopedia of the Prophets & Official Identity Cards:',
+        score: sc + (nameDirectHit ? 22 : 9),
+        introAr: 'إليك من «موسوعة الأنبياء وقصص القرآن وشجرة النبوة» وبطاقاتها التعريفية الموثّقة:',
+        introEn: 'Here from Al-Zahid’s Verified Encyclopedia of Prophets & Quranic Stories:',
+      });
+    }
+  }
+
+  // 0d1. Quranic Facts & Lataif (90 Verified Q&A — fixes voice/dialect typos like "صورة" for "سورة" & "بسملتين")
+  const lataifNormalizedMsg = userMessage
+    .replace(/\bالصورة\b|\bالصوره\b/g, 'السورة')
+    .replace(/\bصورة\b|\bصوره\b/g, 'سورة')
+    .replace(/\bمفيهاش\b|\bمافيهاش\b/g, 'بدون بلا لا تبدأ')
+    .replace(/\bبسملتين\b/g, 'بسملتين بسملتان البسملة مرتين');
+  const normLataifRaw = normalizeArabicText(lataifNormalizedMsg);
+  const asksLataifBroad =
+    fuzzyContainsPhrase(normLataifRaw, 'لطائف القران') ||
+    fuzzyContainsPhrase(normLataifRaw, 'حقائق القران') ||
+    fuzzyContainsPhrase(normLataifRaw, 'معلومات قرانية') ||
+    rawLower.includes('quran facts') ||
+    rawLower.includes('quran trivia');
+
+  for (const lf of QURAN_LATAIF_FACTS) {
+    const m = scoreDocumentAgainstQuery(lataifNormalizedMsg, {
+      title: `${lf.questionAr} ${lf.questionEn} ${lf.answerAr} ${lf.answerEn}`,
+      subtitle: lf.keywords.join(' '),
+      body: `${lf.detailAr} ${lf.detailEn} ${lf.verseRefAr || ''}`,
+    });
+    const exactKwHit = lf.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return nkw.length >= 4 && (normLataifRaw.includes(nkw) || fuzzyContainsPhrase(normLataifRaw, nkw));
+    });
+    const sc = (m?.score || 0) + (exactKwHit ? 48 : 0) + (asksLataifBroad ? 18 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      newEncHits.push({
+        id: `tool:lataif:${lf.id}`,
+        kind: lf.surahNumber ? 'quran' : 'entry',
+        surahNumber: lf.surahNumber,
+        ayahNumber: lf.ayahNumber,
+        sectionLabel: isAr ? 'لطائف وحقائق القرآن الكريم (سؤال وجواب)' : 'Quranic Facts & Lataif (Q&A)',
+        reference: isAr ? `${lf.questionAr}` : `${lf.questionEn}`,
+        snippet: trimClean(
+          isAr
+            ? `الجواب الموثّق: ${lf.answerAr}. ${lf.detailAr}`
+            : `Verified Answer: ${lf.answerEn}. ${lf.detailEn}`,
+          360
+        ),
+        route: { view: 'encyclopedia', slug: 'tafsir', branchId: 'tafsir-lataif' },
+        score: sc + (exactKwHit ? 28 : 10),
+        introAr: 'إليك الإجابة الموثّقة مباشرةً من باب «لطائف وحقائق القرآن الكريم» في التفسير وعلوم القرآن:',
+        introEn: 'Here is the verified answer from Al-Zahid’s Quranic Facts & Lataif:',
+      });
+    }
+  }
+
+  // 0d2. 16 Verified Non-Prophet Quranic Stories (Al-Kahf, Dhul-Qarnayn, Luqman, Maryam, Qarun, etc.)
+  const asksQuranStoriesBroad =
+    fuzzyContainsPhrase(normRaw, 'قصص القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص قرانية') ||
+    rawLower.includes('quran stories') ||
+    rawLower.includes('quranic stories');
+  const asksStoryNarrative =
+    fuzzyContainsPhrase(normRaw, 'قصة') ||
+    fuzzyContainsPhrase(normRaw, 'قصص') ||
+    fuzzyContainsPhrase(normRaw, 'احكي') ||
+    fuzzyContainsPhrase(normRaw, 'احكيلي') ||
+    fuzzyContainsPhrase(normRaw, 'حكاية') ||
+    rawLower.includes('story of') ||
+    rawLower.includes('story');
+  for (const st of QURAN_STORIES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${st.titleAr} ${st.titleEn}`,
+      subtitle: `${st.subtitleAr} ${st.subtitleEn} ${st.surahRefAr} ${st.keywords.join(' ')}`,
+      body: `${st.summaryAr} ${st.summaryEn} ${st.narrativeParagraphsAr.join(' ')} ${st.lessonsAr.join(' ')}`,
+    });
+    const kwHit = st.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const titleHit =
+      fuzzyContainsPhrase(normRaw, normalizeArabicText(st.titleAr)) ||
+      rawLower.includes(st.titleEn.toLowerCase());
+    const sc =
+      (m?.score || 0) +
+      (kwHit ? 42 : 0) +
+      (titleHit ? 26 : 0) +
+      (asksQuranStoriesBroad ? 22 : 0) +
+      (asksStoryNarrative && (kwHit || titleHit) ? 48 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      newEncHits.push({
+        id: `tool:qstory:${st.id}`,
+        kind: 'quran',
+        surahNumber: st.surahNumber,
+        ayahNumber: st.ayahNumber,
+        sectionLabel: isAr ? 'قصص القرآن الكريم الموثّقة' : 'Verified Quranic Stories',
+        reference: `${isAr ? st.titleAr : st.titleEn} · ${isAr ? st.surahRefAr : st.surahRefEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${st.summaryAr} — ﴿${st.quranVerse.arabicText}﴾`
+            : `${st.summaryEn} — "${st.quranVerse.translationEn}"`,
+          340
+        ),
+        route: { view: 'encyclopedia', slug: 'prophets', branchId: `story:${st.id}` },
+        score: sc + (kwHit ? 22 : 8),
+        introAr: 'إليك هذه القصة الموثّقة من قسم «قصص القرآن الكريم» في موسوعة الأنبياء وقصص القرآن:',
+        introEn: 'Here is this verified narrative from Al-Zahid’s Quranic Stories encyclopedia:',
+      });
+    }
+  }
+
+  // 0d3. Scientific & Cosmic Miracles Encyclopedia (Disciplined Al-Azhar Standard)
+  const asksMiraclesBroad =
+    fuzzyContainsPhrase(normRaw, 'الاعجاز العلمي') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز الكوني') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز الرقمي') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز العددي') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز التاريخي') ||
+    rawLower.includes('scientific miracle') ||
+    rawLower.includes('quran and science') ||
+    rawLower.includes('numerology');
+  for (const ma of MIRACLES_ARTICLES) {
+    const pillar = MIRACLES_PILLARS.find((p) => p.id === ma.pillarId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ma.titleAr} ${ma.titleEn} ${pillar?.titleAr || ''}`,
+      subtitle: `${ma.subtitleAr} ${ma.subtitleEn} ${ma.keywords.join(' ')}`,
+      body: `${ma.scientificFactAr} ${ma.scientificFactEn} ${ma.reflectionParagraphsAr.join(' ')} ${ma.azharRuleNoteAr}`,
+    });
+    const kwHit = ma.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 38 : 0) + (asksMiraclesBroad ? 24 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      newEncHits.push({
+        id: `tool:miracle:${ma.id}`,
+        kind: 'quran',
+        surahNumber: ma.surahNumber,
+        ayahNumber: ma.ayahNumber,
+        sectionLabel: isAr ? 'موسوعة الإعجاز العلمي والكوني' : 'Scientific & Cosmic Miracles',
+        reference: `${isAr ? ma.titleAr : ma.titleEn} · ${isAr ? ma.quranVerse.referenceAr : ma.quranVerse.referenceEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ma.scientificFactAr} — الضابط الأزهري: ${ma.azharRuleNoteAr}`
+            : `${ma.scientificFactEn} — ${ma.azharRuleNoteEn}`,
+          340
+        ),
+        route: { view: 'encyclopedia', slug: 'miracles', branchId: ma.id },
+        score: sc + (kwHit ? 18 : 10),
+        introAr: 'إليك من «موسوعة الإعجاز العلمي والكوني» بالمنهج الأزهري المنضبط:',
+        introEn: 'Here from Al-Zahid’s Scientific & Cosmic Miracles Encyclopedia (Al-Azhar Standard):',
       });
     }
   }

@@ -1067,6 +1067,12 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
       'حوار فكري وعقلي رصين، براهين الإيمان، ومسارات قراءة موجهة بشهادات إتمام رسمية من موسوعة الزاهد.',
     image: '/og/scholars.jpg',
   },
+  miracles: {
+    title: 'الإعجاز العلمي والكوني في القرآن الكريم | الزاهد',
+    description:
+      'الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان وضوابط الإعجاز الرقمي بالمنهج الأزهري المنضبط.',
+    image: '/og/quran.jpg',
+  },
   library: {
     title: 'مكتبة كبار العلماء والموسوعات المعتمدة | الزاهد',
     description:
@@ -2478,17 +2484,18 @@ Allowed actions:
 3. "navigate": User wants to open a specific app section/encyclopedia directly rather than asking a specific question.
    Valid slugs & optional branchIds:
    - slug="quran", branchId="mushaf" (with launchMode "read_only" or "read_and_listen") | "surah-index" (فهرس السور الـ ١١٤) | "thematic" (الشجرة الموضوعية للتدبّر) | "khatmah" (خطة ختم القرآن) | "hifz"
-   - slug="tafsir", branchId="tafsir-classical" (أمهات كتب التفسير الستة) | "tafsir-shaarawi" (خواطر الشيخ محمد متولي الشعراوي) | "tafsir-compare" (مقارنة التفاسير جنباً إلى جنب) | "tafsir-sciences" (علوم القرآن وأسباب النزول)
+   - slug="tafsir", branchId="tafsir-classical" (أمهات كتب التفسير الستة) | "tafsir-shaarawi" (خواطر الشيخ محمد متولي الشعراوي) | "tafsir-compare" (مقارنة التفاسير جنباً إلى جنب) | "tafsir-sciences" (علوم القرآن وأسباب النزول) | "tafsir-lataif" (لطائف وحقائق القرآن الكريم سؤال وجواب: السور ذات البسملتين، بدون بسملة، أطول آية، السجدات)
    - slug="hadith", branchId="qudsi" (الأحاديث القدسية الصحيحة) | "bukhari" (صحيح البخاري كاملاً ٩٧ كتاباً) | "muslim" (صحيح مسلم كاملاً ٥٦ كتاباً) | "tirmidhi" (جامع الترمذي ٤٩ كتاباً) | "ibnmajah" (سنن ابن ماجه ٣٧ كتاباً) | "nawawi" (الأربعون النووية مشروحة ٤٢ حديثاً) | "riyad" (رياض الصالحين للإمام النووي) | "sunan-others" (سنن أبي داود والنسائي وموطأ مالك) | "hadith-ethics" (حديث اليوم والأحاديث الجامعة في الأخلاق) | "hadith-sciences" (مصطلح الحديث وعلوم الإسناد ومناهج الأئمة)
    - slug="aqidah", branchId="aqidah-asma" (أسماء الله الحسنى) | "aqidah-pillars" (أركان الإيمان الستة) | "aqidah-texts" (متون العقيدة الوسطية) | "aqidah-questions" (القدر والابتلاء والأنس بالله)
    - slug="fiqh", branchId="fatwas" (الفتاوى والأحكام ودار الإفتاء والأزهر) | "fiqh-sunnah" | "fiqh-worship" | "fiqh-transactions"
-   - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة)
+   - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة) | "quran-stories" (قصص القرآن الكريم ١٦ قصة: أصحاب الكهف، ذو القرنين، لقمان، مريم، موسى والخضر، قارون، الأخدود، الفيل، طالوت وجالوت) | "prophet:<id>" (e.g. prophet:sulayman, prophet:musa, prophet:yusuf) | "story:<id>" (e.g. story:ashab-al-kahf, story:dhul-qarnayn, story:luqman-al-hakim)
    - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
    - slug="audio", branchId="audio-recitations" (التلاوات النادرة مجوّد ومرتّل وحفلات الزمن الجميل) | "rare:<id>" for direct Rare Recitation Master deep-link (abdulbasit, minshawi, mustafa, rifaat, husary_rare, banna, tablawi_rare, shuaisha, shaashai_rare, bahtimi_rare, gholosh_rare, zamel_rare, shahat, laythi, nuinaa, fashni, zaher_rare, zanati_rare, imran_rare, sayyad_rare) | "audio-tawashih" (الابتهالات والتواشيح وأدعية ليلة القدر) | "munshid:<id>" for direct Mubtahil deep-link (naqshabandi, tobar, imran, fashni, ali_mahmoud, toukhi, bahtimi, fayoumi, kahlawi, bayumi, helbawi, samkari, hassan_qasim, ali_zawi, mamdouh, saeed_hafez, iskandarani, basatini, duwaidar, montaser_akrat, azab_wahdan, shaban_abdelgayyed, abu_saree, diaa_nazer, omar_farhan, mahmoud_awadallah, hossam_saqr, ahmed_maraghi, yahya_sharqawi, ahmed_bashtili, belal_mokhtar, mahmoud_helal, ali_hazin, yousry_matouk, abdelmajeed_surayhi, yassin_tohamy, mahmoud_tohamy, ehab_younis, mostafa_atef, tawfiq_munajjid, halab_masters, jibril, khatm_duas)
    - NOTE: If the user asks about a specific Mubtahil (e.g., "سعيد حافظ", "حسام صقر", "المراغي", "البشتيلي", "بلال مختار", "علي حزين", "يسري معتوق", "السريحي", "دويدار", "الأكرت", "إبراهيم الإسكندراني", "النقشبندي", "طوبار", "ياسين التهامي", "علي محمود", "مصطفى عاطف", "محمد جبريل"), route directly with action="navigate" slug="audio" branchId="munshid:<id>". If they ask for rare live concerts of a Quran reciter (e.g., "حفلات عبد الباسط النادرة", "نوادر الطبلاوي", "نوادر غلوش", "نوادر البهتيمي", "نوادر الشعشاعي", "حمدي الزامل", "محمد رفعت"), route directly with action="navigate" slug="audio" branchId="rare:<id>".
    - slug="library" (مكتبة كبار العلماء: الشعراوي، ابن كثير، الغزالي، الطبري)
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
+   - slug="miracles", branchId="miracles-human" (الإعجاز في الإنسان والأجنّة والبصمة) | "miracles-cosmos" (الإعجاز في الكون والفلك وتوسع الكون) | "miracles-earth" (الإعجاز في الأرض والجبال والبحار والنحل) | "miracles-history" (الإعجاز التاريخي والبياني وفرعون والروم) | "miracles-numbers-ethics" (التناسق القرآني وضوابط الإعجاز الرقمي)
    - slug="tazkiyah", branchId="zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
    - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
    - slug="family", branchId="family-marriage" (الاختيار والزواج والمودة) | "family-parenting" (تربية الأبناء والمراهقة) | "family-conflicts" (حل الخلافات الزوجية وبر الوالدين ورفض العنف)
@@ -2498,8 +2505,13 @@ Allowed actions:
    - slug="human-relations", branchId="hr-self" (فهم المشاعر والرحمة بالذات) | "hr-communication" (فن الإنصات والاعتذار الناضج) | "hr-boundaries" (الحدود الصحية والوقاية من الأذى العاطفي)
    - slug="ambassador" | "studio"
    - Standalone routes (leave branchId=""): slug="radio" (الراديو وإذاعة القرآن) | "zakah" (حاسبة الزكاة) | "inheritance" (حاسبة المواريث) | "memorization" (مدرب الحفظ) | "group_khatmah" (الختمة الجماعية) | "family_challenge" (مسابقة وتحدي العائلة القرآني) | "home"
-4. "search_local": User is asking a question, seeking a ruling/fatwa, looking for a specific dua/hadith/verse/topic, asking how to strengthen their relationship with Allah or organize their day, expressing an emotion/struggle (e.g., exam anxiety, grief, stress, sin/repentance, debt, marriage problem), or searching knowledge inside the encyclopedia across ANY of the 9 supported languages (ar, en, es, fr, nl, de, tr, id, it).
-   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors) or non-Arabic question into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if non-Arabic) so local search matches verified verses, hadiths, Riyad as-Salihin, Nawawi 40, Bukhari, Muslim, Tafsir sciences, Hadith sciences, Family, Woman, Manhood/Qiwamah, Youth, Human Relations, duas, fatwas, Tazkiyah, and Seerah chapters!
+4. "search_local": User is asking a question, seeking a ruling/fatwa, asking a factual Quranic question (e.g., "إيه هي الصورة/السورة اللي فيها بسملتين؟", "أطول آية في القرآن", "كم سجدة في القرآن"), asking about a Prophet or Quranic story (e.g., "قصة سيدنا سليمان", "قصة أصحاب الكهف"), asking about scientific miracles ("الإعجاز العلمي في الجنين أو الكون أو الإعجاز الرقمي"), looking for a specific dua/hadith/verse/topic, expressing an emotion/struggle, or searching knowledge inside the encyclopedia across ANY of the 9 supported languages (ar, en, es, fr, nl, de, tr, id, it).
+   - CRITICAL: Rewrite any colloquial dialect (Egyptian, Gulf, Levantine, Maghrebi, typos, phonetic voice-to-text errors like "صورة" instead of "سورة") or non-Arabic question into crisp, accurate Modern Standard Arabic keywords in "normalizedQuery" (or clean English if non-Arabic) so local search matches verified verses, Quranic Facts & Lataif, Prophets & Quranic Stories, Scientific Miracles, hadiths, Riyad as-Salihin, Nawawi 40, Bukhari, Muslim, Tafsir sciences, Family, Woman, Manhood/Qiwamah, Youth, Human Relations, duas, fatwas, Tazkiyah, and Seerah chapters!
+   - Example: "إيه هي الصورة اللي فيها بسملتين؟" -> action="search_local", normalizedQuery="ما هي السورة التي فيها بسملتين البسملة مرتين سورة النمل".
+   - Example: "إيه هي السورة اللي مفيهاش بسملة؟" -> action="search_local", normalizedQuery="السورة التي لا تبدأ بالبسملة بدون بسملة سورة التوبة".
+   - Example: "احكيلي قصة سيدنا سليمان" -> action="search_local", normalizedQuery="قصة سيدنا سليمان عليه السلام".
+   - Example: "افتح موسوعة الإعجاز العلمي" -> action="navigate", slug="miracles", branchId="".
+   - Example: "افتح قصص القرآن الكريم" -> action="navigate", slug="prophets", branchId="quran-stories".
    - Example: "أنا عايز أبدأ أقوي علاقتي مع ربنا أعمل إيه" -> action="search_local", normalizedQuery="كيف أقوي علاقتي بالله وأبدأ الالتزام خطوة بخطوة".
    - Example: "عندي امتحان بكره ومش عارف أحفظ وخايف" -> action="search_local", normalizedQuery="دعاء الامتحان والحفظ والفهم للطلبة وتقوية التوكل".
    - Example: "مخنوق وتعبان نفسيا وعندي هم" -> action="search_local", normalizedQuery="تعبان نفسيا علاج الهم والضيق ودعاء الكرب".

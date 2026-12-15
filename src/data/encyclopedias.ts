@@ -185,6 +185,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
+      {
+        id: 'tafsir-lataif',
+        title: { ar: 'لطائف وحقائق القرآن الكريم (سؤال وجواب)', en: 'Quranic Facts & Lataif (Q&A)' },
+        summary: {
+          ar: '٩٠ حقيقة ولطيفة قرآنية موثّقة من علوم القرآن: خصائص السور، السجدات، الأرقام الثابتة، وفضائل السور.',
+          en: '90 verified Quranic facts: unique Surah traits, prostration verses, Mushaf structure, and Surah virtues.',
+        },
+        focusTopics: {
+          ar: ['سورة النمل ذات البسملتين', 'سورة التوبة بلا بسملة', 'أطول وأقصر السور والآيات', 'السجدات والمكي والمدني'],
+          en: ['Two Basmalas (An-Naml)', 'No Basmala (At-Tawbah)', 'Longest & shortest verses', '15 Sajdahs & revelation'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
     ],
     specialNotice: {
       type: 'licensing',
@@ -705,7 +718,120 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         en: 'All articles draw upon mainstream Al-Azhar and recognized classical and contemporary scholarship, presented with intellectual fairness and dignity.',
       },
     },
-    relatedIds: ['aqidah', 'fiqh', 'quran', 'seerah'],
+    relatedIds: ['aqidah', 'miracles', 'fiqh', 'quran', 'seerah'],
+    targetPhase: 3,
+  },
+  {
+    id: 'miracles',
+    order: 5.6,
+    group: 'islamic',
+    iconKey: 'globe',
+    title: {
+      ar: 'الإعجاز العلمي والكوني في القرآن الكريم',
+      en: 'Scientific & Cosmic Signs in the Noble Quran',
+    },
+    shortTitle: {
+      ar: 'الإعجاز العلمي والكوني',
+      en: 'Scientific Miracles',
+    },
+    subtitle: {
+      ar: 'الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان بالمنهج الأزهري المنضبط',
+      en: 'Settled scientific facts across human biology, cosmology, earth sciences, history, and balanced numerical ethics',
+    },
+    mission: {
+      ar: 'عرض أوجه الإعجاز العلمي والكوني والتاريخي والبياني في كتاب الله بالمنهج الأزهري الوسطي: ربط الآيات بالحقائق العلمية القطعية الثابتة فقط، والابتعاد التام عن النظريات الظنية وتكلّف الإعجاز الرقمي.',
+      en: 'Present verified scientific, cosmic, historical, and linguistic signs in the Quran using mainstream Al-Azhar discipline—strictly linking verses to established facts and avoiding speculative numerology.',
+    },
+    whatYouWillFind: {
+      ar: [
+        'الإعجاز في الإنسان والطب والأجنّة: أطوار الجنين، بصمة البنان، مراكز الألم بالجلد، الناصية، وتقديم السمع على البصر.',
+        'الإعجاز في الكون والفلك: الرتق والفتق، توسّع الكون «وإنا لموسعون»، مدارات الشمس والقمر، والسقف المحفوظ.',
+        'الإعجاز في الأرض والبحار والطبيعة: الجبال أوتاداً، البرزخ بين البحرين، ظلمات البحر اللجي، الرياح اللواقح، وعالم النحل.',
+        'الإعجاز التاريخي والبياني وضوابط الإعجاز الرقمي: نجاة بدن فرعون، الملك وفرعون، غلبة الروم، وموقف الأزهر المتوازن من الأرقام.',
+      ],
+      en: [
+        'Human Biology & Medicine: embryology, unique fingerprints, skin pain receptors, prefrontal cortex, and hearing before sight.',
+        'Cosmology & Astronomy: unified cosmic origin, expanding universe, solar/lunar orbits, and protective sky.',
+        'Earth & Oceans: mountain pegs, sea barriers, deep-ocean darkness & internal waves, fertilizing winds, and honeybees.',
+        'Historical Precision & Balanced Numerical Ethics: Pharaoh’s body, King vs. Pharaoh, Roman victory, and Al-Azhar’s stance against forced numerology.',
+      ],
+    },
+    branches: [
+      {
+        id: 'miracles-human',
+        title: { ar: '١. الإعجاز في الإنسان والطب والأجنّة', en: '1. Human Biology & Medicine' },
+        summary: {
+          ar: 'أطوار الجنين، البنان، الجلد ومراكز الألم، الناصية، وتقديم السمع على البصر.',
+          en: 'Embryology, fingerprints, skin pain receptors, prefrontal cortex, and hearing before sight.',
+        },
+        focusTopics: {
+          ar: ['أطوار الجنين', 'بصمة البنان', 'الناصية والجلد'],
+          en: ['Embryology', 'Fingerprints', 'Neuroanatomy'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'miracles-cosmos',
+        title: { ar: '٢. الإعجاز في الكون والفلك والسماء', en: '2. Cosmology & Astronomy' },
+        summary: {
+          ar: 'الرتق والفتق، توسّع الكون، مدارات الأجرام السماوية، والسقف المحفوظ.',
+          en: 'Cosmic origin, expansion of space, celestial orbits, and Earth’s protective shield.',
+        },
+        focusTopics: {
+          ar: ['الرتق والفتق', 'توسع الكون', 'مدارات الشمس والقمر'],
+          en: ['Cosmic origin', 'Expanding universe', 'Celestial orbits'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'miracles-earth',
+        title: { ar: '٣. الإعجاز في الأرض والبحار والطبيعة', en: '3. Earth, Seas & Nature' },
+        summary: {
+          ar: 'الجبال أوتاداً، البرزخ بين البحرين، أمواج البحر اللجي، الرياح اللواقح، والنحل.',
+          en: 'Mountain roots, oceanic barriers, deep-sea waves, hydrological cycle, and honeybees.',
+        },
+        focusTopics: {
+          ar: ['الجبال أوتاداً', 'البرزخ والبحر اللجي', 'النحل ودورة الماء'],
+          en: ['Mountains as pegs', 'Oceanography', 'Bees & water cycle'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'miracles-history',
+        title: { ar: '٤. الإعجاز التاريخي والغيبي والبياني', en: '4. Historical & Linguistic Precision' },
+        summary: {
+          ar: 'نجاة بدن فرعون، الملك وفرعون، غلبة الروم في أدنى الأرض، ودقة الألفاظ القرآنية.',
+          en: 'Preservation of Pharaoh’s body, King vs. Pharaoh, Roman victory, and unmatched Arabic precision.',
+        },
+        focusTopics: {
+          ar: ['بدن فرعون', 'الملك وفرعون', 'غلبت الروم والبيان'],
+          en: ['Pharaoh’s body', 'King vs. Pharaoh', 'Prophecy & rhetoric'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'miracles-numbers-ethics',
+        title: { ar: '٥. التناسق القرآني وضوابط الإعجاز الرقمي', en: '5. Quranic Harmony & Numerical Ethics' },
+        summary: {
+          ar: 'التفريق الأزهري المنضبط بين التناسق البنائي الثابت وبين التحذير من التكلّف العددي والشبهات.',
+          en: 'Al-Azhar’s balanced guide appreciating structural coherence while warning against forced numerology.',
+        },
+        focusTopics: {
+          ar: ['علم المناسبات', 'ضوابط الإعجاز الرقمي', 'التحذير من التكلّف'],
+          en: ['Surah coherence', 'Numerical discipline', 'Avoiding speculation'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: { ar: 'المنهج الأزهري المنضبط في الإعجاز العلمي', en: 'Disciplined Al-Azhar Methodology' },
+      body: {
+        ar: 'نقتصر على الحقائق العلمية القطعية الثابتة فقط، ولا نعلّق كتاب الله بالنظريات الظنية القابلة للتغيير ولا بالحسابات العددية المتكلّفة.',
+        en: 'We cite settled empirical facts only—never tying eternal scripture to speculative hypotheses or contrived numerology.',
+      },
+    },
+    relatedIds: ['yaqeen', 'tafsir', 'quran', 'aqidah'],
     targetPhase: 3,
   },
   {
@@ -714,33 +840,33 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     group: 'islamic',
     iconKey: 'git-branch',
     title: {
-      ar: 'موسوعة الأنبياء والرسل وشجرة النبوة',
-      en: 'Prophets, Messengers & Tree of Prophethood',
+      ar: 'الأنبياء وقصص القرآن وشجرة النبوة',
+      en: 'Prophets, Quranic Stories & Lineage Tree',
     },
     shortTitle: {
-      ar: 'الأنبياء وشجرة النبوة',
-      en: 'Prophets & Tree',
+      ar: 'الأنبياء وقصص القرآن',
+      en: 'Prophets & Quran Stories',
     },
     subtitle: {
-      ar: 'الأنبياء الـ ٢٥ المذكورون في القرآن الكريم وشجرة النبوة التفاعلية من آدم حتى محمد ﷺ',
-      en: 'All 25 Prophets named in the Noble Quran and the interactive lineage tree from Adam to Muhammad ﷺ',
+      ar: 'الأنبياء الـ ٢٥ وشجرة النبوة التفاعلية، إلى جانب ١٦ قصة قرآنية خالدة (أصحاب الكهف، ذو القرنين، لقمان، مريم، قارون...)',
+      en: 'All 25 Prophets & interactive lineage tree plus 16 timeless Quranic stories (Al-Kahf, Dhul-Qarnayn, Luqman, Maryam, Qarun...)',
     },
     mission: {
-      ar: 'تقديم سير الأنبياء والرسل الكرام عليهم الصلاة والسلام بالترتيب الزمني والنسب النبوي الموثّق من القرآن الكريم وكتب الإمام ابن كثير والطبري، مع شجرة نبوة تفاعلية ومعجزات ودروس تربوية وتلاوة الآيات بصوت الشيخ محمد جبريل.',
-      en: 'Presenting the verified chronological biographies, lineage tree, miracles, and spiritual lessons of all 25 Quranic Prophets sourced from the Quran, Ibn Kathir, and Al-Tabari with Quranic audio recitation.',
+      ar: 'تقديم سير الأنبياء والرسل الكرام عليهم الصلاة والسلام بالترتيب الزمني والنسب النبوي الموثّق، مع موسوعة قصص القرآن الكريم (١٦ قصة موثّقة) من القرآن الكريم وكتب الإمام ابن كثير والطبري وتلاوة الآيات بصوت الشيخ محمد جبريل.',
+      en: 'Presenting the verified biographies and lineage tree of all 25 Quranic Prophets alongside 16 complete non-Prophet Quranic stories sourced from the Quran, Ibn Kathir, and Al-Tabari with audio recitation.',
     },
     whatYouWillFind: {
       ar: [
         'شجرة النبوة التفاعلية من آدم ونوح وإبراهيم حتى فرعي إسماعيل وإسحاق وخاتم الأنبياء محمد ﷺ.',
         'قسم خاص لأولي العزم الخمسة من الرسل (نوح، إبراهيم، موسى، عيسى، محمد عليهم الصلاة والسلام).',
-        'بطاقات موثّقة للأنبياء الـ ٢٥ بالترتيب الزمني مع القوم والموطن والكتاب المنزّل وعدد مرات الذكر في القرآن.',
-        'تلاوة الآيات القرآنية الخاصة بكل نبي بصوت الشيخ محمد جبريل والاستماع للسيرة بالصوت المصري الأصيل.',
+        'بطاقات موثّقة وسير كاملة للأنبياء الـ ٢٥ بالترتيب الزمني (ومنهم داود وسليمان ويوسف وموسى عليهم السلام).',
+        'قسم «قصص القرآن الكريم» (١٦ قصة موثّقة): أصحاب الكهف، ذو القرنين، لقمان، السيدة مريم، موسى والخضر، قارون، أصحاب الأخدود، أصحاب الفيل وغيرها.',
       ],
       en: [
         'Interactive Prophetic Lineage Tree tracing every Prophet from Adam and Ibrahim to Muhammad ﷺ.',
         'Dedicated showcase of the Five Ulul-Azm (Messengers of Firm Resolve).',
         'Verified chronological profiles of all 25 Quranic Prophets with geography, nations, and classical sources.',
-        'Sheikh Muhammad Jibril recitation of each Prophet’s Quranic verse plus warm spoken biography narration.',
+        '16 complete non-Prophet Quranic stories: Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Musa & Al-Khidr, Qarun, and more.',
       ],
     },
     branches: [
@@ -796,13 +922,26 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
+      {
+        id: 'quran-stories',
+        title: { ar: '٥. قصص القرآن الكريم (١٦ قصة)', en: '5. Quranic Stories (16 Narratives)' },
+        summary: {
+          ar: 'قصص أصحاب الكهف وذي القرنين ولقمان والسيدة مريم وموسى والخضر وقارون وأصحاب الأخدود والفيل وغيرها.',
+          en: 'Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Musa & Al-Khidr, Qarun, People of the Trench & Elephant, and more.',
+        },
+        focusTopics: {
+          ar: ['أصحاب الكهف وذو القرنين', 'لقمان ومريم وقارون', 'الأخدود والفيل وطالوت'],
+          en: ['Al-Kahf & Dhul-Qarnayn', 'Luqman, Maryam & Qarun', 'Trench, Elephant & Talut'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
     ],
     specialNotice: {
       type: 'scholarly',
-      title: { ar: 'التوثيق المعتمد في موسوعة الأنبياء', en: 'Classical Verification Standard' },
+      title: { ar: 'التوثيق المعتمد في موسوعة الأنبياء وقصص القرآن', en: 'Classical Verification Standard' },
       body: {
-        ar: 'تعتمد الموسوعة حصراً على القرآن الكريم والصحيحين وكتابَي «قصص الأنبياء» و«البداية والنهاية» للحافظ ابن كثير وتفسير الإمام الطبري مع تنقية السير من الإسرائيليات الواهية.',
-        en: 'Sourced strictly from the Noble Quran, Sahih al-Bukhari & Muslim, Ibn Kathir’s Qisas al-Anbiya, and Tafsir al-Tabari.',
+        ar: 'تعتمد الموسوعة حصراً على القرآن الكريم والصحيحين وكتابَي «قصص الأنبياء» و«البداية والنهاية» للحافظ ابن كثير وتفسير الإمام الطبري والقرطبي مع تنقية القصص من الإسرائيليات الواهية.',
+        en: 'Sourced strictly from the Noble Quran, Sahih al-Bukhari & Muslim, Ibn Kathir, Al-Tabari, and Al-Qurtubi.',
       },
     },
     relatedIds: ['seerah', 'quran', 'tafsir', 'adhkar'],
