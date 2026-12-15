@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Atom,
   BookOpen,
+  BookOpenCheck,
   Compass,
   Globe,
   HeartPulse,
@@ -61,6 +62,8 @@ function getPillarIcon(id: MiraclesPillarId) {
       return Compass;
     case 'miracles-numbers-ethics':
       return Scale;
+    case 'miracles-sunnah':
+      return BookOpenCheck;
   }
 }
 
@@ -435,16 +438,26 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
             ? a.reflectionParagraphsEn
             : a.reflectionParagraphsEn.map((p, i) => articleTranslated[5 + i] || p);
 
-        const speechSegments: SpeechSegment[] = [
-          { kind: 'tts', text: `${title}. ${subtitle}`, lang: locale, style: 'scholar' },
-          { kind: 'quran', ref: { surah: a.surahNumber, fromAyah: a.ayahNumber } },
-          {
-            kind: 'tts',
-            text: `${ui.scientificFactHeading}: ${sciFact} ${reflections.join(' ')} ${ui.azharNoteHeading}: ${azharNote}`,
-            lang: locale,
-            style: 'scholar',
-          },
-        ];
+        const hasQuranVerse = a.surahNumber > 0 && a.ayahNumber > 0;
+        const speechSegments: SpeechSegment[] = hasQuranVerse
+          ? [
+              { kind: 'tts', text: `${title}. ${subtitle}`, lang: locale, style: 'scholar' },
+              { kind: 'quran', ref: { surah: a.surahNumber, fromAyah: a.ayahNumber } },
+              {
+                kind: 'tts',
+                text: `${ui.scientificFactHeading}: ${sciFact} ${reflections.join(' ')} ${ui.azharNoteHeading}: ${azharNote}`,
+                lang: locale,
+                style: 'scholar',
+              },
+            ]
+          : [
+              {
+                kind: 'tts',
+                text: `${title}. ${isAr ? a.quranVerse.arabicText : verseTranslation}. ${ui.scientificFactHeading}: ${sciFact} ${reflections.join(' ')} ${ui.azharNoteHeading}: ${azharNote}`,
+                lang: locale,
+                style: 'scholar',
+              },
+            ];
 
         return (
           <article className="space-y-5">
@@ -472,32 +485,34 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
                   speechLang={locale}
                   voiceStyle="scholar"
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      sessionStorage.setItem(
-                        'zahed_quran_jump_target',
-                        JSON.stringify({
-                          surah: a.surahNumber,
-                          ayah: a.ayahNumber || 1,
-                          launchMode: 'read_only',
-                        })
-                      );
-                    } catch {
-                      // ignore storage errors
-                    }
-                    navigate({
-                      view: 'encyclopedia',
-                      slug: 'quran',
-                      branchId: 'mushaf',
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
-                >
-                  <BookOpen className="w-4 h-4 text-[var(--zahed-gold)]" />
-                  <span>{ui.openInMushaf}</span>
-                </button>
+                {hasQuranVerse && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem(
+                          'zahed_quran_jump_target',
+                          JSON.stringify({
+                            surah: a.surahNumber,
+                            ayah: a.ayahNumber || 1,
+                            launchMode: 'read_only',
+                          })
+                        );
+                      } catch {
+                        // ignore storage errors
+                      }
+                      navigate({
+                        view: 'encyclopedia',
+                        slug: 'quran',
+                        branchId: 'mushaf',
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4 text-[var(--zahed-gold)]" />
+                    <span>{ui.openInMushaf}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() =>
@@ -527,9 +542,13 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
               </p>
               <p
                 dir="rtl"
-                className="font-quran text-2xl sm:text-3xl leading-[2.2] text-[var(--text-primary)]"
+                className={
+                  hasQuranVerse
+                    ? 'font-quran text-2xl sm:text-3xl leading-[2.2] text-[var(--text-primary)]'
+                    : 'font-editorial text-xl sm:text-2xl leading-[2.0] text-[var(--text-primary)]'
+                }
               >
-                ﴿{a.quranVerse.arabicText}﴾
+                {hasQuranVerse ? `﴿${a.quranVerse.arabicText}﴾` : `«${a.quranVerse.arabicText}»`}
               </p>
               {!isAr && (
                 <p className="text-sm text-[var(--text-secondary)] italic max-w-2xl mx-auto">

@@ -1,12 +1,14 @@
 import type { AppLocale } from '../i18n/languages';
 import { MIRACLES_ARTICLES_PART2 } from './scientificMiraclesDataPart2';
+import { MIRACLES_ARTICLES_PART3 } from './scientificMiraclesDataPart3';
 
 export type MiraclesPillarId =
   | 'miracles-human'
   | 'miracles-cosmos'
   | 'miracles-earth'
   | 'miracles-history'
-  | 'miracles-numbers-ethics';
+  | 'miracles-numbers-ethics'
+  | 'miracles-sunnah';
 
 export interface MiraclesPillar {
   id: MiraclesPillarId;
@@ -65,14 +67,14 @@ export interface MiraclesUiStrings {
 
 export const MIRACLES_UI_9: Record<AppLocale, MiraclesUiStrings> = {
   ar: {
-    badge: 'موسوعة الإعجاز العلمي والكوني · بالمنهج الأزهري المنضبط',
-    hubTitle: 'موسوعة الإعجاز العلمي والكوني في القرآن الكريم',
+    badge: 'موسوعة الإعجاز العلمي في القرآن والسنة · بالمنهج الأزهري المنضبط',
+    hubTitle: 'موسوعة الإعجاز العلمي والكوني في القرآن الكريم والسنة النبوية',
     hubSubtitle:
-      'خمسة أبواب علمية موثّقة تجمع بين الآية القرآنية والحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان، مع ضوابط أزهرية واضحة تمنع التكلّف في النظريات الظنية أو الإعجاز العددي.',
+      'ستة أبواب علمية موثّقة تجمع بين الآيات القرآنية والأحاديث الصحيحة وبين الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان والسنة النبوية — مع الاستفادة من مراجع د. زغلول النجار ود. موريس بوكاي والشيخ دراز ود. فاضل السامرائي وبضوابط الأزهر الشريف.',
     methodologyBannerTitle: 'ضابط المنهج الأزهري المعتمد في هذه الموسوعة',
     methodologyBannerBody:
-      'القرآن كتاب هداية لا يتغيّر، والنظريات العلمية تتبدّل؛ لذا لا نربط الآيات إلا بالحقائق العلمية القطعية الثابتة تجريبياً، ونبتعد تماماً عن التكلّف في الحسابات الرقمية التي تحوم حولها الشبهات.',
-    homeLabel: 'الإعجاز العلمي والكوني',
+      'القرآن والسنة الصحيحة وحيٌ ثابت للهداية، والنظريات العلمية تتبدّل؛ لذا لا نربط النصوص إلا بالحقائق العلمية القطعية الثابتة تجريبياً وبالأحاديث الصحيحة فقط، ونبتعد تماماً عن التكلّف في الحسابات الرقمية التي تحوم حولها الشبهات.',
+    homeLabel: 'الإعجاز العلمي في القرآن والسنة',
     backToHub: 'بوابة الإعجاز العلمي',
     backToPillar: 'العودة لقائمة الباب',
     explorePillar: 'تصفح ملفات الباب',
@@ -83,17 +85,17 @@ export const MIRACLES_UI_9: Record<AppLocale, MiraclesUiStrings> = {
     sourcesHeading: 'المراجع العلمية والتفسيرية',
     openInMushaf: 'افتح الآية في المصحف',
     studioCard: 'بطاقة في الاستوديو',
-    searchPlaceholder: 'ابحث مثل: أطوار الجنين، توسع الكون، البصمة، الجبال أوتاداً، فرعون، الإعجاز العددي...',
+    searchPlaceholder: 'ابحث مثل: أطوار الجنين، إنزال الحديد، ٣٦٠ مفصلاً، الحجر الصحي، فرعون، دراز، السامرائي...',
   },
   en: {
-    badge: 'Scientific & Cosmic Miracles · Disciplined Al-Azhar Standard',
-    hubTitle: 'Encyclopedia of Scientific & Cosmic Signs in the Quran',
+    badge: 'Scientific & Cosmic Signs in Quran & Sunnah · Al-Azhar Standard',
+    hubTitle: 'Encyclopedia of Scientific & Cosmic Signs in the Quran & Sunnah',
     hubSubtitle:
-      'Five verified scholarly pillars connecting Quranic verses strictly with established scientific facts across human biology, cosmology, earth sciences, history, and balanced numerical ethics.',
+      'Six verified scholarly pillars connecting Quranic verses and authentic Sahih Sunnah strictly with established scientific facts across human biology, cosmology, earth sciences, history, rhetorical harmony, and prophetic medicine—drawing on Zaghloul El-Naggar, Maurice Bucaille, Abdullah Draz, and Fadel Al-Samarrai.',
     methodologyBannerTitle: 'Our Mainstream Scholarly Discipline',
     methodologyBannerBody:
-      'The Quran is timeless guidance while scientific theories evolve. We link verses strictly to settled, empirically established facts—rejecting speculative leaps and forced numerology.',
-    homeLabel: 'Scientific Miracles',
+      'Revelation is timeless guidance while scientific theories evolve. We link verses and authentic Hadiths strictly to settled, empirically established facts—rejecting speculative leaps and forced numerology.',
+    homeLabel: 'Scientific Miracles (Quran & Sunnah)',
     backToHub: 'Miracles Gateway',
     backToPillar: 'Back to Pillar List',
     explorePillar: 'Explore Pillar Dossiers',
@@ -299,12 +301,22 @@ export const MIRACLES_PILLARS: MiraclesPillar[] = [
   {
     id: 'miracles-numbers-ethics',
     order: 5,
-    titleAr: '٥. التناسق القرآني وضوابط الإعجاز الرقمي',
-    titleEn: '5. Quranic Harmony & Discipline Against Forced Numerology',
+    titleAr: '٥. الإعجاز البياني والتناسق القرآني (دراز والسامرائي وضوابط الأرقام)',
+    titleEn: '5. Rhetorical Harmony (Draz & Al-Samarrai) & Numerical Ethics',
     summaryAr:
-      'موقف الأزهر الشريف الوسطي: إثبات التناسق البنائي الثابت في كتاب الله، مع التحذير العلمي الواضح من التكلّف في الأرقام والحسابات المثيرة للشبهات.',
+      'موقف الأزهر الشريف الوسطي: إثبات الإعجاز البياني والتناسق البنائي الثابت («النبأ العظيم» و«التعبير القرآني»)، مع التحذير العلمي الواضح من تكلّف الأرقام والشبهات.',
     summaryEn:
-      'Al-Azhar’s balanced stance: appreciating clear structural harmony while warning firmly against speculative numerology and questionable arithmetic claims.',
+      'Al-Azhar’s balanced stance: showcasing enduring rhetorical and structural harmony (Draz & Al-Samarrai) while warning firmly against speculative numerology.',
+  },
+  {
+    id: 'miracles-sunnah',
+    order: 6,
+    titleAr: '٦. الإعجاز العلمي والطبي والكوني في السنة النبوية الشريفة',
+    titleEn: '6. Scientific, Medical & Cosmic Signs in the Authentic Sunnah',
+    summaryAr:
+      'مباحث موثّقة من الصحيحين فقط: مفاصل الإنسان الـ ٣٦٠، سبق الحجر الصحي، السواك والأراك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي بضوابط الأزهر.',
+    summaryEn:
+      'Strictly Sahih Bukhari & Muslim dossiers: the 360 human joints, epidemic quarantine, Miswak oral health, embryonic primitive node, Green Arabia paleoclimate, and preventive nutrition.',
   },
 ];
 
@@ -674,4 +686,5 @@ const MIRACLES_ARTICLES_PART1: MiracleArticle[] = [
 export const MIRACLES_ARTICLES: MiracleArticle[] = [
   ...MIRACLES_ARTICLES_PART1,
   ...MIRACLES_ARTICLES_PART2,
+  ...MIRACLES_ARTICLES_PART3,
 ];

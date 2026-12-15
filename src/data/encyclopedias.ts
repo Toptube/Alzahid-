@@ -811,14 +811,27 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'miracles-numbers-ethics',
-        title: { ar: '٥. التناسق القرآني وضوابط الإعجاز الرقمي', en: '5. Quranic Harmony & Numerical Ethics' },
+        title: { ar: '٥. الإعجاز البياني والتناسق القرآني وضوابط الأرقام', en: '5. Rhetorical Harmony & Numerical Ethics' },
         summary: {
-          ar: 'التفريق الأزهري المنضبط بين التناسق البنائي الثابت وبين التحذير من التكلّف العددي والشبهات.',
-          en: 'Al-Azhar’s balanced guide appreciating structural coherence while warning against forced numerology.',
+          ar: 'روائع «النبأ العظيم» لدراز و«التعبير القرآني» للسامرائي، مع التفريق الأزهري المنضبط والتحذير من التكلّف العددي.',
+          en: 'Draz & Al-Samarrai’s rhetorical insights paired with Al-Azhar’s firm guard against forced numerology.',
         },
         focusTopics: {
-          ar: ['علم المناسبات', 'ضوابط الإعجاز الرقمي', 'التحذير من التكلّف'],
-          en: ['Surah coherence', 'Numerical discipline', 'Avoiding speculation'],
+          ar: ['النبأ العظيم', 'التعبير القرآني', 'ضوابط الإعجاز الرقمي'],
+          en: ['Rhetorical harmony', 'Surah coherence', 'Numerical discipline'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'miracles-sunnah',
+        title: { ar: '٦. الإعجاز العلمي والطبي في السنة النبوية الشريفة', en: '6. Scientific & Medical Signs in Authentic Sunnah' },
+        summary: {
+          ar: 'مفاصل الإنسان الـ ٣٦٠، سبق الحجر الصحي، السواك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي.',
+          en: '360 joints, quarantine in plagues, Miswak oral health, tailbone embryology, Green Arabia, and preventive nutrition.',
+        },
+        focusTopics: {
+          ar: ['٣٦٠ مفصلاً', 'الحجر الصحي', 'السواك وأرض العرب'],
+          en: ['360 joints', 'Quarantine', 'Preventive health'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
@@ -1225,16 +1238,16 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     group: 'islamic',
     iconKey: 'landmark',
     title: {
-      ar: 'مكتبة كبار العلماء (١٣ موسوعة)',
-      en: 'Grand Scholars Library (13 Encyclopedias)',
+      ar: 'مكتبة كبار العلماء (١٥ موسوعة)',
+      en: 'Grand Scholars Library (15 Encyclopedias)',
     },
     shortTitle: {
       ar: 'مكتبة كبار العلماء',
       en: 'Grand Scholars Library',
     },
     subtitle: {
-      ar: '١٣ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة بالمجلدات والأدلة الموثّقة بتسع لغات — مع أداة المقارنة وبطاقات الاقتباس',
-      en: '13 complete multi-volume encyclopedias of leading Al-Azhar & Sunni scholars across 9 languages — with side-by-side comparison & quote cards',
+      ar: '١٥ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة بالمجلدات والأدلة الموثّقة بتسع لغات — مع أداة المقارنة وبطاقات الاقتباس',
+      en: '15 complete multi-volume encyclopedias of leading Al-Azhar & Sunni scholars across 9 languages — with side-by-side comparison & quote cards',
     },
     mission: {
       ar: 'جمع التراث العلمي الموثّق لكبار علماء الأزهر وأهل السنّة والجماعة في مكتبة واحدة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة من الكتاب والسنّة، مع مقارنة الآراء وصفحة مستقلة لكل عالم ومراجعة منهجية كاملة.',
@@ -1242,13 +1255,13 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        '١٣ موسوعة مستقلة لكبار العلماء: الإمام الأكبر أحمد الطيب، الإمام الشعراوي، د. مصطفى محمود، الشيخ سيد سابق، الإمام محمود شلتوت، الإمام محمد أبو زهرة، الإمام عبد الحليم محمود، الإمام محمد سيد طنطاوي، د. محمد عبد الله دراز، الإمام النووي، الإمام أبو حامد الغزالي، الشيخ محمد الغزالي، ود. زغلول النجار.',
+        '١٥ موسوعة مستقلة لكبار العلماء: الإمام الأكبر أحمد الطيب، الإمام الشعراوي، د. مصطفى محمود، الشيخ سيد سابق، الإمام محمود شلتوت، الإمام محمد أبو زهرة، الإمام عبد الحليم محمود، الإمام محمد سيد طنطاوي، د. محمد عبد الله دراز، الإمام النووي، الإمام أبو حامد الغزالي، الشيخ محمد الغزالي، د. زغلول النجار، أ.د. محمد راتب النابلسي، وأ.د. فاضل صالح السامرائي.',
         'أداة «مقارنة الآراء والمنهج» لمقارنة ٢ إلى ٣ من كبار العلماء جنباً إلى جنب في القضايا الفكرية والفقهية والتربوية.',
         'بطاقات اقتباسات قابلة للتحميل بدقة عالية وتشغيل صوتي للأبواب مع صفحة خاصة لكل عالم وشريط تنقل كامل.',
         'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٩ لغات (بما فيها الإسبانية) مع تتبع القراءة والمحفوظات.',
       ],
       en: [
-        '13 dedicated encyclopedias including Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, Muhammad al-Ghazali, and Dr. Zaghloul El-Naggar.',
+        '15 dedicated encyclopedias including Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, Muhammad al-Ghazali, Dr. Zaghloul El-Naggar, Dr. Muhammad Ratib al-Nabulsi, and Dr. Fadel Saleh Al-Samarrai.',
         'Side-by-side Scholar Comparison tool across creed, family, ethics, Maqasid, Tafsir, and Sunnah.',
         'HD downloadable Scholar Quote Cards, offline chapter audio playback, and dedicated pages with Back/Next/Home controls.',
         'Full 9-language localization (including Spanish) with reading progress tracking, bookmarks, and card studio export.',
@@ -1257,23 +1270,23 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'scholars-tafsir',
-        title: { ar: 'موسوعات التفسير والقرآن', en: 'Tafsir & Quranic Scholars' },
+        title: { ar: 'موسوعات التفسير والبيان والقرآن', en: 'Tafsir, Eloquence & Quranic Scholars' },
         summary: {
-          ar: 'خواطر الشعراوي، والتفسير الوسيط لطنطاوي، والنبأ العظيم ودستور الأخلاق لدراز.',
-          en: 'Al-Shaarawi’s Reflections, Tantawi’s Al-Tafsir Al-Wasit, and Draz’s Al-Naba’ al-Azim.',
+          ar: 'خواطر الشعراوي، والتفسير الوسيط لطنطاوي، والنبأ العظيم لدراز، والتعبير القرآني ولمسات بيانية لد. فاضل السامرائي.',
+          en: 'Al-Shaarawi’s Reflections, Tantawi’s Al-Tafsir Al-Wasit, Draz’s Al-Naba’ al-Azim, and Dr. Fadel Al-Samarrai’s Al-Ta‘bir al-Qur’ani.',
         },
         focusTopics: {
-          ar: ['التفسير البياني', 'التفسير الموضوعي', 'إعجاز النظم القرآني'],
-          en: ['Linguistic Tafsir', 'Thematic Tafsir', 'Quranic Structural Inimitability'],
+          ar: ['التفسير البياني', 'التفسير الموضوعي', 'إعجاز النظم القرآني', 'المتشابه اللفظي'],
+          en: ['Linguistic Tafsir', 'Thematic Tafsir', 'Quranic Structural Inimitability', 'Verbal Parallels'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
       {
         id: 'scholars-fiqh-aqidah',
-        title: { ar: 'الفقه والفتاوى والعقيدة واليقين', en: 'Fiqh, Creed & Certainty' },
+        title: { ar: 'الفقه والفتاوى والعقيدة والإعجاز', en: 'Fiqh, Creed & Scientific Reflections' },
         summary: {
-          ar: 'الإمام الأكبر أحمد الطيب، فقه السنّة للسيد سابق، وفتاوى شلتوت، وأصول أبو زهرة، ويقينيات مصطفى محمود، والآيات الكونية لزغلول النجار.',
-          en: 'Grand Imam Ahmed Al-Tayeb, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Dr. Mustafa Mahmoud, and Prof. Dr. Zaghloul El-Naggar.',
+          ar: 'الإمام الأكبر أحمد الطيب، فقه السنّة للسيد سابق، وفتاوى شلتوت، وأصول أبو زهرة، ويقينيات مصطفى محمود، والآيات الكونية لزغلول النجار، وأسماء الله الحسنى والإعجاز التربوي لمحمد راتب النابلسي.',
+          en: 'Grand Imam Ahmed Al-Tayeb, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar, and Dr. Muhammad Ratib al-Nabulsi.',
         },
         focusTopics: {
           ar: ['الوسطية والعقيدة الأزهرية', 'الفقه المقارن', 'مقاصد الشريعة', 'اليقين والآيات الكونية'],

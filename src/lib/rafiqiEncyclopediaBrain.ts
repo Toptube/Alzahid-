@@ -132,10 +132,24 @@ const SCHOLAR_ALIASES: ScholarAliasEntry[] = [
     ],
   },
   {
-    scholarId: 'zaghloul-el-naggar',
+    scholarId: 'zaghloul-naggar',
     aliases: [
       'زغلول النجار', 'ذغلول النجار', 'زغلول', 'النجار', 'دكتور زغلول النجار', 'الاعجاز العلمي زغلول',
       'zaghloul', 'el-naggar', 'naggar', 'an-najjar', 'zaghlul',
+    ],
+  },
+  {
+    scholarId: 'ratib-nabulsi',
+    aliases: [
+      'راتب النابلسي', 'محمد راتب النابلسي', 'النابلسي', 'دكتور راتب النابلسي', 'د راتب النابلسي', 'موسوعة النابلسي',
+      'ratib al-nabulsi', 'ratib nabulsi', 'nabulsi', 'al-nabulsi', 'an-nabulsi',
+    ],
+  },
+  {
+    scholarId: 'fadel-samarrai',
+    aliases: [
+      'فاضل السامرائي', 'فاضل صالح السامرائي', 'السامرائي', 'دكتور فاضل السامرائي', 'التعبير القراني', 'لمسات بيانية', 'بلاغة الكلمة',
+      'fadel al-samarrai', 'fadel samarrai', 'samarrai', 'al-samarrai', 'fadhil samarra',
     ],
   },
 ];
@@ -183,7 +197,7 @@ const LOCALIZED_REPLIES: Record<
   }
 > = {
   ar: {
-    libraryIntro: 'تضم «مكتبة كبار العلماء» ١٣ موسوعة علمية كاملة بالمجلدات والأدلة المعتمدة من الأزهر الشريف (تبدأ بفضيلة الإمام الأكبر أ.د. أحمد الطيب، والإمام الشعراوي، ود. مصطفى محمود، والشيخ سيد سابق، ود. زغلول النجار وغيرهم). افتحها مباشرة:',
+    libraryIntro: 'تضم «مكتبة كبار العلماء» ١٥ موسوعة علمية كاملة بالمجلدات والأدلة المعتمدة من الأزهر الشريف (تبدأ بفضيلة الإمام الأكبر أ.د. أحمد الطيب، والإمام الشعراوي، ود. مصطفى محمود، والشيخ سيد سابق، ود. زغلول النجار، ود. محمد راتب النابلسي، وأ.د. فاضل السامرائي وغيرهم). افتحها مباشرة:',
     scholarIntro: (name) => `إليك موسوعة ${name} الكاملة بالمجلدات والأبواب والأدلة الموثّقة على منهج الأزهر الشريف:`,
     scholarChapterIntro: (name) => `إليك ما ورد في موسوعة ${name} حول سؤالك مع الدليل والمصدر الموثّق:`,
     fiqhIntro: 'إليك الحكم الشرعي والأدلة الموثّقة من موسوعة «فقه السنّة» (وفق منهج الأزهر الشريف ودار الإفتاء):',
@@ -191,11 +205,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'مكتبة كبار العلماء',
     fiqhSection: 'فقه السنّة الموثّق',
     yaqeenSection: 'اليقين والبراهين (س وج)',
-    librarySection: '١٣ موسوعة · الأزهر الشريف',
+    librarySection: '١٥ موسوعة · الأزهر الشريف',
     volumesWords: (v, c) => `${v} مجلدات · ${c} أبواب موثّقة`,
   },
   en: {
-    libraryIntro: 'Our Grand Scholars Library unites 13 complete Al-Azhar verified encyclopedias—led by Grand Imam Prof. Dr. Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar, and more:',
+    libraryIntro: 'Our Grand Scholars Library unites 15 complete Al-Azhar verified encyclopedias—led by Grand Imam Prof. Dr. Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar, Dr. Muhammad Ratib al-Nabulsi, Dr. Fadel Al-Samarrai, and more:',
     scholarIntro: (name) => `Here is the complete multi-volume encyclopedia of ${name} verified by Al-Azhar standards:`,
     scholarChapterIntro: (name) => `Here is the verified chapter from ${name}’s encyclopedia answering your question:`,
     fiqhIntro: 'Here is the verified ruling and evidence from our Fiqh al-Sunnah Encyclopedia (Al-Azhar standard):',
@@ -203,11 +217,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Grand Scholars Library',
     fiqhSection: 'Fiqh al-Sunnah',
     yaqeenSection: 'Certainty & Proofs (Q&A)',
-    librarySection: '13 Encyclopedias · Al-Azhar',
+    librarySection: '15 Encyclopedias · Al-Azhar',
     volumesWords: (v, c) => `${v} volumes · ${c} verified chapters`,
   },
   es: {
-    libraryIntro: 'Nuestra Biblioteca de Grandes Sabios reúne 13 enciclopedias verificadas por Al-Azhar (Gran Imán Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar y más):',
+    libraryIntro: 'Nuestra Biblioteca de Grandes Sabios reúne 15 enciclopedias verificadas por Al-Azhar (Gran Imán Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai y más):',
     scholarIntro: (name) => `Aquí tienes la enciclopedia completa de ${name} verificada según el método de Al-Azhar:`,
     scholarChapterIntro: (name) => `Aquí tienes el capítulo verificado de la enciclopedia de ${name} que responde a tu pregunta:`,
     fiqhIntro: 'Aquí tienes el dictamen y las pruebas de nuestra enciclopedia Fiqh al-Sunnah (estándar Al-Azhar):',
@@ -215,11 +229,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Biblioteca de Grandes Sabios',
     fiqhSection: 'Fiqh al-Sunnah',
     yaqeenSection: 'Certeza y Pruebas (P y R)',
-    librarySection: '13 Enciclopedias · Al-Azhar',
+    librarySection: '15 Enciclopedias · Al-Azhar',
     volumesWords: (v, c) => `${v} volúmenes · ${c} capítulos verificados`,
   },
   fr: {
-    libraryIntro: 'La Bibliothèque des Grands Savants réunit 13 encyclopédies complètes selon Al-Azhar (Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr Mustafa Mahmoud, Dr Zaghloul El-Naggar...) :',
+    libraryIntro: 'La Bibliothèque des Grands Savants réunit 15 encyclopédies complètes selon Al-Azhar (Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr Mustafa Mahmoud, Dr Zaghloul El-Naggar, Dr Ratib al-Nabulsi, Dr Fadel Al-Samarrai...) :',
     scholarIntro: (name) => `Voici l’encyclopédie complète de ${name} vérifiée selon Al-Azhar :`,
     scholarChapterIntro: (name) => `Voici le chapitre vérifié issu de l’encyclopédie de ${name} :`,
     fiqhIntro: 'Voici l’avis juridique et ses preuves tirés de l’encyclopédie Fiqh de la Sunna :',
@@ -227,11 +241,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Bibliothèque des Grands Savants',
     fiqhSection: 'Fiqh de la Sunna',
     yaqeenSection: 'Certitude & Preuves (Q&R)',
-    librarySection: '13 Encyclopédies · Al-Azhar',
+    librarySection: '15 Encyclopédies · Al-Azhar',
     volumesWords: (v, c) => `${v} volumes · ${c} chapitres`,
   },
   nl: {
-    libraryIntro: 'De Bibliotheek van Grote Geleerden bevat 13 volledige encyclopedieën (Grootimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar e.a.):',
+    libraryIntro: 'De Bibliotheek van Grote Geleerden bevat 15 volledige encyclopedieën (Grootimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai e.a.):',
     scholarIntro: (name) => `Hier is de volledige encyclopedie van ${name} (Al-Azhar-standaard):`,
     scholarChapterIntro: (name) => `Hier is het relevante hoofdstuk uit de encyclopedie van ${name}:`,
     fiqhIntro: 'Hier is de onderbouwde samenvatting uit de Fiqh al-Sunnah Encyclopedie:',
@@ -239,11 +253,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Bibliotheek Grote Geleerden',
     fiqhSection: 'Fiqh al-Sunnah',
     yaqeenSection: 'Zekerheid & Bewijzen (V&A)',
-    librarySection: '13 Encyclopedieën · Al-Azhar',
+    librarySection: '15 Encyclopedieën · Al-Azhar',
     volumesWords: (v, c) => `${v} delen · ${c} hoofdstukken`,
   },
   de: {
-    libraryIntro: 'Die Bibliothek Großer Gelehrter umfasst 13 vollständige Enzyklopädien nach Al-Azhar-Standard (Großimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar u. a.):',
+    libraryIntro: 'Die Bibliothek Großer Gelehrter umfasst 15 vollständige Enzyklopädien nach Al-Azhar-Standard (Großimam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai u. a.):',
     scholarIntro: (name) => `Hier ist die vollständige Enzyklopädie von ${name}:`,
     scholarChapterIntro: (name) => `Hier ist das passende Kapitel aus der Enzyklopädie von ${name}:`,
     fiqhIntro: 'Hier ist die belegte Antwort aus der Fiqh-as-Sunna-Enzyklopädie:',
@@ -251,11 +265,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Bibliothek Großer Gelehrter',
     fiqhSection: 'Fiqh as-Sunna',
     yaqeenSection: 'Gewissheit & Beweise (F&A)',
-    librarySection: '13 Enzyklopädien · Al-Azhar',
+    librarySection: '15 Enzyklopädien · Al-Azhar',
     volumesWords: (v, c) => `${v} Bände · ${c} Kapitel`,
   },
   tr: {
-    libraryIntro: 'Büyük Âlimler Kütüphanesi, El-Ezher standardında 13 tam ansiklopediyi bir araya getirir (Büyük İmam Ahmed et-Tayyib, İmam Şa‘râvî, Dr. Mustafa Mahmud, Prof. Dr. Zağlul en-Neccar vd.):',
+    libraryIntro: 'Büyük Âlimler Kütüphanesi, El-Ezher standardında 15 tam ansiklopediyi bir araya getirir (Büyük İmam Ahmed et-Tayyib, İmam Şa‘râvî, Dr. Mustafa Mahmud, Prof. Dr. Zağlul en-Neccar, Prof. Dr. Ratib en-Nablusi, Prof. Dr. Fâdıl es-Sâmerrâî vd.):',
     scholarIntro: (name) => `${name} için eksiksiz ansiklopedi sayfası:`,
     scholarChapterIntro: (name) => `${name} ansiklopedisinden sorunuzun delilli cevabı:`,
     fiqhIntro: 'Fıkhü’s-Sünne Ansiklopedisi’nden delilli fıkıh özeti:',
@@ -263,11 +277,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Büyük Âlimler Kütüphanesi',
     fiqhSection: 'Fıkhü’s-Sünne',
     yaqeenSection: 'Yakîn ve Deliller (S&C)',
-    librarySection: '13 Ansiklopedi · El-Ezher',
+    librarySection: '15 Ansiklopedi · El-Ezher',
     volumesWords: (v, c) => `${v} cilt · ${c} bölüm`,
   },
   id: {
-    libraryIntro: 'Perpustakaan Ulama Besar menghimpun 13 ensiklopedia lengkap berstandar Al-Azhar (Imam Besar Ahmad Ath-Thayyib, Imam Asy-Sya’rawi, Dr. Musthafa Mahmud, Prof. Dr. Zaghlul An-Najjar, dll.):',
+    libraryIntro: 'Perpustakaan Ulama Besar menghimpun 15 ensiklopedia lengkap berstandar Al-Azhar (Imam Besar Ahmad Ath-Thayyib, Imam Asy-Sya’rawi, Dr. Musthafa Mahmud, Prof. Dr. Zaghlul An-Najjar, Prof. Dr. Ratib An-Nabulsi, Prof. Dr. Fadhil As-Samarra’i, dll.):',
     scholarIntro: (name) => `Berikut ensiklopedia lengkap ${name} berstandar Al-Azhar:`,
     scholarChapterIntro: (name) => `Berikut bab sahih dari ensiklopedia ${name} untuk pertanyaan Anda:`,
     fiqhIntro: 'Berikut ringkasan hukum dan dalil dari Ensiklopedia Fikih Sunnah:',
@@ -275,11 +289,11 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Perpustakaan Ulama Besar',
     fiqhSection: 'Fikih Sunnah',
     yaqeenSection: 'Keyakinan & Bukti (Tanya Jawab)',
-    librarySection: '13 Ensiklopedia · Al-Azhar',
+    librarySection: '15 Ensiklopedia · Al-Azhar',
     volumesWords: (v, c) => `${v} jilid · ${c} bab`,
   },
   it: {
-    libraryIntro: 'La Biblioteca dei Grandi Sapienti raccoglie 13 enciclopedie complete secondo Al-Azhar (Grande Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar e altri):',
+    libraryIntro: 'La Biblioteca dei Grandi Sapienti raccoglie 15 enciclopedie complete secondo Al-Azhar (Grande Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai e altri):',
     scholarIntro: (name) => `Ecco l’enciclopedia completa di ${name} verificata secondo Al-Azhar:`,
     scholarChapterIntro: (name) => `Ecco il capitolo pertinente dall’enciclopedia di ${name}:`,
     fiqhIntro: 'Ecco il chiarimento giuridico con prove da Fiqh della Sunna:',
@@ -287,7 +301,7 @@ const LOCALIZED_REPLIES: Record<
     scholarSection: 'Biblioteca dei Grandi Sapienti',
     fiqhSection: 'Fiqh della Sunna',
     yaqeenSection: 'Certezza e Prove (D&R)',
-    librarySection: '13 Enciclopedie · Al-Azhar',
+    librarySection: '15 Enciclopedie · Al-Azhar',
     volumesWords: (v, c) => `${v} volumi · ${c} capitoli`,
   },
 };
@@ -779,15 +793,20 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // 0d3. Scientific & Cosmic Miracles Encyclopedia (Disciplined Al-Azhar Standard)
+  // 0d3. Scientific & Cosmic Miracles Encyclopedia in Quran & Sunnah (Disciplined Al-Azhar Standard)
   const asksMiraclesBroad =
     fuzzyContainsPhrase(normRaw, 'الاعجاز العلمي') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز العلمي في السنة') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز في السنة') ||
     fuzzyContainsPhrase(normRaw, 'الاعجاز الكوني') ||
     fuzzyContainsPhrase(normRaw, 'الاعجاز الرقمي') ||
     fuzzyContainsPhrase(normRaw, 'الاعجاز العددي') ||
     fuzzyContainsPhrase(normRaw, 'الاعجاز التاريخي') ||
+    fuzzyContainsPhrase(normRaw, 'موريس بوكاي') ||
     rawLower.includes('scientific miracle') ||
     rawLower.includes('quran and science') ||
+    rawLower.includes('sunnah and science') ||
+    rawLower.includes('maurice bucaille') ||
     rawLower.includes('numerology');
   for (const ma of MIRACLES_ARTICLES) {
     const pillar = MIRACLES_PILLARS.find((p) => p.id === ma.pillarId);
@@ -799,12 +818,12 @@ export function searchRafiqiEncyclopediaBrain(params: {
     const kwHit = ma.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
     const sc = (m?.score || 0) + (kwHit ? 38 : 0) + (asksMiraclesBroad ? 24 : 0);
     if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const isHadithDossier = ma.surahNumber === 0;
       newEncHits.push({
         id: `tool:miracle:${ma.id}`,
-        kind: 'quran',
-        surahNumber: ma.surahNumber,
-        ayahNumber: ma.ayahNumber,
-        sectionLabel: isAr ? 'موسوعة الإعجاز العلمي والكوني' : 'Scientific & Cosmic Miracles',
+        kind: isHadithDossier ? 'hadith' : 'quran',
+        ...(isHadithDossier ? {} : { surahNumber: ma.surahNumber, ayahNumber: ma.ayahNumber }),
+        sectionLabel: isAr ? 'موسوعة الإعجاز العلمي في القرآن والسنّة' : 'Scientific Miracles in Quran & Sunnah',
         reference: `${isAr ? ma.titleAr : ma.titleEn} · ${isAr ? ma.quranVerse.referenceAr : ma.quranVerse.referenceEn}`,
         snippet: trimClean(
           isAr
@@ -814,8 +833,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ),
         route: { view: 'encyclopedia', slug: 'miracles', branchId: ma.id },
         score: sc + (kwHit ? 18 : 10),
-        introAr: 'إليك من «موسوعة الإعجاز العلمي والكوني» بالمنهج الأزهري المنضبط:',
-        introEn: 'Here from Al-Zahid’s Scientific & Cosmic Miracles Encyclopedia (Al-Azhar Standard):',
+        introAr: 'إليك من «موسوعة الإعجاز العلمي في القرآن الكريم والسنّة النبوية» بالمنهج الأزهري المنضبط:',
+        introEn: 'Here from Al-Zahid’s Scientific Miracles in Quran & Sunnah Encyclopedia (Al-Azhar Standard):',
       });
     }
   }

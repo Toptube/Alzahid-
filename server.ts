@@ -1068,21 +1068,21 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     image: '/og/scholars.jpg',
   },
   miracles: {
-    title: 'الإعجاز العلمي والكوني في القرآن الكريم | الزاهد',
+    title: 'الإعجاز العلمي في القرآن الكريم والسنّة النبوية | الزاهد',
     description:
-      'الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان وضوابط الإعجاز الرقمي بالمنهج الأزهري المنضبط.',
+      '٣٤ ملفاً موثّقاً في الإنسان والكون والأرض والتاريخ والبيان والإعجاز العلمي في السنّة النبوية الصحيحة بالمنهج الأزهري المنضبط.',
     image: '/og/quran.jpg',
   },
   library: {
     title: 'مكتبة كبار العلماء والموسوعات المعتمدة | الزاهد',
     description:
-      'موسوعات كبار علماء الأزهر والأمة الموثّقة مع المقارنة المنهجية والبحث المباشر وبطاقات الاقتباس.',
+      '١٥ موسوعة علمية موثّقة لكبار علماء الأزهر والأمة مع المقارنة المنهجية والبحث المباشر وبطاقات الاقتباس.',
     image: '/og/scholars.jpg',
   },
   scholar: {
     title: 'مكتبة كبار العلماء الأزهريين | الزاهد',
     description:
-      'موسوعات ١٣ من كبار علماء الأزهر والأمة مع تتبّع القراءة والاقتباسات والمقارنة المنهجية.',
+      'موسوعات ١٥ من كبار علماء الأزهر والأمة مع تتبّع القراءة والاقتباسات والمقارنة المنهجية.',
     image: '/og/scholars.jpg',
   },
   audio: {
@@ -2493,9 +2493,9 @@ Allowed actions:
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (الأدعية المأثورة، دعاء ختم القرآن، أدعية الامتحانات والطلبة، أدعية الكرب) | "adhkar-heart"
    - slug="audio", branchId="audio-recitations" (التلاوات النادرة مجوّد ومرتّل وحفلات الزمن الجميل) | "rare:<id>" for direct Rare Recitation Master deep-link (abdulbasit, minshawi, mustafa, rifaat, husary_rare, banna, tablawi_rare, shuaisha, shaashai_rare, bahtimi_rare, gholosh_rare, zamel_rare, shahat, laythi, nuinaa, fashni, zaher_rare, zanati_rare, imran_rare, sayyad_rare) | "audio-tawashih" (الابتهالات والتواشيح وأدعية ليلة القدر) | "munshid:<id>" for direct Mubtahil deep-link (naqshabandi, tobar, imran, fashni, ali_mahmoud, toukhi, bahtimi, fayoumi, kahlawi, bayumi, helbawi, samkari, hassan_qasim, ali_zawi, mamdouh, saeed_hafez, iskandarani, basatini, duwaidar, montaser_akrat, azab_wahdan, shaban_abdelgayyed, abu_saree, diaa_nazer, omar_farhan, mahmoud_awadallah, hossam_saqr, ahmed_maraghi, yahya_sharqawi, ahmed_bashtili, belal_mokhtar, mahmoud_helal, ali_hazin, yousry_matouk, abdelmajeed_surayhi, yassin_tohamy, mahmoud_tohamy, ehab_younis, mostafa_atef, tawfiq_munajjid, halab_masters, jibril, khatm_duas)
    - NOTE: If the user asks about a specific Mubtahil (e.g., "سعيد حافظ", "حسام صقر", "المراغي", "البشتيلي", "بلال مختار", "علي حزين", "يسري معتوق", "السريحي", "دويدار", "الأكرت", "إبراهيم الإسكندراني", "النقشبندي", "طوبار", "ياسين التهامي", "علي محمود", "مصطفى عاطف", "محمد جبريل"), route directly with action="navigate" slug="audio" branchId="munshid:<id>". If they ask for rare live concerts of a Quran reciter (e.g., "حفلات عبد الباسط النادرة", "نوادر الطبلاوي", "نوادر غلوش", "نوادر البهتيمي", "نوادر الشعشاعي", "حمدي الزامل", "محمد رفعت"), route directly with action="navigate" slug="audio" branchId="rare:<id>".
-   - slug="library" (مكتبة كبار العلماء: الشعراوي، ابن كثير، الغزالي، الطبري)
+   - slug="library" (مكتبة كبار العلماء ١٥ عالماً: الإمام أحمد الطيب، الشعراوي، مصطفى محمود، سيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، عبد الله دراز، النووي، أبو حامد الغزالي، محمد الغزالي، د. زغلول النجار، د. محمد راتب النابلسي، أ.د. فاضل السامرائي)
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
-   - slug="miracles", branchId="miracles-human" (الإعجاز في الإنسان والأجنّة والبصمة) | "miracles-cosmos" (الإعجاز في الكون والفلك وتوسع الكون) | "miracles-earth" (الإعجاز في الأرض والجبال والبحار والنحل) | "miracles-history" (الإعجاز التاريخي والبياني وفرعون والروم) | "miracles-numbers-ethics" (التناسق القرآني وضوابط الإعجاز الرقمي)
+   - slug="miracles", branchId="miracles-human" (الإعجاز في الإنسان والأجنّة والبصمة واللبن) | "miracles-cosmos" (الإعجاز في الكون والفلك وتوسع الكون والطارق وضيق التنفس) | "miracles-earth" (الإعجاز في الأرض والحديد والجبال والبحار والنمل والنحل) | "miracles-history" (الإعجاز التاريخي والبياني وفرعون والروم) | "miracles-numbers-ethics" (التناسق البياني دراز والسامرائي وضوابط الإعجاز الرقمي) | "miracles-sunnah" (الإعجاز العلمي في السنّة النبوية الصحيحة: ٣٦٠ مفصلاً، الحجر الصحي، السواك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي)
    - slug="tazkiyah", branchId="zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
    - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
    - slug="family", branchId="family-marriage" (الاختيار والزواج والمودة) | "family-parenting" (تربية الأبناء والمراهقة) | "family-conflicts" (حل الخلافات الزوجية وبر الوالدين ورفض العنف)

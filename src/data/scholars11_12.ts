@@ -937,6 +937,134 @@ export const SCHOLARS_11_12: ScholarEncyclopedia[] = [
           },
         ],
       },
+      {
+        id: 'naggar-v4',
+        number: 4,
+        classification: 'science-miracles',
+        title: loc8(
+          'المجلد الرابع: الإعجاز العلمي في المعادن والأرض والحيوان والسنّة النبوية',
+          'Volume 4: Scientific Signs in Iron, Paleoclimate, Living Creatures & Sahih Sunnah',
+          'Volume 4 : Signes scientifiques dans le fer, le paléoclimat, le vivant et la Sunna',
+          'Deel 4: Wetenschappelijke tekenen in ijzer, paleoklimaat, de natuur en de Soenna',
+          'Band 4: Wissenschaftliche Zeichen in Eisen, Paläoklima, Natur und Sahih-Sunna',
+          '4. Cilt: Demir, Paleoklima, Canlılar ve Sahih Sünnette Bilimsel İşaretler',
+          'Jilid 4: Isyarat Ilmiah tentang Besi, Paleoklimat, Makhluk Hidup & Sunnah Sahih',
+          'Volume 4: Segni scientifici nel ferro, paleoclima, creature viventi e Sunna autentica'
+        ),
+        subtitle: loc8(
+          'توسعة منهجية من سلسلة «الأرض والحيوان في القرآن» و«الإعجاز العلمي في السنّة النبوية» بضوابط الأزهر الشريف',
+          'Expanded dossier from Dr. El-Naggar’s Geology, Zoology & Sahih Sunnah series under Al-Azhar standards',
+          'Dossier enrichi issu des ouvrages de géologie, zoologie et Sunna du Prof. El-Naggar selon Al-Azhar',
+          'Uitgebreid dossier uit de geologie-, zoölogie- en Soenna-reeks van Prof. El-Naggar onder Al-Azhar-normen',
+          'Erweitertes Dossier aus Prof. El-Naggars Geologie-, Zoologie- und Sunna-Reihe nach Al-Azhar-Standard',
+          'Prof. Dr. Neccâr’ın Jeoloji, Zooloji ve Sahih Sünnet serisinden El-Ezher ölçülü genişletilmiş cilt',
+          'Jilid perluasan dari seri Geologi, Zoologi & Sunnah Sahih Prof. El-Naggar sesuai standar Al-Azhar',
+          'Dossier ampliato dalla collana di geologia, zoologia e Sunna del Prof. El-Naggar secondo Al-Azhar'
+        ),
+        chapters: [
+          {
+            id: 'naggar-v4-c1',
+            category: 'science-miracles',
+            title: loc8(
+              '«وَأَنزَلْنَا الْحَدِيدَ» وعودة أرض العرب مروجاً وأنهاراً',
+              '“We Sent Down Iron” & Arabia’s Ancient Rivers in Sahih Muslim',
+              '« Nous avons fait descendre le fer » et les anciens fleuves d’Arabie',
+              '“Wij zonden ijzer neer” & de oude rivieren van Arabië in Sahih Moeslim',
+              '„Wir sandten das Eisen herab“ & Arabiens einstige Flüsse in Sahih Muslim',
+              '“Demiri İndirdik” Ayeti ve Sahih Müslim’de Arap Yarımadası’nın Nehirleri',
+              '“Kami Turunkan Besi” & Sungai-Sungai Kuno Jazirah Arab dalam Sahih Muslim',
+              '“Abbiamo fatto scendere il ferro” e gli antichi fiumi d’Arabia in Sahih Muslim'
+            ),
+            summary: loc8(
+              'قراءة جيولوجية وفلكية منضبطة في دلالة إنزال الحديد من النجوم العملاقة، وما أثبتته صور الأقمار الصناعية حول أنهار الجزيرة العربية المطمورة تحت الرمال.',
+              'A disciplined geological and astrophysical reflection on iron’s stellar origin and satellite paleohydrology confirming buried riverbeds beneath the Arabian desert.',
+              'Réflexion géologique et astrophysique sur l’origine stellaire du fer et les anciens lits fluviaux sous le désert arabique.',
+              'Geologische en astrofysische reflectie op de stellaire oorsprong van ijzer en oude rivierbeddingen onder de Arabische woestijn.',
+              'Geologische und astrophysikalische Betrachtung zur stellaren Herkunft des Eisens und verschütteten Flussbetten unter Arabien.',
+              'Demirin kozmik kökeni ile Arap Yarımadası kumlarının altındaki eski nehir yataklarına dair ilmî inceleme.',
+              'Refleksi geologis dan astrofisika tentang asal-usul besi serta bekas aliran sungai kuno di bawah gurun Arab.',
+              'Riflessione geologica e astrofisica sull’origine stellare del ferro e sugli antichi letti fluviali sotto il deserto arabico.'
+            ),
+            bodyAr:
+              'يقف الدكتور زغلول النجار في سلسلته «الأرض في القرآن الكريم» و«الإعجاز العلمي في السنّة النبوية» أمام حقيقتين علميتين قطعيّتين يجمعهما التوافق اللافت مع دقة التعبير الشرعي:\n\nأولاً: قوله تعالى: ﴿وَأَنزَلْنَا الْحَدِيدَ فِيهِ بَأْسٌ شَدِيدٌ وَمَنَافِعُ لِلنَّاسِ﴾؛ إذ أثبتت الفيزياء الفلكية الحديثة أن نواة الحديد لا تتخلّق داخل الأرض بل ولا في قلب شمسنا، وإنما تتكوّن في قلوب النجوم العملاقة فائقة الكتلة ثم تُقذف في الفضاء عبر انفجارات السوبرنوفا لتُشكّل مع السديم والنيازك لبّ الأرض وقشرتها، مع ملاحظة الأمانة التفسيرية أن «الإنزال» في العربية يشمل كذلك الإنعام والتيسير كما قرّر المفسرون.\n\nثانياً: نبوءة الصحيح في قول النبي ﷺ: «لا تقوم الساعة حتى تعود أرض العرب مروجاً وأنهاراً» (صحيح مسلم)؛ وكلمة «تعود» تثبت أنها كانت كذلك في ماضيها السحيق، وهو ما أكّدته صور الرادار الفضائي والحفريات الجيولوجية لظاهرة «الجزيرة العربية الخضراء» وبحيراتها وأنهارها المطمورة تحت رمال الربع الخالي.',
+            bodyEn:
+              'In his geological and Sunnah works, Prof. Dr. Zaghloul El-Naggar examines two settled scientific discoveries whose precision resonates remarkably with scriptural phrasing:\n\nFirst, Surah al-Hadid (57:25) states: “And We sent down iron, wherein is great military might and benefits for the people.” Modern astrophysics confirms that iron nuclei cannot fuse within Earth or even inside our Sun; they are forged inside massive stars and dispersed by supernovae into the primordial solar nebula and meteorites that formed Earth’s core and crust—while faithfully noting classical Tafsir that “anzalna” also conveys bestowing a blessing.\n\nSecond, Sahih Muslim records the Prophet’s ﷺ statement: “The Hour will not be established until the land of Arabia returns to being meadows and rivers.” The verb “returns” affirms a lush prehistoric past—now confirmed by orbital radar mapping and paleoclimate fossils of “Green Arabia” beneath the sands.',
+            keyRulingsAr: [
+              'الجمع بين المعنى اللغوي المعتبر عند المفسرين وبين الحقيقة العلمية القطعية يعظّم التدبّر دون تكلّف.',
+              'دقة الفعل النبوي «تعود» في صحيح مسلم تشير إلى تاريخ مناخي سابق لجزيرة العرب أثبته علم الجيولوجيا الحديث.',
+              'الاستشهاد بالحديث الصحيح وحده هو القاعدة الحاكمة في كل مبحث علمي في السنّة.',
+            ],
+            keyRulingsEn: [
+              'Honoring classical Arabic exegesis alongside settled scientific facts deepens reflection without forced readings.',
+              'The Sahih Muslim verb “returns” aligns with paleohydrological proof of ancient rivers beneath the Arabian Peninsula.',
+              'Relying strictly on authenticated Sahih Hadith is the governing rule for every scientific Sunnah study.',
+            ],
+            proof: {
+              type: 'hadith',
+              textAr: '«لَا تَقُومُ السَّاعَةُ حَتَّى تَعُودَ أَرْضُ الْعَرَبِ مُرُوجًا وَأَنْهَارًا.»',
+              translationEn: '“The Hour will not be established until the land of Arabia returns to being meadows and rivers.”',
+              sourceAr: 'صحيح مسلم (١٥٧) — مع سورة الحديد (٥٧: ٢٥)',
+              sourceEn: 'Sahih Muslim (157) — alongside Surah Al-Hadid (57:25)',
+            },
+            sourceCitationAr: 'الأرض في القرآن الكريم ومن آيات الإعجاز العلمي في السنّة — د. زغلول النجار',
+            sourceCitationEn: 'Earth in the Quran & Scientific Signs in the Sunnah — Dr. Zaghloul El-Naggar',
+            azharVerificationNoteAr: 'مبنيّ على حديث صحيح في صحيح مسلم وحقائق فلكية وجيولوجية قطعية وفق ضوابط الأزهر الشريف.',
+            azharVerificationNoteEn: 'Grounded in Sahih Muslim and settled astrophysical and paleoclimatic facts under Al-Azhar safeguards.',
+            keywords: ['إنزال الحديد', 'الحديد', 'أرض العرب مروجاً وأنهاراً', 'الجزيرة العربية الخضراء', 'الربع الخالي', 'زغلول النجار'],
+          },
+          {
+            id: 'naggar-v4-c2',
+            category: 'science-miracles',
+            title: loc8(
+              '«ثلاثمائة وستون مفصلاً» وعالم النمل والنحل في القرآن والسنّة',
+              '360 Human Joints & the Social Intelligence of Ants & Bees',
+              'Les 360 articulations humaines et l’intelligence sociale des fourmis et abeilles',
+              '360 menselijke gewrichten & het sociale systeem van mieren en bijen',
+              '360 menschliche Gelenke & die Sozialsysteme von Ameisen und Bienen',
+              '360 İnsan Eklemi ile Kur’an’da Karınca ve Arıların İletişim Dünyası',
+              '360 Sendi Manusia & Sistem Komunikasi Semut dan Lebah dalam Wahyu',
+              'Le 360 articolazioni umane e i sistemi sociali di formiche e api'
+            ),
+            summary: loc8(
+              'تأمّل في دقة العدد النبوي لمفاصل الإنسان في صحيح مسلم، وتنظيم ممالك النمل والنحل ونداء النملة التحذيري في سورة النمل.',
+              'Explores Sahih Muslim’s precise 360-joint narration alongside entomological discoveries of chemical-acoustic ant alarms and female worker bees.',
+              'Examine le hadith des 360 articulations et les découvertes entomologiques sur les fourmis et les abeilles ouvrières.',
+              'Onderzoekt de hadith over 360 gewrichten en moderne entomologie rond mierencommunicatie en werkbijen.',
+              'Betrachtet den Hadith über 360 Gelenke sowie entomologische Erkenntnisse zu Ameisenkommunikation und Arbeitsbienen.',
+              'Sahih Müslim’deki 360 eklem hadisi ile karıncaların uyarı iletişimi ve işçi arıların görev paylaşımını ele alır.',
+              'Mengkaji hadis 360 sendi dalam Sahih Muslim serta temuan entomologi tentang komunikasi semut dan lebah pekerja.',
+              'Esamina l’hadith delle 360 articolazioni e le scoperte entomologiche su formiche e api operaie.'
+            ),
+            bodyAr:
+              'يعرض الدكتور زغلول النجار في كتابه «الحيوان في القرآن» ومباحثه في السنّة النبوية الصحيحة نماذج مشرقة من دقة الوصف في عالم الأحياء والتشريح:\n\n١. في صحيح مسلم عن أم المؤمنين عائشة رضي الله عنها أن النبي ﷺ قال: «إِنَّهُ خُلِقَ كُلُّ إِنْسَانٍ مِنْ بَنِي آدَمَ عَلَى سِتِّينَ وَثَلَاثِمِائَةِ مَفْصِلٍ»؛ وهو عدد يتطابق بدقة مدهشة مع إحصاء التشريح الحديث لمجموع المفاصل الزليلية والليفية والغضروفية في الهيكل العظمي البشري (الجمجمة والعمود الفقري والقفص الصدري والأطراف)، وقد ساقه النبي ﷺ ليربط نعمة سلامة الجسد بالشكر العملي والصدقة اليومية.\n\n٢. وفي عالم الحشرات كشف علم الحشرات الحديث أن النمل يتواصل عبر لغة كيميائية (الفيرومونات) وإشارات صوتية ولمسية دقيقة لتحذير المستعمرة من الخطر، وأن النحلة العاملة التي تبني الشمع وتجمع الرحيق وتنتج العسل هي «الأنثى»، وهو ما جاءت به صيغة التأنيث القرآنية الدقيقة في سورة النحل: ﴿اتَّخِذِي مِنَ الْجِبَالِ بُيُوتًا ... ثُمَّ كُلِي مِن كُلِّ الثَّمَرَاتِ﴾.',
+            bodyEn:
+              'In his zoological and Prophetic-Sunnah volumes, Prof. Dr. Zaghloul El-Naggar illuminates remarkable biological precision in both Hadith and Quran:\n\n1. Sahih Muslim (#1007) narrates from Aisha (RA) that the Prophet ﷺ said: “Every human being of the children of Adam has been created with three hundred and sixty joints.” Modern anatomical inventories counting synovial, fibrous, and cartilaginous articulations across the skull, spine, ribcage, and limbs arrive at ~360 joints—cited by the Prophet ﷺ to inspire daily gratitude and charity.\n\n2. In entomology, researchers discovered that ants alert colonies through sophisticated chemical pheromones and acoustic stridulation, while female worker bees exclusively construct hives, forage, and produce honey—matching the exact feminine Arabic imperatives in Surah al-Nahl (16:68–69).',
+            keyRulingsAr: [
+              'ذكر المفاصل الثلاثمائة والستين في الحديث يربط العلم التشريحي بواجب شكر الله بالصدقة والذكر والعمل الصالح.',
+              'الدقة اللغوية القرآنية في التأنيث (قَالَتْ نَمْلَةٌ / اتَّخِذِي / كُلِي) تلتقي مع حقائق علم الحشرات الحديث.',
+              'النظر في مخلوقات الله من أعظم أبواب تعظيم الخالق وتسبيحه.',
+            ],
+            keyRulingsEn: [
+              'The 360-joint Hadith turns anatomical awareness into daily gratitude through kindness, charity, and remembrance.',
+              'Quranic feminine Arabic forms for worker bees and the warning ant harmonize with settled entomology.',
+              'Contemplating living creatures strengthens awe and gratitude toward the Creator.',
+            ],
+            proof: {
+              type: 'hadith',
+              textAr: '«إِنَّهُ خُلِقَ كُلُّ إِنْسَانٍ مِنْ بَنِي آدَمَ عَلَى سِتِّينَ وَثَلَاثِمِائَةِ مَفْصِلٍ.»',
+              translationEn: '“Indeed, every human being among the children of Adam has been created with three hundred and sixty joints.”',
+              sourceAr: 'صحيح مسلم (١٠٠٧) — مع سورتي النمل (٢٧: ١٨) والنحل (١٦: ٦٨–٦٩)',
+              sourceEn: 'Sahih Muslim (1007) — alongside Surah Al-Naml (27:18) & Al-Nahl (16:68–69)',
+            },
+            sourceCitationAr: 'الحيوان في القرآن الكريم ومن آيات الإعجاز العلمي في السنّة — د. زغلول النجار',
+            sourceCitationEn: 'Animals in the Quran & Scientific Signs in the Sunnah — Dr. Zaghloul El-Naggar',
+            azharVerificationNoteAr: 'تأمّل إيماني منضبط بالحديث الصحيح والحقائق التشريحية والبيولوجية الثابتة.',
+            azharVerificationNoteEn: 'Faithful reflection grounded in Sahih Muslim and settled anatomical and entomological facts.',
+            keywords: ['360 مفصل', 'ثلاثمائة وستون مفصلا', 'النمل', 'النحل', 'تشريح الإنسان', 'زغلول النجار'],
+          },
+        ],
+      },
     ],
   },
 ];
+
