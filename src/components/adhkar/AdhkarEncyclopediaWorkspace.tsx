@@ -379,6 +379,7 @@ const ADHKAR_UI: Record<AppLocale, AdhkarUiCopy> = {
 const VALID_VOLUME_IDS: DuaVolumeId[] = [
   'quranic',
   'greatest_name',
+  'futuhat_rabbaniyyah',
   'prophetic_jawami',
   'ruqyah_shariyyah',
   'qunut',
@@ -634,6 +635,10 @@ const VOLUME_DESC: Record<DuaVolumeId, { ar: string; en: string }> = {
     ar: 'الأحاديث الخمسة الصحيحة في اسم الله الأعظم: حديث بريدة، حديث أنس، حديث أسماء بنت يزيد، دعوة ذي النون، والاستغاثة بالحي القيوم.',
     en: 'The 5 authenticated Hadiths of Allah’s Greatest Name (Buraydah, Anas, Asma’, Prophet Yunus, and Al-Hayy Al-Qayyum).',
   },
+  futuhat_rabbaniyyah: {
+    ar: 'شروح العلامة ابن علان الصديقي لأعظم أبواب «الأذكار النووية» للإمام النووي: سيد الاستغفار، الباقيات الصالحات، الحوقلة، وحقيقة الذكر وآداب الدعاء.',
+    en: 'Ibn Allan’s classic Al-Azhar commentary on Imam al-Nawawi’s Al-Adhkar: Sayyid al-Istighfar, Al-Baqiyat al-Salihat, Hawqalah, and etiquette of Dua.',
+  },
   prophetic_jawami: {
     ar: '٢٥ دعاءً من أصح جوامع الكلم النبوي في الصحيحين والسنن تجمع خيري الدنيا والآخرة وحسن الخلق والنور واليقين.',
     en: '25 comprehensive Prophetic supplications from Sahih al-Bukhari, Muslim & Sunan encompassing every worldly and eternal good.',
@@ -826,6 +831,7 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
     }> = [
       { id: 'quranic', icon: BookOpen },
       { id: 'greatest_name', icon: Award },
+      { id: 'futuhat_rabbaniyyah', icon: BookOpen },
       { id: 'prophetic_jawami', icon: ShieldCheck },
       { id: 'ruqyah_shariyyah', icon: ShieldCheck },
       { id: 'qunut', icon: Moon },

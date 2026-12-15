@@ -10,10 +10,12 @@ import {
   Compass,
   Heart,
   Home,
+  Landmark,
   Plane,
   Scale,
   Search,
   ShieldCheck,
+  Stethoscope,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -23,6 +25,7 @@ import {
   type FiqhDailyChapter,
   type FiqhDailyModuleId,
 } from '../../data/fiqhDailyEncyclopediaData';
+import { VERIFIED_FATWAS } from '../../data/verifiedFatwasData';
 import { formatDigits } from '../../lib/arabicDigits';
 import type { SpeechSegment } from '../../lib/offlineSpeechService';
 import {
@@ -55,6 +58,8 @@ const MODULE_BRANCH_ID: Record<FiqhDailyModuleId, string> = {
   daily: 'fiqh-daily',
   janazah: 'fiqh-janazah',
   family_muamalat: 'fiqh-family',
+  contemporary_finance: 'fiqh-transactions',
+  contemporary_medical: 'fiqh-medical',
 };
 
 function resolveFiqhView(branchId?: string): FiqhViewState {
@@ -65,7 +70,13 @@ function resolveFiqhView(branchId?: string): FiqhViewState {
   if (branchId === 'fiqh-janazah') {
     return { kind: 'module_list', moduleId: 'janazah' };
   }
-  if (branchId === 'fiqh-family' || branchId === 'fiqh-transactions' || branchId === 'fiqh-maqasid') {
+  if (branchId === 'fiqh-transactions') {
+    return { kind: 'module_list', moduleId: 'contemporary_finance' };
+  }
+  if (branchId === 'fiqh-medical') {
+    return { kind: 'module_list', moduleId: 'contemporary_medical' };
+  }
+  if (branchId === 'fiqh-family' || branchId === 'fiqh-maqasid') {
     return { kind: 'module_list', moduleId: 'family_muamalat' };
   }
   if (branchId === 'fatwas') return { kind: 'fatwas', initialCategory: 'all' };
@@ -453,13 +464,21 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
           ? 'فقه المسلم في يومه وليلته'
           : ch.moduleId === 'janazah'
             ? 'فقه الجنائز وأحكام الموتى'
-            : 'فقه الأسرة والمعاملات';
+            : ch.moduleId === 'contemporary_finance'
+              ? 'فقه المعاملات المالية المعاصرة'
+              : ch.moduleId === 'contemporary_medical'
+                ? 'الفقه الطبي المعاصر وفقه المريض'
+                : 'فقه الأسرة والمعاملات';
       const modTitleEn =
         ch.moduleId === 'daily'
           ? 'Daily Muslim Fiqh'
           : ch.moduleId === 'janazah'
             ? 'Funeral Fiqh'
-            : 'Family & Halal Trade';
+            : ch.moduleId === 'contemporary_finance'
+              ? 'Contemporary Financial Fiqh'
+              : ch.moduleId === 'contemporary_medical'
+                ? 'Contemporary Medical Fiqh'
+                : 'Family & Halal Trade';
 
       recordReadingProgress({
         sectionId: 'fiqh',
@@ -508,6 +527,8 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
       daily: FIQH_DAILY_CHAPTERS.filter((c) => c.moduleId === 'daily').length,
       janazah: FIQH_DAILY_CHAPTERS.filter((c) => c.moduleId === 'janazah').length,
       family_muamalat: FIQH_DAILY_CHAPTERS.filter((c) => c.moduleId === 'family_muamalat').length,
+      contemporary_finance: FIQH_DAILY_CHAPTERS.filter((c) => c.moduleId === 'contemporary_finance').length,
+      contemporary_medical: FIQH_DAILY_CHAPTERS.filter((c) => c.moduleId === 'contemporary_medical').length,
     }),
     []
   );
@@ -573,6 +594,22 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         onClick: () => goToModule('janazah'),
       },
       {
+        id: 'contemporary_finance',
+        title: ui.moduleFinanceTitle,
+        desc: ui.moduleFinanceDesc,
+        meta: `${formatDigits(moduleCounts.contemporary_finance, isAr)} ${ui.chaptersWord}`,
+        icon: Landmark,
+        onClick: () => goToModule('contemporary_finance'),
+      },
+      {
+        id: 'contemporary_medical',
+        title: ui.moduleMedicalTitle,
+        desc: ui.moduleMedicalDesc,
+        meta: `${formatDigits(moduleCounts.contemporary_medical, isAr)} ${ui.chaptersWord}`,
+        icon: Stethoscope,
+        onClick: () => goToModule('contemporary_medical'),
+      },
+      {
         id: 'family_muamalat',
         title: ui.moduleFamilyTitle,
         desc: ui.moduleFamilyDesc,
@@ -584,7 +621,9 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         id: 'fatwas',
         title: ui.moduleFatwasTitle,
         desc: ui.moduleFatwasDesc,
-        meta: isAr ? 'دار الإفتاء والأزهر' : 'Dar al-Ifta & Al-Azhar',
+        meta: isAr
+          ? `${formatDigits(VERIFIED_FATWAS.length, true)} فتوى موثّقة`
+          : `${VERIFIED_FATWAS.length} verified Fatwas`,
         icon: ShieldCheck,
         onClick: () => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'fatwas' }),
       },
@@ -620,7 +659,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {hubSections.map((sec) => {
               const IconComp = sec.icon;
               return (
@@ -766,13 +805,21 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         ? ui.moduleDailyTitle
         : modId === 'janazah'
           ? ui.moduleJanazahTitle
-          : ui.moduleFamilyTitle;
+          : modId === 'contemporary_finance'
+            ? ui.moduleFinanceTitle
+            : modId === 'contemporary_medical'
+              ? ui.moduleMedicalTitle
+              : ui.moduleFamilyTitle;
     const modDesc =
       modId === 'daily'
         ? ui.moduleDailyDesc
         : modId === 'janazah'
           ? ui.moduleJanazahDesc
-          : ui.moduleFamilyDesc;
+          : modId === 'contemporary_finance'
+            ? ui.moduleFinanceDesc
+            : modId === 'contemporary_medical'
+              ? ui.moduleMedicalDesc
+              : ui.moduleFamilyDesc;
 
     const q = searchQuery.trim().toLowerCase();
     const filtered = !q
@@ -914,7 +961,11 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
       ? ui.moduleDailyTitle
       : activeChapter.moduleId === 'janazah'
         ? ui.moduleJanazahTitle
-        : ui.moduleFamilyTitle;
+        : activeChapter.moduleId === 'contemporary_finance'
+          ? ui.moduleFinanceTitle
+          : activeChapter.moduleId === 'contemporary_medical'
+            ? ui.moduleMedicalTitle
+            : ui.moduleFamilyTitle;
 
   const speechSegments = buildFiqhSpeechSegments(activeChapter, locale);
   const fullPlainSpeechText = isAr

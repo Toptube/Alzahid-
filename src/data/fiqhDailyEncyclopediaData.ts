@@ -1,6 +1,13 @@
 import type { AppLocale } from '../i18n/languages';
+import { FIQH_CONTEMPORARY_FINANCE_CHAPTERS } from './fiqhContemporaryFinanceData';
+import { FIQH_MEDICAL_CHAPTERS } from './fiqhMedicalData';
 
-export type FiqhDailyModuleId = 'daily' | 'janazah' | 'family_muamalat';
+export type FiqhDailyModuleId =
+  | 'daily'
+  | 'janazah'
+  | 'family_muamalat'
+  | 'contemporary_finance'
+  | 'contemporary_medical';
 
 export interface FiqhQuranEvidence {
   surah: number;
@@ -83,6 +90,10 @@ export interface FiqhUiStrings {
   moduleJanazahDesc: string;
   moduleFamilyTitle: string;
   moduleFamilyDesc: string;
+  moduleFinanceTitle: string;
+  moduleFinanceDesc: string;
+  moduleMedicalTitle: string;
+  moduleMedicalDesc: string;
   moduleFatwasTitle: string;
   moduleFatwasDesc: string;
   moduleSunnahTitle: string;
@@ -143,9 +154,15 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
     moduleFamilyTitle: 'فقه الأسرة والمعاملات والعبادات الكبرى',
     moduleFamilyDesc:
       'أحكام الزواج وحقوق الزوجين والنفقة، البيع والشراء الحلال والديون، فقه الزكاة ومصارفها، وأحكام الصيام والاعتكاف وزكاة الفطر.',
+    moduleFinanceTitle: 'فقه المعاملات المالية المعاصرة',
+    moduleFinanceDesc:
+      'أحكام البنوك والشهادات، التقسيط والمرابحة، التجارة الإلكترونية والدروبشيبينغ، البطاقات والمحافظ، الأسهم والكريبتو، الذهب، الشراكات، والتأمين والجمعية وزكاة المال المعاصرة.',
+    moduleMedicalTitle: 'الفقه الطبي المعاصر وفقه المريض',
+    moduleMedicalDesc:
+      'طهارة وصلاة المريض والجبيرة، الصيام والمفطرات الطبية والغسيل الكلوي، التداوي واللقاحات، التبرع بالدم وزراعة الأعضاء، الجراحات التجميلية، الطب النفسي، الحمل والحقن المجهري، وموت الدماغ.',
     moduleFatwasTitle: 'الفتاوى والأحكام الموثّقة (دار الإفتاء والأزهر)',
     moduleFatwasDesc:
-      'مكتبة فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى في نوازل العبادات والصيام والمعاملات المعاصرة.',
+      'مكتبة فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر العالمي للفتوى ومجمع الفقه الدولي وفقه المغتربين في العبادات والمعاملات والطب والأسرة.',
     moduleSunnahTitle: 'موسوعة فقه السنّة الكاملة واختبار الفقه',
     moduleSunnahDesc:
       'تصفح المجلدات الثلاثة لكتاب «فقه السنّة» للشيخ السيد سابق رحمه الله مع اختبار فقهي تفاعلي لتثبيت الفهم.',
@@ -205,9 +222,15 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
     moduleFamilyTitle: 'Family, Halal Trade & Major Worship',
     moduleFamilyDesc:
       'Marriage rights and mercy, ethical trade and debt documentation, Zakah rules and recipients, and Fasting, I’tikaf & Zakat al-Fitr.',
-    moduleFatwasTitle: 'Verified Fatwas (Dar al-Ifta & Al-Azhar)',
+    moduleFinanceTitle: 'Contemporary Financial Fiqh',
+    moduleFinanceDesc:
+      'Banking & savings certificates, installments & Murabaha, e-commerce & dropshipping, cards & digital wallets, stocks & crypto, gold, partnerships, insurance, savings circles, and modern Zakah.',
+    moduleMedicalTitle: 'Contemporary Medical & Patient Fiqh',
+    moduleMedicalDesc:
+      'Patient purification & prayer, medical fasting rulings & dialysis, medicines & vaccines, blood & organ donation, reconstructive & cosmetic surgery, psychiatry, pregnancy & IVF, and end-of-life care.',
+    moduleFatwasTitle: 'Verified Fatwas (Dar al-Ifta, Al-Azhar & Councils)',
     moduleFatwasDesc:
-      'Documented rulings from Dar al-Ifta and Al-Azhar Global Fatwa Center on worship, fasting, and contemporary daily life.',
+      'Documented rulings from Dar al-Ifta, Al-Azhar Global Fatwa Center, the International Fiqh Academy, and Muslims Abroad guidance.',
     moduleSunnahTitle: 'Complete Fiqh al-Sunnah & Quiz',
     moduleSunnahDesc:
       'Explore all three volumes of Sheikh Sayyid Sabiq’s classic Fiqh al-Sunnah with an interactive knowledge check.',
@@ -267,7 +290,13 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
     moduleFamilyTitle: 'Famille, Commerce Licite et Grandes Adorations',
     moduleFamilyDesc:
       'Mariage et droits des époux, commerce honnête, règles de la Zakat, jeûne, I’tikaf et Zakat al-Fitr.',
-    moduleFatwasTitle: 'Fatwas Vérifiées (Al-Azhar & Dar al-Ifta)',
+    moduleFinanceTitle: 'Fiqh des Transactions Financières Contemporaines',
+    moduleFinanceDesc:
+      'Banques et certificats, paiements échelonnés et Mourabaha, e-commerce, cartes et portefeuilles, actions, or, partenariats, assurances et Zakat moderne.',
+    moduleMedicalTitle: 'Fiqh Médical Contemporain et du Malade',
+    moduleMedicalDesc:
+      'Prière du malade, jeûne et actes médicaux, médicaments et vaccins, don de sang et d’organes, chirurgie réparatrice, psychiatrie, FIV et fin de vie.',
+    moduleFatwasTitle: 'Fatwas Vérifiées (Al-Azhar, Dar al-Ifta & Académies)',
     moduleFatwasDesc: 'Avis juridiques vérifiés sur l’adoration, le jeûne et la vie contemporaine.',
     moduleSunnahTitle: 'Encyclopédie Fiqh al-Sunnah & Quiz',
     moduleSunnahDesc: 'Les trois volumes de Fiqh al-Sunnah avec quiz interactif.',
@@ -325,7 +354,13 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
     moduleFamilyTitle: 'Familia, Comercio Lícito y Culto',
     moduleFamilyDesc:
       'Matrimonio y derechos conyugales, comercio honesto, Zakat, ayuno, I’tikaf y Zakat al-Fitr.',
-    moduleFatwasTitle: 'Fatuas Verificadas (Al-Azhar y Dar al-Ifta)',
+    moduleFinanceTitle: 'Fiqh Financiero Contemporáneo',
+    moduleFinanceDesc:
+      'Banca y certificados, compras a plazos y Murabaha, comercio electrónico, tarjetas, acciones, oro, sociedades, seguros y Zakat moderno.',
+    moduleMedicalTitle: 'Fiqh Médico Contemporáneo y del Enfermo',
+    moduleMedicalDesc:
+      'Oración del enfermo, ayuno y tratamientos médicos, medicamentos y vacunas, donación de sangre y órganos, cirugía reconstructiva, psiquiatría, FIV y fin de vida.',
+    moduleFatwasTitle: 'Fatuas Verificadas (Al-Azhar, Dar al-Ifta y Consejos)',
     moduleFatwasDesc: 'Dictámenes verificados sobre culto, ayuno y vida moderna.',
     moduleSunnahTitle: 'Fiqh al-Sunnah Completo y Cuestionario',
     moduleSunnahDesc: 'Los tres volúmenes de Fiqh al-Sunnah con evaluación interactiva.',
@@ -383,7 +418,13 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
     moduleFamilyTitle: 'Familie, Rechtmäßiger Handel & Gottesdienst',
     moduleFamilyDesc:
       'Eherecht und Barmherzigkeit, ehrlicher Handel, Zakat, Fasten, I’tikaf und Zakat al-Fitr.',
-    moduleFatwasTitle: 'Verifizierte Fatwas (Al-Azhar & Dar al-Ifta)',
+    moduleFinanceTitle: 'Zeitgenössisches Finanz-Fiqh',
+    moduleFinanceDesc:
+      'Banken & Zertifikate, Ratenkauf & Murabaha, E-Commerce, Karten & Wallets, Aktien & Krypto, Gold, Partnerschaften, Versicherungen & moderne Zakah.',
+    moduleMedicalTitle: 'Zeitgenössisches Medizin- & Kranken-Fiqh',
+    moduleMedicalDesc:
+      'Gebet des Kranken, Fasten & Behandlungen, Arzneien & Impfstoffe, Blut- & Organspende, rekonstruktive Chirurgie, Psychiatrie, IVF & Lebensende.',
+    moduleFatwasTitle: 'Verifizierte Fatwas (Al-Azhar, Dar al-Ifta & Räte)',
     moduleFatwasDesc: 'Belegte Rechtsgutachten zu Gottesdienst, Fasten und Alltagsfragen.',
     moduleSunnahTitle: 'Fiqh al-Sunnah & Wissensquiz',
     moduleSunnahDesc: 'Alle drei Bände von Fiqh al-Sunnah mit interaktivem Quiz.',
@@ -440,7 +481,11 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
       'Hasta ziyareti, yıkama ve kefenleme, dört tekbirli cenaze namazı, defin ve ölüye fayda veren ameller.',
     moduleFamilyTitle: 'Aile, Helal Kazanç ve Büyük İbadetler',
     moduleFamilyDesc: 'Evlilik hukuku, helal alışveriş, zekât ahkâmı, oruç, itikâf ve fitre.',
-    moduleFatwasTitle: 'Güvenilir Fetvalar (Ezher ve Darülifta)',
+    moduleFinanceTitle: 'Güncel Mali Muamelat Fıkhı',
+    moduleFinanceDesc: 'Bankalar, taksitli satış ve murâbaha, e-ticaret, kartlar, hisse ve kripto, altın, ortaklık, sigorta ve güncel zekât hükümleri.',
+    moduleMedicalTitle: 'Güncel Tıp ve Hasta Fıkhı',
+    moduleMedicalDesc: 'Hastanın namazı ve tahareti, oruç ve tıbbi uygulamalar, ilaç ve aşılar, kan ve organ bağışı, estetik cerrahi, psikiyatri, tüp bebek ve yoğun bakım.',
+    moduleFatwasTitle: 'Güvenilir Fetvalar (Ezher, Darülifta ve Kurullar)',
     moduleFatwasDesc: 'İbadet, oruç ve güncel meselelerde kaynaklı fetvalar.',
     moduleSunnahTitle: 'Fıkhu’s-Sünne Ansiklopedisi ve Test',
     moduleSunnahDesc: 'Üç ciltlik Fıkhu’s-Sünne ve etkileşimli bilgi testi.',
@@ -497,7 +542,11 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
       'Menjenguk orang sakit, memandikan & mengafani jenazah, shalat jenazah 4 takbir lengkap, pemakaman, dan sedekah jariyah.',
     moduleFamilyTitle: 'Keluarga, Muamalah Halal & Ibadah Utama',
     moduleFamilyDesc: 'Pernikahan & hak suami-istri, jual beli halal, zakat, puasa, i’tikaf, dan zakat fitrah.',
-    moduleFatwasTitle: 'Fatwa Terverifikasi (Al-Azhar & Dar al-Ifta)',
+    moduleFinanceTitle: 'Fikih Muamalah Keuangan Kontemporer',
+    moduleFinanceDesc: 'Bank & deposito, kredit & murabahah, e-commerce, kartu & dompet digital, saham & kripto, emas, kemitraan, asuransi, dan zakat modern.',
+    moduleMedicalTitle: 'Fikih Medis Kontemporer & Orang Sakit',
+    moduleMedicalDesc: 'Shalat orang sakit, puasa & tindakan medis, obat & vaksin, donor darah & organ, bedah rekonstruktif, psikiatri, bayi tabung, dan akhir hayat.',
+    moduleFatwasTitle: 'Fatwa Terverifikasi (Al-Azhar, Dar al-Ifta & Lembaga)',
     moduleFatwasDesc: 'Fatwa resmi seputar ibadah, puasa, dan persoalan kontemporer.',
     moduleSunnahTitle: 'Ensiklopedia Fiqih Sunnah & Kuis',
     moduleSunnahDesc: 'Tiga jilid Fiqih Sunnah karya Syaikh Sayyid Sabiq beserta kuis interaktif.',
@@ -554,7 +603,11 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
       'Visita al malato, lavaggio rituale e sudario, preghiera funebre con 4 Takbir, sepoltura e carità continua.',
     moduleFamilyTitle: 'Famiglia, Commercio Lecito e Culto',
     moduleFamilyDesc: 'Matrimonio e diritti coniugali, commercio onesto, Zakat, digiuno e I’tikaf.',
-    moduleFatwasTitle: 'Fatwa Verificate (Al-Azhar e Dar al-Ifta)',
+    moduleFinanceTitle: 'Fiqh Finanziario Contemporaneo',
+    moduleFinanceDesc: 'Banche e certificati, rate e Murabaha, e-commerce, carte e wallet, azioni, oro, società, assicurazioni e Zakat moderna.',
+    moduleMedicalTitle: 'Fiqh Medico Contemporaneo e del Malato',
+    moduleMedicalDesc: 'Preghiera del malato, digiuno e cure mediche, farmaci e vaccini, donazione di sangue e organi, chirurgia ricostruttiva, psichiatria, PMA e fine vita.',
+    moduleFatwasTitle: 'Fatwa Verificate (Al-Azhar, Dar al-Ifta e Consigli)',
     moduleFatwasDesc: 'Pareri verificati su culto, digiuno e vita contemporanea.',
     moduleSunnahTitle: 'Fiqh al-Sunnah Completo e Quiz',
     moduleSunnahDesc: 'I tre volumi di Fiqh al-Sunnah con quiz interattivo.',
@@ -611,7 +664,11 @@ export const FIQH_UI_LOCALES: Record<AppLocale, FiqhUiStrings> = {
       'Ziekenbezoek, rituele wassing en lijkwade stap voor stap, Djanazah-gebed met 4 Takbiers, begrafenis en doorlopende liefdadigheid.',
     moduleFamilyTitle: 'Gezin, Eerlijke Handel & Hoofdaanbidding',
     moduleFamilyDesc: 'Huwelijk en rechten, eerlijke handel, Zakaat, vasten, I’tikaf en Zakaat al-Fitr.',
-    moduleFatwasTitle: 'Geverifieerde Fatwa’s (Al-Azhar & Dar al-Ifta)',
+    moduleFinanceTitle: 'Hedendaagse Financiële Fiqh',
+    moduleFinanceDesc: 'Banken & certificaten, afbetaling & Murabaha, e-commerce, kaarten, aandelen, goud, partnerschappen, verzekeringen en moderne Zakaat.',
+    moduleMedicalTitle: 'Hedendaagse Medische & Patiënten-Fiqh',
+    moduleMedicalDesc: 'Gebed van de zieke, vasten & medische zorg, medicijnen & vaccins, bloed- & orgaandonatie, reconstructieve chirurgie, psychiatrie, IVF en levenseinde.',
+    moduleFatwasTitle: 'Geverifieerde Fatwa’s (Al-Azhar, Dar al-Ifta & Raden)',
     moduleFatwasDesc: 'Bevestigde uitspraken over aanbidding, vasten en moderne vraagstukken.',
     moduleSunnahTitle: 'Fiqh al-Sunnah Encyclopedie & Quiz',
     moduleSunnahDesc: 'Alle drie de delen van Fiqh al-Sunnah met interactieve quiz.',
@@ -2362,6 +2419,8 @@ export const FIQH_DAILY_CHAPTERS: FiqhDailyChapter[] = [
     studioQuoteEn: '“Whoever forgets while fasting and eats or drinks should complete their fast, for Allah has fed and given them drink.” — Agreed Upon',
     keywords: ['الصيام', 'المفطرات', 'الاعتكاف', 'ليلة القدر', 'زكاة الفطر', 'الحقن في رمضان', 'قطرة العين', 'fasting'],
   },
+  ...FIQH_CONTEMPORARY_FINANCE_CHAPTERS,
+  ...FIQH_MEDICAL_CHAPTERS,
 ];
 
 export const FIQH_DAILY_CHAPTER_MAP: Record<string, FiqhDailyChapter> = Object.fromEntries(

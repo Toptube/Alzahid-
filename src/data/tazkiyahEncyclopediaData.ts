@@ -1022,6 +1022,130 @@ export const TAZKIYAH_DOSSIERS: TazkiyahDossier[] = [
     keywordsAr: ['الإخلاص', 'التوبة', 'الخشوع', 'مراقبة الله', 'الاحسان', 'مقامات القلوب', 'توبة نصوح'],
     keywordsEn: ['ikhlas', 'sincerity', 'tawbah', 'repentance', 'khushu', 'ihsan'],
   },
+  {
+    id: 'futuh-al-ghayb-tawakkul',
+    axis: 'zahid-tawakkul',
+    titleAr: 'مختارات من «فتوح الغيب» (للشيخ عبد القادر الجيلاني): أصول التوكل واليقين والرضا',
+    titleEn: 'Selections from “Futuh al-Ghayb” (Sheikh Abd al-Qadir al-Jilani): Tawakkul, Certainty & Contentment',
+    subtitleAr: 'المقالات التربوية المنضبطة بالكتاب والسنّة في تحرير القلب من الخوف والتعلّق بغير الله',
+    subtitleEn: 'Mainstream Quran-and-Sunnah counsels on freeing the heart from anxiety and grounding trust solely in Allah',
+    summaryAr:
+      'يُعدّ كتاب «فتوح الغيب» للفقيه الحنبلي الواعظ الشيخ عبد القادر الجيلاني (رحمه الله) من أشهر كتب التزكية والوعظ العملي؛ وننتقي منه هنا خلاصة وصاياه المنضبطة بالكتاب والسنّة في التوكل الصادق، وحفظ الحدود الشرعية، وتحرير القلب من التعلق بالخلق.',
+    summaryEn:
+      'Selected mainstream moral counsels from Sheikh Abd al-Qadir al-Jilani’s “Futuh al-Ghayb”—anchored firmly in the Quran and Sahih Sunnah—on sincere Tawakkul, upholding Shariah boundaries, and freeing the heart from fear of creation.',
+    sections: [
+      {
+        headingAr: '١. الأصول الثلاثة التي لا بدّ لكل مؤمن منها (المقالة الأولى)',
+        headingEn: '1. The Three Essentials for Every Believer (Discourse 1)',
+        bodyAr:
+          'افتتح الشيخ عبد القادر الجيلاني «فتوح الغيب» بقاعدة ذهبية محكمة: «لا بد لكل مؤمن في سائر أحواله من ثلاثة أشياء: أمرٌ يمتثله، ونهيٌ يجتنبه، وقدرٌ يرضى به». فمن استقام على أوامر الشريعة الظاهرة، واجتنب المحرمات، ورضي بقضاء الله بعد بذل وسعه، استقرّ قلبه في طمأنينة دائمة لا تهزّها تقلبات الدنيا.',
+        bodyEn:
+          'Al-Jilani opens “Futuh al-Ghayb” with a timeless Sunni rule: “Every believer must uphold three realities in every state: a command to obey, a prohibition to avoid, and a divine decree to accept with contentment.” Balancing outward obedience with inward serenity anchors the heart.',
+      },
+      {
+        headingAr: '٢. تحرير القلب من تعلّقه بالخلق مع الأخذ بالأسباب',
+        headingEn: '2. Freeing the Heart from Depending on People While Taking Lawful Means',
+        bodyAr:
+          'يُنبّه «فتوح الغيب» أن أكثر هموم الإنسان تأتي من تعليق قلبه بالناس رجاءً وخوفاً؛ فإذا صدق التوكل عملتَ بيدك وجوارحك بأقوى الأسباب الشرعية، بينما بقي قلبك مطمئناً أن الرزق والنفع والضر بيد الله وحده، فلا يُذلّك طمع ولا يُفزعك تهديد.',
+        bodyEn:
+          'Much of human anxiety stems from attaching hope and fear to people rather than Allah. True Tawakkul puts your hands diligently to lawful means while keeping your heart assured that provision and protection belong exclusively to Allah.',
+      },
+      {
+        headingAr: '٣. ضابط المنهج الأزهري الوسطي في قراءة كتب التزكية',
+        headingEn: '3. Al-Azhar Moderation Standard for Reading Spiritual Counsel',
+        bodyAr:
+          'الميزان الحاكم عند أهل السنة والأزهر الشريف هو الكتاب والسنّة الصحيحة؛ فنأخذ من مواعظ العلماء والزهاد الصالحين ما أيقظ القلب ووافق الشرع (كالصدق، والتوكل، والزهد في الحرام، وحسن الخلق)، ونبتعد تماماً عن أي شطحات أو فلسفات غامضة لا أصل لها في الشرع.',
+        bodyEn:
+          'Mainstream Sunni/Al-Azhar guidance measures every spiritual counsel by the Quran and Sahih Sunnah: embracing clear lessons in sincerity, trust, and ethics while steering clear of speculative or philosophical mysticism.',
+      },
+    ],
+    quranVerseAr: '﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ ۚ إِنَّ اللَّهَ بَالِغُ أَمْرِهِ﴾',
+    quranRefAr: 'سورة الطلاق: ٣',
+    quranRefEn: 'Surah At-Talaq 65:3',
+    quranMeaningAr: 'ومن يفوّض أمره إلى الله مع الأخذ بالأسباب فإن الله كافيه وحافظه ومُبلّغه مراده بحكمته.',
+    quranMeaningEn: 'Whoever places true trust in Allah—Allah alone is sufficient for them.',
+    quranRef: { surah: 65, ayah: 3 },
+    hadithTextAr: 'قال ﷺ: «احْفَظِ اللَّهَ يَحْفَظْكَ، احْفَظِ اللَّهَ تَجِدْهُ تُجَاهَكَ، إِذَا سَأَلْتَ فَاسْأَلِ اللَّهَ، وَإِذَا اسْتَعَنْتَ فَاسْتَعِنْ بِاللَّهِ»',
+    hadithRefAr: 'سنن الترمذي: ٢٥١٦ — حديث حسن صحيح',
+    hadithTextEn: '“Be mindful of Allah and He will protect you; when you ask, ask Allah; and when you seek help, seek help from Allah.”',
+    hadithRefEn: 'Sunan al-Tirmidhi 2516 — Hasan Sahih',
+    practicalStepsAr: [
+      'ابدأ يومك بمراجعة الأصول الثلاثة: واجب أؤديه بإتقان، وذنب أجتنبه، وقدر أرضى به بعد بذل وسعي.',
+      'توقف عن تعليق أملك وخوفك بمزاج الناس، وجدّد يقينك أن الرزاق هو الله وحده.',
+    ],
+    practicalStepsEn: [
+      'Review the three pillars daily: a duty to perform well, a wrong to avoid, and a decree to accept calmly after effort.',
+      'Detach inner peace from people’s moods and anchor certainty in Allah alone.',
+    ],
+    goldenRuleAr: 'لا بد لكل مؤمن من ثلاثة أشياء: أمرٌ يمتثله، ونهيٌ يجتنبه، وقدرٌ يرضى به — وبها تطمئن الحياة.',
+    goldenRuleEn: 'Three essentials steady every believer: a command obeyed, a prohibition avoided, and a decree accepted with grace.',
+    sourceAr: 'مختارات منضبطة من «فتوح الغيب» للشيخ عبد القادر الجيلاني · وفق منهج الكتاب والسنّة والأزهر',
+    sourceEn: 'Mainstream Selections from “Futuh al-Ghayb” (Sheikh Abd al-Qadir al-Jilani) · Quran & Sunnah Standard',
+    keywordsAr: ['فتوح الغيب', 'عبد القادر الجيلاني', 'التوكل', 'الرضا بالقدر', 'تحرير القلب', 'أمر يمتثله ونهي يجتنبه', 'futuh al-ghayb'],
+    keywordsEn: ['futuh al-ghayb', 'abdul qadir jilani', 'tawakkul', 'contentment', 'trust in allah'],
+  },
+  {
+    id: 'futuh-al-ghayb-trials-sincerity',
+    axis: 'zahid-tawakkul',
+    titleAr: 'مختارات من «فتوح الغيب»: أدب الابتلاء وتحويل الشكوى إلى دعاء وإخلاص',
+    titleEn: 'Selections from “Futuh al-Ghayb”: Navigating Trials, Prayer & Sincerity',
+    subtitleAr: 'كيف يرى المؤمن حكمة الله في الشدائد، ويُطهّر قلبه من السخط والرياء بالتواضع والصدق',
+    subtitleEn: 'Seeing Allah’s wisdom in adversity, turning complaints into sincere prayer, and guarding humility',
+    summaryAr:
+      'يُقدّم الشيخ عبد القادر الجيلاني في مقالاته حول البلاء والصدق علاجاً عملياً للقلب المرهق: أن الابتلاء للمؤمن ليس إهانة بل تطهير ورفع درجات، وأن بثّ الشكوى لله في الدعاء أنفع وأكرم من التسخط عند الخلق.',
+    summaryEn:
+      'Practical heart therapy from “Futuh al-Ghayb”: trials purify rather than humiliate the believer, and pouring one’s sorrow out to Allah in prayer brings far greater relief than bitter complaining.',
+    sections: [
+      {
+        headingAr: '١. الابتلاء تطهير واصطفاء وليس إهانة',
+        headingEn: '1. Trials as Purification, Not Abandonment',
+        bodyAr:
+          'يُذكّر «فتوح الغيب» أن البلاء للمؤمن كالكِير الذي يُنقّي الذهب من الشوائب؛ فإذا نزل بك ضيق أو مرض أو خسارة، فاجعل أول خطوة مراجعة النفس بالتوبة، ثم الأخذ الجاد بأسباب العلاج والحل، مع الثبات والسكينة وحُسن الظن بأن الفرج قريب.',
+        bodyEn:
+          'Hardship refines a believer’s character like a furnace purifies gold: respond first with sincere reflection, pursue every practical remedy diligently, and hold firm to optimism that Allah’s relief is near.',
+      },
+      {
+        headingAr: '٢. تحويل الشكوى من الخلق إلى المناجاة والدعاء',
+        headingEn: '2. Turning Complaints into Intimate Supplication',
+        bodyAr:
+          'لا بأس بإخبار الطبيب أو الناصح الأمين بما يُعين على الحل، لكن إكثار الشكوى والتسخط على أقدار الله عند الناس يُضعف القلب ويُذهب السكينة؛ أما بثّ الحزن لله كما فعل نبي الله يعقوب عليه السلام ﴿إِنَّمَا أَشْكُو بَثِّي وَحُزْنِي إِلَى اللَّهِ﴾ فيفتح أبواب السكينة والمدد.',
+        bodyEn:
+          'Consulting a doctor or trusted advisor is wisdom, whereas endless bitter complaining drains serenity; voicing your sorrow directly to Allah—as Prophet Ya’qub did—opens doors of comfort and strength.',
+      },
+      {
+        headingAr: '٣. الصدق والإخلاص: ميزان قبول الأعمال',
+        headingEn: '3. Sincerity & Humility: The True Measure of Deeds',
+        bodyAr:
+          'من أنفع وصايا «فتوح الغيب» التواضع بعد الطاعة، فلا يُعجب العبد بصلاته ولا بصدقته بل يرى فيها فضل الله وتوفيقه، ويُخفي من أعمال الخير ما يكون خبيئةً بينه وبين ربه.',
+        bodyEn:
+          'Remain humble after every good deed, recognizing it as Allah’s gift rather than personal merit, and maintain quiet hidden acts of charity known only to Allah.',
+      },
+    ],
+    quranVerseAr: '﴿قَالَ إِنَّمَا أَشْكُو بَثِّي وَحُزْنِي إِلَى اللَّهِ وَأَعْلَمُ مِنَ اللَّهِ مَا لَا تَعْلَمُونَ﴾',
+    quranRefAr: 'سورة يوسف: ٨٦',
+    quranRefEn: 'Surah Yusuf 12:86',
+    quranMeaningAr: 'لا أبثّ همّي وحزني الشديد إلا إلى الله وحده، وأعلم من رحمته ولطفه وفرجه ما لا تعلمون.',
+    quranMeaningEn: 'I only complain of my suffering and grief to Allah, and I know from Allah what you do not know.',
+    quranRef: { surah: 12, ayah: 86 },
+    hadithTextAr: 'قال ﷺ: «عَجَبًا لِأَمْرِ الْمُؤْمِنِ، إِنَّ أَمْرَهُ كُلَّهُ خَيْرٌ... إِنْ أَصَابَتْهُ سَرَّاءُ شَكَرَ فَكَانَ خَيْرًا لَهُ، وَإِنْ أَصَابَتْهُ ضَرَّاءُ صَبَرَ فَكَانَ خَيْرًا لَهُ»',
+    hadithRefAr: 'صحيح مسلم: ٢٩٩٩',
+    hadithTextEn: '“How wondrous is the believer’s affair—all of it is good: if ease comes, they give thanks and it is good; if hardship comes, they persevere and it is good.”',
+    hadithRefEn: 'Sahih Muslim 2999',
+    practicalStepsAr: [
+      'عند أول ضيق اليوم، استبدل التذمر بركعتين ودعاء صادق بـ «إنما أشكو بثي وحزني إلى الله».',
+      'اجعل لك اليوم عملاً صالحاً خفياً لا يطّلع عليه أحد من الناس إلا الله.',
+    ],
+    practicalStepsEn: [
+      'At the next moment of stress today, trade complaining for two calm rak’ahs and sincere prayer.',
+      'Perform one quiet act of kindness today that nobody sees except Allah.',
+    ],
+    goldenRuleAr: 'الشكوى إلى الله عزٌ وفرج، والتسخط عند الخلق همٌّ وضعف؛ ومن صبر وأحسن الظن بالله رأى اللطف في قلب الشدة.',
+    goldenRuleEn: 'Pouring your heart out to Allah brings dignity and relief, and steady trust uncovers mercy inside every trial.',
+    sourceAr: 'مختارات منضبطة من «فتوح الغيب» للشيخ عبد القادر الجيلاني · صحيح مسلم · منهج الأزهر',
+    sourceEn: 'Mainstream Selections from “Futuh al-Ghayb” · Sahih Muslim · Al-Azhar Standard',
+    keywordsAr: ['فتوح الغيب', 'الابتلاء', 'الشكوى إلى الله', 'الصبر', 'الصدق', 'عبد القادر الجيلاني', 'trials', 'patience'],
+    keywordsEn: ['futuh al-ghayb', 'trials', 'patience', 'sincerity', 'complaining to allah'],
+  },
 ];
 
 /**

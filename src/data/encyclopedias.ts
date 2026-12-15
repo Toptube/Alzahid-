@@ -525,6 +525,32 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
       },
       {
+        id: 'fiqh-transactions',
+        title: { ar: 'فقه المعاملات المالية المعاصرة', en: 'Contemporary Financial Fiqh' },
+        summary: {
+          ar: 'أحكام البنوك والشهادات، التقسيط والمرابحة، التجارة الإلكترونية، البطاقات والمحافظ، الأسهم والكريبتو، الذهب، الشراكات، والتأمين والجمعية وزكاة المال المعاصرة.',
+          en: 'Banking & certificates, installments & Murabaha, e-commerce, cards & wallets, stocks & crypto, gold, partnerships, insurance & modern Zakah.',
+        },
+        focusTopics: {
+          ar: ['البنوك والشهادات', 'التقسيط والمرابحة', 'التجارة الإلكترونية', 'الأسهم والذهب والزكاة'],
+          en: ['Banking & finance', 'Murabaha & installments', 'E-commerce', 'Stocks, gold & Zakah'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-medical',
+        title: { ar: 'الفقه الطبي المعاصر وفقه المريض', en: 'Contemporary Medical & Patient Fiqh' },
+        summary: {
+          ar: 'طهارة وصلاة المريض والجبيرة، الصيام والمفطرات الطبية والغسيل الكلوي، التداوي واللقاحات، التبرع بالدم وزراعة الأعضاء، الجراحات التجميلية، الطب النفسي، الحمل والحقن المجهري، وموت الدماغ.',
+          en: 'Patient purification & prayer, medical fasting rulings & dialysis, medicines & vaccines, blood & organ donation, cosmetic surgery, psychiatry, pregnancy & IVF, and end-of-life care.',
+        },
+        focusTopics: {
+          ar: ['صلاة المريض والمفطرات', 'زراعة الأعضاء والتبرع بالدم', 'الطب النفسي والوسواس', 'الحقن المجهري وموت الدماغ'],
+          en: ['Patient prayer & fasting', 'Blood & organ donation', 'Psychiatry & mental health', 'IVF & end-of-life'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
         id: 'fiqh-family',
         title: { ar: 'فقه الأسرة والمعاملات والعبادات الكبرى', en: 'Family, Halal Trade & Major Worship' },
         summary: {
@@ -539,14 +565,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'fatwas',
-        title: { ar: 'الفتاوى والأحكام الموثّقة (دار الإفتاء والأزهر)', en: 'Verified Fatwas (Dar al-Ifta & Al-Azhar)' },
+        title: { ar: 'الفتاوى والأحكام الموثّقة (دار الإفتاء والأزهر والمجامع)', en: 'Verified Fatwas (Dar al-Ifta, Al-Azhar & Councils)' },
         summary: {
-          ar: 'فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر للفتوى في العبادات والصيام والاعتكاف والمعاملات والأسرة.',
-          en: 'Verified rulings from Dar al-Ifta & Al-Azhar Global Fatwa Center on worship, fasting, finance & family.',
+          ar: 'فتاوى معتمدة من دار الإفتاء المصرية ومركز الأزهر للفتوى ومجمع الفقه الإسلامي الدولي وفقه المغتربين في العبادات والصيام والمعاملات والفقه الطبي والأسرة.',
+          en: 'Verified rulings from Dar al-Ifta, Al-Azhar Global Fatwa Center, International Fiqh Academy & Muslims Abroad guidance.',
         },
         focusTopics: {
-          ar: ['دار الإفتاء والأزهر', 'فقه الصيام والاعتكاف', 'المعاملات المعاصرة', 'فقه الأسرة'],
-          en: ['Dar al-Ifta & Al-Azhar', 'Fasting & I’tikaf Fiqh', 'Modern finance', 'Family rulings'],
+          ar: ['دار الإفتاء والأزهر', 'مجمع الفقه الدولي', 'الفقه الطبي والمغتربين', 'المعاملات والصيام والأسرة'],
+          en: ['Dar al-Ifta & Al-Azhar', 'International Fiqh Academy', 'Medical & Abroad Fiqh', 'Finance, Fasting & Family'],
         },
         requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
       },

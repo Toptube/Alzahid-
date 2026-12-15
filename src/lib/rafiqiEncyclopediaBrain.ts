@@ -504,6 +504,14 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'جوامع الدعاء') ||
     fuzzyContainsPhrase(normRaw, 'الدعاء النبوي') ||
     rawLower.includes('jawami');
+  const asksFutuhatRabbaniyyah =
+    fuzzyContainsPhrase(normRaw, 'الفتوحات الربانية') ||
+    fuzzyContainsPhrase(normRaw, 'فتوحات ربانية') ||
+    fuzzyContainsPhrase(normRaw, 'ابن علان') ||
+    fuzzyContainsPhrase(normRaw, 'الاذكار النووية') ||
+    fuzzyContainsPhrase(normRaw, 'شرح الاذكار') ||
+    rawLower.includes('futuhat rabbaniyyah') ||
+    rawLower.includes('ibn allan');
 
   for (const d of COMPREHENSIVE_VERIFIED_DUAS) {
     const m = scoreDocumentAgainstQuery(userMessage, {
@@ -516,6 +524,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
       (asksDeceased && d.volume === 'deceased_janazah_grave' ? 32 : 0) +
       (asksAnsweredTimes && d.volume === 'answered_dua_times' ? 32 : 0) +
       (asksGreatestName && d.volume === 'greatest_name' ? 36 : 0) +
+      (asksFutuhatRabbaniyyah && d.volume === 'futuhat_rabbaniyyah' ? 38 : 0) +
       (asksRuqyah && d.volume === 'ruqyah_shariyyah' ? 36 : 0) +
       (asksTravelWeather && d.volume === 'travel_home_weather' ? 34 : 0) +
       (asksMarriageOffspring && d.volume === 'marriage_offspring' ? 34 : 0) +
@@ -540,13 +549,22 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // 0c. Verified Fatwas (Dar al-Ifta, Al-Azhar Fatwa Center, Fasting/I'tikaf, Contemporary)
+  // 0c. Verified Fatwas (Dar al-Ifta, Al-Azhar Fatwa Center, International Fiqh Academy, Medical & Abroad)
   const asksFatwaBroad =
     fuzzyContainsPhrase(normRaw, 'الفتاوى') ||
     fuzzyContainsPhrase(normRaw, 'دار الافتاء') ||
+    fuzzyContainsPhrase(normRaw, 'مجمع الفقه') ||
     fuzzyContainsPhrase(normRaw, 'فقه الصيام') ||
     fuzzyContainsPhrase(normRaw, 'الاعتكاف') ||
-    rawLower.includes('fatwa');
+    fuzzyContainsPhrase(normRaw, 'فقه المغتربين') ||
+    fuzzyContainsPhrase(normRaw, 'المغتربين') ||
+    fuzzyContainsPhrase(normRaw, 'الاقليات') ||
+    fuzzyContainsPhrase(normRaw, 'لحم حلال') ||
+    fuzzyContainsPhrase(normRaw, 'ذبائح اهل الكتاب') ||
+    fuzzyContainsPhrase(normRaw, 'الصيام في اوروبا') ||
+    rawLower.includes('fatwa') ||
+    rawLower.includes('halal meat') ||
+    rawLower.includes('muslims abroad');
   for (const fw of VERIFIED_FATWAS) {
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${fw.questionAr} ${fw.questionEn}`,
@@ -566,8 +584,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ),
         route: { view: 'encyclopedia', slug: 'fiqh', branchId: 'fatwas' },
         score: sc + 8,
-        introAr: 'إليك الإجابة الشرعية الموثّقة من «باب الفتاوى والأحكام» (دار الإفتاء المصرية ومركز الأزهر للفتوى):',
-        introEn: 'Here is the verified ruling from Dar al-Ifta & Al-Azhar Fatwa Center:',
+        introAr: 'إليك الإجابة الشرعية الموثّقة من «موسوعة الفتاوى والأحكام» (دار الإفتاء المصرية والأزهر ومجمع الفقه الدولي):',
+        introEn: 'Here is the verified ruling from Dar al-Ifta, Al-Azhar & the International Fiqh Academy:',
         isFatwa: true,
       });
     }
@@ -1456,6 +1474,72 @@ export function searchRafiqiEncyclopediaBrain(params: {
     rawLower.includes('sujud al-sahw') ||
     rawLower.includes('daily muslim fiqh');
 
+  const asksFinanceBroad =
+    fuzzyContainsPhrase(normRaw, 'المعاملات المالية') ||
+    fuzzyContainsPhrase(normRaw, 'فوائد البنوك') ||
+    fuzzyContainsPhrase(normRaw, 'شهادات الادخار') ||
+    fuzzyContainsPhrase(normRaw, 'الشهادات البنكية') ||
+    fuzzyContainsPhrase(normRaw, 'البيع بالتقسيط') ||
+    fuzzyContainsPhrase(normRaw, 'المرابحة') ||
+    fuzzyContainsPhrase(normRaw, 'التجارة الالكترونية') ||
+    fuzzyContainsPhrase(normRaw, 'الدروبشيبينغ') ||
+    fuzzyContainsPhrase(normRaw, 'التسويق بالعمولة') ||
+    fuzzyContainsPhrase(normRaw, 'بطاقة الائتمان') ||
+    fuzzyContainsPhrase(normRaw, 'الكريدت كارد') ||
+    fuzzyContainsPhrase(normRaw, 'العملات الرقمية') ||
+    fuzzyContainsPhrase(normRaw, 'البيتكوين') ||
+    fuzzyContainsPhrase(normRaw, 'الكريبتو') ||
+    fuzzyContainsPhrase(normRaw, 'الفوركس') ||
+    fuzzyContainsPhrase(normRaw, 'سبائك الذهب') ||
+    fuzzyContainsPhrase(normRaw, 'استبدال الذهب') ||
+    fuzzyContainsPhrase(normRaw, 'الجمعية الشهرية') ||
+    fuzzyContainsPhrase(normRaw, 'التأمين الصحي') ||
+    fuzzyContainsPhrase(normRaw, 'زكاة الشهادات') ||
+    fuzzyContainsPhrase(normRaw, 'الملكية الفكرية') ||
+    rawLower.includes('islamic finance') ||
+    rawLower.includes('murabaha') ||
+    rawLower.includes('dropshipping') ||
+    rawLower.includes('credit card') ||
+    rawLower.includes('crypto') ||
+    rawLower.includes('forex');
+
+  const asksMedicalFiqhBroad =
+    fuzzyContainsPhrase(normRaw, 'الفقه الطبي') ||
+    fuzzyContainsPhrase(normRaw, 'فقه المريض') ||
+    fuzzyContainsPhrase(normRaw, 'صلاة المريض') ||
+    fuzzyContainsPhrase(normRaw, 'الجبيرة') ||
+    fuzzyContainsPhrase(normRaw, 'القسطرة') ||
+    fuzzyContainsPhrase(normRaw, 'المفطرات الطبية') ||
+    fuzzyContainsPhrase(normRaw, 'بخاخ الربو') ||
+    fuzzyContainsPhrase(normRaw, 'الانسولين') ||
+    fuzzyContainsPhrase(normRaw, 'الغسيل الكلوي') ||
+    fuzzyContainsPhrase(normRaw, 'التبرع بالدم') ||
+    fuzzyContainsPhrase(normRaw, 'زراعة الاعضاء') ||
+    fuzzyContainsPhrase(normRaw, 'نقل الاعضاء') ||
+    fuzzyContainsPhrase(normRaw, 'عمليات التجميل') ||
+    fuzzyContainsPhrase(normRaw, 'تقويم الاسنان') ||
+    fuzzyContainsPhrase(normRaw, 'الطب النفسي') ||
+    fuzzyContainsPhrase(normRaw, 'الوسواس القهري') ||
+    fuzzyContainsPhrase(normRaw, 'الاكتئاب') ||
+    fuzzyContainsPhrase(normRaw, 'تنظيم الاسرة') ||
+    fuzzyContainsPhrase(normRaw, 'الحقن المجهري') ||
+    fuzzyContainsPhrase(normRaw, 'اطفال الانابيب') ||
+    fuzzyContainsPhrase(normRaw, 'الاجهاض') ||
+    fuzzyContainsPhrase(normRaw, 'موت الدماغ') ||
+    fuzzyContainsPhrase(normRaw, 'رفع الاجهزة') ||
+    fuzzyContainsPhrase(normRaw, 'القتل الرحيم') ||
+    fuzzyContainsPhrase(normRaw, 'اللقاحات') ||
+    fuzzyContainsPhrase(normRaw, 'التداوي') ||
+    rawLower.includes('medical fiqh') ||
+    rawLower.includes('organ donation') ||
+    rawLower.includes('blood donation') ||
+    rawLower.includes('cosmetic surgery') ||
+    rawLower.includes('psychiatry') ||
+    rawLower.includes('mental health') ||
+    rawLower.includes('ivf') ||
+    rawLower.includes('brain death') ||
+    rawLower.includes('dialysis');
+
   for (const ch of FIQH_DAILY_CHAPTERS) {
     const stepsText = ch.steps.map((s) => `${s.titleAr} ${s.detailAr} ${s.titleEn} ${s.detailEn}`).join(' ');
     const quranText = ch.quranEvidences
@@ -1467,7 +1551,9 @@ export function searchRafiqiEncyclopediaBrain(params: {
       body: `${quranText} ${ch.hadithEvidence.arabicText} ${stepsText} ${ch.editorialSummaryAr} ${ch.editorialSummaryEn}`,
     });
     const kwHit = ch.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
-    const sc = (m?.score || 0) + (kwHit ? 26 : 0) + (asksDailyFiqhBroad ? 14 : 0);
+    const finBoost = asksFinanceBroad && ch.moduleId === 'contemporary_finance' ? 24 : 0;
+    const medBoost = asksMedicalFiqhBroad && ch.moduleId === 'contemporary_medical' ? 26 : 0;
+    const sc = (m?.score || 0) + (kwHit ? 26 : 0) + (asksDailyFiqhBroad ? 14 : 0) + finBoost + medBoost;
 
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       const firstQ = ch.quranEvidences[0];
@@ -1478,13 +1564,21 @@ export function searchRafiqiEncyclopediaBrain(params: {
           ? 'الفقه والشريعة · فقه المسلم اليومي'
           : ch.moduleId === 'janazah'
             ? 'الفقه والشريعة · فقه الجنائز'
-            : 'الفقه والشريعة · الأسرة والمعاملات';
+            : ch.moduleId === 'contemporary_finance'
+              ? 'الفقه والشريعة · المعاملات المالية المعاصرة'
+              : ch.moduleId === 'contemporary_medical'
+                ? 'الفقه والشريعة · الفقه الطبي المعاصر'
+                : 'الفقه والشريعة · الأسرة والمعاملات';
       const modLabelEn =
         ch.moduleId === 'daily'
           ? 'Fiqh & Shariah · Daily Muslim Guide'
           : ch.moduleId === 'janazah'
             ? 'Fiqh & Shariah · Funeral Fiqh'
-            : 'Fiqh & Shariah · Family & Halal Trade';
+            : ch.moduleId === 'contemporary_finance'
+              ? 'Fiqh & Shariah · Contemporary Financial Fiqh'
+              : ch.moduleId === 'contemporary_medical'
+                ? 'Fiqh & Shariah · Contemporary Medical Fiqh'
+                : 'Fiqh & Shariah · Family & Halal Trade';
 
       newEncHits.push({
         id: `tool:fiqh_daily:${ch.id}`,

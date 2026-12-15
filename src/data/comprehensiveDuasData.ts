@@ -1,9 +1,11 @@
 import type { QuranVerseRef } from '../lib/humanAdhkarAudioService';
 import { COMPREHENSIVE_VERIFIED_DUAS_PART2 } from './comprehensiveDuasDataPart2';
+import { FUTUHAT_RABBANIYYAH_ENTRIES } from './futuhatRabbaniyyahData';
 
 export type DuaVolumeId =
   | 'quranic'
   | 'greatest_name'
+  | 'futuhat_rabbaniyyah'
   | 'prophetic_jawami'
   | 'ruqyah_shariyyah'
   | 'qunut'
@@ -39,6 +41,7 @@ export const DUA_VOLUMES: Array<{ id: DuaVolumeId | 'all'; ar: string; en: strin
   { id: 'all', ar: 'جميع مجلدات الدعاء', en: 'All Dua Volumes' },
   { id: 'quranic', ar: 'أدعية القرآن الكريم الجامعة', en: 'Comprehensive Quranic Duas' },
   { id: 'greatest_name', ar: 'أدعية الاسم الأعظم الخمسة الصحيحة', en: 'The 5 Authentic Greatest-Name Duas' },
+  { id: 'futuhat_rabbaniyyah', ar: 'الفتوحات الربانية على الأذكار النووية (لابن علان)', en: 'Al-Futuhat al-Rabbaniyyah on Nawawi’s Adhkar (Ibn Allan)' },
   { id: 'prophetic_jawami', ar: 'جوامع الدعاء النبوي الصحيح', en: 'Authentic Prophetic Jawami' },
   { id: 'ruqyah_shariyyah', ar: 'الرقية الشرعية الكاملة بضوابطها', en: 'Complete Authentic Ruqyah Shariyyah' },
   { id: 'qunut', ar: 'أدعية القنوت (الوتر والنوازل)', en: 'Qunut Supplications (Witr & Trials)' },
@@ -1437,4 +1440,5 @@ export const COMPREHENSIVE_VERIFIED_DUAS: VerifiedDuaEntry[] = [
     quranRef: { surah: 17, fromAyah: 24 },
   },
   ...COMPREHENSIVE_VERIFIED_DUAS_PART2,
+  ...FUTUHAT_RABBANIYYAH_ENTRIES,
 ];
