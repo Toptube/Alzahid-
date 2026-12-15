@@ -41,6 +41,12 @@ import {
   type TazkiyahDossier,
 } from '../../data/tazkiyahEncyclopediaData';
 import { TAZKIYAH_TRACKS, type TazkiyahTrack } from '../../data/tazkiyahTracksData';
+import {
+  PROPHETIC_ADAB_CHAPTERS,
+  PROPHETIC_ADAB_UI,
+  type PropheticAdabChapter,
+} from '../../data/propheticAdabData';
+import { PropheticAdabWorkspace } from './PropheticAdabWorkspace';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { formatDigits } from '../../lib/arabicDigits';
 import { parseQuranRefFromSource } from '../../lib/humanAdhkarAudioService';
@@ -79,6 +85,7 @@ function saveTrackProgress(map: ProgressMap): void {
 
 type TazkiyahSectionKey =
   | 'hub'
+  | 'prophetic-adab'
   | 'zahid-tawakkul'
   | 'prophetic-ethics'
   | 'soul-levels'
@@ -606,6 +613,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   const [returnSection, setReturnSection] = useState<TazkiyahSectionKey>('hub');
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
   const [selectedHeartCardId, setSelectedHeartCardId] = useState<string | null>(null);
+  const [selectedAdabChapterId, setSelectedAdabChapterId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Search states
@@ -638,6 +646,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   useEffect(() => {
     if (!initialBranchId) return;
     if (
+      initialBranchId === 'prophetic-adab' ||
       initialBranchId === 'zahid-tawakkul' ||
       initialBranchId === 'prophetic-ethics' ||
       initialBranchId === 'soul-levels' ||
@@ -646,6 +655,17 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       initialBranchId === 'tazkiyah-quiz'
     ) {
       setActiveSection(initialBranchId);
+      setSelectedDossierId(null);
+      setSelectedHeartCardId(null);
+      setSelectedAdabChapterId(null);
+      scrollToTop();
+      return;
+    }
+
+    const directAdabChapter = PROPHETIC_ADAB_CHAPTERS.find((c) => c.id === initialBranchId);
+    if (directAdabChapter) {
+      setActiveSection('prophetic-adab');
+      setSelectedAdabChapterId(directAdabChapter.id);
       setSelectedDossierId(null);
       setSelectedHeartCardId(null);
       scrollToTop();
@@ -658,6 +678,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       setActiveSection(directDossier.axis);
       setSelectedDossierId(directDossier.id);
       setSelectedHeartCardId(null);
+      setSelectedAdabChapterId(null);
       scrollToTop();
       return;
     }
@@ -668,6 +689,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       setActiveSection('heart-cards');
       setSelectedDossierId(null);
       setSelectedHeartCardId(directCard.id);
+      setSelectedAdabChapterId(null);
       scrollToTop();
       return;
     }
@@ -678,6 +700,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       setActiveSection('tazkiyah-tracks');
       setSelectedDossierId(null);
       setSelectedHeartCardId(null);
+      setSelectedAdabChapterId(null);
       scrollToTop();
     }
   }, [initialBranchId]);
@@ -686,6 +709,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
     setActiveSection('hub');
     setSelectedDossierId(null);
     setSelectedHeartCardId(null);
+    setSelectedAdabChapterId(null);
     scrollToTop();
   };
 
@@ -693,12 +717,21 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
     setActiveSection(sec);
     setSelectedDossierId(null);
     setSelectedHeartCardId(null);
+    setSelectedAdabChapterId(null);
     if (sec === 'tazkiyah-quiz') {
       setQuizIndex(0);
       setSelectedOption(null);
       setQuizScore(0);
       setQuizFinished(false);
     }
+    scrollToTop();
+  };
+
+  const openAdabChapter = (ch: PropheticAdabChapter) => {
+    setSelectedDossierId(null);
+    setSelectedHeartCardId(null);
+    setSelectedAdabChapterId(ch.id);
+    setActiveSection('prophetic-adab');
     scrollToTop();
   };
 
@@ -747,7 +780,13 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
 
   const hubSearchResults = useMemo(() => {
     const q = normalizeArabicText(hubSearch.trim()).toLowerCase();
-    if (!q) return { dossiers: [] as TazkiyahDossier[], cards: [] as HeartHealingCard[] };
+    if (!q) {
+      return {
+        dossiers: [] as TazkiyahDossier[],
+        cards: [] as HeartHealingCard[],
+        adabChapters: [] as PropheticAdabChapter[],
+      };
+    }
 
     const dossiers = TAZKIYAH_DOSSIERS.filter((d) => {
       const hay = normalizeArabicText(
@@ -763,8 +802,15 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       return hay.includes(q);
     });
 
-    return { dossiers, cards };
-  }, [hubSearch]);
+    const adabChapters = PROPHETIC_ADAB_CHAPTERS.filter((ch) => {
+      const hay = normalizeArabicText(
+        `${ch.title.ar} ${ch.title[locale] || ch.title.en} ${ch.summaryByLocale.ar} ${ch.summaryByLocale[locale] || ch.summaryByLocale.en} ${ch.goldenRuleAr} ${ch.goldenRuleEn} ${ch.keywords.join(' ')}`
+      ).toLowerCase();
+      return hay.includes(q);
+    });
+
+    return { dossiers, cards, adabChapters };
+  }, [hubSearch, locale]);
 
   const filteredHeartCards = useMemo(() => {
     const q = normalizeArabicText(heartSearch.trim()).toLowerCase();
@@ -1939,8 +1985,23 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   }
 
   // =========================================================================
-  // LEVEL 1 — TAZKIYAH & ETHICS STANDALONE HUB (6 CLEAN EDITORIAL HUB CARDS)
+  // LEVEL 2F — PROPHETIC ADAB & EVERYDAY ETHICS ENCYCLOPEDIA (10 CHAPTERS)
   // =========================================================================
+  if (activeSection === 'prophetic-adab') {
+    return (
+      <div ref={topRef}>
+        <PropheticAdabWorkspace
+          initialChapterId={selectedAdabChapterId || undefined}
+          onBackToTazkiyah={openHub}
+        />
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LEVEL 1 — TAZKIYAH & ETHICS STANDALONE HUB (FEATURED ADAB + 6 HUB CARDS)
+  // =========================================================================
+  const adabUi = PROPHETIC_ADAB_UI[locale] || PROPHETIC_ADAB_UI.en;
   const axisCount = (axis: TazkiyahAxisKey) =>
     TAZKIYAH_DOSSIERS.filter((d) => d.axis === axis).length;
 
@@ -2024,14 +2085,34 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       {/* INSTANT SEARCH RESULTS */}
       {hubSearch.trim() && (
         <section className="space-y-3">
-          {hubSearchResults.dossiers.length === 0 && hubSearchResults.cards.length === 0 ? (
+          {hubSearchResults.dossiers.length === 0 &&
+          hubSearchResults.cards.length === 0 &&
+          hubSearchResults.adabChapters.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center text-sm text-[var(--text-secondary)]">
               {isAr
-                ? 'لم نعثر على نتائج مطابقة — جرّب كلمات مثل: الزهد، التوكل، مراتب النفس، أخلاق الفرسان، القلق، الحسد.'
-                : 'No matching results—try: Zuhd, Tawakkul, soul levels, chivalry, anxiety, envy.'}
+                ? 'لم نعثر على نتائج مطابقة — جرّب كلمات مثل: آداب الطعام، الجار، الاستئذان، الطريق، الإتقان، الزهد، التوكل، مراتب النفس، القلق، الحسد.'
+                : 'No matching results—try: table manners, neighbors, permission, work mastery, Zuhd, Tawakkul, soul levels, anxiety, envy.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {hubSearchResults.adabChapters.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => openAdabChapter(ch)}
+                  className="text-start rounded-2xl border border-emerald-700/35 bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 space-y-1.5 cursor-pointer"
+                >
+                  <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    {adabUi.heading}
+                  </div>
+                  <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
+                    {ch.title[locale] || (isAr ? ch.title.ar : ch.title.en)}
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                    {ch.summaryByLocale[locale] || (isAr ? ch.summaryByLocale.ar : ch.summaryByLocale.en)}
+                  </p>
+                </button>
+              ))}
               {hubSearchResults.dossiers.map((d) => (
                 <button
                   key={d.id}
@@ -2072,6 +2153,38 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
           )}
         </section>
       )}
+
+      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — PROPHETIC ADAB & EVERYDAY ETHICS (10 CHAPTERS) */}
+      <button
+        type="button"
+        onClick={() => openSection('prophetic-adab')}
+        className="group w-full text-start rounded-3xl border border-emerald-700/40 bg-gradient-to-br from-emerald-950/10 via-[var(--bg-surface)] to-[var(--zahed-gold)]/10 hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-colors shadow-xs"
+      >
+        <div className="flex items-start gap-4 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              <span>{adabUi.kicker}</span>
+              <span>·</span>
+              <span>
+                {formatDigits(PROPHETIC_ADAB_CHAPTERS.length, isAr)} {adabUi.chaptersWord}
+              </span>
+            </div>
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+              {adabUi.heading}
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-3xl">
+              {adabUi.subheading}
+            </p>
+          </div>
+        </div>
+        <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs sm:text-sm font-bold shrink-0 self-start sm:self-center">
+          <span>{ui.openSection}</span>
+          <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+        </div>
+      </button>
 
       {/* 6 CLEAN EDITORIAL HUB CARDS */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -25,6 +25,7 @@ import {
 } from '../data/womanYouthRelationsSuiteData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
 import { FIQH_DAILY_CHAPTERS } from '../data/fiqhDailyEncyclopediaData';
+import { PROPHETIC_ADAB_CHAPTERS } from '../data/propheticAdabData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
@@ -1628,6 +1629,97 @@ export function searchRafiqiEncyclopediaBrain(params: {
           'إليك البيان الفقهي الموثّق خطوة بخطوة من موسوعة «الفقه والشريعة وفقه المسلم اليومي» (على هدي الكتاب والسنّة ومنهج المذاهب الأربعة والأزهر الشريف):',
         introEn:
           'Here is the verified step-by-step guidance from the Fiqh & Daily Muslim Encyclopedia (grounded in Quran, Sahih Sunnah, and mainstream Sunni scholarship):',
+      });
+    }
+  }
+
+  // 0e-bis. Prophetic Adab & Everyday Ethics Encyclopedia (10 chapters, 9 languages, Tazkiyah hub)
+  const asksPropheticAdabBroad =
+    fuzzyContainsPhrase(normRaw, 'اداب الطعام') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الشراب') ||
+    fuzzyContainsPhrase(normRaw, 'اداب المائده') ||
+    fuzzyContainsPhrase(normRaw, 'اداب السلام') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الاستئذان') ||
+    fuzzyContainsPhrase(normRaw, 'الاستئذان') ||
+    fuzzyContainsPhrase(normRaw, 'دخول البيوت') ||
+    fuzzyContainsPhrase(normRaw, 'اداب المجالس') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الحديث') ||
+    fuzzyContainsPhrase(normRaw, 'كفاره المجلس') ||
+    fuzzyContainsPhrase(normRaw, 'حقوق الجار') ||
+    fuzzyContainsPhrase(normRaw, 'اكرام الضيف') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الجوار') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الطريق') ||
+    fuzzyContainsPhrase(normRaw, 'اماطه الاذي') ||
+    fuzzyContainsPhrase(normRaw, 'اداب القياده') ||
+    fuzzyContainsPhrase(normRaw, 'اتقان العمل') ||
+    fuzzyContainsPhrase(normRaw, 'الوفاء بالمواعيد') ||
+    fuzzyContainsPhrase(normRaw, 'اداب العمل') ||
+    fuzzyContainsPhrase(normRaw, 'اداب البيت') ||
+    fuzzyContainsPhrase(normRaw, 'توقير الكبير') ||
+    fuzzyContainsPhrase(normRaw, 'عياده المريض') ||
+    fuzzyContainsPhrase(normRaw, 'جبر الخواطر') ||
+    fuzzyContainsPhrase(normRaw, 'اداب التعزيه') ||
+    fuzzyContainsPhrase(normRaw, 'الرحمه بالحيوان') ||
+    fuzzyContainsPhrase(normRaw, 'الرفق بالحيوان') ||
+    fuzzyContainsPhrase(normRaw, 'الرفق بالبيئه') ||
+    fuzzyContainsPhrase(normRaw, 'التواصل الرقمي') ||
+    fuzzyContainsPhrase(normRaw, 'اداب الهاتف') ||
+    fuzzyContainsPhrase(normRaw, 'السوشيال ميديا') ||
+    fuzzyContainsPhrase(normRaw, 'الاداب النبويه') ||
+    fuzzyContainsPhrase(normRaw, 'الاخلاق النبويه') ||
+    rawLower.includes('prophetic etiquette') ||
+    rawLower.includes('prophetic adab') ||
+    rawLower.includes('table manners') ||
+    rawLower.includes('digital etiquette') ||
+    rawLower.includes('visiting the sick') ||
+    rawLower.includes('mercy to animals') ||
+    rawLower.includes('rights of the road') ||
+    rawLower.includes('work mastery');
+
+  for (const ch of PROPHETIC_ADAB_CHAPTERS) {
+    const etiquettesText = ch.etiquettes
+      .map((e) => `${e.titleAr} ${e.detailAr} ${e.titleEn} ${e.detailEn}`)
+      .join(' ');
+    const hadithText = ch.hadithEvidences
+      .map((h) => `${h.arabicText} ${h.translationEn} ${h.sourceAr} ${h.sourceEn}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title[replyLocale] || ch.title.en} ${ch.goldenRuleAr} ${ch.goldenRuleEn}`,
+      subtitle: `${ch.summaryByLocale.ar} ${ch.summaryByLocale[replyLocale] || ch.summaryByLocale.en} ${ch.keywords.join(' ')}`,
+      body: `${ch.quranEvidence.surahNameAr} ${ch.quranEvidence.arabicText} ${ch.quranEvidence.translationEn} ${hadithText} ${etiquettesText} ${ch.everydaySummaryAr} ${ch.everydaySummaryEn}`,
+    });
+    const kwHit = ch.keywords.some((kw) => fuzzyContainsPhrase(normRaw, normalizeArabicText(kw)));
+    const sc = (m?.score || 0) + (kwHit ? 28 : 0) + (asksPropheticAdabBroad ? 18 : 0);
+
+    if (sc >= (mode === 'high_priority' ? 28 : 18)) {
+      const qEv = ch.quranEvidence;
+      const firstRef = ch.references[0];
+      const localizedTitle = ch.title[replyLocale] || (isAr ? ch.title.ar : ch.title.en);
+      const localizedSummary =
+        ch.summaryByLocale[replyLocale] || (isAr ? ch.summaryByLocale.ar : ch.summaryByLocale.en);
+
+      newEncHits.push({
+        id: `tool:prophetic_adab:${ch.id}`,
+        kind: 'quran',
+        surahNumber: qEv.surah,
+        ayahNumber: qEv.ayah,
+        sectionLabel: isAr
+          ? 'التزكية والأخلاق · موسوعة الآداب النبوية اليومية'
+          : 'Tazkiyah & Ethics · Prophetic Etiquette Encyclopedia',
+        reference: `${localizedTitle} · ${isAr ? firstRef.bookAr : firstRef.bookEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ch.goldenRuleAr} — ${ch.everydaySummaryAr} ﴿${qEv.arabicText}﴾ (${qEv.surahNameAr}: ${qEv.ayah}${qEv.endAyah ? `-${qEv.endAyah}` : ''})`
+            : `${ch.goldenRuleEn} — ${localizedSummary} "${qEv.translationEn}" (${qEv.surahNameEn} ${qEv.surah}:${qEv.ayah}${qEv.endAyah ? `-${qEv.endAyah}` : ''})`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: ch.id },
+        score: sc + 12,
+        isFatwa: false,
+        introAr:
+          'إليك الهدي النبوي الموثّق من «موسوعة الآداب والأخلاق النبوية اليومية» (على هدي القرآن الكريم والأدب المفرد ورياض الصالحين والسنّة الصحيحة):',
+        introEn:
+          'Here is the verified Prophetic guidance from the Encyclopedia of Prophetic Etiquette & Everyday Ethics (grounded in the Quran, Al-Adab al-Mufrad, Riyad as-Salihin, and Sahih Sunnah):',
       });
     }
   }

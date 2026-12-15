@@ -2292,28 +2292,41 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     title: { ar: 'التزكية والأخلاق وبناء النفس', en: 'Tazkiyah, Ethics & Heart Purification' },
     shortTitle: { ar: 'التزكية والأخلاق', en: 'Tazkiyah & Ethics' },
     subtitle: {
-      ar: 'الزهد الحقيقي، الفرق بين التوكل والتواكل، أخلاق النبي والفرسان والصحابة، مراتب النفس السبع، ١٠ بطاقات علاج قلبي، مسارات ٧ أيام، واختبار الوعي',
-      en: 'True Zuhd, Tawakkul vs. Tawakul, Prophetic & Chivalry Ethics, 7 Levels of the Soul, 10 Heart Healing Cards, 7-Day Tracks & Quiz',
+      ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب)، الزهد الحقيقي والتوكل مقابل التواكل، أخلاق النبي والفرسان والصحابة، مراتب النفس السبع، ١٠ بطاقات علاج قلبي، مسارات ٧ أيام، واختبار الوعي',
+      en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters), True Zuhd, Tawakkul vs. Tawakul, Prophetic & Chivalry Ethics, 7 Soul Levels, 10 Heart Healing Cards, 7-Day Tracks & Quiz',
     },
     mission: {
-      ar: 'تقديم منهج تزكيةٍ وأخلاقٍ متوازنٍ يقوم على روح «الزاهد» (الزهد ليس فراغ اليد من الدنيا بل فراغ القلب منها)، والجمع بين التوكل الصادق وعمارة الأرض، وبناء النفس عبر مراتبها السبع بالقرآن والسنّة الصحيحة.',
-      en: 'Deliver a balanced Quran-and-Sunnah curriculum of Zuhd, active Tawakkul, Prophetic and Sahabah ethics, the 7 levels of the soul, heart-healing cards, and practical daily transformation.',
+      ar: 'تقديم منهج تزكيةٍ وأخلاقٍ متوازنٍ يقوم على روح «الزاهد» (الزهد ليس فراغ اليد من الدنيا بل فراغ القلب منها)، والجمع بين التوكل الصادق وعمارة الأرض، والآداب النبوية اليومية، وبناء النفس عبر مراتبها السبع بالقرآن والسنّة الصحيحة.',
+      en: 'Deliver a balanced Quran-and-Sunnah curriculum of everyday Prophetic etiquette, Zuhd, active Tawakkul, Prophetic and Sahabah ethics, the 7 levels of the soul, heart-healing cards, and practical daily transformation.',
     },
     whatYouWillFind: {
       ar: [
+        'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب: الطعام والمائدة، السلام والاستئذان، المجالس وحفظ اللسان، الجوار والضيافة، الطريق والقيادة، العمل والإتقان، البيت والرحمة، عيادة المريض والتعزية، الرحمة بالحيوان والبيئة، والتواصل الرقمي).',
         'الزهد في منظور «الزاهد» والفرق بين التوكل والتواكل وقصة الأخوين في الجمع بين العبادة والعمل.',
         'أخلاق النبي ﷺ والفرسان والصحابة كواجهةٍ حيّةٍ للإسلام في المعاملة والرحمة والعدل.',
-        'خريطة مراتب النفس السبع والتحكم في النفس والغضب وكيف تقوّي علاقتك بالله يوماً بعد يوم.',
-        '١٠ بطاقات موثّقة لعلاج أمراض القلوب (قابلة للتنزيل HD وPDF)، و٥ مسارات عملية (٧ أيام)، واختبار الوعي القلبي (١٢ سؤالاً).',
+        'خريطة مراتب النفس السبع، و١٠ بطاقات موثّقة لعلاج أمراض القلوب (قابلة للتنزيل HD وPDF)، و٥ مسارات عملية (٧ أيام)، واختبار الوعي القلبي.',
       ],
       en: [
+        'Encyclopedia of Prophetic Etiquette & Everyday Ethics (10 chapters covering food, greeting & permission, speech & gatherings, neighbors & hospitality, road ethics, work mastery, family mercy, visiting the sick, animals & environment, and digital etiquette).',
         'Al-Zahid’s true philosophy of Zuhd, Tawakkul vs. Tawakul, and uniting worship with building the earth.',
         'Prophetic ethics, Islamic chivalry (Muru’ah), and how the Companions embodied Islam in character.',
-        'Interactive map of the 7 Levels of the Soul, self-mastery, and strengthening your daily bond with Allah.',
-        '10 Heart Healing Cards (exportable as HD PNG & PDF), 5 practical 7-day tracks, and a 12-question awareness quiz.',
+        '7 Levels of the Soul map, 10 Heart Healing Cards (exportable as HD PNG & PDF), 5 practical 7-day tracks, and a 12-question awareness quiz.',
       ],
     },
     branches: [
+      {
+        id: 'prophetic-adab',
+        title: { ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب)', en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters)' },
+        summary: {
+          ar: 'هدي النبي ﷺ في الطعام والشراب، السلام والاستئذان، المجالس واللسان، الجوار والضيافة، الطريق، العمل والإتقان، البيت والرحمة، عيادة المريض، الرفق بالحيوان والبيئة، والتواصل الرقمي.',
+          en: 'Prophetic guidance for dining, greetings & permission, speech & gatherings, neighbors & hospitality, road etiquette, work mastery, family mercy, visiting the sick, animals & nature, and digital conduct.',
+        },
+        focusTopics: {
+          ar: ['آداب الطعام والسلام والاستئذان', 'آداب المجالس والجوار والضيافة', 'آداب الطريق والعمل والإتقان', 'الرحمة بالحيوان وآداب التواصل الرقمي'],
+          en: ['Dining, Greeting & Permission', 'Gatherings, Neighbors & Hospitality', 'Road & Work Mastery', 'Animals, Nature & Digital Adab'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
       {
         id: 'zahid-tawakkul',
         title: { ar: 'الزهد الحقيقي والتوكّل مقابل التواكل', en: 'True Zuhd & Tawakkul vs. Tawakul' },
