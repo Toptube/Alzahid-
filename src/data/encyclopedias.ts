@@ -1912,8 +1912,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: 'World of Tales: 36 complete 5-chapter illustrated stories with synchronized auto-page-turning and warm male narration.',
         },
         focusTopics: {
-          ar: ['حكايات بيت الشجرة', 'مغامرات الطبيعة والغابة', 'حواديت الإذاعة الدافئة', 'موسوعة التراث المصوّرة'],
-          en: ['Treehouse Stories', 'Nature & Forest Tales', 'Warm Radio-Style Stories', 'Illustrated Heritage'],
+          ar: ['بيت الشجرة', 'أصدقاء الغابة', 'ليالي الفانوس', 'كنوز الحكايات'],
+          en: ['Treehouse', 'Forest Friends', 'Lantern Nights', 'Story Treasures'],
         },
         requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
       },

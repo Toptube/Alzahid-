@@ -42,14 +42,6 @@ const FINISHED_TALES_KEY = 'zahed_kids_bedtime_finished_v1';
 const RESUME_TALE_KEY = 'zahed_kids_bedtime_resume_v1';
 const PAGE_SIZE = 6;
 
-const BEDTIME_CAT_COUNTS = {
-  all: BEDTIME_TALES.length,
-  treehouse: BEDTIME_TALES.filter((t) => t.category === 'treehouse').length,
-  nature: BEDTIME_TALES.filter((t) => t.category === 'nature').length,
-  radio_drama: BEDTIME_TALES.filter((t) => t.category === 'radio_drama').length,
-  heritage_illustrated: BEDTIME_TALES.filter((t) => t.category === 'heritage_illustrated').length,
-};
-
 interface BedtimeResumeCheckpoint {
   taleId: string;
   chapterIndex: number;
@@ -603,7 +595,6 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
   // LEVEL 1: ILLUSTRATED BEDTIME ENCYCLOPEDIA CATALOG (36 FULL 5-CHAPTER TALES)
   // =========================================================================
   const resumeTale = resumeCp ? BEDTIME_TALES.find((t) => t.id === resumeCp.taleId) || null : null;
-  const catCounts = BEDTIME_CAT_COUNTS;
 
   return (
     <div ref={topRef} className="space-y-6">
@@ -674,29 +665,25 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
 
             {/* Category Filter & Search */}
             <div className="space-y-2.5">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
                 {(
                   [
-                    ['all', `${ui.catAll} (${formatDigits(catCounts.all, isAr)})`],
-                    ['treehouse', `${ui.catTreehouse} (${formatDigits(catCounts.treehouse, isAr)})`],
-                    ['nature', `${ui.catNature} (${formatDigits(catCounts.nature, isAr)})`],
-                    [
-                      'radio_drama',
-                      `${ui.catRadioDrama} (${formatDigits(catCounts.radio_drama, isAr)})`,
-                    ],
-                    [
-                      'heritage_illustrated',
-                      `${ui.catHeritage} (${formatDigits(catCounts.heritage_illustrated, isAr)})`,
-                    ],
+                    ['all', ui.catAll],
+                    ['treehouse', ui.catTreehouse],
+                    ['nature', ui.catNature],
+                    ['radio_drama', ui.catRadioDrama],
+                    ['heritage_illustrated', ui.catHeritage],
                   ] as const
                 ).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setCategory(key)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[38px] min-w-0 px-2.5 py-1.5 rounded-xl text-xs font-bold text-center leading-tight transition-colors cursor-pointer ${
+                      key === 'all' ? 'col-span-2 sm:col-span-1' : ''
+                    } ${
                       category === key
-                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
                         : 'bg-white/12 text-white/90 hover:bg-white/20'
                     }`}
                   >

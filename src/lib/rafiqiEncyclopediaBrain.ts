@@ -1255,8 +1255,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ? 'عالم الحكايات (٣٦ حكاية كاملة × ٥ فصول درامية مصوّرة مع تقليب تلقائي)'
         : 'World of Tales (36 Complete 5-Chapter Illustrated Stories)',
       snippet: isAr
-        ? '٣٦ حكاية مصوّرة مكتملة الأركان في ٤ أقسام (بيت الشجرة مع الجدّ الحكيم، مغامرات الطبيعة والنملة والنحلة، حواديت الإذاعة الدافئة بطابع طفولي وقلب إيماني بلا أغانٍ، وموسوعة التراث المصوّرة: بائعة اللبن، السحابة، أصحاب الغار، النخلة...) بصوت راوٍ رجالي دافئ وتقليب تلقائي للصفحات.'
-        : '36 complete 5-chapter illustrated dramatic tales across 4 song-free shelves with synchronized auto-page-turning and warm male narration.',
+        ? '٣٦ حكاية مصوّرة مكتملة الأركان في ٤ مجموعات محبّبة (بيت الشجرة، أصدقاء الغابة، ليالي الفانوس، وكنوز الحكايات) بصوت راوٍ رجالي دافئ وتقليب تلقائي للصفحات بلا أغانٍ.'
+        : '36 complete 5-chapter illustrated dramatic tales across 4 joyful shelves (Treehouse, Forest Friends, Lantern Nights, Story Treasures) with synchronized auto-page-turning and warm male narration.',
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
       score: 285,
       introAr:

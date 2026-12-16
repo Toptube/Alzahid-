@@ -1187,7 +1187,6 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
   const [state, setState] = useState<KidsArcadeState>(() => loadKidsArcadeState(defaultName));
   const [kidsProgress, setKidsProgress] = useState<KidsGameProgressState>(() => loadKidsGameProgress());
   const [activeGame, setActiveGame] = useState<ArcadeGameId | null>(null);
-  const [ageFilter, setAgeFilter] = useState<KidsAgeBucket>('all');
   const [showBadgesWall, setShowBadgesWall] = useState<boolean>(false);
   const [showCertificate, setShowCertificate] = useState<boolean>(false);
   const [celebrationBanner, setCelebrationBanner] = useState<string | null>(null);
@@ -1576,10 +1575,7 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
   const totalStageStars = useMemo(() => getTotalStageStars(kidsProgress), [kidsProgress]);
   const treeFlowerCount = Math.min(12, Math.max(1, Math.floor(state.stars / 2) + 1));
 
-  const filteredCatalog = useMemo(() => {
-    if (ageFilter === 'all') return ARCADE_CATALOG;
-    return ARCADE_CATALOG.filter((g) => g.ageBucket === ageFilter);
-  }, [ageFilter]);
+  const filteredCatalog = ARCADE_CATALOG;
 
   const activeCatalogItem = useMemo(
     () => ARCADE_CATALOG.find((g) => g.id === activeGame) || null,
@@ -1801,38 +1797,11 @@ export const YallaNalabArcade: React.FC<YallaNalabArcadeProps> = ({ onStarsChang
       {/* 12-Game Interactive Hub OR Focused Game Page Bar */}
       {activeGame === null ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              {isAr
-                ? 'اختر مغامرتك التعليمية (١٢ لعبة تفاعلية بالمستويات والمراحل)'
-                : 'Choose Your Learning Adventure (12 Multi-Stage Games)'}
-            </h4>
-
-            {/* Age-Tier Filter */}
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-1">
-              {(
-                [
-                  { id: 'all', ar: 'الكل (١٢)', en: 'All (12)' },
-                  { id: 'buds', ar: 'براعم ٤–٧', en: 'Ages 4–7' },
-                  { id: 'cubs', ar: 'أشبال ٨–١١', en: 'Ages 8–11' },
-                  { id: 'youth', ar: 'فتيان ١٢–١٥', en: 'Ages 12–15' },
-                ] as Array<{ id: KidsAgeBucket; ar: string; en: string }>
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setAgeFilter(tab.id)}
-                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    ageFilter === tab.id
-                      ? 'bg-[var(--zahed-petrol)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {isAr ? tab.ar : tab.en}
-                </button>
-              ))}
-            </div>
-          </div>
+          <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)]">
+            {isAr
+              ? 'اختر مغامرتك التعليمية الممتعة'
+              : 'Choose Your Learning Adventure'}
+          </h4>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {filteredCatalog.map((item) => {

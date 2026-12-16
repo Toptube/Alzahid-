@@ -25,7 +25,6 @@ import type { AppLocale } from '../../i18n/languages';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   PROPHET_STORIES,
-  type BudsAgeGroup,
   type ProphetStoryItem,
 } from '../../data/budsProphetStories';
 import { getLocalizedProphetStory } from '../../data/budsProphetStoriesI18n';
@@ -376,7 +375,6 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       : null
   );
   const [arcadeStars, setArcadeStars] = useState<number>(() => loadKidsArcadeState('').stars);
-  const [ageFilter, setAgeFilter] = useState<BudsAgeGroup>('all');
   // null = Story Catalog Grid; string = Full-Page Focused Story Reader View!
   const [readingStoryId, setReadingStoryId] = useState<string | null>(null);
   const [progress, setProgress] = useState<BudsProgress>(() => loadBudsProgress());
@@ -469,10 +467,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     }
   }, [progress]);
 
-  const visibleStories = useMemo(() => {
-    if (ageFilter === 'all') return PROPHET_STORIES;
-    return PROPHET_STORIES.filter((s) => s.ageGroup === ageFilter);
-  }, [ageFilter]);
+  const visibleStories = PROPHET_STORIES;
 
   const activeStoryIdx = useMemo(
     () => (readingStoryId ? visibleStories.findIndex((s) => s.id === readingStoryId) : -1),
@@ -532,8 +527,6 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       navigate
     );
   };
-
-  const AGE_IDS: BudsAgeGroup[] = ['all', '4-7', '7-10', '10-13'];
 
   return (
     <section
@@ -736,29 +729,6 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
             <span>{tabLabels.play}</span>
           </button>
         </div>
-
-        {/* Age Group Filter (shown only on Story Catalog view) */}
-        {activeTab === 'stories' && !activeStory && (
-          <div className="flex flex-wrap gap-1.5">
-            {AGE_IDS.map((ageId) => {
-              const active = ageFilter === ageId;
-              return (
-                <button
-                  key={ageId}
-                  type="button"
-                  onClick={() => setAgeFilter(ageId)}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                      : 'bg-white/10 text-white/85 hover:bg-white/20'
-                  }`}
-                >
-                  {copy.ages[ageId]}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       <div className="p-4 sm:p-6 space-y-6">
@@ -1115,7 +1085,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                   </div>
                   <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
                     <div className="text-[11px] font-bold text-[var(--accent-secondary)] tabular-nums">
-                      {tabLabels.agePrefix} {story.ageGroup} · {story.readMinutes} {tabLabels.minSuffix}
+                      {story.readMinutes} {tabLabels.minSuffix}
                     </div>
                     <h3 className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)] leading-snug">
                       {loc.title}

@@ -16,7 +16,6 @@ import { useAuth } from '../../context/AuthContext';
 import {
   KIDS_ILLUSTRATED_QURAN_STORIES,
   KIDS_ILLUSTRATED_UI_9,
-  type KidsAgeBand,
   type KidsIllustratedQuranStory,
   type ScenicSvgTheme,
 } from '../../data/budsQuranIllustratedStories';
@@ -250,7 +249,6 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
     return KIDS_ILLUSTRATED_QURAN_STORIES.some((s) => s.id === clean) ? clean : null;
   });
   const [spreadIdx, setSpreadIdx] = useState(0);
-  const [ageFilter, setAgeFilter] = useState<KidsAgeBand>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [doneIds, setDoneIds] = useState<string[]>(() => loadDoneIds());
@@ -269,7 +267,7 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
 
   useEffect(() => {
     setPage(1);
-  }, [ageFilter, search]);
+  }, [search]);
 
   useEffect(() => {
     try {
@@ -316,14 +314,13 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
   const filteredStories = useMemo(() => {
     const q = normalizeArabicText(search);
     return KIDS_ILLUSTRATED_QURAN_STORIES.filter((st) => {
-      if (ageFilter !== 'all' && st.ageGroup !== ageFilter) return false;
       if (!q) return true;
       const hay = normalizeArabicText(
         `${st.title.ar} ${st.title.en} ${st.taglineAr} ${st.taglineEn} ${st.keywords.join(' ')}`
       );
       return hay.includes(q);
     });
-  }, [ageFilter, search]);
+  }, [search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredStories.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -511,8 +508,8 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
             <StoryArtwork story={activeStory} title={title} />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-5 sm:p-7">
               <div className="text-xs font-bold text-[var(--zahed-gold)] tabular-nums mb-1">
-                {ui.agePrefix} {activeStory.ageGroup} · {formatDigits(activeStory.readMinutes, isAr)}{' '}
-                {ui.minSuffix} · {isAr ? activeStory.surahNameAr : activeStory.surahNameEn}
+                {formatDigits(activeStory.readMinutes, isAr)} {ui.minSuffix} ·{' '}
+                {isAr ? activeStory.surahNameAr : activeStory.surahNameEn}
               </div>
               <h2 className="font-editorial text-xl sm:text-3xl font-bold text-white leading-snug text-balance">
                 {title}
@@ -746,8 +743,6 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
   // =========================================================================
   // LEVEL 1: PAGINATED ILLUSTRATED PICTURE-BOOK LIBRARY (6 PER PAGE)
   // =========================================================================
-  const AGE_BANDS: KidsAgeBand[] = ['all', '4-7', '7-10', '10-13'];
-
   return (
     <div ref={topRef} className="space-y-5">
       <div className="space-y-3">
@@ -769,35 +764,16 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
           </span>
         </div>
 
-        {/* Search + Age Filter Controls */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={ui.searchPlaceholder}
-              className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)]"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {AGE_BANDS.map((band) => (
-              <button
-                key={band}
-                type="button"
-                onClick={() => setAgeFilter(band)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  ageFilter === band
-                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)] hover:border-[var(--accent-gold)]'
-                }`}
-              >
-                {band === 'all' ? ui.allAges : `${ui.agePrefix} ${band}`}
-              </button>
-            ))}
-          </div>
+        {/* Search Control */}
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={ui.searchPlaceholder}
+            className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs sm:text-sm text-[var(--text-primary)]"
+          />
         </div>
       </div>
 
@@ -838,8 +814,7 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
-                    {ui.agePrefix} {story.ageGroup} · {formatDigits(story.readMinutes, isAr)}{' '}
-                    {ui.minSuffix}
+                    {formatDigits(story.readMinutes, isAr)} {ui.minSuffix}
                   </div>
                   <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug">
                     {title}

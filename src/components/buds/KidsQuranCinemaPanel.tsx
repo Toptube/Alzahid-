@@ -563,7 +563,7 @@ export const KidsQuranCinemaPanel: React.FC<KidsQuranCinemaPanelProps> = ({
 
         {/* Series Filter Bar & Search */}
         <div className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
             {(
               [
                 ['all', ui.seriesAll],
@@ -583,9 +583,11 @@ export const KidsQuranCinemaPanel: React.FC<KidsQuranCinemaPanelProps> = ({
                 key={key}
                 type="button"
                 onClick={() => setSeriesFilter(key)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[38px] min-w-0 px-2.5 py-1.5 rounded-xl text-xs font-bold text-center leading-tight transition-colors cursor-pointer ${
+                  key === 'all' ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   seriesFilter === key
-                    ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                    ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
                     : 'bg-white/12 text-white/90 hover:bg-white/20'
                 }`}
               >
