@@ -93,9 +93,9 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'دقائق',
     openBook: 'افتح القصة المصوّرة',
     backToLibrary: 'العودة لمكتبة القصص المصوّرة',
-    pageLabel: 'صفحة',
-    prevPage: 'الصفحة السابقة',
-    nextPage: 'الصفحة التالية',
+    pageLabel: 'ص',
+    prevPage: 'السابق',
+    nextPage: 'التالي',
     verseHeading: 'آية القصة من القرآن الكريم',
     moralHeading: 'ماذا تعلّمنا يا بطل؟',
     missionHeading: 'مهمّة البطل الصغير اليوم',
@@ -118,9 +118,9 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'min',
     openBook: 'Open Picture Book',
     backToLibrary: 'Back to Illustrated Library',
-    pageLabel: 'Page',
-    prevPage: 'Previous Page',
-    nextPage: 'Next Page',
+    pageLabel: 'p.',
+    prevPage: 'Prev',
+    nextPage: 'Next',
     verseHeading: 'Quran Verse of the Story',
     moralHeading: 'What Did We Learn?',
     missionHeading: 'Today’s Little Hero Mission',
@@ -143,9 +143,9 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'min',
     openBook: 'Abrir libro ilustrado',
     backToLibrary: 'Volver a la biblioteca',
-    pageLabel: 'Página',
-    prevPage: 'Página anterior',
-    nextPage: 'Página siguiente',
+    pageLabel: 'p.',
+    prevPage: 'Anterior',
+    nextPage: 'Siguiente',
     verseHeading: 'Aleya del Corán',
     moralHeading: '¿Qué aprendimos?',
     missionHeading: 'Misión del Pequeño Héroe',
@@ -168,7 +168,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'min',
     openBook: 'Ouvrir l’album',
     backToLibrary: 'Retour aux albums',
-    pageLabel: 'Page',
+    pageLabel: 'p.',
     prevPage: 'Précédente',
     nextPage: 'Suivante',
     verseHeading: 'Verset du Coran',
@@ -193,7 +193,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'min',
     openBook: 'Open prentenboek',
     backToLibrary: 'Terug naar bibliotheek',
-    pageLabel: 'Pagina',
+    pageLabel: 'p.',
     prevPage: 'Vorige',
     nextPage: 'Volgende',
     verseHeading: 'Koranvers van het verhaal',
@@ -218,7 +218,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'Min',
     openBook: 'Bilderbuch öffnen',
     backToLibrary: 'Zurück zur Bibliothek',
-    pageLabel: 'Seite',
+    pageLabel: 'S.',
     prevPage: 'Zurück',
     nextPage: 'Weiter',
     verseHeading: 'Koranvers der Geschichte',
@@ -243,7 +243,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'dk',
     openBook: 'Resimli Kitabı Aç',
     backToLibrary: 'Kitaplığa Dön',
-    pageLabel: 'Sayfa',
+    pageLabel: 's.',
     prevPage: 'Önceki',
     nextPage: 'Sonraki',
     verseHeading: 'Hikayenin Ayeti',
@@ -268,7 +268,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'mnt',
     openBook: 'Buka Buku Cerita',
     backToLibrary: 'Kembali ke Perpustakaan',
-    pageLabel: 'Halaman',
+    pageLabel: 'hal.',
     prevPage: 'Sebelumnya',
     nextPage: 'Berikutnya',
     verseHeading: 'Ayat Al-Qur’an',
@@ -293,7 +293,7 @@ export const KIDS_ILLUSTRATED_UI_9: Record<AppLocale, KidsIllustratedUiCopy> = {
     minSuffix: 'min',
     openBook: 'Apri libro illustrato',
     backToLibrary: 'Torna alla libreria',
-    pageLabel: 'Pagina',
+    pageLabel: 'p.',
     prevPage: 'Precedente',
     nextPage: 'Successiva',
     verseHeading: 'Versetto del Corano',
@@ -337,8 +337,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'Our Lord, grant us from Yourself mercy and prepare for us from our affair right guidance.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: أصدقاء الخير والشجاعة',
-        headingEn: 'Page 1: Friends of Truth and Courage',
+        headingAr: 'أصدقاء الخير والشجاعة',
+        headingEn: 'Friends of Truth and Courage',
         textAr:
           'في مدينةٍ قديمة كان الناس يعبدون الأصنام، لكن مجموعةً من الشباب الأذكياء فكّروا في السماء والنجوم والأرض وعرفوا أن خالق الكون هو الله وحده! اجتمعوا على الخير وأحبّوا الصدق ورفضوا أن يسجدوا لغير الله.',
         textEn:
@@ -347,8 +347,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'A good friend always helps you love Allah and do what is right.',
       },
       {
-        headingAr: 'الصفحة ٢: اللجوء إلى الكهف الهادئ والدعاء الجميل',
-        headingEn: 'Page 2: The Peaceful Mountain Cave & Prayer',
+        headingAr: 'اللجوء إلى الكهف الهادئ والدعاء الجميل',
+        headingEn: 'The Peaceful Mountain Cave & Prayer',
         textAr:
           'لما خافوا أن يجبرهم الملك الظالم على ترك عبادة الله، خرجوا إلى كهفٍ واسعٍ في الجبل ومعهم كلبُهم الوفيّ الذي جلس عند الباب يحرسهم، ورفعوا أيديهم يدعون الله: ﴿رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا﴾.',
         textEn:
@@ -357,8 +357,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Whenever a problem feels big, pray to Allah just as the youths of the cave did.',
       },
       {
-        headingAr: 'الصفحة ٣: معجزة النوم الطويل والصحوة المدهشة',
-        headingEn: 'Page 3: The Miracle Sleep & Joyful Awakening',
+        headingAr: 'معجزة النوم الطويل والصحوة المدهشة',
+        headingEn: 'The Miracle Sleep & Joyful Awakening',
         textAr:
           'ألقى الله عليهم نوماً هادئاً عميقاً وحفظهم بقدرته ثلاثمائةٍ وتسع سنين! وكانت الشمس تميل عنهم بلطف حتى لا تؤذيهم. ولما استيقظوا ظنّوا أنهم ناموا يوماً واحداً، وعرف أهل المدينة أن الله قادرٌ على كل شيء وأن وعده حقٌّ!',
         textEn:
@@ -417,8 +417,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'Have you not considered how your Lord dealt with the companions of the elephant? Did He not make their plan into misguidance? And He sent against them birds in flocks.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: جيشٌ مغرور والفيل الذكي الذي رفض الأذى',
-        headingEn: 'Page 1: A Proud Army & the Gentle Elephant Who Refused',
+        headingAr: 'جيشٌ مغرور والفيل الذكي الذي رفض الأذى',
+        headingEn: 'A Proud Army & the Gentle Elephant Who Refused',
         textAr:
           'في عامٍ قديم أراد رجلٌ مغرور اسمه أبرهة أن يهدم الكعبة المشرفة، فجهّز جيشاً كبيراً وفيلًا ضخماً. لكن حين اقتربوا من مكة برك الفيلُ على الأرض ورفض أن يمشي خطوةً واحدة نحو بيت الله الحرام!',
         textEn:
@@ -427,8 +427,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Even the giant elephant obeyed Allah and refused to harm the Ka’bah.',
       },
       {
-        headingAr: 'الصفحة ٢: ثقة عبد المطلب: «للبيت ربٌّ يحميه»',
-        headingEn: 'Page 2: Pure Trust — "The House Has a Lord Who Protects It"',
+        headingAr: 'ثقة عبد المطلب: «للبيت ربٌّ يحميه»',
+        headingEn: 'Pure Trust — "The House Has a Lord Who Protects It"',
         textAr:
           'لم يملك أهلُ مكة جيشاً يقاوم أبرهة، فرفع جدُّ النبي ﷺ عبدُ المطلب يديه وقال كلمته العظيمة: «للبيت ربٌّ يحميه». وهنا أرسل الله أسراباً متتابعةً من الطير الأبابيل تحلّق في السماء كالسحابة الذهبية!',
         textEn:
@@ -437,8 +437,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'True strength is never arrogance—it is trusting in Allah.',
       },
       {
-        headingAr: 'الصفحة ٣: نجاة الكعبة وبشارة مولد النبي ﷺ',
-        headingEn: 'Page 3: The Ka’bah Saved & a Blessed Year',
+        headingAr: 'نجاة الكعبة وبشارة مولد النبي ﷺ',
+        headingEn: 'The Ka’bah Saved & a Blessed Year',
         textAr:
           'حملت الطيورُ الصغيرةُ حصىً صغيراً من طينٍ متحجرٍ فأبطل الله به كيد الجيش المغرور، وعادت الكعبةُ آمنةً مطمئنة. وفي ذلك العام نفسه — عام الفيل — وُلد حبيبنا النبي محمد ﷺ رحمةً للعالمين!',
         textEn:
@@ -497,8 +497,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'An ant said, "O ants, enter your dwellings that you not be crushed by Solomon and his soldiers while they perceive not."',
     spreads: [
       {
-        headingAr: 'الصفحة ١: نداء النملة الحريصة على أصحابها',
-        headingEn: 'Page 1: The Tiny Ant Who Protected Her Whole Valley',
+        headingAr: 'نداء النملة الحريصة على أصحابها',
+        headingEn: 'The Tiny Ant Who Protected Her Whole Valley',
         textAr:
           'وهب الله سيدنا سليمان عليه السلام معجزةَ فهم لغة الطير والنمل. وفي يومٍ مرّ بجيشه عند وادي النمل، فصاحت نملةٌ صغيرةٌ تنبّه جميع النملات: ادخلوا بيوتكم سريعاً حتى لا يدوسكم جيش سليمان دون قصد!',
         textEn:
@@ -507,8 +507,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Even the tiniest ant felt responsible and assumed the best about others.',
       },
       {
-        headingAr: 'الصفحة ٢: ابتسامة سليمان وشكره لله',
-        headingEn: 'Page 2: Prophet Sulayman’s Warm Smile & Gratitude',
+        headingAr: 'ابتسامة سليمان وشكره لله',
+        headingEn: 'Prophet Sulayman’s Warm Smile & Gratitude',
         textAr:
           'سمع سيدنا سليمان كلام النملة فتوقّف وابتسم ضاحكاً من ذكائها وأدبها الجميل، ولم يتكبّر بمُلكه العظيم، بل رفع يديه وشكر الله على نعمه ودعا أن يعمل صالحاً يرضى الله عنه.',
         textEn:
@@ -517,8 +517,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Smiling gently and thanking Allah fills your heart with joy and blessing.',
       },
       {
-        headingAr: 'الصفحة ٣: الهدهد الأمين ورسالة الخير لسبأ',
-        headingEn: 'Page 3: The Honest Hoopoe & a Message of Truth',
+        headingAr: 'الهدهد الأمين ورسالة الخير لسبأ',
+        headingEn: 'The Honest Hoopoe & a Message of Truth',
         textAr:
           'وبعدها جاء الهدهدُ بعيونٍ يقظةٍ وأخبر سليمان عن مملكةٍ جميلةٍ اسمها سبأ، وحزن لأنهم كانوا يسجدون للشمس بدلاً من الله خالق الشمس! فحمل الهدهدُ رسالةَ سليمان بأمانةٍ وسرعة، وبسببه تعرّفت الملكة بلقيس وقومها على الله الواحد!',
         textEn:
@@ -577,8 +577,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'And he called out within the darknesses, "There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers."',
     spreads: [
       {
-        headingAr: 'الصفحة ١: سفينة البحر العاصف والحوت المطيع لأمر الله',
-        headingEn: 'Page 1: The Stormy Sea & the Whale Who Obeyed Allah',
+        headingAr: 'سفينة البحر العاصف والحوت المطيع لأمر الله',
+        headingEn: 'The Stormy Sea & the Whale Who Obeyed Allah',
         textAr:
           'ركب سيدنا يونس عليه السلام سفينةً في البحر بعد أن استعجل وترك قومه قبل أن يأذن الله له. هاج الموجُ ووقعت القرعةُ عليه فأُلقِي في البحر، فأرسل الله حوتاً عظيماً ابتلعه برفقٍ دون أن يؤذي له عظماً أو يخدش له جلداً!',
         textEn:
@@ -587,8 +587,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Every creature in sea and sky obeys Allah the Most Merciful.',
       },
       {
-        headingAr: 'الصفحة ٢: دعاء النور داخل الظلمات الثلاث',
-        headingEn: 'Page 2: A Glowing Prayer Inside Three Darknesses',
+        headingAr: 'دعاء النور داخل الظلمات الثلاث',
+        headingEn: 'A Glowing Prayer Inside Three Darknesses',
         textAr:
           'في ظلمة الليل وظلمة البحر وظلمة بطن الحوت، لم ييأس سيدنا يونس أبداً! بل سبّح الله واعترف باستعجاله ودعا بالدعاء الذهبي: ﴿لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ﴾، فسمعه الله من فوق سبع سماوات!',
         textEn:
@@ -597,8 +597,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Praising Allah and praying sincerely open the door of relief in any hardship.',
       },
       {
-        headingAr: 'الصفحة ٣: الشاطئ الآمن وشجرة اليقطين الرحيمة',
-        headingEn: 'Page 3: Safe Shore & the Shading Gourd Vine',
+        headingAr: 'الشاطئ الآمن وشجرة اليقطين الرحيمة',
+        headingEn: 'Safe Shore & the Shading Gourd Vine',
         textAr:
           'أمر الله الحوتَ أن يضع سيدنا يونس بلطفٍ على الشاطئ، وأنبت الله له شجرةَ يقطينٍ أوراقُها عريضةٌ تظلّه من الشمس وتُطعمه حتى تعافى وعاد إلى قومه، فآمنوا كلّهم وعاشوا في سلام!',
         textEn:
@@ -657,8 +657,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'And why did you, when you entered your garden, not say, "What Allah willed has occurred; there is no power except in Allah"?',
     spreads: [
       {
-        headingAr: 'الصفحة ١: البستانان الرائعان والنهر الجاري',
-        headingEn: 'Page 1: Two Lush Gardens & a Sparkling River',
+        headingAr: 'البستانان الرائعان والنهر الجاري',
+        headingEn: 'Two Lush Gardens & a Sparkling River',
         textAr:
           'أعطى الله رجلاً بستانَين كبيرَين مليئَين بأشجار النخيل وعناقيد العنب والزرع الأخضر، وجعل بينهما نهراً صافياً يسقي الأشجار بلا تعب. وكانت هذه نعمةً عظيمةً تستحق الشكر لله كل يوم.',
         textEn:
@@ -667,8 +667,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Everything we enjoy—talents, home, and toys—is a gift from Allah.',
       },
       {
-        headingAr: 'الصفحة ٢: نصيحة الصديق المتواضع',
-        headingEn: 'Page 2: Advice From a Humble, Wise Friend',
+        headingAr: 'نصيحة الصديق المتواضع',
+        headingEn: 'Advice From a Humble, Wise Friend',
         textAr:
           'لكنّ صاحب البستان اغترّ وقال لصديقه الفقير: «أنا أكثر منك مالاً وأقوى، ولن يخرب بستاني أبداً!». فنصحه صديقه المؤمن بلطف: لا تتكبّر! قل حين تدخل بستانك: ﴿مَا شَاءَ اللَّهُ لَا قُوَّةَ إِلَّا بِاللَّهِ﴾ واشكر الله الذي أعطاك.',
         textEn:
@@ -677,8 +677,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'A true friend gently reminds you to stay humble and thankful.',
       },
       {
-        headingAr: 'الصفحة ٣: الدرس الذي لا يُنسى',
-        headingEn: 'Page 3: The Unforgettable Lesson',
+        headingAr: 'الدرس الذي لا يُنسى',
+        headingEn: 'The Unforgettable Lesson',
         textAr:
           'رفض الرجل المغرور النصيحة، فجاءت عاصفةٌ بأمر الله وأفسدت الثمار والأشجار في ليلةٍ واحدة! فوقف يندم لأنه تكبّر ولم يشكر الله. وتعلّمنا منه أن التواضع والحمد هما سرّ البركة الدائمة.',
         textEn:
@@ -737,8 +737,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'He said, "That in which my Lord has established me is better, so assist me with strength; I will make between you and them a dam."',
     spreads: [
       {
-        headingAr: 'الصفحة ١: رحلات الملك العادل في المشارق والمغارب',
-        headingEn: 'Page 1: Journeys of a Just & Merciful Leader',
+        headingAr: 'رحلات الملك العادل في المشارق والمغارب',
+        headingEn: 'Journeys of a Just & Merciful Leader',
         textAr:
           'أعطى الله ذا القرنين علماً وقوةً وأسباباً للسفر بين الشرق والغرب، فلم يظلم أحداً بقوته، بل كان يكرم المحسنين وينصر المظلومين وينشر العدل والأمان في كل بلد يمرّ به.',
         textEn:
@@ -747,8 +747,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'A real hero uses strength and knowledge to protect and help people.',
       },
       {
-        headingAr: 'الصفحة ٢: العمل الجماعي وهندسة الحديد والنحاس',
-        headingEn: 'Page 2: Teamwork & Brilliant Engineering',
+        headingAr: 'العمل الجماعي وهندسة الحديد والنحاس',
+        headingEn: 'Teamwork & Brilliant Engineering',
         textAr:
           'وصل إلى قومٍ مسالمين بين جبلَين يشتكون من أذى يأجوج ومأجوج، وعرضوا عليه مالاً ليبني لهم سداً. فرفض المال وقال بعفّةٍ وكرم: «أعينوني بقوّة!» فجمعوا قطع الحديد وأشعلوا النار وصبّوا فوقها النحاس المذاب حتى صار سداً هندسياً لا يُخترق!',
         textEn:
@@ -757,8 +757,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Knowledge + teamwork + sincerity create lasting good for everyone.',
       },
       {
-        headingAr: 'الصفحة ٣: تواضع الناجحين بعد الإنجاز العظيم',
-        headingEn: 'Page 3: Humility After a Huge Achievement',
+        headingAr: 'تواضع الناجحين بعد الإنجاز العظيم',
+        headingEn: 'Humility After a Huge Achievement',
         textAr:
           'بعد أن اكتمل السدّ المذهل، لم يقل ذو القرنين: «انظروا إلى عبقريتي!»، بل قال بتواضعٍ جميل: ﴿هَٰذَا رَحْمَةٌ مِّن رَّبِّي﴾. فالتواضع عند النجاح هو تاج العلماء والأبطال!',
         textEn:
@@ -817,8 +817,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'O my son, establish prayer, enjoin what is right, forbid what is wrong, and be patient over what befalls you.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: نداء المحبّة «يا بُنيّ» وحبّ الله وبرّ الوالدين',
-        headingEn: 'Page 1: "O My Dear Son" — Loving Allah & Honoring Parents',
+        headingAr: 'نداء المحبّة «يا بُنيّ» وحبّ الله وبرّ الوالدين',
+        headingEn: '"O My Dear Son" — Loving Allah & Honoring Parents',
         textAr:
           'كان لقمان رجلاً صالحاً أعطاه الله الحكمة، فجلس مع ابنه بكل حنانٍ وقال له: «يا بُنيّ!»؛ أوّل وصيةٍ هي أن تعبد الله وحده وتشكره، ثم تحبّ والديك وتبرّهما وتسمع كلامهما في الخير، فالأمّ تعبت كثيراً وهي تربيّك.',
         textEn:
@@ -827,8 +827,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Speaking kindly to your parents opens the doors of Allah’s pleasure.',
       },
       {
-        headingAr: 'الصفحة ٢: الله يرى كل خيرٍ ولو كان بحجم حبة خردل',
-        headingEn: 'Page 2: Allah Sees Even a Mustard Seed of Good',
+        headingAr: 'الله يرى كل خيرٍ ولو كان بحجم حبة خردل',
+        headingEn: 'Allah Sees Even a Mustard Seed of Good',
         textAr:
           'ثم علّمه لقمان سرّ المراقبة الجميل: أي عملٍ صغيرٍ تفعله — حتى لو كان صغيراً مثل حبة الخردل داخل صخرة — يعلمه الله ويكافئك عليه! ثم أوصاه بالمحافظة على الصلاة في وقتها والصبر عند المواقف الصعبة.',
         textEn:
@@ -837,8 +837,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Every small act of kindness—even unseen—is seen and rewarded by Allah.',
       },
       {
-        headingAr: 'الصفحة ٣: أدب المشي والحديث والابتسامة',
-        headingEn: 'Page 3: Gentle Voice, Humble Walk & Respect',
+        headingAr: 'أدب المشي والحديث والابتسامة',
+        headingEn: 'Gentle Voice, Humble Walk & Respect',
         textAr:
           'وفي ختام الوصايا، رسم لقمان صورةَ الطفل والبطل المهذّب: لا تتكبّر على الناس ولا تمشِ بغرور، وامشِ باعتدالٍ ووقار، واخفض صوتك وتكلّم بأدبٍ وهدوء؛ فالصوت الهادئ المهذّب يحبّه الله والناس!',
         textEn:
@@ -896,8 +896,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'The most moderate of them said, "Did I not say to you, why do you not exalt Allah?" They said, "Exalted is our Lord! Indeed, we were wrongdoers."',
     spreads: [
       {
-        headingAr: 'الصفحة ١: البستان الكريم الذي كان يفرح به الفقراء',
-        headingEn: 'Page 1: A Generous Father’s Orchard',
+        headingAr: 'البستان الكريم الذي كان يفرح به الفقراء',
+        headingEn: 'A Generous Father’s Orchard',
         textAr:
           'كان لأبٍ صالحٍ بستانٌ كبيرٌ مليءٌ بالفواكه اللذيذة، وكان كل موسم حصادٍ يترك نصيباً وافراً للفقراء والمساكين، فبارك الله له في بستانه وأحبّه جميع الجيران.',
         textEn:
@@ -906,8 +906,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Charity never decreases wealth—it multiplies joy and blessing.',
       },
       {
-        headingAr: 'الصفحة ٢: الخطة الأنانية وصوت الأخ الحكيم',
-        headingEn: 'Page 2: A Selfish Plan & One Wise Brother',
+        headingAr: 'الخطة الأنانية وصوت الأخ الحكيم',
+        headingEn: 'A Selfish Plan & One Wise Brother',
         textAr:
           'بعد وفاة الأب، قرر بعض الإخوة أن يذهبوا فجراً في الخفاء لقطف الثمار قبل استيقاظ الفقراء، ونسوا أن يقولوا «إن شاء الله»! لكن أخاهم الأوسط العاقل حذّرهم ونصحهم أن يشكروا الله ولا يمنعوا حق المحتاجين.',
         textEn:
@@ -916,8 +916,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Always be the wise voice that encourages kindness and fairness.',
       },
       {
-        headingAr: 'الصفحة ٣: التوبة الصادقة تفتح باب العوض الجميل',
-        headingEn: 'Page 3: Honest Repentance Brings a Fresh Start',
+        headingAr: 'التوبة الصادقة تفتح باب العوض الجميل',
+        headingEn: 'Honest Repentance Brings a Fresh Start',
         textAr:
           'فلما وصلوا وجدوا البستان قد احترق ليلاً بأمر الله! فندموا فوراً وتابوا إلى الله بصدق وقالوا: ﴿سُبْحَانَ رَبِّنَا إِنَّا كُنَّا ظَالِمِينَ﴾، فذكر المفسّرون أن الله قبل توبتهم وعوّضهم خيراً منه حين تعلّموا الكرم!',
         textEn:
@@ -976,8 +976,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'Do not fear and do not grieve. Indeed, We will return him to you and will make him one of the messengers.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: وعد الله المطمئن للأمّ الحنون',
-        headingEn: 'Page 1: Allah’s Comforting Promise to a Loving Mother',
+        headingAr: 'وعد الله المطمئن للأمّ الحنون',
+        headingEn: 'Allah’s Comforting Promise to a Loving Mother',
         textAr:
           'عندما وُلد سيدنا موسى عليه السلام كان فرعون ظالماً يؤذي الأطفال. فألهم الله أمَّ موسى أن تضعه في صندوقٍ صغيرٍ مريحٍ وتضعه في نهر النيل وتطمئن؛ لأن الله وعدها أنه سيحفظه ويردّه إلى حضنها!',
         textEn:
@@ -986,8 +986,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Allah always keeps His promise and calms trusting hearts.',
       },
       {
-        headingAr: 'الصفحة ٢: الأخت الذكية تتبع السلة بهدوء',
-        headingEn: 'Page 2: The Clever Sister Follows Quietly',
+        headingAr: 'الأخت الذكية تتبع السلة بهدوء',
+        headingEn: 'The Clever Sister Follows Quietly',
         textAr:
           'مشت أخت موسى بهدوءٍ وذكاءٍ تراقب السلة من بعيد حتى وصلت إلى حديقة قصر فرعون، فالتقطتها السيدة آسيا الطيبة وأحبّت الرضيع جداً وطلبت أن يبقى معهم آمناً!',
         textEn:
@@ -996,8 +996,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Calm thinking and caring for your siblings can do amazing things.',
       },
       {
-        headingAr: 'الصفحة ٣: عودة الرضيع لحضن أمّه في اليوم نفسه',
-        headingEn: 'Page 3: Back in Mother’s Arms the Very Same Day',
+        headingAr: 'عودة الرضيع لحضن أمّه في اليوم نفسه',
+        headingEn: 'Back in Mother’s Arms the Very Same Day',
         textAr:
           'رفض الرضيع موسى أن يشرب من أي مرضعة، فتقدّمت أخته بأدبٍ وقالت: «أعرف بيتاً طيباً يعتني به بحبّ!». وهكذا عاد موسى في اليوم نفسه إلى حضن أمّه آمناً سعيداً بفضل الله!',
         textEn:
@@ -1056,8 +1056,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'And shake toward you the trunk of the palm tree; it will drop upon you ripe, fresh dates.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: الفتاة الطاهرة المحبّة للعبادة في المسجد',
-        headingEn: 'Page 1: A Pure Heart Devoted to Allah',
+        headingAr: 'الفتاة الطاهرة المحبّة للعبادة في المسجد',
+        headingEn: 'A Pure Heart Devoted to Allah',
         textAr:
           'نشأت السيدة مريم عليها السلام في بيتٍ صالحٍ يحبّ الله ويكثر من الذكر والدعاء. وكانت دائماً طاهرةَ القلب، متواضعةً، وصادقةً، حتى جعل الله رزقها من الفاكهة الجميلة يأتيها بفضله وكرمه.',
         textEn:
@@ -1066,8 +1066,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'A pure, truthful heart brings us closest to Allah.',
       },
       {
-        headingAr: 'الصفحة ٢: هزّي جذع النخلة — درس الأخذ بالأسباب',
-        headingEn: 'Page 2: Shake the Palm Trunk — Doing Your Part',
+        headingAr: 'هزّي جذع النخلة — درس الأخذ بالأسباب',
+        headingEn: 'Shake the Palm Trunk — Doing Your Part',
         textAr:
           'وحين تعبت السيدة مريم عند ولادة سيدنا عيسى عليه السلام، فجّر الله لها جدولَ ماءٍ عذبٍ تحت قدميها، وأمرها أن تهزّ جذع النخلة — مع أن النخلة ثقيلة — لتتعلّم الأمة كلها أن نعمل ونجتهد ولو بجهدٍ بسيط، والله يتمّ لنا البركة!',
         textEn:
@@ -1076,8 +1076,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Always do your honest part, and Allah blesses even small efforts.',
       },
       {
-        headingAr: 'الصفحة ٣: معجزة الرضيع عيسى عليه السلام في المهد',
-        headingEn: 'Page 3: Baby Isa’s Miraculous First Words',
+        headingAr: 'معجزة الرضيع عيسى عليه السلام في المهد',
+        headingEn: 'Baby Isa’s Miraculous First Words',
         textAr:
           'وحين عادت إلى قومها، أنطق الله الرضيع عيسى عليه السلام في المهد بقدرته، فدافع عن أمّه الطاهرة وقال: ﴿إِنِّي عَبْدُ اللَّهِ آتَانِيَ الْكِتَابَ وَجَعَلَنِي نَبِيًّا﴾، وعرف الجميع مكانة السيدة مريم العظيمة!',
         textEn:
@@ -1136,8 +1136,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'And when it became clear to him, he said, "I know that Allah is over all things competent."',
     spreads: [
       {
-        headingAr: 'الصفحة ١: المسافر الصالح وتساؤل الدهشة',
-        headingEn: 'Page 1: A Thoughtful Traveler’s Wonder',
+        headingAr: 'المسافر الصالح وتساؤل الدهشة',
+        headingEn: 'A Thoughtful Traveler’s Wonder',
         textAr:
           'مرّ رجلٌ صالحٌ على قريةٍ مهدمةٍ قد خلت من الناس، ومعه حماره وسلةُ طعامٍ وشراب. فوقف يتعجّب من عظمة الله: كيف يعيد الله الحياة والجمال لهذه القرية بعد أن أصبحت خربة؟',
         textEn:
@@ -1146,8 +1146,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Reflecting on Allah’s creation strengthens faith in our hearts.',
       },
       {
-        headingAr: 'الصفحة ٢: مائةُ عامٍ كأنها يومٌ واحد!',
-        headingEn: 'Page 2: A Whole Century Like a Single Day!',
+        headingAr: 'مائةُ عامٍ كأنها يومٌ واحد!',
+        headingEn: 'A Whole Century Like a Single Day!',
         textAr:
           'أنام الله الرجل مائةَ عامٍ كاملة، ثم بعثه حيّاً فسأله: كم لبثت؟ فظنّ أنّه نام يوماً واحداً! ثم أراه الله معجزةً مزدوجة: طعامُه وشرابه ما زالا طازجَين لم يتغيّرا بعد ١٠٠ سنة، بينما أُعيد بناء حماره أمام عينيه!',
         textEn:
@@ -1156,8 +1156,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Time itself obeys Allah, the Almighty Creator.',
       },
       {
-        headingAr: 'الصفحة ٣: يقين القلب بأن الله على كل شيء قدير',
-        headingEn: 'Page 3: Certainty in Allah’s Infinite Power',
+        headingAr: 'يقين القلب بأن الله على كل شيء قدير',
+        headingEn: 'Certainty in Allah’s Infinite Power',
         textAr:
           'نظر الرجل إلى القرية فرآها قد عادت خضراء عامرةً بالسكان، فامتلأ قلبه يقيناً وقال: ﴿أَعْلَمُ أَنَّ اللَّهَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ﴾. فلا مستحيل أبداً مع قدرة الله!',
         textEn:
@@ -1216,8 +1216,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     verseEn: 'Indeed, those who have believed and done righteous deeds will have gardens beneath which rivers flow. That is the great attainment.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: الفتى الذكي الباحث عن الحقّ',
-        headingEn: 'Page 1: A Bright Boy Seeking What Is True',
+        headingAr: 'الفتى الذكي الباحث عن الحقّ',
+        headingEn: 'A Bright Boy Seeking What Is True',
         textAr:
           'في مملكةٍ قديمةٍ كان هناك غلامٌ ذكيٌّ نقيّ القلب، أراد أن يتعلّم الحقّ ويعبد الله وحده، فتعرّف على عابدٍ صالحٍ علّمه التوحيد والدعاء، وأحبّ الغلامُ أن ينفع الناس ويشفي المرضى بالدعاء بإذن الله.',
         textEn:
@@ -1226,8 +1226,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'A young believer seeks beneficial knowledge and helps others kindly.',
       },
       {
-        headingAr: 'الصفحة ٢: ثباتُ الغلام وحفظُ الله له',
-        headingEn: 'Page 2: Unshakeable Courage & Allah’s Protection',
+        headingAr: 'ثباتُ الغلام وحفظُ الله له',
+        headingEn: 'Unshakeable Courage & Allah’s Protection',
         textAr:
           'غضب الملكُ الظالمُ عندما عرف أن الغلام يدعو الناس إلى عبادة الله الواحد لا إلى عبادة الملك، فحاول إيذاءه فوق الجبل وفي البحر، لكن الغلام دعا: «اللهم اكفنيهم بما شئت» فحفظه الله في كل مرّة!',
         textEn:
@@ -1236,8 +1236,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
         calloutEn: 'Honesty and faith make a believer’s heart stronger than fear.',
       },
       {
-        headingAr: 'الصفحة ٣: «باسم الله ربّ الغلام» — انتصار الحقّ',
-        headingEn: 'Page 3: "In the Name of Allah, Lord of the Boy!"',
+        headingAr: '«باسم الله ربّ الغلام» — انتصار الحقّ',
+        headingEn: '"In the Name of Allah, Lord of the Boy!"',
         textAr:
           'وعندما وقف أهل المدينة كلهم وسمعوا اسم الله الواحد يعلو على كل ظلم، أعلن الناسُ جميعاً إيمانهم بربّ الغلام! وخلّد القرآن شجاعتهم في سورة البروج وبشّرهم بجنّات تجري من تحتها الأنهار — ذلك الفوز الكبير!',
         textEn:

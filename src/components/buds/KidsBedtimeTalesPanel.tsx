@@ -419,16 +419,21 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                   <span>{badge}</span>
                   <span aria-hidden="true">·</span>
                   <span className="tabular-nums">
-                    {formatDigits(localizedChapters.length, isAr)} {ui.chaptersCountSuffix}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">
                     {formatDigits(activeTale.durationMin, isAr)} {ui.minSuffix}
                   </span>
                 </div>
-                <h3 className="font-editorial text-lg sm:text-2xl font-bold leading-snug text-balance">
-                  {title}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-editorial text-lg sm:text-2xl font-bold leading-snug text-balance">
+                    {title}
+                  </h3>
+                  <span
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg bg-black/55 border border-[var(--zahed-gold)]/55 text-xs sm:text-sm font-bold text-[var(--zahed-gold)] tabular-nums shrink-0 whitespace-nowrap"
+                    aria-live="polite"
+                  >
+                    {formatDigits(safeChapterIdx + 1, isAr)} /{' '}
+                    {formatDigits(localizedChapters.length, isAr)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -441,24 +446,37 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
             />
           </div>
 
-          {/* Chapter Controls + Instant Male Storyteller Narration */}
+          {/* Minimal Page Flipper (< 1 / 5 >) + Instant Male Storyteller Narration */}
           <div className="p-4 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--border-hairline)]">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {localizedChapters.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setChapterIdx(idx)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
-                      safeChapterIdx === idx
-                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)] hover:border-[var(--accent-gold)]'
-                    }`}
-                  >
-                    {ui.chapterLabel} {formatDigits(idx + 1, isAr)}
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--border-hairline)]">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={safeChapterIdx <= 0}
+                  onClick={() => setChapterIdx((s) => Math.max(0, s - 1))}
+                  aria-label={ui.prevChapter}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-35 cursor-pointer transition-colors"
+                >
+                  <PrevIcon className="w-4 h-4" />
+                </button>
+                <span
+                  className="px-2 text-xs font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap"
+                  aria-live="polite"
+                >
+                  {formatDigits(safeChapterIdx + 1, isAr)} /{' '}
+                  {formatDigits(localizedChapters.length, isAr)}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeChapterIdx >= localizedChapters.length - 1}
+                  onClick={() =>
+                    setChapterIdx((s) => Math.min(localizedChapters.length - 1, s + 1))
+                  }
+                  aria-label={ui.nextChapter}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-35 cursor-pointer transition-colors"
+                >
+                  <NextIcon className="w-4 h-4" />
+                </button>
               </div>
 
               <SpeakArabicButton
@@ -491,19 +509,19 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
               </p>
             </div>
 
-            {/* Previous / Next Chapter Stepper */}
+            {/* Clean 1-Word Previous / Next Page Bar */}
             <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
               <button
                 type="button"
                 disabled={safeChapterIdx <= 0}
                 onClick={() => setChapterIdx((s) => Math.max(0, s - 1))}
-                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <PrevIcon className="w-4 h-4 shrink-0" />
                 <span>{ui.prevChapter}</span>
               </button>
 
-              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                 {formatDigits(safeChapterIdx + 1, isAr)} /{' '}
                 {formatDigits(localizedChapters.length, isAr)}
               </span>
@@ -514,7 +532,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                 onClick={() =>
                   setChapterIdx((s) => Math.min(localizedChapters.length - 1, s + 1))
                 }
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>{ui.nextChapter}</span>
                 <NextIcon className="w-4 h-4 shrink-0" />
@@ -647,7 +665,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                       {resumeTale.title[locale] || resumeTale.title.ar}
                     </div>
                     <div className="text-[11px] text-white/80 tabular-nums">
-                      {ui.resumeChapterPrefix} {formatDigits(resumeCp.chapterIndex + 1, isAr)} /{' '}
+                      {formatDigits(resumeCp.chapterIndex + 1, isAr)} /{' '}
                       {formatDigits(resumeTale.chapters.length, isAr)}
                     </div>
                   </div>
@@ -808,7 +826,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
             <PrevIcon className="w-4 h-4" />
           </button>
           <span className="text-xs font-bold text-[var(--text-secondary)] px-2 tabular-nums">
-            {ui.pageLabel} {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
+            {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
           </span>
           <button
             type="button"

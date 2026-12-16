@@ -1252,17 +1252,17 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ? 'براعم الزاهد · عالم الحكايات المصوّرة للأطفال'
         : 'Al-Zahid Buds · World of Tales',
       reference: isAr
-        ? 'عالم الحكايات (٣٦ حكاية كاملة × ٥ فصول درامية مصوّرة مع تقليب تلقائي)'
-        : 'World of Tales (36 Complete 5-Chapter Illustrated Stories)',
+        ? 'عالم الحكايات (٣٦ حكاية كاملة × ٥ صفحات مصوّرة مع تقليب تلقائي)'
+        : 'World of Tales (36 Complete 5-Page Illustrated Stories)',
       snippet: isAr
         ? '٣٦ حكاية مصوّرة مكتملة الأركان في ٤ مجموعات محبّبة (بيت الشجرة، أصدقاء الغابة، ليالي الفانوس، وكنوز الحكايات) بصوت راوٍ رجالي دافئ وتقليب تلقائي للصفحات بلا أغانٍ.'
-        : '36 complete 5-chapter illustrated dramatic tales across 4 joyful shelves (Treehouse, Forest Friends, Lantern Nights, Story Treasures) with synchronized auto-page-turning and warm male narration.',
+        : '36 complete 5-page illustrated stories across 4 joyful shelves (Treehouse, Forest Friends, Lantern Nights, Story Treasures) with synchronized auto-page-turning and warm male narration.',
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
       score: 285,
       introAr:
-        'إليك «عالم الحكايات» في براعم الزاهد (٣٦ حكاية مصوّرة كاملة في ٥ فصول مع تقليب تلقائي للصفحات أثناء الاستماع وبلا أغانٍ):',
+        'إليك «عالم الحكايات» في براعم الزاهد (٣٦ حكاية مصوّرة كاملة في ٥ صفحات مع تقليب تلقائي أثناء الاستماع وبلا أغانٍ):',
       introEn:
-        'Here is World of Tales inside Al-Zahid Buds (36 complete 5-chapter illustrated stories with synchronized auto-page-turning and warm male narration):',
+        'Here is World of Tales inside Al-Zahid Buds (36 complete 5-page illustrated stories with synchronized auto-page-turning and warm male narration):',
     });
 
     for (const tale of BEDTIME_TALES) {
@@ -1296,9 +1296,9 @@ export function searchRafiqiEncyclopediaBrain(params: {
           route: { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${tale.id}` },
           score: (m?.score || 0) + (kwHit ? 140 : 0) + 175,
           introAr:
-            'إليك هذه الحكاية المصوّرة الكاملة (٥ فصول دافئة مع تقليب تلقائي) من «عالم الحكايات» في براعم الزاهد:',
+            'إليك هذه الحكاية المصوّرة الكاملة (٥ صفحات دافئة مع تقليب تلقائي) من «عالم الحكايات» في براعم الزاهد:',
           introEn:
-            'Here is this complete 5-chapter illustrated story inside World of Tales (Al-Zahid Buds):',
+            'Here is this complete 5-page illustrated story inside World of Tales (Al-Zahid Buds):',
         });
       }
     }

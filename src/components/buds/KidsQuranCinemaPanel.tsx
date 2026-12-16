@@ -733,7 +733,7 @@ export const KidsQuranCinemaPanel: React.FC<KidsQuranCinemaPanelProps> = ({
           </button>
 
           <span className="text-xs font-bold text-[var(--text-secondary)] px-2 tabular-nums">
-            {ui.pageLabel} {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
+            {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
           </span>
 
           <button

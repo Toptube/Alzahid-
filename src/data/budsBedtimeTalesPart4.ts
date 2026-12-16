@@ -30,40 +30,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'On a quiet nighttime patrol through Madinah, Caliph Umar ibn al-Khattab overhears an unforgettable conversation behind a humble wall about a jug of milk—a true story that inspires every generation!',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: الجولات الليلية للخليفة الرحيم',
-        chapterTitleEn: 'Chapter 1: The Nighttime Walk of a Caring Leader',
+        chapterTitleAr: 'الجولات الليلية للخليفة الرحيم',
+        chapterTitleEn: 'The Nighttime Walk of a Caring Leader',
         textAr:
           'في ليالي المدينة المنوّرة الساكنة، اعتاد أمير المؤمنين عمر بن الخطاب رضي الله عنه أن يمشي في الأزقّة بنفسه ليطمئن أن كل أسرة بخير، وأنه لا يوجد طفل جائع أو مسافر يحتاج مساعدة. وذات ليلة، شعر بالتعب فاستند قليلاً ليستريح بجانب جدار بيت طيني صغير تسلّل منه نور سراج دافئ.',
         textEn:
           'On quiet nights in Madinah, Caliph Umar ibn al-Khattab walked the lanes himself to make sure every family was safe and no child went hungry. One evening, pausing to rest against the mud-brick wall of a modest home, he noticed warm lamplight glowing inside.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: الاقتراح الخاطئ في سكون الليل',
-        chapterTitleEn: 'Chapter 2: The Wrong Suggestion in the Dark',
+        chapterTitleAr: 'الاقتراح الخاطئ في سكون الليل',
+        chapterTitleEn: 'The Wrong Suggestion in the Dark',
         textAr:
           'سمع عمر صوت أمّ تقول لابنتها الشابة وهما تجهّزان اللبن لبيعه في الصباح: «يا ابنتي، قومي فامزجي هذا اللبن بقليل من الماء حتى تزيد كميته ونربح مالاً أكثر غداً». توقّفت الفتاة عن تحريك الإبريق وقالت لأمها بأدب ولطف شديدين: «يا أماه، ألم تعلمي أن أمير المؤمنين نهى أن يُغشّ اللبن بالماء؟»',
         textEn:
           'Umar heard a mother speak to her young daughter as they prepared milk for the morning market: "Daughter, pour a little water into the milk so there is more to sell tomorrow." The girl paused and answered her mother with gentle respect: "Mother, didn’t the Caliph forbid mixing water into milk to deceive buyers?"',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: الجواب الذي أضاء التاريخ كله',
-        chapterTitleEn: 'Chapter 3: The Answer That Lit Up History',
+        chapterTitleAr: 'الجواب الذي أضاء التاريخ كله',
+        chapterTitleEn: 'The Answer That Lit Up History',
         textAr:
           'قالت الأمّ: «يا ابنتي، الليل مظلم، وأين عمر الآن؟ إنه نائم في بيته ولا يرانا أحد!». عندها جاء صوت الفتاة هادئاً نقياً كضوء الفجر: «يا أماه... إن كان عمر لا يرانا، فإنّ ربّ عمر يرانا! وما كنتُ لأطيعه في العلن وأعصي الله في الخفاء!». فسكتت الأم وتأثرت بكلام ابنتها الأمينة وتراجعت فوراً عن الفكرة.',
         textEn:
           'The mother whispered, "Daughter, it’s the middle of the night—where is Umar now? He isn’t here, and nobody can see us!" The girl’s answer rang pure and bright as dawn: "Mother... even if Umar does not see us, the Lord of Umar sees us! I would never do right in public and cheat when hidden!" Touched by her daughter’s pure heart, the mother set the water pitcher down immediately.',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: المكافأة الإلهية التي لم تخطر ببالها',
-        chapterTitleEn: 'Chapter 4: A Blessing Beyond Imagination',
+        chapterTitleAr: 'المكافأة الإلهية التي لم تخطر ببالها',
+        chapterTitleEn: 'A Blessing Beyond Imagination',
         textAr:
           'أُعجب عمر بن الخطاب بأمانة هذه الفتاة الصالحة إعجاباً شديداً. وفي الصباح، أرسل يسأل عن ذلك البيت، ثم خطب هذه الفتاة الكريمة لابنه الصالح «عاصم بن عمر»! فتزوجت الفتاة الأمينة ودخلت بيت أمير المؤمنين مكرّمة معزّزة بفضل صدقها وخوفها من الله.',
         textEn:
           'Umar ibn al-Khattab was deeply moved by the girl’s noble honesty. The next morning, he inquired about the household and proposed that this trustworthy young woman marry his righteous son Asim! Because she chose honesty when nobody watched, Allah honored her with a blessed, respected home.',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: الحفيد العظيم الذي أنار العالم',
-        chapterTitleEn: 'Chapter 5: The Great Grandchild Who Lit the World',
+        chapterTitleAr: 'الحفيد العظيم الذي أنار العالم',
+        chapterTitleEn: 'The Great Grandchild Who Lit the World',
         textAr:
           'وهل تعلمون من جاء من نسل هذه الفتاة الأمينة؟ جاءت حفيدتها «أمّ عاصم»، التي أنجبت الخليفة العادل العظيم «عمر بن عبد العزيز» الذي ملأ الدنيا عدلاً ورحمة! وهكذا يبارك الله في ذرية وحياة كل من يراقب الله في سرّه وعلنه.',
         textEn:
@@ -101,40 +101,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'A traveler crossing dry hills hears a wondrous command to a raincloud naming one specific garden! Following the cloud in awe, he discovers the owner’s heartwarming secret...',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: المسافر والسحابة المأمورة',
-        chapterTitleEn: 'Chapter 1: The Traveler and the Guided Cloud',
+        chapterTitleAr: 'المسافر والسحابة المأمورة',
+        chapterTitleEn: 'The Traveler and the Guided Cloud',
         textAr:
           'يحكي النبي ﷺ لنا قصة حقيقية عجيبة: كان رجل يمشي في أرض فلاة جافة تحت سماء زرقاء، فإذا بسحابة بيضاء كثيفة تتشكّل فوق رأسه، وسمع من السحابة صوتاً واضحاً يقول: «اسْقِ حديقة فلان!». تعجّب المسافر كثيراً وتساءل: «من هذا الرجل الذي تُرسل له السماء سحابة خاصة باسمه؟ سأتبعها لأعرف سرّه!»',
         textEn:
           'The Prophet ﷺ told us a wondrous true story: a traveler walking across dry open country saw a lush raincloud gather above him and heard a clear voice inside it command: "Water the orchard of so-and-so!" Amazed, the traveler wondered, "Who is this person that the sky sends a special cloud by name? I must follow it to learn his secret!"',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: رحلة المطر فوق الصخور',
-        chapterTitleEn: 'Chapter 2: Following the Rain Over the Hills',
+        chapterTitleAr: 'رحلة المطر فوق الصخور',
+        chapterTitleEn: 'Following the Rain Over the Hills',
         textAr:
           'مشت السحابة في السماء والمسافر يتبع ظلها على الأرض، حتى وصلت إلى أرض حجرية سوداء فأفرغت ماءها العذب كله هناك! تجمّع الماء في جدول صافٍ يجري بسرعة نحو بستان أخضر قريب يقف فيه رجل بسيط يرتدي ثياب المزارعين وبيده مجرفة يوجّه بها الماء إلى جذور أشجاره.',
         textEn:
           'The cloud drifted steadily while the traveler followed its cool shadow across the hills, until it poured all its fresh rain onto a rocky ridge! Every drop gathered into a sparkling stream flowing straight into a lush green orchard, where a humble farmer stood with a spade gently guiding water to his trees.',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: السؤال الذي كشف السرّ',
-        chapterTitleEn: 'Chapter 3: The Question That Unlocked the Secret',
+        chapterTitleAr: 'السؤال الذي كشف السرّ',
+        chapterTitleEn: 'The Question That Unlocked the Secret',
         textAr:
           'اقترب المسافر وسلّم على المزارع وقال: «يا عبد الله، ما اسمك؟». فأخبره بالاسم نفسه الذي سمعه من السحابة! اندهش المزارع وقال: «ولماذا تسألني عن اسمي؟». حكى له المسافر ما سمعه ورآه من السحابة المأمورة، ثم سأله بشوق: «أخبرني بالله عليك، ماذا تصنع في هذا البستان حتى يكرمك الله بهذه الكرامة؟»',
         textEn:
           'The traveler greeted the farmer warmly and asked his name—it was the EXACT name he had heard from the cloud! Surprised, the farmer asked why he wanted to know. The traveler told him the whole marvel and asked eagerly: "Tell me, please—what do you do in this garden that Allah honors you with such a miracle?"',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: قسمة الأثلاث الثلاثة العجيبة',
-        chapterTitleEn: 'Chapter 4: The Golden Rule of Three Thirds',
+        chapterTitleAr: 'قسمة الأثلاث الثلاثة العجيبة',
+        chapterTitleEn: 'The Golden Rule of Three Thirds',
         textAr:
           'ابتسم المزارع بتواضع وقال: «ما دمتَ قد سألتني، فإنني أنظر إلى ما يخرج من ثمر هذا البستان كل موسم فأقسّمه ثلاثة أثلاث: ثلثاً أتصدق به على الفقراء والمحتاجين، وثلثاً آكله أنا وأهلي وأولادي، وثلثاً أعيده في الأرض بذوراً وعملاً للموسم القادم!»',
         textEn:
           'The farmer smiled humbly: "Since you ask, whenever my orchard yields its harvest, I divide it into three fair thirds: one third I give in charity to the poor and neighbors in need; one third feeds my family and children; and one third I reinvest into seeds and care for the next season!"',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: السماء تحبّ اليد الكريمة',
-        chapterTitleEn: 'Chapter 5: Heaven Loves a Generous Hand',
+        chapterTitleAr: 'السماء تحبّ اليد الكريمة',
+        chapterTitleEn: 'Heaven Loves a Generous Hand',
         textAr:
           'انصرف المسافر وقلبه ممتلئ باليقين والفرح؛ فقد عرف بوضوح أن من يجعل للفقراء نصيباً في رزقه، ويتوازن بين أهله وعمله وعطائه، فإن الله يسخّر له السحاب والبركة من حيث لا يحتسب!',
         textEn:
@@ -172,40 +172,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'Three travelers shelter inside a mountain cave during a storm when a giant boulder rolls down and seals the entrance! With no way out, only one miraculous key inside their hearts can move the rock...',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: العاصفة والصخرة التي أغلقت الباب',
-        chapterTitleEn: 'Chapter 1: The Storm and the Sealed Entrance',
+        chapterTitleAr: 'العاصفة والصخرة التي أغلقت الباب',
+        chapterTitleEn: 'The Storm and the Sealed Entrance',
         textAr:
           'في زمن قديم، كان ثلاثة مسافرين يسيرون في طريق جبلي فأدركهم مطر غزير، فدخلوا غاراً واسعاً في الجبل ليحتموا به حتى يهدأ المطر. وفجأة، سمعوا دوياً عظيماً! لقد تدحرجت صخرة عملاقة من أعلى الجبل واستقرت تماماً على فم الغار فأغلقته تماماً! دفعها الثلاثة بكل قوتهم فلم تتحرك قيد أنملة!',
         textEn:
           'Long ago, three travelers caught in a sudden mountain downpour stepped into a wide cave to wait out the rain. Suddenly—RUMBLE! A massive boulder rolled down the cliff and wedged itself tightly across the cave mouth, sealing them inside! All three pushed with every ounce of strength, yet the giant rock did not budge an inch!',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: مفتاح الأعمال الصالحة الخالصة',
-        chapterTitleEn: 'Chapter 2: The Key of Sincere Good Deeds',
+        chapterTitleAr: 'مفتاح الأعمال الصالحة الخالصة',
+        chapterTitleEn: 'The Key of Sincere Good Deeds',
         textAr:
           'عندما أدركوا أن قوتهم وحدها لا تكفي، قال أحدهم بهدوء وثقة: «لن يُنجينا من هذه الصخرة إلا أن ندعو الله بأصدق عمل صالح عملناه خالصاً لوجهه الكريم!». فتقدم الأول وتذكّر حبه الكبير لوالديه العجوزين.',
         textEn:
           'Realizing muscle alone could not move the mountain boulder, one friend spoke calmly: "Nothing can rescue us now except praying to Allah by the purest, most sincere good deed each of us has ever done for His sake alone!" The first friend stepped forward, remembering his deep devotion to his elderly parents.',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: برّ الوالدين يحرّك الصخرة لأول مرة!',
-        chapterTitleEn: 'Chapter 3: Honoring Parents Moves the Rock!',
+        chapterTitleAr: 'برّ الوالدين يحرّك الصخرة لأول مرة!',
+        chapterTitleEn: 'Honoring Parents Moves the Rock!',
         textAr:
           'قال الأول في دعائه: «يا ربّ، كان لي أبوان شيخان كبيران، وكنتُ لا أسقي أهلي ولا أولادي اللبن قبلهما. وتأخرتُ ذات ليلة فوجدتهما قد ناما، فكرهتُ أن أوقظهما أو أسقي غيرهما قبلهما، فوقفتُ والقدح في يدي أنتظر استيقاظهما حتى طلع الفجر، فاستيقظا وشربا! اللهم إن كنتُ فعلتُ ذلك ابتغاء وجهك ففرّج عنا!». فاهتزت الصخرة وانفرجت فرجة صغيرة أضاء منها بصيص نور!',
         textEn:
           'He prayed: "O Allah, I had elderly parents whom I always served milk before anyone else. One night I returned late and found them asleep. Disliking to disturb them or feed anyone before them, I stood patiently holding their cup until dawn broke, when they woke and drank! O Lord, if I did that purely for You, open a way for us!" Suddenly the giant rock rumbled and slid open a crack, letting in a beam of daylight!',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: العفة وردّ الأمانة يفتحان الطريق',
-        chapterTitleEn: 'Chapter 4: Purity and Honest Wages Push It Wider',
+        chapterTitleAr: 'العفة وردّ الأمانة يفتحان الطريق',
+        chapterTitleEn: 'Purity and Honest Wages Push It Wider',
         textAr:
           'ثم دعا الثاني بعمل عظيم اختار فيه طاعة الله والعفة حين كان قادراً على الخطأ وترك ماله لله رحمةً بإنسان محتاج، فانفرجت الصخرة أكثر! ثم تقدم الثالث فقال: «يا رب، استأجرتُ عاملاً فترك أجره عندي ومضى، فثمّرتُ له أجره وحفظته حتى صار بستاناً وإبلاً وبقراً، فلما عاد بعد سنين أعطيته كل ذلك ولم آخذ منه شيئاً!».',
         textEn:
           'The second friend prayed by a noble moment when he chose purity, mercy, and obedience to Allah when tempted to do wrong—and the boulder rumbled wider! Then the third stepped forward: "O Allah, I hired a worker who left before taking his pay. I invested his wage faithfully until it grew into a whole herd of livestock—and years later when he returned, I handed every bit of it to him without keeping a single coin!"',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: الخروج إلى نور الشمس والحرية',
-        chapterTitleEn: 'Chapter 5: Stepping Out Into Sunlight',
+        chapterTitleAr: 'الخروج إلى نور الشمس والحرية',
+        chapterTitleEn: 'Stepping Out Into Sunlight',
         textAr:
           'وما إن أنهى الثالث دعاءه حتى تدحرجت الصخرة العملاقة جانباً بالكامل، وانفتح باب الغار واسعاً على السماء الزرقاء الصافية! خرج الأصدقاء الثلاثة يحمدون الله ويشكرونه، وعرفوا أن الأعمال الصالحة الخالصة هي أعظم كنز يدّخره الإنسان لأيام الشدّة.',
         textEn:
@@ -243,40 +243,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'Passersby smile in puzzlement seeing a very elderly man planting a tiny date-palm shoot that takes years to bear fruit—until his seven-word answer becomes timeless wisdom!',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: المجرفة الصغيرة تحت شمس الضحى',
-        chapterTitleEn: 'Chapter 1: A Small Spade Under the Morning Sun',
+        chapterTitleAr: 'المجرفة الصغيرة تحت شمس الضحى',
+        chapterTitleEn: 'A Small Spade Under the Morning Sun',
         textAr:
           'على طرف بستان جميل قرب طريق القوافل، كان شيخ وقور جاوز الثمانين من عمره ينحني بهدوء وهو يحفر حفرة صغيرة في التراب الخصيب ويغرس فيها فسيلة نخيل صغيرة جداً، ثم يسقيها بماء عذب ويعتني بتربتها كما لو كانت جوهرة نفيسة.',
         textEn:
           'Along the edge of a sunny orchard near the caravan road, a graceful elder past eighty years old knelt gently in the rich soil, planting a tiny date-palm shoot and watering it as carefully as a precious jewel.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: سؤال المسافر المتعجّب',
-        chapterTitleEn: 'Chapter 2: The Puzzled Traveler’s Question',
+        chapterTitleAr: 'سؤال المسافر المتعجّب',
+        chapterTitleEn: 'The Puzzled Traveler’s Question',
         textAr:
           'مرّ به مسافر شاب فوق فرسه فتوقف متعجباً وسأله بأدب: «يا عمّاه، بارك الله في عمرك! أراك تغرس نخلة صغيرة اليوم، والنخل يحتاج سنوات طويلة قبل أن يكبر ويحمل التمر الحلو... أفتظن أنك ستأكل من ثمرها؟»',
         textEn:
           'A young traveler riding past halted in surprise and asked politely: "Honorable Uncle, may Allah bless your years! You are planting a tiny palm today, yet date palms take many long years to grow tall and bear sweet fruit... do you really expect to eat from it?"',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: الحكمة الخالدة في أربع كلمات',
-        chapterTitleEn: 'Chapter 3: Timeless Wisdom in One Sentence',
+        chapterTitleAr: 'الحكمة الخالدة في أربع كلمات',
+        chapterTitleEn: 'Timeless Wisdom in One Sentence',
         textAr:
           'مسح الشيخ الحكيم العرق عن جبينه، وابتسم ابتسامة دافئة تملأ الوجه نوراً، وقال: «يا بني... غرسوا فأكلنا، ونغرس فيأكلون!». وقف الشاب صامتاً يتأمل جمال هذه الكلمات البسيطة العميقة.',
         textEn:
           'The wise elder brushed soil from his hands and smiled with radiant warmth: "My son... those before us planted and we ate; now we plant so those after us may eat!" The young traveler fell completely silent, amazed by the beauty of those simple words.',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: عندما يزرع الخير أطفال وشباب',
-        chapterTitleEn: 'Chapter 4: When Young Hands Join the Planting',
+        chapterTitleAr: 'عندما يزرع الخير أطفال وشباب',
+        chapterTitleEn: 'When Young Hands Join the Planting',
         textAr:
           'نزل المسافر الشاب عن فرسه بحماس وقال: «والله يا عمّ، لقد علّمتني اليوم درساً يساوي وزن الأرض ذهباً! دعني أساعدك في غرس ثلاث فسائل أخرى بجانبها!». وتجمع أطفال القرية الفرحون يحملون أباريق الماء الصغيرة ليسقوا الشتلات الجديدة ويحموا جذورها.',
         textEn:
           'Filled with inspiration, the young traveler dismounted eagerly: "Uncle, you just taught me a lesson worth its weight in gold! Let me help you plant three more palm shoots right beside it!" Soon village children ran over with little watering pitchers to care for the new saplings too.',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: الواحة التي ظلت تُطعم وتُظلّ',
-        chapterTitleEn: 'Chapter 5: The Oasis That Kept Giving',
+        chapterTitleAr: 'الواحة التي ظلت تُطعم وتُظلّ',
+        chapterTitleEn: 'The Oasis That Kept Giving',
         textAr:
           'بعد سنوات طويلة، صارت تلك الفسائل نخلاً باسقاً يستظلّ به المسافرون وتأكل منه الطيور والأطفال، وكان كل من يأكل تمرة حلوة يدعو بالرحمة للشيخ الحكيم! وهكذا تعلمنا أن «الصدقة الجارية» — شجرة نزرعها، أو كتاب نافع، أو علم نعلّمه — تبقى تضيء بالخير سنين طويلة.',
         textEn:
@@ -314,40 +314,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'A young boy traveling with a caravan to study promises his mother never to tell a lie—and on the desert road, his startling honesty transforms even the toughest stranger’s heart!',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: وداع الأمّ ووصية الصدق',
-        chapterTitleEn: 'Chapter 1: A Mother’s Farewell and Promise',
+        chapterTitleAr: 'وداع الأمّ ووصية الصدق',
+        chapterTitleEn: 'A Mother’s Farewell and Promise',
         textAr:
           'في قديم الزمان، عزم فتى صغير محبّ للعلم أن يسافر مع قافلة المسافرين إلى بغداد ليدرس على يد كبار العلماء. قبل الوداع، خاطت له أمه الصالحة أربعين ديناراً داخل بطانة معطفه الصوفي لتحفظها له لنفقات دراسته، وقالت له بحنان: «يا بني، عاهدني ألا تكذب أبداً في أي حال من الأحوال!». فعاهدها الفتى بقلب صادق.',
         textEn:
           'Long ago, a bright young boy set out with a travelers’ caravan to study under great scholars. Before farewell, his loving mother stitched forty gold coins safely inside the lining of his wool coat for his studies and told him gently: "My son, promise me you will NEVER tell a lie, no matter what happens!" The boy promised with all his heart.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: القافلة والمفاجأة عند ممرّ الجبل',
-        chapterTitleEn: 'Chapter 2: The Ambush at the Mountain Pass',
+        chapterTitleAr: 'القافلة والمفاجأة عند ممرّ الجبل',
+        chapterTitleEn: 'The Ambush at the Mountain Pass',
         textAr:
           'وفي الطريق بين الجبال، خرج على القافلة لصوص طريق وأخذوا يفتشون الأمتعة! مرّ أحدهم بالفتى الصغير الذي كان يرتدي ثياباً بسيطة، فسأله ساخراً: «وأنت أيها الصغير، هل معك شيء من المال؟». فكّر الفتى ثانيةً: لو قلتُ لا، فلن يفتش معطفي أبداً! لكنني عاهدتُ أمي وربّي ألا أكذب!',
         textEn:
           'Along a quiet mountain pass, highway robbers halted the caravan and searched the baggage! One man walked past the young student in his plain wool coat and asked casually, "And you, kid—do you have any money?" For one second the boy realized: if I say no, they’ll never check my coat lining! Yet I promised my mother and Allah never to lie!',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: الحقيقة التي أذهلت قائد القوم',
-        chapterTitleEn: 'Chapter 3: The Honesty That Stunned the Leader',
+        chapterTitleAr: 'الحقيقة التي أذهلت قائد القوم',
+        chapterTitleEn: 'The Honesty That Stunned the Leader',
         textAr:
           'قال الفتى بشجاعة وهدوء: «نعم، معي أربعون ديناراً خاطتها أمي داخل معطفي!». ظنّ الرجل أنه يمزح، فأخذه إلى رئيس القوم الذي سأله مندهشاً: «ما الذي حملك على الاعتراف بمالك ولم يكن أحد يعلم به؟». أجاب الفتى بوضوح: «عاهدتُ أمي ألا أكذب، وأنا لا أخون عهد أمي ولا أعصي الله الذي يراني!»',
         textEn:
           'Calmly and clearly, the boy answered: "Yes, I have forty gold coins stitched by my mother inside my coat." Thinking he was joking, the man brought him to the band’s leader, who stared in disbelief: "Why on earth did you tell us about hidden gold nobody could see?!" The boy answered steadily: "I promised my mother never to lie—I will not break my mother’s trust or disobey Allah!"',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: الدمعة التي غيّرت حياة الجميع',
-        chapterTitleEn: 'Chapter 4: The Tear That Changed Everyone’s Life',
+        chapterTitleAr: 'الدمعة التي غيّرت حياة الجميع',
+        chapterTitleEn: 'The Tear That Changed Everyone’s Life',
         textAr:
           'ارتجف قلب رئيس القوم وسقطت دمعة ندم على خده، وقال بصوت متهدج: «طفل صغير يخاف أن يخون عهد أمه، وأنا منذ سنين أخون عهد الله وآخذ أموال الناس بالباطل! أشهد الله أنني تبتُ على يديك أيها الصغير!» ثم أمر رجاله فوراً فأعادوا للقافلة كل متاعها ودنانيرها دون أن ينقص درهم واحد!',
         textEn:
           'The leader’s heart softened instantly and a tear of remorse rolled down his cheek. "A young boy fears breaking his mother’s promise, while for years I have broken Allah’s trust and wronged travelers! I repent to Allah right here!" Immediately he ordered every single coin and bag returned to the caravan untouched!',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: نور الصدق لا ينطفئ',
-        chapterTitleEn: 'Chapter 5: The Light of Truth Never Fades',
+        chapterTitleAr: 'نور الصدق لا ينطفئ',
+        chapterTitleEn: 'The Light of Truth Never Fades',
         textAr:
           'أكمل الفتى رحلته بأمان، وصار بعد سنوات من أشهر العلماء والصالحين الذين ينشرون العلم والخير بين الناس، وبقيت قصته تُحكى لكل طفل قبل النوم لتذكّره أن صدق طفل واحد قد يهدي قلوباً كاملة!',
         textEn:
@@ -385,40 +385,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'A young carpenter’s apprentice suggests painting over a tiny hidden crack in a cabinet since the customer will never spot it—how does the master craftsman answer?',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: ورشة خشب الأرز الفوّاحة',
-        chapterTitleEn: 'Chapter 1: The Fragrant Cedar Workshop',
+        chapterTitleAr: 'ورشة خشب الأرز الفوّاحة',
+        chapterTitleEn: 'The Fragrant Cedar Workshop',
         textAr:
           'في سوق الحرفيين القديم، كانت ورشة العمّ «إبراهيم» النجّار تفوح برائحة خشب الأرز والجوز العطرة. كان يتدرّب عنده فتى ذكي اسمه «وليد» يتعلم صناعة المكاتب والخزائن الخشبية. وذات أسبوع، صنعا خزانة كتب جميلة جداً لأستاذ المدرسة، ولم يبقَ سوى طلائها بالزيت اللامع.',
         textEn:
           'In the old artisans’ market, Uncle Ibrahim’s carpentry shop smelled wonderfully of fresh cedar and walnut wood. His eager young apprentice Walid was helping craft a handsome bookcase for the village schoolteacher, with only the final polish left.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: الشرخ الصغير في اللوح الخلفي',
-        chapterTitleEn: 'Chapter 2: The Tiny Crack in the Back Panel',
+        chapterTitleAr: 'الشرخ الصغير في اللوح الخلفي',
+        chapterTitleEn: 'The Tiny Crack in the Back Panel',
         textAr:
           'وبينما كان وليد يلمّع الخزانة، اكتشف شرخاً رفيعاً في اللوح الخلفي السفلي الذي سيلاصق الجدار! همس وليد للعمّ إبراهيم: «يا معلمي، هذا اللوح سيواجه الحائط ولن يراه الأستاذ أبداً! ما رأيك أن نملأه بالشمع ونطليه فيختفي تماماً ونوفّر ثمن لوح جديد وساعتين من العمل؟»',
         textEn:
           'While sanding the back corner, Walid noticed a hairline crack in the lower back panel that would sit flat against the wall! He whispered to Uncle Ibrahim: "Master, this board faces the wall—nobody will ever see it! Let’s just fill it with wax and varnish over it so we save a new board and two hours of work!"',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: عين الله التي ترى خلف الجدار',
-        chapterTitleEn: 'Chapter 3: The Eyes That See Behind the Wall',
+        chapterTitleAr: 'عين الله التي ترى خلف الجدار',
+        chapterTitleEn: 'The Eyes That See Behind the Wall',
         textAr:
           'توقّف العمّ إبراهيم ووضع يده الحانية على كتف وليد، وقال بابتسامة وقورة: «يا وليد، صحيح أن الأستاذ لن يرى اللوح الخلفي... لكن هناك اثنان سيعرفان به دائماً: أنا وأنت، وقبلنا ربّ العالمين! وإذا وضع الأستاذ فوقه كتباً ثقيلة بعد سنة، سينكسر الرفّ ونتسبب له بالأذى. المسلم لا يغشّ حتى في الجزء المخفيّ!»',
         textEn:
           'Uncle Ibrahim set down his brush, rested a warm hand on Walid’s shoulder, and smiled gently: "True, Walid, the teacher won’t see behind the bookcase—yet two eyes WILL know: ours, and before us, the Lord of the Worlds! And if the teacher stacks heavy books on it next year, that crack could split. A craftsman of integrity never cuts corners even where nobody looks!"',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: ساعة إتقان تصنع اسماً من ذهب',
-        chapterTitleEn: 'Chapter 4: One Hour of Care Builds a Golden Name',
+        chapterTitleAr: 'ساعة إتقان تصنع اسماً من ذهب',
+        chapterTitleEn: 'One Hour of Care Builds a Golden Name',
         textAr:
           'أحسّ وليد بجمال هذه الأمانة، فأحضر لوحاً سليماً متيناً واستبدل اللوح المشروخ بكل فرح وإتقان. وعندما جاء أستاذ المدرسة يستلم الخزانة، قلبها بحماس ليُعجب بنقشها، فلفت انتباهه أن حتى ظهر الخزانة مصقول ومتقن كوجهها الأمامي!',
         textEn:
           'Inspired by his master’s honor, Walid happily replaced the cracked panel with a solid cedar board and sanded it silky smooth. When the schoolteacher came to pick up the bookcase, he admired even the back—amazed that the hidden side was finished just as flawlessly as the front!',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: السمعة التي لا تشتريها الدنانير',
-        chapterTitleEn: 'Chapter 5: A Reputation Priceless as Gold',
+        chapterTitleAr: 'السمعة التي لا تشتريها الدنانير',
+        chapterTitleEn: 'A Reputation Priceless as Gold',
         textAr:
           'انتشر خبر أمانة العمّ إبراهيم وتلميذه وليد في المدينة كلها، فصار الناس يطلبون منهما صناعة كل مكتبات المدارس والبيوت وهم مطمئنون دون أن يراجعوا وراءهما! وأدرك وليد أن الإتقان في الخفاء هو سرّ النجاح الحقيقي والبركة الدائمة.',
         textEn:
@@ -456,40 +456,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'A playful student wants to hide a poor farmer’s worn shoes as a prank—until his wise teacher suggests a very different surprise that brings tears of pure joy!',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: الحذاء المتعب على حافة الحقل',
-        chapterTitleEn: 'Chapter 1: Worn Shoes by the Field’s Edge',
+        chapterTitleAr: 'الحذاء المتعب على حافة الحقل',
+        chapterTitleEn: 'Worn Shoes by the Field’s Edge',
         textAr:
           'بينما كان أستاذ حكيم يمشي مع تلميذه الشاب «سلمان» قرب المزارع الخضراء وقت العصر، رأيا حذاءً جلدياً قديماً ومهترئاً موضوعاً على طرف الطريق، وعلم الاثنان أنه يخصّ الفلاح الفقير الذي كان يُنهي عمله الشاقّ في آخر الحقل.',
         textEn:
           'Walking beside green farm fields one late afternoon, a wise teacher and his young student Salman noticed a pair of badly worn leather shoes resting by the path, belonging to a hardworking poor farmer finishing his chores across the meadow.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: المزحة التي كادت تؤذي... والفكرة البديلة',
-        chapterTitleEn: 'Chapter 2: The Prank That Could Hurt—and a Brighter Idea',
+        chapterTitleAr: 'المزحة التي كادت تؤذي... والفكرة البديلة',
+        chapterTitleEn: 'The Prank That Could Hurt—and a Brighter Idea',
         textAr:
           'ضحك سلمان وقال: «يا أستاذي، ما رأيك أن نمزح مزحة صغيرة؟ نُخفي حذاءه خلف الشجيرة ونراقب وجهه المندهش حين يبحث عنه!». ابتسم الأستاذ بهدوء وقال: «يا بني، لا نسلي أنفسنا أبداً بإخافة إنسان متعب أو إزعاجه! لكن عندي لك فكرة أروع بكثير: ما رأيك أن نضع قطعة فضية داخل كل فردة من حذائه ثم نختبئ لنشاهد ردة فعله؟»',
         textEn:
           'Salman grinned mischievously: "Teacher, let’s play a tiny prank—hide his shoes behind the bush and watch him look confused!" The teacher smiled gently: "My son, we never amuse ourselves by worrying a tired worker! I have a far better idea: what if we slip a shiny silver coin inside each shoe, then step behind the trees and watch what happens?"',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: الدهشة عند غروب الشمس',
-        chapterTitleEn: 'Chapter 3: Wonder at Sunset',
+        chapterTitleAr: 'الدهشة عند غروب الشمس',
+        chapterTitleEn: 'Wonder at Sunset',
         textAr:
           'تحمّس سلمان للفكرة، ووضع العملتين الفضيتين بعناية داخل الحذاء القديم، ثم اختبآ خلف شجرة التوت القريبة. بعد دقائق جاء الفلاح المتعب، ومدّ قدمه داخل الفردة الأولى فشعر بشيء صلب! انحنى وأخرج العملة الفضية وهو يفرك عينيه غير مصدق، ثم نظر في الفردة الثانية فوجد الأخرى!',
         textEn:
           'Excited, Salman tucked a silver coin carefully into each worn shoe, and they stepped quietly behind a mulberry tree. Minutes later, the tired farmer walked up, slipped his foot into the first shoe, and felt something hard! Bending down, he pulled out a gleaming silver coin, rubbed his eyes in disbelief, and checked the other shoe—finding the second!',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: الدعاء الذي هزّ قلب سلمان',
-        chapterTitleEn: 'Chapter 4: The Prayer That Touched Salman’s Heart',
+        chapterTitleAr: 'الدعاء الذي هزّ قلب سلمان',
+        chapterTitleEn: 'The Prayer That Touched Salman’s Heart',
         textAr:
           'التفت الفلاح يميناً ويساراً فلم يرَ أحداً، فخرّ ساجداً لله وبكى من شدة التأثر وقال بصوت مسموع: «الحمد لك يا رب! أرسلتَ لي هذا الفرج في وقته؛ فزوجتي مريضة وأطفالي يحتاجون الطعام والخبز الليلة! اللهم بارك لمن وضع هذا الخير وأسعد قلبه كما أسعدنا!»',
         textEn:
           'Looking left and right and seeing nobody, the farmer bowed in gratitude with tears of relief, speaking aloud: "All praise to You, O Allah! You sent relief at the exact hour—my wife is ill and my children needed bread tonight! O Lord, bless whoever left this kindness and fill their heart with joy as they filled ours!"',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: أحلى درس في الحياة كلها',
-        chapterTitleEn: 'Chapter 5: The Sweetest Lesson of All',
+        chapterTitleAr: 'أحلى درس في الحياة كلها',
+        chapterTitleEn: 'The Sweetest Lesson of All',
         textAr:
           'دمعت عينا سلمان من السعادة والتأثر، فالتفت إلى أستاذه وقال: «والله يا أستاذي، لم أشعر في حياتي بمتعة ولذة في قلبي مثل هذه اللحظة!». فأجابه الأستاذ: «تذكّر دائماً يا سلمان: العطاء وإسعاد الناس أمتع ألف مرة من أي مزحة مؤذية!».',
         textEn:
@@ -527,40 +527,40 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
       'A hungry traveler becomes the guest of a kind Ansari family who have only enough dinner for their children—how does their loving hospitality earn a verse of praise in the Quran?',
     chapters: [
       {
-        chapterTitleAr: 'الفصل الأول: الضيف الجائع والقلب الواسع',
-        chapterTitleEn: 'Chapter 1: The Hungry Guest and the Wide Heart',
+        chapterTitleAr: 'الضيف الجائع والقلب الواسع',
+        chapterTitleEn: 'The Hungry Guest and the Wide Heart',
         textAr:
           'في المدينة المنوّرة، جاء رجل مسافر أنهكه الجوع والسفر إلى النبي ﷺ، فسأل النبي ﷺ أصحابه: «من يُضيف هذا الرجل الليلة رحمه الله؟». نهض رجل كريم من الأنصار بابتسامة واسعة وقال: «أنا يا رسول الله!»، وأخذ الضيف إلى بيته بفرح وترحيب وكأن البيت مليء بكل ما لذّ وطاب.',
         textEn:
           'In Madinah, a weary, hungry traveler arrived at the Prophet’s ﷺ mosque. The Prophet ﷺ asked his Companions, "Who will host this guest tonight, may Allah have mercy on him?" A warm-hearted man from the Ansar stood up smiling: "I will, O Messenger of Allah!" and welcomed the guest home with open arms.',
       },
       {
-        chapterTitleAr: 'الفصل الثاني: الطعام الذي لا يكفي إلا لشخص واحد',
-        chapterTitleEn: 'Chapter 2: Dinner Enough for Only One',
+        chapterTitleAr: 'الطعام الذي لا يكفي إلا لشخص واحد',
+        chapterTitleEn: 'Dinner Enough for Only One',
         textAr:
           'سأل الرجل زوجته الكريمة بصوت هامس: «هل عندكِ شيء من الطعام لضيف رسول الله ﷺ؟». فقالت بصدق وهدوء: «والله ما عندي إلا قوتُ صبياني الصغار الليلة!». لم يتذمّر الرجل ولم يعتذر عن إكرام ضيفه، بل تشاور مع زوجته في حيلة لطيفة جداً تجعل الضيف يأكل وهو شبعان ومطمئن دون أن يشعر بالحرج!',
         textEn:
           'Quietly, the host asked his kind wife, "Do we have dinner for the guest of Allah’s Messenger ﷺ?" She answered softly, "Only enough food for our little children tonight!" Neither of them complained or turned the guest away—instead, they thought of a wonderfully tender plan so their guest could eat his fill without ever feeling embarrassed!',
       },
       {
-        chapterTitleAr: 'الفصل الثالث: حيلة السراج والابتسامة في الظلام',
-        chapterTitleEn: 'Chapter 3: The Gentle Lamp Plan',
+        chapterTitleAr: 'حيلة السراج والابتسامة في الظلام',
+        chapterTitleEn: 'The Gentle Lamp Plan',
         textAr:
           'نوّمت الزوجة الأطفال الصغار بحنان وهدهدة لطيفة بعد أن أطعمتهم القليل وهدأوا، ثم قدّمت الطعام الدافئ كله أمام الضيف، وتظاهرت بأنها تُصلح فتيلة السراج الصغير فانطفأ النور برفق! وجلس الزوجان بجانب الضيف في ضوء القمر الخافت يحرّكان أيديهما نحو الطبق كأنهما يأكلان معه حتى لا يخجل، فظنّ الضيف أنهما شبعانان مثله وأكل حتى ارتوى وشكرهما بحرارة!',
         textEn:
           'The mother gently tucked the little ones into peaceful sleep, placed the entire warm meal before their guest, and softly dimmed the oil lamp as if trimming its wick! Sitting beside him in gentle moonlight, the husband and wife moved their hands gracefully as though eating too so he wouldn’t feel shy—and the traveler ate until completely satisfied, thanking them warmly!',
       },
       {
-        chapterTitleAr: 'الفصل الرابع: بشارة الفجر عند رسول الله ﷺ',
-        chapterTitleEn: 'Chapter 4: The Dawn Greeting from the Prophet ﷺ',
+        chapterTitleAr: 'بشارة الفجر عند رسول الله ﷺ',
+        chapterTitleEn: 'The Dawn Greeting from the Prophet ﷺ',
         textAr:
           'وفي صباح اليوم التالي، ذهب الصحابي إلى المسجد لصلاة الفجر، وما إن رآه النبي ﷺ حتى ابتسم له ابتسامة مشرقة وقال له: «قد عجب الله — أو ضحك الله — الليلة من صنيعكما بضيفكما!». ثم تلا قوله تعالى الذي خلد كرمهما إلى يوم القيامة: ﴿وَيُؤْثِرُونَ عَلَىٰ أَنفُسِهِمْ وَلَوْ كَانَ بِهِمْ خَصَاصَةٌ﴾.',
         textEn:
           'Next morning at Fajr prayer, the moment the Prophet ﷺ saw the host enter the mosque, he smiled radiantly and told him: "Allah was amazed and pleased last night with how you and your wife honored your guest!" And Allah revealed a verse honoring such selfless generosity forever in the Quran.',
       },
       {
-        chapterTitleAr: 'الفصل الخامس: الكرم الذي يملأ البيت بركة',
-        chapterTitleEn: 'Chapter 5: Hospitality That Fills Every Home With Light',
+        chapterTitleAr: 'الكرم الذي يملأ البيت بركة',
+        chapterTitleEn: 'Hospitality That Fills Every Home With Light',
         textAr:
           'عاد الصحابي وزوجته وقد امتلأ قلبهما فرحاً لا يساويه كنوز الدنيا، وبارك الله في رزقهما وأولادهما! وهكذا نتعلم قبل النوم أن إكرام الضيف ومشاركة الطعام بحب ولطف يجعلان البيت بيتاً سعيداً يرضى عنه الله.',
         textEn:

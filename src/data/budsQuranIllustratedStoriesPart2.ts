@@ -40,8 +40,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'My Lord, build for me near You a house in Paradise and save me from Pharaoh and his deeds.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: قلبٌ رحيمٌ داخل قصرٍ عظيم',
-        headingEn: 'Page 1: A Merciful Heart Inside a Grand Palace',
+        headingAr: 'قلبٌ رحيمٌ داخل قصرٍ عظيم',
+        headingEn: 'A Merciful Heart Inside a Grand Palace',
         textAr:
           'عاشت السيدة آسيا في قصرٍ فخمٍ يطلّ على نهر النيل، لكنها لم تغترّ بالذهب ولا الحرير. حين وصل الرضيع موسى عليه السلام في صندوقه الصغير، امتلأ قلبها بالرحمة وقالت بحنان: لا تؤذوه، سيكون قرّة عينٍ لنا!',
         textEn:
@@ -50,8 +50,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Mercy toward the young and vulnerable makes a truly noble heart.',
       },
       {
-        headingAr: 'الصفحة ٢: الإيمان بالله أغلى من كل كنوز الدنيا',
-        headingEn: 'Page 2: Faith in Allah Is Priceless',
+        headingAr: 'الإيمان بالله أغلى من كل كنوز الدنيا',
+        headingEn: 'Faith in Allah Is Priceless',
         textAr:
           'رغم أن فرعون كان متكبّراً يظنّ نفسه أقوى الناس، فإن السيدة آسيا عرفت الحقّ وآمنت بالله رب العالمين، وثبتت على صدقها دون أن يغيّرها مالٌ ولا تهديد، لأنها تعرف أن قرب الله هو الغنى الحقيقي.',
         textEn:
@@ -60,8 +60,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Even in tough surroundings, a truthful heart can always choose good.',
       },
       {
-        headingAr: 'الصفحة ٣: أجمل دعاء — «ربِّ ابنِ لي عندك بيتاً في الجنة»',
-        headingEn: 'Page 3: The Most Beautiful Prayer',
+        headingAr: 'أجمل دعاء — «ربِّ ابنِ لي عندك بيتاً في الجنة»',
+        headingEn: 'The Most Beautiful Prayer',
         textAr:
           'رفعت السيدة آسيا يديها بدعاءٍ علّمه الله لكل المؤمنين في القرآن الكريم: «ربِّ ابنِ لي عندك بيتاً في الجنة»، فكشف الله لها منزلها الجميل في الجنة فابتسمت مطمئنّةً، وجعلها الله قدوةً خالدةً للنساء والرجال.',
         textEn:
@@ -120,8 +120,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'She said, “My Lord, indeed I have wronged myself, and I submit with Sulayman to Allah, Lord of the worlds.”',
     spreads: [
       {
-        headingAr: 'الصفحة ١: رسالةٌ مبدوءة بـ «بسم الله الرحمن الرحيم»',
-        headingEn: 'Page 1: A Noble Letter Beginning With Bismillah',
+        headingAr: 'رسالةٌ مبدوءة بـ «بسم الله الرحمن الرحيم»',
+        headingEn: 'A Noble Letter Beginning With Bismillah',
         textAr:
           'حمل الهدهد الأمين رسالةً كريمةً من نبي الله سليمان عليه السلام إلى الملكة بلقيس في بلاد سبأ. حين قرأت الرسالة لم تغضب ولم تتسرّع، بل جمعت مستشاريها واستشارتهم بأدبٍ وذكاء.',
         textEn:
@@ -130,8 +130,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A wise person listens carefully and seeks counsel before deciding.',
       },
       {
-        headingAr: 'الصفحة ٢: اختيار السلام والاختبار الذكيّ',
-        headingEn: 'Page 2: Choosing Peace & Testing the Truth',
+        headingAr: 'اختيار السلام والاختبار الذكيّ',
+        headingEn: 'Choosing Peace & Testing the Truth',
         textAr:
           'فضّلت بلقيس السلام على الحرب، فأرسلت هديةً جميلة لتكتشف: هل سليمان ملكٌ يطلب المال، أم نبيٌّ صادقٌ يدعو للخير؟ فلما ردّ الهدية وأكّد أنه يريد هدايتهم فقط، عرفت أنه نبيٌّ حقّ!',
         textEn:
@@ -140,8 +140,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Wisdom means verifying facts calmly before jumping to conclusions.',
       },
       {
-        headingAr: 'الصفحة ٣: الصرح البلوري وإعلان الإيمان',
-        headingEn: 'Page 3: The Crystal Courtyard & Embracing Truth',
+        headingAr: 'الصرح البلوري وإعلان الإيمان',
+        headingEn: 'The Crystal Courtyard & Embracing Truth',
         textAr:
           'سافرت الملكة بلقيس إلى قصر سليمان، فرأت الصرح البديع المبنيّ من الزجاج الصافي فوق الماء، ورأت آيات الله العظيمة؛ فلم يمنعها الكِبر أن تعترف بالحقّ وتقول بفخر: «وأسلمتُ مع سليمان لله رب العالمين»!',
         textEn:
@@ -200,8 +200,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'Our Lord, I have settled some of my descendants in an uncultivated valley near Your sacred House.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: «إذن لا يُضيّعنا الله!»',
-        headingEn: 'Page 1: “Then Allah Will Never Leave Us!”',
+        headingAr: '«إذن لا يُضيّعنا الله!»',
+        headingEn: '“Then Allah Will Never Leave Us!”',
         textAr:
           'في وادي مكة الهادئ قبل أن تُبنى فيه البيوت، سألت السيدة هاجر نبيَّ الله إبراهيم عليه السلام: «آللهُ أمرك بهذا؟» فلما قال نعم، قالت بيقينٍ رائعٍ مطمئنّ: «إذن لا يضيّعنا الله أبداً!»',
         textEn:
@@ -210,8 +210,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A heart that trusts Allah stays calm and brave anywhere.',
       },
       {
-        headingAr: 'الصفحة ٢: السعيُ والاجتهاد بين الصفا والمروة',
-        headingEn: 'Page 2: Seven Determined Trips Between Safa & Marwa',
+        headingAr: 'السعيُ والاجتهاد بين الصفا والمروة',
+        headingEn: 'Seven Determined Trips Between Safa & Marwa',
         textAr:
           'عندما عطش طفلها الصغير إسماعيل عليه السلام، لم تجلس السيدة هاجر حزينةً، بل صعدت جبل الصفا ثم أسرعت إلى جبل المروة تبحث عن الماء سبع مرّاتٍ كاملةً بهمةٍ ومحبّةٍ لا تعرف اليأس.',
         textEn:
@@ -220,8 +220,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A hero never gives up after one try—keep trying while praying to Allah.',
       },
       {
-        headingAr: 'الصفحة ٣: هدية الله الخالدة — نبع زمزم!',
-        headingEn: 'Page 3: Allah’s Eternal Gift — Zamzam!',
+        headingAr: 'هدية الله الخالدة — نبع زمزم!',
+        headingEn: 'Allah’s Eternal Gift — Zamzam!',
         textAr:
           'وعند قدمَي الطفل إسماعيل، أرسل الله المَلَك ففجّر نبع «زمزم» المبارك العذب في قلب الصحراء! وصار سعي السيدة هاجر شعيرةً عظيمةً يمشي فيها ملايين الحجاج والمعتمرين تقديراً لتوكلها واجتهادها.',
         textEn:
@@ -280,8 +280,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'And your Lord inspired to the bee, “Take for yourself among the mountains, houses, and among the trees and in that which they construct.”',
     spreads: [
       {
-        headingAr: 'الصفحة ١: مهندسةٌ صغيرةٌ علّمها الله النظام',
-        headingEn: 'Page 1: A Tiny Architect Taught by Allah',
+        headingAr: 'مهندسةٌ صغيرةٌ علّمها الله النظام',
+        headingEn: 'A Tiny Architect Taught by Allah',
         textAr:
           'في سورةٍ كاملةٍ باسمها في القرآن — سورة النحل — يخبرنا الله كيف ألهم النحلةَ الصغيرة أن تبني خليّتها بأشكالٍ سداسيةٍ متقنة لا تُهدر ملّيمتراً واحداً من الشمع، بلا مسطرةٍ ولا مدرسة، لأن الله الخالق هو الذي علّمها!',
         textEn:
@@ -290,8 +290,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Allah loves when we do our work carefully and with excellence, just like the honeybee.',
       },
       {
-        headingAr: 'الصفحة ٢: رحلة الأزهار الطيّبة فقط!',
-        headingEn: 'Page 2: Visiting Only Pure, Fragrant Flowers',
+        headingAr: 'رحلة الأزهار الطيّبة فقط!',
+        headingEn: 'Visiting Only Pure, Fragrant Flowers',
         textAr:
           'تطير النحلة كل صباحٍ بين البساتين، فلا تقف إلّا على الأزهار النظيفة الطيّبة، ولا تؤذي زهرةً ولا تكسر غصناً، بل تساعد الأزهار على النموّ وتجمع رحيقها بهدوءٍ ونشاط.',
         textEn:
@@ -300,8 +300,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A believer is like the bee: choosing pure words, good friends, and leaving beauty behind.',
       },
       {
-        headingAr: 'الصفحة ٣: شرابٌ مختلفٌ ألوانه فيه شفاءٌ للناس',
-        headingEn: 'Page 3: Healing Honey Through Teamwork',
+        headingAr: 'شرابٌ مختلفٌ ألوانه فيه شفاءٌ للناس',
+        headingEn: 'Healing Honey Through Teamwork',
         textAr:
           'تعود كل نحلةٍ إلى خليّتها وتشارك أخواتها العمل في تعاونٍ مذهلٍ بلا كسلٍ ولا شجار؛ فتكون النتيجة عسلاً ذهبيّاً لذيذاً وصفه القرآن بأن فيه شفاءً للناس!',
         textEn:
@@ -360,8 +360,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'And indeed, the weakest of homes is the home of the spider, if they only knew.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: حكاية بيتين في الغابة المشرقة',
-        headingEn: 'Page 1: A Tale of Two Homes in the Sunny Forest',
+        headingAr: 'حكاية بيتين في الغابة المشرقة',
+        headingEn: 'A Tale of Two Homes in the Sunny Forest',
         textAr:
           'في صباحٍ مشمسٍ، تأمّل طفلٌ ذكيٌّ مخلوقَين صغيرَين ذكرهما القرآن باسم سورتين: النملةُ التي تعيش في مدينةٍ منظّمةٍ يحبّ فيها الجميع بعضهم، والعنكبوتُ الذي ينسج خيوطاً لامعةً لكنّه يعيش وحيداً في بيتٍ هشٍّ يطيره نسيمٌ خفيف.',
         textEn:
@@ -370,8 +370,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'The Quran invites us to observe nature and discover life’s smartest lessons.',
       },
       {
-        headingAr: 'الصفحة ٢: لماذا «أوهن البيوت لبيت العنكبوت»؟',
-        headingEn: 'Page 2: Why Is the Spider’s Home Called the Weakest?',
+        headingAr: 'لماذا «أوهن البيوت لبيت العنكبوت»؟',
+        headingEn: 'Why Is the Spider’s Home Called the Weakest?',
         textAr:
           'خيوط العنكبوت قد تبدو لامعةً في ضوء الشمس، لكنها لا تحمي من مطرٍ ولا برد، والأهمّ أنه بيتٌ بلا مودةٍ ولا تعاونٍ أسريّ! وهكذا كل من يعتمد على غير الله أو يعيش بالأنانية تكون حياته ضعيفةً بلا أمان.',
         textEn:
@@ -380,8 +380,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Real strength comes from trusting Allah and building a warm, respectful home.',
       },
       {
-        headingAr: 'الصفحة ٣: سرّ النملة التي يحبّها الجميع',
-        headingEn: 'Page 3: The Secret of the Ant Everyone Loves',
+        headingAr: 'سرّ النملة التي يحبّها الجميع',
+        headingEn: 'The Secret of the Ant Everyone Loves',
         textAr:
           'أما النملة فتحمل طعاماً أكبر من وزنها وتشاركه أخواتها، وتنادي لتحمي قومها قبل أن تفكّر في نفسها، وتعمل بجدٍّ في الصيف لتستعدّ للشتاء. فمن يشارك غيره ويحبّ لأخيه الخير يرزقه الله محبة الناس جميعاً!',
         textEn:
@@ -440,8 +440,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'Indeed, it is a bright yellow cow, pleasing to the observers.',
     spreads: [
       {
-        headingAr: 'الصفحة ١: لماذا نُسرع في طاعة الخير بلا كثرة جدال؟',
-        headingEn: 'Page 1: Why Prompt Obedience Makes Life Easy',
+        headingAr: 'لماذا نُسرع في طاعة الخير بلا كثرة جدال؟',
+        headingEn: 'Why Prompt Obedience Makes Life Easy',
         textAr:
           'في زمن نبي الله موسى عليه السلام، أمر الله القوم أمراً بسيطاً جداً: أن يذبحوا أي بقرةٍ لكشف حقيقةٍ مهمّة. لكنهم بدلاً من المسارعة للطاعة، أكثروا الأسئلة والجدال عن عمرها ولونها وعملها، فصار الأمر أصعب عليهم!',
         textEn:
@@ -450,8 +450,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Obeying good guidance promptly keeps life light, easy, and joyful.',
       },
       {
-        headingAr: 'الصفحة ٢: البقرة الذهبية عند الشابّ البارّ بأمّه',
-        headingEn: 'Page 2: The Bright Golden Cow of a Dutiful Son',
+        headingAr: 'البقرة الذهبية عند الشابّ البارّ بأمّه',
+        headingEn: 'The Bright Golden Cow of a Dutiful Son',
         textAr:
           'لم توجد تلك البقرة الصفراء المشرقة التي تسرّ الناظرين إلّا عند شابٍّ صالحٍ كان شديد البرّ بأمّه؛ لا يتخذ قراراً قبل أن يستأذنها ويُطيب خاطرها. فلما عرضوا عليه مالاً كثيراً، قال بأدب: لن أبيعها إلّا بعد موافقة أمّي!',
         textEn:
@@ -460,8 +460,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A mother’s happy prayer opens doors of blessing beyond imagination.',
       },
       {
-        headingAr: 'الصفحة ٣: بركةُ البرّ والأمانة',
-        headingEn: 'Page 3: The Reward of Honesty & Kindness',
+        headingAr: 'بركةُ البرّ والأمانة',
+        headingEn: 'The Reward of Honesty & Kindness',
         textAr:
           'أذنت الأمُّ المباركة فاشتروا البقرة بملء جلدها ذهباً! وببرّ هذا الشابّ كشف الله الحقيقة وبورك له في حياته، وظلّت أطول سورةٍ في القرآن تحمل اسم «سورة البقرة» تذكيراً بالطاعة والبرّ والصدق.',
         textEn:
@@ -520,8 +520,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'Why did you not say, when you entered your garden, “What Allah wills; there is no power except in Allah”?',
     spreads: [
       {
-        headingAr: 'الصفحة ١: بستانان رائعان وصديقٌ حكيم',
-        headingEn: 'Page 1: Two Lush Gardens & a Wise Friend',
+        headingAr: 'بستانان رائعان وصديقٌ حكيم',
+        headingEn: 'Two Lush Gardens & a Wise Friend',
         textAr:
           'أعطى الله رجلاً بستانَين بديعَين من العنب والنخيل والزرع الجميل وبينهما نهرٌ عذب. وكان له صديقٌ مؤمنٌ بسيطٌ قنوعٌ، لكن صاحب البستانين بدأ يتفاخر بماله وينسى أن الله هو الذي رزقه هذه النعمة.',
         textEn:
@@ -530,8 +530,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Every gift is a gentle test: will we stay grateful and humble, or boast over friends?',
       },
       {
-        headingAr: 'الصفحة ٢: النصيحة الذهبية — «ما شاء الله لا قوة إلا بالله»',
-        headingEn: 'Page 2: The Golden Phrase of Gratitude',
+        headingAr: 'النصيحة الذهبية — «ما شاء الله لا قوة إلا بالله»',
+        headingEn: 'The Golden Phrase of Gratitude',
         textAr:
           'نصحه صديقه المؤمن برفقٍ ومحبة: يا صديقي، لولا حين دخلت بستانك قلت «ما شاء الله لا قوة إلا بالله»! فكلّ جمالٍ ونجاحٍ وموهبةٍ عندنا هي هديةٌ من الله وحده.',
         textEn:
@@ -540,8 +540,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Always say “Ma sha’ Allah, la quwwata illa billah” when admiring any blessing.',
       },
       {
-        headingAr: 'الصفحة ٣: درسُ التواضع الذي لا يُنسى',
-        headingEn: 'Page 3: An Unforgettable Lesson in Humility',
+        headingAr: 'درسُ التواضع الذي لا يُنسى',
+        headingEn: 'An Unforgettable Lesson in Humility',
         textAr:
           'ولمّا أصرّ الرجل على الغرور، ذهبت ثمار البستانين في ليلةٍ واحدةٍ ليدرك أن المال يزول أما الإيمان والخلق الحسن فيبقيان. فندم وتعلّمنا معه أن التواضع والشكر يحفظان النعم ويكسبان القلوب!',
         textEn:
@@ -600,8 +600,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
     verseEn: 'Eat from the provision of your Lord and be grateful to Him. A good land and a forgiving Lord!',
     spreads: [
       {
-        headingAr: 'الصفحة ١: البلدة الطيّبة ذات البستانين',
-        headingEn: 'Page 1: The Blessed Land of Two Orchards',
+        headingAr: 'البلدة الطيّبة ذات البستانين',
+        headingEn: 'The Blessed Land of Two Orchards',
         textAr:
           'في أرض سبأ باليمن القديم، أنعم الله على أهلها بسدٍّ عظيمٍ للماء وبستانَين أخضرَين عن اليمين وعن الشمال؛ تمشي فيهما السلة على الرأس فتسقط فيها الفواكه الطازجة وحدها من كثرة الخير والأمان!',
         textEn:
@@ -610,8 +610,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'Safety, clean water, and fresh food are priceless gifts to thank Allah for daily.',
       },
       {
-        headingAr: 'الصفحة ٢: لماذا نملّ أحياناً من النعمة دون أن نشعر؟',
-        headingEn: 'Page 2: Never Take Everyday Blessings for Granted',
+        headingAr: 'لماذا نملّ أحياناً من النعمة دون أن نشعر؟',
+        headingEn: 'Never Take Everyday Blessings for Granted',
         textAr:
           'كان السفر بين قراهم سهلاً وآمناً ليلاً ونهاراً، لكن بعضهم نسي شكر الله وتذمّر من كثرة النعم! ففقدوا السدّ والخصب ليتعلّم الناس في كل عصرٍ أن عدم الشكر والتبذير يُذهبان البركة.',
         textEn:
@@ -620,8 +620,8 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES_PART2: KidsIllustratedQuranStory[] =
         calloutEn: 'A grateful child never wastes food or complains—they say “Alhamdulillah” with joy.',
       },
       {
-        headingAr: 'الصفحة ٣: كيف نشكر الله كل يوم بأفعالنا؟',
-        headingEn: 'Page 3: Showing Gratitude Through Our Actions',
+        headingAr: 'كيف نشكر الله كل يوم بأفعالنا؟',
+        headingEn: 'Showing Gratitude Through Our Actions',
         textAr:
           'الشكر ليس بالكلمة فقط، بل بالمحافظة على نعمة الماء والطعام، وبمشاركة الخير مع المحتاجين، وبأن نحمد الله صباحاً ومساءً؛ فقد وعدنا الله: «لئن شكرتم لأزيدنّكم»!',
         textEn:

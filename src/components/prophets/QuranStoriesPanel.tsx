@@ -768,7 +768,7 @@ export const QuranStoriesPanel: React.FC<QuranStoriesPanelProps> = ({ initialSto
       {totalPages > 1 && (
         <nav
           aria-label={isAr ? 'ترقيم صفحات قصص القرآن' : 'Quran stories pagination'}
-          className="flex items-center justify-between gap-3 pt-2"
+          className="flex items-center justify-between gap-2 pt-2"
         >
           <button
             type="button"
@@ -777,16 +777,14 @@ export const QuranStoriesPanel: React.FC<QuranStoriesPanelProps> = ({ initialSto
               setPage((p) => Math.max(1, p - 1));
               if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-            <span>{isAr ? 'الصفحة السابقة' : 'Previous'}</span>
+            {isAr ? <ChevronRight className="w-4 h-4 shrink-0" /> : <ChevronLeft className="w-4 h-4 shrink-0" />}
+            <span>{isAr ? 'السابق' : 'Prev'}</span>
           </button>
 
-          <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
-            {isAr
-              ? `صفحة ${formatDigits(safePage, true)} من ${formatDigits(totalPages, true)}`
-              : `Page ${safePage} of ${totalPages}`}
+          <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+            {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
           </span>
 
           <button
@@ -796,10 +794,10 @@ export const QuranStoriesPanel: React.FC<QuranStoriesPanelProps> = ({ initialSto
               setPage((p) => Math.min(totalPages, p + 1));
               if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <span>{isAr ? 'الصفحة التالية' : 'Next'}</span>
-            {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            <span>{isAr ? 'التالي' : 'Next'}</span>
+            {isAr ? <ChevronLeft className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
           </button>
         </nav>
       )}

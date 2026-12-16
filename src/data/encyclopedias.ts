@@ -1908,8 +1908,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         id: 'bedtime',
         title: { ar: 'عالم الحكايات', en: 'World of Tales' },
         summary: {
-          ar: 'عالم الحكايات المصوّرة للأطفال: ٣٦ حكاية كاملة الأركان مع تقليب تلقائي للصفحات أثناء الاستماع بصوت راوٍ دافئ وبلا أغانٍ.',
-          en: 'World of Tales: 36 complete 5-chapter illustrated stories with synchronized auto-page-turning and warm male narration.',
+          ar: 'عالم الحكايات المصوّرة للأطفال: ٣٦ حكاية كاملة في ٥ صفحات مصوّرة مع تقليب تلقائي للصفحات أثناء الاستماع بصوت راوٍ دافئ وبلا أغانٍ.',
+          en: 'World of Tales: 36 complete 5-page illustrated stories with synchronized auto-page-turning and warm male narration.',
         },
         focusTopics: {
           ar: ['بيت الشجرة', 'أصدقاء الغابة', 'ليالي الفانوس', 'كنوز الحكايات'],

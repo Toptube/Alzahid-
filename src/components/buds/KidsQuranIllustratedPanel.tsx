@@ -511,31 +511,51 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
                 {formatDigits(activeStory.readMinutes, isAr)} {ui.minSuffix} ·{' '}
                 {isAr ? activeStory.surahNameAr : activeStory.surahNameEn}
               </div>
-              <h2 className="font-editorial text-xl sm:text-3xl font-bold text-white leading-snug text-balance">
-                {title}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-editorial text-xl sm:text-3xl font-bold text-white leading-snug text-balance">
+                  {title}
+                </h2>
+                <span
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-black/55 border border-[var(--zahed-gold)]/55 text-xs sm:text-sm font-bold text-[var(--zahed-gold)] tabular-nums shrink-0 whitespace-nowrap"
+                  aria-live="polite"
+                >
+                  {formatDigits(safeSpreadIdx + 1, isAr)} /{' '}
+                  {formatDigits(spreadsLoc.length, isAr)}
+                </span>
+              </div>
               <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-2xl">{tagline}</p>
             </div>
           </div>
 
-          {/* Interactive Page Stepper + Read-Aloud Audio */}
+          {/* Minimal Page Flipper (< 1 / 3 >) + Read-Aloud Audio */}
           <div className="p-4 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
-              <div className="flex items-center gap-1.5">
-                {spreadsLoc.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSpreadIdx(idx)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                      spreadIdx === idx
-                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)] hover:border-[var(--accent-gold)]'
-                    }`}
-                  >
-                    {ui.pageLabel} {formatDigits(idx + 1, isAr)}
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={safeSpreadIdx <= 0}
+                  onClick={() => setSpreadIdx((s) => Math.max(0, s - 1))}
+                  aria-label={ui.prevPage}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-35 cursor-pointer transition-colors"
+                >
+                  <PrevIcon className="w-4 h-4" />
+                </button>
+                <span
+                  className="px-2 text-xs font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap"
+                  aria-live="polite"
+                >
+                  {formatDigits(safeSpreadIdx + 1, isAr)} /{' '}
+                  {formatDigits(spreadsLoc.length, isAr)}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeSpreadIdx >= spreadsLoc.length - 1}
+                  onClick={() => setSpreadIdx((s) => Math.min(spreadsLoc.length - 1, s + 1))}
+                  aria-label={ui.nextPage}
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-35 cursor-pointer transition-colors"
+                >
+                  <NextIcon className="w-4 h-4" />
+                </button>
               </div>
 
               <SpeakArabicButton
@@ -570,28 +590,29 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
               </div>
             </div>
 
-            {/* Page Flip Controls */}
-            <div className="flex items-center justify-between gap-3 pt-2">
+            {/* Clean 1-Word Page Flip Controls */}
+            <div className="flex items-center justify-between gap-2 pt-2">
               <button
                 type="button"
                 disabled={spreadIdx <= 0}
                 onClick={() => setSpreadIdx((s) => Math.max(0, s - 1))}
-                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <PrevIcon className="w-4 h-4" />
+                <PrevIcon className="w-4 h-4 shrink-0" />
                 <span>{ui.prevPage}</span>
               </button>
-              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
-                {formatDigits(spreadIdx + 1, isAr)} / {formatDigits(spreadsLoc.length, isAr)}
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                {formatDigits(safeSpreadIdx + 1, isAr)} /{' '}
+                {formatDigits(spreadsLoc.length, isAr)}
               </span>
               <button
                 type="button"
                 disabled={spreadIdx >= spreadsLoc.length - 1}
                 onClick={() => setSpreadIdx((s) => Math.min(spreadsLoc.length - 1, s + 1))}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>{ui.nextPage}</span>
-                <NextIcon className="w-4 h-4" />
+                <NextIcon className="w-4 h-4 shrink-0" />
               </button>
             </div>
           </div>
@@ -839,7 +860,7 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
 
       {/* Pagination Bar */}
       {totalPages > 1 && (
-        <nav className="flex items-center justify-between gap-3 pt-1">
+        <nav className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
             disabled={safePage <= 1}
@@ -847,14 +868,14 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
               setPage((p) => Math.max(1, p - 1));
               topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <PrevIcon className="w-4 h-4" />
+            <PrevIcon className="w-4 h-4 shrink-0" />
             <span>{ui.prevPage}</span>
           </button>
 
-          <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
-            {ui.pageLabel} {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
+          <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+            {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
           </span>
 
           <button
@@ -864,10 +885,10 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
               setPage((p) => Math.min(totalPages, p + 1));
               topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <span>{ui.nextPage}</span>
-            <NextIcon className="w-4 h-4" />
+            <NextIcon className="w-4 h-4 shrink-0" />
           </button>
         </nav>
       )}
