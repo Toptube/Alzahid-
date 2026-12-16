@@ -78,11 +78,33 @@ import {
   ACCESSIBLE_SILENCE_MS,
   ACCESSIBLE_VOICE_EVENT,
   extractExplicitSendTrigger,
+  hasDirectFullReadIntent,
   loadAccessibleVoiceMode,
   resolveVoiceNavigationCommand,
   saveAccessibleVoiceMode,
   type RafiqiNumberedChoice,
 } from '../lib/accessibleVoiceMode';
+import {
+  ensureMicStreamOnce,
+  playHandsFreeCue,
+  queryUnifiedPermissionsStatus,
+  releaseWarmMicStream,
+  requestUnifiedHandsFreePermissions,
+  startVoiceBargeInMonitor,
+  stopVoiceBargeInMonitor,
+  type MicPermissionState,
+} from '../lib/handsFreeMicManager';
+import {
+  buildInstantQuranTrack,
+  resolveFullAdhkarSet,
+  resolveFullBedtimeTale,
+  resolveFullContentForRoute,
+  resolveFullContentFromFinding,
+  resolveFullIllustratedQuranStory,
+  resolveFullSchoolRadio,
+  resolveLivePrayerTimesSpeech,
+  type ResolvedFullContent,
+} from '../lib/rafiqiFullContentResolver';
 import { formatDigits } from '../lib/arabicDigits';
 import { translateTextsForLocale } from '../lib/liveTranslateClient';
 import type { AppLocale } from '../i18n/languages';
@@ -451,6 +473,8 @@ interface ChatMessageItem {
   declinedAdmin?: boolean;
   schoolRadio?: { dayNumber: number; stage: SchoolStage; stageAutoDetected?: boolean };
   openFounderModal?: boolean;
+  /** Optional rich full-content speech segments (Sheikh Jibril Quran verses + full narration) */
+  spokenSegments?: SpeechSegment[];
   supportReplyMeta?: {
     ticketId: string;
     originalQuestion: string;
@@ -686,7 +710,19 @@ const SchoolRadioPreviewCard: React.FC<{
 };
 
 export const ZahedChatbotWidget: React.FC = () => {
-  const { lang, locale, uiStrings, route, navigate, bookmarks } = useApp();
+  const {
+    lang,
+    locale,
+    uiStrings,
+    route,
+    navigate,
+    goBack,
+    setLocale,
+    setTheme,
+    readingScale,
+    setReadingScale,
+    bookmarks,
+  } = useApp();
   const { user, profile, role } = useAuth();
   const { publishedEntries } = useContent();
   const {
@@ -697,6 +733,16 @@ export const ZahedChatbotWidget: React.FC = () => {
     submitAnswerFeedback,
     markSupportReplyRead,
   } = useChatbot();
+  const {
+    track: bgTrack,
+    isPlaying: bgPlaying,
+    isLoading: bgLoading,
+    startTrack,
+    togglePlayPause,
+    playNextSurah,
+    playPrevSurah,
+    stopAndClose,
+  } = useBackgroundAudio();
 
   const isAr = lang === 'ar';
 
@@ -721,12 +767,28 @@ export const ZahedChatbotWidget: React.FC = () => {
   const [accessibleVoiceMode, setAccessibleVoiceMode] = useState<boolean>(() =>
     loadAccessibleVoiceMode()
   );
+  const [micPermState, setMicPermState] = useState<MicPermissionState>('unknown');
   const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() => getOfflineSpeechSnapshot());
   const voiceEnabledRef = useRef(voiceEnabled);
   const accessibleVoiceModeRef = useRef(accessibleVoiceMode);
   const isOpenRef = useRef(isOpen);
   const isThinkingRef = useRef(isThinking);
   const messagesRef = useRef(messages);
+
+  // Conversational follow-up memory so "أيوه / اقرأ لي هنا / افتحه / اللي بعده" executes immediately!
+  const handsFreeContextRef = useRef<{
+    lastFindings: ChatbotFindingItem[];
+    findingCursor: number;
+    lastRoute: AppRoute | null;
+    routeCursor: number;
+    lastFullContent: ResolvedFullContent | null;
+  }>({
+    lastFindings: [],
+    findingCursor: 0,
+    lastRoute: null,
+    routeCursor: 0,
+    lastFullContent: null,
+  });
 
   // 100% Free Live Web Speech Dictation (icon-only mic in composer + Accessible 3s auto-send)
   const [isDictating, setIsDictating] = useState(false);
@@ -738,6 +800,7 @@ export const ZahedChatbotWidget: React.FC = () => {
   const silenceTimerRef = useRef<number | null>(null);
   const prevSpeakingIdRef = useRef<string | null>(null);
   const suppressAutoRelistenRef = useRef<boolean>(false);
+  const autoRestartCountRef = useRef<number>(0);
   const handleSendMessageRef = useRef<(overrideText?: string) => Promise<void>>(async () => {});
   const startLiveDictationRef = useRef<() => void>(() => {});
 
@@ -874,6 +937,28 @@ export const ZahedChatbotWidget: React.FC = () => {
       // True 9-language voice: honor active locale for all non-Quran narration (never Arabic when user chose EN/DE/ES/FR/TR/ID/IT/NL)
       const replyLang = locale !== 'ar' ? locale : msg.lang || locale;
       const replyIsAr = replyLang === 'ar';
+
+      // If this message carries pre-resolved rich full-content segments (Full Story / Hadith / Adhkar / Prayer Times),
+      // play them directly with zero truncation!
+      if (msg.spokenSegments && msg.spokenSegments.length > 0) {
+        const fullSegs: SpeechSegment[] = [...msg.spokenSegments];
+        if (accessibleVoiceModeRef.current) {
+          fullSegs.push({
+            kind: 'tts',
+            text: replyIsAr
+              ? 'انتهيت. تحب نكمل اللي بعده، ولا نفتح الصفحة، ولا عندك طلب تاني؟'
+              : 'All done. Would you like the next one, to open the page, or something else?',
+            lang: replyLang,
+            style: 'dua',
+          });
+        }
+        speakStructuredSegments(speakId, fullSegs, {
+          startFromBeginning: true,
+          toggleIfSame,
+        });
+        return;
+      }
+
       const segments: SpeechSegment[] = [];
 
       const hasQuranFinding = Boolean(msg.findings?.some((f) => f.kind === 'quran'));
@@ -965,15 +1050,13 @@ export const ZahedChatbotWidget: React.FC = () => {
           kind: 'tts',
           text: accessibleVoiceModeRef.current
             ? replyIsAr
-              ? findings.length === 1
-                ? 'تحب أفتحلك المصدر الأول، ولا نروح لقسم تاني، ولا عندك سؤال جديد؟'
-                : 'تحب أفتحلك المصدر الأول أو الثاني، ولا نروح لقسم تاني، ولا عندك سؤال جديد؟'
-              : 'Would you like me to open the first source, go to another section, or answer a new question?'
+              ? 'تحب أقرألك المصدر بالكامل هنا، ولا أفتحلك الصفحة، ولا نروح لحاجة تانية؟'
+              : 'Would you like me to read it in full right here, open the page, or try something else?'
             : replyIsAr
               ? findings.length === 1
-                ? 'ويمكنك الضغط على زر عرض المصدر لقراءة النص الكامل والتفاصيل.'
-                : 'ويمكنك الدخول إلى أي مصدر من المصادر السابقة بالضغط على زر عرض المصدر لقراءة النص الكامل والتفاصيل.'
-              : 'You can tap Open Source beside any source above to read the full text and details.',
+                ? 'ويمكنك قول «اقرأ لي هنا» للاستماع للنص الكامل، أو الضغط على عرض المصدر.'
+                : 'ويمكنك قول «اقرأ لي هنا» لقراءة النص الكامل، أو الضغط على عرض المصدر.'
+              : 'You can say "read it here" to hear the full text, or tap Open Source.',
           lang: replyLang,
           style: 'dua',
         });
@@ -1036,8 +1119,49 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
   }, []);
 
+  // Query existing permission status silently on mount / open (no prompt!)
+  useEffect(() => {
+    void queryUnifiedPermissionsStatus().then((st) => {
+      setMicPermState(st.mic);
+    });
+  }, [isOpen]);
+
+  // Keep warm echo-cancelled mic stream alive once Hands-Free Mode is active
+  useEffect(() => {
+    if (!accessibleVoiceMode) {
+      stopVoiceBargeInMonitor();
+      return;
+    }
+    if (isOpen && micPermState === 'granted') {
+      void ensureMicStreamOnce();
+    }
+  }, [accessibleVoiceMode, isOpen, micPermState]);
+
+  // True Voice Barge-In: while Rafiqi is speaking in Hands-Free Mode, speaking naturally
+  // immediately interrupts Rafiqi and opens listening without touching the screen!
+  useEffect(() => {
+    const isRafiqiSpeaking = Boolean(speechSnap.speakingId?.startsWith('rafiqi_'));
+    if (isOpen && accessibleVoiceMode && isRafiqiSpeaking && !isDictating) {
+      startVoiceBargeInMonitor(() => {
+        if (!isOpenRef.current || !accessibleVoiceModeRef.current) return;
+        startLiveDictationRef.current();
+      });
+      return () => {
+        stopVoiceBargeInMonitor();
+      };
+    }
+    stopVoiceBargeInMonitor();
+  }, [isOpen, accessibleVoiceMode, speechSnap.speakingId, isDictating]);
+
+  // Clean up warm stream only on component unmount
+  useEffect(() => {
+    return () => {
+      releaseWarmMicStream();
+    };
+  }, []);
+
   const startLiveDictation = useCallback(
-    (preserveExistingInput = false) => {
+    async (preserveExistingInput = false) => {
       setMicNotice(null);
       const Ctor = getSpeechRecognitionCtor();
       if (!Ctor) {
@@ -1050,11 +1174,39 @@ export const ZahedChatbotWidget: React.FC = () => {
       }
 
       // Silence Rafiqi immediately so user can interrupt mid-speech anytime!
+      stopVoiceBargeInMonitor();
       suppressAutoRelistenRef.current = true;
       stopOfflineSpeech();
       clearSilenceTimer();
 
+      // Ensure our single warm echo-cancelled mic stream is granted ONCE (prevents repeated browser nags)
+      if (accessibleVoiceModeRef.current || micPermState !== 'granted') {
+        const micRes = await ensureMicStreamOnce();
+        if (!micRes.ok) {
+          if (micRes.error === 'denied') {
+            setMicPermState('denied');
+            setMicNotice(
+              isAr
+                ? 'تم رفض إذن الميكروفون. اسمح به مرة واحدة من إعدادات المتصفح ليعمل رفيقي بدون لمس.'
+                : 'Microphone permission was denied. Please allow it once in your browser settings.'
+            );
+            return;
+          }
+        } else {
+          setMicPermState('granted');
+        }
+      }
+
       try {
+        if (recognitionRef.current) {
+          try {
+            recognitionRef.current.abort();
+          } catch {
+            // ignore
+          }
+          recognitionRef.current = null;
+        }
+
         const rec = new Ctor();
         rec.lang = getSpeechRecognitionLocale(locale);
         rec.continuous = true;
@@ -1065,6 +1217,7 @@ export const ZahedChatbotWidget: React.FC = () => {
         latestDictatedTextRef.current = dictationPrefixRef.current;
 
         rec.onresult = (ev: BrowserSpeechRecognitionEvent) => {
+          autoRestartCountRef.current = 0;
           let interim = '';
           for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
             const res = ev.results[i];
@@ -1089,6 +1242,7 @@ export const ZahedChatbotWidget: React.FC = () => {
           if (accessibleVoiceModeRef.current && combined.trim()) {
             const { triggered, cleaned } = extractExplicitSendTrigger(combined);
             if (triggered && cleaned) {
+              playHandsFreeCue('sent');
               stopLiveDictation();
               setInput('');
               void handleSendMessageRef.current(cleaned);
@@ -1099,6 +1253,7 @@ export const ZahedChatbotWidget: React.FC = () => {
             silenceTimerRef.current = window.setTimeout(() => {
               const readyText = latestDictatedTextRef.current.trim();
               if (!readyText || isThinkingRef.current) return;
+              playHandsFreeCue('sent');
               stopLiveDictation();
               setInput('');
               void handleSendMessageRef.current(readyText);
@@ -1108,24 +1263,66 @@ export const ZahedChatbotWidget: React.FC = () => {
 
         rec.onerror = (ev) => {
           if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
+            setMicPermState('denied');
             setMicNotice(
               isAr
-                ? 'يرجى السماح بإذن الميكروفون من المتصفح للكتابة بالصوت.'
-                : 'Please allow microphone permission in your browser.'
+                ? 'يرجى السماح بإذن الميكروفون مرة واحدة من المتصفح للوضع الصوتي الميسّر.'
+                : 'Please allow microphone permission once in your browser.'
             );
+            stopLiveDictation();
+            return;
           }
-          stopLiveDictation();
+          // Ignore benign 'no-speech' / 'aborted' errors in Hands-Free Mode so user isn't annoyed
+          if (ev?.error !== 'no-speech' && ev?.error !== 'aborted') {
+            stopLiveDictation();
+          }
         };
 
         rec.onend = () => {
           clearSilenceTimer();
           recognitionRef.current = null;
           setIsDictating(false);
+
+          // If user dictated text right before browser closed SpeechRecognition, auto-send cleanly!
+          const pendingText = latestDictatedTextRef.current.trim();
+          if (accessibleVoiceModeRef.current && pendingText && !isThinkingRef.current) {
+            latestDictatedTextRef.current = '';
+            setInput('');
+            playHandsFreeCue('sent');
+            void handleSendMessageRef.current(pendingText);
+            return;
+          }
+
+          // Graceful auto-recovery in Hands-Free Mode if browser timed out silently
+          if (
+            accessibleVoiceModeRef.current &&
+            isOpenRef.current &&
+            !isThinkingRef.current &&
+            !getOfflineSpeechSnapshot().speakingId &&
+            !suppressAutoRelistenRef.current &&
+            autoRestartCountRef.current < 3
+          ) {
+            autoRestartCountRef.current += 1;
+            window.setTimeout(() => {
+              if (
+                accessibleVoiceModeRef.current &&
+                isOpenRef.current &&
+                !isThinkingRef.current &&
+                !recognitionRef.current &&
+                !getOfflineSpeechSnapshot().speakingId
+              ) {
+                startLiveDictationRef.current();
+              }
+            }, 420);
+          }
         };
 
         recognitionRef.current = rec;
         rec.start();
         setIsDictating(true);
+        if (accessibleVoiceModeRef.current) {
+          playHandsFreeCue('listen');
+        }
       } catch {
         stopLiveDictation();
         setMicNotice(
@@ -1135,23 +1332,44 @@ export const ZahedChatbotWidget: React.FC = () => {
         );
       }
     },
-    [clearSilenceTimer, input, isAr, locale, stopLiveDictation]
+    [clearSilenceTimer, input, isAr, locale, micPermState, stopLiveDictation]
   );
 
   useEffect(() => {
-    startLiveDictationRef.current = () => startLiveDictation(false);
+    startLiveDictationRef.current = () => {
+      void startLiveDictation(false);
+    };
   }, [startLiveDictation]);
 
   const handleToggleLiveDictation = useCallback(() => {
     if (isDictating) {
+      suppressAutoRelistenRef.current = true;
       stopLiveDictation();
       inputRef.current?.focus();
       return;
     }
-    startLiveDictation(!accessibleVoiceModeRef.current);
+    void startLiveDictation(!accessibleVoiceModeRef.current);
   }, [isDictating, startLiveDictation, stopLiveDictation]);
 
-  const handleToggleAccessibleVoice = useCallback(() => {
+  const handleGrantUnifiedPermissionsOnce = useCallback(async () => {
+    setMicNotice(null);
+    const status = await requestUnifiedHandsFreePermissions(true);
+    setMicPermState(status.mic);
+    if (status.mic === 'granted') {
+      playHandsFreeCue('listen');
+      if (accessibleVoiceModeRef.current && isOpenRef.current && !isDictating) {
+        startLiveDictationRef.current();
+      }
+    } else if (status.mic === 'denied') {
+      setMicNotice(
+        isAr
+          ? 'تم رفض إذن الميكروفون من المتصفح — يمكنك تفعيله من أيقونة القفل أعلى العنوان.'
+          : 'Microphone permission was denied — enable it from the browser address bar lock icon.'
+      );
+    }
+  }, [isAr, isDictating]);
+
+  const handleToggleAccessibleVoice = useCallback(async () => {
     const next = !accessibleVoiceModeRef.current;
     accessibleVoiceModeRef.current = next;
     setAccessibleVoiceMode(next);
@@ -1164,6 +1382,10 @@ export const ZahedChatbotWidget: React.FC = () => {
       } catch {
         // ignore
       }
+      // Request one-time unified permissions (Mic + Notifications) right on activation!
+      const status = await requestUnifiedHandsFreePermissions(true);
+      setMicPermState(status.mic);
+      autoRestartCountRef.current = 0;
       suppressAutoRelistenRef.current = false;
       speakStructuredSegments(
         `rafiqi_accessible_intro_${Date.now()}`,
@@ -1171,8 +1393,8 @@ export const ZahedChatbotWidget: React.FC = () => {
           {
             kind: 'tts',
             text: isAr
-              ? 'تم تفعيل الوضع الصوتي الميسّر في رفيقي. تكلّم بحرية وسأرسل رسالتك تلقائياً بعد ثلاث ثوانٍ من السكوت، أو عندما تقول إرسال. تقدر تقاطعني في أي وقت بلمس الميكروفون، وتقول لي افتح أي قسم زي المصحف أو الأحاديث القدسية أو السيرة أو الفتاوى.'
-              : 'Hands-free accessible voice mode is now active. Speak freely; I will send automatically after 3 seconds of silence or when you say send. You can interrupt me anytime or ask me to open any section.',
+              ? 'تم تفعيل الوضع الصوتي الحر في رفيقي وحفظ إذن الميكروفون. تكلّم بحرية تامة، وتقدر تقاطعني بصوتك في أي لحظة. قل لي شغّل سورة كذا، أو اقرأ أذكار الصباح، أو مواقيت الصلاة، أو احكي لي حكاية، أو اسأل عن أي حديث وهقرأهولك بالكامل فوراً.'
+              : 'Hands-free voice mode is now active with persistent microphone access. Speak naturally and interrupt me by voice anytime. Ask me to play any Surah, read morning Adhkar, prayer times, stories, or any Hadith in full.',
             lang: locale,
             style: 'dua',
           },
@@ -1180,9 +1402,11 @@ export const ZahedChatbotWidget: React.FC = () => {
         { startFromBeginning: true }
       );
     } else {
+      suppressAutoRelistenRef.current = true;
       stopLiveDictation();
+      releaseWarmMicStream();
     }
-  }, [isAr, lang, stopLiveDictation]);
+  }, [isAr, locale, stopLiveDictation]);
 
   // Auto-relisten after Rafiqi finishes speaking while Accessible Voice Mode is ON
   useEffect(() => {
@@ -1207,14 +1431,16 @@ export const ZahedChatbotWidget: React.FC = () => {
           isOpenRef.current &&
           accessibleVoiceModeRef.current &&
           !isThinkingRef.current &&
-          !recognitionRef.current
+          !recognitionRef.current &&
+          !bgPlaying
         ) {
+          autoRestartCountRef.current = 0;
           startLiveDictationRef.current();
         }
       }, 480);
       return () => window.clearTimeout(t);
     }
-  }, [speechSnap.speakingId, isDictating]);
+  }, [speechSnap.speakingId, isDictating, bgPlaying]);
 
   // Allow Spacebar (outside inputs) to interrupt Rafiqi & start listening immediately in Accessible Voice Mode
   useEffect(() => {
@@ -1598,6 +1824,310 @@ export const ZahedChatbotWidget: React.FC = () => {
             createdAt: new Date().toISOString(),
           };
 
+          // Instant Zero-Touch Quran Playback ("شغّل لي المصحف / شغّل القرآن")
+          if (voiceCmd.kind === 'play_quran_audio') {
+            stopOfflineSpeech();
+            const built = buildInstantQuranTrack(voiceCmd.surahNumber, voiceCmd.reciter);
+            queueQuranLaunchMode('read_and_listen', built.track.surahNumber);
+            startTrack(built.track);
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? `🎧 تم تشغيل ${built.surahNameAr} بصوت ${built.track.reciterNameAr} الآن مباشرة.`
+                : `🎧 Now playing ${built.surahNameEn} recited by ${built.track.reciterNameEn}.`,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            handsFreeContextRef.current.lastRoute = {
+              view: 'encyclopedia',
+              slug: 'quran',
+              branchId: 'mushaf',
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+            navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+            return;
+          }
+
+          // Hands-Free Quran Audio Transport Controls (Pause / Resume / Next / Prev / Stop)
+          if (voiceCmd.kind === 'control_quran_audio') {
+            if (voiceCmd.control === 'pause') {
+              if (bgPlaying) togglePlayPause();
+            } else if (voiceCmd.control === 'resume') {
+              if (bgTrack) {
+                if (!bgPlaying) togglePlayPause();
+              } else {
+                const built = buildInstantQuranTrack();
+                startTrack(built.track);
+              }
+            } else if (voiceCmd.control === 'next_surah') {
+              playNextSurah();
+            } else if (voiceCmd.control === 'prev_surah') {
+              playPrevSurah();
+            } else if (voiceCmd.control === 'stop') {
+              stopAndClose();
+            }
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+            if (
+              voiceEnabledRef.current &&
+              (voiceCmd.control === 'pause' || voiceCmd.control === 'stop')
+            ) {
+              speakRafiqiMessage(confirmMsg);
+            }
+            return;
+          }
+
+          // Live Offline Prayer Times & Countdown Reading
+          if (voiceCmd.kind === 'read_prayer_times') {
+            const resolved = resolveLivePrayerTimesSpeech(locale);
+            handsFreeContextRef.current.lastFullContent = resolved;
+            handsFreeContextRef.current.lastRoute = resolved.route || {
+              view: 'encyclopedia',
+              slug: 'adhkar',
+            };
+            const prayerMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: resolved.displayText,
+              lang,
+              createdAt: new Date().toISOString(),
+              spokenSegments: resolved.segments,
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, prayerMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(prayerMsg);
+            return;
+          }
+
+          // Immediate Full Adhkar Reading (Morning / Evening / Sleep / After Prayer)
+          if (voiceCmd.kind === 'read_adhkar_now') {
+            const resolved = resolveFullAdhkarSet(voiceCmd.setKind, locale);
+            handsFreeContextRef.current.lastFullContent = resolved;
+            handsFreeContextRef.current.lastRoute = resolved.route || {
+              view: 'encyclopedia',
+              slug: 'adhkar',
+            };
+            const adhkarMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: resolved.displayText,
+              lang,
+              createdAt: new Date().toISOString(),
+              spokenSegments: resolved.segments,
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, adhkarMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(adhkarMsg);
+            return;
+          }
+
+          // Immediate Full Story Reading (World of Tales or Illustrated Quran Story)
+          if (voiceCmd.kind === 'read_story_now') {
+            const cursor = handsFreeContextRef.current.routeCursor;
+            const resolved =
+              voiceCmd.storyType === 'quran-stories'
+                ? resolveFullIllustratedQuranStory(cursor, locale)
+                : resolveFullBedtimeTale(cursor, locale);
+            if (resolved) {
+              handsFreeContextRef.current.lastFullContent = resolved;
+              handsFreeContextRef.current.lastRoute = resolved.route || null;
+              handsFreeContextRef.current.routeCursor = cursor + 1;
+              const storyMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: resolved.displayText,
+                lang,
+                createdAt: new Date().toISOString(),
+                spokenSegments: resolved.segments,
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, storyMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(storyMsg);
+              return;
+            }
+          }
+
+          // Immediate Full School Radio Episode Reading
+          if (voiceCmd.kind === 'read_school_radio') {
+            const resolved = resolveFullSchoolRadio(locale, 'primary');
+            handsFreeContextRef.current.lastFullContent = resolved;
+            handsFreeContextRef.current.lastRoute = resolved.route || {
+              view: 'encyclopedia',
+              slug: 'buds',
+              branchId: 'school-radio',
+            };
+            const radioMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: resolved.displayText,
+              lang,
+              createdAt: new Date().toISOString(),
+              spokenSegments: resolved.segments,
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, radioMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(radioMsg);
+            return;
+          }
+
+          // Hands-Free App Controls (Back / Dark Mode / Light Mode / Font Size / Locale Switch)
+          if (voiceCmd.kind === 'app_control') {
+            if (voiceCmd.control === 'go_back') {
+              goBack();
+            } else if (voiceCmd.control === 'dark_mode') {
+              setTheme('dark');
+            } else if (voiceCmd.control === 'light_mode') {
+              setTheme('light');
+            } else if (voiceCmd.control === 'bigger_font') {
+              const nextScale =
+                readingScale === 'normal' ? 'large' : 'senior';
+              setReadingScale(nextScale);
+            } else if (voiceCmd.control === 'smaller_font') {
+              const prevScale =
+                readingScale === 'senior' ? 'large' : 'normal';
+              setReadingScale(prevScale);
+            } else if (voiceCmd.control === 'switch_locale' && voiceCmd.targetLocale) {
+              setLocale(voiceCmd.targetLocale);
+            }
+            const confirmMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+            return;
+          }
+
+          // Conversational Follow-Up: "أيوه / ماشي / اقرأ لي هنا / yes read it here"
+          if (voiceCmd.kind === 'follow_up_read_here') {
+            const ctx = handsFreeContextRef.current;
+            let resolved: ResolvedFullContent | null = null;
+
+            // Priority 1: Read the FULL content of the current finding from the last search reply
+            if (ctx.lastFindings.length > 0) {
+              const target =
+                ctx.lastFindings[ctx.findingCursor] || ctx.lastFindings[0];
+              if (target) {
+                resolved = resolveFullContentFromFinding(target, locale);
+                ctx.lastFullContent = resolved;
+              }
+            }
+            // Priority 2: Read full content from the last navigated route or currently open page!
+            if (!resolved) {
+              const routeToRead = ctx.lastRoute || route;
+              resolved = resolveFullContentForRoute(routeToRead, locale, ctx.routeCursor);
+              if (resolved) {
+                ctx.lastFullContent = resolved;
+                ctx.routeCursor += 1;
+              }
+            }
+
+            if (resolved) {
+              const fullMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: resolved.displayText,
+                lang,
+                createdAt: new Date().toISOString(),
+                spokenSegments: resolved.segments,
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, fullMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(fullMsg);
+              return;
+            }
+
+            const promptMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? 'من عيوني! قل لي تحب أقرألك إيه دلوقتي — سورة من القرآن، ولا حديث شريف، ولا أذكار الصباح، ولا حكاية؟'
+                : 'Gladly! What would you like me to read right now — a Surah, a Hadith, Adhkar, or a story?',
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, promptMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(promptMsg);
+            return;
+          }
+
+          // Conversational Follow-Up: "افتحه / افتح الصفحة / ورّيني / open it"
+          if (voiceCmd.kind === 'follow_up_open_page') {
+            const ctx = handsFreeContextRef.current;
+            const findingTarget =
+              ctx.lastFindings[ctx.findingCursor] || ctx.lastFindings[0];
+            const targetRoute =
+              findingTarget?.route || ctx.lastFullContent?.route || ctx.lastRoute;
+
+            if (targetRoute) {
+              const label =
+                findingTarget?.reference ||
+                ctx.lastFullContent?.title ||
+                (isAr ? 'الصفحة المطلوبة' : 'the requested page');
+              const confirmMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr
+                  ? `حاضر، فتحتلك ${label} الآن مباشرة.`
+                  : `Opening ${label} now.`,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+              navigate(targetRoute);
+              if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
+              return;
+            }
+          }
+
+          // Conversational Follow-Up: "اللي بعده / التالي / حكاية تانية / next"
+          if (voiceCmd.kind === 'follow_up_next') {
+            const ctx = handsFreeContextRef.current;
+            let resolved: ResolvedFullContent | null = null;
+
+            if (ctx.lastFindings.length > ctx.findingCursor + 1) {
+              ctx.findingCursor += 1;
+              resolved = resolveFullContentFromFinding(
+                ctx.lastFindings[ctx.findingCursor],
+                locale
+              );
+            } else if (ctx.lastFullContent?.nextRoute) {
+              resolved = resolveFullContentForRoute(
+                ctx.lastFullContent.nextRoute,
+                locale,
+                ctx.routeCursor
+              );
+              ctx.lastRoute = ctx.lastFullContent.nextRoute;
+            } else {
+              ctx.routeCursor += 1;
+              resolved = resolveFullContentForRoute(
+                ctx.lastRoute || route,
+                locale,
+                ctx.routeCursor
+              );
+            }
+
+            if (resolved) {
+              ctx.lastFullContent = resolved;
+              const nextMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: resolved.displayText,
+                lang,
+                createdAt: new Date().toISOString(),
+                spokenSegments: resolved.segments,
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, nextMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(nextMsg);
+              return;
+            }
+          }
+
           if (voiceCmd.kind === 'close_rafiqi') {
             suppressAutoRelistenRef.current = true;
             const byeMsg: ChatMessageItem = {
@@ -1629,6 +2159,28 @@ export const ZahedChatbotWidget: React.FC = () => {
 
           if (voiceCmd.kind === 'open_surah') {
             queueQuranLaunchMode(voiceCmd.launchMode, voiceCmd.surahNumber);
+            handsFreeContextRef.current.lastRoute = {
+              view: 'encyclopedia',
+              slug: 'quran',
+              branchId: 'mushaf',
+            };
+
+            if (voiceCmd.autoPlayAudio) {
+              stopOfflineSpeech();
+              const built = buildInstantQuranTrack(voiceCmd.surahNumber);
+              startTrack(built.track);
+              const confirmMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+                lang,
+                createdAt: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
+              navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+              return;
+            }
+
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
@@ -1671,12 +2223,19 @@ export const ZahedChatbotWidget: React.FC = () => {
             if (voiceCmd.launchMode) {
               queueQuranLaunchMode(voiceCmd.launchMode);
             }
+            handsFreeContextRef.current = {
+              lastFindings: [],
+              findingCursor: 0,
+              lastRoute: voiceCmd.route,
+              routeCursor: 0,
+              lastFullContent: null,
+            };
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
               text: isAr
-                ? `${voiceCmd.confirmAr} تحب أسألك أو أقرألك حاجة من هنا ولا نروح لقسم تاني؟`
-                : `${voiceCmd.confirmEn} Would you like to ask something here or visit another section?`,
+                ? `${voiceCmd.confirmAr} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
+                : `${voiceCmd.confirmEn} Would you like me to read from here right now, or visit another section?`,
               lang,
               createdAt: new Date().toISOString(),
             };
@@ -1717,6 +2276,16 @@ export const ZahedChatbotWidget: React.FC = () => {
           smartIntent.surahNumber <= 114
         ) {
           queueQuranLaunchMode(smartIntent.launchMode, smartIntent.surahNumber);
+          handsFreeContextRef.current.lastRoute = {
+            view: 'encyclopedia',
+            slug: 'quran',
+            branchId: 'mushaf',
+          };
+          if (smartIntent.launchMode === 'read_and_listen') {
+            stopOfflineSpeech();
+            const built = buildInstantQuranTrack(smartIntent.surahNumber);
+            startTrack(built.track);
+          }
           const confirmMsg: ChatMessageItem = {
             id: `a_${Date.now() + 1}`,
             role: 'assistant',
@@ -1729,7 +2298,11 @@ export const ZahedChatbotWidget: React.FC = () => {
           };
           setMessages((prev) => [...prev, confirmMsg]);
           navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
-          if (voiceEnabledRef.current && isOpenRef.current) {
+          if (
+            smartIntent.launchMode !== 'read_and_listen' &&
+            voiceEnabledRef.current &&
+            isOpenRef.current
+          ) {
             speakRafiqiMessage(confirmMsg);
           }
           if (!accessibleVoiceModeRef.current && window.innerWidth < 768) {
@@ -1790,12 +2363,19 @@ export const ZahedChatbotWidget: React.FC = () => {
             if (smartIntent.slug === 'quran' && smartIntent.branchId === 'mushaf') {
               queueQuranLaunchMode(smartIntent.launchMode);
             }
+            handsFreeContextRef.current = {
+              lastFindings: [],
+              findingCursor: 0,
+              lastRoute: targetRoute,
+              routeCursor: 0,
+              lastFullContent: null,
+            };
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
               text: isAr
-                ? `${smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'} تحب أسألك أو أقرألك حاجة من هنا ولا نروح لقسم تاني؟`
-                : `${smartIntent.confirmEn || 'Opening the requested section now.'} Would you like to ask something here or visit another section?`,
+                ? `${smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
+                : `${smartIntent.confirmEn || 'Opening the requested section now.'} Would you like me to read from here right now, or visit another section?`,
               lang,
               createdAt: new Date().toISOString(),
             };
@@ -1908,10 +2488,38 @@ export const ZahedChatbotWidget: React.FC = () => {
           }
         }
 
+        // Remember latest findings so saying "أيوه / اقرأ لي هنا / افتحه / اللي بعده" acts immediately!
+        if (localizedFindings && localizedFindings.length > 0) {
+          handsFreeContextRef.current = {
+            lastFindings: localizedFindings,
+            findingCursor: 0,
+            lastRoute: localizedFindings[0].route || null,
+            routeCursor: 0,
+            lastFullContent: null,
+          };
+        }
+
+        // If user asked directly to read/hear a Hadith or Story ("الحديث الفلاني بيقول إيه؟", "اقرأ لي حديث..."),
+        // immediately resolve & read the FULL piece aloud without stopping at a short teaser!
+        let directFullSpokenSegments: SpeechSegment[] | undefined;
+        let finalReplyText = localizedReplyText;
+        if (
+          localizedFindings &&
+          localizedFindings.length > 0 &&
+          hasDirectFullReadIntent(raw)
+        ) {
+          const autoResolved = resolveFullContentFromFinding(localizedFindings[0], locale);
+          handsFreeContextRef.current.lastFullContent = autoResolved;
+          directFullSpokenSegments = autoResolved.segments;
+          if (autoResolved.displayText.length > finalReplyText.length) {
+            finalReplyText = autoResolved.displayText;
+          }
+        }
+
         const assistantMsg: ChatMessageItem = {
           id: `a_${Date.now() + 1}_${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
-          text: localizedReplyText,
+          text: finalReplyText,
           lang: engineReply.replyLang,
           createdAt: new Date().toISOString(),
           findings: localizedFindings,
@@ -1921,6 +2529,7 @@ export const ZahedChatbotWidget: React.FC = () => {
           didYouMean: engineReply.didYouMean,
           schoolRadio: engineReply.schoolRadioRequest,
           openFounderModal: engineReply.openFounderModal,
+          spokenSegments: directFullSpokenSegments,
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
@@ -1937,7 +2546,20 @@ export const ZahedChatbotWidget: React.FC = () => {
       isThinking,
       lang,
       locale,
+      route,
       navigate,
+      goBack,
+      setTheme,
+      setLocale,
+      readingScale,
+      setReadingScale,
+      bgTrack,
+      bgPlaying,
+      startTrack,
+      togglePlayPause,
+      playNextSurah,
+      playPrevSurah,
+      stopAndClose,
       publishedEntries,
       settings.glossary,
       activeEncyclopediaId,
@@ -2109,7 +2731,25 @@ export const ZahedChatbotWidget: React.FC = () => {
     setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, declinedAdmin: true } : m)));
   };
 
-  const { track: bgTrack, isPlaying: bgPlaying, isLoading: bgLoading } = useBackgroundAudio();
+  const handleReadFindingFullHere = useCallback(
+    (item: ChatbotFindingItem) => {
+      const resolved = resolveFullContentFromFinding(item, locale);
+      handsFreeContextRef.current.lastFullContent = resolved;
+      handsFreeContextRef.current.lastRoute = resolved.route || item.route;
+      const fullMsg: ChatMessageItem = {
+        id: `a_full_${Date.now()}`,
+        role: 'assistant',
+        text: resolved.displayText,
+        lang,
+        createdAt: new Date().toISOString(),
+        spokenSegments: resolved.segments,
+      };
+      setMessages((prev) => [...prev, fullMsg]);
+      speakRafiqiMessage(fullMsg);
+    },
+    [lang, locale, speakRafiqiMessage]
+  );
+
   const isAudioRoute =
     route.view === 'encyclopedia' && (route.slug === 'quran' || route.slug === 'audio');
   const bgBarVisible = Boolean(bgTrack && (bgPlaying || bgLoading || isAudioRoute));
@@ -2283,7 +2923,7 @@ export const ZahedChatbotWidget: React.FC = () => {
             </div>
           </header>
 
-          {/* Accessible Voice Companion Status Strip (Only visible when user turns it ON) */}
+          {/* Accessible Hands-Free Voice Companion Status Strip (With One-Time Permission & Voice Barge-In) */}
           {accessibleVoiceMode && (
             <div
               role="status"
@@ -2291,27 +2931,45 @@ export const ZahedChatbotWidget: React.FC = () => {
               className="px-3.5 py-2 border-b border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-between gap-2 shrink-0"
             >
               <div className="min-w-0 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 leading-snug">
-                {isDictating
+                {micPermState !== 'granted'
                   ? isAr
-                    ? '🎙️ أستمع إليك الآن… تكلّم بحرية (إرسال تلقائي بعد ٣ ثوانٍ من السكوت أو قول «إرسال»)'
-                    : '🎙️ Listening… Auto-sends after 3s silence or saying "send"'
-                  : isAr
-                    ? 'الوضع الصوتي الميسّر مفعّل · قل «افتح المصحف / القدسية / الفتاوى / السيرة» أو اسأل مباشرة'
-                    : 'Hands-Free Voice Mode ON · Say "Open Quran / Fatwas / Seerah" or ask anything'}
+                    ? '🎙️ امنح إذن الميكروفون مرة واحدة ليعمل رفيقي بالصوت الحر بدون لمس'
+                    : '🎙️ Grant microphone access once for zero-touch voice control'
+                  : isDictating
+                    ? isAr
+                      ? '🎙️ أستمع إليك الآن… تكلّم بحرية (إرسال تلقائي بعد ٣ ثوانٍ)'
+                      : '🎙️ Listening… Auto-sends after 3s silence'
+                    : speechSnap.speakingId?.startsWith('rafiqi_')
+                      ? isAr
+                        ? '🔊 أتحدّث الآن… تكلّم بصوتك في أي لحظة لمقاطعتي فوراً'
+                        : '🔊 Speaking… Just talk anytime to interrupt me immediately'
+                      : isAr
+                        ? 'الوضع الصوتي الحر جاهز · قل «شغّل سورة / أذكار الصباح / مواقيت الصلاة / اقرأ لي هنا»'
+                        : 'Hands-Free Ready · Say "Play Surah / Morning Adhkar / Prayer Times / Read here"'}
               </div>
-              <button
-                type="button"
-                onClick={handleToggleLiveDictation}
-                className="min-h-[34px] px-2.5 rounded-lg bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer hover:bg-emerald-800"
-              >
-                {isDictating
-                  ? isAr
-                    ? 'إيقاف'
-                    : 'Stop'
-                  : isAr
-                    ? 'تحدّث / قاطع'
-                    : 'Speak'}
-              </button>
+              {micPermState !== 'granted' ? (
+                <button
+                  type="button"
+                  onClick={() => void handleGrantUnifiedPermissionsOnce()}
+                  className="min-h-[34px] px-2.5 rounded-lg bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer hover:bg-emerald-800"
+                >
+                  {isAr ? 'تفعيل الإذن مرة واحدة' : 'Allow Once'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleToggleLiveDictation}
+                  className="min-h-[34px] px-2.5 rounded-lg bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer hover:bg-emerald-800"
+                >
+                  {isDictating
+                    ? isAr
+                      ? 'إيقاف'
+                      : 'Stop'
+                    : isAr
+                      ? 'تحدّث / قاطع'
+                      : 'Speak'}
+                </button>
+              )}
             </div>
           )}
 
@@ -2560,14 +3218,24 @@ export const ZahedChatbotWidget: React.FC = () => {
                               </span>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => handleOpenFindingSource(item)}
-                              className="h-7 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                            >
-                              <span>{uiStrings.rafiqiOpenSource}</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleReadFindingFullHere(item)}
+                                className="h-7 px-2 rounded-lg border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/40 hover:border-emerald-600 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                              >
+                                <Volume2 className="w-3 h-3" />
+                                <span>{isAr ? 'اقرأ هنا' : 'Read here'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenFindingSource(item)}
+                                className="h-7 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                              >
+                                <span>{uiStrings.rafiqiOpenSource}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
 
                           <p

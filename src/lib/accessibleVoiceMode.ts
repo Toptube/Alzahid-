@@ -1,6 +1,7 @@
 import { normalizeArabicText } from './arabicSearch';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import type { AppRoute } from '../types/zahed';
+import type { AppLocale } from '../i18n/languages';
 
 export const ACCESSIBLE_VOICE_KEY = 'zahed_rafiqi_accessible_voice_v1';
 export const ACCESSIBLE_VOICE_EVENT = 'zahed:accessible-voice-changed';
@@ -53,6 +54,56 @@ export type VoiceCommandAction =
       surahNameAr: string;
       surahNameEn: string;
       launchMode: 'read_only' | 'read_and_listen';
+      autoPlayAudio?: boolean;
+      confirmAr: string;
+      confirmEn: string;
+    }
+  | {
+      kind: 'play_quran_audio';
+      surahNumber?: number;
+      reciter?: 'husary' | 'jibreel' | 'alafasy' | 'abdulbasit';
+      confirmAr: string;
+      confirmEn: string;
+    }
+  | {
+      kind: 'control_quran_audio';
+      control: 'pause' | 'resume' | 'next_surah' | 'prev_surah' | 'stop';
+      confirmAr: string;
+      confirmEn: string;
+    }
+  | {
+      kind: 'read_adhkar_now';
+      setKind: 'morning' | 'evening' | 'sleep' | 'after_prayer';
+    }
+  | {
+      kind: 'read_prayer_times';
+    }
+  | {
+      kind: 'read_story_now';
+      storyType: 'bedtime' | 'quran-stories';
+    }
+  | {
+      kind: 'read_school_radio';
+    }
+  | {
+      kind: 'follow_up_read_here';
+    }
+  | {
+      kind: 'follow_up_open_page';
+    }
+  | {
+      kind: 'follow_up_next';
+    }
+  | {
+      kind: 'app_control';
+      control:
+        | 'go_back'
+        | 'dark_mode'
+        | 'light_mode'
+        | 'bigger_font'
+        | 'smaller_font'
+        | 'switch_locale';
+      targetLocale?: AppLocale;
       confirmAr: string;
       confirmEn: string;
     }
@@ -66,6 +117,45 @@ export type VoiceCommandAction =
   | { kind: 'open_finding'; index: number; confirmAr: string; confirmEn: string }
   | { kind: 'close_rafiqi'; confirmAr: string; confirmEn: string }
   | { kind: 'stop_speaking' };
+
+/**
+ * Detects when a user asks to hear/read a specific Hadith, Story, or text directly
+ * (e.g. "الحديث الفلاني بيقول إيه؟", "اقرأ لي حديث إنما الأعمال بالنيات", "احكي لي قصة..."),
+ * so Rafiqi immediately resolves and reads the FULL content aloud instead of a brief teaser.
+ */
+export function hasDirectFullReadIntent(rawText: string): boolean {
+  const norm = normalizeArabicText(rawText);
+  const low = rawText.trim().toLowerCase();
+  const triggers = [
+    'بيقول ايه',
+    'يقول ايه',
+    'ماذا يقول',
+    'نص الحديث',
+    'اقرا لي',
+    'اقرالي',
+    'اقرأ لي',
+    'اقراه',
+    'اقراها',
+    'سمعني',
+    'اسمعني',
+    'احكي لي',
+    'احكيلي',
+    'قولي الحديث',
+    'قولي القصة',
+    'قولي الحكاية',
+    'كامل',
+    'بالكامل',
+    'read me',
+    'read full',
+    'tell me the story',
+    'what does the hadith say',
+    'read the hadith',
+    'recite',
+  ];
+  return triggers.some(
+    (t) => norm.includes(normalizeArabicText(t)) || low.includes(t.toLowerCase())
+  );
+}
 
 const OPEN_INTENT_VERBS = [
   'افتح',
@@ -375,12 +465,13 @@ function matchDirectSurahCommand(
         surahNameAr: surahLabel,
         surahNameEn: `Surah ${s.nameEn}`,
         launchMode,
+        autoPlayAudio: wantsListen,
         confirmAr: wantsListen
-          ? `حاضر، فتحتلك ${surahLabel} الآن بوضع القراءة والاستماع.`
-          : `حاضر، فتحتلك ${surahLabel} الآن بوضع القراءة الصافية. قراءة مباركة!`,
+          ? `حاضر، شغّلتلك تلاوة ${surahLabel} الآن وفتحتها في المصحف الشريف.`
+          : `حاضر، فتحتلك ${surahLabel} الآن في المصحف الشريف.`,
         confirmEn: wantsListen
-          ? `Opening Surah ${s.nameEn} in Read & Listen mode now.`
-          : `Opening Surah ${s.nameEn} in Pure Reading mode now.`,
+          ? `Playing Surah ${s.nameEn} now and opening it in the Noble Mushaf.`
+          : `Opening Surah ${s.nameEn} in the Noble Mushaf now.`,
       };
     }
   }
@@ -399,10 +490,76 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
 
   // 1. Stop speaking command
   if (
-    /^(اسكت|توقف|اوقف الصوت|وقف الصوت|كفاية|بس|stop|quiet|silence)$/.test(norm) ||
+    /^(اسكت|توقف|اوقف الصوت|وقف الصوت|كفاية|بس|استنى|لحظة|stop|quiet|silence|wait|hold on|pause)$/.test(
+      norm
+    ) ||
     rawLower === 'stop speaking'
   ) {
     return { kind: 'stop_speaking' };
+  }
+
+  // 1b. Quran Background Audio Transport Controls (Pause / Resume / Next Surah / Prev Surah / Stop)
+  if (
+    /(وقف|ايقاف|أوقف|اسكت|pause).*(التلاوة|التلاوه|القران|القرآن|القراءة|المصحف|quran|recitation|audio)/.test(
+      norm
+    ) ||
+    /^(pause quran|pause recitation|وقف التلاوة|وقف القران)$/.test(norm)
+  ) {
+    return {
+      kind: 'control_quran_audio',
+      control: 'pause',
+      confirmAr: 'حاضر، وقّفت التلاوة مؤقتاً. قل لي كمّل التلاوة وقت ما تحب.',
+      confirmEn: 'Paused the Quran recitation. Say resume recitation anytime.',
+    };
+  }
+  if (
+    /(كمل|استمر|استئناف|شغل تاني|اعيد|resume|continue).*(التلاوة|التلاوه|القران|القرآن|المصحف|quran|recitation|audio)/.test(
+      norm
+    ) ||
+    /^(كمل التلاوة|شغل تاني|resume quran|resume recitation)$/.test(norm)
+  ) {
+    return {
+      kind: 'control_quran_audio',
+      control: 'resume',
+      confirmAr: 'حاضر، كمّلت التلاوة الآن.',
+      confirmEn: 'Resuming Quran recitation now.',
+    };
+  }
+  if (
+    /(السورة اللي بعدها|السوره اللي بعدها|السورة التالية|السوره التاليه|سورة تانية|next surah)/.test(
+      norm
+    )
+  ) {
+    return {
+      kind: 'control_quran_audio',
+      control: 'next_surah',
+      confirmAr: 'حاضر، انتقلت للسورة التالية الآن.',
+      confirmEn: 'Playing the next Surah now.',
+    };
+  }
+  if (
+    /(السورة اللي قبلها|السوره اللي قبلها|السورة السابقة|السوره السابقه|previous surah|prev surah)/.test(
+      norm
+    )
+  ) {
+    return {
+      kind: 'control_quran_audio',
+      control: 'prev_surah',
+      confirmAr: 'حاضر، رجعت للسورة السابقة الآن.',
+      confirmEn: 'Playing the previous Surah now.',
+    };
+  }
+  if (
+    /(اقفل|اغلق|انهي|stop|close).*(التلاوة|التلاوه|القران|القرآن|المصحف|quran|recitation)/.test(
+      norm
+    )
+  ) {
+    return {
+      kind: 'control_quran_audio',
+      control: 'stop',
+      confirmAr: 'حاضر، أغلقت مشغّل التلاوة.',
+      confirmEn: 'Stopped the Quran audio player.',
+    };
   }
 
   // 2. Close Rafiqi command
@@ -415,6 +572,210 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
       confirmAr: 'حاضر، هقفل نافذة رفيقي دلوقتي. تقدر تفتحني تاني في أي وقت.',
       confirmEn: 'Closing Rafiqi now. You can open me again anytime.',
     };
+  }
+
+  // 2b. Conversational Follow-Up Commands (ALL 9 Languages!)
+  // Handles natural replies after Rafiqi asks "تحب أقرألك هنا ولا أفتحلك الصفحة؟"
+  const shortWordCount = norm.split(' ').filter(Boolean).length;
+  if (shortWordCount <= 7) {
+    // Open page / show source follow-up
+    if (
+      /^(افتحه|افتحها|افتحلي|افتح لي|افتح الصفحة|افتح الصفحه|افتح المصدر|افتحه لي|وديني|وديني هناك|وريني|روح لها|روح ليها|open it|open page|open source|show me|take me there|ouvrir|abrir|offnen|öffnen|ac|aç|buka|apri)$/.test(
+        norm
+      ) ||
+      /(افتحها في الصفحة|افتحه في الصفحة|افتح في الصفحة|افتح المصدر|open in page|open the page)/.test(
+        norm
+      )
+    ) {
+      return { kind: 'follow_up_open_page' };
+    }
+
+    // Next item / another story / continue follow-up
+    if (
+      /^(اللي بعده|الي بعده|اللي بعدها|التالي|التاليه|التالي من فضلك|حاجة تانية|حاجه تانيه|شيء اخر|قصة تانية|قصه تانيه|حكاية تانية|حكايه تانيه|حديث تاني|كمل اللي بعده|هات اللي بعده|next|next one|another|another one|something else|suivant|siguiente|weiter|nächste|sonraki|berikutnya|avanti|volgende)$/.test(
+        norm
+      )
+    ) {
+      return { kind: 'follow_up_next' };
+    }
+
+    // Read here / affirmative follow-up ("أيوه", "آه ماشي اقرأ لي هنا", "تمام", "yes read it here", etc.)
+    if (
+      /^(ايوه|ايوة|ايوا|اه|آه|نعم|ماشي|تمام|يلا|حاضر|طبعا|طبعاً|اكيد|أكيد|موافق|اقرا|اقرأ|اقراه|اقراها|اقرأه|اقرأها|اقرا لي|اقرالي|اقرا هنا|اقرا لي هنا|اقرالي هنا|اقرأ هنا|اقرأ لي هنا|هنا|قوله|قولهولي|سمعني|اسمعه|اسمعه هنا|كمل|كمل قراءة|ابدأ|ابدا|yes|yeah|yep|yup|sure|ok|okay|read|read it|read here|read to me|read it here|here|go ahead|please|oui|ouais|d accord|lis|lire|si|sí|claro|lee|leer|ja|bitte|lies|lesen|evet|tamam|oku|ya|iya|baca|sì|leggi|lees)$/.test(
+        norm
+      ) ||
+      /^(ايوه|ايوة|ايوا|اه|آه|نعم|طب|طيب|ماشي|تمام|yes|yeah|ok|sure)\s+(ماشي|تمام|اقرا|اقرأ|اقرالي|اقرا لي|اقرا هنا|اقرا لي هنا|اقراه|اقراها|سمعني|قولهولي|يلا|هنا|كمل|read|please|go ahead)/.test(
+        norm
+      ) ||
+      /(اقرا لي هنا|اقرالي هنا|اقرأ لي هنا|اقرا هنا|اقرأ هنا|اسمعها هنا|اسمعه هنا|read it here|read here)/.test(
+        norm
+      )
+    ) {
+      return { kind: 'follow_up_read_here' };
+    }
+  }
+
+  // 2c. Hands-Free App Controls (Back / Theme / Font Size / Language Switch)
+  if (/^(ارجع|رجوع|ارجع ورا|الخطوة اللي قبلها|الصفحة اللي قبلها|go back|back)$/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'go_back',
+      confirmAr: 'حاضر، رجعتلك للخطوة السابقة.',
+      confirmEn: 'Going back to the previous page.',
+    };
+  }
+  if (/(الوضع الليلي|الوضع المظلم|دارك مود|خليه ليل|dark mode|night mode)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'dark_mode',
+      confirmAr: 'حاضر، فعّلتلك الوضع الليلي المريح للعين.',
+      confirmEn: 'Switched to calm Dark Mode.',
+    };
+  }
+  if (/(الوضع النهاري|الوضع الفاتح|لايت مود|خليه نهار|light mode|day mode)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'light_mode',
+      confirmAr: 'حاضر، فعّلتلك الوضع النهاري.',
+      confirmEn: 'Switched to Light Mode.',
+    };
+  }
+  if (/(كبر الخط|كبّر الخط|الخط صغير|تكبير الخط|bigger font|larger text|increase font)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'bigger_font',
+      confirmAr: 'حاضر، كبّرتلك حجم الخط علشان القراءة تبقى أريح.',
+      confirmEn: 'Increased the reading text size for comfort.',
+    };
+  }
+  if (/(صغر الخط|صغّر الخط|الخط كبير|تصغير الخط|smaller font|decrease font)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'smaller_font',
+      confirmAr: 'حاضر، صغّرتلك حجم الخط.',
+      confirmEn: 'Decreased the reading text size.',
+    };
+  }
+  const localeSwitches: Array<{ target: AppLocale; patterns: string[]; ar: string; en: string }> = [
+    {
+      target: 'en',
+      patterns: ['حول انجليزي', 'للانجليزي', 'اللغة الانجليزية', 'switch to english', 'english mode'],
+      ar: 'Switched to English.',
+      en: 'Switched the app language to English.',
+    },
+    {
+      target: 'ar',
+      patterns: ['حول عربي', 'للعربي', 'اللغة العربية', 'switch to arabic', 'arabic mode'],
+      ar: 'حاضر، حولتلك لغة التطبيق إلى العربية.',
+      en: 'حاضر، حولتلك لغة التطبيق إلى العربية.',
+    },
+    {
+      target: 'fr',
+      patterns: ['حول فرنسي', 'للغة الفرنسية', 'switch to french', 'en français'],
+      ar: 'Passé en français.',
+      en: 'Switched to French.',
+    },
+    {
+      target: 'es',
+      patterns: ['حول اسباني', 'switch to spanish', 'en español'],
+      ar: 'Cambiado a español.',
+      en: 'Switched to Spanish.',
+    },
+    {
+      target: 'de',
+      patterns: ['حول الماني', 'switch to german', 'auf deutsch'],
+      ar: 'Auf Deutsch umgestellt.',
+      en: 'Switched to German.',
+    },
+    {
+      target: 'tr',
+      patterns: ['حول تركي', 'switch to turkish', 'türkçe'],
+      ar: 'Türkçe diline geçildi.',
+      en: 'Switched to Turkish.',
+    },
+    {
+      target: 'id',
+      patterns: ['حول اندونيسي', 'switch to indonesian', 'bahasa indonesia'],
+      ar: 'Beralih ke Bahasa Indonesia.',
+      en: 'Switched to Indonesian.',
+    },
+    {
+      target: 'it',
+      patterns: ['حول ايطالي', 'switch to italian', 'in italiano'],
+      ar: 'Passato in italiano.',
+      en: 'Switched to Italian.',
+    },
+    {
+      target: 'nl',
+      patterns: ['حول هولندي', 'switch to dutch', 'in het nederlands'],
+      ar: 'Overgeschakeld naar Nederlands.',
+      en: 'Switched to Dutch.',
+    },
+  ];
+  for (const sw of localeSwitches) {
+    if (
+      sw.patterns.some(
+        (p) => norm.includes(normalizeArabicText(p)) || rawLower.includes(p.toLowerCase())
+      )
+    ) {
+      return {
+        kind: 'app_control',
+        control: 'switch_locale',
+        targetLocale: sw.target,
+        confirmAr: sw.ar,
+        confirmEn: sw.en,
+      };
+    }
+  }
+
+  // 2d. Direct Live Prayer Times Voice Request
+  if (
+    /(مواقيت الصلاة|مواعيد الصلاة|فاضل قد ايه علي الصلاة|فاضل كام علي الصلاة|الصلاة الجاية امتى|الصلاة القادمة|الاذان امتى|الفجر امتى|الظهر امتى|العصر امتى|المغرب امتى|العشاء امتى|prayer times|next prayer|when is fajr|when is dhuhr|when is asr|when is maghrib|when is isha)/.test(
+      norm
+    ) ||
+    /(prayer times|next prayer)/.test(rawLower)
+  ) {
+    return { kind: 'read_prayer_times' };
+  }
+
+  // 2e. Direct Live Adhkar Reading Request (Morning / Evening / Sleep / After Prayer)
+  if (
+    /(اقرا|اقرأ|سمعني|شغل|قولي|هات|read|recite|play|listen)/.test(norm) ||
+    shortWordCount <= 3
+  ) {
+    if (/(اذكار الصباح|أذكار الصباح|morning adhkar|morning remembrance)/.test(norm) || rawLower.includes('morning adhkar')) {
+      return { kind: 'read_adhkar_now', setKind: 'morning' };
+    }
+    if (/(اذكار المساء|أذكار المساء|evening adhkar|evening remembrance)/.test(norm) || rawLower.includes('evening adhkar')) {
+      return { kind: 'read_adhkar_now', setKind: 'evening' };
+    }
+    if (/(اذكار النوم|أذكار النوم|sleep adhkar|bedtime adhkar)/.test(norm) || rawLower.includes('sleep adhkar')) {
+      return { kind: 'read_adhkar_now', setKind: 'sleep' };
+    }
+    if (/(اذكار بعد الصلاة|أذكار بعد الصلاة|اذكار الصلاة|after prayer adhkar)/.test(norm)) {
+      return { kind: 'read_adhkar_now', setKind: 'after_prayer' };
+    }
+  }
+
+  // 2f. Direct Story / School Radio Reading Request
+  if (
+    /(احكي لي حكاية|احكيلي حكاية|احكي لي قصة|احكيلي قصة|اقرا لي حكاية|اقرأ لي حكاية|اقرا لي قصة|اقرأ لي قصة|tell me a story|read me a story|bedtime story)/.test(
+      norm
+    ) &&
+    !norm.includes('نبي') &&
+    !norm.includes('سيدنا') &&
+    !norm.includes('موسى') &&
+    !norm.includes('يوسف')
+  ) {
+    const isQuranStory = norm.includes('قران') || norm.includes('القران') || rawLower.includes('quran');
+    return { kind: 'read_story_now', storyType: isQuranStory ? 'quran-stories' : 'bedtime' };
+  }
+  if (
+    /(اقرا لي اذاعة|اقرأ لي اذاعة|اذاعة اليوم|اذاعة مدرسية|الإذاعة المدرسية|الاذاعة المدرسية|school radio)/.test(
+      norm
+    )
+  ) {
+    return { kind: 'read_school_radio' };
   }
 
   // 3. Numbered Choice Selection ("1", "١", "واحد", "الأول", "رقم ٢", etc.)
@@ -497,30 +858,20 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
       };
     }
 
-    if (wantsListen && !wantsRead) {
+    if (wantsListen) {
+      // IMMEDIATELY play verified Quran recitation (zero annoying 1/2 disambiguation prompt!)
+      const reciter = norm.includes('جبريل')
+        ? 'jibreel'
+        : norm.includes('العفاسي') || norm.includes('مشاري')
+          ? 'alafasy'
+          : norm.includes('عبد الباسط') || norm.includes('عبدالباسط')
+            ? 'abdulbasit'
+            : 'husary';
       return {
-        kind: 'disambiguate',
-        promptAr: 'تحب تسمع القرآن الكريم منين دلوقتي؟ اختر الرقم أو قوله بصوتك:',
-        promptEn: 'How would you like to listen to the Noble Quran? Pick or say a number:',
-        choices: [
-          {
-            number: 1,
-            labelAr: 'المصحف المرتّل (قراءة واستماع لأي سورة)',
-            labelEn: 'Recited Mushaf (Read & Listen to any Surah)',
-            route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
-            launchMode: 'read_and_listen',
-            confirmAr: 'حاضر، فتحتلك المصحف المرتّل بوضع القراءة والاستماع.',
-            confirmEn: 'Opening the Recited Mushaf in Read & Listen mode.',
-          },
-          {
-            number: 2,
-            labelAr: 'الراديو الإسلامي وإذاعة القرآن الكريم المباشرة',
-            labelEn: 'Live Islamic Radio & Quran Broadcast',
-            route: { view: 'radio' },
-            confirmAr: 'حاضر، فتحتلك الراديو الإسلامي وإذاعة القرآن الكريم المباشرة.',
-            confirmEn: 'Opening Live Islamic Radio now.',
-          },
-        ],
+        kind: 'play_quran_audio',
+        reciter,
+        confirmAr: 'حاضر، شغّلتلك تلاوة القرآن الكريم الآن مباشرة. استماعاً طيباً ومباركاً!',
+        confirmEn: 'Starting Noble Quran recitation right now.',
       };
     }
 
@@ -717,10 +1068,28 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
       confirmEn: 'Opened Tazkiyah & Ethics.',
     },
     {
+      patterns: ['احياء علوم الدين', 'الغزالي', 'الامام الغزالي', 'ihya', 'ghazali'],
+      route: { view: 'scholar', scholarId: 'al-ghazali' },
+      confirmAr: 'فتحتلك موسوعة الإمام الغزالي وإحياء علوم الدين.',
+      confirmEn: 'Opened Imam Al-Ghazali & Ihya Ulum al-Din.',
+    },
+    {
       patterns: ['كبار العلماء', 'المكتبة', 'العلماء', 'scholars', 'library'],
       route: { view: 'encyclopedia', slug: 'library' },
       confirmAr: 'فتحتلك مكتبة كبار العلماء الأزهريين.',
       confirmEn: 'Opened the Grand Scholars Library.',
+    },
+    {
+      patterns: ['عالم الحكايات', 'حكايات قبل النوم', 'حواديت', 'world of tales', 'bedtime tales'],
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
+      confirmAr: 'فتحتلك عالم الحكايات المصوّر في براعم الزاهد.',
+      confirmEn: 'Opened the World of Tales in Al-Zahid Buds.',
+    },
+    {
+      patterns: ['قصص القران المصورة', 'قصص القران للاطفال', 'illustrated quran stories'],
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'quran-stories' },
+      confirmAr: 'فتحتلك قصص القرآن المصوّرة للأطفال.',
+      confirmEn: 'Opened Illustrated Quran Stories for children.',
     },
     {
       patterns: ['براعم', 'الاطفال', 'يلا نلعب', 'kids', 'buds'],
