@@ -40,6 +40,7 @@ import {
   fetchSchoolRadioQuranPassage,
   generateSchoolRadioEpisode,
   getTodaySchoolRadioDayNumber,
+  SCHOOL_RADIO_TOTAL_DAYS,
   SCHOOL_STAGES,
   type SchoolStage,
 } from '../data/schoolRadioBank';
@@ -518,7 +519,7 @@ const SchoolRadioPreviewCard: React.FC<{
   };
 
   const handleNextEpisode = () => {
-    const nextDay = (dayNumber % 90) + 1;
+    const nextDay = (dayNumber % SCHOOL_RADIO_TOTAL_DAYS) + 1;
     setDayNumber(nextDay);
     onUpdateMessageState(nextDay, stage);
   };

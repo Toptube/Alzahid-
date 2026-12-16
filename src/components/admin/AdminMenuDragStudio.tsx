@@ -44,7 +44,7 @@ const QUICK_LAUNCH_CATALOG: QuickLaunchCatalogItem[] = [
   { key: 'audio', emoji: '🎧', ar: 'نوادر الحفلات والابتهالات', en: 'Rare Concerts & Reciters' },
   { key: 'community', emoji: '🏡', ar: 'الأسرة والمجتمع', en: 'Family & Community' },
   { key: 'yaqeen', emoji: '🏆', ar: 'اليقين والشهادات', en: 'Yaqeen & Certificates' },
-  { key: 'buds-videos', emoji: '🎬', ar: 'سينما براعم الزاهد', en: 'Al-Zahid Buds Cinema' },
+  { key: 'buds-videos', emoji: '🎬', ar: 'حلقات الزمن الجميل', en: 'Ramadan Classics' },
   { key: 'buds-yalla-nalab', emoji: '🎮', ar: 'يلا نلعب', en: "Let's Play" },
   { key: 'school-radio', emoji: '🎙️', ar: 'الإذاعة المدرسية', en: 'School Radio' },
 ];

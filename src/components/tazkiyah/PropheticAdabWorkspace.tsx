@@ -29,6 +29,7 @@ import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
+import { PropheticAdabQuizPanel } from './PropheticAdabQuizPanel';
 
 interface PropheticAdabWorkspaceProps {
   initialChapterId?: string;
@@ -332,13 +333,18 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
 
   const [selectedGroup, setSelectedGroup] = useState<PropheticAdabGroupId | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showQuiz, setShowQuiz] = useState<boolean>(initialChapterId === 'quiz');
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(
-    initialChapterId || null
+    initialChapterId && initialChapterId !== 'quiz' ? initialChapterId : null
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialChapterId) {
+    if (initialChapterId === 'quiz') {
+      setShowQuiz(true);
+      setSelectedChapterId(null);
+    } else if (initialChapterId) {
+      setShowQuiz(false);
       setSelectedChapterId(initialChapterId);
     }
   }, [initialChapterId]);
@@ -380,6 +386,54 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
       return hayAr.includes(q) || hayEn.includes(qLow);
     });
   }, [selectedGroup, searchQuery, locale]);
+
+  // =========================================================================
+  // INTERACTIVE PROPHETIC ETIQUETTE QUIZ MODE (20 REAL-LIFE SCENARIOS)
+  // =========================================================================
+  if (showQuiz) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+              {isAr ? 'اختبار الآداب والأخلاق النبوية التفاعلي (٢٠ موقفاً)' : 'Interactive Prophetic Etiquette Quiz (20 Scenarios)'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowQuiz(false);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            >
+              <BackIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{ui.backToAdabList}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onBackToTazkiyah}
+              className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--zahed-gold)] cursor-pointer"
+            >
+              {ui.backToTazkiyah}
+            </button>
+          </div>
+        </div>
+
+        <PropheticAdabQuizPanel
+          onOpenChapter={(chapterId) => {
+            setShowQuiz(false);
+            setSelectedChapterId(chapterId);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      </div>
+    );
+  }
 
   // =========================================================================
   // LEVEL 2: DEDICATED SINGLE-CHAPTER READER
@@ -782,11 +836,28 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
               </p>
             </div>
 
-            <ShareDirectLinkButton
-              route={{ view: 'encyclopedia', slug: 'tazkiyah', branchId: 'prophetic-adab' }}
-              title={isAr ? 'موسوعة الآداب والأخلاق النبوية اليومية — الزاهد' : 'Prophetic Etiquette Encyclopedia — Al-Zahid'}
-              variant="onDark"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuiz(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-opacity"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>
+                  {isAr
+                    ? 'اختبار الآداب النبوية التفاعلي (٢٠ موقفاً)'
+                    : 'Interactive Etiquette Quiz (20)'}
+                </span>
+              </button>
+              <ShareDirectLinkButton
+                route={{ view: 'encyclopedia', slug: 'tazkiyah', branchId: 'prophetic-adab' }}
+                title={isAr ? 'موسوعة الآداب والأخلاق النبوية اليومية — الزاهد' : 'Prophetic Etiquette Encyclopedia — Al-Zahid'}
+                variant="onDark"
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">

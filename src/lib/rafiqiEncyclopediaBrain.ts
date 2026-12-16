@@ -18,6 +18,18 @@ import { HADITH_SCIENCES_CHAPTERS } from '../data/hadithSciencesData';
 import { TAFSIR_SCIENCES_CHAPTERS } from '../data/tafsirSciencesData';
 import { QURAN_LATAIF_FACTS } from '../data/quranLataifData';
 import { QURAN_STORIES } from '../data/quranStoriesData';
+import { KIDS_ILLUSTRATED_QURAN_STORIES } from '../data/budsQuranIllustratedStories';
+import { QURAN_CINEMA_EPISODES } from '../data/budsQuranCinemaData';
+import { BEDTIME_TALES } from '../data/budsBedtimeTalesData';
+import {
+  KIDS_HADITH_MISSIONS,
+  KIDS_HERO_MANNERS,
+  KIDS_IMAN_PILLARS,
+  KIDS_ISLAM_PILLARS,
+  KIDS_PRAYER_STEPS,
+  KIDS_WUDU_STEPS,
+} from '../data/budsDeenAcademyData';
+import { PROPHETIC_ADAB_QUIZ_QUESTIONS } from '../data/propheticAdabQuizData';
 import { MIRACLES_ARTICLES, MIRACLES_PILLARS } from '../data/scientificMiraclesData';
 import {
   ALL_HUMAN_SUITE_CHAPTERS,
@@ -923,7 +935,58 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // 0d2. 16 Verified Non-Prophet Quranic Stories (Al-Kahf, Dhul-Qarnayn, Luqman, Maryam, Qarun, etc.)
+  // 0d2. 24 Verified Non-Prophet Quranic Stories (Al-Kahf, Dhul-Qarnayn, Luqman, Maryam, Asiyah, Bilqis, Uzair, Khawlah, etc.)
+  const asksKidsIntent =
+    fuzzyContainsPhrase(normRaw, 'اطفال') ||
+    fuzzyContainsPhrase(normRaw, 'للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'طفل') ||
+    fuzzyContainsPhrase(normRaw, 'براعم') ||
+    fuzzyContainsPhrase(normRaw, 'مصورة') ||
+    fuzzyContainsPhrase(normRaw, 'مصوره') ||
+    rawLower.includes('for kids') ||
+    rawLower.includes('children') ||
+    rawLower.includes('picture book') ||
+    rawLower.includes('illustrated');
+
+  const asksCartoonCinemaIntent =
+    fuzzyContainsPhrase(normRaw, 'كرتون') ||
+    fuzzyContainsPhrase(normRaw, 'رسوم متحركة') ||
+    fuzzyContainsPhrase(normRaw, 'رسوم متحركه') ||
+    fuzzyContainsPhrase(normRaw, 'مسلسل') ||
+    fuzzyContainsPhrase(normRaw, 'صلصال') ||
+    fuzzyContainsPhrase(normRaw, 'الصلصال') ||
+    fuzzyContainsPhrase(normRaw, 'زينب زمزم') ||
+    fuzzyContainsPhrase(normRaw, 'المبشرون بالجنة') ||
+    fuzzyContainsPhrase(normRaw, 'المبشرين بالجنة') ||
+    fuzzyContainsPhrase(normRaw, 'حبيب الله') ||
+    fuzzyContainsPhrase(normRaw, 'كليم الله') ||
+    fuzzyContainsPhrase(normRaw, 'خليل الله') ||
+    fuzzyContainsPhrase(normRaw, 'المسلم الصغير') ||
+    fuzzyContainsPhrase(normRaw, 'علماء المسلمين') ||
+    fuzzyContainsPhrase(normRaw, 'ابن الهيثم') ||
+    fuzzyContainsPhrase(normRaw, 'الخوارزمي') ||
+    fuzzyContainsPhrase(normRaw, 'ابن سينا') ||
+    fuzzyContainsPhrase(normRaw, 'ابن النفيس') ||
+    fuzzyContainsPhrase(normRaw, 'جابر بن حيان') ||
+    fuzzyContainsPhrase(normRaw, 'يحيى الفخراني') ||
+    fuzzyContainsPhrase(normRaw, 'يحيي الفخراني') ||
+    fuzzyContainsPhrase(normRaw, 'سينما قصص القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص الحيوان في القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص الانسان في القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص النساء في القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص العجائب في القران') ||
+    fuzzyContainsPhrase(normRaw, 'قصص العجايب في القران') ||
+    rawLower.includes('cartoon') ||
+    rawLower.includes('animated') ||
+    rawLower.includes('animation') ||
+    rawLower.includes('claymation') ||
+    rawLower.includes('habib allah') ||
+    rawLower.includes('kaleem allah') ||
+    rawLower.includes('khaleel allah') ||
+    rawLower.includes('muslim scholars') ||
+    rawLower.includes('wonders in the quran') ||
+    rawLower.includes('ramadan cinema');
+
   const asksQuranStoriesBroad =
     fuzzyContainsPhrase(normRaw, 'قصص القران') ||
     fuzzyContainsPhrase(normRaw, 'قصص قرانية') ||
@@ -937,6 +1000,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'حكاية') ||
     rawLower.includes('story of') ||
     rawLower.includes('story');
+
   for (const st of QURAN_STORIES) {
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${st.titleAr} ${st.titleEn}`,
@@ -951,15 +1015,15 @@ export function searchRafiqiEncyclopediaBrain(params: {
       (m?.score || 0) +
       (kwHit ? 42 : 0) +
       (titleHit ? 26 : 0) +
-      (asksQuranStoriesBroad ? 22 : 0) +
-      (asksStoryNarrative && (kwHit || titleHit) ? 48 : 0);
+      (asksQuranStoriesBroad && !asksKidsIntent && !asksCartoonCinemaIntent ? 22 : 0) +
+      (asksStoryNarrative && (kwHit || titleHit) && !asksKidsIntent && !asksCartoonCinemaIntent ? 48 : 0);
     if (sc >= (mode === 'high_priority' ? 30 : 20)) {
       newEncHits.push({
         id: `tool:qstory:${st.id}`,
         kind: 'quran',
         surahNumber: st.surahNumber,
         ayahNumber: st.ayahNumber,
-        sectionLabel: isAr ? 'قصص القرآن الكريم الموثّقة' : 'Verified Quranic Stories',
+        sectionLabel: isAr ? 'موسوعة قصص القرآن الكريم (٢٤ قصة موثّقة)' : 'Verified Quranic Stories (24 Narratives)',
         reference: `${isAr ? st.titleAr : st.titleEn} · ${isAr ? st.surahRefAr : st.surahRefEn}`,
         snippet: trimClean(
           isAr
@@ -969,10 +1033,416 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ),
         route: { view: 'encyclopedia', slug: 'prophets', branchId: `story:${st.id}` },
         score: sc + (kwHit ? 22 : 8),
-        introAr: 'إليك هذه القصة الموثّقة من قسم «قصص القرآن الكريم» في موسوعة الأنبياء وقصص القرآن:',
-        introEn: 'Here is this verified narrative from Al-Zahid’s Quranic Stories encyclopedia:',
+        introAr: 'إليك هذه القصة الموثّقة من موسوعة «قصص القرآن الكريم» (٢٤ قصة موثّقة):',
+        introEn: 'Here is this verified narrative from Al-Zahid’s 24-story Quranic Stories encyclopedia:',
       });
     }
+  }
+
+  // 0d2b. Kids Illustrated Quran Stories (20 Picture-Book Stories inside Buds)
+  if (asksKidsIntent && (asksQuranStoriesBroad || asksStoryNarrative || fuzzyContainsPhrase(normRaw, 'مصورة') || fuzzyContainsPhrase(normRaw, 'مصوره') || rawLower.includes('illustrated'))) {
+    newEncHits.push({
+      id: 'tool:buds:quran-stories:hub',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · قصص القرآن المصوّرة للأطفال' : 'Al-Zahid Buds · Illustrated Quran Stories',
+      reference: isAr ? '٢٠ قصة قرآنية مصوّرة بالصفحات والصوت والتلاوة واختبار النجوم' : '20 Illustrated Picture-Book Quran Stories with Audio & Star Quizzes',
+      snippet: isAr
+        ? 'مكتبة مصوّرة خاصة بالأطفال تضم ٢٠ قصة قرآنية (كلب أهل الكهف، الفيل والأبابيل، نملة وهدهد سليمان، النحلة والعنكبوت، السيدة آسيا وبلقيس وهاجر وزمزم، بقرة بني إسرائيل، صاحب الجنتين وجنتا سبأ، حوت يونس، ذو القرنين، لقمان) بالصوت وتلاوة الشيخ محمد جبريل والتفسير ومهمة البطل اليومية.'
+        : 'A picture-book Quran library for kids with 20 illustrated stories, voice read-aloud, Sheikh Muhammad Jibril recitation, Tafsir, daily hero missions, and star quizzes across 9 languages.',
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'quran-stories' },
+      score: 185,
+      introAr: 'إليك مكتبة «قصص القرآن المصوّرة للأطفال» (٢٠ قصة مصوّرة) داخل براعم الزاهد بجميع اللغات التسع:',
+      introEn: 'Here is the Kids Illustrated Quran Stories library (20 picture books) inside Al-Zahid Buds:',
+    });
+  }
+
+  for (const ks of KIDS_ILLUSTRATED_QURAN_STORIES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ks.title.ar} ${ks.title.en}`,
+      subtitle: `${ks.taglineAr} ${ks.taglineEn} ${ks.keywords.join(' ')}`,
+      body: `${ks.moralAr} ${ks.moralEn} ${ks.heroMissionAr}`,
+    });
+    const kwHit = ks.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return nkw.length >= 3 && !['اطفال', 'للاطفال', 'مصورة', 'قصص القران'].includes(nkw) && fuzzyContainsPhrase(normRaw, nkw);
+    });
+    const titleHit =
+      fuzzyContainsPhrase(normRaw, normalizeArabicText(ks.title.ar)) ||
+      rawLower.includes(ks.title.en.toLowerCase());
+    if (asksKidsIntent && (kwHit || titleHit || (m?.score || 0) >= 24)) {
+      const sc = (m?.score || 0) + (kwHit ? 115 : 0) + (titleHit ? 95 : 0) + 90;
+      newEncHits.push({
+        id: `tool:buds:qstory:${ks.id}`,
+        kind: 'quran',
+        surahNumber: ks.surah,
+        ayahNumber: ks.ayah,
+        sectionLabel: isAr ? 'براعم الزاهد · قصة قرآنية مصوّرة للأطفال' : 'Al-Zahid Buds · Illustrated Quran Story',
+        reference: `${isAr ? ks.title.ar : ks.title.en} · ${isAr ? ks.surahNameAr : ks.surahNameEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${ks.taglineAr} — العبرة: ${ks.moralAr} — ﴿${ks.verseAr}﴾`
+            : `${ks.taglineEn} — Lesson: ${ks.moralEn}`,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'buds', branchId: `quran-stories:${ks.id}` },
+        score: sc,
+        introAr: 'إليك هذه القصة المصوّرة للأطفال من قسم «قصص القرآن المصوّرة» في براعم الزاهد:',
+        introEn: 'Here is this illustrated Quran picture-book story in Al-Zahid Buds:',
+      });
+    }
+  }
+
+  // 0d2c. Ramadan Animated Quran Cinema (69 Official Al-Azhar Reviewed Episodes across 10 Series inside Buds)
+  if (asksCartoonCinemaIntent) {
+    const asksAnimals = fuzzyContainsPhrase(normRaw, 'الحيوان');
+    const asksHumans = fuzzyContainsPhrase(normRaw, 'الانسان');
+    const asksWomen = fuzzyContainsPhrase(normRaw, 'النساء');
+    const asksWonders =
+      fuzzyContainsPhrase(normRaw, 'العجائب') ||
+      fuzzyContainsPhrase(normRaw, 'عجائب') ||
+      fuzzyContainsPhrase(normRaw, 'العجايب') ||
+      rawLower.includes('wonders');
+    const asksClayProphets =
+      (fuzzyContainsPhrase(normRaw, 'صلصال') ||
+        fuzzyContainsPhrase(normRaw, 'زينب زمزم') ||
+        rawLower.includes('claymation')) &&
+      !fuzzyContainsPhrase(normRaw, 'الصحابة') &&
+      !fuzzyContainsPhrase(normRaw, 'المبشرون');
+    const asksClaySahaba =
+      fuzzyContainsPhrase(normRaw, 'المبشرون بالجنة') ||
+      fuzzyContainsPhrase(normRaw, 'المبشرين بالجنة') ||
+      (fuzzyContainsPhrase(normRaw, 'صلصال') && fuzzyContainsPhrase(normRaw, 'الصحابة'));
+    const asksHabibAllah =
+      fuzzyContainsPhrase(normRaw, 'حبيب الله') || rawLower.includes('habib allah');
+    const asksKaleemKhaleel =
+      fuzzyContainsPhrase(normRaw, 'كليم الله') ||
+      fuzzyContainsPhrase(normRaw, 'خليل الله') ||
+      rawLower.includes('kaleem') ||
+      rawLower.includes('khaleel');
+    const asksLittleMuslim =
+      fuzzyContainsPhrase(normRaw, 'المسلم الصغير') || rawLower.includes('little muslim');
+    const asksScholars =
+      fuzzyContainsPhrase(normRaw, 'علماء المسلمين') ||
+      fuzzyContainsPhrase(normRaw, 'ابن الهيثم') ||
+      fuzzyContainsPhrase(normRaw, 'الخوارزمي') ||
+      fuzzyContainsPhrase(normRaw, 'ابن سينا') ||
+      fuzzyContainsPhrase(normRaw, 'ابن النفيس') ||
+      fuzzyContainsPhrase(normRaw, 'جابر بن حيان') ||
+      rawLower.includes('muslim scholars');
+
+    newEncHits.push({
+      id: 'tool:buds:quran-cinema:hub',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · حلقات الزمن الجميل (كلاسيكيات رمضان)' : 'Al-Zahid Buds · Ramadan Classics',
+      reference: isAr
+        ? '٦٩ حلقة رسمية في ١٠ سلاسل رمضانية (كرتون وصلصال د. زينب زمزم وحبيب الله وكليم وخليل الله وعلماء المسلمين)'
+        : '69 Official Ramadan Animated & Claymation Episodes across 10 Series with 9-Language Scripts',
+      snippet: isAr
+        ? '١٠ سلاسل رمضانية وكلاسيكية خالدة (قصص الحيوان والإنسان والنساء والعجائب، وصلصال د. زينب زمزم للأنبياء والمبشّرين بالجنة، وحبيب الله للسيرة، وكليم وخليل الله، وآداب المسلم الصغير، وعلماء المسلمين — مراجعة الأزهر الشريف) تعمل مباشرة مع نصّ مترجم بـ ٩ لغات.'
+        : '10 beloved Ramadan animated & claymation series (Quran Animals, People, Women & Wonders, Clay Prophets & Companions, Habib Allah, Kaleem & Khaleel Allah, Little Muslim Manners, and Great Muslim Scholars — Al-Azhar reviewed) streaming inline with 9-language scripts.',
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'quran-cinema' },
+      score:
+        265 +
+        (asksAnimals ||
+        asksHumans ||
+        asksWomen ||
+        asksWonders ||
+        asksClayProphets ||
+        asksClaySahaba ||
+        asksHabibAllah ||
+        asksKaleemKhaleel ||
+        asksLittleMuslim ||
+        asksScholars
+          ? 25
+          : 0),
+      introAr: 'إليك «حلقات الزمن الجميل — كلاسيكيات رمضان» (٦٩ حلقة رسمية في ١٠ سلاسل تعمل مباشرة داخل التطبيق مع النصّ المترجم):',
+      introEn: 'Here are Classic Ramadan Animated & Claymation Series (69 official episodes across 10 series with 9-language scripts):',
+    });
+
+    for (const ep of QURAN_CINEMA_EPISODES) {
+      const m = scoreDocumentAgainstQuery(userMessage, {
+        title: `${ep.title.ar} ${ep.title.en}`,
+        subtitle: `${ep.synopsisAr} ${ep.synopsisEn} ${ep.keywords.join(' ')}`,
+        body: `${ep.moralAr} ${ep.moralEn}`,
+      });
+      const kwHit = ep.keywords.some((kw) => {
+        const nkw = normalizeArabicText(kw);
+        return (
+          nkw.length >= 3 &&
+          !['كرتون', 'الحيوان في القران', 'النساء في القران', 'الانسان في القران', 'العجائب في القران'].includes(nkw) &&
+          fuzzyContainsPhrase(normRaw, nkw)
+        );
+      });
+      const titleHit =
+        fuzzyContainsPhrase(normRaw, normalizeArabicText(ep.title.ar)) ||
+        rawLower.includes(ep.title.en.toLowerCase());
+      const seriesMatch =
+        (asksAnimals && ep.series === 'animals') ||
+        (asksHumans && ep.series === 'humans') ||
+        (asksWomen && ep.series === 'women') ||
+        (asksWonders && ep.series === 'wonders') ||
+        (asksClayProphets && ep.series === 'clay_prophets') ||
+        (asksClaySahaba && ep.series === 'clay_sahaba') ||
+        (asksHabibAllah && ep.series === 'habib_allah') ||
+        (asksKaleemKhaleel && ep.series === 'kaleem_khaleel') ||
+        (asksLittleMuslim && ep.series === 'little_muslim') ||
+        (asksScholars && ep.series === 'muslim_scholars');
+      if (kwHit || titleHit || (m?.score || 0) >= 24 || seriesMatch) {
+        const sc =
+          (m?.score || 0) +
+          (kwHit ? 145 : 0) +
+          (titleHit ? 120 : 0) +
+          (seriesMatch ? 45 : 0) +
+          165;
+        newEncHits.push({
+          id: `tool:buds:qcinema:${ep.id}`,
+          kind: 'quran',
+          surahNumber: ep.surah,
+          ayahNumber: ep.ayah,
+          sectionLabel: isAr ? 'حلقات الزمن الجميل · كلاسيكيات رمضان' : 'Ramadan Classics',
+          reference: `${isAr ? ep.title.ar : ep.title.en} · ${isAr ? ep.surahNameAr : ep.surahNameEn}`,
+          snippet: trimClean(
+            isAr
+              ? `${ep.synopsisAr} — العبرة: ${ep.moralAr}`
+              : `${ep.synopsisEn} — Lesson: ${ep.moralEn}`,
+            300
+          ),
+          route: { view: 'encyclopedia', slug: 'buds', branchId: `quran-cinema:${ep.id}` },
+          score: sc,
+          introAr: 'إليك هذه الحلقة الرسمية من «حلقات الزمن الجميل — كلاسيكيات رمضان» مع نصّها المكتوب والمترجم:',
+          introEn: 'Here is this official episode from Ramadan Classics with its written translated script:',
+        });
+      }
+    }
+  }
+
+  // 0d2f. Bedtime Tales & Illustrated Children's Story Encyclopedia (36 Full 5-Chapter Song-Free Tales)
+  const asksBedtimeIntent =
+    fuzzyContainsPhrase(normRaw, 'عالم الحكايات') ||
+    fuzzyContainsPhrase(normRaw, 'عالم حكايات') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت قبل النوم') ||
+    fuzzyContainsPhrase(normRaw, 'حدوتة قبل النوم') ||
+    fuzzyContainsPhrase(normRaw, 'حدوته قبل النوم') ||
+    fuzzyContainsPhrase(normRaw, 'قصص قبل النوم') ||
+    fuzzyContainsPhrase(normRaw, 'حكايات قبل النوم') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت الاذاعة') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت الاذاعه') ||
+    fuzzyContainsPhrase(normRaw, 'موسوعة قصص الاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'قصص اطفال مصورة') ||
+    fuzzyContainsPhrase(normRaw, 'قصص مصورة للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت') ||
+    fuzzyContainsPhrase(normRaw, 'حدوتة') ||
+    fuzzyContainsPhrase(normRaw, 'حدوته') ||
+    fuzzyContainsPhrase(normRaw, 'الجد الحكيم') ||
+    fuzzyContainsPhrase(normRaw, 'فارس وسلمى') ||
+    fuzzyContainsPhrase(normRaw, 'فارس وسلمي') ||
+    fuzzyContainsPhrase(normRaw, 'بائعة اللبن') ||
+    fuzzyContainsPhrase(normRaw, 'اصحاب الغار') ||
+    fuzzyContainsPhrase(normRaw, 'السحابة التي امطرت') ||
+    rawLower.includes('world of tales') ||
+    rawLower.includes('bedtime') ||
+    rawLower.includes('illustrated children stories') ||
+    rawLower.includes('faris and salma');
+
+  if (asksBedtimeIntent) {
+    newEncHits.push({
+      id: 'tool:buds:bedtime:hub',
+      kind: 'encyclopedia',
+      sectionLabel: isAr
+        ? 'براعم الزاهد · عالم الحكايات المصوّرة للأطفال'
+        : 'Al-Zahid Buds · World of Tales',
+      reference: isAr
+        ? 'عالم الحكايات (٣٦ حكاية كاملة × ٥ فصول درامية مصوّرة مع تقليب تلقائي)'
+        : 'World of Tales (36 Complete 5-Chapter Illustrated Stories)',
+      snippet: isAr
+        ? '٣٦ حكاية مصوّرة مكتملة الأركان في ٤ أقسام (بيت الشجرة مع الجدّ الحكيم، مغامرات الطبيعة والنملة والنحلة، حواديت الإذاعة الدافئة بطابع طفولي وقلب إيماني بلا أغانٍ، وموسوعة التراث المصوّرة: بائعة اللبن، السحابة، أصحاب الغار، النخلة...) بصوت راوٍ رجالي دافئ وتقليب تلقائي للصفحات.'
+        : '36 complete 5-chapter illustrated dramatic tales across 4 song-free shelves with synchronized auto-page-turning and warm male narration.',
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
+      score: 285,
+      introAr:
+        'إليك «عالم الحكايات» في براعم الزاهد (٣٦ حكاية مصوّرة كاملة في ٥ فصول مع تقليب تلقائي للصفحات أثناء الاستماع وبلا أغانٍ):',
+      introEn:
+        'Here is World of Tales inside Al-Zahid Buds (36 complete 5-chapter illustrated stories with synchronized auto-page-turning and warm male narration):',
+    });
+
+    for (const tale of BEDTIME_TALES) {
+      const m = scoreDocumentAgainstQuery(userMessage, {
+        title: `${tale.title.ar} ${tale.title.en}`,
+        subtitle: `${tale.teaserAr} ${tale.teaserEn} ${tale.valueBadgeAr} ${tale.keywords.join(' ')}`,
+        body: `${tale.heartSparkAr} ${tale.grandpaQuestionAr}`,
+      });
+      const kwHit = tale.keywords.some((kw) => {
+        const nkw = normalizeArabicText(kw);
+        return (
+          nkw.length >= 3 &&
+          !['bedtime', 'حواديت'].includes(nkw) &&
+          fuzzyContainsPhrase(normRaw, nkw)
+        );
+      });
+      if (kwHit || (m?.score || 0) >= 22) {
+        newEncHits.push({
+          id: `tool:buds:bedtime:${tale.id}`,
+          kind: 'encyclopedia',
+          sectionLabel: isAr
+            ? 'عالم الحكايات · براعم الزاهد'
+            : 'World of Tales · Al-Zahid Buds',
+          reference: `${isAr ? tale.title.ar : tale.title.en} · ${isAr ? tale.valueBadgeAr : tale.valueBadgeEn}`,
+          snippet: trimClean(
+            isAr
+              ? `${tale.teaserAr} — ${tale.heartSparkAr}`
+              : `${tale.teaserEn} — ${tale.heartSparkEn}`,
+            300
+          ),
+          route: { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${tale.id}` },
+          score: (m?.score || 0) + (kwHit ? 140 : 0) + 175,
+          introAr:
+            'إليك هذه الحكاية المصوّرة الكاملة (٥ فصول دافئة مع تقليب تلقائي) من «عالم الحكايات» في براعم الزاهد:',
+          introEn:
+            'Here is this complete 5-chapter illustrated story inside World of Tales (Al-Zahid Buds):',
+        });
+      }
+    }
+  }
+
+  // 0d2d. Buds Faith Academy (Pillars of Islam & Iman, Step-by-Step Wudu & Prayer, 25 Short Hadith Hero Missions, 12 Hero Manners)
+  const asksKidsFoundations =
+    (asksKidsIntent &&
+      (fuzzyContainsPhrase(normRaw, 'اركان الاسلام') ||
+        fuzzyContainsPhrase(normRaw, 'اركان الايمان') ||
+        fuzzyContainsPhrase(normRaw, 'الوضوء') ||
+        fuzzyContainsPhrase(normRaw, 'وضوء') ||
+        fuzzyContainsPhrase(normRaw, 'الصلاة') ||
+        fuzzyContainsPhrase(normRaw, 'صلاة') ||
+        fuzzyContainsPhrase(normRaw, 'قواعد ديني') ||
+        rawLower.includes('pillars') ||
+        rawLower.includes('wudu') ||
+        rawLower.includes('prayer'))) ||
+    fuzzyContainsPhrase(normRaw, 'تعليم الوضوء للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'تعليم الصلاة للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'اركان الاسلام للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'اركان الايمان للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'اكاديمية براعم');
+
+  const asksKidsHadithMissions =
+    (asksKidsIntent &&
+      (fuzzyContainsPhrase(normRaw, 'احاديث') ||
+        fuzzyContainsPhrase(normRaw, 'حديث') ||
+        fuzzyContainsPhrase(normRaw, 'مهام') ||
+        fuzzyContainsPhrase(normRaw, 'اوسمة') ||
+        rawLower.includes('hadith') ||
+        rawLower.includes('mission'))) ||
+    fuzzyContainsPhrase(normRaw, 'احاديث قصيرة للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'احاديث للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'مهام البطل الصغير') ||
+    rawLower.includes('short hadiths for kids');
+
+  const asksKidsMannersCards =
+    (asksKidsIntent &&
+      (fuzzyContainsPhrase(normRaw, 'اداب') ||
+        fuzzyContainsPhrase(normRaw, 'اخلاق') ||
+        rawLower.includes('manners') ||
+        rawLower.includes('etiquette'))) ||
+    fuzzyContainsPhrase(normRaw, 'اداب الطفل المسلم') ||
+    fuzzyContainsPhrase(normRaw, 'اخلاق الطفل المسلم');
+
+  if (asksKidsFoundations) {
+    const pillarsSummary = KIDS_ISLAM_PILLARS.map((p) => (isAr ? p.title.ar : p.title.en)).join(' · ');
+    newEncHits.push({
+      id: 'tool:buds:academy:foundations',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · أكاديمية قواعد ديني' : 'Al-Zahid Buds · Faith Foundations Academy',
+      reference: isAr
+        ? `أركان الإسلام (${KIDS_ISLAM_PILLARS.length}) والإيمان (${KIDS_IMAN_PILLARS.length}) والوضوء (${KIDS_WUDU_STEPS.length} خطوات) والصلاة (${KIDS_PRAYER_STEPS.length} خطوات)`
+        : `5 Pillars of Islam, 6 of Iman, ${KIDS_WUDU_STEPS.length} Wudu & ${KIDS_PRAYER_STEPS.length} Prayer Steps`,
+      snippet: isAr
+        ? `دليل عملي مصوّر وتفاعلي للأطفال لتعلّم أركان الإسلام (${pillarsSummary}) وأركان الإيمان الستة، وتطبيق خطوات الوضوء والصلاة خطوةً بخطوة بالصوت وتلاوة الشيخ محمد جبريل والتفسير بـ ٩ لغات.`
+        : `Interactive step-by-step kids guide to the Pillars of Islam (${pillarsSummary}), 6 Pillars of Iman, Wudu, and Prayer with audio, Sheikh Muhammad Jibril recitation, and star rewards in 9 languages.`,
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'academy:foundations' },
+      score: 295,
+      introAr: 'إليك «أكاديمية براعم الزاهد — قواعد ديني» لتعليم الأركان والوضوء والصلاة خطوةً بخطوة:',
+      introEn: 'Here is Al-Zahid Buds Faith Foundations Academy (Pillars, Wudu & Prayer step by step):',
+    });
+  }
+
+  if (asksKidsHadithMissions) {
+    const sampleHadiths = KIDS_HADITH_MISSIONS.slice(0, 3)
+      .map((h) => (isAr ? `«${h.arabicText}»` : `"${h.englishText}"`))
+      .join(' · ');
+    newEncHits.push({
+      id: 'tool:buds:academy:missions',
+      kind: 'hadith',
+      sectionLabel: isAr ? 'براعم الزاهد · مهام الأحاديث النبوية الصغيرة' : 'Al-Zahid Buds · 25 Short Hadith Hero Missions',
+      reference: isAr
+        ? `${KIDS_HADITH_MISSIONS.length} حديثاً نبوياً قصيراً صحيحاً تتحوّل لمهام عملية بـ ٦ أوسمة ذهبية`
+        : `${KIDS_HADITH_MISSIONS.length} Short Sahih Hadiths Turned into Daily Hero Missions & 6 Golden Medals`,
+      snippet: trimClean(
+        isAr
+          ? `مكتبة تفاعلية من ٢٥ حديثاً قصيراً سهل الحفظ للأطفال مثل: ${sampleHadiths} — مع شرح مبسّط ومهمة يومية عملية و٦ أوسمة ذهبية وشهادة بطل بـ ٩ لغات.`
+          : `25 easy-to-memorize authentic short Hadiths for kids such as ${sampleHadiths} — each paired with a daily practical hero mission, 6 golden medals, and printable certificates.`,
+        340
+      ),
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'academy:missions' },
+      score: 300,
+      introAr: 'إليك ركن «مهام الأحاديث النبوية الصغيرة (٢٥ حديثاً)» في أكاديمية براعم الزاهد:',
+      introEn: 'Here are the 25 Short Sahih Hadith Daily Hero Missions in Al-Zahid Buds Academy:',
+    });
+  }
+
+  if (asksKidsMannersCards) {
+    const sampleManners = KIDS_HERO_MANNERS.slice(0, 4)
+      .map((c) => (isAr ? c.title.ar : c.title.en))
+      .join(' · ');
+    newEncHits.push({
+      id: 'tool:buds:academy:manners',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · بطاقات آداب البطل الصغير' : 'Al-Zahid Buds · 12 Little Hero Manners Cards',
+      reference: isAr
+        ? `${KIDS_HERO_MANNERS.length} بطاقة عملية لآداب الطفل المسلم في البيت والمدرسة والمسجد والطريق`
+        : `${KIDS_HERO_MANNERS.length} Practical Little Hero Manners Cards for Home, School & Mosque`,
+      snippet: isAr
+        ? `بطاقات تربوية مشوّقة للأطفال تشمل: ${sampleManners} وغيرها — بخطوات يومية واضحة ودليل قرآني أو نبوي وقراءة صوتية للأطفال.`
+        : `Engaging manners cards for kids covering ${sampleManners} and more — with 3 actionable daily steps, Quran/Hadith evidence, and voice read-aloud.`,
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'academy:manners' },
+      score: 275,
+      introAr: 'إليك «بطاقات آداب وحِكم البطل الصغير (١٢ بطاقة)» في أكاديمية براعم الزاهد:',
+      introEn: 'Here are the 12 Little Hero Manners Cards in Al-Zahid Buds Academy:',
+    });
+  }
+
+  // 0d2e. Interactive Prophetic Etiquette & Character Quiz (20 Real-Life Scenarios)
+  const asksAdabQuizIntent =
+    ((fuzzyContainsPhrase(normRaw, 'اختبار') ||
+      fuzzyContainsPhrase(normRaw, 'امتحان') ||
+      fuzzyContainsPhrase(normRaw, 'مسابقة') ||
+      rawLower.includes('quiz') ||
+      rawLower.includes('test')) &&
+      (fuzzyContainsPhrase(normRaw, 'اداب') ||
+        fuzzyContainsPhrase(normRaw, 'الاداب') ||
+        fuzzyContainsPhrase(normRaw, 'اخلاق') ||
+        fuzzyContainsPhrase(normRaw, 'الاخلاق') ||
+        rawLower.includes('adab') ||
+        rawLower.includes('etiquette') ||
+        rawLower.includes('manners') ||
+        rawLower.includes('character'))) ||
+    fuzzyContainsPhrase(normRaw, 'اختبار الاداب النبوية') ||
+    fuzzyContainsPhrase(normRaw, 'اختبار الاخلاق النبوية');
+
+  if (asksAdabQuizIntent) {
+    newEncHits.push({
+      id: 'tool:tazkiyah:prophetic-adab-quiz',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'موسوعة الآداب والأخلاق النبوية · اختبار تفاعلي' : 'Prophetic Adab Encyclopedia · Interactive Quiz',
+      reference: isAr
+        ? `اختبار الآداب والأخلاق النبوية التفاعلي (${PROPHETIC_ADAB_QUIZ_QUESTIONS.length} موقفاً حقيقياً بالحديث الصحيح وشهادة تقدير)`
+        : `Interactive Prophetic Etiquette Quiz (${PROPHETIC_ADAB_QUIZ_QUESTIONS.length} Real-Life Scenarios & Certificate)`,
+      snippet: isAr
+        ? '٢٠ موقفاً عملياً من البيت والمدرسة والطعام والعمل والشارع والتواصل الرقمي — للبراعم والأسرة (١٠ مواقف) والشباب والمجتمع (١٠ مواقف) — مع تصحيح فوري بالحديث الصحيح ورتبة أخلاقية وشهادة تقدير بـ ٩ لغات.'
+        : '20 real-life scenarios across home, school, dining, road, work, and digital conduct (10 Buds & Family + 10 Youth & Society) with instant authentic Hadith proofs, rank, and certificate in 9 languages.',
+      route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'prophetic-adab:quiz' },
+      score: 310,
+      introAr: 'إليك «اختبار الآداب والأخلاق النبوية التفاعلي» (٢٠ موقفاً يومياً موثّقاً بالحديث الصحيح):',
+      introEn: 'Here is the Interactive Prophetic Etiquette & Character Quiz (20 real-life scenarios):',
+    });
   }
 
   // 0d3. Scientific & Cosmic Miracles Encyclopedia in Quran & Sunnah (Disciplined Al-Azhar Standard)

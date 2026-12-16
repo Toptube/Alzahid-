@@ -963,14 +963,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'quran-stories',
-        title: { ar: '٥. قصص القرآن الكريم (١٦ قصة)', en: '5. Quranic Stories (16 Narratives)' },
+        title: { ar: '٥. قصص القرآن الكريم (٢٤ قصة)', en: '5. Quranic Stories (24 Narratives)' },
         summary: {
-          ar: 'قصص أصحاب الكهف وذي القرنين ولقمان والسيدة مريم وموسى والخضر وقارون وأصحاب الأخدود والفيل وغيرها.',
-          en: 'Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Musa & Al-Khidr, Qarun, People of the Trench & Elephant, and more.',
+          ar: '٢٤ قصة قرآنية موثّقة من أمهات التفاسير: أصحاب الكهف وذو القرنين ولقمان ومريم وموسى والخضر والسيدة آسيا والملكة بلقيس وعزير وأم موسى ونملة وهدهد سليمان وقارون والأخدود والفيل وخولة بنت ثعلبة وغيرها.',
+          en: '24 verified Quranic narratives from classical tafsirs: Companions of the Cave, Dhul-Qarnayn, Luqman, Maryam, Musa & Al-Khidr, Lady Asiyah, Queen Bilqis, Uzair, Mother of Musa, Ant & Hoopoe of Sulayman, Qarun, Trench, Elephant, Khawlah, and more.',
         },
         focusTopics: {
-          ar: ['أصحاب الكهف وذو القرنين', 'لقمان ومريم وقارون', 'الأخدود والفيل وطالوت'],
-          en: ['Al-Kahf & Dhul-Qarnayn', 'Luqman, Maryam & Qarun', 'Trench, Elephant & Talut'],
+          ar: ['أصحاب الكهف وذو القرنين ولقمان', 'مريم وآسيا وبلقيس وأم موسى وخولة', 'الأخدود والفيل وطالوت وعزير والنملة'],
+          en: ['Al-Kahf, Dhul-Qarnayn & Luqman', 'Maryam, Asiyah, Bilqis & Khawlah', 'Trench, Elephant, Uzair & Ant'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
       },
@@ -1905,34 +1905,34 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     ],
     branches: [
       {
-        id: 'yalla-nalab',
-        title: { ar: '🎮 يلا نلعب', en: '🎮 Let’s Play' },
+        id: 'bedtime',
+        title: { ar: 'عالم الحكايات', en: 'World of Tales' },
         summary: {
-          ar: 'ألعاب إسلامية تفاعلية بالمستويات والمراحل (مبتدئ · متوسط · بطل) مربوطة بمحفوظات الطفل والموسوعات.',
-          en: 'Interactive Islamic games with 10 XP levels, 3 progressive stages, badges, and encyclopedia links.',
+          ar: 'عالم الحكايات المصوّرة للأطفال: ٣٦ حكاية كاملة الأركان مع تقليب تلقائي للصفحات أثناء الاستماع بصوت راوٍ دافئ وبلا أغانٍ.',
+          en: 'World of Tales: 36 complete 5-chapter illustrated stories with synchronized auto-page-turning and warm male narration.',
         },
         focusTopics: {
-          ar: ['سباق النور وحارس التجويد', 'ميدان المتشابهات ومحقق الفقه', 'التاجر الأمين ومدينة الوقف'],
-          en: ['Light Racer & Tajweed Guardian', 'Quran Precision & Fiqh Detective', 'Honest Merchant & Waqf City'],
+          ar: ['حكايات بيت الشجرة', 'مغامرات الطبيعة والغابة', 'حواديت الإذاعة الدافئة', 'موسوعة التراث المصوّرة'],
+          en: ['Treehouse Stories', 'Nature & Forest Tales', 'Warm Radio-Style Stories', 'Illustrated Heritage'],
         },
         requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
       },
       {
-        id: 'videos',
-        title: { ar: '🎬 سينما قصص الأنبياء الكرتونية', en: '🎬 Animated Prophet Stories Cinema' },
+        id: 'quran-stories',
+        title: { ar: 'قصص القرآن المصوّرة', en: 'Illustrated Quran' },
         summary: {
-          ar: '٢٣ حلقة مرئية كرتونية لقصص الأنبياء مرتّبة بالأسماء مع ملخصات تربوية لطيفة.',
-          en: '23 chronological animated Prophet story videos with gentle reflections.',
+          ar: '٢٠ قصة قرآنية مصوّرة بالصفحات المقلّبة تلقائياً مع التلاوة ومهمة البطل واختبار النجوم.',
+          en: '20 illustrated picture-book Quran stories with auto page-turning, verse recitation, hero missions, and star quizzes.',
         },
         focusTopics: {
-          ar: ['قصص الأنبياء بالصوت والصورة', 'دروس تربوية مبسطة', 'مشاهدة آمنة للأطفال'],
-          en: ['Visual Prophet stories', 'Gentle life lessons', 'Child-safe viewing'],
+          ar: ['أصحاب الكهف والفيل والنملة والنحلة', 'آسيا وبلقيس وهاجر وذو القرنين ولقمان', 'قراءة مصوّرة ومهام البطل'],
+          en: ['Cave Dog, Elephant, Ant & Honeybee', 'Asiyah, Bilqis, Hajar, Dhul-Qarnayn & Luqman', 'Picture-book spreads & hero missions'],
         },
-        requiredLayers: ['scripture', 'editorial_summary'],
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
       },
       {
         id: 'buds-stories',
-        title: { ar: '📖 مكتبة القصص التربوية الملهمة', en: '📖 Inspiring Educational Stories' },
+        title: { ar: 'قصص الأنبياء', en: 'Prophet Stories' },
         summary: {
           ar: 'قصص مصنّفة حسب الفئة العمرية تغرس الرحمة والصدق وحب الله بأسلوب دافئ.',
           en: 'Age-tiered stories nurturing mercy, honesty, and love of God.',
@@ -1944,11 +1944,50 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
       },
       {
-        id: 'buds-guardian',
-        title: { ar: '🛡️ بوابة ولي الأمر والمراجعة', en: '🛡️ Guardian Oversight & Review Portal' },
+        id: 'quran-cinema',
+        title: { ar: 'حلقات الزمن الجميل', en: 'Ramadan Classics' },
         summary: {
-          ar: 'تحكم كامل لولي الأمر في اختيار الفئة العمرية ومراجعة المواد والإبلاغ عن أي ملاحظة.',
-          en: 'Full guardian visibility to choose age tiers, inspect content, and submit feedback.',
+          ar: 'كلاسيكيات رمضان الكرتونية وحلقات قصص الأنبياء بالصلصال من الزمن الجميل — مراجعة الأزهر الشريف — مع نصّ مترجم بـ ٩ لغات.',
+          en: 'Beloved classic Ramadan animated series and chronological claymation Prophet story episodes — Al-Azhar reviewed — with 9-language scripts.',
+        },
+        focusTopics: {
+          ar: ['كلاسيكيات رمضان (١٠ سلاسل)', 'حلقات قصص الأنبياء بالصلصال', 'علماء المسلمين وآداب المسلم الصغير'],
+          en: ['10 Classic Ramadan Series', 'Claymation Prophet Story Episodes', 'Muslim Scholars & Little Muslim Manners'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'academy',
+        title: { ar: 'قواعد ديني والمهام', en: 'Faith & Missions' },
+        summary: {
+          ar: 'أركان الإسلام والإيمان، وخطوات الوضوء والصلاة، ومهام الأحاديث النبوية القصيرة وبطاقات الآداب.',
+          en: 'The 5 Pillars of Islam, 6 Pillars of Iman, step-by-step Wudu & Prayer, short Hadith hero missions, and manners cards.',
+        },
+        focusTopics: {
+          ar: ['أركان الإسلام والإيمان', 'تعليم الوضوء والصلاة خطوة بخطوة', 'مهام الأحاديث والأوسمة الذهبية', 'بطاقات آداب البطل الصغير'],
+          en: ['5 Pillars of Islam & 6 of Iman', 'Step-by-Step Wudu & Prayer', 'Short Hadith Hero Missions & Medals', 'Little Hero Manners Cards'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'yalla-nalab',
+        title: { ar: 'يلا نلعب', en: 'Let’s Play' },
+        summary: {
+          ar: 'ألعاب إسلامية تفاعلية بالمستويات والمراحل مربوطة بمحفوظات الطفل والموسوعات.',
+          en: 'Interactive Islamic games with levels, stages, badges, and encyclopedia links.',
+        },
+        focusTopics: {
+          ar: ['سباق النور وحارس التجويد', 'ميدان المتشابهات ومحقق الفقه', 'التاجر الأمين ومدينة الوقف'],
+          en: ['Light Racer & Tajweed Guardian', 'Quran Precision & Fiqh Detective', 'Honest Merchant & Waqf City'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'buds-guardian',
+        title: { ar: 'بوابة ولي الأمر', en: 'Guardian Portal' },
+        summary: {
+          ar: 'تحكم كامل لولي الأمر في متابعة تقدّم الطفل ومراجعة الأقسام.',
+          en: 'Full guardian visibility to track progress and review sections.',
         },
         focusTopics: {
           ar: ['ضبط الفئة العمرية', 'دليل الحوار الأسري', 'الخصوصية الصفرية للبيانات'],
@@ -2329,14 +2368,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'prophetic-adab',
-        title: { ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب)', en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters)' },
+        title: { ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب + اختبار تفاعلي)', en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters + Quiz)' },
         summary: {
-          ar: 'هدي النبي ﷺ في الطعام والشراب، السلام والاستئذان، المجالس واللسان، الجوار والضيافة، الطريق، العمل والإتقان، البيت والرحمة، عيادة المريض، الرفق بالحيوان والبيئة، والتواصل الرقمي.',
-          en: 'Prophetic guidance for dining, greetings & permission, speech & gatherings, neighbors & hospitality, road etiquette, work mastery, family mercy, visiting the sick, animals & nature, and digital conduct.',
+          ar: 'هدي النبي ﷺ في الطعام والشراب، السلام والاستئذان، المجالس واللسان، الجوار والضيافة، الطريق، العمل والإتقان، البيت والرحمة، عيادة المريض، الرفق بالحيوان والبيئة، والتواصل الرقمي — مع اختبار الآداب النبوية التفاعلي (٢٠ موقفاً عملياً وشهادة تقدير).',
+          en: 'Prophetic guidance for dining, greetings & permission, speech & gatherings, neighbors & hospitality, road etiquette, work mastery, family mercy, visiting the sick, animals & nature, and digital conduct — plus an interactive 20-scenario quiz with certificate.',
         },
         focusTopics: {
-          ar: ['آداب الطعام والسلام والاستئذان', 'آداب المجالس والجوار والضيافة', 'آداب الطريق والعمل والإتقان', 'الرحمة بالحيوان وآداب التواصل الرقمي'],
-          en: ['Dining, Greeting & Permission', 'Gatherings, Neighbors & Hospitality', 'Road & Work Mastery', 'Animals, Nature & Digital Adab'],
+          ar: ['آداب الطعام والسلام والاستئذان', 'آداب المجالس والجوار والضيافة', 'آداب الطريق والعمل والتواصل الرقمي', 'اختبار الآداب والأخلاق النبوية التفاعلي (٢٠ موقفاً)'],
+          en: ['Dining, Greeting & Permission', 'Gatherings, Neighbors & Hospitality', 'Road, Work & Digital Adab', 'Interactive Prophetic Etiquette Quiz (20 Scenarios)'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },

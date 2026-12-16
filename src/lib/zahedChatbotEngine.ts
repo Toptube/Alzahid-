@@ -952,9 +952,33 @@ function containsAnyPhrase(normText: string, phrases: string[]): boolean {
   });
 }
 
+const NON_GREETING_INTENT_TOKENS = [
+  'اختبار',
+  'امتحان',
+  'مسابقة',
+  'سؤال',
+  'فتوى',
+  'حكم',
+  'قصة',
+  'تفسير',
+  'حديث',
+  'احاديث',
+  'دعاء',
+  'سورة',
+  'اداب',
+  'اخلاق',
+  'وضوء',
+  'صلاة',
+  'زكاة',
+  'اركان',
+  'اذاعة',
+  'كرتون',
+];
+
 function isShortConversationalOnly(normText: string, phrases: string[]): boolean {
   const words = normText.split(' ').filter(Boolean);
   if (words.length > 5) return false;
+  if (NON_GREETING_INTENT_TOKENS.some((kw) => normText.includes(kw))) return false;
   return containsAnyPhrase(normText, phrases);
 }
 
@@ -1207,8 +1231,8 @@ export function answerWithAlZahidEngine(params: {
       }
     }
 
-    // Check if user requested a specific day number (1..90)
-    const dayNumMatch = userMessage.match(/\b([1-9]|[1-8][0-9]|90)\b/);
+    // Check if user requested a specific day number (1..180)
+    const dayNumMatch = userMessage.match(/\b(180|1[0-7][0-9]|[1-9][0-9]|[1-9])\b/);
     const dayNumber = dayNumMatch ? Number(dayNumMatch[1]) : getTodaySchoolRadioDayNumber();
     const stageArabic =
       stage === 'primary'
@@ -1222,8 +1246,8 @@ export function answerWithAlZahidEngine(params: {
       replyLocale,
       text:
         replyLang === 'ar'
-          ? `أبشر! جهّزتُ لك حلقة الإذاعة المدرسية الكاملة (${stageArabic}) المتجددة يومياً للمعاينة المباشرة، ويمكنك تبديل المرحلة أو طلب حلقة أخرى أو نسخها أو تحميلها كملف PDF أو صورة JPG جاهزة للطباعة:`
-          : `Here is your complete fresh School Radio episode ready to preview, switch school stage, copy, or download as a printable PDF or JPG:`,
+          ? `أبشر! جهّزتُ لك حلقة الإذاعة المدرسية الكاملة (${stageArabic}) من بنك ١٨٠ إذاعة متجددة لكل مرحلة (٥٤٠ إذاعة ثرية بالآيات والأحاديث والآداب النبوية وقصص القرآن) للمعاينة المباشرة، ويمكنك تبديل المرحلة أو طلب حلقة أخرى أو نسخها أو تحميلها كملف PDF أو صورة JPG جاهزة للطباعة:`
+          : `Here is your complete fresh School Radio episode (from 180 unique broadcasts per stage — 540 total!) ready to preview, switch stage, copy, or download as printable PDF/JPG:`,
       sources: [],
       isUnanswered: false,
       expandedTerms: [],
@@ -1887,22 +1911,22 @@ export function answerWithAlZahidEngine(params: {
         'video profeti',
       ],
       id: 'tool:kids-prophet-videos',
-      sectionAr: 'فيديوهات قصص الأنبياء بالصلصال (٢٣ حلقة مرتّبة)',
-      sectionEn: 'Animated Prophet Stories Cinema (23 Chronological Episodes)',
-      refAr: 'براعم الزاهد · ٢٣ حلقة من سيدنا آدم إلى سيدنا محمد ﷺ مع ملخص مترجم بـ ٩ لغات',
-      refEn: 'Al-Zahid Buds · 23 Episodes from Adam (AS) to Muhammad ﷺ with 9-Language Summaries',
+      sectionAr: 'حلقات قصص الأنبياء بالصلصال (٢٣ حلقة مرتّبة)',
+      sectionEn: 'Prophet Stories — Classic Claymation Episodes (23 Episodes)',
+      refAr: 'براعم الزاهد · حلقات الزمن الجميل · ٢٣ حلقة من سيدنا آدم إلى سيدنا محمد ﷺ',
+      refEn: 'Al-Zahid Buds · Ramadan Classics · 23 Episodes from Adam (AS) to Muhammad ﷺ',
       snippetAr: 'جميع حلقات مسلسل قصص الأنبياء بالصلصال مراجعة الأزهر الشريف، مرتبة برقم الحلقة واسم النبي وتعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص تربوي بكل اللغات.',
       snippetEn: 'Complete chronological Claymation Prophet Story episodes playing directly inline with landscape fullscreen and kid-friendly translated story summaries & morals.',
-      replyAr: 'افتح قسم «فيديوهات الأنبياء» داخل «براعم الزاهد» — فيه ٢٣ حلقة مرتبة من سيدنا آدم إلى سيدنا محمد ﷺ تعمل مباشرة داخل الصفحة مع ملء الشاشة بالعرض وملخص مترجم تحت كل حلقة:',
-      replyEn: 'Open Prophet Videos inside Al-Zahid Buds — 23 chronological animated episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ with inline playback, landscape fullscreen, and translated summaries:',
+      replyAr: 'افتح قسم «حلقات الزمن الجميل» ← «حلقات قصص الأنبياء» داخل «براعم الزاهد» — فيه ٢٣ حلقة مرتبة من سيدنا آدم إلى سيدنا محمد ﷺ تعمل مباشرة داخل الصفحة مع ملخص مترجم تحت كل حلقة:',
+      replyEn: 'Open Ramadan Classics → Prophet Story Episodes inside Al-Zahid Buds — 23 chronological claymation episodes from Prophet Adam (AS) to Prophet Muhammad ﷺ with translated summaries:',
       replyByLocale: {
-        es: 'Abre «Videos de Profetas» en Mundo Infantil Al-Zahid: 23 episodios cronológicos con pantalla completa y resúmenes traducidos:',
-        fr: 'Ouvrez « Vidéos Prophètes » dans Bourgeons d’Al-Zahid : 23 épisodes chronologiques avec plein écran et résumés traduits :',
-        nl: 'Open Profetenvideo’s in Al-Zahid Knoppen: 23 chronologische afleveringen met volledig scherm en vertaalde samenvattingen:',
-        de: 'Öffne Propheten-Videos in Al-Zahid Knospen: 23 chronologische Folgen im Vollbild mit übersetzter Zusammenfassung:',
-        tr: 'Ez-Zahid Filizleri içindeki Peygamber Videoları bölümünü açın: 23 kronolojik bölüm ve Türkçe özetler:',
-        id: 'Buka Video Nabi di Tunas Al-Zahid: 23 episode kartun kisah para nabi berurutan dengan ringkasan bahasa Indonesia:',
-        it: 'Apri Video Profeti in Germogli di Al-Zahid: 23 episodi cronologici con schermo intero e riassunti in italiano:',
+        es: 'Abre «Clásicos de Ramadán → Episodios de Profetas» en Brotes de Al-Zahid: 23 episodios cronológicos con resúmenes traducidos:',
+        fr: 'Ouvrez « Classiques du Ramadan → Épisodes des Prophètes » dans Bourgeons d’Al-Zahid : 23 épisodes chronologiques avec résumés traduits :',
+        nl: 'Open Ramadan Klassiekers → Profeten-afleveringen in Al-Zahid Kinderwereld: 23 chronologische afleveringen met vertaalde samenvattingen:',
+        de: 'Öffne Ramadan-Klassiker → Propheten-Folgen in Al-Zahid Knospenwelt: 23 chronologische Folgen mit übersetzter Zusammenfassung:',
+        tr: 'Al-Zahid Filizleri içindeki Ramazan Klasikleri → Peygamber Kıssaları bölümünü açın: 23 kronolojik bölüm ve Türkçe özetler:',
+        id: 'Buka Klasik Ramadan → Episode Kisah Nabi di Dunia Tunas Al-Zahid: 23 episode berurutan dengan ringkasan bahasa Indonesia:',
+        it: 'Apri Classici del Ramadan → Episodi dei Profeti in Mondo Germogli Al-Zahid: 23 episodi cronologici con riassunti in italiano:',
       },
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'videos' },
     },

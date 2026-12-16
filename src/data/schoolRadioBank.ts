@@ -14,6 +14,9 @@ import {
   getSurahOfflineCacheKey,
   putCachedJson,
 } from '../lib/quranOfflineService';
+import { EXTRA_30_PASSAGES, EXTRA_30_TOPICS } from './schoolRadioTopicsPart2';
+
+export const SCHOOL_RADIO_TOTAL_DAYS = 180; // 60 distinct topics × 3 term cycle angles per stage (540 total across 3 stages)
 
 export type SchoolStage = 'primary' | 'preparatory' | 'secondary';
 
@@ -493,20 +496,27 @@ function buildStageClosing(stage: SchoolStage, title: string): string {
   );
 }
 
+const ALL_RADIO_TOPICS = [...CORE_30_TOPICS, ...EXTRA_30_TOPICS];
+const ALL_RADIO_PASSAGES = [...CORE_30_PASSAGES, ...EXTRA_30_PASSAGES];
+
 /**
- * Generates any of the 90 unique daily school radio episodes (1..90)
+ * Generates any of the 180 unique daily school radio episodes (1..180)
  * customized to the selected school stage (primary / preparatory / secondary).
+ * 60 distinct topics × 3 term cycle angles = 180 episodes per stage (540 total!).
  */
 export function generateSchoolRadioEpisode(
   dayNumberRaw: number,
   stage: SchoolStage = 'primary'
 ): SchoolRadioEpisode {
-  const safeDay = ((((Math.floor(dayNumberRaw) - 1) % 90) + 90) % 90) + 1; // 1..90
-  const topicIndex = (safeDay - 1) % CORE_30_TOPICS.length;
-  const cycleIndex = Math.floor((safeDay - 1) / CORE_30_TOPICS.length) % TERM_CYCLE_ANGLES.length;
+  const safeDay =
+    ((((Math.floor(dayNumberRaw) - 1) % SCHOOL_RADIO_TOTAL_DAYS) + SCHOOL_RADIO_TOTAL_DAYS) %
+      SCHOOL_RADIO_TOTAL_DAYS) +
+    1; // 1..180
+  const topicIndex = (safeDay - 1) % ALL_RADIO_TOPICS.length;
+  const cycleIndex = Math.floor((safeDay - 1) / ALL_RADIO_TOPICS.length) % TERM_CYCLE_ANGLES.length;
 
-  const topic = CORE_30_TOPICS[topicIndex];
-  const passageMeta = CORE_30_PASSAGES[topicIndex] || CORE_30_PASSAGES[0];
+  const topic = ALL_RADIO_TOPICS[topicIndex];
+  const passageMeta = ALL_RADIO_PASSAGES[topicIndex] || ALL_RADIO_PASSAGES[0];
   const cycle = TERM_CYCLE_ANGLES[cycleIndex];
   const stageMeta = SCHOOL_STAGES.find((s) => s.id === stage) || SCHOOL_STAGES[0];
 
@@ -619,11 +629,11 @@ export async function fetchSchoolRadioQuranPassage(
 }
 
 /**
- * Returns today's deterministic day number (1..90) so every day of the school term
+ * Returns today's deterministic day number (1..180) so every day of the school year
  * automatically brings a fresh, non-repeating episode!
  */
 export function getTodaySchoolRadioDayNumber(date: Date = new Date()): number {
   const startOfYear = new Date(date.getFullYear(), 0, 1);
   const diffDays = Math.floor((date.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
-  return (diffDays % 90) + 1;
+  return (diffDays % SCHOOL_RADIO_TOTAL_DAYS) + 1;
 }

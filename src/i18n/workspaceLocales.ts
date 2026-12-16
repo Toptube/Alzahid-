@@ -157,8 +157,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'الأحكام مُحرّرة وفق المعتمد في الأزهر الشريف ودار الإفتاء المصرية وجمهور الفقهاء.',
     },
     buds: {
-      badge: 'قصص أنبياء الله مصوّرة ومحبّبة للنشء مع اختبار تفاعلي',
-      title: 'براعم الزاهد — قصص الأنبياء للأطفال',
+      badge: 'عالم الحكايات والقيم والاكتشاف',
+      title: 'عالم براعم الزاهد',
       starsLabel: (s) => `${s} نجمة`,
       completedLabel: (d, t) => `${d} / ${t} قصص`,
       ages: {
@@ -268,8 +268,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Prepared according to Al-Azhar, Egyptian Dar al-Ifta, and mainstream Sunni consensus.',
     },
     buds: {
-      badge: 'Illustrated Prophetic Stories & Interactive Quiz for Kids',
-      title: 'Al-Zahid Buds — Prophet Stories for Kids',
+      badge: 'World of Tales, Values & Discovery',
+      title: 'Al-Zahid Buds World',
       starsLabel: (s) => `${s} Stars`,
       completedLabel: (d, t) => `${d} / ${t} Stories`,
       ages: {
@@ -379,8 +379,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Redactado conforme a Al-Azhar, Dar al-Ifta de Egipto y el consenso sunita.',
     },
     buds: {
-      badge: 'Historias ilustradas de los Profetas y cuestionario para niños',
-      title: 'Brotes de Al-Zahid — Historias de los Profetas',
+      badge: 'Mundo de Cuentos, Valores y Descubrimiento',
+      title: 'Mundo Brotes de Al-Zahid',
       starsLabel: (s) => `${s} Estrellas`,
       completedLabel: (d, t) => `${d} / ${t} Historias`,
       ages: {
@@ -490,8 +490,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Préparé selon la méthodologie d’Al-Azhar et le consensus des savants.',
     },
     buds: {
-      badge: 'Histoires Illustrées des Prophètes & Quiz Enfants',
-      title: 'Les Bourgeons d’Al-Zahid — Histoires des Prophètes',
+      badge: 'Monde de Contes, Valeurs & Découvertes',
+      title: 'Monde des Bourgeons Al-Zahid',
       starsLabel: (s) => `${s} Étoiles`,
       completedLabel: (d, t) => `${d} / ${t} Histoires`,
       ages: {
@@ -601,8 +601,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Opgesteld volgens Al-Azhar en de meerderheid van de geleerden.',
     },
     buds: {
-      badge: 'Geïllustreerde Profetenverhalen & Quiz voor Kinderen',
-      title: 'Al-Zahid Kinderen — Verhalen van de Profeten',
+      badge: 'Verhalenwereld, Waarden & Ontdekking',
+      title: 'Al-Zahid Kinderwereld',
       starsLabel: (s) => `${s} Sterren`,
       completedLabel: (d, t) => `${d} / ${t} Verhalen`,
       ages: {
@@ -712,8 +712,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Verfasst gemäß Al-Azhar und dem mehrheitlichen Gelehrtenkonsens.',
     },
     buds: {
-      badge: 'Illustrierte Prophetengeschichten & Kinder-Quiz',
-      title: 'Al-Zahid Knospen — Prophetengeschichten',
+      badge: 'Geschichtenwelt, Werte & Entdeckung',
+      title: 'Al-Zahid Knospenwelt',
       starsLabel: (s) => `${s} Sterne`,
       completedLabel: (d, t) => `${d} / ${t} Geschichten`,
       ages: {
@@ -823,8 +823,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'El-Ezher ve cumhûr ulemânın muteber fıkıh ölçülerine göre hazırlanmıştır.',
     },
     buds: {
-      badge: 'Çocuklar İçin Resimli Peygamber Kıssaları ve Test',
-      title: 'Al-Zahid Filizleri — Peygamber Kıssaları',
+      badge: 'Masallar, Değerler ve Keşif Dünyası',
+      title: 'Al-Zahid Filizleri Dünyası',
       starsLabel: (s) => `${s} Yıldız`,
       completedLabel: (d, t) => `${d} / ${t} Hikâye`,
       ages: {
@@ -934,8 +934,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Disusun sesuai rujukan Al-Azhar dan kesepakatan jumhur ulama.',
     },
     buds: {
-      badge: 'Kisah Nabi Bergambar & Kuis Interaktif untuk Anak',
-      title: 'Tunas Al-Zahid — Kisah Para Nabi',
+      badge: 'Dunia Kisah, Nilai & Penjelajahan',
+      title: 'Dunia Tunas Al-Zahid',
       starsLabel: (s) => `${s} Bintang`,
       completedLabel: (d, t) => `${d} / ${t} Kisah`,
       ages: {
@@ -1045,8 +1045,8 @@ export const WORKSPACE_LOCALES: Record<AppLocale, WorkspaceLocalePack> = {
       scholarlyNote: 'Redatto secondo Al-Azhar e il consenso della maggioranza dei sapienti.',
     },
     buds: {
-      badge: 'Storie Illustrate dei Profeti e Quiz per Bambini',
-      title: 'Germogli di Al-Zahid — Storie dei Profeti',
+      badge: 'Mondo di Fiabe, Valori e Scoperte',
+      title: 'Mondo Germogli Al-Zahid',
       starsLabel: (s) => `${s} Stelle`,
       completedLabel: (d, t) => `${d} / ${t} Storie`,
       ages: {

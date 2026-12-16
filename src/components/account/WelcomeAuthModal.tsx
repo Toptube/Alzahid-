@@ -21,12 +21,74 @@ import {
   type BiometricDeviceProfile,
 } from '../../lib/biometricAuthService';
 
+import type { AppLocale } from '../../i18n/languages';
+
 export const OPEN_WELCOME_AUTH_EVENT = 'zahed:open-welcome-auth';
 export const FOUNDER_MODAL_CLOSED_EVENT = 'zahed:founder-modal-closed';
 
 const GUEST_DISMISSED_KEY = 'zahed_welcome_auth_dismissed_v1';
-const GUEST_REMINDER_SHOWN_KEY = 'zahed_guest_2m_reminded_v1';
-const TWO_MINUTES_MS = 120_000;
+const FIRST_REMINDER_MS = 150_000; // 2.5 minutes
+const REPEAT_REMINDER_MS = 180_000; // 3 minutes after dismissal
+
+const GUEST_REMINDER_COPY_9: Record<
+  AppLocale,
+  { title: string; body: string; cta: string; later: string }
+> = {
+  ar: {
+    title: 'احفظ رحلتك الإيمانية ومكتبتك في «الزاهد»',
+    body: 'سجّل دخولك مجاناً لحفظ «مكتبتي» والمفضلة، ومواصلة التلاوة والحفظ وحواديت الأطفال من حيث توقفت عبر جميع أجهزتك.',
+    cta: 'تسجيل الدخول',
+    later: 'لاحقاً',
+  },
+  en: {
+    title: 'Save Your Library & Progress in Al-Zahid',
+    body: 'Sign in free to save bookmarks, resume Quran reading, memorization & bedtime stories where you left off, and sync across devices.',
+    cta: 'Sign In',
+    later: 'Later',
+  },
+  es: {
+    title: 'Guarda tu biblioteca y progreso en Al-Zahid',
+    body: 'Inicia sesión gratis para guardar favoritos, continuar tu lectura del Corán y cuentos infantiles desde donde los dejaste.',
+    cta: 'Iniciar sesión',
+    later: 'Luego',
+  },
+  fr: {
+    title: 'Sauvegardez votre bibliothèque dans Al-Zahid',
+    body: 'Connectez-vous gratuitement pour enregistrer vos favoris et reprendre la lecture du Coran et les histoires du soir là où vous vous êtes arrêté.',
+    cta: 'Se connecter',
+    later: 'Plus tard',
+  },
+  nl: {
+    title: 'Bewaar je bibliotheek en voortgang in Al-Zahid',
+    body: 'Log gratis in om bladwijzers op te slaan en direct verder te gaan met Koranlezen, memorisatie en bedtijdverhalen op al je apparaten.',
+    cta: 'Inloggen',
+    later: 'Later',
+  },
+  de: {
+    title: 'Speichere deine Bibliothek & Fortschritte in Al-Zahid',
+    body: 'Melde dich kostenlos an, um Lesezeichen zu speichern und Koranlesen sowie Gute-Nacht-Geschichten genau dort fortzusetzen.',
+    cta: 'Anmelden',
+    later: 'Später',
+  },
+  tr: {
+    title: 'Kütüphaneni ve İlerlemeni Al-Zahid’de Kaydet',
+    body: 'Yer imlerini kaydetmek, Kur’an tilavetine, ezbere ve çocuk masallarına kaldığın yerden devam etmek için ücretsiz giriş yap.',
+    cta: 'Giriş Yap',
+    later: 'Sonra',
+  },
+  id: {
+    title: 'Simpan Perpustakaan & Progresmu di Al-Zahid',
+    body: 'Masuk gratis untuk menyimpan bookmark serta melanjutkan bacaan Al-Qur’an, hafalan, dan dongeng anak dari bagian terakhir.',
+    cta: 'Masuk',
+    later: 'Nanti',
+  },
+  it: {
+    title: 'Salva la tua libreria e i progressi in Al-Zahid',
+    body: 'Accedi gratis per salvare i segnalibri e riprendere la lettura del Corano e le fiabe della buonanotte da dove avevi lasciato.',
+    cta: 'Accedi',
+    later: 'Più tardi',
+  },
+};
 
 export function openWelcomeAuthModal(mode: 'login' | 'signup' = 'login'): void {
   if (typeof window !== 'undefined') {
@@ -35,9 +97,10 @@ export function openWelcomeAuthModal(mode: 'login' | 'signup' = 'login'): void {
 }
 
 export const WelcomeAuthModal: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, locale, route } = useApp();
   const { authReady, user, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
   const isAr = lang === 'ar';
+  const reminderCopy = GUEST_REMINDER_COPY_9[locale] || GUEST_REMINDER_COPY_9.en;
 
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
@@ -141,27 +204,20 @@ export const WelcomeAuthModal: React.FC = () => {
     }
   }, [authReady, user]);
 
-  // 2-minute guest browsing reminder timer (shown once per session if still guest)
-  useEffect(() => {
-    if (!guestTimerArmed || !authReady || user || open) return;
-    try {
-      if (sessionStorage.getItem(GUEST_REMINDER_SHOWN_KEY) === '1') return;
-    } catch {
-      // ignore
-    }
+  // Polite periodic guest sign-in reminder (first after 2.5 min, repeats every 3 min if dismissed)
+  const [reminderCycle, setReminderCycle] = useState(0);
 
+  useEffect(() => {
+    if (!guestTimerArmed || !authReady || user || open || showGuestReminder || route.view === 'account') {
+      return;
+    }
+    const delayMs = reminderCycle === 0 ? FIRST_REMINDER_MS : REPEAT_REMINDER_MS;
     const timer = window.setTimeout(() => {
-      try {
-        if (sessionStorage.getItem(GUEST_REMINDER_SHOWN_KEY) === '1') return;
-        sessionStorage.setItem(GUEST_REMINDER_SHOWN_KEY, '1');
-      } catch {
-        // ignore
-      }
       setShowGuestReminder(true);
-    }, TWO_MINUTES_MS);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [guestTimerArmed, authReady, user, open]);
+  }, [guestTimerArmed, authReady, user, open, showGuestReminder, reminderCycle, route.view]);
 
   const handleContinueAsGuest = () => {
     setOpen(false);
@@ -274,39 +330,55 @@ export const WelcomeAuthModal: React.FC = () => {
 
   return (
     <>
-      {/* 2-Minute Guest Browsing Reminder Banner */}
-      {showGuestReminder && !user && !open && (
+      {/* Polite Periodic Guest Sign-In Reminder (Every 2.5–3 min when not signed in) */}
+      {showGuestReminder && !user && !open && route.view !== 'account' && (
         <div
           role="region"
-          aria-label={isAr ? 'تذكير تسجيل الدخول' : 'Sign in reminder'}
-          className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[85] max-w-md w-auto sm:w-full animate-fadeIn"
+          aria-label={reminderCopy.title}
+          className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[85] max-w-lg w-auto sm:w-full animate-fadeIn"
         >
-          <div className="rounded-2xl border border-[var(--zahed-gold)]/70 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] shadow-2xl px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/40 flex items-center justify-center shrink-0">
+          <div className="rounded-2xl border border-[var(--zahed-gold)]/70 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] shadow-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/40 flex items-center justify-center shrink-0 mt-0.5">
                 <BookOpen className="w-4 h-4 text-[var(--zahed-gold)]" />
               </div>
-              <p className="text-xs sm:text-[13px] font-semibold leading-snug">
-                {isAr
-                  ? 'سجّل دخولك لحفظ وردك ومصحفك والاستفادة بكل مزايا الزاهد'
-                  : 'Sign in to save your Quran progress, habits & full Al-Zahid features'}
-              </p>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs sm:text-[13px] font-bold text-[var(--zahed-gold)] leading-snug">
+                  {reminderCopy.title}
+                </p>
+                <p className="text-[11px] sm:text-xs text-white/90 leading-relaxed">
+                  {reminderCopy.body}
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center justify-end gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setShowGuestReminder(false);
                   setOpen(true);
                 }}
-                className="h-8 px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer hover:opacity-95 whitespace-nowrap"
+                className="min-h-[34px] px-3.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer hover:opacity-95 whitespace-nowrap"
               >
-                {isAr ? 'تسجيل الدخول' : 'Sign In'}
+                {reminderCopy.cta}
               </button>
               <button
                 type="button"
-                onClick={() => setShowGuestReminder(false)}
-                aria-label={isAr ? 'إغلاق' : 'Dismiss'}
+                onClick={() => {
+                  setShowGuestReminder(false);
+                  setReminderCycle((c) => c + 1);
+                }}
+                className="min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold text-white/80 hover:bg-white/10 cursor-pointer whitespace-nowrap"
+              >
+                {reminderCopy.later}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowGuestReminder(false);
+                  setReminderCycle((c) => c + 1);
+                }}
+                aria-label={reminderCopy.later}
                 className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--zahed-ivory)]/75 hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-4 h-4" />

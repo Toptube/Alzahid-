@@ -1,0 +1,841 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Heart,
+  MoonStar,
+  Palette,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Star,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
+import {
+  ALZAHID_BUDS_HERO_URL,
+  BEDTIME_ILLUSTRATIONS,
+  BEDTIME_TALES,
+  BEDTIME_UI_9,
+  GRANDPA_PORTRAIT_URL,
+  type BedtimeCategory,
+  type BedtimeTaleItem,
+} from '../../data/budsBedtimeTalesData';
+import { formatDigits } from '../../lib/arabicDigits';
+import { normalizeArabicText } from '../../lib/arabicSearch';
+import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
+import {
+  prefetchHumanTtsSegment,
+  subscribeOfflineSpeech,
+  type SpeechSegment,
+} from '../../lib/offlineSpeechService';
+import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
+import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
+import { SpeakArabicButton } from '../common/SpeakArabicButton';
+
+const FINISHED_TALES_KEY = 'zahed_kids_bedtime_finished_v1';
+const RESUME_TALE_KEY = 'zahed_kids_bedtime_resume_v1';
+const PAGE_SIZE = 6;
+
+const BEDTIME_CAT_COUNTS = {
+  all: BEDTIME_TALES.length,
+  treehouse: BEDTIME_TALES.filter((t) => t.category === 'treehouse').length,
+  nature: BEDTIME_TALES.filter((t) => t.category === 'nature').length,
+  radio_drama: BEDTIME_TALES.filter((t) => t.category === 'radio_drama').length,
+  heritage_illustrated: BEDTIME_TALES.filter((t) => t.category === 'heritage_illustrated').length,
+};
+
+interface BedtimeResumeCheckpoint {
+  taleId: string;
+  chapterIndex: number;
+  updatedAt: number;
+}
+
+function loadFinishedTales(): string[] {
+  try {
+    const raw = localStorage.getItem(FINISHED_TALES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadResumeCheckpoint(): BedtimeResumeCheckpoint | null {
+  try {
+    const raw = localStorage.getItem(RESUME_TALE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BedtimeResumeCheckpoint & { sceneIndex?: number }>;
+    if (typeof parsed.taleId !== 'string') return null;
+    const tale = BEDTIME_TALES.find((t) => t.id === parsed.taleId);
+    if (!tale) return null;
+    const rawIdx =
+      typeof parsed.chapterIndex === 'number'
+        ? parsed.chapterIndex
+        : typeof parsed.sceneIndex === 'number'
+          ? parsed.sceneIndex
+          : 0;
+    return {
+      taleId: parsed.taleId,
+      chapterIndex: Math.max(0, Math.min(rawIdx, tale.chapters.length - 1)),
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveResumeCheckpoint(cp: BedtimeResumeCheckpoint): void {
+  try {
+    localStorage.setItem(RESUME_TALE_KEY, JSON.stringify(cp));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export interface KidsBedtimeTalesPanelProps {
+  initialTaleId?: string | null;
+  onEarnStars?: (delta: number) => void;
+}
+
+export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
+  initialTaleId,
+  onEarnStars,
+}) => {
+  const { lang, locale, navigate } = useApp();
+  const { profile, user } = useAuth();
+  const isAr = lang === 'ar';
+  const ui = BEDTIME_UI_9[locale] || BEDTIME_UI_9.en;
+  const PrevIcon = isAr ? ChevronRight : ChevronLeft;
+  const NextIcon = isAr ? ChevronLeft : ChevronRight;
+
+  const topRef = useRef<HTMLDivElement | null>(null);
+  const [category, setCategory] = useState<BedtimeCategory>('all');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    if (!initialTaleId) return null;
+    const clean = initialTaleId.replace(/^bedtime:/, '');
+    return BEDTIME_TALES.some((t) => t.id === clean) ? clean : null;
+  });
+  const [chapterIdx, setChapterIdx] = useState(0);
+  const [finishedIds, setFinishedIds] = useState<string[]>(() => loadFinishedTales());
+  const [resumeCp, setResumeCp] = useState<BedtimeResumeCheckpoint | null>(() =>
+    loadResumeCheckpoint()
+  );
+
+  useEffect(() => {
+    if (initialTaleId) {
+      const clean = initialTaleId.replace(/^bedtime:/, '');
+      if (BEDTIME_TALES.some((t) => t.id === clean)) {
+        setSelectedId(clean);
+        setChapterIdx(0);
+      }
+    }
+  }, [initialTaleId]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [category, search]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FINISHED_TALES_KEY, JSON.stringify(finishedIds));
+    } catch {
+      // ignore
+    }
+  }, [finishedIds]);
+
+  const activeTale = useMemo(
+    () => (selectedId ? BEDTIME_TALES.find((t) => t.id === selectedId) || null : null),
+    [selectedId]
+  );
+
+  // Auto-save checkpoint whenever the child opens a tale or turns to a chapter
+  useEffect(() => {
+    if (!activeTale) return;
+    const safeIdx = Math.min(chapterIdx, Math.max(0, activeTale.chapters.length - 1));
+    const cp: BedtimeResumeCheckpoint = {
+      taleId: activeTale.id,
+      chapterIndex: safeIdx,
+      updatedAt: Date.now(),
+    };
+    saveResumeCheckpoint(cp);
+    setResumeCp(cp);
+  }, [activeTale, chapterIdx]);
+
+  // Silent background audio pre-warming for INSTANT playback when clicking Listen!
+  useEffect(() => {
+    if (!activeTale) return;
+    const safeIdx = Math.min(chapterIdx, Math.max(0, activeTale.chapters.length - 1));
+    const ch = activeTale.chapters[safeIdx];
+    if (!ch) return;
+    const sampleText = isAr
+      ? `${ch.chapterTitleAr}. ${ch.textAr}`
+      : `${ch.chapterTitleEn}. ${ch.textEn}`;
+    const timer = window.setTimeout(() => {
+      prefetchHumanTtsSegment(sampleText, locale, 'kids');
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [activeTale, chapterIdx, isAr, locale]);
+
+  // Synchronized auto-page-turn: automatically flip to the active chapter as the narrator moves forward (all 9 languages!)
+  useEffect(() => {
+    if (!activeTale) return;
+    const expectedScopedId = `bedtime_full_${activeTale.id}_${locale}::${locale}`;
+    const maxChapterIdx = Math.max(0, activeTale.chapters.length - 1);
+    return subscribeOfflineSpeech((snap) => {
+      if (
+        snap.speakingId === expectedScopedId &&
+        typeof snap.activePageIndex === 'number' &&
+        snap.activePageIndex >= 0
+      ) {
+        const clamped = Math.min(snap.activePageIndex, maxChapterIdx);
+        setChapterIdx((prev) => (prev === clamped ? prev : clamped));
+      }
+    });
+  }, [activeTale, locale]);
+
+  const filteredTales = useMemo(() => {
+    const q = normalizeArabicText(search);
+    return BEDTIME_TALES.filter((t) => {
+      if (category !== 'all' && t.category !== category) return false;
+      if (!q) return true;
+      const hay = normalizeArabicText(
+        `${t.title.ar} ${t.title.en} ${t.teaserAr} ${t.teaserEn} ${t.valueBadgeAr} ${t.keywords.join(' ')}`
+      );
+      return hay.includes(q);
+    });
+  }, [category, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTales.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = useMemo(
+    () => filteredTales.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredTales, safePage]
+  );
+
+  // Live translation batch for active tale in non-ar/en locales (es/fr/nl/de/tr/id/it)
+  const readerBatch = useMemo(() => {
+    if (!activeTale || locale === 'ar' || locale === 'en') return [];
+    const arr: string[] = [
+      activeTale.teaserEn,
+      activeTale.valueBadgeEn,
+      activeTale.grandpaQuestionEn,
+      activeTale.heartSparkEn,
+    ];
+    for (const ch of activeTale.chapters) {
+      arr.push(ch.chapterTitleEn, ch.textEn);
+    }
+    return arr;
+  }, [activeTale, locale]);
+
+  const translatedReader = useLiveTranslatedBatch(
+    readerBatch,
+    locale,
+    !activeTale || locale === 'ar' || locale === 'en'
+  );
+
+  // Live translation batch for catalog cards in non-ar/en locales
+  const catalogBatch = useMemo(() => {
+    if (activeTale || locale === 'ar' || locale === 'en') return [];
+    return pageItems.flatMap((t) => [t.teaserEn, t.valueBadgeEn]);
+  }, [activeTale, locale, pageItems]);
+
+  const translatedCatalog = useLiveTranslatedBatch(
+    catalogBatch,
+    locale,
+    Boolean(activeTale) || locale === 'ar' || locale === 'en'
+  );
+
+  const openTale = (tale: BedtimeTaleItem, startChapter = 0) => {
+    setSelectedId(tale.id);
+    setChapterIdx(Math.min(startChapter, Math.max(0, tale.chapters.length - 1)));
+    requestAnimationFrame(() => {
+      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleMarkFinished = (taleId: string) => {
+    if (finishedIds.includes(taleId)) return;
+    setFinishedIds((prev) => [...prev, taleId]);
+    onEarnStars?.(2);
+    if (loadWorshipPrefs().soundEnabled) {
+      playCompletionChime();
+    }
+  };
+
+  const childName =
+    (profile?.displayName || user?.displayName || '').split(/\s+/)[0] ||
+    (isAr ? 'بطل الزاهد' : 'Al-Zahid Hero');
+
+  // =========================================================================
+  // LEVEL 2: IMMERSIVE 5-CHAPTER ILLUSTRATED STORYBOOK READER
+  // =========================================================================
+  if (activeTale) {
+    const title = activeTale.title[locale] || activeTale.title.en;
+    const teaser = isAr
+      ? activeTale.teaserAr
+      : locale === 'en'
+        ? activeTale.teaserEn
+        : translatedReader[0] || activeTale.teaserEn;
+    const badge = isAr
+      ? activeTale.valueBadgeAr
+      : locale === 'en'
+        ? activeTale.valueBadgeEn
+        : translatedReader[1] || activeTale.valueBadgeEn;
+    const grandpaQ = isAr
+      ? activeTale.grandpaQuestionAr
+      : locale === 'en'
+        ? activeTale.grandpaQuestionEn
+        : translatedReader[2] || activeTale.grandpaQuestionEn;
+    const heartSpark = isAr
+      ? activeTale.heartSparkAr
+      : locale === 'en'
+        ? activeTale.heartSparkEn
+        : translatedReader[3] || activeTale.heartSparkEn;
+
+    const localizedChapters = activeTale.chapters.map((ch, i) => {
+      const base = 4 + i * 2;
+      return {
+        heading: isAr
+          ? ch.chapterTitleAr
+          : locale === 'en'
+            ? ch.chapterTitleEn
+            : translatedReader[base] || ch.chapterTitleEn,
+        text: isAr
+          ? ch.textAr
+          : locale === 'en'
+            ? ch.textEn
+            : translatedReader[base + 1] || ch.textEn,
+      };
+    });
+
+    const safeChapterIdx = Math.min(chapterIdx, localizedChapters.length - 1);
+    const currentChapter = localizedChapters[safeChapterIdx];
+    const isFinished = finishedIds.includes(activeTale.id);
+    const storyArtworkUrl = BEDTIME_ILLUSTRATIONS[activeTale.illustrationKey];
+    const progressPct = Math.round(((safeChapterIdx + 1) / localizedChapters.length) * 100);
+
+    // Pure flowing storytelling narration with synchronized chapter pageIndex (NO robotic speaker tags!)
+    const lastChapterIdx = Math.max(0, localizedChapters.length - 1);
+    const fullTaleSegments: SpeechSegment[] = [
+      { kind: 'tts', text: `${title}. ${teaser}`, lang: locale, style: 'kids', pageIndex: 0 },
+      ...localizedChapters.map((ch, idx): SpeechSegment => {
+        const rawChapter = activeTale.chapters[idx];
+        if (isAr && rawChapter?.humanAudioUrl) {
+          return {
+            kind: 'audio',
+            urls: [rawChapter.humanAudioUrl],
+            reciterLabelAr: 'صوت جدّو حسام الزاهد',
+            reciterLabelEn: 'Grandpa Al-Zahid Voice',
+            pageIndex: idx,
+          };
+        }
+        return {
+          kind: 'tts',
+          text: `${ch.heading}. ${ch.text}`,
+          lang: locale,
+          style: 'kids',
+          pageIndex: idx,
+        };
+      }),
+      {
+        kind: 'tts',
+        text: `${grandpaQ}. ${heartSpark}`,
+        lang: locale,
+        style: 'kids',
+        pageIndex: lastChapterIdx,
+      },
+    ];
+
+    const currentRawChapter = activeTale.chapters[safeChapterIdx];
+    const chapterSegments: SpeechSegment[] =
+      isAr && currentRawChapter?.humanAudioUrl
+        ? [
+            {
+              kind: 'audio',
+              urls: [currentRawChapter.humanAudioUrl],
+              reciterLabelAr: 'صوت جدّو حسام الزاهد',
+              reciterLabelEn: 'Grandpa Al-Zahid Voice',
+              pageIndex: safeChapterIdx,
+            },
+          ]
+        : [
+            {
+              kind: 'tts',
+              text: `${currentChapter.heading}. ${currentChapter.text}`,
+              lang: locale,
+              style: 'kids',
+              pageIndex: safeChapterIdx,
+            },
+          ];
+
+    return (
+      <div ref={topRef} className="space-y-5 animate-fadeIn">
+        {/* Top Navigation Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+          <button
+            type="button"
+            onClick={() => setSelectedId(null)}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PrevIcon className="w-4 h-4 shrink-0" />
+            <span>{ui.backToTales}</span>
+          </button>
+
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+              {formatDigits(activeTale.order, isAr)} / {formatDigits(BEDTIME_TALES.length, isAr)}
+            </span>
+            <ShareDirectLinkButton
+              route={{ view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${activeTale.id}` }}
+              title={title}
+              variant="surface"
+              compact
+            />
+          </div>
+        </div>
+
+        {/* Full-Width Illustrated Storybook Stage */}
+        <article className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] overflow-hidden shadow-sm">
+          {/* Pixar-Style Storybook Banner with Measured Gradient Scrim */}
+          <div className="relative aspect-[16/9] max-h-[340px] w-full overflow-hidden bg-[#0d1f33]">
+            <img
+              src={storyArtworkUrl}
+              alt={title}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#081726]/92 via-[#081726]/45 to-transparent" />
+
+            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 flex items-end gap-3.5 text-white">
+              <img
+                src={GRANDPA_PORTRAIT_URL}
+                alt={isAr ? 'الجدّ الحكيم' : 'Wise Grandpa'}
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-[var(--zahed-gold)] shadow-lg shrink-0"
+              />
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="text-xs font-semibold text-[var(--zahed-gold)] flex flex-wrap items-center gap-2">
+                  <span>{badge}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {formatDigits(localizedChapters.length, isAr)} {ui.chaptersCountSuffix}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {formatDigits(activeTale.durationMin, isAr)} {ui.minSuffix}
+                  </span>
+                </div>
+                <h3 className="font-editorial text-lg sm:text-2xl font-bold leading-snug text-balance">
+                  {title}
+                </h3>
+              </div>
+            </div>
+          </div>
+
+          {/* Reading Progress Hairline */}
+          <div className="h-1.5 w-full bg-[var(--bg-surface)]">
+            <div
+              className="h-full bg-[var(--zahed-gold)] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          {/* Chapter Controls + Instant Male Storyteller Narration */}
+          <div className="p-4 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--border-hairline)]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {localizedChapters.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setChapterIdx(idx)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
+                      safeChapterIdx === idx
+                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)] hover:border-[var(--accent-gold)]'
+                    }`}
+                  >
+                    {ui.chapterLabel} {formatDigits(idx + 1, isAr)}
+                  </button>
+                ))}
+              </div>
+
+              <SpeakArabicButton
+                id={`bedtime_full_${activeTale.id}_${locale}`}
+                textAr={`${activeTale.title.ar}. ${activeTale.chapters.map((c) => `${c.chapterTitleAr}. ${c.textAr}`).join(' ')}`}
+                segments={fullTaleSegments}
+                speechLang={locale}
+                voiceStyle="kids"
+              />
+            </div>
+
+            {/* Active Chapter Prose Spread */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-editorial text-base sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  {currentChapter.heading}
+                </h4>
+                <SpeakArabicButton
+                  id={`bedtime_ch_${activeTale.id}_${safeChapterIdx}_${locale}`}
+                  textAr={`${activeTale.chapters[safeChapterIdx]?.chapterTitleAr || ''}. ${activeTale.chapters[safeChapterIdx]?.textAr || activeTale.title.ar}`}
+                  segments={chapterSegments}
+                  speechLang={locale}
+                  voiceStyle="kids"
+                  compact
+                />
+              </div>
+
+              <p className="text-base sm:text-[19px] text-[var(--text-primary)] leading-[2.15] max-w-4xl">
+                {currentChapter.text}
+              </p>
+            </div>
+
+            {/* Previous / Next Chapter Stepper */}
+            <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={safeChapterIdx <= 0}
+                onClick={() => setChapterIdx((s) => Math.max(0, s - 1))}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <PrevIcon className="w-4 h-4 shrink-0" />
+                <span>{ui.prevChapter}</span>
+              </button>
+
+              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                {formatDigits(safeChapterIdx + 1, isAr)} /{' '}
+                {formatDigits(localizedChapters.length, isAr)}
+              </span>
+
+              <button
+                type="button"
+                disabled={safeChapterIdx >= localizedChapters.length - 1}
+                onClick={() =>
+                  setChapterIdx((s) => Math.min(localizedChapters.length - 1, s + 1))
+                }
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <span>{ui.nextChapter}</span>
+                <NextIcon className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
+          </div>
+        </article>
+
+        {/* Grandpa's Gentle Bedtime Whisper & Heart Spark */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-5 space-y-2">
+            <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
+              <span>{ui.grandpaQuestionHeading}</span>
+            </div>
+            <p className="font-editorial text-base font-bold text-[var(--text-primary)] leading-relaxed">
+              {grandpaQ}
+            </p>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 space-y-2">
+            <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
+              <Heart className="w-4 h-4 shrink-0" />
+              <span>{ui.heartSparkHeading}</span>
+            </div>
+            <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)] leading-relaxed">
+              {heartSpark}
+            </p>
+          </section>
+        </div>
+
+        {/* Finish Tale & Studio Certificate Actions */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => handleMarkFinished(activeTale.id)}
+            disabled={isFinished}
+            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors ${
+              isFinished
+                ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 cursor-default'
+                : 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 cursor-pointer shadow-sm'
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{isFinished ? ui.finishedBadge : ui.markFinishedBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              queueStudioCardAndNavigate(
+                {
+                  kicker: isAr
+                    ? 'عالم الحكايات — براعم الزاهد'
+                    : 'World of Tales — Al-Zahid Buds',
+                  mainText: isAr
+                    ? `أحسنت يا ${childName}! أتممت قراءة واستماع حكاية «${title}» وتعلّمت: ${heartSpark}`
+                    : `Well done, ${childName}! Finished "${title}" — ${heartSpark}`,
+                  source: isAr
+                    ? 'براعم الزاهد · عالم الحكايات والقيم والاكتشاف'
+                    : 'Al-Zahid Buds · World of Tales & Values',
+                  isQuranText: false,
+                },
+                navigate
+              )
+            }
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
+            <span>{ui.certificateBtn}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LEVEL 1: ILLUSTRATED BEDTIME ENCYCLOPEDIA CATALOG (36 FULL 5-CHAPTER TALES)
+  // =========================================================================
+  const resumeTale = resumeCp ? BEDTIME_TALES.find((t) => t.id === resumeCp.taleId) || null : null;
+  const catCounts = BEDTIME_CAT_COUNTS;
+
+  return (
+    <div ref={topRef} className="space-y-6">
+      {/* Sleek, Playful World of Tales Header (Compact & Straight to the Stories) */}
+      <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[#0c2235] text-white overflow-hidden shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-4 relative h-[155px] sm:h-[190px] lg:h-auto lg:min-h-[185px] bg-[#081726]">
+            <img
+              src={BEDTIME_ILLUSTRATIONS.lantern_circle}
+              alt={ui.heading}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover lg:absolute lg:inset-0"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0c2235]/85 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:to-[#0c2235]/35" />
+          </div>
+
+          <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-editorial text-lg sm:text-xl font-bold leading-snug inline-flex items-center gap-2">
+                  <MoonStar className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
+                  <span>{ui.heading}</span>
+                </h3>
+                <p className="text-xs sm:text-sm text-white/80 mt-0.5">{ui.subtitle}</p>
+              </div>
+
+              <div className="rounded-xl bg-white/10 px-3 py-1.5 text-center shrink-0">
+                <div className="text-sm sm:text-base font-bold text-[var(--zahed-gold)] tabular-nums inline-flex items-center gap-1">
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                  <span>
+                    {formatDigits(finishedIds.length, isAr)} /{' '}
+                    {formatDigits(BEDTIME_TALES.length, isAr)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Auto-Resume Banner */}
+            {resumeTale && resumeCp && (
+              <div className="rounded-xl border border-[var(--zahed-gold)]/55 bg-white/10 p-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] flex items-center justify-center shrink-0">
+                    <RotateCcw className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
+                      {ui.resumeTitle}
+                    </div>
+                    <div className="font-editorial text-sm font-bold text-white truncate">
+                      {resumeTale.title[locale] || resumeTale.title.ar}
+                    </div>
+                    <div className="text-[11px] text-white/80 tabular-nums">
+                      {ui.resumeChapterPrefix} {formatDigits(resumeCp.chapterIndex + 1, isAr)} /{' '}
+                      {formatDigits(resumeTale.chapters.length, isAr)}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openTale(resumeTale, resumeCp.chapterIndex)}
+                  className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95 shrink-0 whitespace-nowrap"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>{ui.resumeBtn}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Category Filter & Search */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['all', `${ui.catAll} (${formatDigits(catCounts.all, isAr)})`],
+                    ['treehouse', `${ui.catTreehouse} (${formatDigits(catCounts.treehouse, isAr)})`],
+                    ['nature', `${ui.catNature} (${formatDigits(catCounts.nature, isAr)})`],
+                    [
+                      'radio_drama',
+                      `${ui.catRadioDrama} (${formatDigits(catCounts.radio_drama, isAr)})`,
+                    ],
+                    [
+                      'heritage_illustrated',
+                      `${ui.catHeritage} (${formatDigits(catCounts.heritage_illustrated, isAr)})`,
+                    ],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCategory(key)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      category === key
+                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                        : 'bg-white/12 text-white/90 hover:bg-white/20'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-white/65 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={ui.searchPlaceholder}
+                  className="w-full min-h-[38px] ps-9 pe-3 rounded-xl bg-white/12 border border-white/15 text-xs sm:text-sm text-white placeholder:text-white/60 focus:outline-none focus:border-[var(--zahed-gold)]"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Illustrated 5-Chapter Picture-Book Grid */}
+      {pageItems.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-8 text-center text-sm text-[var(--text-secondary)]">
+          {ui.noResults}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {pageItems.map((tale, idx) => {
+            const isFinished = finishedIds.includes(tale.id);
+            const title = tale.title[locale] || tale.title.en;
+            const teaser = isAr
+              ? tale.teaserAr
+              : locale === 'en'
+                ? tale.teaserEn
+                : translatedCatalog[idx * 2] || tale.teaserEn;
+            const valueBadge = isAr
+              ? tale.valueBadgeAr
+              : locale === 'en'
+                ? tale.valueBadgeEn
+                : translatedCatalog[idx * 2 + 1] || tale.valueBadgeEn;
+            const imgSrc = BEDTIME_ILLUSTRATIONS[tale.illustrationKey] || ALZAHID_BUDS_HERO_URL;
+
+            return (
+              <button
+                key={tale.id}
+                type="button"
+                onClick={() => openTale(tale, 0)}
+                className="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] overflow-hidden text-start transition-colors flex flex-col justify-between cursor-pointer"
+              >
+                <div>
+                  {/* Rich Illustrated Storybook Cover */}
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0d1f33]">
+                    <img
+                      src={imgSrc}
+                      alt={title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between text-[11px] font-bold text-white">
+                      <span className="tabular-nums">
+                        {formatDigits(tale.chapters.length, isAr)} {ui.chaptersCountSuffix}
+                      </span>
+                      {isFinished ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : (
+                        <span className="inline-flex items-center gap-1 tabular-nums text-white/90">
+                          <Clock className="w-3 h-3" />
+                          <span>
+                            {formatDigits(tale.durationMin, isAr)} {ui.minSuffix}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Clean Unboxed Metadata & Title */}
+                  <div className="p-4 space-y-2">
+                    <div className="text-[11px] font-bold text-[var(--accent-secondary)] tabular-nums">
+                      #{formatDigits(tale.order, isAr)} · {valueBadge}
+                    </div>
+
+                    <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)]">
+                      {title}
+                    </h4>
+
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                      {teaser}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>{ui.openTaleBtn}</span>
+                  </span>
+                  <NextIcon className="w-4 h-4" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => {
+              setPage((p) => Math.max(1, p - 1));
+              topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+          >
+            <PrevIcon className="w-4 h-4" />
+          </button>
+          <span className="text-xs font-bold text-[var(--text-secondary)] px-2 tabular-nums">
+            {ui.pageLabel} {formatDigits(safePage, isAr)} / {formatDigits(totalPages, isAr)}
+          </span>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => {
+              setPage((p) => Math.min(totalPages, p + 1));
+              topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+          >
+            <NextIcon className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

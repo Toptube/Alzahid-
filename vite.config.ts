@@ -58,7 +58,7 @@ export default defineConfig(({command}) => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
@@ -153,6 +153,9 @@ export default defineConfig(({command}) => {
             }
             if (id.includes('/src/data/yaqeen')) {
               return 'data-yaqeen';
+            }
+            if (id.includes('/src/data/buds')) {
+              return 'data-buds';
             }
             return undefined;
           },

@@ -81,12 +81,14 @@ function setCachedTts(key: string, entry: TtsCacheEntry): void {
 // 100% Free, Unlimited, Verified Male Human Neural Voices for ALL 9 Languages (ZERO daily quota, ZERO robotic/female fallback!)
 const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
   ar: [
-    'ar-EG-ShakirNeural',
     'ar-SA-HamedNeural',
-    'ar-AE-HamdanNeural',
     'ar-QA-MoazNeural',
-    'ar-KW-FahedNeural',
+    'ar-BH-AliNeural',
+    'ar-SY-LaithNeural',
     'ar-JO-TaimNeural',
+    'ar-AE-HamdanNeural',
+    'ar-KW-FahedNeural',
+    'ar-EG-ShakirNeural',
   ],
   en: ['en-US-GuyNeural', 'en-US-ChristopherNeural', 'en-GB-RyanNeural', 'en-US-BrianNeural'],
   fr: ['fr-FR-HenriNeural', 'fr-CA-AntoineNeural', 'fr-BE-GerardNeural'],
@@ -102,9 +104,9 @@ const EDGE_MALE_VOICES: Record<string, string> = Object.fromEntries(
   Object.entries(EDGE_MALE_VOICE_CHAINS).map(([k, list]) => [k, list[0]])
 );
 
-// Short circuit breaker: recover primary male Egyptian voice rapidly after any transient blip
+// Circuit breaker: avoid repeatedly stalling on a temporarily flaky voice
 const EDGE_VOICE_COOLDOWN_UNTIL = new Map<string, number>();
-const EDGE_VOICE_COOLDOWN_MS = 20 * 1000;
+const EDGE_VOICE_COOLDOWN_MS = 5 * 60 * 1000;
 
 function isEdgeVoiceCooledDown(voiceName: string): boolean {
   const until = EDGE_VOICE_COOLDOWN_UNTIL.get(voiceName);
@@ -409,7 +411,8 @@ const EDGE_SOCKET_MAX_IDLE_MS = 12_000;
 function synthesizeEdgeOnce(
   voiceName: string,
   edgeSafeText: string,
-  speed: string
+  speed: string,
+  style: string = 'dua'
 ): Promise<(TtsCacheEntry & { voiceName: string }) | null> {
   return new Promise<(TtsCacheEntry & { voiceName: string }) | null>((resolve) => {
     let settled = false;
@@ -436,7 +439,7 @@ function synthesizeEdgeOnce(
       }
       resolve(val);
     };
-    const timer = setTimeout(() => finish(null, true), 15500);
+    const timer = setTimeout(() => finish(null, true), 8500);
 
     (async () => {
       try {
@@ -452,7 +455,7 @@ function synthesizeEdgeOnce(
         }
         let tts = pooled?.tts;
         if (!tts) {
-          tts = new MsEdgeTTS({ connectionTimeoutMs: 6500, synthesisTimeoutMs: 14000 });
+          tts = new MsEdgeTTS({ connectionTimeoutMs: 3800, synthesisTimeoutMs: 7500 });
           await tts.setMetadata(
             voiceName,
             OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
@@ -461,9 +464,19 @@ function synthesizeEdgeOnce(
         }
         activeTts = tts;
 
-        const { audioStream } = tts.toStream(edgeSafeText, {
-          rate: speed === 'slow' ? '-12%' : '+0%',
-        });
+        // Warm, unhurried grandfather storytelling cadence for bedtime/kids stories
+        const isWarmStory = style === 'kids' || style === 'story' || style === 'bedtime';
+        const rate =
+          speed === 'slow'
+            ? isWarmStory
+              ? '-14%'
+              : '-12%'
+            : isWarmStory
+              ? '-6%'
+              : '+0%';
+        const pitch = isWarmStory ? '-3Hz' : '+0Hz';
+
+        const { audioStream } = tts.toStream(edgeSafeText, { rate, pitch });
         const chunks: Buffer[] = [];
         audioStream.on('data', (chunk: Buffer) => {
           chunks.push(chunk);
@@ -505,7 +518,8 @@ async function synthesizeViaEdgeNeuralTts(
   text: string,
   lang: string,
   speed: string,
-  preferredVoice?: string
+  preferredVoice?: string,
+  style: string = 'dua'
 ): Promise<(TtsCacheEntry & { voiceName: string }) | null> {
   const chain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
   let edgeSafeText = text
@@ -525,7 +539,6 @@ async function synthesizeViaEdgeNeuralTts(
     if (withoutArabic.length >= 2) {
       edgeSafeText = withoutArabic;
     } else {
-      // Text remained purely Arabic despite translation attempt; let caller fallback cleanly
       return null;
     }
   }
@@ -547,14 +560,10 @@ async function synthesizeViaEdgeNeuralTts(
     }
   }
 
+  // Fast male-only failover: if a voice drops once, immediately move to the next male voice
   for (const voiceName of ordered) {
     const res = await enqueueVoiceTask(voiceName, async () => {
-      const first = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
-      if (first) return first;
-      // Always retry once on a clean fresh WebSocket if the first stream closed prematurely
-      const second = await synthesizeEdgeOnce(voiceName, edgeSafeText, speed);
-      if (second) return second;
-      return null;
+      return synthesizeEdgeOnce(voiceName, edgeSafeText, speed, style);
     });
     if (res) {
       EDGE_VOICE_COOLDOWN_UNTIL.delete(voiceName);
@@ -563,74 +572,6 @@ async function synthesizeViaEdgeNeuralTts(
     markEdgeVoiceDegraded(voiceName);
   }
   return null;
-}
-
-// #2 100% Free Unlimited Instant Failover TTS (~150ms, ZERO API key, ZERO daily quota)
-function splitForShortTtsChunks(text: string, maxLen = 175): string[] {
-  const cleaned = text.replace(/\s+/g, ' ').trim();
-  if (!cleaned) return [];
-  if (cleaned.length <= maxLen) return [cleaned];
-  const out: string[] = [];
-  const words = cleaned.split(' ');
-  let cur = '';
-  for (const w of words) {
-    if ((cur + ' ' + w).trim().length <= maxLen) {
-      cur = (cur + ' ' + w).trim();
-    } else {
-      if (cur) out.push(cur);
-      cur = w.slice(0, maxLen);
-    }
-  }
-  if (cur) out.push(cur);
-  return out.slice(0, 12);
-}
-
-async function synthesizeViaGoogleFreeTts(
-  text: string,
-  lang: string
-): Promise<(TtsCacheEntry & { voiceName: string }) | null> {
-  const safeText = text
-    .replace(/ﷺ/g, lang === 'ar' ? ' صلى الله عليه وسلم ' : ' peace be upon him ')
-    .replace(/[\u06D6-\u06ED\u0670]/g, '')
-    .replace(/[﴿﴾«»<>•·]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const chunks = splitForShortTtsChunks(safeText, 175);
-  if (chunks.length === 0) return null;
-
-  const buffers: Buffer[] = [];
-  for (const chunk of chunks) {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 3500);
-    try {
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(
-        lang
-      )}&q=${encodeURIComponent(chunk)}`;
-      const resp = await fetch(url, {
-        signal: ac.signal,
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-          Referer: 'https://translate.google.com/',
-        },
-      });
-      if (!resp.ok) return null;
-      const buf = Buffer.from(await resp.arrayBuffer());
-      if (buf.length < 128) return null;
-      buffers.push(buf);
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  if (buffers.length === 0) return null;
-  return {
-    buf: Buffer.concat(buffers),
-    contentType: 'audio/mpeg',
-    engine: `standard-${lang}`,
-    voiceName: `standard-${lang}`,
-  };
 }
 
 const STREAM_USER_AGENT =
@@ -2168,6 +2109,10 @@ async function startServer() {
         : cleanedText;
 
     const speed = body?.speed === 'slow' ? 'slow' : 'normal';
+    const style =
+      typeof body?.style === 'string' && body.style.length <= 24
+        ? body.style.trim().toLowerCase()
+        : 'dua';
     const preferredVoice =
       typeof body?.preferredVoice === 'string' && body.preferredVoice.length <= 48
         ? body.preferredVoice.trim()
@@ -2181,7 +2126,7 @@ async function startServer() {
 
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${primaryVoiceTag}|${speed}|${spokenText}`)
+      .update(`${lang}|${primaryVoiceTag}|${style}|${speed}|${spokenText}`)
       .digest('hex');
 
     const cached = getCachedTts(cacheKey);
@@ -2196,12 +2141,12 @@ async function startServer() {
     // #1 Primary: 100% Free Unlimited Male Neural Human Voice across all 9 languages
     // (ZERO robotic or female fallback ever!)
     let result: (TtsCacheEntry & { voiceName: string }) | null =
-      await synthesizeViaEdgeNeuralTts(spokenText, lang, speed, pinnedVoice);
+      await synthesizeViaEdgeNeuralTts(spokenText, lang, speed, pinnedVoice, style);
 
     let usedArabicFallback = false;
     // #2 Clean retry on Arabic male neural voice ONLY if translated text remained purely Arabic
     if (!result && lang !== 'ar' && /[\u0600-\u06FF]/.test(cleanedText)) {
-      result = await synthesizeViaEdgeNeuralTts(cleanedText, 'ar', speed);
+      result = await synthesizeViaEdgeNeuralTts(cleanedText, 'ar', speed, undefined, style);
       usedArabicFallback = Boolean(result);
     }
 
@@ -2212,7 +2157,7 @@ async function startServer() {
 
     const actualCacheKey = crypto
       .createHash('sha256')
-      .update(`${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${speed}|${spokenText}`)
+      .update(`${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${style}|${speed}|${spokenText}`)
       .digest('hex');
     setCachedTts(actualCacheKey, result);
     if (!usedArabicFallback && actualCacheKey !== cacheKey) {
@@ -2488,7 +2433,7 @@ Allowed actions:
    - slug="hadith", branchId="qudsi" (الأحاديث القدسية الصحيحة) | "bukhari" (صحيح البخاري كاملاً ٩٧ كتاباً) | "muslim" (صحيح مسلم كاملاً ٥٦ كتاباً) | "tirmidhi" (جامع الترمذي ٤٩ كتاباً) | "ibnmajah" (سنن ابن ماجه ٣٧ كتاباً) | "nawawi" (الأربعون النووية مشروحة ٤٢ حديثاً) | "riyad" (رياض الصالحين للإمام النووي) | "sunan-others" (سنن أبي داود والنسائي وموطأ مالك) | "hadith-ethics" (حديث اليوم والأحاديث الجامعة في الأخلاق) | "hadith-sciences" (مصطلح الحديث وعلوم الإسناد ومناهج الأئمة)
    - slug="aqidah", branchId="aqidah-asma" (موسوعة أسماء الله الحسنى الـ ٩٩ الموسّعة: الشرح اللغوي والإيماني، أثر الاسم في القلب ومحبة الله، وقفة التدبّر اليومية، حظّ العبد، التلاوة والتفسير لجميع الآيات، مسار الحفظ، والاختبار) | "aqidah-asma:pairings" (مقترنات أسماء الله الحسنى في القرآن ١٠ ملفات، القواعد الست للفهم والإحصاء، والاسم الأعظم) | "asma:<1-99>" (فتح اسم محدد من الـ ٩٩ مباشرة مثل asma:47 للودود أو asma:68 للصمد) | "aqidah-pillars" (أركان الإيمان الستة) | "aqidah-texts" (متون العقيدة الوسطية) | "aqidah-questions" (القدر والابتلاء والأنس بالله)
    - slug="fiqh", branchId="fatwas" (موسوعة الفتاوى والأحكام الكبرى ١٠٤ فتاوى موثّقة: الإمام الأكبر أ.د. أحمد الطيب شيخ الأزهر، دار الإفتاء المصرية وكبار المفتين شلتوت وجاد الحق وطنطاوي وشوقي علام ونظير عياد، مركز الأزهر العالمي للفتوى ووحدة لمّ الشمل، مجمع الفقه الإسلامي الدولي بجدة، وضوابط فقه المغتربين والأقليات بالمجلس الأوروبي وAMJA، في العبادات والصيام والزكاة والحج والأضحية والأسرة والمرأة والمواريث والأيمان والنذور والمعاملات والطب والمغتربين) | "fiqh-transactions" (فقه المعاملات المالية المعاصرة ١٣ باباً: البنوك والشهادات، التقسيط والمرابحة، التجارة الإلكترونية والدروبشيبينغ، البطاقات والمحافظ، الأسهم والكريبتو والفوركس، الذهب والصرف، الشراكات والفريلانس، التأمين والجمعية، والزكاة المعاصرة) | "fiqh-medical" (الفقه الطبي المعاصر وفقه المريض ٨ أبواب: صلاة وطهارة المريض والجبيرة، الصيام والمفطرات الطبية والغسيل الكلوي، التداوي والأدوية واللقاحات، التبرع بالدم وزراعة الأعضاء، الجراحات التجميلية والترميمية، الطب النفسي والوسواس القهري، الحمل وتنظيم الأسرة والحقن المجهري والإجهاض العلاجي، وموت الدماغ ورفع الأجهزة) | "fiqh-sunnah" | "fiqh-worship" | "fiqh-janazah" | "fiqh-family"
-   - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة) | "quran-stories" (قصص القرآن الكريم ١٦ قصة: أصحاب الكهف، ذو القرنين، لقمان، مريم، موسى والخضر، قارون، الأخدود، الفيل، طالوت وجالوت) | "prophet:<id>" (e.g. prophet:sulayman, prophet:musa, prophet:yusuf) | "story:<id>" (e.g. story:ashab-al-kahf, story:dhul-qarnayn, story:luqman-al-hakim)
+   - slug="prophets", branchId="tree" (شجرة النبوة التفاعلية وموسوعة الأنبياء الـ ٢٥) | "ulul-azm" (أولو العزم الخمسة) | "all-prophets" (الأنبياء بالترتيب الزمني) | "miracles-lessons" (معجزات الأنبياء ومواطن البعثة) | "quran-stories" (موسوعة قصص القرآن الكريم ٢٤ قصة موثّقة: أصحاب الكهف، ذو القرنين، لقمان، مريم، موسى والخضر، السيدة آسيا امرأة فرعون، الملكة بلقيس ملكة سبأ، عزير ومئة عام، أم موسى وأخته، نملة وهدهد سليمان، سد سبأ، أصحاب الأيكة والرس، خولة بنت ثعلبة المجادلة، قارون، الأخدود، الفيل، طالوت وجالوت) | "prophet:<id>" (e.g. prophet:sulayman, prophet:musa, prophet:yusuf) | "story:<id>" (e.g. story:ashab-al-kahf, story:asiyah-wife-of-pharaoh, story:queen-of-saba-bilqis, story:uzair-hundred-years-village, story:khawlah-bint-thalabah-mujadilah)
    - slug="seerah", branchId="prophet_life" (السيرة والغزوات) | "shamail" (الشمائل المحمدية وحبّ رسول الله ﷺ ١٦ باباً — الترمذي والقاضي عياض ونضرة النعيم وزاد المعاد) | "sahabah" (الصحابة) | "khulafa" (الخلفاء الراشدون) | "mothers" (أمهات المؤمنين)
    - slug="adhkar", branchId="adhkar-daily" (أذكار الصباح والمساء) | "duas" (موسوعة الأدعية الجامعة ١٩ مجلداً وأكثر من ١٦١ دعاءً) | "greatest_name" (أدعية الاسم الأعظم الخمسة الصحيحة) | "futuhat_rabbaniyyah" (الفتوحات الربانية على الأذكار النووية لابن علان الصديقي) | "ruqyah_shariyyah" (الرقية الشرعية الكاملة بضوابطها) | "prophetic_jawami" (جوامع الدعاء النبوي الصحيح ٢٥ دعاءً) | "salawat" (الصلاة الإبراهيمية وصيغ الصلاة على النبي ﷺ) | "travel_home_weather" (أدعية السفر والمنزل والمطر والكسوف) | "marriage_offspring" (أدعية الزواج والألفة والذرية الصالحة) | "visiting_sick" (أدعية المريض وعيادته والاحتضار) | "adhkar-heart"
    - slug="audio", branchId="audio-recitations" (التلاوات النادرة مجوّد ومرتّل وحفلات الزمن الجميل) | "rare:<id>" for direct Rare Recitation Master deep-link (abdulbasit, minshawi, mustafa, rifaat, husary_rare, banna, tablawi_rare, shuaisha, shaashai_rare, bahtimi_rare, gholosh_rare, zamel_rare, shahat, laythi, nuinaa, fashni, zaher_rare, zanati_rare, imran_rare, sayyad_rare) | "audio-tawashih" (الابتهالات والتواشيح وأدعية ليلة القدر) | "munshid:<id>" for direct Mubtahil deep-link (naqshabandi, tobar, imran, fashni, ali_mahmoud, toukhi, bahtimi, fayoumi, kahlawi, bayumi, helbawi, samkari, hassan_qasim, ali_zawi, mamdouh, saeed_hafez, iskandarani, basatini, duwaidar, montaser_akrat, azab_wahdan, shaban_abdelgayyed, abu_saree, diaa_nazer, omar_farhan, mahmoud_awadallah, hossam_saqr, ahmed_maraghi, yahya_sharqawi, ahmed_bashtili, belal_mokhtar, mahmoud_helal, ali_hazin, yousry_matouk, abdelmajeed_surayhi, yassin_tohamy, mahmoud_tohamy, ehab_younis, mostafa_atef, tawfiq_munajjid, halab_masters, jibril, khatm_duas)
@@ -2496,8 +2441,8 @@ Allowed actions:
    - slug="library" (مكتبة كبار العلماء ١٨ موسوعة كاملة: الإمام أحمد الطيب، الشعراوي، مصطفى محمود، سيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، عبد الله دراز، النووي، أبو حامد الغزالي وبها إحياء علوم الدين بأرباعه الأربعة وكتاب المحبة والشوق المنقّح، محمد الغزالي، د. زغلول النجار، د. محمد راتب النابلسي وبها موسوعة أسماء الله الحسنى، أ.د. فاضل السامرائي، الإمام ابن قيّم الجوزية [مدارج السالكين، طريق الهجرتين، الداء والدواء، زاد المعاد والطب النبوي]، الإمام الترمذي والقاضي عياض [الشمائل المحمدية والشفا بتعريف حقوق المصطفى]، وموسوعة نضرة النعيم في مكارم أخلاق الرسول الكريم ﷺ)
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
    - slug="miracles", branchId="miracles-human" (الإعجاز في الإنسان والأجنّة والبصمة واللبن) | "miracles-cosmos" (الإعجاز في الكون والفلك وتوسع الكون والطارق وضيق التنفس) | "miracles-earth" (الإعجاز في الأرض والحديد والجبال والبحار والنمل والنحل) | "miracles-history" (الإعجاز التاريخي والبياني وفرعون والروم) | "miracles-numbers-ethics" (التناسق البياني دراز والسامرائي وضوابط الإعجاز الرقمي) | "miracles-sunnah" (الإعجاز العلمي في السنّة النبوية الصحيحة: ٣٦٠ مفصلاً، الحجر الصحي، السواك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي)
-   - slug="tazkiyah", branchId="path-to-allah" (موسوعة الطريق إلى الله وحبّ الله ١٠ منازل: حب الله لذاته، التوبة والإنابة، الأنس بالله وعلاج الوحشة، الشوق وحسن الظن، الرضا والسكينة، الإخلاص والمراقبة والإحسان، التوكل والافتقار، الشكر والصبر، الحياء والخشوع، ومنجيات القلوب والاستقامة) | "path-allah:<id>" (فتح منزلة محددة مباشرة) | "prophetic-adab" (موسوعة الآداب والأخلاق النبوية اليومية ١٠ أبواب: الطعام والمائدة، السلام والاستئذان، المجالس وحفظ اللسان، الجوار والضيافة، الطريق والقيادة، العمل والإتقان، البيت والرحمة، عيادة المريض والتعزية، الرحمة بالحيوان والبيئة، والتواصل الرقمي) | "zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل ومختارات كتاب «فتوح الغيب» للشيخ عبد القادر الجيلاني بضوابط الكتاب والسنّة) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
-   - slug="buds", branchId="yalla-nalab" | "videos" | "buds-stories" (براعم الزاهد والأطفال)
+   - slug="tazkiyah", branchId="path-to-allah" (موسوعة الطريق إلى الله وحبّ الله ١٠ منازل: حب الله لذاته، التوبة والإنابة، الأنس بالله وعلاج الوحشة، الشوق وحسن الظن، الرضا والسكينة، الإخلاص والمراقبة والإحسان، التوكل والافتقار، الشكر والصبر، الحياء والخشوع، ومنجيات القلوب والاستقامة) | "path-allah:<id>" (فتح منزلة محددة مباشرة) | "prophetic-adab" (موسوعة الآداب والأخلاق النبوية اليومية ١٠ أبواب: الطعام والمائدة، السلام والاستئذان، المجالس وحفظ اللسان، الجوار والضيافة، الطريق والقيادة، العمل والإتقان، البيت والرحمة، عيادة المريض والتعزية، الرحمة بالحيوان والبيئة، والتواصل الرقمي) | "prophetic-adab:quiz" (اختبار الآداب والأخلاق النبوية التفاعلي ٢٠ موقفاً بالحديث الصحيح وشهادة التقدير) | "zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل ومختارات كتاب «فتوح الغيب» للشيخ عبد القادر الجيلاني بضوابط الكتاب والسنّة) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
+   - slug="buds", branchId="bedtime" (عالم الحكايات — القسم الأول في عالم براعم الزاهد: ٣٦ حكاية مصوّرة مكتملة الأركان × ٥ فصول درامية لكل حكاية مع تقليب تلقائي للصفحات أثناء الاستماع بصوت راوٍ رجالي دافئ وبلا أغانٍ) | "bedtime:<id>" | "quran-stories" (قصص القرآن المصوّرة للأطفال ٢٠ قصة مصوّرة بالصفحات وتقليب تلقائي وتلاوة الشيخ محمد جبريل) | "quran-stories:<id>" | "buds-stories" (قصص الأنبياء المقروءة للأطفال) | "quran-cinema" (حلقات الزمن الجميل — كلاسيكيات رمضان الكرتونية والصلصال ٦٩ حلقة في ١٠ سلاسل مراجعة الأزهر الشريف + حلقات قصص الأنبياء بالصلصال ٢٣ حلقة مرتبة مع نصّ مترجم بـ ٩ لغات) | "quran-cinema:<id>" | "videos" (حلقات قصص الأنبياء بالصلصال داخل حلقات الزمن الجميل) | "academy" | "academy:foundations" (قواعد ديني للأطفال: أركان الإسلام الخمسة والإيمان الستة وخطوات الوضوء والصلاة) | "academy:missions" (٢٥ حديثاً نبوياً قصيراً ومهام البطل الصغير بـ ٦ أوسمة ذهبية) | "academy:manners" (١٢ بطاقة آداب للبطل الصغير) | "yalla-nalab" (يلا نلعب وألعاب براعم الزاهد والإذاعة المدرسية المتجددة ١٨٠ إذاعة لكل مرحلة = ٥٤٠ إذاعة) | "buds-guardian" (بوابة ولي الأمر)
    - slug="family", branchId="family-marriage" (الاختيار والزواج والمودة) | "family-parenting" (تربية الأبناء والمراهقة) | "family-conflicts" (حل الخلافات الزوجية وبر الوالدين ورفض العنف)
    - slug="woman", branchId="woman-dignity-faith" (كرامة المرأة والعلم) | "woman-rights-agency" (حقوق المرأة والميراث والذمة المالية) | "woman-vocation-society" (التعليم والعمل والتوازن) | "woman-pioneers" (رائدات التاريخ الإسلامي: خديجة وعائشة وفاطمة الفهرية والشفاء ورفيدة وأم الدرداء)
    - slug="manhood", branchId="manhood-muruah" (أخلاق المروءة وضبط النفس) | "manhood-qiwamah" (ملف القوامة الموثّق) | "manhood-work-fatherhood" (الكسب الحلال والأبوة الحانية)

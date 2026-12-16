@@ -684,6 +684,16 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       return;
     }
 
+    if (initialBranchId === 'prophetic-adab:quiz') {
+      setActiveSection('prophetic-adab');
+      setSelectedAdabChapterId('quiz');
+      setSelectedPathStationId(null);
+      setSelectedDossierId(null);
+      setSelectedHeartCardId(null);
+      scrollToTop();
+      return;
+    }
+
     const directAdabChapter = PROPHETIC_ADAB_CHAPTERS.find((c) => c.id === initialBranchId);
     if (directAdabChapter) {
       setActiveSection('prophetic-adab');

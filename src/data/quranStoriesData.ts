@@ -1,5 +1,47 @@
 import type { AppLocale } from '../i18n/languages';
 import { QURAN_STORIES_PART2 } from './quranStoriesDataPart2';
+import { QURAN_STORIES_PART3 } from './quranStoriesDataPart3';
+
+export type QuranStoryCategory = 'all' | 'faith' | 'wisdom' | 'women_family' | 'nations';
+
+export function getQuranStoryCategory(storyId: string): Exclude<QuranStoryCategory, 'all'> {
+  if (
+    [
+      'ashab-al-kahf',
+      'ashab-al-ukhdud',
+      'mumin-al-firaun',
+      'mumin-al-yasin',
+      'talut-and-jalut',
+      'uzair-hundred-years-village',
+    ].includes(storyId)
+  ) {
+    return 'faith';
+  }
+  if (
+    [
+      'luqman-al-hakim',
+      'musa-and-al-khidr',
+      'qarun-arrogance',
+      'owner-of-two-gardens',
+      'ashab-al-jannah-garden',
+      'ant-and-hoopoe-of-sulayman',
+    ].includes(storyId)
+  ) {
+    return 'wisdom';
+  }
+  if (
+    [
+      'lady-maryam',
+      'asiyah-wife-of-pharaoh',
+      'queen-of-saba-bilqis',
+      'mother-and-sister-of-musa',
+      'khawlah-bint-thalabah-mujadilah',
+    ].includes(storyId)
+  ) {
+    return 'women_family';
+  }
+  return 'nations';
+}
 
 export interface QuranStoryEntry {
   id: string;
@@ -46,12 +88,12 @@ export interface QuranStoriesUiStrings {
 
 export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
   ar: {
-    tabLabel: 'قصص القرآن الكريم (١٦ قصة)',
-    badge: 'قصص القرآن الكريم الموثّقة · خارج قصص الأنبياء',
+    tabLabel: 'قصص القرآن الكريم (٢٤ قصة)',
+    badge: 'قصص القرآن الكريم الموثّقة · ٢٤ قصة خالدة',
     heading: 'موسوعة قصص القرآن الكريم',
     subheading:
-      '١٦ قصة قرآنية خالدة من كتاب الله وتفاسير ابن كثير والطبري والقرطبي: أصحاب الكهف، ذو القرنين، لقمان، السيدة مريم، موسى والخضر، قارون، أصحاب الأخدود، أصحاب الفيل، وغيرها.',
-    searchPlaceholder: 'ابحث في قصص القرآن: أصحاب الكهف، ذو القرنين، لقمان، مريم، قارون...',
+      '٢٤ قصة قرآنية خالدة من كتاب الله وتفاسير ابن كثير والطبري والقرطبي: أصحاب الكهف، ذو القرنين، لقمان، السيدة مريم، السيدة آسيا، بلقيس، عُزير، أمّ موسى، النملة والهدهد، سيل العرم، المجادلة، موسى والخضر، قارون، الأخدود، الفيل، وغيرها.',
+    searchPlaceholder: 'ابحث في ٢٤ قصة قرآنية: أصحاب الكهف، آسيا، بلقيس، عزير، لقمان، مريم، النملة...',
     backToStories: 'العودة لفهرس قصص القرآن',
     readStory: 'اقرأ القصة الكاملة',
     openInMushaf: 'افتح السورة في المصحف',
@@ -61,12 +103,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'صمّم بطاقة في الاستوديو',
   },
   en: {
-    tabLabel: 'Quranic Stories (16)',
-    badge: 'Authenticated Quranic Narratives',
+    tabLabel: 'Quranic Stories (24)',
+    badge: 'Authenticated Quranic Narratives · 24 Timeless Stories',
     heading: 'Encyclopedia of Quranic Stories',
     subheading:
-      '16 timeless Quranic stories sourced from the Noble Quran, Ibn Kathir, Al-Tabari, and Al-Qurtubi: Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Musa & Al-Khidr, Qarun, and more.',
-    searchPlaceholder: 'Search Quranic stories: Cave, Dhul-Qarnayn, Luqman, Maryam, Qarun...',
+      '24 timeless Quranic stories sourced from the Noble Quran, Ibn Kathir, Al-Tabari, and Al-Qurtubi: Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Lady Asiyah, Queen of Sheba, Uzair, Mother of Musa, the Ant & Hoopoe, Khawlah, and more.',
+    searchPlaceholder: 'Search 24 Quranic stories: Cave, Asiyah, Bilqis, Luqman, Maryam, Ant...',
     backToStories: 'Back to Quranic Stories',
     readStory: 'Read Complete Story',
     openInMushaf: 'Open Surah in Mushaf',
@@ -76,12 +118,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Create Studio Card',
   },
   es: {
-    tabLabel: 'Relatos del Corán (16)',
-    badge: 'Relatos Coránicos Verificados',
+    tabLabel: 'Relatos del Corán (24)',
+    badge: 'Relatos Coránicos Verificados · 24 Historias',
     heading: 'Enciclopedia de Relatos del Corán',
     subheading:
-      '16 relatos coránicos eternos: la Cueva, Dhul-Qarnayn, Luqman, María, Moisés y Al-Jidr, Qarun y más.',
-    searchPlaceholder: 'Buscar relatos del Corán...',
+      '24 relatos coránicos eternos: la Cueva, Dhul-Qarnayn, Luqman, María, Asiyah, la Reina de Saba, la Hormiga y la Abubilla, Uzair, Khawlah y más.',
+    searchPlaceholder: 'Buscar entre 24 relatos del Corán...',
     backToStories: 'Volver a Relatos del Corán',
     readStory: 'Leer relato completo',
     openInMushaf: 'Abrir sura en el Mushaf',
@@ -91,12 +133,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Crear tarjeta',
   },
   fr: {
-    tabLabel: 'Récits du Coran (16)',
-    badge: 'Récits Coraniques Authentifiés',
+    tabLabel: 'Récits du Coran (24)',
+    badge: 'Récits Coraniques Authentifiés · 24 Récits',
     heading: 'Encyclopédie des Récits du Coran',
     subheading:
-      '16 récits coraniques majeurs : Gens de la Caverne, Dhoul-Qarnayn, Louqman, Marie, Moïse et Al-Khidr, Qaroun...',
-    searchPlaceholder: 'Rechercher un récit coranique...',
+      '24 grands récits coraniques : Gens de la Caverne, Dhoul-Qarnayn, Louqman, Marie, Assia, Reine de Saba, la Fourmi et la Huppe, Uzayr, Khawla...',
+    searchPlaceholder: 'Rechercher parmi 24 récits coraniques...',
     backToStories: 'Retour aux Récits du Coran',
     readStory: 'Lire le récit complet',
     openInMushaf: 'Ouvrir la sourate',
@@ -106,12 +148,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Créer une carte',
   },
   nl: {
-    tabLabel: 'Koranverhalen (16)',
-    badge: 'Geverifieerde Koranverhalen',
+    tabLabel: 'Koranverhalen (24)',
+    badge: 'Geverifieerde Koranverhalen · 24 Verhalen',
     heading: 'Encyclopedie van Koranverhalen',
     subheading:
-      '16 tijdloze Koranverhalen: de Grot, Dhul-Qarnayn, Luqman, Maryam, Musa & Al-Khidr, Qarun en meer.',
-    searchPlaceholder: 'Zoek Koranverhalen...',
+      '24 tijdloze Koranverhalen: de Grot, Dhul-Qarnayn, Luqman, Maryam, Asiyah, Koningin van Saba, de Mier en de Hop, Uzair en meer.',
+    searchPlaceholder: 'Zoek in 24 Koranverhalen...',
     backToStories: 'Terug naar Koranverhalen',
     readStory: 'Lees volledig verhaal',
     openInMushaf: 'Open soera in Mushaf',
@@ -121,12 +163,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Maak kaart',
   },
   de: {
-    tabLabel: 'Korangeschichten (16)',
-    badge: 'Geprüfte Korangeschichten',
+    tabLabel: 'Korangeschichten (24)',
+    badge: 'Geprüfte Korangeschichten · 24 Geschichten',
     heading: 'Enzyklopädie der Korangeschichten',
     subheading:
-      '16 zeitlose Korangeschichten: die Höhle, Dhul-Qarnayn, Luqman, Maryam, Musa & Al-Khidr, Qarun und mehr.',
-    searchPlaceholder: 'Korangeschichten durchsuchen...',
+      '24 zeitlose Korangeschichten: die Höhle, Dhul-Qarnayn, Luqman, Maryam, Asiya, Königin von Saba, Ameise & Wiedehopf, Uzair und mehr.',
+    searchPlaceholder: '24 Korangeschichten durchsuchen...',
     backToStories: 'Zurück zu Korangeschichten',
     readStory: 'Vollständige Geschichte lesen',
     openInMushaf: 'Sure im Mushaf öffnen',
@@ -136,12 +178,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Karte erstellen',
   },
   tr: {
-    tabLabel: 'Kur’an Kıssaları (16)',
-    badge: 'Doğrulanmış Kur’an Kıssaları',
+    tabLabel: 'Kur’an Kıssaları (24)',
+    badge: 'Doğrulanmış Kur’an Kıssaları · 24 Kıssa',
     heading: 'Kur’an Kıssaları Ansiklopedisi',
     subheading:
-      'Ashab-ı Kehf, Zülkarneyn, Lokman, Hz. Meryem, Musa ve Hızır, Karun ve daha fazlasını içeren 16 ibretli kıssa.',
-    searchPlaceholder: 'Kur’an kıssalarında ara...',
+      'Ashab-ı Kehf, Zülkarneyn, Lokman, Hz. Meryem, Hz. Asiye, Sebe Melikesi Belkıs, Karınca ve Hüdhüd, Üzeyir ve daha fazlasını içeren 24 ibretli kıssa.',
+    searchPlaceholder: '24 Kur’an kıssasında ara...',
     backToStories: 'Kur’an Kıssalarına Dön',
     readStory: 'Tam Kıssayı Oku',
     openInMushaf: 'Sureyi Mushaf’ta Aç',
@@ -151,12 +193,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Kart Tasarla',
   },
   id: {
-    tabLabel: 'Kisah Al-Qur’an (16)',
-    badge: 'Kisah Al-Qur’an Terverifikasi',
+    tabLabel: 'Kisah Al-Qur’an (24)',
+    badge: 'Kisah Al-Qur’an Terverifikasi · 24 Kisah',
     heading: 'Ensiklopedia Kisah-Kisah Al-Qur’an',
     subheading:
-      '16 kisah abadi dalam Al-Qur’an: Ashabul Kahfi, Dzulqarnain, Luqman, Maryam, Musa & Khidir, Qarun, dan lainnya.',
-    searchPlaceholder: 'Cari kisah Al-Qur’an...',
+      '24 kisah abadi dalam Al-Qur’an: Ashabul Kahfi, Dzulqarnain, Luqman, Maryam, Asiyah, Ratu Balqis, Semut & Hudhud, Uzair, Khawlah, dan lainnya.',
+    searchPlaceholder: 'Cari di 24 kisah Al-Qur’an...',
     backToStories: 'Kembali ke Daftar Kisah',
     readStory: 'Baca Kisah Lengkap',
     openInMushaf: 'Buka Surah di Mushaf',
@@ -166,12 +208,12 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     studioCard: 'Buat Kartu Studio',
   },
   it: {
-    tabLabel: 'Racconti del Corano (16)',
-    badge: 'Racconti Coranici Verificati',
+    tabLabel: 'Racconti del Corano (24)',
+    badge: 'Racconti Coranici Verificati · 24 Storie',
     heading: 'Enciclopedia dei Racconti del Corano',
     subheading:
-      '16 grandi racconti coranici: i Compagni della Caverna, Dhul-Qarnayn, Luqman, Maria, Mosè e Al-Khidr, Qarun e altri.',
-    searchPlaceholder: 'Cerca racconti del Corano...',
+      '24 grandi racconti coranici: la Caverna, Dhul-Qarnayn, Luqman, Maria, Asiya, Regina di Saba, la Formica e l’Upupa, Uzair, Khawla e altri.',
+    searchPlaceholder: 'Cerca tra 24 racconti del Corano...',
     backToStories: 'Torna ai Racconti',
     readStory: 'Leggi racconto completo',
     openInMushaf: 'Apri sura nel Mushaf',
@@ -550,4 +592,5 @@ const QURAN_STORIES_PART1: QuranStoryEntry[] = [
 export const QURAN_STORIES: QuranStoryEntry[] = [
   ...QURAN_STORIES_PART1,
   ...QURAN_STORIES_PART2,
+  ...QURAN_STORIES_PART3,
 ];

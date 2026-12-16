@@ -28,8 +28,15 @@ export type SpeechSpeedPreset = 'slow' | 'normal';
 export type HumanVoiceStyle = 'dua' | 'hadith' | 'scholar' | 'kids';
 
 export type SpeechSegment =
-  | { kind: 'tts'; text: string; lang?: string; style?: HumanVoiceStyle }
-  | { kind: 'quran'; ref: QuranVerseRef };
+  | { kind: 'tts'; text: string; lang?: string; style?: HumanVoiceStyle; pageIndex?: number }
+  | { kind: 'quran'; ref: QuranVerseRef; pageIndex?: number }
+  | {
+      kind: 'audio';
+      urls: string[];
+      reciterLabelAr?: string;
+      reciterLabelEn?: string;
+      pageIndex?: number;
+    };
 
 export interface OfflineSpeechSnapshot {
   speakingId: string | null;
@@ -40,6 +47,7 @@ export interface OfflineSpeechSnapshot {
   activeReciterLabelEn?: string | null;
   currentSegmentIndex?: number;
   totalSegments?: number;
+  activePageIndex?: number | null;
 }
 
 export interface SpeakArabicOptions {
@@ -104,6 +112,7 @@ let activeReciterLabelAr: string | null = null;
 let activeReciterLabelEn: string | null = null;
 let activeSegmentIndex = 0;
 let activeTotalSegments = 0;
+let activePageIndex: number | null = null;
 let currentSpeed: SpeechSpeedPreset = loadSavedSpeechSpeed();
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeWebAudioSource: AudioBufferSourceNode | null = null;
@@ -198,6 +207,7 @@ function getSnapshot(): OfflineSpeechSnapshot {
     activeReciterLabelEn,
     currentSegmentIndex: activeSegmentIndex,
     totalSegments: activeTotalSegments,
+    activePageIndex,
   };
 }
 
@@ -541,6 +551,7 @@ export function stopOfflineSpeech(): void {
   activeReciterLabelEn = null;
   activeSegmentIndex = 0;
   activeTotalSegments = 0;
+  activePageIndex = null;
 
   if (activeAbortCtrl) {
     try {
@@ -574,12 +585,14 @@ type FlatPlayItem =
       text: string;
       lang: string;
       style: HumanVoiceStyle;
+      pageIndex?: number;
     }
   | {
       kind: 'audio_track';
       track: HumanAudioTrack;
       reciterLabelAr: string;
       reciterLabelEn: string;
+      pageIndex?: number;
     };
 
 let persistentUnlockedAudio: HTMLAudioElement | null = null;
@@ -630,6 +643,8 @@ function playFlatQueue(
   activeLoading = true;
   activeSegmentIndex = startIndex;
   activeTotalSegments = items.length;
+  activePageIndex =
+    typeof items[startIndex]?.pageIndex === 'number' ? items[startIndex].pageIndex! : null;
   notifyListeners();
 
   const speedSnapshot = currentSpeed;
@@ -719,6 +734,9 @@ function playFlatQueue(
 
       hasPlayedAnySegment = true;
       activeLoading = false;
+      activeSegmentIndex = idx;
+      activePageIndex =
+        typeof items[idx]?.pageIndex === 'number' ? items[idx].pageIndex! : activePageIndex;
       if (idx > 0 && items.length > 1) {
         setSavedSpeechCheckpoint(id, idx, items.length);
       }
@@ -765,6 +783,9 @@ function playFlatQueue(
       if (myToken !== playbackToken) return;
       hasPlayedAnySegment = true;
       activeLoading = false;
+      activeSegmentIndex = idx;
+      activePageIndex =
+        typeof items[idx]?.pageIndex === 'number' ? items[idx].pageIndex! : activePageIndex;
       if (idx > 0 && items.length > 1) {
         setSavedSpeechCheckpoint(id, idx, items.length);
       }
@@ -869,6 +890,9 @@ function playFlatQueue(
       if (myToken !== playbackToken) return;
       hasPlayedAnySegment = true;
       activeLoading = false;
+      activeSegmentIndex = idx;
+      activePageIndex =
+        typeof items[idx]?.pageIndex === 'number' ? items[idx].pageIndex! : activePageIndex;
       // Only persist resume checkpoint AFTER this segment genuinely started playing!
       if (idx > 0 && items.length > 1) {
         setSavedSpeechCheckpoint(id, idx, items.length);
@@ -946,8 +970,19 @@ export function speakStructuredSegments(
             track: tr,
             reciterLabelAr: resolved.reciterLabelAr,
             reciterLabelEn: resolved.reciterLabelEn,
+            pageIndex: seg.pageIndex,
           });
         }
+      }
+    } else if (seg.kind === 'audio') {
+      if (seg.urls.length > 0) {
+        flat.push({
+          kind: 'audio_track',
+          track: { candidates: seg.urls },
+          reciterLabelAr: seg.reciterLabelAr || 'صوت بشري معتمد',
+          reciterLabelEn: seg.reciterLabelEn || 'Verified Human Voice',
+          pageIndex: seg.pageIndex,
+        });
       }
     } else {
       const chunks = chunkSpeechText(seg.text);
@@ -959,6 +994,7 @@ export function speakStructuredSegments(
           text: ch,
           lang: segLang,
           style: segStyle,
+          pageIndex: seg.pageIndex,
         });
       }
     }
@@ -987,6 +1023,21 @@ export function playOneShotHumanTts(
     [{ kind: 'tts', text: cleaned, lang, style }],
     true
   );
+}
+
+/**
+ * Silently pre-warms the first chunk of a story/article in client & server cache
+ * so clicking "Listen" begins playback in milliseconds without waiting!
+ */
+export function prefetchHumanTtsSegment(
+  text: string,
+  lang: string = 'ar',
+  style: HumanVoiceStyle = 'kids'
+): void {
+  if (typeof window === 'undefined') return;
+  const chunks = chunkSpeechText(text);
+  if (chunks.length === 0) return;
+  void fetchHumanTtsAudio(chunks[0], lang, style, currentSpeed, undefined, null).catch(() => {});
 }
 
 export function toggleSpeakArabicOffline(

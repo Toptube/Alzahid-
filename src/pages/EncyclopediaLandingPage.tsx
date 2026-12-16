@@ -433,12 +433,23 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'buds' && (
         <AlZahidBudsWorkspace
           key={`buds_${hubResetKey}`}
+          initialBranchId={initialBranchId}
           initialTab={
-            initialBranchId === 'videos'
-              ? 'videos'
-              : initialBranchId === 'stories' || initialBranchId === 'buds-stories'
-                ? 'stories'
-                : 'play'
+            initialBranchId === 'yalla-nalab'
+              ? 'play'
+              : initialBranchId?.startsWith('academy')
+                ? 'academy'
+                : initialBranchId?.startsWith('bedtime')
+                  ? 'bedtime'
+                  : initialBranchId?.startsWith('quran-stories')
+                    ? 'quran-stories'
+                    : initialBranchId?.startsWith('quran-cinema')
+                      ? 'quran-cinema'
+                      : initialBranchId === 'videos'
+                        ? 'videos'
+                        : initialBranchId === 'stories' || initialBranchId === 'buds-stories'
+                          ? 'stories'
+                          : 'bedtime'
           }
         />
       )}
