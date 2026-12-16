@@ -24,7 +24,15 @@ import {
   WOMAN_PIONEER_PROFILES,
 } from '../data/womanYouthRelationsSuiteData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
+import { ASMA_UL_HUSNA } from '../data/asmaUlHusnaData';
+import { getAsmaDeepProfile } from '../data/asmaUlHusnaDeepData';
+import {
+  ASMA_PAIRED_DOSSIERS,
+  getAsmaHeartImpact,
+  parseAsmaQuranRef,
+} from '../data/asmaUlHusnaExpansionData';
 import { FIQH_DAILY_CHAPTERS } from '../data/fiqhDailyEncyclopediaData';
+import { PATH_TO_ALLAH_STATIONS } from '../data/pathToAllahData';
 import { PROPHETIC_ADAB_CHAPTERS } from '../data/propheticAdabData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
@@ -39,6 +47,7 @@ import {
 } from './arabicSearch';
 import type { ChatbotEngineReply, ChatbotFindingItem } from './zahedChatbotEngine';
 import { queryRafiqiAudioDirectory } from './rafiqiAudioDirectory';
+import { expandRafiqiSemanticQuery } from './rafiqiSemanticThesaurus';
 import type { Language } from '../types/zahed';
 
 interface ScholarAliasEntry {
@@ -121,8 +130,11 @@ const SCHOLAR_ALIASES: ScholarAliasEntry[] = [
   {
     scholarId: 'abu-hamid-ghazali',
     aliases: [
-      'ابو حامد الغزالي', 'أبو حامد الغزالي', 'حجة الاسلام الغزالي', 'احياء علوم الدين', 'المنقذ من الضلال', 'المستصفى',
-      'abu hamid al-ghazali', 'imam al-ghazali', 'ihya ulum', 'ghazali classical',
+      'ابو حامد الغزالي', 'أبو حامد الغزالي', 'حجة الاسلام الغزالي',
+      'احياء علوم الدين', 'إحياء علوم الدين', 'الاحياء', 'الإحياء',
+      'ربع العبادات', 'ربع العادات', 'ربع المهلكات', 'ربع المنجيات', 'كتاب المحبة والشوق',
+      'المنقذ من الضلال', 'المستصفى',
+      'abu hamid al-ghazali', 'imam al-ghazali', 'ihya ulum', 'ihya ulum al-din', 'ihya ulum al din', 'ihya', 'ghazali classical',
     ],
   },
   {
@@ -143,7 +155,8 @@ const SCHOLAR_ALIASES: ScholarAliasEntry[] = [
     scholarId: 'ratib-nabulsi',
     aliases: [
       'راتب النابلسي', 'محمد راتب النابلسي', 'النابلسي', 'دكتور راتب النابلسي', 'د راتب النابلسي', 'موسوعة النابلسي',
-      'ratib al-nabulsi', 'ratib nabulsi', 'nabulsi', 'al-nabulsi', 'an-nabulsi',
+      'موسوعة اسماء الله الحسنى النابلسي', 'النابلسي اسماء الله',
+      'ratib al-nabulsi', 'ratib nabulsi', 'nabulsi', 'al-nabulsi', 'an-nabulsi', 'nabulsi asma',
     ],
   },
   {
@@ -151,6 +164,29 @@ const SCHOLAR_ALIASES: ScholarAliasEntry[] = [
     aliases: [
       'فاضل السامرائي', 'فاضل صالح السامرائي', 'السامرائي', 'دكتور فاضل السامرائي', 'التعبير القراني', 'لمسات بيانية', 'بلاغة الكلمة',
       'fadel al-samarrai', 'fadel samarrai', 'samarrai', 'al-samarrai', 'fadhil samarra',
+    ],
+  },
+  {
+    scholarId: 'ibn-qayyim',
+    aliases: [
+      'ابن القيم', 'ابن قيم الجوزية', 'الامام ابن القيم', 'الإمام ابن القيم',
+      'مدارج السالكين', 'طريق الهجرتين', 'الداء والدواء', 'الجواب الكافي', 'زاد المعاد', 'الطب النبوي',
+      'ibn al-qayyim', 'ibn al qayyim', 'ibn qayyim', 'madarij al-salikin', 'madarij',
+      'tariq al-hijratayn', 'tariq al hijratayn', 'al-daa wa al-dawaa', 'daa wa dawaa', 'zad al-maad', 'zad al maad', 'prophetic medicine',
+    ],
+  },
+  {
+    scholarId: 'qadi-iyad-tirmidhi',
+    aliases: [
+      'الشفا', 'الشفا بتعريف حقوق المصطفى', 'القاضي عياض', 'حقوق المصطفى', 'الامام الترمذي الشمائل',
+      'al-shifa', 'al shifa', 'qadi iyad', 'rights of the prophet',
+    ],
+  },
+  {
+    scholarId: 'nadrat-al-naim',
+    aliases: [
+      'نضرة النعيم', 'موسوعة نضرة النعيم', 'مكارم اخلاق الرسول', 'مكارم أخلاق الرسول',
+      'nadrat al-naim', 'nadrat al naim',
     ],
   },
 ];
@@ -352,8 +388,9 @@ export function searchRafiqiEncyclopediaBrain(params: {
   const isAr = replyLang === 'ar';
   const copy = LOCALIZED_REPLIES[replyLocale] || LOCALIZED_REPLIES.en;
   const scholarsUi = SCHOLARS_UI_I18N[replyLocale] || SCHOLARS_UI_I18N.en;
+  const semanticExp = expandRafiqiSemanticQuery(userMessage);
 
-  // 0. Newly Added Core Encyclopedias (Hadith Qudsi, Verified Duas, Verified Fatwas, Seerah & Companions, Nawawi 40)
+  // 0. Newly Added Core Encyclopedias (Hadith Qudsi, Verified Duas, Verified Fatwas, Seerah & Companions, Nawawi 40, Path to Allah, 99 Names)
   const newEncHits: Array<ChatbotFindingItem & { score: number; introAr: string; introEn: string; isFatwa?: boolean }> = [];
 
   // 0a. Authentic Hadith Qudsi (Sahih al-Bukhari & Muslim)
@@ -620,30 +657,46 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // 0d. Prophetic Shama'il (Al-Tirmidhi), Ghazawat, Sahabah, Khulafa, Mothers of the Believers
+  // 0d. Prophetic Shama'il (Al-Tirmidhi, Qadi Iyad's Al-Shifa, Nadrat al-Na'im & Zad al-Ma'ad), Ghazawat, Sahabah, Khulafa, Mothers of the Believers
   const asksShamail =
     fuzzyContainsPhrase(normRaw, 'الشمائل المحمدية') ||
+    fuzzyContainsPhrase(normRaw, 'الشمائل') ||
     fuzzyContainsPhrase(normRaw, 'وصف الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'وصف النبي') ||
     fuzzyContainsPhrase(normRaw, 'صفة النبي') ||
-    rawLower.includes('shamail');
+    fuzzyContainsPhrase(normRaw, 'حب الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'حب رسول الله') ||
+    fuzzyContainsPhrase(normRaw, 'حب النبي') ||
+    fuzzyContainsPhrase(normRaw, 'في حب رسول الله') ||
+    fuzzyContainsPhrase(normRaw, 'طباع الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'ابتسامة النبي') ||
+    rawLower.includes('shamail') ||
+    rawLower.includes('love of the prophet') ||
+    rawLower.includes('prophet character');
   for (const sh of PROPHETIC_SHAMAIL) {
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${sh.titleAr} ${sh.titleEn}`,
       subtitle: `${sh.sourceAr} ${sh.sourceEn}`,
       body: `${sh.summaryAr} ${sh.summaryEn} ${sh.evidenceAr} ${sh.evidenceEn}`,
     });
-    const sc = (m?.score || 0) + (asksShamail ? 30 : 0);
+    const sc = (m?.score || 0) + (asksShamail ? 58 : 0);
     if (sc >= (mode === 'high_priority' ? 28 : 18)) {
       newEncHits.push({
         id: `tool:shamail:${sh.id}`,
-        kind: 'entry',
-        sectionLabel: isAr ? 'الشمائل المحمدية (للترمذي)' : 'Al-Shama’il al-Muhammadiyyah',
+        kind: sh.quranRef ? 'quran' : 'entry',
+        surahNumber: sh.quranRef?.surah,
+        ayahNumber: sh.quranRef?.ayah,
+        sectionLabel: isAr
+          ? 'السيرة · الشمائل المحمدية وحبّ رسول الله ﷺ'
+          : 'Seerah · Al-Shama’il & Love of the Prophet ﷺ',
         reference: isAr ? sh.titleAr : sh.titleEn,
         snippet: trimClean(`${isAr ? sh.summaryAr : sh.summaryEn} · ${isAr ? sh.evidenceAr : sh.evidenceEn}`, 280),
         route: { view: 'encyclopedia', slug: 'seerah', branchId: sh.id },
-        score: sc + 6,
-        introAr: 'إليك من كتاب «الشمائل المحمدية» الموثّق للإمام الترمذي (١٢ باباً كاملاً) عن وصف الرسول ﷺ وأخلاقه:',
-        introEn: 'Here from Al-Shama’il al-Muhammadiyyah (12 verified chapters) describing the noble character of the Prophet ﷺ:',
+        score: sc + 8,
+        introAr:
+          'إليك من باب «الشمائل المحمدية وحبّ رسول الله ﷺ» الموسّع (١٦ باباً — الترمذي والقاضي عياض ونضرة النعيم وزاد المعاد):',
+        introEn:
+          'Here from the expanded Al-Shama’il & Love of the Prophet ﷺ encyclopedia (16 verified chapters — Al-Tirmidhi, Qadi Iyad, Nadrat al-Na’im & Zad al-Ma’ad):',
       });
     }
   }
@@ -1724,6 +1777,338 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
+  // 0e-ter. 99 Beautiful Names of Allah + 10 Quranic Paired Names Dossiers (direct asma:<num> routing)
+  const asksAsmaBroad =
+    fuzzyContainsPhrase(normRaw, 'اسماء الله') ||
+    fuzzyContainsPhrase(normRaw, 'الاسماء الحسني') ||
+    fuzzyContainsPhrase(normRaw, 'اسم الله') ||
+    fuzzyContainsPhrase(normRaw, 'معني اسم') ||
+    fuzzyContainsPhrase(normRaw, 'شرح اسم') ||
+    fuzzyContainsPhrase(normRaw, 'ادعو باسم') ||
+    fuzzyContainsPhrase(normRaw, 'باي اسم ادعو') ||
+    fuzzyContainsPhrase(normRaw, 'مقترنات') ||
+    fuzzyContainsPhrase(normRaw, 'اقتران') ||
+    fuzzyContainsPhrase(normRaw, 'احصاء الاسماء') ||
+    rawLower.includes('names of allah') ||
+    rawLower.includes('99 names') ||
+    rawLower.includes('asma ul husna') ||
+    rawLower.includes('asma al husna') ||
+    rawLower.includes('paired names');
+
+  const asksPairExplicit =
+    fuzzyContainsPhrase(normRaw, 'مقترنات') ||
+    fuzzyContainsPhrase(normRaw, 'اقتران') ||
+    rawLower.includes('paired names') ||
+    rawLower.includes('pairing');
+
+  for (const pair of ASMA_PAIRED_DOSSIERS) {
+    const pairNormTitle = normalizeArabicText(pair.pairTitleAr.split('—')[0].trim());
+    const exactPairHit =
+      fuzzyContainsPhrase(normRaw, pairNormTitle) ||
+      pair.keywords.some((kw) => {
+        const nkw = normalizeArabicText(kw);
+        return nkw.split(/\s+/).length >= 2 && fuzzyContainsPhrase(normRaw, nkw);
+      });
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${pair.pairTitleAr} ${pair.pairTitleEn}`,
+      subtitle: pair.keywords.join(' '),
+      body: `${pair.verseAr} ${pair.secretAr} ${pair.secretEn} ${pair.heartFruitAr} ${pair.heartFruitEn}`,
+    });
+    const sc =
+      (m?.score || 0) +
+      (exactPairHit && asksPairExplicit ? 140 : exactPairHit ? 52 : 0) +
+      (asksPairExplicit ? 24 : asksAsmaBroad ? 10 : 0);
+    if (sc >= (mode === 'high_priority' ? 36 : 24) && (exactPairHit || asksPairExplicit)) {
+      newEncHits.push({
+        id: `tool:asma_pair:${pair.id}`,
+        kind: 'quran',
+        surahNumber: pair.surah,
+        ayahNumber: pair.ayah,
+        sectionLabel: isAr
+          ? 'العقيدة · مقترنات أسماء الله الحسنى'
+          : 'Creed · Quranic Pairings of the 99 Names',
+        reference: isAr ? pair.pairTitleAr : pair.pairTitleEn,
+        snippet: trimClean(
+          isAr
+            ? `${pair.secretAr} — أثره في القلب: ${pair.heartFruitAr} ﴿${pair.verseAr}﴾ (${pair.surahNameAr}: ${pair.ayah})`
+            : `${pair.secretEn} — Heart fruit: ${pair.heartFruitEn} "${pair.verseEn}" (${pair.surahNameEn} ${pair.surah}:${pair.ayah})`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'aqidah', branchId: 'aqidah-asma:pairings' },
+        score: sc + 16,
+        isFatwa: false,
+        introAr:
+          'إليك سرّ اقتران هذين الاسمين الجليلين من «موسوعة أسماء الله الحسنى الـ ٩٩» (وفق الأزهر الشريف والمقصد الأسنى ومنهج ابن القيم):',
+        introEn:
+          'Here is the Quranic wisdom behind this Divine Name pairing from the 99 Beautiful Names Encyclopedia:',
+      });
+    }
+  }
+
+  for (const item of ASMA_UL_HUSNA) {
+    const normNameAr = normalizeArabicText(item.arabic);
+    const bareNameAr = normNameAr.replace(/^ال/, '');
+    const lowTranslit = item.transliteration.toLowerCase();
+    const cleanTranslit = lowTranslit.replace(/[’'`]/g, '').replace(/-/g, ' ');
+    const cleanRawEn = rawLower.replace(/[’'`]/g, '').replace(/-/g, ' ');
+    const bareTranslit = cleanTranslit.replace(/^(al|ar|as|ash|at|az|ad|an)\s+/, '');
+
+    const exactNameArHit =
+      (normNameAr.length >= 4 && fuzzyContainsPhrase(normRaw, normNameAr)) ||
+      (asksAsmaBroad && bareNameAr.length >= 3 && fuzzyContainsPhrase(normRaw, bareNameAr));
+    const exactTranslitHit =
+      rawLower.includes(lowTranslit) ||
+      cleanRawEn.includes(cleanTranslit) ||
+      (asksAsmaBroad && bareTranslit.length >= 4 && cleanRawEn.includes(bareTranslit));
+
+    if (!exactNameArHit && !exactTranslitHit && !asksAsmaBroad) continue;
+
+    const profile = getAsmaDeepProfile(item);
+    const heart = getAsmaHeartImpact(item.number);
+    const parsedQ = parseAsmaQuranRef(item.quranRefAr);
+
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${item.arabic} ${item.transliteration} ${cleanTranslit} ${item.meaningAr} ${item.meaningEn}`,
+      subtitle: `${profile.whenToInvokeAr} ${profile.whenToInvokeEn}`,
+      body: `${profile.linguisticsAndFaithAr} ${heart.heartImpactAr} ${profile.servantShareAr} ${profile.expandedDuaAr} ${profile.linguisticsAndFaithEn} ${heart.heartImpactEn}`,
+    });
+
+    const explicitSingleName = asksAsmaBroad && (exactNameArHit || exactTranslitHit) && !asksPairExplicit;
+    const sc =
+      (m?.score || 0) +
+      (explicitSingleName ? 175 : exactTranslitHit ? 95 : exactNameArHit ? 48 : 0) +
+      (asksAsmaBroad ? 18 : 0);
+
+    if (sc >= (mode === 'high_priority' ? 38 : 26)) {
+      newEncHits.push({
+        id: `tool:asma:${item.number}`,
+        kind: parsedQ ? 'quran' : 'entry',
+        surahNumber: parsedQ?.surah,
+        ayahNumber: parsedQ?.ayah,
+        sectionLabel: isAr
+          ? 'العقيدة · موسوعة أسماء الله الحسنى الـ ٩٩'
+          : 'Creed · 99 Beautiful Names of Allah',
+        reference: isAr
+          ? `${item.arabic} (#${item.number}/٩٩) — ${item.meaningAr}`
+          : `${item.arabic} (${item.transliteration}, #${item.number}/99) — ${item.meaningEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${profile.linguisticsAndFaithAr} — أثره في القلب: ${heart.heartImpactAr} — الدعاء: «${profile.expandedDuaAr}»`
+            : `${profile.linguisticsAndFaithEn} — Heart impact: ${heart.heartImpactEn} — Dua: "${profile.expandedDuaEn}"`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'aqidah', branchId: `asma:${item.number}` },
+        score: sc + 14,
+        isFatwa: false,
+        introAr:
+          'إليك التدبّر الموثّق من «موسوعة أسماء الله الحسنى الـ ٩٩» (الشرح اللغوي والإيماني، أثر الاسم في القلب ومحبة الله، حظّ العبد، والدعاء به):',
+        introEn:
+          'Here is the verified reflection from the 99 Beautiful Names of Allah Encyclopedia (meaning, heart impact, daily ethics, and devotional Dua):',
+      });
+    }
+  }
+
+  // 0e-quater. «موسوعة الطريق إلى الله وحبّ الله» (10 Stations — Loving Allah for Himself, Tawbah, Uns, Shawq, Rida, Ikhlas, Tawakkul, Shukr/Sabr, Haya/Khushu, Istiqamah)
+  const asksProphetLoveSpecifically =
+    fuzzyContainsPhrase(normRaw, 'حب رسول الله') ||
+    fuzzyContainsPhrase(normRaw, 'حب الرسول') ||
+    fuzzyContainsPhrase(normRaw, 'حب النبي') ||
+    fuzzyContainsPhrase(normRaw, 'محبة النبي') ||
+    fuzzyContainsPhrase(normRaw, 'محبة الرسول') ||
+    rawLower.includes('love of the prophet') ||
+    rawLower.includes('loving the prophet');
+
+  const asksPathToAllahBroad =
+    !asksProphetLoveSpecifically &&
+    (fuzzyContainsPhrase(normRaw, 'الطريق الى الله') ||
+      fuzzyContainsPhrase(normRaw, 'الطريق إلى الله') ||
+      fuzzyContainsPhrase(normRaw, 'حب الله') ||
+      fuzzyContainsPhrase(normRaw, 'محبة الله') ||
+      fuzzyContainsPhrase(normRaw, 'احب ربنا') ||
+      fuzzyContainsPhrase(normRaw, 'أحب ربنا') ||
+      fuzzyContainsPhrase(normRaw, 'لذاته') ||
+      fuzzyContainsPhrase(normRaw, 'الانس بالله') ||
+      fuzzyContainsPhrase(normRaw, 'الشوق الى الله') ||
+      fuzzyContainsPhrase(normRaw, 'الرضا عن الله') ||
+      fuzzyContainsPhrase(normRaw, 'لأنك الله') ||
+      fuzzyContainsPhrase(normRaw, 'لانك الله') ||
+      fuzzyContainsPhrase(normRaw, 'كيف نعامل الله') ||
+      fuzzyContainsPhrase(normRaw, 'منجيات القلوب') ||
+      rawLower.includes('path to allah') ||
+      rawLower.includes('love of allah') ||
+      rawLower.includes('love allah') ||
+      rawLower.includes('loving allah') ||
+      rawLower.includes('intimacy with allah') ||
+      rawLower.includes('longing for allah'));
+
+  const pathConceptIds = new Set([
+    'love_of_allah',
+    'intimacy_loneliness',
+    'longing_hope',
+    'contentment_rida',
+    'tawbah_repentance',
+    'tawakkul_sustenance',
+    'sincerity_khushu',
+    'patience_gratitude',
+  ]);
+  const hasPathSemanticCluster =
+    !asksProphetLoveSpecifically && semanticExp.matchedConcepts.some((c) => pathConceptIds.has(c.id));
+  const normRawTokens = normRaw.split(/\s+/).filter(Boolean);
+
+  for (const st of PATH_TO_ALLAH_STATIONS) {
+    const stTitleLoc = st.title[replyLocale] || st.title.en;
+    const doc = {
+      title: `${st.title.ar} ${st.title.en} ${stTitleLoc}`,
+      subtitle: `${st.subtitleAr} ${st.subtitleEn} ${st.sourceBooksAr} ${st.sourceBooksEn}`,
+      body: `${st.goldenRuleAr} ${st.goldenRuleEn} ${st.deepExpositionAr} ${st.deepExpositionEn} ${st.dailyHeartExerciseAr} ${st.propheticDuaAr}`,
+      tags: st.keywords,
+    };
+    const mDirect = scoreDocumentAgainstQuery(userMessage, doc);
+    const mSemantic =
+      hasPathSemanticCluster && !asksAsmaBroad && !asksPairExplicit
+        ? scoreDocumentAgainstQuery(isAr ? semanticExp.expandedQueryAr : semanticExp.expandedQueryEn, doc)
+        : null;
+    const directKwHit =
+      !asksProphetLoveSpecifically &&
+      st.keywords.some((kw) => {
+        const nkw = normalizeArabicText(kw);
+        if (!nkw) return false;
+        if (nkw.includes(' ')) {
+          return normRaw.includes(nkw) || rawLower.includes(kw.toLowerCase());
+        }
+        return (
+          normRaw === nkw ||
+          normRawTokens.includes(nkw) ||
+          normRawTokens.includes(`ال${nkw}`) ||
+          (nkw.startsWith('ال') && normRawTokens.includes(nkw.slice(2))) ||
+          (kw.length >= 4 && rawLower.includes(kw.toLowerCase()))
+        );
+      });
+    const baseScore = Math.max(mDirect?.score || 0, Math.round((mSemantic?.score || 0) * 0.78));
+    const sc =
+      baseScore +
+      (asksPathToAllahBroad ? 38 : 0) +
+      (directKwHit && !asksAsmaBroad ? 34 : 0) +
+      (hasPathSemanticCluster && semanticExp.isShortWordQuery && !asksAsmaBroad ? 18 : 0);
+
+    if (sc >= (mode === 'high_priority' ? 34 : 22) && !asksProphetLoveSpecifically) {
+      newEncHits.push({
+        id: `tool:path-allah:${st.id}`,
+        kind: 'quran',
+        surahNumber: st.quranEvidence.surah,
+        ayahNumber: st.quranEvidence.ayah,
+        sectionLabel: isAr
+          ? 'التزكية · موسوعة الطريق إلى الله وحبّ الله'
+          : 'Tazkiyah · Path & Love of Allah Encyclopedia',
+        reference: isAr ? `${st.title.ar} — ${st.subtitleAr}` : `${stTitleLoc} — ${st.subtitleEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${st.goldenRuleAr} — التدريب اليومي: ${st.dailyHeartExerciseAr} ﴿${st.quranEvidence.verseTextAr}﴾ (${st.quranEvidence.surahNameAr}: ${st.quranEvidence.ayah})`
+            : `${st.goldenRuleEn} — Daily practice: ${st.dailyHeartExerciseEn} "${st.quranEvidence.translationEn}" (${st.quranEvidence.surahNameEn} ${st.quranEvidence.surah}:${st.quranEvidence.ayah})`,
+          310
+        ),
+        route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: `path-allah:${st.id}` },
+        score: sc + 12,
+        isFatwa: false,
+        introAr:
+          'إليك من «موسوعة الطريق إلى الله وحبّ الله» (١٠ منازل قلبية موثّقة بالكتاب والسنّة ومنهج الأزهر، تجمع روح مدارج السالكين وطريق الهجرتين والإحياء المنقّح):',
+        introEn:
+          'Here from the Path & Love of Allah Encyclopedia (10 verified heart stations grounded in Quran, Sahih Sunnah & Al-Azhar balance):',
+      });
+    }
+  }
+
+  // 0e-quinquies. Direct Landmark Classical Volume Boost (Ihya 4 Quarters, Ibn al-Qayyim's 4 Volumes, Al-Shifa, Nadrat al-Na'im)
+  const LANDMARK_CLASSICAL_BOOKS: Array<{
+    scholarId: string;
+    volumeId?: string;
+    triggers: string[];
+  }> = [
+    {
+      scholarId: 'abu-hamid-ghazali',
+      volumeId: 'ghazali-hujjat-v4-ihya-ibadat',
+      triggers: ['ربع العبادات', 'اسرار الصلاة الغزالي', 'اسرار الصوم الغزالي'],
+    },
+    {
+      scholarId: 'abu-hamid-ghazali',
+      volumeId: 'ghazali-hujjat-v5-ihya-adat',
+      triggers: ['ربع العادات', 'اداب الكسب والمعاش', 'اداب الصحبة والاخوة'],
+    },
+    {
+      scholarId: 'abu-hamid-ghazali',
+      volumeId: 'ghazali-hujjat-v6-ihya-muhlikat',
+      triggers: ['ربع المهلكات', 'عجائب القلب', 'افات اللسان الغزالي'],
+    },
+    {
+      scholarId: 'abu-hamid-ghazali',
+      volumeId: 'ghazali-hujjat-v7-ihya-munjiyat',
+      triggers: ['احياء علوم الدين', 'إحياء علوم الدين', 'ربع المنجيات', 'كتاب المحبة والشوق', 'ihya ulum al din', 'ihya ulum al-din', 'ihya ulum'],
+    },
+    {
+      scholarId: 'ibn-qayyim',
+      volumeId: 'ibn-qayyim-v1-madarij',
+      triggers: ['مدارج السالكين', 'اياك نعبد واياك نستعين ابن القيم', 'madarij al-salikin', 'madarij'],
+    },
+    {
+      scholarId: 'ibn-qayyim',
+      volumeId: 'ibn-qayyim-v2-hijratayn',
+      triggers: ['طريق الهجرتين', 'باب السعادتين', 'tariq al-hijratayn', 'tariq al hijratayn'],
+    },
+    {
+      scholarId: 'ibn-qayyim',
+      volumeId: 'ibn-qayyim-v3-daa-dawaa',
+      triggers: ['الداء والدواء', 'الجواب الكافي', 'al-daa wa al-dawaa', 'daa wa dawaa'],
+    },
+    {
+      scholarId: 'ibn-qayyim',
+      volumeId: 'ibn-qayyim-v4-zad-maad',
+      triggers: ['زاد المعاد', 'الطب النبوي', 'zad al-maad', 'zad al maad', 'prophetic medicine'],
+    },
+    {
+      scholarId: 'qadi-iyad-tirmidhi',
+      volumeId: 'shamail-shifa-v3',
+      triggers: ['الشفا', 'الشفا بتعريف حقوق المصطفى', 'القاضي عياض', 'حقوق المصطفى', 'al-shifa', 'al shifa', 'qadi iyad'],
+    },
+    {
+      scholarId: 'nadrat-al-naim',
+      volumeId: 'nadrat-v1-allah',
+      triggers: ['نضرة النعيم', 'مكارم اخلاق الرسول', 'مكارم أخلاق الرسول', 'nadrat al-naim', 'nadrat al naim'],
+    },
+  ];
+
+  for (const lb of LANDMARK_CLASSICAL_BOOKS) {
+    const matchedBook = lb.triggers.some((t) => {
+      const nt = normalizeArabicText(t);
+      return (nt.length >= 4 && (normRaw.includes(nt) || fuzzyContainsPhrase(normRaw, nt))) || rawLower.includes(t.toLowerCase());
+    });
+    if (!matchedBook) continue;
+    const scholar = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === lb.scholarId);
+    if (!scholar) continue;
+    const vol = scholar.volumes.find((v) => v.id === lb.volumeId) || scholar.volumes[0];
+    const ch = vol?.chapters[0];
+    if (!vol || !ch) continue;
+    const sName = pickLoc8(scholar.name, replyLocale);
+    const vTitle = pickLoc8(vol.title, replyLocale);
+    const chTitle = pickLoc8(ch.title, replyLocale);
+    newEncHits.push({
+      id: `tool:classical-vol:${scholar.id}:${vol.id}`,
+      kind: 'entry',
+      sectionLabel: `${sName} · ${vTitle}`,
+      reference: chTitle,
+      snippet: trimClean(isAr ? ch.bodyAr : ch.bodyEn, 280),
+      route: {
+        view: 'scholar',
+        scholarId: scholar.id,
+        volumeId: vol.id,
+        chapterId: ch.id,
+      },
+      score: 650,
+      isFatwa: false,
+      introAr: `إليك المجلد الكامل المنقّح من «مكتبة كبار العلماء» — ${sName} (${vTitle}):`,
+      introEn: `Here is the complete vetted classical volume from the Grand Scholars Library — ${sName} (${vTitle}):`,
+    });
+  }
+
   newEncHits.sort((a, b) => b.score - a.score);
   if (newEncHits.length > 0 && newEncHits[0].score >= (mode === 'high_priority' ? 32 : 20)) {
     const topNew = newEncHits[0];
@@ -1734,7 +2119,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
       findings: newEncHits.slice(0, 3).map(({ score: _s, introAr: _ia, introEn: _ie, isFatwa: _if, ...item }) => item),
       sources: [],
       isUnanswered: false,
-      expandedTerms: [],
+      expandedTerms: semanticExp.matchedConcepts.length > 0 ? semanticExp.allExpandedTerms.slice(0, 6) : [],
       fatwaDisclaimer: Boolean(topNew.isFatwa),
       distressSupportNote: false,
     };
@@ -2059,11 +2444,20 @@ export function searchRafiqiEncyclopediaBrain(params: {
     };
   }
 
-  // 5. Deep rescue across ALL 35 Encyclopedias (all 22 core encyclopedias & branches + all 13 Grand Scholars' 78 chapters!)
+  // 5. Universal Word & Semantic-Meaning Deep Rescue across ALL Encyclopedias (18 Grand Scholars, Path to Allah, Prophetic Adab, 99 Names, Shama'il & all 22 Core Living Encyclopedias)
   if (mode === 'deep_rescue') {
+    const rescueQuery =
+      semanticExp.matchedConcepts.length > 0
+        ? isAr
+          ? semanticExp.expandedQueryAr
+          : semanticExp.expandedQueryEn
+        : userMessage;
+
     const combinedHits: Array<{
       id: string;
-      kind: 'entry' | 'encyclopedia';
+      kind: 'entry' | 'encyclopedia' | 'quran';
+      surahNumber?: number;
+      ayahNumber?: number;
       sectionLabel: string;
       reference: string;
       snippet: string;
@@ -2072,19 +2466,28 @@ export function searchRafiqiEncyclopediaBrain(params: {
       score: number;
     }> = [];
 
-    // 5a. All 13 Grand Scholars (78 deep chapters)
+    const scoreBest = (doc: { title: string; subtitle?: string; body?: string; tags?: string[] }) => {
+      const m1 = scoreDocumentAgainstQuery(userMessage, doc)?.score || 0;
+      const m2 =
+        rescueQuery !== userMessage
+          ? Math.round((scoreDocumentAgainstQuery(rescueQuery, doc)?.score || 0) * 0.82)
+          : 0;
+      return Math.max(m1, m2);
+    };
+
+    // 5a. All 18 Grand Scholars (every volume & chapter including Ihya 4 Quarters, Ibn al-Qayyim, Al-Shifa & Nadrat al-Na'im)
     for (const scholar of SCHOLARS_ENCYCLOPEDIAS) {
       const sName = pickLoc8(scholar.name, replyLocale);
       for (const vol of scholar.volumes) {
         const vTitle = pickLoc8(vol.title, replyLocale);
         for (const ch of vol.chapters) {
-          const m = scoreDocumentAgainstQuery(userMessage, {
+          const sc = scoreBest({
             title: `${ch.title.ar} ${pickLoc8(ch.title, replyLocale)}`,
             subtitle: `${ch.summary.ar} ${pickLoc8(ch.summary, replyLocale)}`,
             body: isAr ? ch.bodyAr : ch.bodyEn,
             tags: ch.keywords,
           });
-          if (m && m.score >= 18) {
+          if (sc >= 14) {
             combinedHits.push({
               id: `tool:scholar-rescue:${ch.id}`,
               kind: 'entry',
@@ -2098,22 +2501,71 @@ export function searchRafiqiEncyclopediaBrain(params: {
                 chapterId: ch.id,
               },
               sourceTitle: sName,
-              score: m.score,
+              score: sc,
             });
           }
         }
       }
     }
 
-    // 5b. All 22 Core Living Encyclopedias & Every Branch/Topic Inside Them
+    // 5b. Path & Love of Allah Encyclopedia (10 stations)
+    for (const st of PATH_TO_ALLAH_STATIONS) {
+      const stTitleLoc = st.title[replyLocale] || st.title.en;
+      const sc = scoreBest({
+        title: `${st.title.ar} ${st.title.en} ${stTitleLoc}`,
+        subtitle: `${st.subtitleAr} ${st.subtitleEn}`,
+        body: `${st.goldenRuleAr} ${st.deepExpositionAr} ${st.dailyHeartExerciseAr} ${st.goldenRuleEn} ${st.deepExpositionEn}`,
+        tags: st.keywords,
+      });
+      if (sc >= 14) {
+        combinedHits.push({
+          id: `tool:path-rescue:${st.id}`,
+          kind: 'quran',
+          surahNumber: st.quranEvidence.surah,
+          ayahNumber: st.quranEvidence.ayah,
+          sectionLabel: isAr ? 'التزكية · موسوعة الطريق إلى الله وحبّ الله' : 'Tazkiyah · Path & Love of Allah',
+          reference: isAr ? st.title.ar : stTitleLoc,
+          snippet: trimClean(isAr ? st.goldenRuleAr : st.goldenRuleEn, 230),
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: `path-allah:${st.id}` },
+          sourceTitle: isAr ? 'موسوعة الطريق إلى الله وحبّ الله' : 'Path & Love of Allah Encyclopedia',
+          score: sc + 5,
+        });
+      }
+    }
+
+    // 5c. Everyday Prophetic Adab (10 chapters)
+    for (const adab of PROPHETIC_ADAB_CHAPTERS) {
+      const adabTitleLoc = adab.title[replyLocale] || adab.title.en;
+      const adabSummaryLoc = adab.summaryByLocale[replyLocale] || adab.summaryByLocale.en;
+      const sc = scoreBest({
+        title: `${adab.title.ar} ${adab.title.en} ${adabTitleLoc}`,
+        subtitle: `${adab.subtitleAr} ${adab.subtitleEn}`,
+        body: `${adab.goldenRuleAr} ${adab.goldenRuleEn} ${adab.everydaySummaryAr} ${adab.everydaySummaryEn} ${adab.etiquettes.map((p) => `${p.titleAr} ${p.detailAr} ${p.titleEn}`).join(' ')}`,
+        tags: adab.keywords,
+      });
+      if (sc >= 14) {
+        combinedHits.push({
+          id: `tool:adab-rescue:${adab.id}`,
+          kind: 'entry',
+          sectionLabel: isAr ? 'التزكية · موسوعة الآداب والأخلاق النبوية' : 'Tazkiyah · Prophetic Adab Encyclopedia',
+          reference: isAr ? adab.title.ar : adabTitleLoc,
+          snippet: trimClean(isAr ? adab.everydaySummaryAr : adabSummaryLoc, 230),
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: `prophetic-adab:${adab.id}` },
+          sourceTitle: isAr ? 'موسوعة الآداب والأخلاق النبوية' : 'Prophetic Adab Encyclopedia',
+          score: sc + 4,
+        });
+      }
+    }
+
+    // 5d. All 22 Core Living Encyclopedias & Every Branch/Topic Inside Them
     for (const enc of ENCYCLOPEDIAS) {
       const encTitle = isAr ? enc.title.ar : enc.title.en;
-      const encMatch = scoreDocumentAgainstQuery(userMessage, {
+      const encSc = scoreBest({
         title: `${enc.title.ar} ${enc.title.en} ${enc.shortTitle.ar} ${enc.shortTitle.en}`,
         subtitle: `${enc.subtitle.ar} ${enc.subtitle.en}`,
         body: `${enc.mission.ar} ${enc.mission.en} ${enc.whatYouWillFind.ar.join(' ')} ${enc.whatYouWillFind.en.join(' ')}`,
       });
-      if (encMatch && encMatch.score >= 20) {
+      if (encSc >= 16) {
         combinedHits.push({
           id: `tool:enc-rescue:${enc.id}`,
           kind: 'encyclopedia',
@@ -2122,18 +2574,18 @@ export function searchRafiqiEncyclopediaBrain(params: {
           snippet: trimClean(isAr ? enc.mission.ar : enc.mission.en, 230),
           route: { view: 'encyclopedia', slug: enc.id },
           sourceTitle: encTitle,
-          score: encMatch.score,
+          score: encSc,
         });
       }
 
       for (const branch of enc.branches) {
         const bTitle = isAr ? branch.title.ar : branch.title.en;
-        const bMatch = scoreDocumentAgainstQuery(userMessage, {
+        const bSc = scoreBest({
           title: `${branch.title.ar} ${branch.title.en}`,
           subtitle: `${branch.summary.ar} ${branch.summary.en}`,
           tags: [...branch.focusTopics.ar, ...branch.focusTopics.en],
         });
-        if (bMatch && bMatch.score >= 18) {
+        if (bSc >= 15) {
           combinedHits.push({
             id: `tool:enc-branch-rescue:${enc.id}:${branch.id}`,
             kind: 'entry',
@@ -2145,22 +2597,42 @@ export function searchRafiqiEncyclopediaBrain(params: {
             ),
             route: { view: 'encyclopedia', slug: enc.id, branchId: branch.id },
             sourceTitle: encTitle,
-            score: bMatch.score + 4,
+            score: bSc + 4,
           });
         }
       }
     }
 
     combinedHits.sort((a, b) => b.score - a.score);
-    if (combinedHits.length > 0) {
-      const top = combinedHits[0];
+    const seenIds = new Set<string>();
+    const deduped = combinedHits.filter((h) => {
+      if (seenIds.has(h.id)) return false;
+      seenIds.add(h.id);
+      return true;
+    });
+
+    if (deduped.length > 0) {
+      const top = deduped[0];
+      const conceptLabel = semanticExp.matchedConcepts[0]
+        ? isAr
+          ? semanticExp.matchedConcepts[0].labelAr
+          : semanticExp.matchedConcepts[0].labelEn
+        : '';
+      const semanticIntro = conceptLabel
+        ? isAr
+          ? `فهمتُ مقصودك الدلالي («${conceptLabel}»)، وهذه أقرب المراجع الموثّقة في موسوعات «الزاهد»:`
+          : `I matched the closest meaning ("${conceptLabel}") across Al-Zahid's verified encyclopedias:`
+        : copy.scholarChapterIntro(top.sourceTitle);
+
       return {
         replyLang,
         replyLocale,
-        text: copy.scholarChapterIntro(top.sourceTitle),
-        findings: combinedHits.slice(0, 3).map((hit) => ({
+        text: semanticIntro,
+        findings: deduped.slice(0, 4).map((hit) => ({
           id: hit.id,
           kind: hit.kind,
+          surahNumber: hit.surahNumber,
+          ayahNumber: hit.ayahNumber,
           sectionLabel: hit.sectionLabel,
           reference: hit.reference,
           snippet: hit.snippet,
@@ -2168,7 +2640,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
         })),
         sources: [],
         isUnanswered: false,
-        expandedTerms: [],
+        expandedTerms: semanticExp.matchedConcepts.length > 0 ? semanticExp.allExpandedTerms.slice(0, 6) : [],
         fatwaDisclaimer: false,
         distressSupportNote: false,
       };

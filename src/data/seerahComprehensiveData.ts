@@ -210,6 +210,98 @@ export const PROPHETIC_SHAMAIL: ShamailChapter[] = [
         }
       : ch
   ),
+  {
+    id: 'shamail-13-love-of-prophet-shifa',
+    category: 'character',
+    titleAr: 'باب في حبّ رسول الله ﷺ وعلاماته وحقوقه (من كتاب «الشفا» للقاضي عياض)',
+    titleEn: 'Loving the Prophet ﷺ, True Signs of Love & His Rights (From Qadi Iyad’s Al-Shifa)',
+    summaryAr:
+      'أوضح القاضي عياض في «الشفا بتعريف حقوق المصطفى» أن محبّة رسول الله ﷺ فوق النفس والوالد والولد أصلٌ من أصول الإيمان، وأن لها أربع علامات صادقة: اتباع هديه وسنّته، الإكثار من ذكره والصلاة والسلام عليه، محبّة القرآن وآل بيته وأصحابه، والشوق إلى لقائه ومرافقته في الجنة. فمن أراد أن يتذوّق حلاوة الإيمان فليتعرّف على شمائله ورحمته بأمّته.',
+    summaryEn:
+      'In “Al-Shifa,” Qadi Iyad explains that loving the Prophet ﷺ is a foundation of faith proven through four living signs: emulating his Sunnah and ethics, sending abundant Salawat upon him, loving the Quran and his household/Companions, and longing to meet him.',
+    evidenceAr:
+      'قوله ﷺ: «لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى أَكُونَ أَحَبَّ إِلَيْهِ مِنْ وَالِدِهِ وَوَلَدِهِ وَالنَّاسِ أَجْمَعِينَ» (صحيح البخاري ١٥ ومسلم ٤٤)، وقوله تعالى: ﴿قُلْ إِن كُنتُمْ تُحِبُّونَ اللَّهَ فَاتَّبِعُونِي يُحْبِبْكُمُ اللَّهُ﴾.',
+    evidenceEn:
+      '“None of you truly believes until I am more beloved to him than his father, child, and all humanity” (Sahih al-Bukhari 15 & Sahih Muslim 44).',
+    sourceAr: 'الشفا بتعريف حقوق المصطفى للقاضي عياض · صحيح البخاري ومسلم',
+    sourceEn: 'Al-Shifa by Qadi Iyad · Sahih al-Bukhari & Sahih Muslim',
+    quranRef: {
+      surah: 3,
+      ayah: 31,
+      textAr: 'قُلْ إِن كُنتُمْ تُحِبُّونَ اللَّهَ فَاتَّبِعُونِي يُحْبِبْكُمُ اللَّهُ وَيَغْفِرْ لَكُمْ ذُنُوبَكُمْ',
+      refAr: 'سورة آل عمران · الآية ٣١',
+      refEn: 'Surah Aal-Imran · 3:31',
+    },
+  },
+  {
+    id: 'shamail-14-nadrat-naim-loyalty-forgiveness',
+    category: 'interactions',
+    titleAr: 'باب الوفاء وجبر الخواطر والعفو عند المقدرة (من موسوعة «نضرة النعيم»)',
+    titleEn: 'Loyalty, Mending Hearts & Forgiving from Strength (From Nadrat al-Na’im)',
+    summaryAr:
+      'تُوثّق موسوعة «نضرة النعيم في مكارم أخلاق الرسول الكريم ﷺ» (١٢ مجلداً) أرقى طباعه الاجتماعية: الوفاء الدائم الذي ظلّ به يُكرم صديقات السيدة خديجة بعد وفاتها بسنين، وجبر خواطر الصغير والضعيف والغريب، والعفو الملكي العظيم يوم فتح مكة حين قال لمن آذوه وأخرجوه: «اذهبوا فأنتم الطلقاء»، فدخل الناس في دين الله أفواجاً بمكارم أخلاقه قبل أي شيء.',
+    summaryEn:
+      'The 12-volume encyclopedia “Nadrat al-Na’im” documents the Prophet’s ﷺ highest social graces: enduring loyalty honoring Lady Khadijah’s friends years after her passing, comforting the vulnerable, and his historic amnesty upon entering Makkah: “Go, for you are free.”',
+    evidenceAr:
+      'عن عائشة رضي الله عنها: «كان النبي ﷺ إذا ذبح الشاة يقول: أرسلوا بها إلى أصدقاء خديجة» (صحيح مسلم ٢٤٣٥)، وقوله تعالى: ﴿ادْفَعْ بِالَّتِي هِيَ أَحْسَنُ﴾.',
+    evidenceEn:
+      'Lady Aishah narrated that whenever the Prophet ﷺ slaughtered a sheep, he would say: “Send some of it to the friends of Khadijah” (Sahih Muslim 2435).',
+    sourceAr: 'موسوعة نضرة النعيم في مكارم أخلاق الرسول الكريم ﷺ · صحيح مسلم',
+    sourceEn: 'Nadrat al-Na’im Encyclopedia of Prophetic Ethics · Sahih Muslim',
+    quranRef: {
+      surah: 41,
+      ayah: 34,
+      textAr: 'ادْفَعْ بِالَّتِي هِيَ أَحْسَنُ فَإِذَا الَّذِي بَيْنَكَ وَبَيْنَهُ عَدَاوَةٌ كَأَنَّهُ وَلِيٌّ حَمِيمٌ',
+      refAr: 'سورة فصلت · الآية ٣٤',
+      refEn: 'Surah Fussilat · 41:34',
+    },
+  },
+  {
+    id: 'shamail-15-zad-maad-daily-rhythm',
+    category: 'character',
+    titleAr: 'باب هدي النبي ﷺ في يومه وليلته وأذكاره (من «زاد المعاد» لابن القيّم)',
+    titleEn: 'The Prophet’s ﷺ Daily Rhythm, Devotions & Balance (From Zad al-Ma’ad)',
+    summaryAr:
+      'رسم الإمام ابن القيّم في «زاد المعاد في هدي خير العباد» صورةً متكاملةً ليوم النبي ﷺ: يبدأ بالسواك وذكر الاستيقاظ وصلاة الفجر والجلوس للذكر حتى الشروق، ثم قضاء حوائج الناس وتعليم الأمة والشورى، مع عناية بالنظافة والجمال وخدمة أهله في بيته، وإكرام الضيف وعيادة المريض، وختم الليل بالوتر والذكر؛ توازنٌ كاملٌ بين الروح والعمل والأسرة.',
+    summaryEn:
+      'In “Zad al-Ma’ad,” Ibn al-Qayyim traces the Prophet’s ﷺ harmonious daily rhythm: waking with gratitude and Siwak, Dawn prayer and quiet Dhikr, serving the community with wisdom, caring tenderly for family at home, visiting the sick, and closing the night in serene Witr prayer.',
+    evidenceAr:
+      'قوله تعالى: ﴿لَّقَدْ كَانَ لَكُمْ فِي رَسُولِ اللَّهِ أُسْوَةٌ حَسَنَةٌ﴾، وقوله ﷺ: «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» (متفق عليه).',
+    evidenceEn:
+      '“The most beloved deeds to Allah are those done consistently, even if small” (Sahih al-Bukhari & Sahih Muslim).',
+    sourceAr: 'زاد المعاد في هدي خير العباد ﷺ (ج ١) — الإمام ابن القيّم · الصحيحان',
+    sourceEn: 'Zad al-Ma’ad (Vol. 1) — Imam Ibn al-Qayyim · Sahihayn',
+    quranRef: {
+      surah: 33,
+      ayah: 21,
+      textAr: 'لَّقَدْ كَانَ لَكُمْ فِي رَسُولِ اللَّهِ أُسْوَةٌ حَسَنَةٌ لِّمَن كَانَ يَرْجُو اللَّهَ وَالْيَوْمَ الْآخِرَ وَذَكَرَ اللَّهَ كَثِيرًا',
+      refAr: 'سورة الأحزاب · الآية ٢١',
+      refEn: 'Surah Al-Ahzab · 33:21',
+    },
+  },
+  {
+    id: 'shamail-16-salawat-intercession',
+    category: 'interactions',
+    titleAr: 'باب رحمته ﷺ بأمّته وشفاعته وفضل الصلاة والسلام عليه',
+    titleEn: 'His Deep Compassion for His Ummah, Intercession & Sending Salawat ﷺ',
+    summaryAr:
+      'بلغت رحمته ﷺ بأمّته مبلغاً أبكى قلوب العارفين؛ فقد رفع يديه وبكى وقال: «اللهم أمّتي أمّتي»، وادّخر دعوته المستجابة شفاعةً لأمّته يوم القيامة، واشتاق إلينا فقال: «وددتُ أنا قد رأينا إخواننا — الذين آمنوا بي ولم يروني». وأكرم ما نقابل به هذه الرحمة الإكثار من الصلاة والسلام عليه واتباع هديه ونشر أخلاقه.',
+    summaryEn:
+      'His compassion for his Ummah moved hearts across centuries: he wept praying “O Allah, my Ummah, my Ummah,” saved his answered supplication for intercession on Judgment Day, and longed for believers who love him without having seen him. Our finest response is abundant Salawat and living his mercy.',
+    evidenceAr:
+      'قوله ﷺ: «مَنْ صَلَّى عَلَيَّ وَاحِدَةً صَلَّى اللَّهُ عَلَيْهِ عَشْرًا» (صحيح مسلم ٤٠٨)، وقوله تعالى: ﴿بِالْمُؤْمِنِينَ رَءُوفٌ رَّحِيمٌ﴾.',
+    evidenceEn:
+      '“Whoever sends one blessing upon me, Allah sends ten blessings upon him” (Sahih Muslim 408).',
+    sourceAr: 'صحيح مسلم · الشفا للقاضي عياض · نضرة النعيم',
+    sourceEn: 'Sahih Muslim · Al-Shifa by Qadi Iyad · Nadrat al-Na’im',
+    quranRef: {
+      surah: 9,
+      ayah: 128,
+      textAr: 'لَقَدْ جَاءَكُمْ رَسُولٌ مِّنْ أَنفُسِكُمْ عَزِيزٌ عَلَيْهِ مَا عَنِتُّمْ حَرِيصٌ عَلَيْكُم بِالْمُؤْمِنِينَ رَءُوفٌ رَّحِيمٌ',
+      refAr: 'سورة التوبة · الآية ١٢٨',
+      refEn: 'Surah At-Tawbah · 9:128',
+    },
+  },
 ];
 
 export const PROPHETIC_GHAZAWAT: GhazwahRecord[] = [

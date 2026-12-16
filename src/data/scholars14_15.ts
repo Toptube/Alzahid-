@@ -492,6 +492,85 @@ export const SCHOLARS_14_15: ScholarEncyclopedia[] = [
           },
         ],
       },
+      {
+        id: 'nabulsi-v4-asma',
+        number: 4,
+        classification: 'aqidah',
+        title: loc8(
+          'المجلد الرابع: موسوعة أسماء الله الحسنى (خلاصة الأجزاء الثلاثة وأثرها في محبّة الله)',
+          'Volume 4: Encyclopedia of the Beautiful Names of Allah (3-Volume Synthesis & Love of Allah)',
+          'Volume 4 : Encyclopédie des Noms d’Allah (synthèse des 3 volumes et amour d’Allah)',
+          'Deel 4: Encyclopedie van de Schone Namen van Allah (synthese van de 3 delen)',
+          'Band 4: Enzyklopädie der Schönen Namen Allahs (Synthese der 3 Bände)',
+          '4. Cilt: Esmâü’l-Hüsnâ Ansiklopedisi (3 Cildin Özeti ve Allah Sevgisi)',
+          'Jilid 4: Ensiklopedia Asmaul Husna (Intisari 3 Jilid & Cinta Allah)',
+          'Volume 4: Enciclopedia dei Nomi di Allah (sintesi dei 3 volumi)',
+          'Volumen 4: Enciclopedia de los Nombres de Allah (síntesis de los 3 volúmenes)'
+        ),
+        subtitle: loc8(
+          'منهج الدكتور النابلسي في الانتقال من معرفة أسماء الله الحسنى إلى محبّة الله والسكينة والاستقامة العملية',
+          'Dr. al-Nabulsi’s method of transforming knowledge of Allah’s Beautiful Names into heartfelt love, inner peace, and moral uprightness',
+          'Passer de la connaissance des Noms d’Allah à l’amour, la sérénité et la droiture',
+          'Kennis van Allahs Namen omzetten in liefde, innerlijke rust en rechtvaardigheid',
+          'Erkenntnis der Namen Allahs in Liebe, innere Ruhe und Aufrichtigkeit verwandeln',
+          'Esmâü’l-Hüsnâ bilgisini Allah sevgisine, sekinete ve istikamete dönüştürme metodu',
+          'Mengubah pemahaman Asmaul Husna menjadi cinta Allah, ketenangan, dan istikamah',
+          'Trasformare la conoscenza dei Nomi di Allah in amore, pace e rettitudine',
+          'Transformar el conocimiento de los Nombres de Allah en amor, paz y rectitud'
+        ),
+        chapters: [
+          {
+            id: 'nabulsi-v4-c1',
+            category: 'aqidah',
+            title: loc8(
+              'موسوعة أسماء الله الحسنى (٣ مجلدات): التعرّف إلى الله بأسمائه طريق المحبّة والطمأنينة',
+              '3-Volume Asma Ul-Husna Encyclopedia: Knowing Allah Through His Names as the Path to Love & Peace',
+              'Encyclopédie des Noms d’Allah (3 tomes) : connaître Allah pour L’aimer et trouver la paix',
+              '3-delige Asma Ul-Husna Encyclopedie: Allah kennen als weg naar liefde en rust',
+              '3-bändige Asma-ul-Husna-Enzyklopädie: Allah erkennen als Weg zu Liebe und Frieden',
+              '3 Ciltlik Esmâü’l-Hüsnâ Ansiklopedisi: Allah’ı İsimleriyle Tanıyarak Sevmek',
+              'Ensiklopedia Asmaul Husna (3 Jilid): Mengenal Allah sebagai Jalan Cinta dan Ketenangan',
+              'Enciclopedia Asma Ul-Husna (3 volumi): conoscere Allah come via all’amore e alla pace',
+              'Enciclopedia Asma Ul-Husna (3 volúmenes): conocer a Allah como camino al amor y la paz'
+            ),
+            summary: loc8(
+              'كيف قدّم الدكتور النابلسي كل اسم من أسماء الله الحسنى عبر ثلاث خطوات: المعنى اللغوي والإيماني، الشاهد القرآني والكوني، وثمرة الاسم في قلب المؤمن وسلوكه.',
+              'How Dr. al-Nabulsi presents each Divine Name across three transformative steps: linguistic & spiritual meaning, Quranic & cosmic signs, and the believer’s lived ethical share.',
+              'Comment le Dr al-Nabulsi présente chaque Nom divin en trois étapes : sens, signes et mise en pratique.',
+              'Hoe Dr. al-Nabulsi elke Godsnaam in drie stappen uitwerkt: betekenis, tekenen en toepassing.',
+              'Wie Dr. al-Nabulsi jeden Namen Allahs in drei Schritten erschließt: Bedeutung, Zeichen und Praxis.',
+              'Dr. Nablusi’nin her ismi üç aşamada sunumu: anlam, ayet-kâinat delili ve davranışa yansıması.',
+              'Metode tiga langkah Dr. Nabulsi dalam Asmaul Husna: makna, ayat dan tanda alam, serta akhlak nyata.',
+              'Come il Dr. al-Nabulsi presenta ogni Nome divino in tre passi: significato, segni e pratica.',
+              'Cómo el Dr. al-Nabulsi presenta cada Nombre divino en tres pasos: significado, signos y práctica.'
+            ),
+            bodyAr:
+              'تُعدّ «موسوعة أسماء الله الحسنى» (في ٣ مجلدات) من أشهر أعمال الأستاذ الدكتور محمد راتب النابلسي؛ إذ يجعل «معرفة الله» أصل كل سعادة واستقامة. ويؤكد أن الإنسان متى عرف الله بأسمائه الحسنى — فعرف أنه الودود الرحيم اللطيف الرزّاق الحكيم الحفيظ — امتلأ قلبه حباً لله وثقةً به وطمأنينة، ولم يبقَ للخوف المرضي ولا لليأس سلطان عليه.\n\nويربط النابلسي كل اسم بـ«حظّ المؤمن منه»: فإذا عرفتَ أنه الكريم تخلّقت بالكرم، وإذا عرفتَ أنه العفوّ عفوتَ عن الناس، وإذا عرفتَ أنه العدل أنصفتَ أهلك والخلق، فتتحول العقيدة إلى حياة أخلاقية راقية.',
+            bodyEn:
+              'Prof. Dr. Muhammad Ratib al-Nabulsi’s three-volume “Encyclopedia of the Beautiful Names of Allah” places knowing Allah at the heart of human peace and moral strength. When a believer truly knows Allah as Al-Wadud (the Most Loving), Al-Latif (the Subtly Kind), Al-Razzaq (the Provider), and Al-Hakim (the All-Wise), anxiety and despair give way to serene trust and heartfelt love.\n\nDr. al-Nabulsi links every Divine Name to the believer’s lived ethics: knowing the Generous inspires generosity; knowing the Pardoner inspires forgiveness; knowing the Just inspires fairness in family and work.',
+            keyRulingsAr: [
+              'إحصاء أسماء الله الحسنى يشمل حفظها، وفهم معانيها، والدعاء بها، والتخلّق بمقتضاها.',
+              'أقصر طريق إلى محبّة الله تعالى هو مطالعة أسمائه الحسنى ومشاهدة آثارها في حياتك.',
+            ],
+            keyRulingsEn: [
+              'Enumerating Allah’s Names encompasses knowing them, understanding them, supplicating through them, and living their ethical fruits.',
+              'Contemplating Allah’s Names in daily life is one of the most direct pathways to loving Him.',
+            ],
+            proof: {
+              type: 'quran',
+              textAr: '﴿وَلِلَّهِ الْأَسْمَاءُ الْحُسْنَىٰ فَادْعُوهُ بِهَا﴾',
+              translationEn: '“And to Allah belong the Most Beautiful Names, so invoke Him by them.”',
+              sourceAr: 'سورة الأعراف — الآية ١٨٠',
+              sourceEn: 'Surah Al-A’raf (7:180)',
+            },
+            sourceCitationAr: 'موسوعة أسماء الله الحسنى (٣ أجزاء) — أ.د. محمد راتب النابلسي',
+            sourceCitationEn: 'Encyclopedia of the Beautiful Names of Allah (3 Volumes) — Dr. M. Ratib al-Nabulsi',
+            azharVerificationNoteAr: 'متوافق مع العقيدة السنية وموسوعة أسماء الله الحسنى في قسم العقيدة بالزاهد.',
+            azharVerificationNoteEn: 'Aligned with Sunni creed and Al-Zahid’s 99 Names Encyclopedia.',
+            keywords: ['موسوعة أسماء الله الحسنى', 'راتب النابلسي', 'معرفة الله', 'محبة الله', 'الأسماء الحسنى'],
+          },
+        ],
+      },
     ],
   },
 

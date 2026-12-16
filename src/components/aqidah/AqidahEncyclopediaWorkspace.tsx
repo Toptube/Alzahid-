@@ -50,7 +50,7 @@ type AqidahViewState =
   | { kind: 'hub' }
   | { kind: 'module_list'; moduleId: AqidahModuleId }
   | { kind: 'chapter_reader'; chapter: AqidahChapter }
-  | { kind: 'asma' }
+  | { kind: 'asma'; initialNameNumber?: number; initialTab?: 'encyclopedia' | 'pairings' | 'memorization' | 'quiz' }
   | { kind: 'nawawi'; hadithNumber?: number };
 
 const MODULE_BRANCH_ID: Record<AqidahModuleId, string> = {
@@ -83,6 +83,16 @@ const MODULE_META: Record<
 function resolveAqidahView(branchId?: string): AqidahViewState {
   if (!branchId || branchId === 'all') return { kind: 'hub' };
   if (branchId === 'aqidah-asma' || branchId === 'asma') return { kind: 'asma' };
+  if (branchId === 'aqidah-asma:pairings' || branchId === 'asma-pairings') {
+    return { kind: 'asma', initialTab: 'pairings' };
+  }
+  if (branchId.startsWith('asma:') || branchId.startsWith('asma-')) {
+    const rawNum = Number(branchId.replace(/^asma[:-]/, ''));
+    return {
+      kind: 'asma',
+      initialNameNumber: Number.isFinite(rawNum) && rawNum >= 1 && rawNum <= 99 ? rawNum : undefined,
+    };
+  }
   if (branchId === 'nawawi' || branchId === 'nawawi-forty') return { kind: 'nawawi' };
   if (branchId.startsWith('nawawi-')) {
     const num = Number(branchId.replace('nawawi-', ''));
@@ -778,7 +788,10 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
           </div>
         </div>
 
-        <AsmaUlHusnaWorkspace />
+        <AsmaUlHusnaWorkspace
+          initialNameNumber={view.initialNameNumber}
+          initialTab={view.initialTab}
+        />
       </div>
     );
   }

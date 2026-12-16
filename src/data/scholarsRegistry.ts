@@ -7,9 +7,10 @@ import { SCHOLARS_09_10 } from './scholars09_10';
 import { SCHOLARS_11_12 } from './scholars11_12';
 import { SCHOLAR_13_TAYEB } from './scholar13_tayeb';
 import { SCHOLARS_14_15 } from './scholars14_15';
+import { SCHOLARS_16_18 } from './scholars16_18';
 
 /**
- * Extensible Grand Scholars' Library Registry (15 Al-Azhar / Sunni verified encyclopedias).
+ * Extensible Grand Scholars' Library Registry (18 Al-Azhar / Sunni verified encyclopedias).
  * Additional scholar modules can be appended here cleanly at any time.
  */
 export const SCHOLARS_ENCYCLOPEDIAS: ScholarEncyclopedia[] = [
@@ -21,6 +22,7 @@ export const SCHOLARS_ENCYCLOPEDIAS: ScholarEncyclopedia[] = [
   ...SCHOLARS_09_10,
   ...SCHOLARS_11_12,
   ...SCHOLARS_14_15,
+  ...SCHOLARS_16_18,
 ].sort((a, b) => a.order - b.order);
 
 export const SCHOLARS_MAP: Record<string, ScholarEncyclopedia> = Object.fromEntries(

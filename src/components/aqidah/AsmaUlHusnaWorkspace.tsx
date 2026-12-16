@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   Bookmark,
   BookmarkCheck,
@@ -7,8 +9,10 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  Crown,
   Heart,
   HelpCircle,
+  Layers,
   Palette,
   RefreshCw,
   Search,
@@ -37,16 +41,34 @@ import {
   type AsmaQuizQuestion,
   type AsmaSituationTag,
 } from '../../data/asmaUlHusnaDeepData';
+import {
+  ASMA_EXPANSION_UI_9,
+  ASMA_FOUNDATION_RULES,
+  ASMA_GREATEST_NAME_CARDS,
+  ASMA_PAIRED_DOSSIERS,
+  getAsmaHeartImpact,
+  parseAsmaQuranRef,
+} from '../../data/asmaUlHusnaExpansionData';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { formatDigits } from '../../lib/arabicDigits';
+import { downloadAsmaCardPng, printAsmaCardPdf } from '../../lib/asmaExportUtils';
+import type { SpeechSegment } from '../../lib/offlineSpeechService';
+import { recordReadingProgress } from '../../lib/readingProgressService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
+import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
+import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 
 type FilterValue = 'all' | 'favorites' | AsmaCategory;
-type WorkspaceTab = 'encyclopedia' | 'memorization' | 'quiz';
+export type AsmaWorkspaceTab = 'encyclopedia' | 'pairings' | 'memorization' | 'quiz';
+
+interface AsmaUlHusnaWorkspaceProps {
+  initialNameNumber?: number;
+  initialTab?: AsmaWorkspaceTab;
+}
 
 const CATEGORIES_ORDER: AsmaCategory[] = [
   'mercy_love',
@@ -57,20 +79,33 @@ const CATEGORIES_ORDER: AsmaCategory[] = [
   'creation_sovereignty',
 ];
 
-export const AsmaUlHusnaWorkspace: React.FC = () => {
+const NAMES_BY_NUMBER = new Map<number, AsmaUlHusnaItem>(
+  ASMA_UL_HUSNA.map((item) => [item.number, item])
+);
+
+const ITEMS_PER_PAGE = 18;
+
+export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
+  initialNameNumber,
+  initialTab,
+}) => {
   const { locale, lang, navigate } = useApp();
   const isAr = lang === 'ar';
   const copy = ASMA_UI_COPY[locale] || ASMA_UI_COPY.ar;
   const deepUi = ASMA_DEEP_UI[locale] || ASMA_DEEP_UI.en;
+  const expUi = ASMA_EXPANSION_UI_9[locale] || ASMA_EXPANSION_UI_9.en;
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('encyclopedia');
+  const [activeTab, setActiveTab] = useState<AsmaWorkspaceTab>(initialTab || 'encyclopedia');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterValue>('all');
   const [situationFilter, setSituationFilter] = useState<AsmaSituationTag | 'all'>('all');
+  const [page, setPage] = useState(1);
   const [favorites, setFavorites] = useState<number[]>(() => loadFavoriteAsmaIds());
   const [memorized, setMemorized] = useState<number[]>(() => loadMemorizedAsmaIds());
   const [showUnmemorizedOnly, setShowUnmemorizedOnly] = useState(false);
-  const [selectedName, setSelectedName] = useState<AsmaUlHusnaItem | null>(null);
+  const [selectedName, setSelectedName] = useState<AsmaUlHusnaItem | null>(() =>
+    initialNameNumber ? NAMES_BY_NUMBER.get(initialNameNumber) || null : null
+  );
   const [justSavedNum, setJustSavedNum] = useState<number | null>(null);
   const [copiedNum, setCopiedNum] = useState<number | null>(null);
 
@@ -85,8 +120,41 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
   useBodyScrollLock(Boolean(selectedName));
 
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (initialNameNumber) {
+      const found = NAMES_BY_NUMBER.get(initialNameNumber) || null;
+      if (found) {
+        setSelectedName(found);
+      }
+    }
+  }, [initialNameNumber]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, filter, situationFilter]);
+
+  const openNameDetail = (item: AsmaUlHusnaItem) => {
+    setSelectedName(item);
+    recordReadingProgress({
+      sectionId: 'aqidah',
+      titleAr: `أسماء الله الحسنى · ${item.arabic} (#${formatDigits(item.number, true)})`,
+      titleEn: `99 Names · ${item.transliteration} (#${item.number})`,
+      subtitleAr: 'موسوعة أسماء الله الحسنى الـ ٩٩ · العقيدة',
+      subtitleEn: '99 Beautiful Names of Allah · Islamic Creed',
+      routePath: `/encyclopedia/aqidah?branch=asma:${item.number}`,
+      itemId: `asma:${item.number}`,
+    });
+  };
+
   const nameOfTheDay = useMemo(() => getAsmaOfTheDay(new Date()), []);
   const nameOfTheDayProfile = useMemo(() => getAsmaDeepProfile(nameOfTheDay), [nameOfTheDay]);
+  const nameOfTheDayHeart = useMemo(() => getAsmaHeartImpact(nameOfTheDay.number), [nameOfTheDay]);
 
   const filteredNames = useMemo(() => {
     let list = ASMA_UL_HUSNA;
@@ -109,20 +177,30 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
     return list.filter((item) => {
       const profile = getAsmaDeepProfile(item);
+      const heart = getAsmaHeartImpact(item.number);
       return (
         normalizeArabicText(item.arabic).includes(normQ) ||
         normalizeArabicText(item.meaningAr).includes(normQ) ||
         normalizeArabicText(profile.linguisticsAndFaithAr).includes(normQ) ||
         normalizeArabicText(profile.servantShareAr).includes(normQ) ||
         normalizeArabicText(profile.whenToInvokeAr).includes(normQ) ||
+        normalizeArabicText(heart.heartImpactAr).includes(normQ) ||
         item.transliteration.toLowerCase().includes(lowQ) ||
         item.meaningEn.toLowerCase().includes(lowQ) ||
         profile.linguisticsAndFaithEn.toLowerCase().includes(lowQ) ||
         profile.whenToInvokeEn.toLowerCase().includes(lowQ) ||
+        heart.heartImpactEn.toLowerCase().includes(lowQ) ||
         String(item.number) === cleanQ
       );
     });
   }, [filter, situationFilter, favorites, query]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredNames.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedNames = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredNames.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredNames, safePage]);
 
   const hifzList = useMemo(() => {
     if (!showUnmemorizedOnly) return ASMA_UL_HUSNA;
@@ -149,9 +227,10 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
   const handleCopyDua = async (item: AsmaUlHusnaItem) => {
     const profile = getAsmaDeepProfile(item);
+    const heart = getAsmaHeartImpact(item.number);
     const text = isAr
-      ? `${item.arabic} — ${item.meaningAr}\nالبيان: ${profile.linguisticsAndFaithAr}\nحظّ العبد: ${profile.servantShareAr}\nالدعاء: ${profile.expandedDuaAr}\n(${item.quranRefAr})`
-      : `${item.arabic} (${item.transliteration}) — ${item.meaningEn}\nReflection: ${profile.linguisticsAndFaithEn}\nLiving the Name: ${profile.servantShareEn}\nDua: ${profile.expandedDuaEn}`;
+      ? `${item.arabic} — ${item.meaningAr}\nالبيان: ${profile.linguisticsAndFaithAr}\nأثر الاسم في القلب: ${heart.heartImpactAr}\nحظّ العبد: ${profile.servantShareAr}\nوقفة التدبّر اليومية: ${heart.contemplationActionAr}\nالدعاء: ${profile.expandedDuaAr}\n(${item.quranRefAr})`
+      : `${item.arabic} (${item.transliteration}) — ${item.meaningEn}\nReflection: ${profile.linguisticsAndFaithEn}\nHeart Impact: ${heart.heartImpactEn}\nLiving the Name: ${profile.servantShareEn}\nToday's Step: ${heart.contemplationActionEn}\nDua: ${profile.expandedDuaEn}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedNum(item.number);
@@ -163,14 +242,15 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
 
   const handleDesignCard = (item: AsmaUlHusnaItem) => {
     const profile = getAsmaDeepProfile(item);
+    const heart = getAsmaHeartImpact(item.number);
     queueStudioCardAndNavigate(
       {
         kicker: isAr
-          ? `من أسماء الله الحسنى (${item.number}/٩٩) · الزاهد`
+          ? `من أسماء الله الحسنى (${formatDigits(item.number, true)}/٩٩) · الزاهد`
           : `99 Names of Allah (${item.number}/99) · Al-Zahid`,
         mainText: isAr
-          ? `${item.arabic}\n${item.meaningAr}\n«${profile.expandedDuaAr}»`
-          : `${item.arabic} — ${item.transliteration}\n${item.meaningEn}\n"${profile.expandedDuaEn}"`,
+          ? `${item.arabic}\n${heart.heartImpactAr}\n«${profile.expandedDuaAr}»`
+          : `${item.arabic} — ${item.transliteration}\n${heart.heartImpactEn}\n"${profile.expandedDuaEn}"`,
         source: item.quranRefAr,
         isQuranText: false,
       },
@@ -206,10 +286,12 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
   const isDayFav = favorites.includes(nameOfTheDay.number);
   const isDayJustSaved = justSavedNum === nameOfTheDay.number;
   const memPercent = Math.round((memorized.length / ASMA_UL_HUSNA.length) * 100);
+  const PrevIcon = isAr ? ArrowRight : ArrowLeft;
+  const NextIcon = isAr ? ArrowLeft : ArrowRight;
 
   return (
     <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
-      {/* Compact Header + Progress + Name of the Day + 3 Clean Mode Tabs */}
+      {/* Compact Header + Progress + Name of the Day + 4 Clean Mode Tabs */}
       <div className="px-4 py-4 sm:px-6 sm:py-5 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
@@ -223,6 +305,11 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ShareDirectLinkButton
+              route={{ view: 'encyclopedia', slug: 'aqidah', branchId: 'aqidah-asma' }}
+              title={isAr ? 'موسوعة أسماء الله الحسنى الـ ٩٩ · الزاهد' : '99 Beautiful Names of Allah · Al-Zahid'}
+              compact
+            />
             <div className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
               <span>
@@ -242,45 +329,58 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
           </div>
         </div>
 
-        {/* 3 Clean Primary Mode Tabs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {/* 4 Clean Primary Mode Tabs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('encyclopedia')}
-            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
               activeTab === 'encyclopedia'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                 : 'bg-white/10 text-white/90 hover:bg-white/20'
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0" />
-            <span>{deepUi.tabEncyclopedia}</span>
+            <span className="truncate">{deepUi.tabEncyclopedia}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('pairings')}
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+              activeTab === 'pairings'
+                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                : 'bg-white/10 text-white/90 hover:bg-white/20'
+            }`}
+          >
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="truncate">{expUi.tabPairingsAndRules}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('memorization')}
-            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
               activeTab === 'memorization'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                 : 'bg-white/10 text-white/90 hover:bg-white/20'
             }`}
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{deepUi.tabMemorization}</span>
+            <span className="truncate">{deepUi.tabMemorization}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('quiz')}
-            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
               activeTab === 'quiz'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                 : 'bg-white/10 text-white/90 hover:bg-white/20'
             }`}
           >
             <HelpCircle className="w-4 h-4 shrink-0" />
-            <span>{deepUi.tabQuiz}</span>
+            <span className="truncate">{deepUi.tabQuiz}</span>
           </button>
         </div>
 
@@ -301,7 +401,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 <div className="flex flex-wrap items-baseline gap-3">
                   <button
                     type="button"
-                    onClick={() => setSelectedName(nameOfTheDay)}
+                    onClick={() => openNameDetail(nameOfTheDay)}
                     className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--zahed-gold)] hover:underline cursor-pointer"
                     dir="rtl"
                   >
@@ -314,9 +414,9 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 <p className="text-sm text-[var(--zahed-ivory)]/95 leading-relaxed">
                   {isAr ? nameOfTheDayProfile.linguisticsAndFaithAr : nameOfTheDayProfile.linguisticsAndFaithEn}
                 </p>
-                <p className="text-xs text-[var(--zahed-gold)]/95 leading-relaxed">
-                  <strong>{deepUi.servantShareTitle}:</strong>{' '}
-                  {isAr ? nameOfTheDayProfile.servantShareAr : nameOfTheDayProfile.servantShareEn}
+                <p className="text-xs text-emerald-300 leading-relaxed">
+                  <strong>{expUi.heartImpactTitle}:</strong>{' '}
+                  {isAr ? nameOfTheDayHeart.heartImpactAr : nameOfTheDayHeart.heartImpactEn}
                 </p>
                 <p className="text-xs text-[var(--zahed-ivory)]/85 leading-relaxed">
                   {copy.duaLabel}: {isAr ? nameOfTheDayProfile.expandedDuaAr : nameOfTheDayProfile.expandedDuaEn}
@@ -328,8 +428,8 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                   id={`asma-day-${nameOfTheDay.number}-${locale}`}
                   textAr={
                     isAr
-                      ? `${nameOfTheDay.arabic}. ${nameOfTheDayProfile.linguisticsAndFaithAr}. حظ العبد من الاسم: ${nameOfTheDayProfile.servantShareAr}. الدعاء: ${nameOfTheDayProfile.expandedDuaAr}`
-                      : `${nameOfTheDay.transliteration}. ${nameOfTheDayProfile.linguisticsAndFaithEn}. Living the name: ${nameOfTheDayProfile.servantShareEn}. Dua: ${nameOfTheDayProfile.expandedDuaEn}`
+                      ? `${nameOfTheDay.arabic}. ${nameOfTheDayProfile.linguisticsAndFaithAr}. أثر الاسم في القلب: ${nameOfTheDayHeart.heartImpactAr}. الدعاء: ${nameOfTheDayProfile.expandedDuaAr}`
+                      : `${nameOfTheDay.transliteration}. ${nameOfTheDayProfile.linguisticsAndFaithEn}. Heart impact: ${nameOfTheDayHeart.heartImpactEn}. Dua: ${nameOfTheDayProfile.expandedDuaEn}`
                   }
                   speechLang={isAr ? 'ar' : locale}
                   voiceStyle="dua"
@@ -381,12 +481,38 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
       {/* Focused Full-Page Selected Name Contemplation View */}
       {selectedName && (() => {
         const profile = getAsmaDeepProfile(selectedName);
+        const heart = getAsmaHeartImpact(selectedName.number);
+        const parsedQuran = parseAsmaQuranRef(selectedName.quranRefAr);
+        const pairedItems = heart.pairedWith
+          .map((n) => NAMES_BY_NUMBER.get(n))
+          .filter((x): x is AsmaUlHusnaItem => Boolean(x));
+
         const sourceList = activeTab === 'memorization' ? hifzList : filteredNames;
         const idxInList = sourceList.findIndex((n) => n.number === selectedName.number);
         const prevName = idxInList > 0 ? sourceList[idxInList - 1] : null;
         const nextName =
           idxInList >= 0 && idxInList < sourceList.length - 1 ? sourceList[idxInList + 1] : null;
         const isMem = memorized.includes(selectedName.number);
+
+        const speechSegments: SpeechSegment[] = [];
+        if (parsedQuran) {
+          speechSegments.push({
+            kind: 'quran',
+            ref: {
+              surah: parsedQuran.surah,
+              fromAyah: parsedQuran.ayah,
+              toAyah: parsedQuran.endAyah ?? parsedQuran.ayah,
+            },
+          });
+        }
+        speechSegments.push({
+          kind: 'tts',
+          text: isAr
+            ? `اسم الله ${selectedName.arabic}. ${profile.linguisticsAndFaithAr}. أثر الاسم في القلب ومحبة الله: ${heart.heartImpactAr}. حظ العبد من الاسم: ${profile.servantShareAr}. وقفة التدبر اليومية: ${heart.contemplationActionAr}. متى تدعو بهذا الاسم: ${profile.whenToInvokeAr}. الدعاء: ${profile.expandedDuaAr}`
+            : `${selectedName.transliteration}. ${profile.linguisticsAndFaithEn}. Impact on the heart: ${heart.heartImpactEn}. Living the Name: ${profile.servantShareEn}. Daily step: ${heart.contemplationActionEn}. When to invoke: ${profile.whenToInvokeEn}. Dua: ${profile.expandedDuaEn}`,
+          lang: isAr ? 'ar' : locale,
+          style: 'dua',
+        });
 
         return (
           <div
@@ -395,7 +521,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
             aria-label={selectedName.arabic}
             className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto flex flex-col"
           >
-            <div className="sticky top-0 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
+            <div className="sticky top-0 z-10 border-b border-emerald-700/35 bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
               <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -408,16 +534,27 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
                   #{formatDigits(selectedName.number, isAr)} / {formatDigits(ASMA_UL_HUSNA.length, isAr)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedName(null);
-                    navigate({ view: 'home' });
-                  }}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] cursor-pointer hover:border-[var(--zahed-gold)]"
-                >
-                  {isAr ? 'الرئيسية' : 'Home'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <ShareDirectLinkButton
+                    route={{ view: 'encyclopedia', slug: 'aqidah', branchId: `asma:${selectedName.number}` }}
+                    title={
+                      isAr
+                        ? `${selectedName.arabic} — أسماء الله الحسنى · الزاهد`
+                        : `${selectedName.transliteration} — 99 Names of Allah · Al-Zahid`
+                    }
+                    compact
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedName(null);
+                      navigate({ view: 'home' });
+                    }}
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] cursor-pointer hover:border-[var(--zahed-gold)]"
+                  >
+                    {isAr ? 'الرئيسية' : 'Home'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -427,16 +564,22 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 speechId={`asma-detail-deep-${selectedName.number}-${locale}`}
                 speechText={
                   isAr
-                    ? `${selectedName.arabic}. ${profile.linguisticsAndFaithAr}. حظ العبد من الاسم: ${profile.servantShareAr}. متى تدعو بهذا الاسم: ${profile.whenToInvokeAr}. الدعاء: ${profile.expandedDuaAr}`
-                    : `${selectedName.transliteration}. ${profile.linguisticsAndFaithEn}. Living the Name: ${profile.servantShareEn}. When to invoke: ${profile.whenToInvokeEn}. Dua: ${profile.expandedDuaEn}`
+                    ? `${selectedName.arabic}. ${profile.linguisticsAndFaithAr}. ${heart.heartImpactAr}. ${profile.expandedDuaAr}`
+                    : `${selectedName.transliteration}. ${profile.linguisticsAndFaithEn}. ${heart.heartImpactEn}. ${profile.expandedDuaEn}`
                 }
+                speechSegments={speechSegments}
                 speechLang={isAr ? 'ar' : locale}
                 voiceStyle="dua"
+                audioHint={parsedQuran ? expUi.jibrilRecitationNote : undefined}
                 onCopy={() => handleCopyDua(selectedName)}
                 copied={copiedNum === selectedName.number}
                 copyLabel={copy.copyDua}
                 copiedLabel={copy.copied}
                 exportRowLabel={isAr ? 'حفظ وتصدير:' : 'Export:'}
+                onExportImage={() => downloadAsmaCardPng(selectedName, profile, heart, isAr)}
+                exportImageLabel={expUi.exportImage}
+                onExportPdf={() => printAsmaCardPdf(selectedName, profile, heart, isAr)}
+                exportPdfLabel={expUi.exportPdf}
                 onOpenStudio={() => {
                   const target = selectedName;
                   setSelectedName(null);
@@ -527,7 +670,30 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 )}
               </div>
 
-              {/* 2. Servant's Share (Practical Daily Ethics) & When to Invoke */}
+              {/* 2. NEW — Heart Impact & Love of Allah + Daily Contemplation Action */}
+              <div className="rounded-2xl border border-emerald-700/35 bg-gradient-to-br from-emerald-950/10 via-[var(--bg-surface)] to-[var(--zahed-gold)]/10 p-4 sm:p-5 space-y-3">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5">
+                    <Heart className="w-4 h-4 shrink-0" />
+                    <span>{expUi.heartImpactTitle}</span>
+                  </div>
+                  <p className="text-sm sm:text-base text-[var(--text-primary)] leading-relaxed">
+                    {isAr ? heart.heartImpactAr : heart.heartImpactEn}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-emerald-700/20 space-y-1">
+                  <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>{expUi.contemplationActionTitle}</span>
+                  </div>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {isAr ? heart.contemplationActionAr : heart.contemplationActionEn}
+                  </p>
+                </div>
+              </div>
+
+              {/* 3. Servant's Share & When to Invoke */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div className="rounded-2xl border border-emerald-700/30 bg-emerald-950/5 dark:bg-emerald-950/25 p-4 space-y-2">
                   <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5">
@@ -560,16 +726,29 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 </div>
               </div>
 
-              {/* 3. Quran Evidence & Expanded Devotional Dua */}
+              {/* 4. Quran Evidence (with interactive 9-language Tafsir Drawer!) & Expanded Devotional Dua */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-1.5">
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2.5">
                   <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4" />
                     <span>{copy.quranEvidence}</span>
                   </div>
-                  <p className="font-editorial text-base text-[var(--text-primary)] leading-relaxed" dir="rtl">
+                  <p className="font-editorial text-base sm:text-lg text-[var(--text-primary)] leading-relaxed" dir="rtl">
                     {selectedName.quranRefAr}
                   </p>
+                  {parsedQuran && (
+                    <div className="pt-1">
+                      <QuranVerseTafsirButton
+                        surah={parsedQuran.surah}
+                        ayah={parsedQuran.ayah}
+                        endAyah={parsedQuran.endAyah}
+                        surahNameAr={parsedQuran.surahNameAr}
+                        surahNameEn={parsedQuran.surahNameEn}
+                        arabicText={parsedQuran.verseTextAr}
+                        compact
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 space-y-1.5">
@@ -587,12 +766,36 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 </div>
               </div>
 
+              {/* 5. Clickable Paired & Related Names */}
+              {pairedItems.length > 0 && (
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+                  <div className="text-xs font-bold text-[var(--text-secondary)]">
+                    {expUi.pairedNamesLabel}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {pairedItems.map((rel) => (
+                      <button
+                        key={rel.number}
+                        type="button"
+                        onClick={() => openNameDetail(rel)}
+                        className="px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span className="font-editorial text-sm" dir="rtl">
+                          {rel.arabic}
+                        </span>
+                        <span className="text-[11px] opacity-75">({rel.transliteration})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Prev / Next Name Navigation */}
               <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={!prevName}
-                  onClick={() => prevName && setSelectedName(prevName)}
+                  onClick={() => prevName && openNameDetail(prevName)}
                   className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                 >
                   {prevName ? `${isAr ? 'السابق:' : 'Prev:'} ${prevName.arabic}` : isAr ? 'السابق' : 'Prev'}
@@ -600,7 +803,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                 <button
                   type="button"
                   disabled={!nextName}
-                  onClick={() => nextName && setSelectedName(nextName)}
+                  onClick={() => nextName && openNameDetail(nextName)}
                   className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold disabled:opacity-40 cursor-pointer"
                 >
                   {nextName ? `${isAr ? 'التالي:' : 'Next:'} ${nextName.arabic}` : isAr ? 'التالي' : 'Next'}
@@ -611,7 +814,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         );
       })()}
 
-      {/* TAB 1: FULL 99 NAMES ENCYCLOPEDIA */}
+      {/* TAB 1: FULL 99 NAMES ENCYCLOPEDIA (WITH CLEAN 9-LANGUAGE PAGINATION) */}
       {activeTab === 'encyclopedia' && (
         <div className="p-4 sm:p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
@@ -665,116 +868,166 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
             <span>{copy.showingCount(filteredNames.length, ASMA_UL_HUSNA.length)}</span>
-            {(query.trim() || filter !== 'all' || situationFilter !== 'all') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setFilter('all');
-                  setSituationFilter('all');
-                }}
-                className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
-              >
-                {copy.resetFilter}
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {totalPages > 1 && (
+                <span className="font-bold text-[var(--accent-secondary)] tabular-nums">
+                  {expUi.pageLabel(safePage, totalPages)}
+                </span>
+              )}
+              {(query.trim() || filter !== 'all' || situationFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setFilter('all');
+                    setSituationFilter('all');
+                  }}
+                  className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
+                >
+                  {copy.resetFilter}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* 99 Names Grid */}
-          {filteredNames.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {filteredNames.map((item) => {
-                const isFav = favorites.includes(item.number);
-                const isMem = memorized.includes(item.number);
-                const isSelected = selectedName?.number === item.number;
-                const isJustSaved = justSavedNum === item.number;
+          {/* 99 Names Grid (Paginated 18 per page) */}
+          {paginatedNames.length > 0 ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {paginatedNames.map((item) => {
+                  const isFav = favorites.includes(item.number);
+                  const isMem = memorized.includes(item.number);
+                  const isSelected = selectedName?.number === item.number;
+                  const isJustSaved = justSavedNum === item.number;
 
-                return (
-                  <div
-                    key={item.number}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedName(item)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedName(item);
-                      }
-                    }}
-                    className={`text-start p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                      isSelected
-                        ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] shadow-md'
-                        : isMem
-                          ? 'border-emerald-600/45 bg-emerald-950/5 dark:bg-emerald-950/20 hover:border-[var(--accent-gold)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span
-                        className={`text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
-                          isSelected ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        <span>#{formatDigits(item.number, isAr)}</span>
-                        {isMem && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
-                      </span>
+                  return (
+                    <div
+                      key={item.number}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openNameDetail(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openNameDetail(item);
+                        }
+                      }}
+                      className={`text-start p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                        isSelected
+                          ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] shadow-md'
+                          : isMem
+                            ? 'border-emerald-600/45 bg-emerald-950/5 dark:bg-emerald-950/20 hover:border-[var(--accent-gold)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                            isSelected ? 'text-[var(--zahed-gold)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          <span>#{formatDigits(item.number, isAr)}</span>
+                          {isMem && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+                        </span>
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleFavorite(item.number, e)}
-                        aria-label={isFav ? copy.savedFavorite : copy.saveFavorite}
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                          isJustSaved
-                            ? 'bg-emerald-600 text-white'
-                            : isFav
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleFavorite(item.number, e)}
+                          aria-label={isFav ? copy.savedFavorite : copy.saveFavorite}
+                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                            isJustSaved
+                              ? 'bg-emerald-600 text-white'
+                              : isFav
+                                ? 'text-[var(--zahed-gold)]'
+                                : isSelected
+                                  ? 'text-white/60 hover:text-white'
+                                  : 'text-[var(--text-muted)] hover:text-[var(--accent-secondary)]'
+                          }`}
+                        >
+                          {isJustSaved ? (
+                            <span>{copy.savedToast}</span>
+                          ) : isFav ? (
+                            <BookmarkCheck className="w-3.5 h-3.5" />
+                          ) : (
+                            <Bookmark className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div
+                          className={`font-editorial text-xl sm:text-2xl font-bold leading-snug ${
+                            isSelected
                               ? 'text-[var(--zahed-gold)]'
-                              : isSelected
-                                ? 'text-white/60 hover:text-white'
-                                : 'text-[var(--text-muted)] hover:text-[var(--accent-secondary)]'
-                        }`}
-                      >
-                        {isJustSaved ? (
-                          <span>{copy.savedToast}</span>
-                        ) : isFav ? (
-                          <BookmarkCheck className="w-3.5 h-3.5" />
-                        ) : (
-                          <Bookmark className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                              : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]'
+                          }`}
+                          dir="rtl"
+                        >
+                          {item.arabic}
+                        </div>
+                        <div
+                          className={`text-[11px] font-semibold ${
+                            isSelected ? 'text-[var(--zahed-ivory)]/80' : 'text-[var(--accent-secondary)]'
+                          }`}
+                        >
+                          {item.transliteration}
+                        </div>
+                        <p
+                          className={`text-xs line-clamp-2 leading-relaxed ${
+                            isSelected ? 'text-[var(--zahed-ivory)]/90' : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {isAr ? item.meaningAr : item.meaningEn}
+                        </p>
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div className="space-y-1">
-                      <div
-                        className={`font-editorial text-xl sm:text-2xl font-bold leading-snug ${
-                          isSelected
-                            ? 'text-[var(--zahed-gold)]'
-                            : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]'
+              {totalPages > 1 && (
+                <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  >
+                    <PrevIcon className="w-3.5 h-3.5" />
+                    <span>{expUi.prevPage}</span>
+                  </button>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pNum) => (
+                      <button
+                        key={pNum}
+                        type="button"
+                        onClick={() => setPage(pNum)}
+                        className={`min-w-[34px] h-[34px] rounded-lg text-xs font-bold tabular-nums cursor-pointer transition-colors ${
+                          pNum === safePage
+                            ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                            : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
                         }`}
-                        dir="rtl"
                       >
-                        {item.arabic}
-                      </div>
-                      <div
-                        className={`text-[11px] font-semibold ${
-                          isSelected ? 'text-[var(--zahed-ivory)]/80' : 'text-[var(--accent-secondary)]'
-                        }`}
-                      >
-                        {item.transliteration}
-                      </div>
-                      <p
-                        className={`text-xs line-clamp-2 leading-relaxed ${
-                          isSelected ? 'text-[var(--zahed-ivory)]/90' : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {isAr ? item.meaningAr : item.meaningEn}
-                      </p>
-                    </div>
+                        {formatDigits(pNum, isAr)}
+                      </button>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  >
+                    <span>{expUi.nextPage}</span>
+                    <NextIcon className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center space-y-2">
               <p className="text-sm text-[var(--text-secondary)]">{copy.noResults}</p>
@@ -794,7 +1047,228 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: INTERACTIVE HIFZ & REFLECTION TRACKER */}
+      {/* TAB 2: PAIRED NAMES IN THE QURAN + 6 GOLDEN RULES + GREATEST NAME */}
+      {activeTab === 'pairings' && (
+        <div className="p-4 sm:p-6 space-y-8">
+          {/* Section A: Greatest Name of Allah Highlight */}
+          <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-gradient-to-br from-[var(--zahed-petrol)]/8 via-[var(--bg-canvas)] to-[var(--zahed-gold)]/10 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+                  <Crown className="w-4 h-4" />
+                  <span>{expUi.greatestNameTitle}</span>
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {expUi.greatestNameSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'greatest_name' })
+                }
+                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{expUi.openGreatestNameDuasBtn}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {ASMA_GREATEST_NAME_CARDS.map((card) => (
+                <div
+                  key={card.id}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <div
+                      className="font-editorial text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]"
+                      dir={isAr ? 'rtl' : 'ltr'}
+                    >
+                      {isAr ? card.namesAr : card.namesEn}
+                    </div>
+                    <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+                      {isAr ? card.summaryAr : card.summaryEn}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      {isAr ? card.sourceAr : card.sourceEn}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
+                    {card.relatedNumbers.map((num) => {
+                      const target = NAMES_BY_NUMBER.get(num);
+                      if (!target) return null;
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => openNameDetail(target)}
+                          className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer"
+                        >
+                          {target.arabic}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Section B: 10 Quranic Paired Names Studies */}
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-editorial text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                {expUi.pairingsSectionTitle}
+              </h3>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                {expUi.pairingsSectionSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {ASMA_PAIRED_DOSSIERS.map((pair) => {
+                const pairSpeechSegments: SpeechSegment[] = [
+                  { kind: 'quran', ref: { surah: pair.surah, fromAyah: pair.ayah, toAyah: pair.ayah } },
+                  {
+                    kind: 'tts',
+                    text: isAr
+                      ? `${pair.pairTitleAr}. ${pair.secretAr}. ${pair.heartFruitAr}. ${pair.duaAr}`
+                      : `${pair.pairTitleEn}. ${pair.secretEn}. ${pair.heartFruitEn}. ${pair.duaEn}`,
+                    lang: isAr ? 'ar' : locale,
+                    style: 'dua',
+                  },
+                ];
+                return (
+                  <article
+                    key={pair.id}
+                    className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-editorial text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-snug">
+                          {isAr ? pair.pairTitleAr : pair.pairTitleEn}
+                        </h4>
+                        <SpeakArabicButton
+                          id={`asma-pair-${pair.id}-${locale}`}
+                          textAr={isAr ? pair.secretAr : pair.secretEn}
+                          segments={pairSpeechSegments}
+                          speechLang={isAr ? 'ar' : locale}
+                          voiceStyle="dua"
+                          compact
+                        />
+                      </div>
+
+                      <div className="rounded-xl border border-[var(--accent-gold-line)]/60 bg-[var(--bg-surface)] p-3 space-y-2">
+                        <p className="font-editorial text-base text-[var(--text-primary)] leading-relaxed" dir="rtl">
+                          ﴿{pair.verseAr}﴾
+                        </p>
+                        {!isAr && (
+                          <p className="text-xs italic text-[var(--text-secondary)]">“{pair.verseEn}”</p>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                            {isAr
+                              ? `${pair.surahNameAr}: ${formatDigits(pair.ayah, true)}`
+                              : `${pair.surahNameEn} (${pair.surah}:${pair.ayah})`}
+                          </span>
+                          <QuranVerseTafsirButton
+                            surah={pair.surah}
+                            ayah={pair.ayah}
+                            surahNameAr={pair.surahNameAr}
+                            surahNameEn={pair.surahNameEn}
+                            arabicText={pair.verseAr}
+                            fallbackTranslationEn={pair.verseEn}
+                            compact
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                          {expUi.pairingSecretLabel}
+                        </div>
+                        <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+                          {isAr ? pair.secretAr : pair.secretEn}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-emerald-700/25 bg-emerald-950/5 dark:bg-emerald-950/20 p-3 space-y-1">
+                        <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                          {expUi.pairingHeartFruitLabel}
+                        </div>
+                        <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+                          {isAr ? pair.heartFruitAr : pair.heartFruitEn}
+                        </p>
+                      </div>
+
+                      <p className="font-scripture text-sm text-[var(--text-secondary)] leading-relaxed">
+                        {isAr ? pair.duaAr : pair.duaEn}
+                      </p>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[var(--border-hairline)] flex flex-wrap gap-2">
+                      {pair.nameNumbers.map((num) => {
+                        const target = NAMES_BY_NUMBER.get(num);
+                        if (!target) return null;
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => openNameDetail(target)}
+                            className="px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <span>{expUi.openNameBtn}:</span>
+                            <span className="font-editorial text-sm">{target.arabic}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section C: 6 Golden Scholarly Rules */}
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-editorial text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                {expUi.rulesSectionTitle}
+              </h3>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                {expUi.rulesSectionSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {ASMA_FOUNDATION_RULES.map((rule) => (
+                <div
+                  key={rule.id}
+                  className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] text-xs font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
+                      {formatDigits(rule.number, isAr)}
+                    </span>
+                    <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug">
+                      {isAr ? rule.titleAr : rule.titleEn}
+                    </h4>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {isAr ? rule.bodyAr : rule.bodyEn}
+                  </p>
+                  <div className="text-[11px] font-semibold text-[var(--accent-secondary)] pt-1">
+                    {isAr ? rule.evidenceAr : rule.evidenceEn}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: INTERACTIVE HIFZ & REFLECTION TRACKER */}
       {activeTab === 'memorization' && (
         <div className="p-4 sm:p-6 space-y-5">
           <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-3">
@@ -845,7 +1319,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {hifzList.map((item) => {
               const isMem = memorized.includes(item.number);
-              const profile = getAsmaDeepProfile(item);
+              const heart = getAsmaHeartImpact(item.number);
               return (
                 <div
                   key={item.number}
@@ -858,7 +1332,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedName(item)}
+                      onClick={() => openNameDetail(item)}
                       className="text-start space-y-0.5 cursor-pointer group"
                     >
                       <div className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
@@ -887,7 +1361,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                    {isAr ? profile.servantShareAr : profile.servantShareEn}
+                    {isAr ? heart.heartImpactAr : heart.heartImpactEn}
                   </p>
                 </div>
               );
@@ -896,7 +1370,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: INTERACTIVE 10-QUESTION QUIZ */}
+      {/* TAB 4: INTERACTIVE 10-QUESTION QUIZ */}
       {activeTab === 'quiz' && (
         <div className="p-4 sm:p-6 space-y-5">
           <div className="max-w-2xl mx-auto space-y-4">
@@ -1006,7 +1480,7 @@ export const AsmaUlHusnaWorkspace: React.FC = () => {
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => setSelectedName(q.target)}
+                            onClick={() => openNameDetail(q.target)}
                             className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
                           >
                             {isAr ? 'فتح الشرح الكامل لهذا الاسم' : 'Open full lesson for this Name'}

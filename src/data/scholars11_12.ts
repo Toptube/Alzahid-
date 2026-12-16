@@ -468,6 +468,324 @@ export const SCHOLARS_11_12: ScholarEncyclopedia[] = [
           },
         ],
       },
+      {
+        id: 'ghazali-hujjat-v4-ihya-ibadat',
+        number: 4,
+        classification: 'tazkiyah',
+        title: loc8(
+          'المجلد الرابع: إحياء علوم الدين — ربع العبادات الكامل (مُنقّحاً)',
+          'Volume 4: Ihya’ Ulum al-Din — Complete Quarter of Worship (Vetted)',
+          'Volume 4 : Ihyâ’ ‘Ulûm al-Dîn — Le Quart des Adorations (vérifié)',
+          'Deel 4: Ihya’ Ulum al-Din — Het Kwartier van Aanbidding (geverifieerd)',
+          'Band 4: Ihya’ Ulum al-Din — Das Viertel der Gottesdienste (geprüft)',
+          '4. Cilt: İhyâü Ulûmi’d-Dîn — İbadetler Bölümü (Sahih Delillerle)',
+          'Jilid 4: Ihya’ Ulumuddin — Rubu’ Ibadat Lengkap (Terverifikasi)',
+          'Volume 4: Ihya’ Ulum al-Din — Il Quarto del Culto (verificato)',
+          'Volumen 4: Ihya’ Ulum al-Din — Cuarto de las Adoraciones (verificado)'
+        ),
+        subtitle: loc8(
+          'العلم، الطهارة، أسرار الصلاة والزكاة والصيام والحج، آداب تلاوة القرآن، الأذكار والدعوات وترتيب الأوراد',
+          'Knowledge, purity, inner spirit of prayer, Zakah, fasting, Hajj, Quran recitation, remembrance, and daily spiritual routines',
+          'Science, pureté, esprit de la prière, Zakat, jeûne, Hajj, récitation du Coran et évocations',
+          'Kennis, reinheid, geest van gebed, Zakaat, vasten, Hadj, Koranrecitatie en dagelijkse dhikr',
+          'Wissen, Reinheit, Geist von Gebet, Zakat, Fasten, Hadsch, Koranrezitation und täglichem Gedenken',
+          'İlim, taharet, namaz, zekât, oruç, hac sırları, Kur’an tilaveti ve günlük evrad düzeni',
+          'Ilmu, taharah, rahasia salat, zakat, puasa, haji, adab tilawah Al-Qur’an, dan wirid harian',
+          'Scienza, purezza, spirito di preghiera, Zakat, digiuno, Hajj, recitazione del Corano e ricordi',
+          'Ciencia, pureza, espíritu de la oración, Zakah, ayuno, Hajj, recitación del Corán y recuerdos'
+        ),
+        chapters: [
+          {
+            id: 'ghazali-hujjat-v4-c1',
+            category: 'tazkiyah',
+            title: loc8(
+              'ربع العبادات: روح الطهارة والزكاة والصيام وتلاوة القرآن وترتيب الأوراد',
+              'Quarter of Worship: Spirit of Purity, Zakah, Fasting, Quran & Daily Devotions',
+              'Quart des Adorations : esprit de la pureté, Zakat, jeûne, Coran et oraisons',
+              'Kwartier van Aanbidding: geest van reinheid, Zakaat, vasten, Koran en dagelijkse litanieën',
+              'Viertel der Gottesdienste: Geist von Reinheit, Zakat, Fasten, Koran und täglichen Andachten',
+              'İbadetler Bölümü: Taharet, Zekât, Oruç, Kur’an Tilaveti ve Vakitlerin İhyası',
+              'Rubu’ Ibadat: Ruh Taharah, Zakat, Puasa, Tilawah Al-Qur’an & Pengaturan Wirid',
+              'Quarto del Culto: spirito di purezza, Zakat, digiuno, Corano e devozioni',
+              'Cuarto de Adoraciones: espíritu de pureza, Zakah, ayuno, Corán y devociones diarias'
+            ),
+            summary: loc8(
+              'خلاصة الكتب العشرة لربع العبادات في «إحياء علوم الدين» (مُخرّجة الأحاديث على منهج الحافظ العراقي والأزهر): كيف تتحول كل عبادة إلى حياة للقلب.',
+              'Comprehensive synthesis of the ten books of Ihya’s Quarter of Worship (verified with al-Iraqi’s Hadith scholarship): transforming every ritual into living nourishment for the heart.',
+              'Synthèse des dix livres du Quart des Adorations de l’Ihyâ’ vérifiés par la Sunna authentique.',
+              'Samenvatting van de tien boeken van het Kwartier van Aanbidding in de Ihya’, getoetst aan sahih Hadith.',
+              'Synthese der zehn Bücher des Gottesdienst-Viertels der Ihya’, geprüft anhand authentischer Hadithe.',
+              'İhyâ’nın İbadetler çeyreğindeki on kitabın sahih hadislerle tahriçli özeti.',
+              'Intisari sepuluh kitab Rubu’ Ibadat dalam Ihya’ Ulumuddin yang ditakhrij dengan hadis sahih.',
+              'Sintesi dei dieci libri del Quarto del Culto dell’Ihya’ verificati con Hadith autentici.',
+              'Síntesis de los diez libros del Cuarto de Adoraciones del Ihya’ verificados con Hadices auténticos.'
+            ),
+            bodyAr:
+              'يضمّ «ربع العبادات» — وهو الربع الأول من موسوعة «إحياء علوم الدين» — عشرة كتب متكاملة: العلم، قواعد العقائد، أسرار الطهارة، أسرار الصلاة، أسرار الزكاة، أسرار الصوم، أسرار الحج، آداب تلاوة القرآن، الأذكار والدعوات، وترتيب الأوراد في الأوقات.\n\nويُعلّم الإمام الغزالي أن للعبادة ظاهراً فقهياً لا بدّ من إتقانه، وباطناً قلبياً هو روحها: فالطهارة تطهير للجوارح ثم للقلب من الحقد والغل، والصيام صوم البطن ثم صوم اللسان والسمع والبصر عن الحرام، وتلاوة القرآن استحضار أن الله يخاطبك بآياته، وترتيب الأوراد يُحفظ به الوقت فيُبارك الله في عمر المؤمن.',
+            bodyEn:
+              'The Quarter of Worship—the first of the four quarters of “Ihya’ Ulum al-Din”—comprises ten integrated books: Knowledge, Foundations of Creed, Purity, Prayer, Zakah, Fasting, Hajj, Quran Recitation, Remembrances & Supplications, and Organizing Daily Devotions.\n\nImam al-Ghazali teaches that every act of worship combines outward legal precision with an inward spirit: purity cleanses both limbs and heart from rancor; fasting restrains both appetite and tongue; reciting the Quran means listening as though Allah addresses you directly; and organizing daily devotions sanctifies time itself.',
+            keyRulingsAr: [
+              'إتقان ظاهر العبادة الفقهي شرط لصحتها، وإحياء باطنها القلبي سبب لقبولها وأثرها.',
+              'تنظيم الأوقات بين العمل والذكر والقرآن وصلاة الجماعة يمنح اليوم بركة وسكينة.',
+            ],
+            keyRulingsEn: [
+              'Outward legal accuracy ensures validity, while inward presence brings worship to life.',
+              'Structuring the day harmoniously across work, Quran, and remembrance brings lasting calm.',
+            ],
+            proof: {
+              type: 'quran',
+              textAr: '﴿أَفَلَا يَتَدَبَّرُونَ الْقُرْآنَ أَمْ عَلَىٰ قُلُوبٍ أَقْفَالُهَا﴾',
+              translationEn: '“Do they not then reflect upon the Quran, or are there locks upon their hearts?”',
+              sourceAr: 'سورة محمد — الآية ٢٤',
+              sourceEn: 'Surah Muhammad (47:24)',
+            },
+            sourceCitationAr: 'إحياء علوم الدين (ربع العبادات الكامل — الكتب ١–١٠) — الإمام الغزالي',
+            sourceCitationEn: 'Ihya’ Ulum al-Din (Complete Quarter of Worship, Books 1–10) — Imam al-Ghazali',
+            azharVerificationNoteAr: 'مُنقّح بتخريج الحافظ العراقي ومقتصر على الآيات والأحاديث الصحيحة المعتمدة.',
+            azharVerificationNoteEn: 'Vetted via al-Hafiz al-Iraqi’s verification and strictly grounded in Sahih proofs.',
+            keywords: ['إحياء علوم الدين', 'ربع العبادات', 'الغزالي', 'ترتيب الأوراد', 'تلاوة القرآن'],
+          },
+        ],
+      },
+      {
+        id: 'ghazali-hujjat-v5-ihya-adat',
+        number: 5,
+        classification: 'tazkiyah',
+        title: loc8(
+          'المجلد الخامس: إحياء علوم الدين — ربع العادات الكامل (آداب الحياة والمعاش)',
+          'Volume 5: Ihya’ Ulum al-Din — Complete Quarter of Daily Customs & Social Ethics',
+          'Volume 5 : Ihyâ’ ‘Ulûm al-Dîn — Le Quart des Coutumes et de l’Éthique Sociale',
+          'Deel 5: Ihya’ Ulum al-Din — Het Kwartier van Dagelijkse Zeden en Sociale Ethiek',
+          'Band 5: Ihya’ Ulum al-Din — Das Viertel der Lebensgewohnheiten und Sozialethik',
+          '5. Cilt: İhyâü Ulûmi’d-Dîn — Âdetler ve Toplumsal Hayat Adabı Bölümü',
+          'Jilid 5: Ihya’ Ulumuddin — Rubu’ Adat & Etika Kehidupan Sehari-hari',
+          'Volume 5: Ihya’ Ulum al-Din — Il Quarto delle Consuetudini e dell’Etica Sociale',
+          'Volumen 5: Ihya’ Ulum al-Din — Cuarto de las Costumbres y Ética Social'
+        ),
+        subtitle: loc8(
+          'آداب الأكل، النكاح والأسرة، الكسب الحلال، الحلال والحرام، الألفة والأخوّة والصحبة، العزلة والسفر، والأمر بالمعروف',
+          'Etiquette of dining, marriage & family, lawful earning, Halal & Haram, brotherhood & friendship, travel, and constructive social reform',
+          'Éthique des repas, du mariage, du gain licite, de la fraternité, du voyage et du conseil bienveillant',
+          'Etiquette van eten, huwelijk, eerlijk inkomen, broederschap, reizen en maatschappelijke zorg',
+          'Etikette des Essens, der Ehe, des rechtmäßigen Erwerbs, der Freundschaft, des Reisens und des Gemeinwohls',
+          'Yemek, aile, helal kazanç, kardeşlik, yolculuk ve iyiliği emretme adabı',
+          'Adab makan, pernikahan, mencari nafkah halal, persaudaraan, safar, dan amar makruf',
+          'Etichetta dei pasti, matrimonio, guadagno lecito, fratellanza, viaggio e bene comune',
+          'Etiqueta al comer, matrimonio, sustento lícito, hermandad, viajes y bien común'
+        ),
+        chapters: [
+          {
+            id: 'ghazali-hujjat-v5-c1',
+            category: 'tazkiyah',
+            title: loc8(
+              'ربع العادات: تحويل الكسب والزواج والصحبة والطعام إلى عبادات راقية',
+              'Quarter of Customs: Elevating Work, Marriage, Friendship & Daily Habits into Worship',
+              'Quart des Coutumes : élever le travail, le mariage et l’amitié au rang d’adoration',
+              'Kwartier van Zeden: werk, huwelijk en vriendschap verheffen tot aanbidding',
+              'Viertel der Gewohnheiten: Arbeit, Ehe und Freundschaft zum Gottesdienst erheben',
+              'Âdetler Bölümü: Helal Kazanç, Aile ve Dostluğu İbadete Dönüştürmek',
+              'Rubu’ Adat: Mengubah Nafkah, Pernikahan & Persahabatan Menjadi Ibadah',
+              'Quarto delle Consuetudini: elevare lavoro, matrimonio e amicizia a culto',
+              'Cuarto de Costumbres: elevar el trabajo, el matrimonio y la amistad a adoración'
+            ),
+            summary: loc8(
+              'خلاصة الكتب العشرة لربع العادات في «إحياء علوم الدين»: كيف تُحوّل النية الصالحة والأمانة والأخوّة والرحمة كل تفاصيل الحياة اليومية إلى قُربة.',
+              'Synthesis of all ten books of Ihya’s Quarter of Daily Customs: how pure intention, honesty in business, marital kindness, and loyal friendship transform ordinary daily life into worship.',
+              'Synthèse des dix livres du Quart des Coutumes : intention pure, honnêteté professionnelle et fraternité.',
+              'Samenvatting van de tien boeken van het Kwartier van Zeden: eerlijk werk, gezinsharmonie en vriendschap.',
+              'Synthese der zehn Bücher des Gewohnheits-Viertels: ehrlicher Erwerb, Ehe und Freundschaft.',
+              'İhyâ’nın Âdetler çeyreğindeki on kitabın özeti: helal kazanç, aile huzuru ve sadık dostluk.',
+              'Intisari sepuluh kitab Rubu’ Adat: niat lurus, kejujuran usaha, keluarga sakinah, dan persaudaraan.',
+              'Sintesi dei dieci libri del Quarto delle Consuetudini: lavoro onesto, famiglia e fratellanza.',
+              'Síntesis de los diez libros del Cuarto de Costumbres: intención pura, comercio honesto y hermandad.'
+            ),
+            bodyAr:
+              'يُثبت الإمام الغزالي في «ربع العادات» (١٠ كتب: آداب الأكل، آداب النكاح، آداب الكسب والمعاش، الحلال والحرام، آداب الألفة والأخوّة والصحبة، آداب العزلة، آداب السفر، السماع والوجد بضوابطه، الأمر بالمعروف والنهي عن المنكر، وآداب المعيشة وأخلاق النبوة) أن الإسلام دين حياة وعمران لا انعزال.\n\nفالتاجر الصادق الأمين الذي يتعلم فقه البيع ويُنصف الناس في عمله في عبادة، والزوج الرحيم بأهله في عبادة، والصديق الوفي الذي يستر عيب أخيه وينصحه بالرفق في عبادة، والأمر بالمعروف يُقام بالحكمة والرفق والقدوة لا بالغلظة.',
+            bodyEn:
+              'Across the ten books of the Quarter of Daily Customs—covering dining, marriage, ethical commerce, Halal & Haram, brotherhood, solitude, travel, moral reform, and Prophetic living—Imam al-Ghazali demonstrates that Islam sanctifies active, constructive life rather than withdrawal.\n\nThe honest merchant who learns fair trade is in worship; the compassionate spouse serving family is in worship; the loyal friend who counsels gently and protects dignity is in worship; and encouraging good is practiced with wisdom and kindness, never harshness.',
+            keyRulingsAr: [
+              'طلب الكسب الحلال والإتقان والأمانة فيه فرضُ كفاية وعبادةٌ يُؤجر عليها المسلم.',
+              'حقوق الأخوّة الصادقة: الإيثار، ستر العيب، النصيحة باللطف، الدعاء بظهر الغيب، والوفاء.',
+            ],
+            keyRulingsEn: [
+              'Earning a lawful living with integrity and excellence is an act of worship.',
+              'True friendship upholds generosity, protecting privacy, gentle counsel, loyal prayer, and fidelity.',
+            ],
+            proof: {
+              type: 'hadith',
+              textAr: '«إِنَّكَ لَنْ تُنْفِقَ نَفَقَةً تَبْتَغِي بِهَا وَجْهَ اللَّهِ إِلَّا أُجِرْتَ عَلَيْهَا، حَتَّى مَا تَجْعَلُ فِي فِي امْرَأَتِكَ.»',
+              translationEn: '“You will never spend anything seeking Allah’s pleasure except that you will be rewarded for it—even the morsel you place in your wife’s mouth.”',
+              sourceAr: 'صحيح البخاري (٥٦) وصحيح مسلم (١٦٢٨)',
+              sourceEn: 'Sahih al-Bukhari (56) & Sahih Muslim (1628)',
+            },
+            sourceCitationAr: 'إحياء علوم الدين (ربع العادات الكامل — الكتب ١١–٢٠) — الإمام الغزالي',
+            sourceCitationEn: 'Ihya’ Ulum al-Din (Complete Quarter of Customs, Books 11–20) — Imam al-Ghazali',
+            azharVerificationNoteAr: 'مُنقّح على منهج الوسطية الأزهرية في العمران والأخلاق الاجتماعية.',
+            azharVerificationNoteEn: 'Aligned with Al-Azhar balanced social ethics and civic integrity.',
+            keywords: ['ربع العادات', 'إحياء علوم الدين', 'آداب الكسب', 'آداب الأخوة', 'آداب النكاح', 'الغزالي'],
+          },
+        ],
+      },
+      {
+        id: 'ghazali-hujjat-v6-ihya-muhlikat',
+        number: 6,
+        classification: 'tazkiyah',
+        title: loc8(
+          'المجلد السادس: إحياء علوم الدين — ربع المهلكات الكامل (تشريح أمراض القلوب)',
+          'Volume 6: Ihya’ Ulum al-Din — Complete Quarter of Destructive Vices',
+          'Volume 6 : Ihyâ’ ‘Ulûm al-Dîn — Le Quart des Vices Destructeurs',
+          'Deel 6: Ihya’ Ulum al-Din — Het Kwartier van Vernietigende Ondeugden',
+          'Band 6: Ihya’ Ulum al-Din — Das Viertel der zerstörerischen Laster',
+          '6. Cilt: İhyâü Ulûmi’d-Dîn — Mühlikât (Kalbi Yıkan Hastalıklar) Bölümü',
+          'Jilid 6: Ihya’ Ulumuddin — Rubu’ Muhlikat (Penyakit Perusak Hati)',
+          'Volume 6: Ihya’ Ulum al-Din — Il Quarto dei Vizi Distruttivi',
+          'Volumen 6: Ihya’ Ulum al-Din — Cuarto de los Vicios Destructivos'
+        ),
+        subtitle: loc8(
+          'عجائب القلب، رياضة النفس، آفات اللسان، الغضب والحقد والحسد، ذمّ الدنيا والبخل والجاه والرياء والكِبر والعُجب والغرور',
+          'Wonders of the heart, training the soul, perils of the tongue, anger & envy, greed, ostentation, pride, vanity & self-delusion',
+          'Merveilles du cœur, discipline de l’âme, maux de la langue, colère, envie, ostentation et orgueil',
+          'Wonderen van het hart, zielstraining, gevaren van de tong, woede, afgunst, ijdelheid en hoogmoed',
+          'Wunder des Herzens, Zucht der Seele, Gefahren der Zunge, Zorn, Neid, Augendienerei und Hochmut',
+          'Kalbin acayiplikleri, nefis terbiyesi, dil afetleri, öfke, haset, riya, kibir ve gurur tedavisi',
+          'Keajaiban hati, riyadhah jiwa, bahaya lisan, marah, hasad, riya, sombong, ujub, dan tertipu',
+          'Meraviglie del cuore, disciplina dell’anima, mali della lingua, ira, invidia, ostentazione e orgoglio',
+          'Maravillas del corazón, disciplina del alma, males de la lengua, ira, envidia, ostentación y orgullo'
+        ),
+        chapters: [
+          {
+            id: 'ghazali-hujjat-v6-c1',
+            category: 'tazkiyah',
+            title: loc8(
+              'ربع المهلكات: عجائب القلب وآفات اللسان والغضب والغرور وعلاجها',
+              'Quarter of Destructive Vices: Wonders of the Heart, Tongue, Anger & Self-Delusion',
+              'Quart des Vices : merveilles du cœur, maux de la langue, colère et illusion de soi',
+              'Kwartier van Ondeugden: het hart, gevaren van de tong, woede en zelfbedrog',
+              'Viertel der Laster: Herzenspsychologie, Zungenfehler, Zorn und Selbsttäuschung',
+              'Mühlikât Bölümü: Kalbin Sırları, Dilin Afetleri, Öfke ve Gururdan Kurtuluş',
+              'Rubu’ Muhlikat: Rahasia Hati, Bahaya Lisan, Amarah & Mengobati Kesombongan',
+              'Quarto dei Vizi: psicologia del cuore, mali della lingua, ira e autoinganno',
+              'Cuarto de Vicios: psicología del corazón, males de la lengua, ira y autoengaño'
+            ),
+            summary: loc8(
+              'خلاصة الكتب العشرة لربع المهلكات في «إحياء علوم الدين»: أعمق خريطة لتشخيص آفات اللسان العشرين، والغضب، والحسد، وحبّ الجاه، والغرور النفسي.',
+              'Synthesis of all ten books of Ihya’s Quarter of Destructive Vices: diagnosing the 20 perils of the tongue, anger, envy, status-obsession, and subtle self-delusion.',
+              'Synthèse des dix livres du Quart des Vices : vingt maux de la langue, colère, envie et illusion de soi.',
+              'Samenvatting van de tien boeken van het Kwartier van Ondeugden: de tong, woede, afgunst en zelfbedrog.',
+              'Synthese der zehn Bücher des Laster-Viertels: zwanzig Fehler der Zunge, Zorn, Neid und Selbsttäuschung.',
+              'İhyâ’nın Mühlikât çeyreğindeki on kitabın özeti: dil afetleri, öfke, haset ve gurur teşhisi.',
+              'Intisari sepuluh kitab Rubu’ Muhlikat: bahaya lisan, amarah, hasad, gila pujian, dan tipu daya diri.',
+              'Sintesi dei dieci libri del Quarto dei Vizi: mali della lingua, ira, invidia e autoinganno.',
+              'Síntesis de los diez libros del Cuarto de Vicios: peligros de la lengua, ira, envidia y autoengaño.'
+            ),
+            bodyAr:
+              'يُشكّل «ربع المهلكات» (الكتب ٢١–٣٠ من الإحياء) ذروة التحليل النفسي والأخلاقي عند الإمام الغزالي؛ فيبدأ بـ«شرح عجائب القلب» ليبيّن أن القلب ملك الجوارح، ثم «رياضة النفس وتهذيب الأخلاق» مُقرّراً أن الأخلاق قابلة للتغيّر والارتقاء بالتدريب والمجاهدة، ثم يُفصّل «آفات اللسان» (الكذب، الغيبة، النميمة، المراء، الفحش، السخرية)، ثم «ذمّ الغضب والحقد والحسد»، و«ذمّ البخل والجاه والرياء والكِبر والعُجب»، ويختمه بكتاب «ذمّ الغرور» الذي يكشف خداع النفس لصاحبها.',
+            bodyEn:
+              'The Quarter of Destructive Vices (Books 21–30 of Ihya’) represents the summit of Imam al-Ghazali’s moral psychology. Opening with “Wonders of the Heart” and “Disciplining the Soul”—affirming that character can genuinely be refined through habit—he examines the perils of the tongue (lying, backbiting, gossip, mockery), anger and envy, greed and status-seeking, pride and vanity, concluding with “Condemnation of Self-Delusion” (Ghurur).',
+            keyRulingsAr: [
+              'الأخلاق السيئة قابلة للإصلاح بالتدرّج والصدق والمجاهدة وصحبة الصالحين.',
+              'حفظ اللسان من الغيبة والسخرية والكذب يصون ثلثي دين الإنسان ومروءته.',
+            ],
+            keyRulingsEn: [
+              'Destructive habits can be steadily transformed through self-awareness, practice, and good company.',
+              'Guarding the tongue from backbiting, mockery, and lies protects the core of one’s faith and honor.',
+            ],
+            proof: {
+              type: 'hadith',
+              textAr: '«مَنْ يَضْمَنْ لِي مَا بَيْنَ لَحْيَيْهِ وَمَا بَيْنَ رِجْلَيْهِ أَضْمَنْ لَهُ الْجَنَّةَ.»',
+              translationEn: '“Whoever guarantees for me what lies between his jaws (his tongue) and between his legs (his chastity), I guarantee him Paradise.”',
+              sourceAr: 'صحيح البخاري (٦٤٧٤)',
+              sourceEn: 'Sahih al-Bukhari (6474)',
+            },
+            sourceCitationAr: 'إحياء علوم الدين (ربع المهلكات الكامل — الكتب ٢١–٣٠) — الإمام الغزالي',
+            sourceCitationEn: 'Ihya’ Ulum al-Din (Complete Quarter of Destructive Vices, Books 21–30) — Imam al-Ghazali',
+            azharVerificationNoteAr: 'مُنقّح بالصحيحين ومعتمد في علم الأخلاق وتزكية النفوس.',
+            azharVerificationNoteEn: 'Vetted with Sahihayn and classic Sunni character education.',
+            keywords: ['ربع المهلكات', 'إحياء علوم الدين', 'آفات اللسان', 'عجائب القلب', 'ذم الغرور', 'الغزالي'],
+          },
+        ],
+      },
+      {
+        id: 'ghazali-hujjat-v7-ihya-munjiyat',
+        number: 7,
+        classification: 'tazkiyah',
+        title: loc8(
+          'المجلد السابع: إحياء علوم الدين — ربع المنجيات وكتاب المحبة والشوق والأنس والرضا (مُنقّحاً)',
+          'Volume 7: Ihya’ Ulum al-Din — Quarter of Saving Virtues & Book of Love, Longing, Intimacy & Contentment (Vetted)',
+          'Volume 7 : Ihyâ’ — Le Quart des Vertus Salvatrices & Livre de l’Amour et de l’Agrément (vérifié)',
+          'Deel 7: Ihya’ — Het Kwartier van Reddende Deugden & Boek van Liefde, Verlangen en Tevredenheid',
+          'Band 7: Ihya’ — Das Viertel der rettenden Tugenden & Buch der Liebe, Sehnsucht und Zufriedenheit',
+          '7. Cilt: İhyâü Ulûmi’d-Dîn — Müncîyât ve Muhabbet, Şevk, Ünsiyet ve Rıza Kitabı',
+          'Jilid 7: Ihya’ Ulumuddin — Rubu’ Munjiyat & Kitab Mahabbah, Rindu, Uns, dan Rida',
+          'Volume 7: Ihya’ — Il Quarto delle Virtù Salvatrici e Libro dell’Amore e dell’Appagamento',
+          'Volumen 7: Ihya’ — Cuarto de Virtudes Salvadoras y Libro del Amor, Anhelo y Complacencia'
+        ),
+        subtitle: loc8(
+          'التوبة، الصبر والشكر، الخوف والرجاء، الفقر والزهد، التوحيد والتوكل، الإخلاص والمحاسبة والتفكر، وكتاب المحبة والشوق والأنس والرضا بضوابط السنّة',
+          'Repentance, patience & gratitude, fear & hope, Zuhd, Tawakkul, sincerity, contemplation, and the Book of Love, Longing, Intimacy & Contentment strictly anchored in Quran & Sahih Sunnah',
+          'Repentir, patience, gratitude, espoir, confiance, sincérité et Livre de l’Amour, de l’Intimité et de l’Agrément',
+          'Berouw, geduld, dankbaarheid, hoop, vertrouwen, oprechtheid en het Boek van Liefde en Tevredenheid',
+          'Reue, Geduld, Dankbarkeit, Hoffnung, Vertrauen, Aufrichtigkeit und das Buch der Liebe und Zufriedenheit',
+          'Tevbe, sabır, şükür, korku, ümit, tevekkül, ihlas ve Kur’an-Sünnet ölçüsünde Muhabbet ve Rıza',
+          'Tobat, sabar, syukur, harap, tawakal, ikhlas, serta Kitab Cinta, Rindu, Uns & Rida sesuai Sunnah',
+          'Pentimento, pazienza, gratitudine, speranza, fiducia, sincerità e Libro dell’Amore e dell’Appagamento',
+          'Arrepentimiento, paciencia, gratitud, esperanza, confianza, sinceridad y Libro del Amor y la Complacencia'
+        ),
+        chapters: [
+          {
+            id: 'ghazali-hujjat-v7-c1',
+            category: 'tazkiyah',
+            title: loc8(
+              'كتاب المحبة والشوق والأنس والرضا (مُنقّحاً بالكتاب والسنّة الصحيحة)',
+              'Book of Love, Longing, Intimacy & Contentment (Vetted by Quran & Sahih Sunnah)',
+              'Livre de l’Amour, du Désir, de l’Intimité et de l’Agrément (vérifié par le Coran et la Sunna)',
+              'Boek van Liefde, Verlangen, Nabijheid en Tevredenheid (getoetst aan Koran en Soenna)',
+              'Buch der Liebe, Sehnsucht, Vertrautheit und Zufriedenheit (geprüft an Koran & Sunna)',
+              'Kur’an ve Sahih Sünnet Ölçüsünde Muhabbet, Şevk, Ünsiyet ve Rıza Kitabı',
+              'Kitab Mahabbah, Rindu, Uns, dan Rida (Ditahqiq dengan Al-Qur’an & Sunnah Sahihah)',
+              'Libro dell’Amore, Anelito, Intimità e Appagamento (verificato con Corano e Sunna)',
+              'Libro del Amor, Anhelo, Intimidad y Complacencia (verificado con Corán y Sunnah)'
+            ),
+            summary: loc8(
+              'خلاصة تاج ربع المنجيات في «إحياء علوم الدين» (منقّحة من أي رواية ضعيفة أو شطح): لماذا يُحبّ الله لذاته، وكيف يذوق القلب الأنس به والرضا عنه.',
+              'The crown of Ihya’s Quarter of Saving Virtues—strictly vetted against weak reports or mystical excess: why Allah is loved for His own perfection, and how the heart tastes intimacy and contentment with Him.',
+              'Le couronnement du Quart des Vertus Salvatrices, strictement vérifié : aimer Allah pour Sa perfection et goûter l’intimité et l’agrément.',
+              'De kroon op het Kwartier van Reddende Deugden, streng geverifieerd: Allah liefhebben om Zijn volmaaktheid.',
+              'Die Krone des Viertels der rettenden Tugenden, streng geprüft: Allah um Seiner Vollkommenheit willen lieben.',
+              'Müncîyât bölümünün tacı: zayıf rivayet ve aşırılıklardan arındırılmış şekilde Allah’ı zatı için sevmek ve rıza.',
+              'Mahkota Rubu’ Munjiyat yang ditahqiq dari riwayat daif: mencintai Allah karena kesempurnaan-Nya serta merasakan ketenangan dan rida.',
+              'La corona del Quarto delle Virtù Salvatrici, strettamente verificata: amare Allah per la Sua perfezione.',
+              'La corona del Cuarto de Virtudes Salvadoras, estrictamente verificada: amar a Allah por Su perfección.'
+            ),
+            bodyAr:
+              'يُعدّ «ربع المنجيات» (الكتب ٣١–٤٠ من إحياء علوم الدين: التوبة، الصبر والشكر، الخوف والرجاء، الفقر والزهد، التوحيد والتوكل، المحبّة والشوق والأنس والرضا، النية والإخلاص والصدق، المراقبة والمحاسبة، التفكّر، وذكر الموت) أعظم وأحبّ أرباع الموسوعة، وتاجُه «كتاب المحبّة والشوق والأنس والرضا».\n\nويُبرهن الإمام الغزالي بالعقل والقرآن والسنّة الصحيحة أن كل سبب يدعو للمحبّة — من كمال الذات، والجمال، والإحسان، والإنعام — إنما يجتمع بأتمّه وأكمله في الله وحده سبحانه؛ فلا يستحقّ كمال المحبّة سواه. وإذا استقرّت محبّة الله في القلب أثمرت «الأُنس» (طمأنينة القلب بقربه في الذكر والخلوة)، و«الشوق» إلى لقائه ورؤية وجهه الكريم، و«الرضا» بحسن قضائه وتدبيره؛ وكل ذلك منضبطٌ بالكتاب والسنّة بعيداً عن أي غلوّ أو شطح.',
+            bodyEn:
+              'The Quarter of Saving Virtues (Books 31–40 of Ihya’—Repentance, Patience & Gratitude, Fear & Hope, Zuhd, Tawakkul, Love & Contentment, Sincerity, Self-Accounting, Contemplation, and Remembering Eternity) is the most beloved quarter of the entire work, crowned by the “Book of Love, Longing, Intimacy & Contentment.”\n\nGrounded here strictly in the Quran and Sahih Sunnah (free of weak reports or excess), Imam al-Ghazali explains that every reason human hearts naturally love—perfection, beauty, generosity, and care—converges completely in Allah alone. When love of Allah takes root, it blossoms into Intimacy (Uns: serene joy in His remembrance), Longing (Shawq: hopeful yearning for His noble countenance), and Contentment (Rida: peaceful trust in His wise decree).',
+            keyRulingsAr: [
+              'محبّة الله لذاته ولكمال أسمائه وصفاته هي أعلى درجات العبودية، مع بقاء الخوف والرجاء كما جاء في القرآن والسنّة.',
+              'لا يُقبل في باب المحبّة والأنس إلا ما وافق الكتاب والسنّة الصحيحة دون شطح أو خروج عن التكاليف الشرعية.',
+              'من ثمرات محبّة الله: الأنس بالذكر والصلاة، والرضا عن الله في السراء والضراء، والرحمة بخلقه.',
+            ],
+            keyRulingsEn: [
+              'Loving Allah for His own perfection and mercy is the highest dimension of worship, always paired with hope and reverent awe.',
+              'Authentic love and intimacy with Allah remain firmly anchored in Sharia and Sahih Sunnah without mystical excess.',
+              'Its living fruits are serenity in prayer, peaceful contentment in all circumstances, and compassion toward creation.',
+            ],
+            proof: {
+              type: 'hadith',
+              textAr: '«ثَلَاثٌ مَنْ كُنَّ فِيهِ وَجَدَ حَلَاوَةَ الْإِيمَانِ: أَنْ يَكُونَ اللَّهُ وَرَسُولُهُ أَحَبَّ إِلَيْهِ مِمَّا سِوَاهُمَا، وَأَنْ يُحِبَّ الْمَرْءَ لَا يُحِبُّهُ إِلَّا لِلَّهِ، وَأَنْ يَكْرَهَ أَنْ يَعُودَ فِي الْكُفْرِ كَمَا يَكْرَهُ أَنْ يُقْذَفَ فِي النَّارِ.»',
+              translationEn: '“Whoever possesses three qualities tastes the sweetness of faith: that Allah and His Messenger are dearer to him than all else; that he loves another person solely for Allah’s sake; and that he detests returning to disbelief as he detests being cast into fire.”',
+              sourceAr: 'صحيح البخاري (١٦) وصحيح مسلم (٤٣)',
+              sourceEn: 'Sahih al-Bukhari (16) & Sahih Muslim (43)',
+            },
+            sourceCitationAr: 'إحياء علوم الدين (ربع المنجيات — كتاب المحبة والشوق والأنس والرضا، بتخريج العراقي) — الإمام الغزالي',
+            sourceCitationEn: 'Ihya’ Ulum al-Din (Quarter of Saving Virtues — Book of Love, Longing, Intimacy & Contentment, vetted) — Imam al-Ghazali',
+            azharVerificationNoteAr: 'مُنقّح تماماً وفق الكتاب والسنّة الصحيحة وضوابط الأزهر الشريف بعيداً عن أي غلوّ.',
+            azharVerificationNoteEn: 'Strictly vetted by Quran, Sahih Sunnah, and Al-Azhar moderation free of excess.',
+            keywords: ['ربع المنجيات', 'كتاب المحبة والشوق والأنس والرضا', 'إحياء علوم الدين', 'حب الله', 'الأنس بالله', 'الرضا', 'الشوق', 'الغزالي'],
+          },
+        ],
+      },
     ],
   },
 

@@ -453,14 +453,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'aqidah-asma',
-        title: { ar: 'أسماء الله الحسنى الـ ٩٩', en: 'The 99 Beautiful Names of Allah' },
+        title: { ar: 'موسوعة أسماء الله الحسنى الـ ٩٩ الموسّعة', en: 'Expanded 99 Beautiful Names of Allah' },
         summary: {
-          ar: 'تأملات موثّقة في أسماء الله وصفاته وأثرها في بناء علاقة حب ورجاء وأنس بالله.',
-          en: 'Grounded studies of the Divine Names and how they cultivate love, hope, and intimacy with God.',
+          ar: 'البيان اللغوي والإيماني للأسماء الـ ٩٩، أثر كل اسم في القلب ومحبة الله، وقفة التدبّر اليومية، حظّ العبد، مقترنات الأسماء الـ ١٠، القواعد الست، والاسم الأعظم بالتلاوة والتفسير والتصدير HD/PDF.',
+          en: 'All 99 Names with linguistic & spiritual depth, Heart Impact & Love of Allah, daily contemplation step, 10 Quranic pairings, 6 golden rules, Greatest Name, Tafsir, Sheikh Jibril audio, and HD/PDF export.',
         },
         focusTopics: {
-          ar: ['الرحمن الرحيم', 'الودود اللطيف', 'التوبة والرجاء', 'الأنس بالله'],
-          en: ['The Most Merciful', 'The Loving & Subtle', 'Repentance & hope', 'Nearness to God'],
+          ar: ['أثر الأسماء في محبة الله', 'مقترنات الأسماء في القرآن', 'القواعد الست والاسم الأعظم', 'مسار الحفظ والاختبار'],
+          en: ['Heart Impact & Love of Allah', 'Quranic Name Pairings', '6 Golden Rules & Greatest Name', 'Hifz Track & Quiz'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
@@ -1264,16 +1264,16 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     group: 'islamic',
     iconKey: 'landmark',
     title: {
-      ar: 'مكتبة كبار العلماء (١٥ موسوعة)',
-      en: 'Grand Scholars Library (15 Encyclopedias)',
+      ar: 'مكتبة كبار العلماء (١٨ موسوعة)',
+      en: 'Grand Scholars Library (18 Encyclopedias)',
     },
     shortTitle: {
       ar: 'مكتبة كبار العلماء',
       en: 'Grand Scholars Library',
     },
     subtitle: {
-      ar: '١٥ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة بالمجلدات والأدلة الموثّقة بتسع لغات — مع أداة المقارنة وبطاقات الاقتباس',
-      en: '15 complete multi-volume encyclopedias of leading Al-Azhar & Sunni scholars across 9 languages — with side-by-side comparison & quote cards',
+      ar: '١٨ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة (تضم إحياء علوم الدين بأرباعه الأربعة، وابن القيّم، والشمائل والشفا، ونضرة النعيم) بتسع لغات',
+      en: '18 complete multi-volume encyclopedias of Al-Azhar & classical Sunni masters (including complete 4-Quarter Ihya’, Ibn al-Qayyim, Al-Shama’il & Al-Shifa, and Nadrat al-Na’im) across 9 languages',
     },
     mission: {
       ar: 'جمع التراث العلمي الموثّق لكبار علماء الأزهر وأهل السنّة والجماعة في مكتبة واحدة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة من الكتاب والسنّة، مع مقارنة الآراء وصفحة مستقلة لكل عالم ومراجعة منهجية كاملة.',
@@ -1281,13 +1281,13 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        '١٥ موسوعة مستقلة لكبار العلماء: الإمام الأكبر أحمد الطيب، الإمام الشعراوي، د. مصطفى محمود، الشيخ سيد سابق، الإمام محمود شلتوت، الإمام محمد أبو زهرة، الإمام عبد الحليم محمود، الإمام محمد سيد طنطاوي، د. محمد عبد الله دراز، الإمام النووي، الإمام أبو حامد الغزالي، الشيخ محمد الغزالي، د. زغلول النجار، أ.د. محمد راتب النابلسي، وأ.د. فاضل صالح السامرائي.',
+        '١٨ موسوعة مستقلة لكبار العلماء والموسوعات الكبرى: الإمام الأكبر أحمد الطيب، الشعراوي، مصطفى محمود، سيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، دراز، النووي، حجة الإسلام الغزالي (إحياء علوم الدين بأرباعه الأربعة)، محمد الغزالي، زغلول النجار، راتب النابلسي (بما فيها أسماء الله الحسنى)، فاضل السامرائي، الإمام ابن القيّم (مدارج السالكين وطريق الهجرتين والداء والدواء وزاد المعاد)، الشمائل والشفا (الترمذي والقاضي عياض)، وموسوعة نضرة النعيم.',
         'أداة «مقارنة الآراء والمنهج» لمقارنة ٢ إلى ٣ من كبار العلماء جنباً إلى جنب في القضايا الفكرية والفقهية والتربوية.',
         'بطاقات اقتباسات قابلة للتحميل بدقة عالية وتشغيل صوتي للأبواب مع صفحة خاصة لكل عالم وشريط تنقل كامل.',
         'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٩ لغات (بما فيها الإسبانية) مع تتبع القراءة والمحفوظات.',
       ],
       en: [
-        '15 dedicated encyclopedias including Grand Imam Ahmed Al-Tayeb, Imam Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Imam Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali, Muhammad al-Ghazali, Dr. Zaghloul El-Naggar, Dr. Muhammad Ratib al-Nabulsi, and Dr. Fadel Saleh Al-Samarrai.',
+        '18 dedicated multi-volume encyclopedias including Grand Imam Ahmed Al-Tayeb, Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali (Complete 4-Quarter Ihya’ Ulum al-Din), Muhammad al-Ghazali, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai, Imam Ibn al-Qayyim (Madarij, Tariq al-Hijratayn, Al-Da’ wa al-Dawa’, Zad al-Ma’ad), Al-Tirmidhi & Qadi Iyad (Al-Shama’il & Al-Shifa), and Nadrat al-Na’im.',
         'Side-by-side Scholar Comparison tool across creed, family, ethics, Maqasid, Tafsir, and Sunnah.',
         'HD downloadable Scholar Quote Cards, offline chapter audio playback, and dedicated pages with Back/Next/Home controls.',
         'Full 9-language localization (including Spanish) with reading progress tracking, bookmarks, and card studio export.',
@@ -1322,14 +1322,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'scholars-tazkiyah-hadith',
-        title: { ar: 'الحديث والتزكية والسيرة', en: 'Hadith, Tazkiyah & Ethics' },
+        title: { ar: 'التزكية والسيرة والشمائل والأخلاق الكبرى', en: 'Tazkiyah, Seerah, Shama’il & Great Classics' },
         summary: {
-          ar: 'الأربعون ورياض الصالحين للنووي، وإحياء علوم الدين والمستصفى لأبي حامد الغزالي، وتزكية عبد الحليم محمود ومحمد الغزالي.',
-          en: 'Imam al-Nawawi, Hujjat al-Islam Abu Hamid al-Ghazali, Grand Imam Abdel-Halim Mahmoud, and Sheikh Muhammad al-Ghazali.',
+          ar: 'إحياء علوم الدين كاملاً للغزالي، مدارج السالكين وطريق الهجرتين والداء والدواء وزاد المعاد لابن القيّم، الشمائل المحمدية والشفا، نضرة النعيم، ورياض الصالحين للنووي.',
+          en: 'Complete 4-Quarter Ihya’ Ulum al-Din, Ibn al-Qayyim’s 4 Flagship Volumes, Al-Shama’il & Al-Shifa, Nadrat al-Na’im, and Imam al-Nawawi.',
         },
         focusTopics: {
-          ar: ['رياض الصالحين', 'الأخلاق والتزكية', 'السيرة النبوية'],
-          en: ['Riyad al-Salihin', 'Heart Purification', 'Prophetic Seerah'],
+          ar: ['إحياء علوم الدين (الأرباع الأربعة)', 'مدارج السالكين وزاد المعاد', 'الشمائل والشفا ونضرة النعيم'],
+          en: ['Complete Ihya’ Ulum al-Din', 'Madarij & Zad al-Ma’ad', 'Shama’il, Shifa & Nadrat al-Na’im'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },
@@ -2314,6 +2314,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       ],
     },
     branches: [
+      {
+        id: 'path-to-allah',
+        title: { ar: 'موسوعة «الطريق إلى الله وحبّ الله» (١٠ منازل)', en: 'Path to Allah & Love of Allah Encyclopedia (10 Stations)' },
+        summary: {
+          ar: 'عبادة المحبّة لذاته، التوبة والإنابة، الأنس والشوق والرضا، الإخلاص والمراقبة، التوكّل والافتقار، الشكر والصبر، الحياء والخشوع، وأعمال القلوب المنجية بضوابط الكتاب والسنّة.',
+          en: 'Loving Allah for Himself, repentance & turning back, intimacy, longing, contentment, sincerity, Tawakkul, gratitude, modesty, and saving heart deeds anchored in Quran & Sahih Sunnah.',
+        },
+        focusTopics: {
+          ar: ['عبادة المحبّة لذاته', 'الأنس والشوق والرضا', 'التوبة والإخلاص والتوكّل', 'أعمال القلوب المنجية'],
+          en: ['Loving Allah for Himself', 'Intimacy, Longing & Rida', 'Tawbah, Ikhlas & Tawakkul', 'Saving Heart Deeds'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
       {
         id: 'prophetic-adab',
         title: { ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب)', en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters)' },

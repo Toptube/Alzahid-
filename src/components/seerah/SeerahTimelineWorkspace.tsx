@@ -1935,6 +1935,59 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
               </button>
             ))}
           </div>
+
+          {/* Direct Bridge to Complete Classical Volumes in Grand Scholars Library */}
+          <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+            <div className="text-xs font-bold text-[var(--text-muted)]">
+              {isAr
+                ? 'المجلدات الكاملة المرتبطة في مكتبة كبار العلماء:'
+                : 'Complete Classical Volumes in the Grand Scholars Library:'}
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'scholar', scholarId: 'qadi-iyad-tirmidhi' })}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs font-bold hover:opacity-95 cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>
+                  {isAr
+                    ? 'الشمائل المحمدية والشفا للقاضي عياض (٤ مجلدات)'
+                    : 'Al-Shama’il & Al-Shifa (4 Volumes)'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'scholar', scholarId: 'nadrat-al-naim' })}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+              >
+                <Heart className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                <span>
+                  {isAr
+                    ? 'موسوعة نضرة النعيم في أخلاق الرسول ﷺ'
+                    : 'Nadrat al-Na’im Prophetic Ethics'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    view: 'scholar',
+                    scholarId: 'ibn-qayyim',
+                    volumeId: 'ibn-qayyim-v4-zad-maad',
+                  })
+                }
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+              >
+                <BookOpenCheck className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                <span>
+                  {isAr
+                    ? 'زاد المعاد في هدي خير العباد ﷺ (ابن القيّم)'
+                    : 'Zad al-Ma’ad (Imam Ibn al-Qayyim)'}
+                </span>
+              </button>
+            </div>
+          </div>
         </section>
       </div>
     );
