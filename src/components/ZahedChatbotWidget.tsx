@@ -77,11 +77,13 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   ACCESSIBLE_SILENCE_MS,
   ACCESSIBLE_VOICE_EVENT,
+  HANDSFREE_PAGE_CONTROL_EVENT,
   extractExplicitSendTrigger,
   hasDirectFullReadIntent,
   loadAccessibleVoiceMode,
   resolveVoiceNavigationCommand,
   saveAccessibleVoiceMode,
+  type HandsFreePageControlDetail,
   type RafiqiNumberedChoice,
 } from '../lib/accessibleVoiceMode';
 import {
@@ -1046,17 +1048,26 @@ export const ZahedChatbotWidget: React.FC = () => {
       });
 
       if (findings.length > 0) {
+        const multiPromptAr =
+          findings.length === 1
+            ? 'تحب أقرألك المصدر ده بالكامل هنا، ولا أفتحلك الصفحة، ولا تقصد حاجة تانية؟'
+            : findings.length === 2
+              ? 'عندي لك مصدرين. تحب أقرألك الأول ولا الثاني بالكامل هنا، ولا أفتحلك الصفحة، ولا مش ده اللي تقصده وأشوفلك غيره؟'
+              : `عندي لك ${formatDigits(Math.min(findings.length, 5), true)} مصادر. تحب أقرألك الأول ولا الثاني ولا الثالث بالكامل هنا، ولا مش ده اللي تقصده وأدورلك على حاجة تانية؟`;
+        const multiPromptEn =
+          findings.length === 1
+            ? 'Would you like me to read this source in full here, open the page, or look for something else?'
+            : `I found ${Math.min(findings.length, 5)} sources. Say first, second, or third to hear it in full, or say not this one for another.`;
+
         segments.push({
           kind: 'tts',
           text: accessibleVoiceModeRef.current
             ? replyIsAr
-              ? 'تحب أقرألك المصدر بالكامل هنا، ولا أفتحلك الصفحة، ولا نروح لحاجة تانية؟'
-              : 'Would you like me to read it in full right here, open the page, or try something else?'
+              ? multiPromptAr
+              : multiPromptEn
             : replyIsAr
-              ? findings.length === 1
-                ? 'ويمكنك قول «اقرأ لي هنا» للاستماع للنص الكامل، أو الضغط على عرض المصدر.'
-                : 'ويمكنك قول «اقرأ لي هنا» لقراءة النص الكامل، أو الضغط على عرض المصدر.'
-              : 'You can say "read it here" to hear the full text, or tap Open Source.',
+              ? 'ويمكنك الضغط على اقرأ هنا للاستماع للنص الكامل، أو عرض المصدر.'
+              : 'Tap Read here for the full text, or Open Source.',
           lang: replyLang,
           style: 'dua',
         });
@@ -1179,8 +1190,8 @@ export const ZahedChatbotWidget: React.FC = () => {
       stopOfflineSpeech();
       clearSilenceTimer();
 
-      // Ensure our single warm echo-cancelled mic stream is granted ONCE (prevents repeated browser nags)
-      if (accessibleVoiceModeRef.current || micPermState !== 'granted') {
+      // Persistent warm echo-cancelled mic stream is strictly for Hands-Free Mode ONLY
+      if (accessibleVoiceModeRef.current) {
         const micRes = await ensureMicStreamOnce();
         if (!micRes.ok) {
           if (micRes.error === 'denied') {
@@ -1721,7 +1732,11 @@ export const ZahedChatbotWidget: React.FC = () => {
       };
 
       // Full-App Natural Intent & Voice Navigation Commands
-      const voiceCmd = resolveVoiceNavigationCommand(raw);
+      // Conversational hands-free controls (source picking/rejection, follow-ups, page flips)
+      // are strictly enabled ONLY when Hands-Free Mode (`accessibleVoiceMode`) is ON!
+      const voiceCmd = resolveVoiceNavigationCommand(raw, {
+        handsFreeActive: accessibleVoiceModeRef.current,
+      });
       if (voiceCmd) {
         if (voiceCmd.kind === 'stop_speaking') {
           if (!overrideText) setInput('');
@@ -1823,6 +1838,204 @@ export const ZahedChatbotWidget: React.FC = () => {
             lang,
             createdAt: new Date().toISOString(),
           };
+
+          // Exact Surah + Ayah / Ayah Range Recitation ("سورة البقرة من آية ١ لآية ٥", "سورة يس آية ٣٦")
+          if (voiceCmd.kind === 'recite_ayah_range') {
+            stopOfflineSpeech();
+            const isSingle = voiceCmd.fromAyah === voiceCmd.toAyah;
+            const rangeLabelAr = isSingle
+              ? `${voiceCmd.surahNameAr} — الآية ${formatDigits(voiceCmd.fromAyah, true)}`
+              : `${voiceCmd.surahNameAr} — من الآية ${formatDigits(voiceCmd.fromAyah, true)} إلى الآية ${formatDigits(voiceCmd.toAyah, true)}`;
+            const rangeLabelEn = isSingle
+              ? `${voiceCmd.surahNameEn} — Ayah ${voiceCmd.fromAyah}`
+              : `${voiceCmd.surahNameEn} — Ayahs ${voiceCmd.fromAyah} to ${voiceCmd.toAyah}`;
+
+            try {
+              sessionStorage.setItem(
+                'zahed_quran_jump_target',
+                JSON.stringify({
+                  surah: voiceCmd.surahNumber,
+                  ayah: voiceCmd.fromAyah,
+                  launchMode: 'read_and_listen',
+                })
+              );
+            } catch {
+              // ignore storage errors
+            }
+            const detail: HandsFreePageControlDetail = {
+              action: 'goto_ayah',
+              surahNumber: voiceCmd.surahNumber,
+              fromAyah: voiceCmd.fromAyah,
+              toAyah: voiceCmd.toAyah,
+            };
+            window.dispatchEvent(new CustomEvent(HANDSFREE_PAGE_CONTROL_EVENT, { detail }));
+
+            const segs: SpeechSegment[] = [
+              {
+                kind: 'tts',
+                text: isAr
+                  ? `حاضر، تلاوة ${rangeLabelAr} بصوت الشيخ محمد جبريل.`
+                  : `Reciting ${rangeLabelEn}.`,
+                lang: locale,
+                style: 'dua',
+              },
+              {
+                kind: 'quran',
+                ref: {
+                  surah: voiceCmd.surahNumber,
+                  fromAyah: voiceCmd.fromAyah,
+                  toAyah: voiceCmd.toAyah,
+                },
+              },
+            ];
+
+            handsFreeContextRef.current.lastRoute = {
+              view: 'encyclopedia',
+              slug: 'quran',
+              branchId: 'mushaf',
+            };
+            const ayahMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? `📖 ${rangeLabelAr}\nجارٍ التلاوة الآن وفتح الموضع في المصحف الشريف.`
+                : `📖 ${rangeLabelEn}\nReciting now and opening in the Noble Mushaf.`,
+              lang,
+              createdAt: new Date().toISOString(),
+              spokenSegments: segs,
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, ayahMsg]);
+            navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+            if (voiceEnabledRef.current) speakRafiqiMessage(ayahMsg);
+            return;
+          }
+
+          // Live Page Flipping in Hands-Free Mode ("اقلب لي الصفحة", "الصفحة اللي قبلها")
+          if (voiceCmd.kind === 'page_flip') {
+            const detail: HandsFreePageControlDetail = {
+              action: voiceCmd.direction === 'next' ? 'next_page' : 'prev_page',
+            };
+            window.dispatchEvent(new CustomEvent(HANDSFREE_PAGE_CONTROL_EVENT, { detail }));
+            const flipMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text:
+                voiceCmd.direction === 'next'
+                  ? isAr
+                    ? 'حاضر، قلبتلك للصفحة التالية.'
+                    : 'Flipped to the next page.'
+                  : isAr
+                    ? 'حاضر، رجعتلك للصفحة السابقة.'
+                    : 'Went back to the previous page.',
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, flipMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(flipMsg);
+            return;
+          }
+
+          // Pick Specific Source by Ordinal ("لا هات لي الأولاني / التاني / التالت / افتح التاني")
+          if (voiceCmd.kind === 'pick_finding_by_index') {
+            const ctx = handsFreeContextRef.current;
+            const target = ctx.lastFindings[voiceCmd.index];
+            if (target) {
+              ctx.findingCursor = voiceCmd.index;
+              if (voiceCmd.openPage) {
+                const openMsg: ChatMessageItem = {
+                  id: `a_${Date.now() + 1}`,
+                  role: 'assistant',
+                  text: isAr
+                    ? `حاضر، فتحتلك المصدر رقم ${formatDigits(voiceCmd.index + 1, true)}: ${target.reference}`
+                    : `Opening source #${voiceCmd.index + 1}: ${target.reference}`,
+                  lang,
+                  createdAt: new Date().toISOString(),
+                };
+                setMessages((prev) => [...prev, cmdUserMsg, openMsg]);
+                navigate(target.route);
+                if (voiceEnabledRef.current) speakRafiqiMessage(openMsg);
+                return;
+              }
+              const resolved = resolveFullContentFromFinding(target, locale);
+              ctx.lastFullContent = resolved;
+              ctx.lastRoute = resolved.route || target.route;
+              const fullMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: resolved.displayText,
+                lang,
+                createdAt: new Date().toISOString(),
+                spokenSegments: resolved.segments,
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, fullMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(fullMsg);
+              return;
+            }
+            const noneMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? `عدد المصادر المتاحة حالياً هو ${formatDigits(ctx.lastFindings.length, true)} فقط. قل لي اسم الموضوع أو الآية اللي تقصدها وهجيبهالك فوراً.`
+                : `Only ${ctx.lastFindings.length} sources are available right now. Tell me what you'd like to search for next.`,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, noneMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(noneMsg);
+            return;
+          }
+
+          // Reject Current Source / Ask for Another / Correct Intent ("لا مش هو ده شوف غيره", "لا أنا أقصد ...")
+          if (voiceCmd.kind === 'reject_finding_show_other') {
+            if (voiceCmd.refinedHint) {
+              setMessages((prev) => [...prev, cmdUserMsg]);
+              void handleSendMessageRef.current(voiceCmd.refinedHint);
+              return;
+            }
+            const ctx = handsFreeContextRef.current;
+            if (ctx.lastFindings.length > ctx.findingCursor + 1) {
+              ctx.findingCursor += 1;
+              const nextFinding = ctx.lastFindings[ctx.findingCursor];
+              const resolved = resolveFullContentFromFinding(nextFinding, locale);
+              ctx.lastFullContent = resolved;
+              ctx.lastRoute = resolved.route || nextFinding.route;
+              const altMsg: ChatMessageItem = {
+                id: `a_${Date.now() + 1}`,
+                role: 'assistant',
+                text: isAr
+                  ? `حاضر، جبتلك المصدر رقم ${formatDigits(ctx.findingCursor + 1, true)} بداله:\n\n${resolved.displayText}`
+                  : `Sure, here is source #${ctx.findingCursor + 1} instead:\n\n${resolved.displayText}`,
+                lang,
+                createdAt: new Date().toISOString(),
+                spokenSegments: [
+                  {
+                    kind: 'tts',
+                    text: isAr
+                      ? `حاضر، خلينا نشوف المصدر رقم ${formatDigits(ctx.findingCursor + 1, true)} بداله.`
+                      : `Sure, let us check source number ${ctx.findingCursor + 1} instead.`,
+                    lang: locale,
+                    style: 'dua',
+                  },
+                  ...resolved.segments,
+                ],
+              };
+              setMessages((prev) => [...prev, cmdUserMsg, altMsg]);
+              if (voiceEnabledRef.current) speakRafiqiMessage(altMsg);
+              return;
+            }
+            const askRefineMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr
+                ? 'حاضر، دي كانت كل المصادر اللي ظهرت في البحث ده. قل لي كلمة تانية أو اسم السورة أو الآية اللي تقصدها وهجيبهالك فوراً!'
+                : 'Those were all the matches from that search. Tell me another keyword, Surah, or Ayah and I will fetch it right away!',
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, askRefineMsg]);
+            if (voiceEnabledRef.current) speakRafiqiMessage(askRefineMsg);
+            return;
+          }
 
           // Instant Zero-Touch Quran Playback ("شغّل لي المصحف / شغّل القرآن")
           if (voiceCmd.kind === 'play_quran_audio') {
@@ -2233,9 +2446,13 @@ export const ZahedChatbotWidget: React.FC = () => {
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
-              text: isAr
-                ? `${voiceCmd.confirmAr} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
-                : `${voiceCmd.confirmEn} Would you like me to read from here right now, or visit another section?`,
+              text: accessibleVoiceModeRef.current
+                ? isAr
+                  ? `${voiceCmd.confirmAr} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
+                  : `${voiceCmd.confirmEn} Would you like me to read from here right now, or visit another section?`
+                : isAr
+                  ? voiceCmd.confirmAr
+                  : voiceCmd.confirmEn,
               lang,
               createdAt: new Date().toISOString(),
             };
@@ -2373,9 +2590,13 @@ export const ZahedChatbotWidget: React.FC = () => {
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
-              text: isAr
-                ? `${smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
-                : `${smartIntent.confirmEn || 'Opening the requested section now.'} Would you like me to read from here right now, or visit another section?`,
+              text: accessibleVoiceModeRef.current
+                ? isAr
+                  ? `${smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'} تحب أقرألك منه هنا دلوقتي، ولا نروح لقسم تاني؟`
+                  : `${smartIntent.confirmEn || 'Opening the requested section now.'} Would you like me to read from here right now, or visit another section?`
+                : isAr
+                  ? smartIntent.confirmAr || 'حاضر، فتحتلك القسم المطلوب حالاً.'
+                  : smartIntent.confirmEn || 'Opening the requested section now.',
               lang,
               createdAt: new Date().toISOString(),
             };
@@ -2750,6 +2971,27 @@ export const ZahedChatbotWidget: React.FC = () => {
     [lang, locale, speakRafiqiMessage]
   );
 
+  const [mushafFullscreenOpen, setMushafFullscreenOpen] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.body.dataset.mushafOpen === 'true'
+  );
+
+  useEffect(() => {
+    const onMushafVisibility = (evt: Event) => {
+      const open = Boolean((evt as CustomEvent<{ open?: boolean }>).detail?.open);
+      setMushafFullscreenOpen(open);
+    };
+    window.addEventListener('zahed:mushaf-visibility', onMushafVisibility);
+    return () => {
+      window.removeEventListener('zahed:mushaf-visibility', onMushafVisibility);
+    };
+  }, []);
+
+  const isMushafRoute =
+    mushafFullscreenOpen ||
+    (route.view === 'encyclopedia' &&
+      route.slug === 'quran' &&
+      route.branchId === 'mushaf');
+
   const isAudioRoute =
     route.view === 'encyclopedia' && (route.slug === 'quran' || route.slug === 'audio');
   const bgBarVisible = Boolean(bgTrack && (bgPlaying || bgLoading || isAudioRoute));
@@ -2758,7 +3000,8 @@ export const ZahedChatbotWidget: React.FC = () => {
 
   return (
     <div
-      className={`fixed end-3 sm:bottom-5 sm:end-5 z-40 flex flex-col items-end transition-all duration-200 ${
+      aria-hidden={isMushafRoute || undefined}
+      className={`${isMushafRoute ? 'hidden' : 'fixed'} end-3 sm:bottom-5 sm:end-5 z-40 flex flex-col items-end transition-all duration-200 ${
         bgBarVisible ? 'bottom-28' : 'bottom-3'
       }`}
     >

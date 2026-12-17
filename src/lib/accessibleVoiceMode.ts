@@ -5,7 +5,15 @@ import type { AppLocale } from '../i18n/languages';
 
 export const ACCESSIBLE_VOICE_KEY = 'zahed_rafiqi_accessible_voice_v1';
 export const ACCESSIBLE_VOICE_EVENT = 'zahed:accessible-voice-changed';
+export const HANDSFREE_PAGE_CONTROL_EVENT = 'zahed:handsfree-page-control';
 export const ACCESSIBLE_SILENCE_MS = 3000; // Minimum 3 seconds silence before auto-send
+
+export interface HandsFreePageControlDetail {
+  action: 'next_page' | 'prev_page' | 'goto_ayah' | 'read_current';
+  surahNumber?: number;
+  fromAyah?: number;
+  toAyah?: number;
+}
 
 export function loadAccessibleVoiceMode(): boolean {
   try {
@@ -84,6 +92,27 @@ export type VoiceCommandAction =
     }
   | {
       kind: 'read_school_radio';
+    }
+  | {
+      kind: 'recite_ayah_range';
+      surahNumber: number;
+      surahNameAr: string;
+      surahNameEn: string;
+      fromAyah: number;
+      toAyah: number;
+    }
+  | {
+      kind: 'pick_finding_by_index';
+      index: number;
+      openPage: boolean;
+    }
+  | {
+      kind: 'reject_finding_show_other';
+      refinedHint?: string;
+    }
+  | {
+      kind: 'page_flip';
+      direction: 'next' | 'prev';
     }
   | {
       kind: 'follow_up_read_here';
@@ -479,14 +508,152 @@ function matchDirectSurahCommand(
   return null;
 }
 
+function normalizeDigitsAndSpokenNumbers(text: string): string {
+  let out = text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const spoken: Array<[RegExp, string]> = [
+    [/(?:^|\s)(?:الايه|الآية|ايه|آية)\s+(?:الاولى|الأولى|واحد)(?=$|\s)/g, ' اية 1'],
+    [/(?:^|\s)من\s+(?:واحد|الاولى|الأولى)(?=$|\s)/g, ' من 1'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:اتنين|اثنين|الثانية)(?=$|\s)/g, ' الى 2'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:تلاتة|تلاته|ثلاثة|ثلاثه)(?=$|\s)/g, ' الى 3'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:اربعة|اربعه|أربعة)(?=$|\s)/g, ' الى 4'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:خمسة|خمسه)(?=$|\s)/g, ' الى 5'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:ستة|سته)(?=$|\s)/g, ' الى 6'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:سبعة|سبعه)(?=$|\s)/g, ' الى 7'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:تمانية|تمانيه|ثمانية)(?=$|\s)/g, ' الى 8'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:تسعة|تسعه)(?=$|\s)/g, ' الى 9'],
+    [/(?:^|\s)(?:ل|الى|إلى|لغاية|لحد)\s+(?:عشرة|عشره)(?=$|\s)/g, ' الى 10'],
+  ];
+  for (const [re, rep] of spoken) {
+    out = out.replace(re, rep);
+  }
+  return out;
+}
+
+/**
+ * Matches exact Surah + Ayah or Ayah Range requests:
+ * e.g. «سورة البقرة من آية ١ لآية ٥», «لا أنا أقصد سورة الكهف آية ١٠», «Surah Al-Baqarah verse 255»
+ */
+function matchSurahAyahRangeCommand(
+  norm: string,
+  rawLower: string
+): Extract<VoiceCommandAction, { kind: 'recite_ayah_range' }> | null {
+  const numNorm = normalizeDigitsAndSpokenNumbers(norm);
+  const numRaw = rawLower.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+  // Extract either a range (from -> to) or a single ayah number
+  let fromAyah: number | null = null;
+  let toAyah: number | null = null;
+
+  const rangeAr = numNorm.match(
+    /(?:من\s+(?:الايه|ايه|الآية|آية)?\s*(\d{1,3})\s*(?:ل|لـ|للايه|للاية|لايه|لاية|الى|إلى|لغاية|لحد|-)\s*(?:الايه|ايه|الآية|آية)?\s*(\d{1,3}))/
+  );
+  const rangeEn = numRaw.match(
+    /(?:verses?|ayahs?|ayat)\s*(\d{1,3})\s*(?:to|through|-)\s*(\d{1,3})/
+  );
+  const singleAr = numNorm.match(/(?:الايه|ايه|الآية|آية|رقم)\s*(\d{1,3})/);
+  const singleEn = numRaw.match(/(?:verse|ayah|ayat)\s*(\d{1,3})/);
+  const colonRef = numRaw.match(/(\d{1,3})\s*:\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?/);
+
+  if (rangeAr) {
+    fromAyah = Number(rangeAr[1]);
+    toAyah = Number(rangeAr[2]);
+  } else if (rangeEn) {
+    fromAyah = Number(rangeEn[1]);
+    toAyah = Number(rangeEn[2]);
+  } else if (singleAr) {
+    fromAyah = Number(singleAr[1]);
+    toAyah = fromAyah;
+  } else if (singleEn) {
+    fromAyah = Number(singleEn[1]);
+    toAyah = fromAyah;
+  }
+
+  // Handle numeric Surah:Ayah (e.g. 2:255 or 18:1-10)
+  if (!fromAyah && colonRef) {
+    const sNum = Number(colonRef[1]);
+    const sMeta = QURAN_SURAHS.find((s) => s.number === sNum);
+    if (sMeta) {
+      const f = Math.max(1, Math.min(sMeta.ayahCount, Number(colonRef[2])));
+      const t = colonRef[3]
+        ? Math.max(f, Math.min(sMeta.ayahCount, Math.min(f + 24, Number(colonRef[3]))))
+        : f;
+      return {
+        kind: 'recite_ayah_range',
+        surahNumber: sMeta.number,
+        surahNameAr: sMeta.nameAr.startsWith('سورة') ? sMeta.nameAr : `سورة ${sMeta.nameAr}`,
+        surahNameEn: `Surah ${sMeta.nameEn}`,
+        fromAyah: f,
+        toAyah: t,
+      };
+    }
+  }
+
+  if (!fromAyah) return null;
+
+  const sortedSurahs = [...QURAN_SURAHS].sort((a, b) => b.nameAr.length - a.nameAr.length);
+  for (const s of sortedSurahs) {
+    const cleanNameAr = normalizeArabicText(s.nameAr.replace(/^سورة\s+/, ''));
+    const bareNameAr = cleanNameAr.replace(/^ال/, '');
+    const cleanNameEn = s.nameEn.toLowerCase();
+
+    const matchedAr =
+      numNorm.includes(normalizeArabicText(`سورة ${cleanNameAr}`)) ||
+      numNorm.includes(normalizeArabicText(`سوره ${cleanNameAr}`)) ||
+      numNorm.includes(normalizeArabicText(`صورة ${cleanNameAr}`)) ||
+      numNorm.includes(normalizeArabicText(`صوره ${cleanNameAr}`)) ||
+      (bareNameAr.length >= 2 &&
+        (numNorm.includes(normalizeArabicText(`سورة ${bareNameAr}`)) ||
+          numNorm.includes(normalizeArabicText(`سوره ${bareNameAr}`)) ||
+          numNorm.includes(normalizeArabicText(`صورة ${bareNameAr}`)) ||
+          numNorm.includes(normalizeArabicText(`صوره ${bareNameAr}`)))) ||
+      (cleanNameAr.length >= 3 &&
+        new RegExp(`(?:^|\\s)(?:ال)?${bareNameAr}(?:$|\\s)`).test(numNorm));
+
+    const matchedEn =
+      numRaw.includes(`surah ${cleanNameEn}`) ||
+      numRaw.includes(`sura ${cleanNameEn}`) ||
+      numRaw.includes(cleanNameEn);
+
+    if (matchedAr || matchedEn) {
+      const safeFrom = Math.max(1, Math.min(s.ayahCount, fromAyah));
+      const rawTo = toAyah && toAyah >= safeFrom ? toAyah : safeFrom;
+      const safeTo = Math.min(s.ayahCount, Math.min(safeFrom + 24, rawTo));
+      return {
+        kind: 'recite_ayah_range',
+        surahNumber: s.number,
+        surahNameAr: s.nameAr.startsWith('سورة') ? s.nameAr : `سورة ${s.nameAr}`,
+        surahNameEn: `Surah ${s.nameEn}`,
+        fromAyah: safeFrom,
+        toAyah: safeTo,
+      };
+    }
+  }
+
+  return null;
+}
+
 /**
  * Recognizes hands-free voice commands, natural conversational Egyptian/Arabic intents,
- * direct Surah launches, and numbered choice disambiguation (1 / 2 / 3).
+ * direct Surah/Ayah launches, source picking/rejection, page flipping, and numbered choices.
+ *
+ * Conversational hands-free-only controls (source rejection, short affirmative follow-ups,
+ * live page flipping, and hands-free source picking) are strictly active when `handsFreeActive` is true!
  */
-export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandAction | null {
+export function resolveVoiceNavigationCommand(
+  rawText: string,
+  options?: { handsFreeActive?: boolean }
+): VoiceCommandAction | null {
+  const handsFreeActive = Boolean(options?.handsFreeActive);
   const norm = normalizeArabicText(rawText);
   const rawLower = rawText.trim().toLowerCase();
   if (!norm) return null;
+
+  // 0. Exact Surah + Ayah / Ayah Range («سورة البقرة من آية 1 لآية 5», «سورة يس آية 36»)
+  // Works reliably in BOTH Hands-Free and normal mode (also handles speech-to-text "صورة" instead of "سورة"!)
+  const ayahRangeCmd = matchSurahAyahRangeCommand(norm, rawLower);
+  if (ayahRangeCmd) {
+    return ayahRangeCmd;
+  }
 
   // 1. Stop speaking command
   if (
@@ -574,49 +741,127 @@ export function resolveVoiceNavigationCommand(rawText: string): VoiceCommandActi
     };
   }
 
-  // 2b. Conversational Follow-Up Commands (ALL 9 Languages!)
-  // Handles natural replies after Rafiqi asks "تحب أقرألك هنا ولا أفتحلك الصفحة؟"
+  // =========================================================================
+  // HANDS-FREE-ONLY CONVERSATIONAL CONTROLS (Strictly active ONLY when Hands-Free Mode is ON!)
+  // =========================================================================
   const shortWordCount = norm.split(' ').filter(Boolean).length;
-  if (shortWordCount <= 7) {
-    // Open page / show source follow-up
+
+  if (handsFreeActive) {
+    // 2a-1. Live Page Flipping ("اقلب لي الصفحة", "الصفحة اللي بعدها", "الصفحة اللي قبلها")
     if (
-      /^(افتحه|افتحها|افتحلي|افتح لي|افتح الصفحة|افتح الصفحه|افتح المصدر|افتحه لي|وديني|وديني هناك|وريني|روح لها|روح ليها|open it|open page|open source|show me|take me there|ouvrir|abrir|offnen|öffnen|ac|aç|buka|apri)$/.test(
-        norm
-      ) ||
-      /(افتحها في الصفحة|افتحه في الصفحة|افتح في الصفحة|افتح المصدر|open in page|open the page)/.test(
+      /(اقلب الصفحة|اقلب الصفحه|اقلب لي الصفحة|اقلبلي الصفحه|اقلبلي الصفحة|الصفحة اللي بعدها|الصفحه اللي بعدها|الصفحة التالية|الصفحه التاليه|الصفحة الجاية|الصفحه الجايه|next page|turn the page|flip page)/.test(
         norm
       )
     ) {
-      return { kind: 'follow_up_open_page' };
+      return { kind: 'page_flip', direction: 'next' };
+    }
+    if (
+      /(الصفحة اللي قبلها|الصفحه اللي قبلها|الصفحة السابقة|الصفحه السابقه|ارجع صفحة|ارجع صفحه|الصفحة اللي فاتت|previous page|prev page|page back)/.test(
+        norm
+      )
+    ) {
+      return { kind: 'page_flip', direction: 'prev' };
     }
 
-    // Next item / another story / continue follow-up
+    // 2a-2. Source Rejection / Correction ("لا مش هو ده شوف لي غيره", "لا أنا أقصد [كذا]")
+    const meantMatch = rawText
+      .trim()
+      .match(
+        /(?:لا\s+)?(?:انا\s+|أنا\s+)?(?:اقصد|أقصد|قصدي|قاصد|عايز|عاوز|i meant|i mean)\s+(.{3,})/i
+      );
     if (
-      /^(اللي بعده|الي بعده|اللي بعدها|التالي|التاليه|التالي من فضلك|حاجة تانية|حاجه تانيه|شيء اخر|قصة تانية|قصه تانيه|حكاية تانية|حكايه تانيه|حديث تاني|كمل اللي بعده|هات اللي بعده|next|next one|another|another one|something else|suivant|siguiente|weiter|nächste|sonraki|berikutnya|avanti|volgende)$/.test(
-        norm
-      )
+      meantMatch &&
+      /(?:لا|مش|أقصد|اقصد|قصدي|i meant|i mean)/i.test(rawText) &&
+      shortWordCount <= 14
     ) {
-      return { kind: 'follow_up_next' };
+      const refined = meantMatch[1].trim();
+      if (refined && !/^(ده|دا|دي|هذا|هذه|that|this)$/i.test(refined)) {
+        return { kind: 'reject_finding_show_other', refinedHint: refined };
+      }
     }
 
-    // Read here / affirmative follow-up ("أيوه", "آه ماشي اقرأ لي هنا", "تمام", "yes read it here", etc.)
     if (
-      /^(ايوه|ايوة|ايوا|اه|آه|نعم|ماشي|تمام|يلا|حاضر|طبعا|طبعاً|اكيد|أكيد|موافق|اقرا|اقرأ|اقراه|اقراها|اقرأه|اقرأها|اقرا لي|اقرالي|اقرا هنا|اقرا لي هنا|اقرالي هنا|اقرأ هنا|اقرأ لي هنا|هنا|قوله|قولهولي|سمعني|اسمعه|اسمعه هنا|كمل|كمل قراءة|ابدأ|ابدا|yes|yeah|yep|yup|sure|ok|okay|read|read it|read here|read to me|read it here|here|go ahead|please|oui|ouais|d accord|lis|lire|si|sí|claro|lee|leer|ja|bitte|lies|lesen|evet|tamam|oku|ya|iya|baca|sì|leggi|lees)$/.test(
-        norm
-      ) ||
-      /^(ايوه|ايوة|ايوا|اه|آه|نعم|طب|طيب|ماشي|تمام|yes|yeah|ok|sure)\s+(ماشي|تمام|اقرا|اقرأ|اقرالي|اقرا لي|اقرا هنا|اقرا لي هنا|اقراه|اقراها|سمعني|قولهولي|يلا|هنا|كمل|read|please|go ahead)/.test(
-        norm
-      ) ||
-      /(اقرا لي هنا|اقرالي هنا|اقرأ لي هنا|اقرا هنا|اقرأ هنا|اسمعها هنا|اسمعه هنا|read it here|read here)/.test(
+      /(مش هو ده|مش ده اللي عايزه|مش ده اللي اقصده|مش قصدي ده|لا مش ده|لأ مش ده|لا غيره|غيره|شوف لي حاجة تانية|شوفلي حاجه تانيه|شوف لي غيره|دور تاني|هات غيره|مصدر تاني|مصادر تانية|not this one|wrong one|something else|show me another|try another)/.test(
         norm
       )
     ) {
-      return { kind: 'follow_up_read_here' };
+      return { kind: 'reject_finding_show_other' };
+    }
+
+    // 2a-3. Natural Source Picking ("لا هات لي الأولاني", "هات الثاني", "اقرأ الثالث", "افتح التاني")
+    if (shortWordCount <= 8) {
+      const wantsOpen = /(افتح|وريني|وديني|اعرض|open|show)/.test(norm);
+      if (
+        /(الاولاني|الأولاني|المصدر الاول|المصدر الأول|اول واحد|أول واحد|هات الاول|هات الأول|لا الاول|لا الأول|اقرا الاول|اقرأ الأول|افتح الاول|افتح الأول|first one|first source|the first)/.test(
+          norm
+        )
+      ) {
+        return { kind: 'pick_finding_by_index', index: 0, openPage: wantsOpen };
+      }
+      if (
+        /(التاني|الثاني|المصدر التاني|المصدر الثاني|تاني واحد|ثاني واحد|هات التاني|هات الثاني|لا التاني|لا الثاني|اقرا التاني|اقرأ الثاني|افتح التاني|افتح الثاني|second one|second source|the second)/.test(
+          norm
+        )
+      ) {
+        return { kind: 'pick_finding_by_index', index: 1, openPage: wantsOpen };
+      }
+      if (
+        /(التالت|الثالث|المصدر التالت|المصدر الثالث|تالت واحد|ثالث واحد|هات التالت|هات الثالث|لا التالت|لا الثالث|اقرا التالت|اقرأ الثالث|افتح التالت|افتح الثالث|third one|third source|the third)/.test(
+          norm
+        )
+      ) {
+        return { kind: 'pick_finding_by_index', index: 2, openPage: wantsOpen };
+      }
+      if (/(الرابع|المصدر الرابع|رابع واحد|fourth one|fourth source)/.test(norm)) {
+        return { kind: 'pick_finding_by_index', index: 3, openPage: wantsOpen };
+      }
+      if (/(الخامس|المصدر الخامس|خامس واحد|fifth one|fifth source)/.test(norm)) {
+        return { kind: 'pick_finding_by_index', index: 4, openPage: wantsOpen };
+      }
+    }
+
+    // 2b. Conversational Follow-Up Commands (ALL 9 Languages — Hands-Free Mode ONLY!)
+    if (shortWordCount <= 7) {
+      // Open page / show source follow-up
+      if (
+        /^(افتحه|افتحها|افتحلي|افتح لي|افتح الصفحة|افتح الصفحه|افتح المصدر|افتحه لي|وديني|وديني هناك|وريني|روح لها|روح ليها|open it|open page|open source|show me|take me there|ouvrir|abrir|offnen|öffnen|ac|aç|buka|apri)$/.test(
+          norm
+        ) ||
+        /(افتحها في الصفحة|افتحه في الصفحة|افتح في الصفحة|افتح المصدر|open in page|open the page)/.test(
+          norm
+        )
+      ) {
+        return { kind: 'follow_up_open_page' };
+      }
+
+      // Next item / another story / continue follow-up
+      if (
+        /^(اللي بعده|الي بعده|اللي بعدها|التالي|التاليه|التالي من فضلك|حاجة تانية|حاجه تانيه|شيء اخر|قصة تانية|قصه تانيه|حكاية تانية|حكايه تانيه|حديث تاني|كمل اللي بعده|هات اللي بعده|next|next one|another|another one|something else|suivant|siguiente|weiter|nächste|sonraki|berikutnya|avanti|volgende)$/.test(
+          norm
+        )
+      ) {
+        return { kind: 'follow_up_next' };
+      }
+
+      // Read here / affirmative follow-up ("أيوه", "آه ماشي اقرأ لي هنا", "تمام", "yes read it here", etc.)
+      if (
+        /^(ايوه|ايوة|ايوا|اه|آه|نعم|ماشي|تمام|يلا|حاضر|طبعا|طبعاً|اكيد|أكيد|موافق|اقرا|اقرأ|اقراه|اقراها|اقرأه|اقرأها|اقرا لي|اقرالي|اقرا هنا|اقرا لي هنا|اقرالي هنا|اقرأ هنا|اقرأ لي هنا|هنا|قوله|قولهولي|سمعني|اسمعه|اسمعه هنا|كمل|كمل قراءة|ابدأ|ابدا|yes|yeah|yep|yup|sure|ok|okay|read|read it|read here|read to me|read it here|here|go ahead|please|oui|ouais|d accord|lis|lire|si|sí|claro|lee|leer|ja|bitte|lies|lesen|evet|tamam|oku|ya|iya|baca|sì|leggi|lees)$/.test(
+          norm
+        ) ||
+        /^(ايوه|ايوة|ايوا|اه|آه|نعم|طب|طيب|ماشي|تمام|yes|yeah|ok|sure)\s+(ماشي|تمام|اقرا|اقرأ|اقرالي|اقرا لي|اقرا هنا|اقرا لي هنا|اقراه|اقراها|سمعني|قولهولي|يلا|هنا|كمل|read|please|go ahead)/.test(
+          norm
+        ) ||
+        /(اقرا لي هنا|اقرالي هنا|اقرأ لي هنا|اقرا هنا|اقرأ هنا|اسمعها هنا|اسمعه هنا|read it here|read here)/.test(
+          norm
+        )
+      ) {
+        return { kind: 'follow_up_read_here' };
+      }
     }
   }
 
   // 2c. Hands-Free App Controls (Back / Theme / Font Size / Language Switch)
-  if (/^(ارجع|رجوع|ارجع ورا|الخطوة اللي قبلها|الصفحة اللي قبلها|go back|back)$/.test(norm)) {
+  if (/^(ارجع|رجوع|ارجع ورا|الخطوة اللي قبلها|go back|back)$/.test(norm)) {
     return {
       kind: 'app_control',
       control: 'go_back',

@@ -13,8 +13,12 @@
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
+    "@types/three": "^0.187.0",
     "express": "^4.21.2",
-    "msedge-tts": "^2.1.1"
+    "mp4-muxer": "^5.2.2",
+    "msedge-tts": "^2.1.1",
+    "three": "^0.187.0",
+    "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -20,7 +20,6 @@ import { scoreDocumentAgainstQuery } from '../lib/arabicSearch';
 import type { HadithGrade } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
-import { LiveQuranReader } from '../components/readers/LiveQuranReader';
 import { QuranEncyclopediaWorkspace } from '../components/quran/QuranEncyclopediaWorkspace';
 import { TafsirEncyclopediaWorkspace } from '../components/tafsir/TafsirEncyclopediaWorkspace';
 import { HadithEncyclopediaWorkspace } from '../components/hadith/HadithEncyclopediaWorkspace';

@@ -19,6 +19,10 @@ import {
   type KidsIllustratedQuranStory,
   type ScenicSvgTheme,
 } from '../../data/budsQuranIllustratedStories';
+import {
+  HANDSFREE_PAGE_CONTROL_EVENT,
+  type HandsFreePageControlDetail,
+} from '../../lib/accessibleVoiceMode';
 import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
@@ -281,6 +285,22 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
     () => (selectedId ? KIDS_ILLUSTRATED_QURAN_STORIES.find((s) => s.id === selectedId) || null : null),
     [selectedId]
   );
+
+  // Hands-Free live page flipping ("اقلب لي الصفحة" / "الصفحة اللي قبلها")
+  useEffect(() => {
+    if (!activeStory) return;
+    const onPageControl = (e: Event) => {
+      const detail = (e as CustomEvent<HandsFreePageControlDetail>).detail;
+      if (!detail) return;
+      if (detail.action === 'next_page') {
+        setSpreadIdx((prev) => Math.min(activeStory.spreads.length - 1, prev + 1));
+      } else if (detail.action === 'prev_page') {
+        setSpreadIdx((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
+    return () => window.removeEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
+  }, [activeStory]);
 
   // Silent audio pre-warm when opening a picture book or flipping a spread
   useEffect(() => {

@@ -25,6 +25,10 @@ import {
   type BedtimeCategory,
   type BedtimeTaleItem,
 } from '../../data/budsBedtimeTalesData';
+import {
+  HANDSFREE_PAGE_CONTROL_EVENT,
+  type HandsFreePageControlDetail,
+} from '../../lib/accessibleVoiceMode';
 import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
@@ -161,6 +165,22 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
     saveResumeCheckpoint(cp);
     setResumeCp(cp);
   }, [activeTale, chapterIdx]);
+
+  // Hands-Free live page flipping ("اقلب لي الصفحة" / "الصفحة اللي قبلها")
+  useEffect(() => {
+    if (!activeTale) return;
+    const onPageControl = (e: Event) => {
+      const detail = (e as CustomEvent<HandsFreePageControlDetail>).detail;
+      if (!detail) return;
+      if (detail.action === 'next_page') {
+        setChapterIdx((prev) => Math.min(activeTale.chapters.length - 1, prev + 1));
+      } else if (detail.action === 'prev_page') {
+        setChapterIdx((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
+    return () => window.removeEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
+  }, [activeTale]);
 
   // Silent background audio pre-warming for INSTANT playback when clicking Listen!
   useEffect(() => {

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { QURAN_HUB_UI_9 } from '../../data/quranTafsirHadithUi9';
-import { LiveQuranReader } from '../readers/LiveQuranReader';
+import { ZahidMushafExperience } from '../../mushaf/mushafModule';
 import { QuranOfflineDownloadModal } from '../readers/QuranOfflineDownloadModal';
 import { QuranKhatmahPlanner } from './QuranKhatmahPlanner';
 import { QuranSurahIndexPanel } from './QuranSurahIndexPanel';
@@ -239,6 +239,23 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
     );
   }
 
+  if (viewMode === 'mushaf') {
+    return (
+      <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden">
+        <ZahidMushafExperience
+          initialSurah={jumpTarget?.surah}
+          initialAyah={jumpTarget?.ayah}
+          initialLaunchMode={jumpTarget?.launchMode}
+          initialOpenHifz={
+            initialBranchId === 'hifz' || initialBranchId === 'quran-memorization'
+          }
+          onBack={() => openBranch('hub')}
+          backLabel={ui.backGateway}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <nav
@@ -269,16 +286,6 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
           <span>{ui.backGateway}</span>
         </button>
       </nav>
-
-      {viewMode === 'mushaf' && (
-        <LiveQuranReader
-          mode="mushaf"
-          initialSurah={jumpTarget?.surah}
-          initialAyah={jumpTarget?.ayah}
-          initialLaunchMode={jumpTarget?.launchMode}
-          initialOpenHifz={initialBranchId === 'hifz' || initialBranchId === 'quran-memorization'}
-        />
-      )}
 
       {viewMode === 'surah-index' && (
         <QuranSurahIndexPanel onSelectSurah={(surah) => openMushafAt(surah, 1)} />
