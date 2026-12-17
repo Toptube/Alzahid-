@@ -163,6 +163,7 @@ export interface QuranVerse {
   pageNumber: number;
   juzNumber: number;
   hizbNumber: number;
+  rubNumber?: number;
   textUthmani: string;
   textImlaei: string;
   textIndopak: string;
@@ -174,6 +175,7 @@ export interface MushafPageData {
   pageNumber: number;
   juzNumber: number;
   hizbNumber: number;
+  rubNumber?: number;
   verses: QuranVerse[];
   source: 'api' | 'fallback';
 }
@@ -247,6 +249,7 @@ export interface MushafSettings {
   showMutashabihat: boolean;
   autoScrollSpeed: number; // 0 = off, 1 = very slow, 2 = slow, 3 = medium, 4 = fast
   pureFocusMode: boolean;
+  tahajjudMode?: boolean;
   reciterId: string;
   hifzMode: HifzMaskMode;
   customTheme: CustomThemeConfig;

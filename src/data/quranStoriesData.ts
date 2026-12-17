@@ -107,7 +107,7 @@ export const QURAN_STORIES_UI_9: Record<AppLocale, QuranStoriesUiStrings> = {
     badge: 'Authenticated Quranic Narratives · 24 Timeless Stories',
     heading: 'Encyclopedia of Quranic Stories',
     subheading:
-      '24 timeless Quranic stories sourced from the Noble Quran, Ibn Kathir, Al-Tabari, and Al-Qurtubi: Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Lady Asiyah, Queen of Sheba, Uzair, Mother of Musa, the Ant & Hoopoe, Khawlah, and more.',
+      '24 timeless Quranic stories sourced from the Holy Quran, Ibn Kathir, Al-Tabari, and Al-Qurtubi: Companions of the Cave, Dhul-Qarnayn, Luqman, Lady Maryam, Lady Asiyah, Queen of Sheba, Uzair, Mother of Musa, the Ant & Hoopoe, Khawlah, and more.',
     searchPlaceholder: 'Search 24 Quranic stories: Cave, Asiyah, Bilqis, Luqman, Maryam, Ant...',
     backToStories: 'Back to Quranic Stories',
     readStory: 'Read Complete Story',

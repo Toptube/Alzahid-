@@ -160,7 +160,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'إرشادات مركز الأزهر العالمي للفتوى الإلكترونية — وحدة لمّ الشمل والتأهيل الأسري',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Ar-Rum (30:21)',
+      'The Holy Quran — Surah Ar-Rum (30:21)',
       'Jami‘ at-Tirmidhi — Book of Marriage',
       'Al-Azhar Global Center for Electronic Fatwa — Family Counseling Unit',
     ],
@@ -254,7 +254,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'التفسير الوسيط للإمام الأكبر محمد سيد طنطاوي',
     ],
     sourcesEn: [
-      'The Noble Quran — 2:187, 4:19, 30:21',
+      'The Holy Quran — 2:187, 4:19, 30:21',
       'Sahih al-Bukhari & Jami‘ at-Tirmidhi',
       'Al-Tafsir Al-Waseet — Grand Imam M. Sayyid Tantawi',
     ],
@@ -341,7 +341,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'أصول التربية الإسلامية والحديثة في بناء الثقة الأسرية',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Luqman (31:12–19)',
+      'The Holy Quran — Surah Luqman (31:12–19)',
       'Sahih al-Bukhari & Sahih Muslim — Chapters on Mercy Toward Children',
       'Contemporary & Islamic Foundations of Positive Parenting',
     ],
@@ -439,7 +439,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'وحدة لمّ الشمل بالأزهر الشريف في فض النزاعات الأسرية',
     ],
     sourcesEn: [
-      'The Noble Quran — 4:35, 17:23',
+      'The Holy Quran — 4:35, 17:23',
       'Sahih Muslim — Book of Virtues (2328)',
       'Al-Azhar Family Reconciliation Unit Guidelines',
     ],
@@ -523,7 +523,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'أدب الدنيا والدين — الإمام الماوردي (فصل المروءة)',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Ali ‘Imran (3:134)',
+      'The Holy Quran — Surah Ali ‘Imran (3:134)',
       'Sahih al-Bukhari (6114) & Sahih Muslim (2609)',
       'Adab al-Dunya wa al-Din — Imam al-Mawardi (Chapter on Muru’ah)',
     ],
@@ -620,7 +620,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'بيانات ومقالات الأزهر الشريف حول القوامة والشراكة الأسرية',
     ],
     sourcesEn: [
-      'The Noble Quran — 4:34, 2:228, 2:233',
+      'The Holy Quran — 4:34, 2:228, 2:233',
       'Sahih al-Bukhari & Sahih Muslim',
       'Al-Azhar Statements on Qiwamah and Marital Partnership',
     ],
@@ -706,7 +706,7 @@ export const FAMILY_AND_MANHOOD_CHAPTERS: HumanSuiteChapter[] = [
       'دراسات علم النفس التربوي حول دور الأب الحاضر',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Al-Qasas (28:26)',
+      'The Holy Quran — Surah Al-Qasas (28:26)',
       'Sahih al-Bukhari — Book of Sales & Book of Good Manners',
       'Educational Psychology Research on Engaged Fatherhood',
     ],

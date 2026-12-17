@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Compass, X } from 'lucide-react';
-import { SURAHS, toArabicIndicDigits } from '../data/quranFallback';
+import { ArrowLeft, BookOpen, Compass, Loader2, Square, Volume2, X } from 'lucide-react';
 import {
-  fetchAyahTafsir,
+  getOfflineSpeechSnapshot,
+  stopOfflineSpeech,
+  subscribeOfflineSpeech,
+  toggleSpeakArabicOffline,
+} from '../../lib/offlineSpeechService';
+import { useMushafI18n } from '../data/mushafI18n';
+import { SURAHS } from '../data/quranFallback';
+import {
+  fetchLocalizedAyahTafsir,
   resolveVersePage,
   searchQuranText,
 } from '../services/quranApi';
@@ -38,6 +45,7 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
   onClose,
   onNavigatePage,
 }) => {
+  const { locale, isAr, dir, t, formatNum } = useMushafI18n();
   const [waseetText, setWaseetText] = useState<string>('');
   const [muyassarText, setMuyassarText] = useState<string>('');
   const [loadingTafsir, setLoadingTafsir] = useState(false);
@@ -45,14 +53,25 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
   const [occurrences, setOccurrences] = useState<SearchResultItem[]>([]);
   const [loadingOccurrences, setLoadingOccurrences] = useState(false);
   const [jumpingKey, setJumpingKey] = useState<string | null>(null);
+  const [speechSnap, setSpeechSnap] = useState(() => getOfflineSpeechSnapshot());
+
+  useEffect(() => {
+    return subscribeOfflineSpeech(setSpeechSnap);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopOfflineSpeech();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open || !verse) return;
     let cancelled = false;
     setLoadingTafsir(true);
     Promise.all([
-      fetchAyahTafsir(verse.verseKey, 'ar.waseet'),
-      fetchAyahTafsir(verse.verseKey, 'ar.muyassar'),
+      fetchLocalizedAyahTafsir(verse.verseKey, 'irab', locale),
+      fetchLocalizedAyahTafsir(verse.verseKey, 'ar.muyassar', locale),
     ]).then(([waseet, muyassar]) => {
       if (cancelled) return;
       setWaseetText(waseet);
@@ -62,7 +81,7 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, verse]);
+  }, [open, verse, locale]);
 
   useEffect(() => {
     if (!open || !word) return;
@@ -95,9 +114,25 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
   if (!open || !word || !verse) return null;
 
   const surah = SURAHS.find((s) => s.id === verse.surahId);
+  const surahDisplay = isAr
+    ? `${t.surahPrefix} ${surah?.nameArabic || ''}`
+    : `${t.surahPrefix} ${surah?.nameSimple || surah?.nameArabic || ''}`;
   const cleanRoot = normalizeArabicForSearch(word.textImlaei || word.textUthmani);
 
+  const speechId = `mushaf-word-${verse.verseKey}-${cleanRoot}-${locale}`;
+  const isSpeaking = speechSnap.speakingId === speechId;
+
+  const handleToggleSpeak = () => {
+    if (loadingTafsir || (!waseetText && !muyassarText)) return;
+    toggleSpeakArabicOffline(
+      speechId,
+      `${muyassarText ? `${muyassarText}. ` : ''}${waseetText}`,
+      { lang: locale, voiceStyle: 'scholar', startFromBeginning: true },
+    );
+  };
+
   const handleJump = async (item: SearchResultItem) => {
+    stopOfflineSpeech();
     setJumpingKey(item.verseKey);
     const page = item.pageNumber || (await resolveVersePage(item.verseKey));
     setJumpingKey(null);
@@ -107,8 +142,12 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
 
   return (
     <div
+      dir={dir}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55"
-      onClick={onClose}
+      onClick={() => {
+        stopOfflineSpeech();
+        onClose();
+      }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -130,21 +169,46 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
               style={{ color: theme.accent }}
             >
               <Compass className="w-4 h-4 shrink-0" />
-              <span>غريب الكلمة وبيانها ومواضعها</span>
+              <span>{t.wordInspectorTitle}</span>
             </h3>
             <p className="text-[11px]" style={{ color: theme.mutedText }}>
-              سورة {surah?.nameArabic} · آية {toArabicIndicDigits(verse.verseNumber)}
+              {surahDisplay} · {t.ayahLabel} {formatNum(verse.verseNumber)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق"
-            className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer"
-            style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={loadingTafsir}
+              onClick={handleToggleSpeak}
+              title={isSpeaking ? t.tafsirStopListen : t.tafsirListen}
+              className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: isSpeaking ? theme.accent : theme.surfaceBg,
+                borderColor: theme.goldAccent,
+                color: isSpeaking ? theme.pageBg : theme.accent,
+              }}
+            >
+              {speechSnap.speakingId === speechId && speechSnap.loading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : isSpeaking ? (
+                <Square className="w-3.5 h-3.5" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopOfflineSpeech();
+                onClose();
+              }}
+              aria-label={t.close}
+              className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer"
+              style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -158,6 +222,7 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
             }}
           >
             <div
+              dir="rtl"
               className="text-3xl sm:text-4xl font-bold quran-text-render"
               style={{
                 fontFamily: 'var(--font-quran-kfgqpc)',
@@ -174,7 +239,7 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
                   borderColor: theme.surfaceBorder,
                 }}
               >
-                الرسم الإملائي: <strong>{word.textImlaei}</strong>
+                {t.wordImlaeiLabel}: <strong>{word.textImlaei}</strong>
               </span>
               {cleanRoot && (
                 <span
@@ -182,126 +247,120 @@ export const WordInspectorModal: React.FC<WordInspectorModalProps> = ({
                   style={{
                     backgroundColor: theme.surfaceBg,
                     borderColor: theme.surfaceBorder,
-                    color: theme.accent,
                   }}
                 >
-                  المادة المجردة: <strong>{cleanRoot}</strong>
+                  {t.wordRootLabel}: <strong>{cleanRoot}</strong>
                 </span>
               )}
             </div>
           </div>
 
-          {/* Meaning & Lexical Tafsir (Waseet + Muyassar) */}
+          {/* Meaning & Grammar (I'rab) Section */}
           <section className="space-y-2">
             <h4
               className="text-xs font-bold flex items-center gap-1.5"
               style={{ color: theme.accent }}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>المعنى اللغوي وسياق الآية (الوسيط والميسر)</span>
+              <span>{t.wordMeaningSection}</span>
             </h4>
             <div
-              className="p-3 rounded-xl border text-xs sm:text-sm leading-7 space-y-2"
+              className="p-3 rounded-xl border text-xs sm:text-sm leading-7 whitespace-pre-line"
+              style={{
+                backgroundColor: theme.ayahHighlight,
+                borderColor: theme.surfaceBorder,
+              }}
+            >
+              {loadingTafsir ? (
+                <span style={{ color: theme.mutedText }}>{t.wordLoadingMeaning}</span>
+              ) : (
+                waseetText
+              )}
+            </div>
+          </section>
+
+          {/* Concise Verse Context (Al-Muyassar) */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-bold" style={{ color: theme.accent }}>
+              {t.wordMuyassarSection}
+            </h4>
+            <div
+              className="p-3 rounded-xl border text-xs sm:text-sm leading-7 whitespace-pre-line"
               style={{
                 backgroundColor: theme.pageBg,
                 borderColor: theme.surfaceBorder,
               }}
             >
               {loadingTafsir ? (
-                <span style={{ color: theme.mutedText }}>
-                  جاري جلب البيان والتفسير...
-                </span>
+                <span style={{ color: theme.mutedText }}>{t.wordLoadingMeaning}</span>
               ) : (
-                <>
-                  <p>{waseetText}</p>
-                  {muyassarText && muyassarText !== waseetText && (
-                    <p
-                      className="pt-2 border-t text-xs leading-6"
-                      style={{
-                        borderColor: theme.surfaceBorder,
-                        color: theme.mutedText,
-                      }}
-                    >
-                      <strong style={{ color: theme.accent }}>الميسر: </strong>
-                      {muyassarText}
-                    </p>
-                  )}
-                </>
+                muyassarText
               )}
             </div>
           </section>
 
-          {/* Quran-wide Occurrences of the Word */}
+          {/* Occurrences Across the Holy Quran */}
           <section className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <h4
-                className="font-bold flex items-center gap-1.5"
-                style={{ color: theme.accent }}
-              >
-                <Compass className="w-3.5 h-3.5" />
-                <span>مواضع ورود «{word.textImlaei}» في القرآن الكريم</span>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold" style={{ color: theme.accent }}>
+                {t.wordOccurrencesSection}
               </h4>
-              {!loadingOccurrences && (
-                <span style={{ color: theme.mutedText }}>
-                  {toArabicIndicDigits(occurrences.length)} موضع
-                </span>
-              )}
+              <span className="text-[11px] font-bold" style={{ color: theme.mutedText }}>
+                {formatNum(occurrences.length)}
+              </span>
             </div>
 
             {loadingOccurrences ? (
-              <div
-                className="p-3 rounded-xl border text-xs text-center"
-                style={{
-                  backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                  color: theme.mutedText,
-                }}
-              >
-                جاري البحث عن مواضع الكلمة في المصحف...
-              </div>
+              <p className="text-xs py-2" style={{ color: theme.mutedText }}>
+                {t.wordLoadingOccurrences}
+              </p>
             ) : occurrences.length === 0 ? (
-              <div
-                className="p-3 rounded-xl border text-xs text-center"
-                style={{
-                  backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                  color: theme.mutedText,
-                }}
-              >
-                لم يتم العثور على نتائج إضافية لهذه الكلمة أو لا يوجد اتصال.
-              </div>
+              <p className="text-xs py-2" style={{ color: theme.mutedText }}>
+                {t.wordNoOccurrences}
+              </p>
             ) : (
-              <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
-                {occurrences.map((item) => {
-                  const sInfo = SURAHS.find((s) => s.id === item.surahId);
+              <div className="space-y-2">
+                {occurrences.slice(0, 15).map((item) => {
+                  const s = SURAHS.find((x) => x.id === item.surahId);
+                  const sLabel = isAr
+                    ? `${t.surahPrefix} ${s?.nameArabic || ''}`
+                    : `${t.surahPrefix} ${s?.nameSimple || s?.nameArabic || ''}`;
                   return (
                     <button
                       key={item.verseKey}
                       type="button"
                       onClick={() => handleJump(item)}
-                      disabled={jumpingKey === item.verseKey}
-                      className="w-full text-right p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-colors hover:opacity-90"
+                      className="w-full p-2.5 rounded-xl border text-start hover:opacity-90 transition-opacity cursor-pointer"
                       style={{
                         backgroundColor: theme.pageBg,
                         borderColor: theme.surfaceBorder,
                       }}
                     >
-                      <div className="min-w-0">
-                        <div
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span
                           className="text-[11px] font-bold"
                           style={{ color: theme.accent }}
                         >
-                          سورة {sInfo?.nameArabic || item.surahId} · آية{' '}
-                          {toArabicIndicDigits(item.verseNumber)}
-                        </div>
-                        <div className="text-xs leading-6 line-clamp-2 mt-0.5">
-                          {item.text}
-                        </div>
+                          {sLabel} · {t.ayahLabel} {formatNum(item.verseNumber)}
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1 text-[10px] font-bold"
+                          style={{ color: theme.goldAccent }}
+                        >
+                          {jumpingKey === item.verseKey ? '...' : t.wordJumpBtn}
+                          <ArrowLeft className="w-3 h-3" />
+                        </span>
                       </div>
-                      <ArrowLeft
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: theme.mutedText }}
-                      />
+                      <p
+                        dir="rtl"
+                        className="text-sm leading-7 text-right quran-text-render"
+                        style={{
+                          fontFamily: 'var(--font-quran-amiri)',
+                          color: theme.inkColor,
+                        }}
+                      >
+                        {item.text}
+                      </p>
                     </button>
                   );
                 })}

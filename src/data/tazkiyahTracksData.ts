@@ -2,7 +2,7 @@
  * Al-Zahid Practical 7-Day Tazkiyah & Character Tracks
  * -----------------------------------------------------
  * Balanced, gentle, authentic 7-day character-building journeys rooted in the
- * Noble Quran, Sahih Sunnah, and Al-Azhar moderation.
+ * Holy Quran, Sahih Sunnah, and Al-Azhar moderation.
  */
 
 export interface TazkiyahDayPlan {

@@ -163,7 +163,7 @@ export const QuranKhatmahPlanner: React.FC<QuranKhatmahPlannerProps> = ({
         ? 'الحمد لله الذي بنعمته تتم الصالحات — أتممتُ ختم القرآن الكريم كاملاً.'
         : `بفضل الله أنجزتُ ${completedJuzCount} جزءاً من خطة ختم القرآن الكريم (${percentComplete}٪). اللهم ثبّتنا وأتمّ علينا الختم والقبول.`
       : completedJuzCount === 30
-        ? 'Praise be to Allah — I have completed a full Khatmah of the Noble Quran.'
+        ? 'Praise be to Allah — I have completed a full Khatmah of the Holy Quran.'
         : `By Allah’s grace, I have completed ${completedJuzCount} of 30 Juz (${percentComplete}%) in my Quran Khatmah plan.`;
 
     queueStudioCardAndNavigate(

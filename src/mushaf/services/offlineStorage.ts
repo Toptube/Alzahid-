@@ -15,7 +15,7 @@ const ALL_THEME_IDS = Object.keys(MUSHAF_THEMES) as ThemeId[];
 
 export const DEFAULT_OFFLINE_CONFIG: OfflineConfig = {
   mode: 'auto-played',
-  maxStorageMb: 150,
+  maxStorageMb: 0,
   audioQuality: 'compact',
   downloadScope: 'pages-and-audio',
   selectedReciterId: 'husary',
@@ -37,6 +37,8 @@ export function loadOfflineConfig(): OfflineConfig {
       return {
         ...DEFAULT_OFFLINE_CONFIG,
         ...parsed,
+        // Unlimited offline storage so Mushaf/audio downloads are never truncated mid-way
+        maxStorageMb: 0,
         enabledThemeIds:
           upgradedThemes.length > 0 ? upgradedThemes : ALL_THEME_IDS,
       };

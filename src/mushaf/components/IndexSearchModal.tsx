@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, BookOpen, Layers, Search, Trash2, X } from 'lucide-react';
 import {
+  getJuzPageRange,
+  getJuzQuarters,
+  getRubInfoForPage,
   JUZ_LIST,
   SURAHS,
   toArabicIndicDigits,
@@ -37,12 +40,18 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
     initialTab,
   );
   const [surahFilter, setSurahFilter] = useState('');
+  const [surahJuzFilter, setSurahJuzFilter] = useState<number>(0);
+  const [surahRevFilter, setSurahRevFilter] = useState<'all' | 'makkah' | 'madinah'>('all');
+  const [juzBrowseMode, setJuzBrowseMode] = useState<'juz' | 'quarters'>('juz');
+  const currentRubInfo = useMemo(() => getRubInfoForPage(currentPage), [currentPage]);
+  const [selectedQuarterJuz, setSelectedQuarterJuz] = useState<number>(currentRubInfo.juzNumber);
   const [pageInput, setPageInput] = useState(String(currentPage));
 
   useEffect(() => {
     if (open) {
       setTab(initialTab);
       setPageInput(String(currentPage));
+      setSelectedQuarterJuz(getRubInfoForPage(currentPage).juzNumber);
     }
   }, [open, initialTab, currentPage]);
 
@@ -53,14 +62,27 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
 
   const filteredSurahs = useMemo(() => {
     const q = surahFilter.trim();
-    if (!q) return SURAHS;
-    return SURAHS.filter(
-      (s) =>
+    const juzRange = surahJuzFilter > 0 ? getJuzPageRange(surahJuzFilter) : null;
+    return SURAHS.filter((s) => {
+      if (surahRevFilter !== 'all' && s.revelationPlace !== surahRevFilter) {
+        return false;
+      }
+      if (juzRange && (s.endPage < juzRange.startPage || s.startPage > juzRange.endPage)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         s.nameArabic.includes(q) ||
         s.nameSimple.toLowerCase().includes(q.toLowerCase()) ||
-        String(s.id) === q,
-    );
-  }, [surahFilter]);
+        String(s.id) === q
+      );
+    });
+  }, [surahFilter, surahJuzFilter, surahRevFilter]);
+
+  const activeJuzQuarters = useMemo(
+    () => getJuzQuarters(selectedQuarterJuz),
+    [selectedQuarterJuz],
+  );
 
   if (!open) return null;
 
@@ -157,7 +179,7 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
           {(
             [
               { id: 'surahs', label: 'السور', icon: BookOpen },
-              { id: 'juz', label: 'الأجزاء', icon: Layers },
+              { id: 'juz', label: 'الأجزاء والأرباع', icon: Layers },
               { id: 'search', label: 'البحث', icon: Search },
               {
                 id: 'bookmarks',
@@ -190,19 +212,59 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
           {tab === 'surahs' && (
-            <div>
-              <input
-                type="text"
-                value={surahFilter}
-                onChange={(e) => setSurahFilter(e.target.value)}
-                placeholder="ابحث باسم السورة أو رقمها..."
-                className="w-full px-3 py-2 rounded-xl border text-xs sm:text-sm mb-3"
-                style={{
-                  backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                  color: theme.uiText,
-                }}
-              />
+            <div className="space-y-2.5">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={surahFilter}
+                  onChange={(e) => setSurahFilter(e.target.value)}
+                  placeholder="ابحث باسم السورة أو رقمها..."
+                  className="flex-1 px-3 py-2 rounded-xl border text-xs sm:text-sm"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.surfaceBorder,
+                    color: theme.uiText,
+                  }}
+                />
+                <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
+                  <select
+                    value={surahJuzFilter}
+                    onChange={(e) => setSurahJuzFilter(Number(e.target.value))}
+                    aria-label="تصفية السور حسب الجزء"
+                    className="px-2.5 py-2 rounded-xl border text-xs font-bold"
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
+                    }}
+                  >
+                    <option value={0}>كل الأجزاء (٣٠)</option>
+                    {JUZ_LIST.map((j) => (
+                      <option key={j.juzNumber} value={j.juzNumber}>
+                        {j.nameAr}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={surahRevFilter}
+                    onChange={(e) =>
+                      setSurahRevFilter(e.target.value as 'all' | 'makkah' | 'madinah')
+                    }
+                    aria-label="تصفية السور حسب النزول"
+                    className="px-2.5 py-2 rounded-xl border text-xs font-bold"
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
+                    }}
+                  >
+                    <option value="all">الكل (مكية ومدنية)</option>
+                    <option value="makkah">مكية فقط</option>
+                    <option value="madinah">مدنية فقط</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {filteredSurahs.map((s) => {
                   const isCurrent =
@@ -259,46 +321,172 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
           )}
 
           {tab === 'juz' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-              {JUZ_LIST.map((j) => {
-                const surah = SURAHS.find((s) => s.id === j.firstSurahId);
-                return (
-                  <button
-                    key={j.juzNumber}
-                    type="button"
-                    onClick={() => {
-                      onNavigatePage(j.startPage);
-                      onClose();
-                    }}
-                    className="text-right p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2"
+            <div className="space-y-3">
+              {/* Filter Dropdowns: By Juz vs By Quarters (Rub') */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <select
+                  value={juzBrowseMode}
+                  onChange={(e) =>
+                    setJuzBrowseMode(e.target.value as 'juz' | 'quarters')
+                  }
+                  aria-label="طريقة العرض"
+                  className="px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold flex-1"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.goldAccent,
+                    color: theme.uiText,
+                  }}
+                >
+                  <option value="juz">عرض بالأجزاء (٣٠ جزءاً)</option>
+                  <option value="quarters">عرض بالأرباع (اختر الجزء والربع)</option>
+                </select>
+
+                {juzBrowseMode === 'quarters' && (
+                  <select
+                    value={selectedQuarterJuz}
+                    onChange={(e) => setSelectedQuarterJuz(Number(e.target.value))}
+                    aria-label="اختيار الجزء لعرض أرباعه"
+                    className="px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold flex-1"
                     style={{
                       backgroundColor: theme.pageBg,
                       borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
                     }}
                   >
-                    <div className="min-w-0">
+                    {JUZ_LIST.map((j) => (
+                      <option key={j.juzNumber} value={j.juzNumber}>
+                        {j.nameAr} (ص {toArabicIndicDigits(j.startPage)})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {juzBrowseMode === 'juz' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {JUZ_LIST.map((j) => {
+                    const surah = SURAHS.find((s) => s.id === j.firstSurahId);
+                    const isCurrentJuz = currentRubInfo.juzNumber === j.juzNumber;
+                    return (
                       <div
-                        className="font-bold text-xs sm:text-sm truncate"
-                        style={{ color: theme.accent }}
+                        key={j.juzNumber}
+                        className="rounded-xl border p-2.5 sm:p-3 flex flex-col gap-2"
+                        style={{
+                          backgroundColor: isCurrentJuz
+                            ? theme.ayahHighlight
+                            : theme.pageBg,
+                          borderColor: isCurrentJuz
+                            ? theme.accent
+                            : theme.surfaceBorder,
+                        }}
                       >
-                        {j.nameAr}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onNavigatePage(j.startPage);
+                            onClose();
+                          }}
+                          className="text-right w-full cursor-pointer flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div
+                              className="font-bold text-xs sm:text-sm truncate"
+                              style={{ color: theme.accent }}
+                            >
+                              {j.nameAr}
+                            </div>
+                            <div
+                              className="text-[11px] mt-0.5 truncate"
+                              style={{ color: theme.mutedText }}
+                            >
+                              سورة {surah?.nameArabic} ({j.firstVerseKey})
+                            </div>
+                          </div>
+                          <span
+                            className="text-xs font-semibold tabular-nums shrink-0"
+                            style={{ color: theme.goldAccent }}
+                          >
+                            ص {toArabicIndicDigits(j.startPage)}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedQuarterJuz(j.juzNumber);
+                            setJuzBrowseMode('quarters');
+                          }}
+                          className="w-full py-1 px-2 rounded-lg border text-[10px] font-bold cursor-pointer text-center"
+                          style={{
+                            backgroundColor: theme.surfaceBg,
+                            borderColor: theme.surfaceBorder,
+                            color: theme.mutedText,
+                          }}
+                        >
+                          عرض أرباع {j.nameAr} (٨ أرباع)
+                        </button>
                       </div>
-                      <div
-                        className="text-[11px] mt-0.5 truncate"
-                        style={{ color: theme.mutedText }}
-                      >
-                        سورة {surah?.nameArabic} ({j.firstVerseKey})
-                      </div>
-                    </div>
-                    <span
-                      className="text-xs font-semibold tabular-nums shrink-0"
-                      style={{ color: theme.goldAccent }}
-                    >
-                      ص {toArabicIndicDigits(j.startPage)}
-                    </span>
-                  </button>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {activeJuzQuarters.map((q) => {
+                      const isCurrentRub =
+                        currentRubInfo.juzNumber === q.juzNumber &&
+                        currentRubInfo.rubInJuz === q.rubInJuz;
+                      const surahAtPage =
+                        SURAHS.find(
+                          (s) => q.startPage >= s.startPage && q.startPage <= s.endPage,
+                        ) || SURAHS[0];
+                      return (
+                        <button
+                          key={q.rubNumber}
+                          type="button"
+                          onClick={() => {
+                            onNavigatePage(q.startPage);
+                            onClose();
+                          }}
+                          className="text-right p-2.5 sm:p-3 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between gap-1.5"
+                          style={{
+                            backgroundColor: isCurrentRub
+                              ? theme.ayahHighlight
+                              : theme.pageBg,
+                            borderColor: isCurrentRub
+                              ? theme.accent
+                              : theme.surfaceBorder,
+                          }}
+                        >
+                          <div>
+                            <div
+                              className="font-bold text-xs sm:text-sm"
+                              style={{ color: theme.accent }}
+                            >
+                              {q.shortLabelAr}
+                            </div>
+                            <div
+                              className="text-[11px] mt-0.5 truncate"
+                              style={{ color: theme.mutedText }}
+                            >
+                              الحزب {toArabicIndicDigits(q.hizbNumber)} · سورة {surahAtPage.nameArabic}
+                            </div>
+                          </div>
+                          <div
+                            className="text-[11px] font-bold tabular-nums pt-1 border-t"
+                            style={{
+                              color: theme.goldAccent,
+                              borderColor: theme.surfaceBorder,
+                            }}
+                          >
+                            صفحة {toArabicIndicDigits(q.startPage)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

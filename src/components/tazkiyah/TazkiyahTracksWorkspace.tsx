@@ -20,7 +20,6 @@ import {
   ScrollText,
   Search,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { ContinueReadingBanner } from '../common/ContinueReadingBanner';
@@ -2279,7 +2278,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       >
         <div className="flex items-start gap-4 min-w-0">
           <div className="w-12 h-12 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
-            <Sparkles className="w-6 h-6" />
+            <Lightbulb className="w-6 h-6" />
           </div>
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">

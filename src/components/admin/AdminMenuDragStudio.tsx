@@ -36,7 +36,7 @@ interface QuickLaunchCatalogItem {
 }
 
 const QUICK_LAUNCH_CATALOG: QuickLaunchCatalogItem[] = [
-  { key: 'quran', emoji: '📖', ar: 'المصحف وفهرس السور', en: 'Noble Quran & 114 Surahs' },
+  { key: 'quran', emoji: '📖', ar: 'المصحف وفهرس السور', en: 'Holy Quran & 114 Surahs' },
   { key: 'tafsir', emoji: '📚', ar: 'التفسير والـ ٩ لغات', en: 'Tafsir & 9 Languages' },
   { key: 'hadith', emoji: '📜', ar: 'الحديث والسنة', en: 'Hadith & Sunnah' },
   { key: 'fiqh', emoji: '⚖️', ar: 'فقه السنّة والحاسبات', en: 'Fiqh al-Sunnah & Tools' },

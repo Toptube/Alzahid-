@@ -102,7 +102,7 @@ export const YAQEEN_INTRO_COPY: Record<
     questionLabel: 'The Common Question / Doubt',
     originLabel: 'Where the Confusion Arises',
     dialogueLabel: 'Mature Dialogue & Clear Evidence',
-    quranLabel: 'From the Noble Quran',
+    quranLabel: 'From the Holy Quran',
     scholarlyLabel: 'Scholarly & Exegetical Insight',
     takeawayLabel: 'Anchor of Certainty',
     sourceLabel: 'Verified Source',
@@ -128,7 +128,7 @@ export const YAQEEN_INTRO_COPY: Record<
     questionLabel: 'Pregunta o duda común',
     originLabel: 'Origen de la confusión',
     dialogueLabel: 'Diálogo racional y evidencia clara',
-    quranLabel: 'Del Noble Corán',
+    quranLabel: 'Del Sagrado Corán',
     scholarlyLabel: 'Explicación de los sabios',
     takeawayLabel: 'Síntesis de certeza',
     sourceLabel: 'Fuente verificada',
@@ -153,7 +153,7 @@ export const YAQEEN_INTRO_COPY: Record<
     questionLabel: 'Question ou doute fréquent',
     originLabel: 'Origine du malentendu',
     dialogueLabel: 'Dialogue raisonné et preuves',
-    quranLabel: 'Verset du Noble Coran',
+    quranLabel: 'Verset du Saint Coran',
     scholarlyLabel: 'Éclairage des savants',
     takeawayLabel: 'Point de certitude',
     sourceLabel: 'Référence vérifiée',
@@ -821,7 +821,7 @@ export const YAQEEN_ARTICLES: YaqeenArticle[] = [
     order: 6,
     title: make8(
       'كيف حُفظ القرآن الكريم من أي تحريف عبر أكثر من ١٤٠٠ سنة؟',
-      'How Was the Noble Quran Preserved Without Alteration for Over 1,400 Years?',
+      'How Was the Holy Quran Preserved Without Alteration for Over 1,400 Years?',
       {
         fr: 'Comment le Coran a-t-il été préservé sans altération ?',
         nl: 'Hoe is de Koran meer dan 1400 jaar onveranderd bewaard gebleven?',
@@ -855,7 +855,7 @@ export const YAQEEN_ARTICLES: YaqeenArticle[] = [
     ),
     takeaway: make8(
       'القرآن الكريم هو الكتاب السماوي الوحيد المحفوظ بالتواتر الحيّ في ملايين الصدور وبالمخطوطات المبكّرة معاً.',
-      'The Noble Quran stands uniquely preserved by both continuous mass memorization and earliest historical manuscripts.'
+      'The Holy Quran stands uniquely preserved by both continuous mass memorization and earliest historical manuscripts.'
     ),
     sourceAttribution: make8(
       'الأزهر الشريف · د. محمد عبد الله دراز (النبأ العظيم) · مناهل العرفان للزرقاني',

@@ -281,7 +281,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
 export const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
   quran: {
     ar: 'المصحف الشريف',
-    en: 'Noble Mushaf',
+    en: 'Holy Mushaf',
     es: 'Sagrado Corán',
     fr: 'Saint Coran',
     nl: 'Edele Koran',
@@ -559,7 +559,7 @@ export const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
 const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
   quran: {
     ar: 'افتح المصحف الشريف',
-    en: 'Open Noble Mushaf',
+    en: 'Open Holy Mushaf',
     es: 'Abrir el Sagrado Corán',
     fr: 'Ouvrir le Saint Coran',
     nl: 'Open de Edele Koran',
@@ -853,7 +853,7 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     id: 'quran',
     emoji: '📖',
     titleAr: 'المصحف الشريف، التفسير بـ ٩ لغات، والترديد خلف القارئ',
-    titleEn: 'Noble Mushaf, 9-Language Tafsir & Echo Repeat Recitation',
+    titleEn: 'Holy Mushaf, 9-Language Tafsir & Echo Repeat Recitation',
     storyAr: 'اقرأ المصحف بأوراق مريحة للعين، واستمع لأكثر من ٢٧٠ قارئاً مع ميزة الترديد خلف القارئ (تأخير تلقائي مساوٍ لطول الآية) والحفظ التلقائي أوفلاين وتفسير الشعراوي والميسّر.',
     storyEn: 'Read the Mushaf on warm sepia pages, listen to 270+ reciters with automatic Echo Repeat-After-Reciter pause, auto-offline caching, sleep timer, and 9-language Tafsir.',
     highlightsAr: ['المصحف والتفسير بـ ٩ لغات', 'تأخير للترديد خلف القارئ', 'حفظ صوتي تلقائي أوفلاين'],

@@ -160,7 +160,7 @@ function buildFiqhSpeechSegments(
     kind: 'tts',
     lang: activeLocale,
     style: 'scholar',
-    text: `${chapter.title.en}. ${chapter.subtitleEn}. First, the scriptural evidence from the Noble Quran.`,
+    text: `${chapter.title.en}. ${chapter.subtitleEn}. First, the scriptural evidence from the Holy Quran.`,
   });
 
   for (const q of chapter.quranEvidences) {

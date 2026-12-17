@@ -26,11 +26,11 @@ export const FOUNDATIONAL_ENTRY_SEEDS: FoundationalEntrySeed[] = [
     branchId: 'quran-surahs',
     knowledgeLayer: 'editorial_summary',
     titleAr: 'المدخل الموثّق إلى القرآن الكريم: الرسم العثماني وعدد السور والآيات',
-    titleEn: 'Verified Guide to the Noble Quran: Uthmani Script, 114 Surahs & 6,236 Ayahs',
+    titleEn: 'Verified Guide to the Holy Quran: Uthmani Script, 114 Surahs & 6,236 Ayahs',
     summaryAr:
       'دليل منهجي يشرح بنية المصحف الشريف برواية حفص عن عاصم (١١٤ سورة، ٣٠ جزءاً، ٦٢٣٦ آية) وضوابط قراءة النص القرآني منفصلاً عن الترجمة.',
     summaryEn:
-      'A structured guide to the Noble Quran (114 Surahs, 30 Juz, 6,236 Ayahs in Hafs an Asim) and why Al-Zahid keeps Arabic scripture distinct from translations.',
+      'A structured guide to the Holy Quran (114 Surahs, 30 Juz, 6,236 Ayahs in Hafs an Asim) and why Al-Zahid keeps Arabic scripture distinct from translations.',
     bodyAr:
       'يتكوّن المصحف الشريف وفق رواية حفص عن عاصم بالرسم العثماني المعتمد في الأزهر الشريف ومجمع الملك فهد لطباعة المصحف الشريف من ١١٤ سورة، موزّعة على ٣٠ جزءاً و٦٠ حزباً، ويبلغ مجموع آياته ٦٢٣٦ آية (وفق العدّ الكوفي المعمول به في مصر والمشرق).\n\n' +
       'منهج التوثيق القرآني في موسوعة الزاهد:\n' +
@@ -42,7 +42,7 @@ export const FOUNDATIONAL_ENTRY_SEEDS: FoundationalEntrySeed[] = [
       '• مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة.\n' +
       '• قاعدة بيانات تنزيل (Tanzil.net) المفتوحة والمطابقة للرسم العثماني.',
     bodyEn:
-      'In the widely recited Hafs an Asim transmission (Kufic verse count adopted by Al-Azhar Al-Sharif and the King Fahd Glorious Quran Printing Complex), the Noble Quran comprises 114 Surahs across 30 Juz and 60 Hizb, totaling 6,236 Ayahs.\n\n' +
+      'In the widely recited Hafs an Asim transmission (Kufic verse count adopted by Al-Azhar Al-Sharif and the King Fahd Glorious Quran Printing Complex), the Holy Quran comprises 114 Surahs across 30 Juz and 60 Hizb, totaling 6,236 Ayahs.\n\n' +
       'Al-Zahid’s Quranic Verification Charter:\n' +
       '1. Arabic Quranic scripture is only published from verified Uthmani datasets mathematically checked against all 114 Surahs and 6,236 Ayahs.\n' +
       '2. Translations of meaning are strictly separated from the Arabic text and clearly marked as human interpretation of meaning.\n' +

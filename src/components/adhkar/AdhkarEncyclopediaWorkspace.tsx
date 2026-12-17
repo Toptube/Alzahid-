@@ -141,7 +141,7 @@ const ADHKAR_UI: Record<AppLocale, AdhkarUiCopy> = {
       'Quranic supplications recite verbatim by Sheikh Muhammad Jibril; meanings and notes speak in your selected language.',
     authenticityTitle: 'Strict Authenticity Standard',
     authenticityDesc:
-      'Every entry is strictly verified from the Noble Quran, Sahih al-Bukhari, Sahih Muslim, and authentic Sunan — zero weak or fabricated narrations.',
+      'Every entry is strictly verified from the Holy Quran, Sahih al-Bukhari, Sahih Muslim, and authentic Sunan — zero weak or fabricated narrations.',
   },
   fr: {
     hubHeading: 'Encyclopédie complète des invocations (Duas) et Adhkar',
@@ -174,7 +174,7 @@ const ADHKAR_UI: Record<AppLocale, AdhkarUiCopy> = {
       'Versets récités par Cheikh Muhammad Jibril ; sens et notes lus en français.',
     authenticityTitle: 'Authenticité rigoureuse',
     authenticityDesc:
-      'Uniquement le Noble Coran et la Sunna authentique — aucune narration faible.',
+      'Uniquement le Saint Coran et la Sunna authentique — aucune narration faible.',
   },
   es: {
     hubHeading: 'Enciclopedia completa de súplicas (Duas) y Adhkar',

@@ -234,7 +234,7 @@ export const GroupKhatmahPage: React.FC<GroupKhatmahPageProps> = ({ code }) => {
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' })}
-              aria-label={isAr ? 'القرآن الكريم' : 'Noble Quran'}
+              aria-label={isAr ? 'القرآن الكريم' : 'Holy Quran'}
               className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
             >
               <BackArrow className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 /**
- * Thematic Search Tree of the Noble Quran (البحث الموضوعي — شجرة موضوعات الآيات)
+ * Thematic Search Tree of the Holy Quran (البحث الموضوعي — شجرة موضوعات الآيات)
  * -------------------------------------------------------------------------------
  * Curated, verified thematic index of 12 major Quranic life & spiritual themes
  * linking directly to exact Surah:Ayah coordinates inside the Live Mushaf Reader.

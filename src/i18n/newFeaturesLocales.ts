@@ -249,7 +249,7 @@ export const NEW_FEATURES_LOCALES: Record<AppLocale, NewFeaturesLocaleStrings> =
     listenShort: 'Listen',
 
     thematicTab: 'Thematic',
-    thematicTitle: 'Thematic Search Tree of the Noble Quran',
+    thematicTitle: 'Thematic Search Tree of the Holy Quran',
     thematicOpenMushaf: 'Open in Mushaf',
     reflectBtn: 'Reflect',
     journalTitle: 'Personal Tadabbur & Reflection Journal',
@@ -344,7 +344,7 @@ export const NEW_FEATURES_LOCALES: Record<AppLocale, NewFeaturesLocaleStrings> =
     listenShort: 'Escuchar',
 
     thematicTab: 'Temático',
-    thematicTitle: 'Árbol de Búsqueda Temática del Noble Corán',
+    thematicTitle: 'Árbol de Búsqueda Temática del Sagrado Corán',
     thematicOpenMushaf: 'Abrir en el Mushaf',
     reflectBtn: 'Reflexionar',
     journalTitle: 'Diario Personal de Reflexión (Tadabbur)',
@@ -367,7 +367,7 @@ export const NEW_FEATURES_LOCALES: Record<AppLocale, NewFeaturesLocaleStrings> =
     habitsItems: [
       'Cinco oraciones diarias a tiempo',
       'Oraciones Sunnah Rawatib y Witr',
-      'Lectura diaria del Noble Corán',
+      'Lectura diaria del Sagrado Corán',
       'Adhkar de la mañana y de la tarde',
       'Oración nocturna o caridad diaria',
     ],
@@ -439,7 +439,7 @@ export const NEW_FEATURES_LOCALES: Record<AppLocale, NewFeaturesLocaleStrings> =
     listenShort: 'Écouter',
 
     thematicTab: 'Thèmes',
-    thematicTitle: 'Arbre thématique du Noble Coran',
+    thematicTitle: 'Arbre thématique du Saint Coran',
     thematicOpenMushaf: 'Ouvrir dans le Mushaf',
     reflectBtn: 'Note',
     journalTitle: 'Journal personnel de méditation',

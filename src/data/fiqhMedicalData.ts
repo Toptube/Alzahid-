@@ -3,7 +3,7 @@ import type { FiqhDailyChapter } from './fiqhDailyEncyclopediaData';
 /**
  * Contemporary Medical Fiqh & Jurisprudence of the Sick (الفقه الطبي المعاصر وفقه المريض)
  * ---------------------------------------------------------------------------------------
- * 8 deeply verified chapters grounded in the Noble Quran, Sahih Sunnah,
+ * 8 deeply verified chapters grounded in the Holy Quran, Sahih Sunnah,
  * Al-Azhar Islamic Research Academy (مجمع البحوث الإسلامية), Dar al-Ifta al-Misriyyah,
  * and the International Islamic Fiqh Academy (مجمع الفقه الإسلامي الدولي).
  */

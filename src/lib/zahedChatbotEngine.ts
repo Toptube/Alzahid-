@@ -1671,7 +1671,7 @@ export function answerWithAlZahidEngine(params: {
       sectionAr: 'الراديو الإسلامي المباشر (+١٥٣ محطة · تسجيل MP3 · تفريغ نصي)',
       sectionEn: 'Live Islamic Radio (153+ Stations · Direct Recording · Live Transcription)',
       refAr: 'موسوعة القرآن الكريم · بث مباشر مجاني مع تسجيل فوري وتفريغ نصي دون مايكروفون',
-      refEn: 'Noble Quran · Free Live Streaming, Direct Recording & Mic-Free Transcription',
+      refEn: 'Holy Quran · Free Live Streaming, Direct Recording & Mic-Free Transcription',
       snippetAr: 'استمع لأكثر من ١٥٣ إذاعة إسلامية وقرآنية موثّقة من مصر ومكة والمدينة والعالم الإسلامي، مع ميزة تسجيل أي مقطع صوتي وحفظه مباشرة، والتفريغ النصي المباشر للبث دون الحاجة لمايكروفون.',
       snippetEn: 'Tune into 153+ verified Quran and Islamic live radio stations worldwide, with instant audio recording and mic-free live transcription.',
       replyAr: 'افتح «الراديو الإسلامي» المباشر الآن — يضم أكثر من ١٥٣ محطة موثّقة مع ميزة تسجيل الصوت والتفريغ النصي المباشر للبث دون الحاجة لمايكروفون:',
@@ -1848,7 +1848,7 @@ export function answerWithAlZahidEngine(params: {
       snippetAr:
         'موسوعة الزاهد هي بيتك الرقمي المتكامل للعلم والعبادة والأسرة: المصحف الشريف بـ ٢٧٠+ قارئاً وميزة الترديد خلف القارئ و٦ تفاسير بـ ٩ لغات، الشجرة الموضوعية للتدبر، مدرب الحفظ والتسميع الصوتي المجاني بتقييم التجويد، خطة الختمة الفردية والختمة الجماعية بالرابط (٣٠ جزءاً بالمزامنة الفورية)، ١٥٣+ محطة راديو إسلامي مباشر مع تسجيل MP3، دواوين الحديث التسعة، مكتبة كبار العلماء الأزهريين (١٣ موسوعة مع مقارنة الآراء)، فقه السنّة الكامل، حاسبتا المواريث والزكاة المستقلتان، اليقين والبراهين مع شهادات الإتمام، العقيدة وأسماء الله الـ ٩٩، السيرة والتاريخ والحضارة، الأذكار والمسبحة ومواقيت الصلاة والقبلة وتنبيهات المتصفح الخارجية، وضع الرفيق اليومي، التزكية والأخلاق، الأسرة والمجتمع وشجرة العائلة وتحدّي الأسرة الأسبوعي، عالم براعم الزاهد بـ ٢٣ حلقة قصص أنبياء وألعاب «يلا نلعب» والإذاعة المدرسية المتجددة للطباعة، واستوديو البطاقات الدعائية بباقة الأسبوع الإيماني (٧ أيام) وميزة التضمين المباشر للمواقع.',
       snippetEn:
-        'Al-Zahid is your complete digital sanctuary for Islamic knowledge, daily worship, and family growth: Noble Mushaf with 270+ reciters, Echo Repeat-After-Reciter & 6 Tafsirs in 9 languages; Thematic Quran Tree; Free Voice Hifz Trainer with Tajweed scoring; personal & Live 30-Juz Group Khatmah by link; 153+ Live Islamic Radio stations with direct MP3 recording; 9 authentic Hadith collections; 13 Al-Azhar Grand Scholars encyclopedias with side-by-side comparison; 3-volume Fiqh al-Sunnah; standalone Inheritance & Zakah calculators; Yaqeen & Rational Proofs with completion certificates; 99 Names of Allah; Seerah & Civilization; Adhkar, Tasbih, Prayer Times, Browser Notifications & Daily Companion Mode; Tazkiyah & Ethics; Family Tree, Private Family Chat & Weekly Family Challenge; Al-Zahid Buds (23 Prophet episodes, Let’s Play multi-stage games & printable daily School Radio); plus HD Promo Cards, 7-Day Weekly Faith Promo Bundles & Embeddable Widgets — 100% free & offline-ready.',
+        'Al-Zahid is your complete digital sanctuary for Islamic knowledge, daily worship, and family growth: Holy Mushaf with 270+ reciters, Echo Repeat-After-Reciter & 6 Tafsirs in 9 languages; Thematic Quran Tree; Free Voice Hifz Trainer with Tajweed scoring; personal & Live 30-Juz Group Khatmah by link; 153+ Live Islamic Radio stations with direct MP3 recording; 9 authentic Hadith collections; 13 Al-Azhar Grand Scholars encyclopedias with side-by-side comparison; 3-volume Fiqh al-Sunnah; standalone Inheritance & Zakah calculators; Yaqeen & Rational Proofs with completion certificates; 99 Names of Allah; Seerah & Civilization; Adhkar, Tasbih, Prayer Times, Browser Notifications & Daily Companion Mode; Tazkiyah & Ethics; Family Tree, Private Family Chat & Weekly Family Challenge; Al-Zahid Buds (23 Prophet episodes, Let’s Play multi-stage games & printable daily School Radio); plus HD Promo Cards, 7-Day Weekly Faith Promo Bundles & Embeddable Widgets — 100% free & offline-ready.',
       replyAr:
         'أهلاً بك في «موسوعة الزاهد» — مشروع إنساني ومعرفي مجاني ١٠٠٪ يجمع بين أصالة المنهج الأزهري وتقنيات العصر في ٩ لغات ويعمل أوفلاين:\n\n📖 القرآن وعلومه: مصحف مريح للعين، ٢٧٠+ قارئاً مع الترديد خلف القارئ، ٦ تفاسير معتمدة، الشجرة الموضوعية للتدبر، خطة الختمة الفردية + الختمة الجماعية بالرابط (٣٠ جزءاً بالمزامنة الفورية)، مدرب الحفظ والتسميع الصوتي المجاني، و١٥٣+ محطة راديو إسلامي مباشر.\n📚 السنّة والعلم والعلماء: دواوين الحديث التسعة، مكتبة ١٣ من كبار العلماء الأزهريين مع مقارنة الآراء، فقه السنّة الكامل، حاسبتا المواريث والزكاة المستقلتان، اليقين والبراهين بشهادات إتمام، والعقيدة وأسماء الله الحسنى والسيرة.\n🕌 العبادة والأسرة والمجتمع: أذكار الصباح والمساء والمسبحة ومواقيت الصلاة والقبلة وتنبيهات المتصفح الخارجية ووضع الرفيق اليومي، شجرة العائلة والتواصل العائلي الخاص، وتحدّي الأسرة الأسبوعي بشهادة تقدير.\n🌱 براعم الزاهد والأدوات: ٢٣ حلقة مرئية لقصص الأنبياء، ألعاب «يلا نلعب» بالمستويات والأوسمة، الإذاعة المدرسية اليومية الجاهزة للطباعة PDF/JPG، واستوديو البطاقات الدعائية بباقة الأسبوع الإيماني الجاهزة للنشر (٧ أيام) وكود التضمين المباشر للمواقع.\n\nاضغط على البطاقة أدناه للعودة للبوابة الرئيسية واستكشاف كل قسم بروابط مباشرة جاهزة للمشاركة:',
       replyEn:
@@ -1881,7 +1881,7 @@ export function answerWithAlZahidEngine(params: {
       snippetAr:
         'أنشئ ختمة جماعية للقرآن الكريم لأسرتك أو أصدقائك أو كصدقة جارية على روح متوفى في ثوانٍ، وشارك رابطها المباشر ليحجز كل مشارك جزءه ويفتحه فوراً في المصحف الشريف مع عداد إنجاز حي من ٣٠ جزءاً.',
       snippetEn:
-        'Create a live 30-Juz Group Khatmah for family, friends, or Sadaqah Jariyah in seconds, share its direct link so every participant reserves a Juz and opens it straight in the Noble Mushaf with live progress tracking.',
+        'Create a live 30-Juz Group Khatmah for family, friends, or Sadaqah Jariyah in seconds, share its direct link so every participant reserves a Juz and opens it straight in the Holy Mushaf with live progress tracking.',
       replyAr:
         'يمكنك الآن إنشاء «ختمة جماعية بالرابط» (٣٠ جزءاً بالمزامنة الفورية) لأسرتك أو أصدقائك أو كصدقة جارية ومشاركة رابطها مباشرة على واتساب وفيسبوك — اضغط على البطاقة أدناه لفتح الختمة الجماعية:',
       replyEn:
@@ -2192,7 +2192,7 @@ export function answerWithAlZahidEngine(params: {
       sectionAr: 'مدرّب الحفظ والتكرار والتسميع الصوتي',
       sectionEn: 'Quran Hifz, Repetition & Voice Recitation Trainer',
       refAr: 'موسوعة القرآن الكريم · تسميع صوتي مجاني، إخفاء كلمات، و٤ اختيارات قرآنية بدقة فورية',
-      refEn: 'Noble Quran · Free Voice Recitation Check, Word-Hide & 4-Choice Drills',
+      refEn: 'Holy Quran · Free Voice Recitation Check, Word-Hide & 4-Choice Drills',
       snippetAr: 'احفظ وراجع أي سورة عبر «مدرّب الحفظ والتكرار والتسميع»: تسميع صوتي مجاني فوري، تكرار الآيات، إخفاء تدريجي للكلمات، و«تحدّي الكلمة المخفية» بـ ٤ اختيارات ونسبة دقة لحظية.',
       snippetEn: 'Memorize and test any Surah with free live voice recitation checking, verse repeat loops, progressive word-hide, and the 4-choice Hidden-Word Challenge.',
       replyAr: 'إليك «مدرّب الحفظ والتكرار والتسميع» في موسوعة القرآن الكريم — يدعم التسميع الصوتي المجاني المباشر، وتكرار الآيات، وتحدّي الكلمة المخفية لاختبار حفظك فوراً:',
@@ -2501,7 +2501,7 @@ export function answerWithAlZahidEngine(params: {
       ],
       id: 'tool:quran-thematic',
       sectionAr: 'البحث الموضوعي في القرآن الكريم',
-      sectionEn: 'Thematic Search Tree of the Noble Quran',
+      sectionEn: 'Thematic Search Tree of the Holy Quran',
       sectionByLocale: {
         ar: nfReply.thematicTitle,
         en: nfReply.thematicTitle,
@@ -2517,7 +2517,7 @@ export function answerWithAlZahidEngine(params: {
       snippetAr: 'تصفح آيات القرآن حسب الموضوع (الصبر، السكينة، الرزق، بر الوالدين، التوكل، التوبة...) وانتقل مباشرة للآية في المصحف.',
       snippetEn: 'Explore verses by life theme (patience, peace, provision, parents, reliance, repentance) and jump straight to the Mushaf.',
       replyAr: 'إليك «البحث الموضوعي في القرآن الكريم» (شجرة موضوعات الآيات) داخل قسم القرآن الكريم للوصول السريع لآيات الصبر والرزق والسكينة وغيرها:',
-      replyEn: 'Here is the Thematic Search Tree inside the Noble Quran section to browse verses by topic and jump straight to the Mushaf:',
+      replyEn: 'Here is the Thematic Search Tree inside the Holy Quran section to browse verses by topic and jump straight to the Mushaf:',
       replyByLocale: {
         fr: 'Voici l’Arbre Thématique du Saint Coran pour explorer les versets par thème et ouvrir directement le Mushaf :',
         nl: 'Hier is de Thematische Koran-boom om verzen per thema te verkennen en direct naar de Mushaf te gaan:',
@@ -2637,7 +2637,7 @@ export function answerWithAlZahidEngine(params: {
       patterns: ['ختم القران', 'ختمة', 'ختمه', 'خطة ختم', 'ورد يومي', 'khatmah', 'khatma'],
       id: 'tool:khatmah',
       sectionAr: 'القرآن الكريم',
-      sectionEn: 'Noble Quran',
+      sectionEn: 'Holy Quran',
       refAr: 'خطة ختم القرآن الكريم',
       refEn: 'Quran Khatmah Plan',
       snippetAr: 'حدّد مدة الختمة (١٥ أو ٣٠ أو ٦٠ يوماً) وتابع وردك بعد كل صلاة والأجزاء المنجزة.',
@@ -3669,7 +3669,7 @@ export function answerWithAlZahidEngine(params: {
           id: 'tool:sepia-paper',
           kind: 'encyclopedia',
           sectionLabel:
-            replyLang === 'ar' ? 'الورق الدافئ (سيبيا) في المصحف الكريم' : 'Warm Sepia Paper in Noble Quran',
+            replyLang === 'ar' ? 'الورق الدافئ (سيبيا) في المصحف الكريم' : 'Warm Sepia Paper in Holy Quran',
           reference:
             replyLang === 'ar'
               ? 'موسوعة القرآن · عادي / ورق دافئ / ليلي هادئ'

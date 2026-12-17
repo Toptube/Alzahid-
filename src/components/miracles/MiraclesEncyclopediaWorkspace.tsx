@@ -13,7 +13,7 @@ import {
   Scale,
   Search,
   ShieldCheck,
-  Sparkles,
+  Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -183,7 +183,7 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-2 max-w-3xl">
               <p className="text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 shrink-0" />
+                <Sun className="w-4 h-4 shrink-0" />
                 <span>{ui.badge}</span>
               </p>
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug">

@@ -461,7 +461,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
     groups: {
       islamic: {
         title: 'Islamic Knowledge Encyclopedias',
-        description: 'The Noble Quran, Tafsir, Prophetic Sunnah, Creed, Jurisprudence, Seerah, Supplications, Audio Recitations, and the General Library.',
+        description: 'The Holy Quran, Tafsir, Prophetic Sunnah, Creed, Jurisprudence, Seerah, Supplications, Audio Recitations, and the General Library.',
         countLabel: '9 Encyclopedias',
       },
       human: {
@@ -496,7 +496,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       integrityCta: 'Explore the Sources & Review Center',
       companionTitle: 'Rafiqi — Direct Verified Companion',
       companionLead:
-        'Searches directly across the Noble Quran, Sunnah, Al-Zahid tools, and verified encyclopedia entries with direct source links—concise and honest.',
+        'Searches directly across the Holy Quran, Sunnah, Al-Zahid tools, and verified encyclopedia entries with direct source links—concise and honest.',
       companionCta: 'Open Rafiqi',
       stageNoticeTitle: 'Our Reader Promise at Al-Zahid',
       stageNoticeBody:

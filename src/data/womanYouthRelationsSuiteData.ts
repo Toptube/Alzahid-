@@ -217,7 +217,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'أعلام النساء في عالمي العرب والإسلام — عمر رضا كحالة',
     ],
     sourcesEn: [
-      'The Noble Quran — 33:35, 16:97, 9:71',
+      'The Holy Quran — 33:35, 16:97, 9:71',
       'Sunan Abi Dawud & Jami‘ at-Tirmidhi',
       'Al-Muhaddithat: The Women Scholars in Islam',
     ],
@@ -314,7 +314,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'فتاوى دار الإفتاء المصرية والأزهر الشريف حول الذمة المالية وميراث المرأة',
     ],
     sourcesEn: [
-      'The Noble Quran — 4:7, 4:19, 4:32',
+      'The Holy Quran — 4:7, 4:19, 4:32',
       'Sahih al-Bukhari (5136 & 5138)',
       'Al-Azhar & Dar al-Ifta Rulings on Women’s Financial Independence & Inheritance',
     ],
@@ -392,7 +392,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'بحوث مجمع البحوث الإسلامية بالأزهر حول عمل المرأة ومشاركتها المجتمعية',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah At-Tawbah (9:71)',
+      'The Holy Quran — Surah At-Tawbah (9:71)',
       'Al-Azhar Islamic Research Academy Studies on Women’s Work & Civic Role',
     ],
     keywords: ['عمل المرأة', 'التوازن', 'التعليم', 'المجتمع', 'ربة البيت', 'career', 'work', 'balance'],
@@ -471,7 +471,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'المحدثات العالمات في الإسلام — د. محمد أكرم الندوي',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah At-Tahrim (66:11–12)',
+      'The Holy Quran — Surah At-Tahrim (66:11–12)',
       'Sahih al-Bukhari & Muslim · Siyar A‘lam al-Nubala',
       'Al-Muhaddithat — Dr. Mohammad Akram Nadwi',
     ],
@@ -553,7 +553,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'دراسات التوجيه المهني وعلم النفس الإيجابي للشباب',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah An-Najm (53:39–40)',
+      'The Holy Quran — Surah An-Najm (53:39–40)',
       'Sahih Muslim (2664)',
       'Youth Career Guidance & Positive Psychology Research',
     ],
@@ -632,7 +632,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'إرشادات التربية العاطفية والنضج النفسي للشباب',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah An-Nur (24:33)',
+      'The Holy Quran — Surah An-Nur (24:33)',
       'Sunan Abi Dawud & Jami‘ at-Tirmidhi',
       'Emotional Maturity & Youth Counseling Guidelines',
     ],
@@ -719,7 +719,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'إرشادات الصحة النفسية والتمييز بين التوجيه التربوي والعلاج المتخصص',
     ],
     sourcesEn: [
-      'The Noble Quran — 39:53, 93:3',
+      'The Holy Quran — 39:53, 93:3',
       'Jami‘ at-Tirmidhi (2499) & Sahih al-Bukhari',
       'Youth Mental Health & Spiritual Care Guidelines',
     ],
@@ -801,7 +801,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'أبحاث الذكاء العاطفي والرحمة بالذات في علم النفس الحديث',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Yusuf (12:86)',
+      'The Holy Quran — Surah Yusuf (12:86)',
       'Sahih al-Bukhari (1303)',
       'Modern Psychology Research on Emotional Intelligence & Self-Compassion',
     ],
@@ -880,7 +880,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'مناهج التواصل غير العنيف وبناء الثقة في العلاقات الإنسانية',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Al-Isra (17:53)',
+      'The Holy Quran — Surah Al-Isra (17:53)',
       'Sahih al-Bukhari & Sahih Muslim',
       'Nonviolent Communication & Relational Trust Frameworks',
     ],
@@ -958,7 +958,7 @@ export const WOMAN_YOUTH_RELATIONS_CHAPTERS: HumanSuiteChapter[] = [
       'علم نفس العلاقات والحدود الصحية والوقاية من الاحتراق العاطفي',
     ],
     sourcesEn: [
-      'The Noble Quran — Surah Al-Baqarah (2:286)',
+      'The Holy Quran — Surah Al-Baqarah (2:286)',
       'Sahih al-Bukhari & Sunan Ibn Majah',
       'Relational Psychology & Healthy Boundaries Literature',
     ],

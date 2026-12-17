@@ -148,7 +148,7 @@ export const AQIDAH_UI_LOCALES: Record<AppLocale, AqidahUiStrings> = {
       'Comprehensive, verified studies of the Six Pillars of Iman, classical Al-Azhar creed texts, and Destiny, Hardship & Nearness to God—strictly separating verbatim scripture, rational proofs, and editorial guidance.',
     methodologyBannerTitle: 'Scholarly Integrity Standard',
     methodologyBannerDesc:
-      'Every chapter clearly separates 3 layers: (1) Verbatim Scriptural Evidence from the Noble Quran & Sahih collections, (2) Rational Proofs & recognized Al-Azhar scholarship, and (3) Editorial Simplification & Lived Spiritual Impact.',
+      'Every chapter clearly separates 3 layers: (1) Verbatim Scriptural Evidence from the Holy Quran & Sahih collections, (2) Rational Proofs & recognized Al-Azhar scholarship, and (3) Editorial Simplification & Lived Spiritual Impact.',
     searchPlaceholder: 'Search Six Pillars, Tahawiyyah, Jawharat al-Tawhid, Qadar, Trials, Love of God...',
     allModules: 'All Sections',
     modulePillars: 'Six Pillars of Iman',
@@ -160,7 +160,7 @@ export const AQIDAH_UI_LOCALES: Record<AppLocale, AqidahUiStrings> = {
     layer2Badge: 'Reason & Verified Tradition',
     layer3Title: '3. Editorial Simplification & Lived Spiritual Fruit',
     layer3Badge: 'Editorial Guidance (Distinct from Text)',
-    quranHeading: 'From the Noble Quran (auto-recited by Sheikh Muhammad Jibril on Play)',
+    quranHeading: 'From the Holy Quran (auto-recited by Sheikh Muhammad Jibril on Play)',
     hadithHeading: 'From the Authentic Prophetic Sunnah',
     fruitsHeading: 'Lived Fruits of This Belief in Daily Life',
     referencesHeading: 'Verified Scholarly References',
@@ -748,7 +748,7 @@ export const AQIDAH_CHAPTERS: AqidahChapter[] = [
     ],
     rationalProofParagraphsEn: [
       'Sound reason affirms that Divine Mercy would never leave humanity adrift without guidance. Alongside the gift of intellect, God revealed scriptures illuminating life’s purpose, justice, compassion, and the life to come.',
-      'Muslims believe in all original scriptures revealed by Allah—specifically honoring those named in the Quran: the Scrolls of Ibrahim and Musa, the Torah revealed to Musa, the Psalms revealed to Dawud, the Gospel revealed to Isa, and the final revelation, the Noble Quran.',
+      'Muslims believe in all original scriptures revealed by Allah—specifically honoring those named in the Quran: the Scrolls of Ibrahim and Musa, the Torah revealed to Musa, the Psalms revealed to Dawud, the Gospel revealed to Isa, and the final revelation, the Holy Quran.',
       'Because the Quran is the final universal message, Allah personally guaranteed its verbatim preservation through continuous mass transmission (tawatur) in both memory and written script.',
     ],
     editorialSummaryAr:
@@ -767,7 +767,7 @@ export const AQIDAH_CHAPTERS: AqidahChapter[] = [
     ],
     summaryByLocale: {
       ar: 'الإيمان بجميع الكتب السماوية المنزّلة في أصلها، والإقبال على القرآن الكريم المحفوظ تلاوةً وتدبراً وعملاً.',
-      en: 'Believing in all originally revealed scriptures and living by the preserved Noble Quran.',
+      en: 'Believing in all originally revealed scriptures and living by the preserved Holy Quran.',
       es: 'Creer en todas las escrituras reveladas y vivir conforme al Sagrado Corán preservado.',
       fr: 'Croire aux livres révélés à l’origine et vivre selon le Saint Coran préservé.',
       nl: 'Geloven in alle geopenbaarde boeken en leven naar de bewaarde Edele Koran.',
@@ -795,7 +795,7 @@ export const AQIDAH_CHAPTERS: AqidahChapter[] = [
       },
     ],
     studioQuoteAr: 'القرآن الكريم هو ميثاق الرحمة المحفوظ إلى قيام الساعة؛ لم ينزل ليُهجر على الرفوف، بل ليُحيي القلوب ويهدي للتي هي أقوم.',
-    studioQuoteEn: 'The Noble Quran is God’s preserved covenant of mercy—revealed not to rest on shelves, but to awaken hearts and guide to what is most upright.',
+    studioQuoteEn: 'The Holy Quran is God’s preserved covenant of mercy—revealed not to rest on shelves, but to awaken hearts and guide to what is most upright.',
     keywords: ['الكتب السماوية', 'التوراة', 'الإنجيل', 'الزبور', 'القرآن الكريم', 'حفظ القرآن', 'أركان الإيمان'],
   },
 
@@ -1000,7 +1000,7 @@ export const AQIDAH_CHAPTERS: AqidahChapter[] = [
     references: [
       {
         bookAr: 'اليوم الآخر والبعث في القرآن الكريم',
-        bookEn: 'The Hereafter in the Noble Quran',
+        bookEn: 'The Hereafter in the Holy Quran',
         authorAr: 'الإمام الأكبر الشيخ محمود شلتوت',
         authorEn: 'Grand Imam Mahmoud Shaltout',
         eraAr: 'الأزهر الشريف',

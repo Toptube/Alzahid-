@@ -250,7 +250,7 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
                             onClick={() =>
                               queueStudioCardAndNavigate(
                                 {
-                                  kicker: isAr ? 'من كتاب الله الكريم' : 'From the Noble Quran',
+                                  kicker: isAr ? 'من كتاب الله الكريم' : 'From the Holy Quran',
                                   mainText: isAr ? v.textAr : `${v.textAr}\n\n${v.meaningEn}`,
                                   source: isAr
                                     ? `سورة ${v.surahNameAr} — الآية ${v.ayah}`

@@ -11,7 +11,7 @@ import {
   Library,
   ScrollText,
   ShieldCheck,
-  Sparkles,
+  Sun,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -222,7 +222,7 @@ export const HadithEncyclopediaWorkspace: React.FC<HadithEncyclopediaWorkspacePr
       id: keyof typeof ui.cards;
       icon: typeof ShieldCheck;
     }> = [
-      { id: 'qudsi', icon: Sparkles },
+      { id: 'qudsi', icon: Sun },
       { id: 'bukhari', icon: ShieldCheck },
       { id: 'muslim', icon: ShieldCheck },
       { id: 'tirmidhi', icon: BookMarked },

@@ -8,7 +8,6 @@ import {
   Languages,
   Play,
   Search,
-  Sparkles,
   Star,
   Subtitles,
 } from 'lucide-react';
@@ -495,7 +494,7 @@ export const KidsQuranCinemaPanel: React.FC<KidsQuranCinemaPanelProps> = ({
           {/* Golden Moral Box */}
           <div className="rounded-xl border border-[var(--zahed-gold)]/50 bg-[var(--zahed-gold)]/10 p-4 space-y-1">
             <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
+              <Star className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
               <span>{ui.moralLabel}</span>
             </div>
             <p className="font-editorial text-base font-bold text-[var(--text-primary)] leading-relaxed">

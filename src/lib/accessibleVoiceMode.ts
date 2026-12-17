@@ -9,10 +9,11 @@ export const HANDSFREE_PAGE_CONTROL_EVENT = 'zahed:handsfree-page-control';
 export const ACCESSIBLE_SILENCE_MS = 3000; // Minimum 3 seconds silence before auto-send
 
 export interface HandsFreePageControlDetail {
-  action: 'next_page' | 'prev_page' | 'goto_ayah' | 'read_current';
+  action: 'next_page' | 'prev_page' | 'goto_ayah' | 'read_current' | 'open_tafsir';
   surahNumber?: number;
   fromAyah?: number;
   toAyah?: number;
+  tafsirEdition?: string;
 }
 
 export function loadAccessibleVoiceMode(): boolean {
@@ -499,8 +500,8 @@ function matchDirectSurahCommand(
           ? `حاضر، شغّلتلك تلاوة ${surahLabel} الآن وفتحتها في المصحف الشريف.`
           : `حاضر، فتحتلك ${surahLabel} الآن في المصحف الشريف.`,
         confirmEn: wantsListen
-          ? `Playing Surah ${s.nameEn} now and opening it in the Noble Mushaf.`
-          : `Opening Surah ${s.nameEn} in the Noble Mushaf now.`,
+          ? `Playing Surah ${s.nameEn} now and opening it in the Holy Mushaf.`
+          : `Opening Surah ${s.nameEn} in the Holy Mushaf now.`,
       };
     }
   }
@@ -1099,7 +1100,7 @@ export function resolveVoiceNavigationCommand(
         route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
         launchMode: 'read_only',
         confirmAr: 'حاضر، فتحتلك المصحف الشريف بوضع القراءة الصافية الآن. قراءة مباركة ومريحة!',
-        confirmEn: 'Opening the Noble Mushaf in Pure Reading mode now.',
+        confirmEn: 'Opening the Holy Mushaf in Pure Reading mode now.',
       };
     }
 
@@ -1116,7 +1117,7 @@ export function resolveVoiceNavigationCommand(
         kind: 'play_quran_audio',
         reciter,
         confirmAr: 'حاضر، شغّلتلك تلاوة القرآن الكريم الآن مباشرة. استماعاً طيباً ومباركاً!',
-        confirmEn: 'Starting Noble Quran recitation right now.',
+        confirmEn: 'Starting Holy Quran recitation right now.',
       };
     }
 
@@ -1124,16 +1125,16 @@ export function resolveVoiceNavigationCommand(
     return {
       kind: 'disambiguate',
       promptAr: 'من عيوني! تحب نفتح إيه في قسم القرآن الكريم؟ اختر رقم ١ أو ٢ أو ٣:',
-      promptEn: 'What would you like to open in the Noble Quran section? Pick 1, 2, or 3:',
+      promptEn: 'What would you like to open in the Holy Quran section? Pick 1, 2, or 3:',
       choices: [
         {
           number: 1,
           labelAr: 'قراءة المصحف الشريف الآن (قراءة صافية)',
-          labelEn: 'Read the Noble Mushaf now (Pure Reading)',
+          labelEn: 'Read the Holy Mushaf now (Pure Reading)',
           route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
           launchMode: 'read_only',
           confirmAr: 'حاضر، فتحتلك المصحف الشريف بوضع القراءة الصافية الآن.',
-          confirmEn: 'Opening the Noble Mushaf in Pure Reading mode.',
+          confirmEn: 'Opening the Holy Mushaf in Pure Reading mode.',
         },
         {
           number: 2,

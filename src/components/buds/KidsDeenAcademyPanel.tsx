@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
   Sun,
 } from 'lucide-react';
@@ -330,7 +329,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
             {(
               [
                 { id: 'islam', label: ui.islamPillarsTitle, icon: ShieldCheck },
-                { id: 'iman', label: ui.imanPillarsTitle, icon: Sparkles },
+                { id: 'iman', label: ui.imanPillarsTitle, icon: Sun },
                 { id: 'wudu', label: ui.wuduGuideTitle, icon: Droplets },
                 { id: 'prayer', label: ui.prayerGuideTitle, icon: Sun },
               ] as const
@@ -829,7 +828,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
             <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-800 to-teal-800 p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
                 <h3 className="text-lg sm:text-xl font-bold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+                  <Star className="w-5 h-5 text-amber-300 shrink-0" />
                   <span>{ui.adabQuizInviteTitle}</span>
                 </h3>
                 <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">

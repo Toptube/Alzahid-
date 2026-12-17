@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Search, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Feather, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
   LATAIF_UI_9,
@@ -119,7 +119,7 @@ export const QuranLataifPanel: React.FC = () => {
       {/* Header Banner */}
       <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-7 space-y-3">
         <div className="inline-flex items-center gap-2 text-xs font-bold text-[var(--zahed-gold)]">
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <Feather className="w-4 h-4 shrink-0" />
           <span>{ui.badge}</span>
         </div>
         <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug">

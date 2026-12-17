@@ -64,6 +64,15 @@ import {
   type SpeechSegment,
 } from '../lib/offlineSpeechService';
 import {
+  buildTafsirBookMenuPrompt,
+  detectRequestedTafsirBook,
+  fetchRafiqiTafsirText,
+  isTafsirExplainIntent,
+  parseInternalTafsirCommand,
+  resolveTafsirTargetVerse,
+  type RafiqiTafsirBookId,
+} from '../lib/rafiqiTafsirReader';
+import {
   answerWithAlZahidEngineDeep,
   buildUserAddressing,
   isYouthGuidanceQuestion,
@@ -777,19 +786,21 @@ export const ZahedChatbotWidget: React.FC = () => {
   const isThinkingRef = useRef(isThinking);
   const messagesRef = useRef(messages);
 
-  // Conversational follow-up memory so "أيوه / اقرأ لي هنا / افتحه / اللي بعده" executes immediately!
+  // Conversational follow-up memory so "أيوه / اقرأ لي هنا / افتحه / اللي بعده" & Tafsir book switches execute immediately!
   const handsFreeContextRef = useRef<{
     lastFindings: ChatbotFindingItem[];
     findingCursor: number;
     lastRoute: AppRoute | null;
     routeCursor: number;
     lastFullContent: ResolvedFullContent | null;
+    pendingTafsirVerse?: { surahNumber: number; ayahNumber: number } | null;
   }>({
     lastFindings: [],
     findingCursor: 0,
     lastRoute: null,
     routeCursor: 0,
     lastFullContent: null,
+    pendingTafsirVerse: null,
   });
 
   // 100% Free Live Web Speech Dictation (icon-only mic in composer + Accessible 3s auto-send)
@@ -1731,6 +1742,172 @@ export const ZahedChatbotWidget: React.FC = () => {
         }
       };
 
+      // Interactive Multi-Book Tafsir & Voice Reading (Works in ALL 9 Languages, Voice & Text!)
+      const runRafiqiTafsirFetch = async (
+        surahNumber: number,
+        ayahNumber: number,
+        bookId: RafiqiTafsirBookId,
+        appendUserBubbleText: string | null,
+      ) => {
+        if (!overrideText) setInput('');
+        if (appendUserBubbleText) {
+          const uMsg: ChatMessageItem = {
+            id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            role: 'user',
+            text: appendUserBubbleText,
+            lang,
+            createdAt: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, uMsg]);
+        }
+        setIsThinking(true);
+        handsFreeContextRef.current.pendingTafsirVerse = { surahNumber, ayahNumber };
+        try {
+          const res = await fetchRafiqiTafsirText(
+            surahNumber,
+            ayahNumber,
+            bookId,
+            locale,
+          );
+          const tafsirSegs: SpeechSegment[] = [
+            {
+              kind: 'quran',
+              ref: {
+                surah: res.surahNumber,
+                fromAyah: res.ayahNumber,
+                toAyah: res.ayahNumber,
+              },
+            },
+            {
+              kind: 'tts',
+              text: res.spokenText,
+              lang: locale,
+              style: 'scholar',
+            },
+          ];
+          const assistantMsg: ChatMessageItem = {
+            id: `a_${Date.now() + 1}`,
+            role: 'assistant',
+            text: res.displayText,
+            lang,
+            createdAt: new Date().toISOString(),
+            spokenSegments: tafsirSegs,
+            numberedChoices: res.followUpChoices,
+          };
+          setMessages((prev) => [...prev, assistantMsg]);
+          if (voiceEnabledRef.current || accessibleVoiceModeRef.current) {
+            speakRafiqiMessage(assistantMsg);
+          }
+        } catch {
+          const errMsg: ChatMessageItem = {
+            id: `a_${Date.now() + 1}`,
+            role: 'assistant',
+            text: isAr
+              ? 'تعذر تحميل التفسير حالياً، يرجى المحاولة مرة أخرى.'
+              : 'Could not load the Tafsir right now. Please try again.',
+            lang,
+            createdAt: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, errMsg]);
+        } finally {
+          setIsThinking(false);
+        }
+      };
+
+      // 1) Internal Tafsir Choice Selection (from tapping or speaking a choice number)
+      const internalTafsir = parseInternalTafsirCommand(raw);
+      if (internalTafsir) {
+        await runRafiqiTafsirFetch(
+          internalTafsir.surahNumber,
+          internalTafsir.ayahNumber,
+          internalTafsir.bookId,
+          null,
+        );
+        return;
+      }
+
+      // 2) Follow-Up Book Switch (user already asked about a verse and now names a Tafsir book)
+      const pendingVerse = handsFreeContextRef.current.pendingTafsirVerse;
+      const directBookPick = detectRequestedTafsirBook(raw);
+      if (pendingVerse && directBookPick && !resolveTafsirTargetVerse(raw)?.fromActiveMushaf) {
+        // If user mentioned a different verse, resolve it; otherwise keep pendingVerse
+        const maybeNewVerse = resolveTafsirTargetVerse(raw);
+        const target =
+          maybeNewVerse && !maybeNewVerse.fromActiveMushaf
+            ? maybeNewVerse
+            : pendingVerse;
+        await runRafiqiTafsirFetch(
+          target.surahNumber,
+          target.ayahNumber,
+          directBookPick,
+          raw,
+        );
+        return;
+      }
+      if (pendingVerse && directBookPick) {
+        await runRafiqiTafsirFetch(
+          pendingVerse.surahNumber,
+          pendingVerse.ayahNumber,
+          directBookPick,
+          raw,
+        );
+        return;
+      }
+
+      // 3) New Tafsir Explanation Request ("فسر لي آية الكرسي", "فسر لي الآية دي", "explain 2:255")
+      if (isTafsirExplainIntent(raw)) {
+        const target = resolveTafsirTargetVerse(raw);
+        if (target) {
+          handsFreeContextRef.current.pendingTafsirVerse = {
+            surahNumber: target.surahNumber,
+            ayahNumber: target.ayahNumber,
+          };
+          if (directBookPick) {
+            await runRafiqiTafsirFetch(
+              target.surahNumber,
+              target.ayahNumber,
+              directBookPick,
+              raw,
+            );
+            return;
+          }
+          if (!overrideText) setInput('');
+          const uMsg: ChatMessageItem = {
+            id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            role: 'user',
+            text: raw,
+            lang,
+            createdAt: new Date().toISOString(),
+          };
+          const menu = buildTafsirBookMenuPrompt(
+            target.surahNumber,
+            target.ayahNumber,
+            locale,
+          );
+          const menuMsg: ChatMessageItem = {
+            id: `a_${Date.now() + 1}`,
+            role: 'assistant',
+            text: menu.text,
+            lang,
+            createdAt: new Date().toISOString(),
+            numberedChoices: menu.numberedChoices,
+            spokenSegments: [
+              {
+                kind: 'tts',
+                text: menu.spokenIntro,
+                lang: locale,
+                style: 'dua',
+              },
+            ],
+          };
+          setMessages((prev) => [...prev, uMsg, menuMsg]);
+          if (voiceEnabledRef.current || accessibleVoiceModeRef.current) {
+            speakRafiqiMessage(menuMsg);
+          }
+          return;
+        }
+      }
+
       // Full-App Natural Intent & Voice Navigation Commands
       // Conversational hands-free controls (source picking/rejection, follow-ups, page flips)
       // are strictly enabled ONLY when Hands-Free Mode (`accessibleVoiceMode`) is ON!
@@ -1899,7 +2076,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               role: 'assistant',
               text: isAr
                 ? `📖 ${rangeLabelAr}\nجارٍ التلاوة الآن وفتح الموضع في المصحف الشريف.`
-                : `📖 ${rangeLabelEn}\nReciting now and opening in the Noble Mushaf.`,
+                : `📖 ${rangeLabelEn}\nReciting now and opening in the Holy Mushaf.`,
               lang,
               createdAt: new Date().toISOString(),
               spokenSegments: segs,
@@ -2509,7 +2686,7 @@ export const ZahedChatbotWidget: React.FC = () => {
             text: isAr
               ? smartIntent.confirmAr ||
                 `حاضر، فتحتلك السورة في المصحف الشريف حالاً.`
-              : smartIntent.confirmEn || `Opening the Surah in the Noble Mushaf now.`,
+              : smartIntent.confirmEn || `Opening the Surah in the Holy Mushaf now.`,
             lang,
             createdAt: new Date().toISOString(),
           };

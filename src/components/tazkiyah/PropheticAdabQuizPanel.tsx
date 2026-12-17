@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Palette,
   RotateCcw,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -251,7 +250,7 @@ export const PropheticAdabQuizPanel: React.FC<PropheticAdabQuizPanelProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
+                <Award className="w-3.5 h-3.5" />
                 <span>{arenaText}</span>
               </p>
               <h3 className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)] leading-relaxed">

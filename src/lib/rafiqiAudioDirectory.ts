@@ -56,7 +56,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
   en: {
     ibtihalSection: 'Rare Recitations & Ibtihalat',
     rareSection: 'Rare Recitations (Mujawwad & Murattal)',
-    reciterSection: 'Noble Quran · Audio Mushaf',
+    reciterSection: 'Holy Quran · Audio Mushaf',
     masterIntro: (name, _count) =>
       `Here is the full verified Ibtihalat & Tawashih archive by ${name} (with dozens of authentic recordings, live translation & voice narration):`,
     trackIntro:
@@ -64,7 +64,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
     rareIntro: (name) =>
       `Here is the full Golden-Age rare live recitations archive by ${name}:`,
     reciterIntro: (name) =>
-      `Complete Quran recitations by ${name} are available in the Noble Quran section (with offline download & Tafsir):`,
+      `Complete Quran recitations by ${name} are available in the Holy Quran section (with offline download & Tafsir):`,
     directoryIntro:
       'Al-Zahid’s Rare Recitations & Ibtihalat library features 43 master Mubtahilin & Munshidin from Egypt and the Levant alongside 20 Golden-Age rare recitation masters and 240+ Quran reciters:',
     openToListen: 'Open full archive to listen',
@@ -72,7 +72,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
   es: {
     ibtihalSection: 'Recitaciones Raras e Ibtihalat',
     rareSection: 'Recitaciones Raras (Mujawwad y Murattal)',
-    reciterSection: 'El Noble Corán · Audio',
+    reciterSection: 'El Sagrado Corán · Audio',
     masterIntro: (name, _count) =>
       `Aquí tienes el archivo completo de Ibtihalat y Tawashih de ${name} (con traducción automática y narración en español):`,
     trackIntro:
@@ -80,7 +80,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
     rareIntro: (name) =>
       `Aquí tienes el archivo completo de recitaciones raras en vivo de ${name}:`,
     reciterIntro: (name) =>
-      `Las recitaciones completas del Corán de ${name} están disponibles en la sección del Noble Corán:`,
+      `Las recitaciones completas del Corán de ${name} están disponibles en la sección del Sagrado Corán:`,
     directoryIntro:
       'La biblioteca de Al-Zahid reúne 43 grandes maestros de Ibtihalat y Tawashih, 20 maestros de recitaciones raras y más de 240 recitadores del Corán:',
     openToListen: 'Abrir archivo completo',
@@ -88,7 +88,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
   fr: {
     ibtihalSection: 'Récitations Rares & Ibtihalat',
     rareSection: 'Récitations Rares (Mujawwad & Murattal)',
-    reciterSection: 'Le Noble Coran · Audio',
+    reciterSection: 'Le Saint Coran · Audio',
     masterIntro: (name, _count) =>
       `Voici les archives complètes d’Ibtihalat et Tawashih de ${name} (avec traduction écrite et vocale en français) :`,
     trackIntro:
@@ -96,7 +96,7 @@ const AUDIO_COPY_9: Record<AppLocale, AudioCopy9> = {
     rareIntro: (name) =>
       `Voici les archives complètes des récitations rares en concert de ${name} :`,
     reciterIntro: (name) =>
-      `Les récitations complètes du Coran par ${name} sont disponibles dans la section Le Noble Coran :`,
+      `Les récitations complètes du Coran par ${name} sont disponibles dans la section Le Saint Coran :`,
     directoryIntro:
       'La bibliothèque audio d’Al-Zahid réunit 43 grands maîtres d’Ibtihalat et Tawashih, 20 maîtres des récitations rares et plus de 240 récitateurs du Coran :',
     openToListen: 'Ouvrir les archives complètes',

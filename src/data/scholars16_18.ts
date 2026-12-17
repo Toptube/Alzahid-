@@ -9,7 +9,7 @@ import { loc8 } from './scholarsHelpers';
  *     (Al-Shama'il al-Muhammadiyyah & Al-Shifa bi-Ta'rif Huquq al-Mustafa)
  * 18. Nadrat al-Na'im fi Makarim Akhlaq al-Rasul al-Karim (12-Volume Landmark Encyclopedia Distilled into 4 Thematic Volumes)
  *
- * Strictly grounded in the Noble Quran, Sahih Sunnah, and mainstream Sunni/Al-Azhar moderation.
+ * Strictly grounded in the Holy Quran, Sahih Sunnah, and mainstream Sunni/Al-Azhar moderation.
  */
 export const SCHOLARS_16_18: ScholarEncyclopedia[] = [
   // =========================================================================
@@ -374,7 +374,7 @@ export const SCHOLARS_16_18: ScholarEncyclopedia[] = [
             bodyAr:
               'ألّف الإمام ابن القيّم كتاب «الداء والدواء» إجابةً على سائلٍ ابتُلي ببليةٍ في قلبه يخشى أن تُفسد عليه دينه ودنياه، فجاء الكتاب مرجعاً فريداً في الطبّ النفسي والروحي الإسلامي.\n\nيُقرّر فيه ثلاث قواعد شافية: الأولى أن القرآن الكريم شفاء تامّ لأمراض القلوب والأبدان متى لقي قلباً خاشعاً مؤمناً؛ والثانية أن الدعاء المقرون باليقين والعمل من أنفع الأدوية وأقواها في دفع البلاء؛ والثالثة أن القلب لا يفرغ أبداً من المحبّة، فإذا لم يمتلئ بمحبّة الله والأنس به تعلّق بالشهوات والصور الفانية فشقي بها، فالدواء الجذري هو ملء القلب بحبّ الله وذكره وصحبة الصالحين وسدّ منافذ الفتن.',
             bodyEn:
-              'Imam Ibn al-Qayyim wrote “Al-Da’ wa al-Dawa’” in response to a seeker struggling with a trial of the heart that threatened both faith and wellbeing, creating a masterpiece of Islamic spiritual psychology.\n\nHe sets forth three healing principles: first, the Noble Quran is a complete healer when received by an attentive believing heart; second, persistent Dua paired with certainty and effort is among the most potent remedies against affliction; third, the human heart is never empty of love—when it is not filled with love and intimacy with Allah, it clings painfully to fleeting illusions. True healing replaces lesser attachments with love of Allah, remembrance, healthy company, and guarding the senses.',
+              'Imam Ibn al-Qayyim wrote “Al-Da’ wa al-Dawa’” in response to a seeker struggling with a trial of the heart that threatened both faith and wellbeing, creating a masterpiece of Islamic spiritual psychology.\n\nHe sets forth three healing principles: first, the Holy Quran is a complete healer when received by an attentive believing heart; second, persistent Dua paired with certainty and effort is among the most potent remedies against affliction; third, the human heart is never empty of love—when it is not filled with love and intimacy with Allah, it clings painfully to fleeting illusions. True healing replaces lesser attachments with love of Allah, remembrance, healthy company, and guarding the senses.',
             keyRulingsAr: [
               'ما أنزل الله داءً في البدن أو القلب إلا أنزل له شفاءً، وأعظم شفاء للقلوب كتاب الله والدعاء والذكر.',
               'ترك المعصية يسهل حين يذوق القلب حلاوة الإيمان والأنس بالله بديلاً أعلى وأبقى.',
@@ -845,7 +845,7 @@ export const SCHOLARS_16_18: ScholarEncyclopedia[] = [
             ],
             keyRulingsEn: [
               'Revering the Prophet ﷺ is integral to faith, always within the Quranic balance of honoring him as Allah’s servant and Messenger without excess.',
-              'The Noble Quran stands as his enduring miracle testifying to his Prophethood across all ages.',
+              'The Holy Quran stands as his enduring miracle testifying to his Prophethood across all ages.',
             ],
             proof: {
               type: 'quran',

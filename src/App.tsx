@@ -33,14 +33,14 @@ import { CustomCmsPage } from './pages/CustomCmsPage';
 import { ScholarEncyclopediaPage } from './pages/ScholarEncyclopediaPage';
 import { IslamicRadioPage } from './pages/IslamicRadioPage';
 import { StandaloneCalculatorPage } from './pages/StandaloneCalculatorPage';
-import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
+import { ZahidMushafExperience } from './mushaf/mushafModule';
 import { CompanionModePage } from './pages/CompanionModePage';
 import { FamilyChallengePage } from './pages/FamilyChallengePage';
 import { PromoCardsPage } from './pages/PromoCardsPage';
 import { GroupKhatmahPage } from './pages/GroupKhatmahPage';
 
 const AppRouter: React.FC = () => {
-  const { route } = useApp();
+  const { route, navigate } = useApp();
   const { user, authReady } = useAuth();
   const { trackRouteView, trackClickEvent } = useCms();
 
@@ -143,7 +143,18 @@ const AppRouter: React.FC = () => {
     case 'zakah':
       return <StandaloneCalculatorPage mode="zakah" />;
     case 'memorization':
-      return <QuranMemorizationPage initialSurah={route.surah} initialAyah={route.ayah} />;
+      return (
+        <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden">
+          <ZahidMushafExperience
+            initialSurah={route.surah}
+            initialAyah={route.ayah}
+            initialOpenHifz
+            initialHifzTab="hifz"
+            onOpenGroupKhatmah={() => navigate({ view: 'group_khatmah' })}
+            onBack={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+          />
+        </div>
+      );
     case 'group_khatmah':
       return <GroupKhatmahPage code={route.code} />;
     case 'companion':

@@ -327,7 +327,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'shortest-surah-kawthar',
     category: 'numbers_structure',
     questionAr: 'ما هي أقصر سورة في القرآن الكريم؟',
-    questionEn: 'What is the shortest Surah in the Noble Quran?',
+    questionEn: 'What is the shortest Surah in the Holy Quran?',
     answerAr: 'سورة الكوثر (٣ آيات · ١٠ كلمات)',
     answerEn: 'Surah Al-Kawthar (3 verses, 10 words)',
     detailAr:
@@ -344,7 +344,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'longest-ayah-dayn',
     category: 'numbers_structure',
     questionAr: 'ما هي أطول آية في القرآن الكريم؟',
-    questionEn: 'What is the longest verse (Ayah) in the Noble Quran?',
+    questionEn: 'What is the longest verse (Ayah) in the Holy Quran?',
     answerAr: 'آية الدَّين (سورة البقرة · الآية ٢٨٢)',
     answerEn: 'The Verse of Debt (Surah Al-Baqarah 2:282)',
     detailAr:
@@ -378,7 +378,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'greatest-surah-fatihah',
     category: 'virtues_names',
     questionAr: 'ما هي أعظم سورة في القرآن الكريم؟',
-    questionEn: 'What is the greatest Surah in the Noble Quran?',
+    questionEn: 'What is the greatest Surah in the Holy Quran?',
     answerAr: 'سورة الفاتحة (أمّ الكتاب والسبع المثاني)',
     answerEn: 'Surah Al-Fatihah (The Opening)',
     detailAr:
@@ -429,7 +429,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'total-surahs-114',
     category: 'numbers_structure',
     questionAr: 'كم عدد سور القرآن الكريم؟ وكم عدد أجزائه وأحزابه؟',
-    questionEn: 'How many Surahs, Juz, and Hizbs are in the Noble Quran?',
+    questionEn: 'How many Surahs, Juz, and Hizbs are in the Holy Quran?',
     answerAr: '١١٤ سورة، و٣٠ جزءاً، و٦٠ حزباً (و٢٤٠ ربعاً)',
     answerEn: '114 Surahs, 30 Juz (parts), and 60 Hizbs',
     detailAr:
@@ -443,7 +443,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'total-ayahs-6236',
     category: 'numbers_structure',
     questionAr: 'كم عدد آيات القرآن الكريم؟',
-    questionEn: 'How many verses (Ayahs) are in the Noble Quran?',
+    questionEn: 'How many verses (Ayahs) are in the Holy Quran?',
     answerAr: '٦٢٣٦ آية في العدّ الكوفي (مصحف المدينة والطبعة الأميرية المصرية)',
     answerEn: '6,236 verses (Kufic count used in standard Mushafs)',
     detailAr:
@@ -532,7 +532,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'revelation-duration-23',
     category: 'sajdahs_revelation',
     questionAr: 'كم استمرت مدة نزول القرآن الكريم؟',
-    questionEn: 'Over how many years was the Noble Quran revealed?',
+    questionEn: 'Over how many years was the Holy Quran revealed?',
     answerAr: '٢٣ سنة (١٣ سنة في مكة المكرمة و١٠ سنوات في المدينة المنورة)',
     answerEn: '23 years (13 years in Makkah and 10 years in Madinah)',
     detailAr:
@@ -892,7 +892,7 @@ const QURAN_LATAIF_FACTS_PART1: QuranLataifItem[] = [
     id: 'surah-half-quran-kahf',
     category: 'numbers_structure',
     questionAr: 'أين يقع منتصف القرآن الكريم تقريباً (من حيث الحروف والكلمات)؟',
-    questionEn: 'Where is the approximate midpoint of the Noble Quran?',
+    questionEn: 'Where is the approximate midpoint of the Holy Quran?',
     answerAr: 'عند كلمة ﴿وَلْيَتَلَطَّفْ﴾ في سورة الكهف (الآية ١٩)',
     answerEn: 'At the word "Wal-yatalattaf" ("and let him be gentle") in Surah Al-Kahf 18:19',
     detailAr:

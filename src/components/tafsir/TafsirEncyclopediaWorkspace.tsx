@@ -7,11 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  Feather,
   Home,
   Loader2,
   Play,
   ScrollText,
-  Sparkles,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -49,6 +49,7 @@ type TafsirViewState =
 type ClassicalBookId =
   | 'muyassar'
   | 'jalalayn'
+  | 'baghawi'
   | 'waseet'
   | 'ibn_kathir'
   | 'saadi'
@@ -110,6 +111,15 @@ const CLASSICAL_BOOKS: ClassicalBookMeta[] = [
     authorEn: 'Imam al-Mahalli & Imam al-Suyuti',
     methodAr: 'لغوي موجز ودقيق',
     methodEn: 'Concise linguistic commentary',
+  },
+  {
+    id: 'baghawi',
+    titleAr: 'تفسير البغوي (معالم التنزيل)',
+    titleEn: 'Tafsir Al-Baghawi (Ma’alim al-Tanzil)',
+    authorAr: 'الإمام الحسين بن مسعود البغوي',
+    authorEn: 'Imam Al-Husayn ibn Mas’ud Al-Baghawi',
+    methodAr: 'تفسير بالمأثور مختصر وواضح وخالٍ من الإسرائيليات',
+    methodEn: 'Clear classical narration-based exegesis',
   },
   {
     id: 'qurtubi',
@@ -178,13 +188,20 @@ async function loadBookForAyah(
 
   if (!surahMap || Object.keys(surahMap).length === 0) {
     surahMap = {};
-    if (bookId === 'muyassar' || bookId === 'jalalayn' || bookId === 'waseet') {
+    if (
+      bookId === 'muyassar' ||
+      bookId === 'jalalayn' ||
+      bookId === 'waseet' ||
+      bookId === 'baghawi'
+    ) {
       const edition =
         bookId === 'muyassar'
           ? 'ar.muyassar'
           : bookId === 'jalalayn'
             ? 'ar.jalalayn'
-            : 'ar.waseet';
+            : bookId === 'baghawi'
+              ? 'ar.baghawi'
+              : 'ar.waseet';
       const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/${edition}`);
       if (res.ok) {
         const json = await res.json();
@@ -193,6 +210,21 @@ async function loadBookForAyah(
           const num = Number(row.numberInSurah || row.id);
           if (num >= 1 && typeof row.text === 'string') {
             surahMap[num] = row.text.trim();
+          }
+        }
+      }
+      if (bookId === 'baghawi' && Object.keys(surahMap).length === 0) {
+        const fallbackRes = await fetch(
+          `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/ar-tafsir-al-baghawi/${surahNum}.json`
+        );
+        if (fallbackRes.ok) {
+          const json = await fallbackRes.json();
+          const arr = Array.isArray(json) ? json : Array.isArray(json?.ayahs) ? json.ayahs : [];
+          for (const row of arr) {
+            const num = Number(row.ayah || row.numberInSurah || row.id);
+            if (num >= 1 && typeof row.text === 'string') {
+              surahMap[num] = row.text.trim();
+            }
           }
         }
       }
@@ -529,28 +561,53 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
 
       {/* Distinct Scripture Box (strictly separated from Tafsir commentary) */}
       <div className="rounded-xl border border-[var(--zahed-gold)]/35 bg-[#0a212a] p-4 sm:p-5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 text-xs text-[var(--zahed-gold)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--zahed-gold)]">
           <span className="font-bold">
             {isAr
               ? `سورة ${currentSurahMeta.nameAr} · الآية ${formatDigits(selectedAyah, true)}`
               : `Surah ${currentSurahMeta.nameEn} · Ayah ${selectedAyah}`}
           </span>
-          <button
-            type="button"
-            onClick={() =>
-              toggleSpeakArabicOffline(
-                `tafsir_verse_${selectedSurah}_${selectedAyah}`,
-                currentAyahObj?.text || '',
-                {
-                  quranRef: { surah: selectedSurah, fromAyah: selectedAyah },
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                stopOfflineSpeech();
+                try {
+                  sessionStorage.setItem(
+                    'zahed_quran_jump_target',
+                    JSON.stringify({
+                      surah: selectedSurah,
+                      ayah: selectedAyah,
+                      launchMode: 'read_only',
+                    })
+                  );
+                } catch {
+                  // ignore
                 }
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-semibold cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
-            <span>{isAr ? 'تلاوة الآية' : 'Recite Verse'}</span>
-          </button>
+                navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[var(--zahed-gold)]/45 bg-white/5 hover:bg-white/15 text-[var(--zahed-ivory)] text-xs font-semibold cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
+              <span>{isAr ? 'افتح في المصحف' : 'Open in Mushaf'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                toggleSpeakArabicOffline(
+                  `tafsir_verse_${selectedSurah}_${selectedAyah}`,
+                  currentAyahObj?.text || '',
+                  {
+                    quranRef: { surah: selectedSurah, fromAyah: selectedAyah },
+                  }
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] text-xs font-semibold cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 text-[var(--zahed-gold)]" />
+              <span>{isAr ? 'تلاوة الآية' : 'Recite Verse'}</span>
+            </button>
+          </div>
         </div>
 
         {ayahsLoading ? (
@@ -589,7 +646,7 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
             { id: 'tafsir-classical', icon: BookOpen, title: ui.classicalTitle, desc: ui.classicalDesc, cta: ui.classicalCta },
-            { id: 'tafsir-shaarawi', icon: Sparkles, title: ui.shaarawiTitle, desc: ui.shaarawiDesc, cta: ui.shaarawiCta },
+            { id: 'tafsir-shaarawi', icon: Feather, title: ui.shaarawiTitle, desc: ui.shaarawiDesc, cta: ui.shaarawiCta },
             { id: 'tafsir-compare', icon: Columns2, title: ui.compareTitle, desc: ui.compareDesc, cta: ui.compareCta },
             { id: 'tafsir-sciences', icon: ScrollText, title: ui.sciencesTitle, desc: ui.sciencesDesc, cta: ui.sciencesCta },
             {

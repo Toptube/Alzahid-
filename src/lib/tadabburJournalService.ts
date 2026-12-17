@@ -2,7 +2,7 @@
  * Al-Zahid Personal Tadabbur & Reflection Journal Service
  * -------------------------------------------------------
  * Offline-first personal reflection notebook linked to:
- *  - Noble Quran verses (Surah:Ayah)
+ *  - Holy Quran verses (Surah:Ayah)
  *  - Authentic Hadiths (Collection + Hadith #)
  *  - Fiqh al-Sunnah chapters
  *  - Free spiritual thoughts & daily lessons

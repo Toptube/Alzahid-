@@ -15,12 +15,16 @@ import {
 import { useApp } from '../../context/AppContext';
 import { QURAN_HUB_UI_9 } from '../../data/quranTafsirHadithUi9';
 import { ZahidMushafExperience } from '../../mushaf/mushafModule';
-import { QuranOfflineDownloadModal } from '../readers/QuranOfflineDownloadModal';
-import { QuranKhatmahPlanner } from './QuranKhatmahPlanner';
 import { QuranSurahIndexPanel } from './QuranSurahIndexPanel';
 import { QuranThematicTree } from './QuranThematicTree';
 
-type QuranViewMode = 'hub' | 'mushaf' | 'surah-index' | 'thematic' | 'khatmah';
+type QuranViewMode = 'hub' | 'mushaf' | 'surah-index' | 'thematic';
+
+interface MushafLaunchOptions {
+  openHifz?: boolean;
+  hifzTab?: 'hifz' | 'khatmah';
+  openOffline?: boolean;
+}
 
 interface QuranEncyclopediaWorkspaceProps {
   initialBranchId?: string;
@@ -28,11 +32,27 @@ interface QuranEncyclopediaWorkspaceProps {
 
 function resolveQuranView(branchId?: string): QuranViewMode {
   if (!branchId || branchId === 'all' || branchId === 'hub') return 'hub';
-  if (branchId === 'mushaf') return 'mushaf';
+  if (
+    branchId === 'mushaf' ||
+    branchId === 'khatmah' ||
+    branchId === 'hifz' ||
+    branchId === 'quran-memorization' ||
+    branchId === 'offline'
+  ) {
+    return 'mushaf';
+  }
   if (branchId === 'surah-index' || branchId === 'quran-surahs') return 'surah-index';
   if (branchId === 'thematic' || branchId === 'quran-tadabbur') return 'thematic';
-  if (branchId === 'khatmah') return 'khatmah';
   return 'mushaf';
+}
+
+function resolveLaunchOptions(branchId?: string): MushafLaunchOptions {
+  if (branchId === 'khatmah') return { openHifz: true, hifzTab: 'khatmah' };
+  if (branchId === 'hifz' || branchId === 'quran-memorization') {
+    return { openHifz: true, hifzTab: 'hifz' };
+  }
+  if (branchId === 'offline') return { openOffline: true };
+  return {};
 }
 
 export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProps> = ({
@@ -45,15 +65,19 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
   const BackArrow = isAr ? ArrowRight : ArrowLeft;
 
   const [viewMode, setViewMode] = useState<QuranViewMode>(() => resolveQuranView(initialBranchId));
+  const [mushafLaunch, setMushafLaunch] = useState<MushafLaunchOptions>(() =>
+    resolveLaunchOptions(initialBranchId)
+  );
   const [jumpTarget, setJumpTarget] = useState<{
     surah: number;
     ayah: number;
     launchMode?: 'read_only' | 'read_and_listen';
   } | null>(null);
-  const [offlineOpen, setOfflineOpen] = useState(false);
+  const [pageJump, setPageJump] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     let resolved = resolveQuranView(initialBranchId);
+    setMushafLaunch(resolveLaunchOptions(initialBranchId));
     try {
       const rawJump = sessionStorage.getItem('zahed_quran_jump_target');
       if (rawJump) {
@@ -78,12 +102,31 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
     setViewMode(resolved);
   }, [initialBranchId]);
 
-  const openBranch = (next: QuranViewMode) => {
+  const openBranch = (
+    next: QuranViewMode,
+    launch?: MushafLaunchOptions,
+    preserveJump = false
+  ) => {
+    if (!preserveJump) {
+      setJumpTarget(null);
+      setPageJump(undefined);
+    }
+    setMushafLaunch(launch || {});
     setViewMode(next);
+    const nextBranchId =
+      next === 'hub'
+        ? undefined
+        : next === 'mushaf' && launch?.openOffline
+          ? 'offline'
+          : next === 'mushaf' && launch?.openHifz
+            ? launch.hifzTab === 'khatmah'
+              ? 'khatmah'
+              : 'hifz'
+            : next;
     navigate({
       view: 'encyclopedia',
       slug: 'quran',
-      branchId: next === 'hub' ? undefined : next,
+      branchId: nextBranchId,
     });
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -95,8 +138,15 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
     ayah: number,
     launchMode?: 'read_only' | 'read_and_listen'
   ) => {
+    setPageJump(undefined);
     setJumpTarget({ surah, ayah, launchMode: launchMode || 'read_only' });
-    openBranch('mushaf');
+    openBranch('mushaf', undefined, true);
+  };
+
+  const openMushafAtPage = (pageNumber: number) => {
+    setJumpTarget(null);
+    setPageJump(pageNumber);
+    openBranch('mushaf', undefined, true);
   };
 
   const activeBreadcrumbLabel =
@@ -104,9 +154,7 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
       ? ui.mushafTitle
       : viewMode === 'surah-index'
         ? ui.indexTitle
-        : viewMode === 'thematic'
-          ? ui.thematicTitle
-          : ui.khatmahTitle;
+        : ui.thematicTitle;
 
   if (viewMode === 'hub') {
     const gatewayCards = [
@@ -141,7 +189,7 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         title: ui.khatmahTitle,
         desc: ui.khatmahDesc,
         cta: ui.khatmahCta,
-        onClick: () => openBranch('khatmah'),
+        onClick: () => openBranch('mushaf', { openHifz: true, hifzTab: 'khatmah' }),
       },
       {
         id: 'group_khatmah',
@@ -157,7 +205,7 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         title: ui.hifzTitle,
         desc: ui.hifzDesc,
         cta: ui.hifzCta,
-        onClick: () => navigate({ view: 'memorization' }),
+        onClick: () => openBranch('mushaf', { openHifz: true, hifzTab: 'hifz' }),
       },
       {
         id: 'radio',
@@ -173,7 +221,7 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         title: ui.offlineTitle,
         desc: ui.offlineDesc,
         cta: ui.offlineCta,
-        onClick: () => setOfflineOpen(true),
+        onClick: () => openBranch('mushaf', { openOffline: true }),
       },
     ];
 
@@ -224,17 +272,6 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
             );
           })}
         </div>
-
-        {offlineOpen && (
-          <QuranOfflineDownloadModal
-            lang={lang}
-            onClose={() => setOfflineOpen(false)}
-            onOpenQuran={() => {
-              setOfflineOpen(false);
-              openBranch('mushaf');
-            }}
-          />
-        )}
       </div>
     );
   }
@@ -243,12 +280,14 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
     return (
       <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden">
         <ZahidMushafExperience
+          initialPage={pageJump}
           initialSurah={jumpTarget?.surah}
           initialAyah={jumpTarget?.ayah}
           initialLaunchMode={jumpTarget?.launchMode}
-          initialOpenHifz={
-            initialBranchId === 'hifz' || initialBranchId === 'quran-memorization'
-          }
+          initialOpenHifz={Boolean(mushafLaunch.openHifz)}
+          initialHifzTab={mushafLaunch.hifzTab || 'hifz'}
+          initialOpenOffline={Boolean(mushafLaunch.openOffline)}
+          onOpenGroupKhatmah={() => navigate({ view: 'group_khatmah' })}
           onBack={() => openBranch('hub')}
           backLabel={ui.backGateway}
         />
@@ -288,41 +327,14 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
       </nav>
 
       {viewMode === 'surah-index' && (
-        <QuranSurahIndexPanel onSelectSurah={(surah) => openMushafAt(surah, 1)} />
+        <QuranSurahIndexPanel
+          onSelectSurah={(surah) => openMushafAt(surah, 1)}
+          onSelectPage={(page) => openMushafAtPage(page)}
+        />
       )}
 
       {viewMode === 'thematic' && (
         <QuranThematicTree onJumpToMushaf={(surah, ayah) => openMushafAt(surah, ayah)} />
-      )}
-
-      {viewMode === 'khatmah' && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-[var(--zahed-gold)]/45 bg-gradient-to-l from-[var(--zahed-petrol)] to-[#0d2f34] p-4 sm:p-5 text-[var(--zahed-ivory)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span className="h-11 w-11 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/40 text-[var(--zahed-gold-soft)] flex items-center justify-center shrink-0">
-                <Users className="h-5 w-5" />
-              </span>
-              <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-[var(--zahed-ivory)]">
-                  {ui.groupKhatmahTitle}
-                </h3>
-                <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/85 mt-0.5 leading-relaxed">
-                  {ui.groupKhatmahDesc}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'group_khatmah' })}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-extrabold text-sm hover:opacity-95 transition-opacity shrink-0 cursor-pointer"
-            >
-              {ui.groupKhatmahCta}
-            </button>
-          </div>
-          <QuranKhatmahPlanner
-            onJumpToMushaf={(surah, ayah, launchMode) => openMushafAt(surah, ayah, launchMode)}
-          />
-        </div>
       )}
     </div>
   );

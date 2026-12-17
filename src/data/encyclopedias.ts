@@ -9,8 +9,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 1,
     group: 'islamic',
     iconKey: 'book-open',
-    title: { ar: 'القرآن الكريم', en: 'The Noble Quran' },
-    shortTitle: { ar: 'القرآن الكريم', en: 'Noble Quran' },
+    title: { ar: 'القرآن الكريم', en: 'The Holy Quran' },
+    shortTitle: { ar: 'القرآن الكريم', en: 'Holy Quran' },
     subtitle: {
       ar: 'تلاوة وتدبّر وبحث موثّق بالرسم العثماني مع فصل النص القرآني عن الترجمة والتفسير',
       en: 'Reflective reading, Surah exploration, and verified reference linking—keeping scripture distinct from translation and commentary',
@@ -36,7 +36,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     branches: [
       {
         id: 'mushaf',
-        title: { ar: 'المصحف الشريف والقراءة المباشرة', en: 'Noble Mushaf & Direct Reading' },
+        title: { ar: 'المصحف الشريف والقراءة المباشرة', en: 'Holy Mushaf & Direct Reading' },
         summary: {
           ar: 'تلاوة مريحة بالرسم العثماني مع الاستماع، التفسير، العلامات المرجعية، والوضع الليلي.',
           en: 'Comfortable Uthmani script reading with verse audio, attributed Tafsir, bookmarks, and night mode.',
@@ -754,7 +754,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     iconKey: 'globe',
     title: {
       ar: 'الإعجاز العلمي والكوني في القرآن الكريم',
-      en: 'Scientific & Cosmic Signs in the Noble Quran',
+      en: 'Scientific & Cosmic Signs in the Holy Quran',
     },
     shortTitle: {
       ar: 'الإعجاز العلمي والكوني',
@@ -940,7 +940,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         title: { ar: '٣. الأنبياء الـ ٢٥ بالترتيب', en: '3. All 25 Prophets Chronologically' },
         summary: {
           ar: 'استعراض وبحث زمني شامل لكل نبي ورسول ذُكر اسمه في القرآن الكريم بالترتيب التاريخي.',
-          en: 'Searchable chronological archive of every Prophet named in the Noble Quran.',
+          en: 'Searchable chronological archive of every Prophet named in the Holy Quran.',
         },
         focusTopics: {
           ar: ['الترتيب الزمني للأنبياء الـ ٢٥', 'ذكر الأنبياء في القرآن الكريم'],
@@ -980,7 +980,7 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       title: { ar: 'التوثيق المعتمد في موسوعة الأنبياء وقصص القرآن', en: 'Classical Verification Standard' },
       body: {
         ar: 'تعتمد الموسوعة حصراً على القرآن الكريم والصحيحين وكتابَي «قصص الأنبياء» و«البداية والنهاية» للحافظ ابن كثير وتفسير الإمام الطبري والقرطبي مع تنقية القصص من الإسرائيليات الواهية.',
-        en: 'Sourced strictly from the Noble Quran, Sahih al-Bukhari & Muslim, Ibn Kathir, Al-Tabari, and Al-Qurtubi.',
+        en: 'Sourced strictly from the Holy Quran, Sahih al-Bukhari & Muslim, Ibn Kathir, Al-Tabari, and Al-Qurtubi.',
       },
     },
     relatedIds: ['seerah', 'quran', 'tafsir', 'adhkar'],

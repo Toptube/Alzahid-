@@ -188,7 +188,7 @@ export const SCHOLARS_01_02: ScholarEncyclopedia[] = [
             bodyAr:
               'يوضح الإمام الشعراوي أن معجزات الأنبياء السابقين كانت حسيّةً مرتبطة بزمانهم لأن رسالاتهم كانت لأقوامهم فحسب. أما رسالة الإسلام فخاتمة وعالمية إلى يوم القيامة، فاقتضت الحكمة الإلهية أن تكون معجزتها باقيةً يتحدّى بها كل عصرٍ وهي «القرآن الكريم».\n\nويتجلى تجدّد هذا الإعجاز في إحكام التشريع الذي يصلح للأسرة والمجتمع في كل زمان، والصدق في الإخبار عن الغيب والتاريخ، والاتساق التام مع الحقائق الكونية الثابتة دون تصادم مع العقل السليم.',
             bodyEn:
-              'Imam Al-Shaarawi explains that earlier prophets were sent to specific communities, so their miracles were witnessed physically by their contemporaries. Because Islam is a universal final message, divine wisdom made its miracle enduring for every era: the Noble Quran.\n\nThis miracle shines through enduring ethical legislation, historical accuracy, rhetorical perfection, and harmony with established natural reality.',
+              'Imam Al-Shaarawi explains that earlier prophets were sent to specific communities, so their miracles were witnessed physically by their contemporaries. Because Islam is a universal final message, divine wisdom made its miracle enduring for every era: the Holy Quran.\n\nThis miracle shines through enduring ethical legislation, historical accuracy, rhetorical perfection, and harmony with established natural reality.',
             keyRulingsAr: [
               'القرآن كتاب هدايةٍ وتزكية وتشريع، وكل إشارة كونية فيه تفتح باب التفكّر والتعظيم لله.',
               'لا يُحمَّل النص القرآني نظريات ظنّية قابلة للتبدّل، بل يُربط بالحقائق القطعية فحسب.',
@@ -403,7 +403,7 @@ export const SCHOLARS_01_02: ScholarEncyclopedia[] = [
               sourceEn: 'Surah Ar-Rum 30:21',
             },
             sourceCitationAr: 'كتاب «المرأة في القرآن الكريم» و«الأسرة المسلمة» للإمام الشعراوي.',
-            sourceCitationEn: 'Women in the Noble Quran & The Muslim Family by Imam Al-Shaarawi.',
+            sourceCitationEn: 'Women in the Holy Quran & The Muslim Family by Imam Al-Shaarawi.',
             azharVerificationNoteAr: 'متوافق مع وثيقة الأزهر للأسرة وفتاوى دار الإفتاء المصرية.',
             azharVerificationNoteEn: 'Aligned with Al-Azhar family guidance and Dar al-Ifta ethics.',
             keywords: ['الأسرة', 'المرأة', 'المودة', 'القوامة', 'family'],

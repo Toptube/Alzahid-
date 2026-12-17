@@ -16,7 +16,7 @@ import {
   Palette,
   RefreshCw,
   Search,
-  Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -684,7 +684,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
 
                 <div className="pt-3 border-t border-emerald-700/20 space-y-1">
                   <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <Sun className="w-3.5 h-3.5 shrink-0" />
                     <span>{expUi.contemplationActionTitle}</span>
                   </div>
                   <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
@@ -697,7 +697,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div className="rounded-2xl border border-emerald-700/30 bg-emerald-950/5 dark:bg-emerald-950/25 p-4 space-y-2">
                   <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <Sun className="w-4 h-4 shrink-0" />
                     <span>{deepUi.servantShareTitle}</span>
                   </div>
                   <p className="text-sm text-[var(--text-primary)] leading-relaxed">
@@ -1069,7 +1069,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
                 }
                 className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sun className="w-3.5 h-3.5" />
                 <span>{expUi.openGreatestNameDuasBtn}</span>
               </button>
             </div>

@@ -639,3 +639,103 @@ export function getJuzForPage(pageNumber: number): JuzInfo {
   }
   return active;
 }
+
+export interface RubInfo {
+  rubNumber: number; // 1..240 across the Quran
+  juzNumber: number; // 1..30
+  hizbNumber: number; // 1..60
+  rubInJuz: number; // 1..8 within the Juz
+  rubInHizb: number; // 1..4 within the Hizb
+  shortLabelAr: string; // e.g. الربع الأول
+  compactLabelAr: string; // e.g. ربع ١
+  shortLabelEn: string; // e.g. Quarter 1
+  hizbLabelAr: string; // e.g. الحزب ١
+  startPage: number;
+}
+
+const RUB_ORDINALS_AR = [
+  'الربع الأول',
+  'الربع الثاني',
+  'الربع الثالث',
+  'الربع الرابع',
+  'الربع الخامس',
+  'الربع السادس',
+  'الربع السابع',
+  'الربع الثامن',
+];
+
+export function getJuzPageRange(juzNumber: number): { startPage: number; endPage: number } {
+  const idx = JUZ_LIST.findIndex((j) => j.juzNumber === juzNumber);
+  const safeIdx = idx >= 0 ? idx : 0;
+  const startPage = JUZ_LIST[safeIdx].startPage;
+  const endPage =
+    safeIdx + 1 < JUZ_LIST.length ? JUZ_LIST[safeIdx + 1].startPage - 1 : 604;
+  return { startPage, endPage };
+}
+
+export function getJuzQuarters(juzNumber: number): RubInfo[] {
+  const { startPage, endPage } = getJuzPageRange(juzNumber);
+  const span = Math.max(1, endPage - startPage + 1);
+  const baseRub = (juzNumber - 1) * 8;
+
+  return Array.from({ length: 8 }, (_, idx) => {
+    const rubInJuz = idx + 1;
+    const rubNumber = baseRub + rubInJuz;
+    const hizbNumber = (juzNumber - 1) * 2 + (idx < 4 ? 1 : 2);
+    const rubInHizb = (idx % 4) + 1;
+    const qStartPage = Math.min(
+      endPage,
+      startPage + Math.floor((idx * span) / 8),
+    );
+    return {
+      rubNumber,
+      juzNumber,
+      hizbNumber,
+      rubInJuz,
+      rubInHizb,
+      shortLabelAr: RUB_ORDINALS_AR[idx] || `الربع ${toArabicIndicDigits(rubInJuz)}`,
+      compactLabelAr: `الربع ${toArabicIndicDigits(rubInJuz)}`,
+      shortLabelEn: `Q${rubInJuz} · Hizb ${hizbNumber}`,
+      hizbLabelAr: `الحزب ${toArabicIndicDigits(hizbNumber)}`,
+      startPage: qStartPage,
+    };
+  });
+}
+
+export function getRubInfoForPage(
+  pageNumber: number,
+  apiRubNumber?: number,
+): RubInfo {
+  const juz = getJuzForPage(pageNumber);
+  const quarters = getJuzQuarters(juz.juzNumber);
+
+  if (typeof apiRubNumber === 'number' && apiRubNumber >= 1 && apiRubNumber <= 240) {
+    const rubInJuz = ((apiRubNumber - 1) % 8) + 1;
+    const hizbNumber = Math.ceil(apiRubNumber / 4);
+    const rubInHizb = ((apiRubNumber - 1) % 4) + 1;
+    return {
+      rubNumber: apiRubNumber,
+      juzNumber: juz.juzNumber,
+      hizbNumber,
+      rubInJuz,
+      rubInHizb,
+      shortLabelAr:
+        RUB_ORDINALS_AR[rubInJuz - 1] || `الربع ${toArabicIndicDigits(rubInJuz)}`,
+      compactLabelAr: `الربع ${toArabicIndicDigits(rubInJuz)}`,
+      shortLabelEn: `Q${rubInJuz} · Hizb ${hizbNumber}`,
+      hizbLabelAr: `الحزب ${toArabicIndicDigits(hizbNumber)}`,
+      startPage: quarters[rubInJuz - 1]?.startPage || pageNumber,
+    };
+  }
+
+  // Fallback deterministic match by page position inside the Juz
+  let matched = quarters[0];
+  for (const q of quarters) {
+    if (pageNumber >= q.startPage) {
+      matched = q;
+    } else {
+      break;
+    }
+  }
+  return matched;
+}

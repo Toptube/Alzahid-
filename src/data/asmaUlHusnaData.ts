@@ -581,7 +581,7 @@ export const ASMA_UL_HUSNA: AsmaUlHusnaItem[] = [
     meaningEn: 'The Giver of Honor to those who trust and obey Him.',
     quranRefAr: '﴿وَتُعِزُّ مَن تَشَاءُ وَتُذِلُّ مَن تَشَاءُ﴾ — آل عمران: ٢٦',
     duaAr: 'يا معزّ أعزّنا بالإسلام والقرآن واجعلنا من أهل طاعتك.',
-    duaEn: 'O Giver of Honor, honor us with faith and the Noble Quran.',
+    duaEn: 'O Giver of Honor, honor us with faith and the Holy Quran.',
   },
   {
     number: 25,

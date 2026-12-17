@@ -23,7 +23,6 @@ import {
   ScrollText,
   Search,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { ContinueReadingBanner } from '../common/ContinueReadingBanner';
@@ -1870,7 +1869,7 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
       title: ui.sec5Title,
       desc: ui.sec5Desc,
       meta: `${formatDigits(YAQEEN_MASTERY_QUIZ.length, isAr)} ${ui.questionsWord}`,
-      icon: <Sparkles className="w-5 h-5" />,
+      icon: <Lightbulb className="w-5 h-5" />,
     },
     {
       key: 'tracks',

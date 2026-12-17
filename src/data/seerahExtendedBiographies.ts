@@ -827,14 +827,14 @@ export const EXTRA_SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     biographyAr:
       'أبو أسامة زيد بن حارثة الكلبي، أهدته السيدة خديجة للنبي ﷺ فأعتقه وأكرمه أعظم إكرام، وحين جاء أبوه وعمه لفدائه خيّره النبي ﷺ فاختار زيد البقاء مع رسول الله قائلاً: «ما أنا بالذي أختار عليك أحداً أبداً». كان أول من أسلم من الموالي، ورافق النبي ﷺ في رحلة الطائف يلقى الحجارة بجسده دفاعاً عنه. شرّفه الله بذكر اسمه صريحاً في سورة الأحزاب ﴿فَلَمَّا قَضَىٰ زَيْدٌ مِّنْهَا وَطَرًا﴾، وولّاه النبي ﷺ القيادة الأولى في غزوة مؤتة فاستُشهد مقبلاً غير مدبر.',
     biographyEn:
-      'Freed and cherished by the Prophet ﷺ, Zayd chose the Prophet’s companionship over returning to his own tribe when given complete freedom. He stood beside the Prophet through the painful ordeal at Ta’if, holds the unique honor of being explicitly named in the Noble Quran (33:37), and led the Muslim forces at Mu’tah.',
+      'Freed and cherished by the Prophet ﷺ, Zayd chose the Prophet’s companionship over returning to his own tribe when given complete freedom. He stood beside the Prophet through the painful ordeal at Ta’if, holds the unique honor of being explicitly named in the Holy Quran (33:37), and led the Muslim forces at Mu’tah.',
     highlightsAr: [
       'الصحابي الوحيد الذي ذُكر باسمه الصريح في القرآن الكريم (سورة الأحزاب ٣٧).',
       'وفاؤه الفريد للنبي ﷺ يوم الطائف واختياره لصحبته على كل الدنيا.',
       'توليته القيادة في سرايا متعددة وعلى رأس جيش مؤتة.',
     ],
     highlightsEn: [
-      'The only Companion explicitly mentioned by name in the Noble Quran (33:37).',
+      'The only Companion explicitly mentioned by name in the Holy Quran (33:37).',
       'Shielded the Prophet with his own body during the trial of Ta’if.',
       'Entrusted repeatedly with military and diplomatic command, culminating at Mu’tah.',
     ],
@@ -1253,7 +1253,7 @@ export const EXTRA_PROPHETIC_SHAMAIL: ShamailChapter[] = [
     evidenceAr: 'قوله تعالى: ﴿وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِّلْعَالَمِينَ﴾ [الأنبياء: ١٠٧]، وحديث: «إني لأقوم في الصلاة أريد أن أطول فيها فأسمع بكاء الصبي فأتجوز في صلاتي كراهية أن أشق على أمه» (صحيح البخاري ٧٠٧).',
     evidenceEn: 'Quran (21:107) & Sahih al-Bukhari (707, 6129).',
     sourceAr: 'القرآن الكريم (سورة الأنبياء ١٠٧) وصحيح البخاري وسنن أبي داود والشمائل المحمدية',
-    sourceEn: 'Noble Quran (21:107), Sahih al-Bukhari & Al-Shama’il al-Muhammadiyyah',
+    sourceEn: 'Holy Quran (21:107), Sahih al-Bukhari & Al-Shama’il al-Muhammadiyyah',
   },
   {
     id: 'shamail-12-final-counsel-passing',

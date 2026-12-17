@@ -7,10 +7,14 @@ import {
   Eye,
   EyeOff,
   Film,
+  Maximize2,
+  Minimize2,
   Search,
+  Settings,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useMushafI18n } from '../data/mushafI18n';
 import { toArabicIndicDigits } from '../data/quranFallback';
 import { BorderStyleId, MushafTheme, SurahInfo } from '../types/mushaf';
 import {
@@ -24,7 +28,10 @@ interface MushafPageFrameProps {
   pageNumber: number;
   surahName: string;
   juzName: string;
+  rubName?: string;
+  rubTooltip?: string;
   pureFocusMode: boolean;
+  isFullScreen?: boolean;
   pageZoom?: number;
   autoScrollSpeed?: number;
   bookSpineSide?: 'right' | 'left' | 'none';
@@ -37,6 +44,7 @@ interface MushafPageFrameProps {
   onPrevPage?: () => void;
   onNextPage?: () => void;
   onToggleFocus?: () => void;
+  onToggleFullScreen?: () => void;
   onCycleAutoScroll?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
@@ -84,9 +92,9 @@ function buildTazheebRibbonSvg(
   if (borderId === 'islamic-girih') {
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42'>
       <rect width='42' height='42' fill='#142D4C'/>
-      <polygon points='21,2 26,16 40,21 26,26 21,40 16,26 2,21 16,16' fill='${gold}' fill-opacity='0.82' stroke='#F9ECC2' stroke-width='1'/>
-      <rect x='13' y='13' width='16' height='16' fill='#1E4E6E' stroke='${gold}' stroke-width='1.4' transform='rotate(45 21 21)'/>
-      <circle cx='21' cy='21' r='4' fill='${accent}' stroke='#F9ECC2' stroke-width='1'/>
+      <rect x='11' y='11' width='20' height='20' fill='${gold}' fill-opacity='0.78' stroke='#F9ECC2' stroke-width='1'/>
+      <rect x='11' y='11' width='20' height='20' fill='#1E4E6E' stroke='${gold}' stroke-width='1.3' transform='rotate(45 21 21)'/>
+      <circle cx='21' cy='21' r='4.2' fill='${accent}' stroke='#F9ECC2' stroke-width='1'/>
       <circle cx='5' cy='5' r='2' fill='${gold}'/>
       <circle cx='37' cy='5' r='2' fill='${gold}'/>
       <circle cx='5' cy='37' r='2' fill='${gold}'/>
@@ -129,11 +137,12 @@ function buildTazheebRibbonSvg(
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
-  // royal-madinah default: vivid jewel-toned Medinan Tazheeb medallion tile
+  // royal-madinah default: vivid jewel-toned Medinan Tazheeb 8-pointed Rub-el-Hizb medallion tile
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'>
-    <rect width='44' height='44' fill='${accent}' fill-opacity='0.28'/>
+    <rect width='44' height='44' fill='${accent}' fill-opacity='0.26'/>
     <rect x='2' y='2' width='40' height='40' fill='none' stroke='${gold}' stroke-width='1.4'/>
-    <polygon points='22,3 27,17 41,22 27,27 22,41 17,27 3,22 17,17' fill='${secondary}' fill-opacity='0.76' stroke='${gold}' stroke-width='1.3'/>
+    <rect x='11' y='11' width='22' height='22' fill='${secondary}' fill-opacity='0.72' stroke='${gold}' stroke-width='1.2'/>
+    <rect x='11' y='11' width='22' height='22' fill='${secondary}' fill-opacity='0.72' stroke='${gold}' stroke-width='1.2' transform='rotate(45 22 22)'/>
     <circle cx='22' cy='22' r='6.5' fill='${accent}' stroke='${gold}' stroke-width='1.2'/>
     <circle cx='22' cy='22' r='2.6' fill='#FAF0CA'/>
     <circle cx='7' cy='7' r='2.2' fill='${gold}'/>
@@ -298,7 +307,10 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   pageNumber,
   surahName,
   juzName,
+  rubName,
+  rubTooltip,
   pureFocusMode,
+  isFullScreen = false,
   pageZoom = 1,
   autoScrollSpeed = 0,
   bookSpineSide = 'none',
@@ -306,11 +318,12 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   hideFooterControls = false,
   onOpenSearch,
   onOpenJuz,
-  onOpenMenu: _onOpenMenu,
+  onOpenMenu,
   onOpenStudio,
   onPrevPage,
   onNextPage,
   onToggleFocus,
+  onToggleFullScreen,
   onCycleAutoScroll,
   onZoomIn,
   onZoomOut,
@@ -365,6 +378,8 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
           ? 'rounded-t-[26px] rounded-b-lg'
           : 'rounded-lg';
 
+  const { isAr, t, formatNum } = useMushafI18n();
+
   return (
     <div
       className={`relative w-full max-w-full h-full flex flex-col overflow-hidden rounded-xl transition-all duration-300 select-text ${
@@ -398,38 +413,123 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
         />
       )}
 
-      {/* Top Ornamental Bar Embedded Directly in Frame */}
+      {/* Top Ornamental Bar Embedded Directly in Frame: Juz | Centered Surah | Rub' */}
       {showControlsInFrame && (
-        <div className="relative z-10 shrink-0 flex items-center justify-between gap-1.5 pb-1.5 px-0.5">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="relative z-10 shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-1 pb-1.5 px-0.5">
+          {/* Start side: Compact Search + Juz Pill */}
+          <div className="flex items-center justify-start gap-1 min-w-0">
             {!pureFocusMode && onOpenSearch && (
               <button
                 type="button"
+                data-tour-id="mushaf-search-btn"
                 onClick={onOpenSearch}
-                title="بحث وفهرس السور"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
+                title={t.frameSearchTip}
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
                 style={{
                   backgroundColor: theme.pageBg,
                   borderColor: theme.goldAccent,
                   color: theme.accent,
                 }}
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={onOpenJuz || onOpenSearch}
+              title={juzName}
+              className="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 rounded-full border text-[10px] sm:text-[11px] font-bold truncate cursor-pointer transition-transform hover:scale-[1.02] max-w-[78px] sm:max-w-[140px]"
+              style={{
+                backgroundColor: theme.pageBg,
+                borderColor: theme.goldAccent,
+                color: theme.inkColor,
+                fontFamily: 'var(--font-quran-amiri)',
+              }}
+            >
+              <span className="truncate">{juzName}</span>
+            </button>
+          </div>
+
+          {/* Center: Prominent Centered Surah Name Cartouche */}
+          <div className="flex items-center justify-center min-w-0">
             <PointedCartouche
-              label={`سُورَةُ ${surahName}`}
+              label={`${t.surahPrefix} ${surahName}`}
               theme={theme}
               onClick={onOpenSearch}
             />
           </div>
 
-          <div className="flex items-center gap-1.5 min-w-0">
-            <PointedCartouche
-              label={juzName}
-              theme={theme}
-              onClick={onOpenJuz || onOpenSearch}
-            />
+          {/* End side: Compact Rub' (Quarter) Pill + Expand/Restore Fullscreen + Settings Gear */}
+          <div className="flex items-center justify-end gap-1 min-w-0">
+            {rubName && (
+              <button
+                type="button"
+                onClick={onOpenJuz || onOpenSearch}
+                title={rubTooltip || rubName}
+                className="inline-flex items-center px-1.5 sm:px-2.5 py-0.5 rounded-full border text-[10px] sm:text-[11px] font-bold truncate cursor-pointer transition-transform hover:scale-[1.02] max-w-[72px] sm:max-w-[130px]"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                  fontFamily: 'var(--font-quran-amiri)',
+                }}
+              >
+                <span className="truncate">{rubName}</span>
+              </button>
+            )}
+            {onToggleFullScreen && (
+              <button
+                type="button"
+                onClick={onToggleFullScreen}
+                title={
+                  isFullScreen
+                    ? isAr
+                      ? 'تصغير والعودة للعرض الطبيعي'
+                      : 'Restore normal view'
+                    : isAr
+                      ? 'تكبير الصفحة (ملء الشاشة)'
+                      : 'Expand page to full screen'
+                }
+                aria-label={
+                  isFullScreen
+                    ? isAr
+                      ? 'تصغير والعودة للعرض الطبيعي'
+                      : 'Restore normal view'
+                    : isAr
+                      ? 'تكبير الصفحة (ملء الشاشة)'
+                      : 'Expand page to full screen'
+                }
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
+                style={{
+                  backgroundColor: isFullScreen ? theme.accent : theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: isFullScreen ? theme.pageBg : theme.accent,
+                }}
+              >
+                {isFullScreen ? (
+                  <Minimize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                )}
+              </button>
+            )}
+            {!pureFocusMode && onOpenMenu && (
+              <button
+                type="button"
+                data-tour-id="mushaf-menu-btn"
+                onClick={onOpenMenu}
+                title={t.frameMenuTip}
+                aria-label={t.frameMenuTip}
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                }}
+              >
+                <Settings className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -532,10 +632,30 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                     stroke={theme.goldAccent}
                     strokeWidth="1.8"
                   />
-                  <polygon
-                    points="120,6 126,18 138,20 126,24 120,36 114,24 102,20 114,18"
+                  <rect
+                    x="111"
+                    y="12"
+                    width="18"
+                    height="18"
+                    rx="1.5"
                     fill={theme.goldAccent}
+                    fillOpacity="0.28"
+                    stroke={theme.goldAccent}
+                    strokeWidth="1.5"
                   />
+                  <rect
+                    x="111"
+                    y="12"
+                    width="18"
+                    height="18"
+                    rx="1.5"
+                    fill={theme.goldAccent}
+                    fillOpacity="0.28"
+                    stroke={theme.goldAccent}
+                    strokeWidth="1.5"
+                    transform="rotate(45 120 21)"
+                  />
+                  <circle cx="120" cy="21" r="4" fill={theme.goldAccent} />
                 </svg>
               </div>
 
@@ -576,7 +696,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 type="button"
                 onClick={onPrevPage}
                 disabled={pageNumber <= 1}
-                title="الصفحة السابقة"
+                title={t.audioPrevPage}
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center disabled:opacity-35 cursor-pointer"
                 style={{
                   backgroundColor: theme.pageBg,
@@ -590,8 +710,9 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
             {onToggleFocus && (
               <button
                 type="button"
+                data-tour-id="mushaf-focus-btn"
                 onClick={onToggleFocus}
-                title={pureFocusMode ? 'إظهار الأدوات' : 'وضع الخشوع (إخفاء الأزرار)'}
+                title={t.frameFocusTip}
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center cursor-pointer"
                 style={{
                   backgroundColor: theme.pageBg,
@@ -609,8 +730,9 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
             {!pureFocusMode && onCycleAutoScroll && (
               <button
                 type="button"
+                data-tour-id="mushaf-autoscroll-btn"
                 onClick={onCycleAutoScroll}
-                title="التمرير التلقائي السلس أثناء القراءة"
+                title={t.frameAutoScrollTip}
                 className="h-7 sm:h-8 px-2 rounded-full border flex items-center justify-center gap-0.5 text-[10px] font-bold tabular-nums cursor-pointer"
                 style={{
                   backgroundColor: autoScrollSpeed > 0 ? theme.accent : theme.pageBg,
@@ -619,14 +741,15 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 }}
               >
                 <ArrowDown className="w-3 h-3" />
-                {autoScrollSpeed > 0 && <span>{toArabicIndicDigits(autoScrollSpeed)}×</span>}
+                {autoScrollSpeed > 0 && <span>{formatNum(autoScrollSpeed)}×</span>}
               </button>
             )}
             {!pureFocusMode && onOpenStudio && (
               <button
                 type="button"
+                data-tour-id="mushaf-studio-btn"
                 onClick={onOpenStudio}
-                title="استوديو الزاهد"
+                title={t.frameStudioTip}
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center cursor-pointer"
                 style={{
                   backgroundColor: theme.pageBg,
@@ -642,7 +765,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
           <button
             type="button"
             onClick={onOpenSearch}
-            title="الانتقال إلى صفحة"
+            title={t.indexTabPages}
             className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer shrink-0"
             style={{
               backgroundColor: theme.pageBg,
@@ -652,7 +775,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
             }}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>{toArabicIndicDigits(pageNumber)}</span>
+            <span>{formatNum(pageNumber)}</span>
           </button>
 
           <div className="flex items-center gap-1">
@@ -668,16 +791,19 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 <button
                   type="button"
                   onClick={onZoomOut}
-                  title="تصغير الصفحة"
+                  title={t.frameZoomOutTip}
                   className="p-0.5 sm:p-1 cursor-pointer"
                 >
                   <ZoomOut className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </button>
-                <span className="px-0.5">{Math.round(pageZoom * 100)}٪</span>
+                <span className="px-0.5">
+                  {formatNum(Math.round(pageZoom * 100))}
+                  {isAr ? '٪' : '%'}
+                </span>
                 <button
                   type="button"
                   onClick={onZoomIn}
-                  title="تكبير الصفحة"
+                  title={t.frameZoomInTip}
                   className="p-0.5 sm:p-1 cursor-pointer"
                 >
                   <ZoomIn className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -690,7 +816,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 type="button"
                 onClick={onNextPage}
                 disabled={pageNumber >= 604}
-                title="الصفحة التالية"
+                title={t.audioNextPage}
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center disabled:opacity-35 cursor-pointer"
                 style={{
                   backgroundColor: theme.pageBg,
@@ -724,20 +850,45 @@ export const SurahBanner: React.FC<{
           boxShadow: `0 3px 10px ${theme.goldAccent}2E`,
         }}
       >
+        {/* Authentic 8-pointed Islamic Rub-el-Hizb Medallion Ornament */}
         <svg
           viewBox="0 0 40 40"
-          className="w-5 h-5 sm:w-6 sm:h-6 shrink-0"
+          className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
           fill="none"
           aria-hidden="true"
         >
-          <polygon
-            points="20,3 25,15 37,20 25,25 20,37 15,25 3,20 15,15"
+          <rect
+            x="9.5"
+            y="9.5"
+            width="21"
+            height="21"
+            rx="2"
             stroke={theme.goldAccent}
-            strokeWidth="1.6"
+            strokeWidth="1.5"
             fill={theme.goldAccent}
-            fillOpacity="0.22"
+            fillOpacity="0.16"
           />
-          <circle cx="20" cy="20" r="3.2" fill={theme.goldAccent} />
+          <rect
+            x="9.5"
+            y="9.5"
+            width="21"
+            height="21"
+            rx="2"
+            stroke={theme.goldAccent}
+            strokeWidth="1.5"
+            fill={theme.goldAccent}
+            fillOpacity="0.16"
+            transform="rotate(45 20 20)"
+          />
+          <circle
+            cx="20"
+            cy="20"
+            r="6.2"
+            stroke={theme.goldAccent}
+            strokeWidth="1.2"
+            fill={theme.bannerBg}
+          />
+          <circle cx="20" cy="20" r="2.6" fill={theme.goldAccent} />
         </svg>
 
         <div className="text-center flex-1 min-w-0">
@@ -749,20 +900,45 @@ export const SurahBanner: React.FC<{
           </div>
         </div>
 
+        {/* Authentic 8-pointed Islamic Rub-el-Hizb Medallion Ornament */}
         <svg
           viewBox="0 0 40 40"
-          className="w-5 h-5 sm:w-6 sm:h-6 shrink-0"
+          className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
           fill="none"
           aria-hidden="true"
         >
-          <polygon
-            points="20,3 25,15 37,20 25,25 20,37 15,25 3,20 15,15"
+          <rect
+            x="9.5"
+            y="9.5"
+            width="21"
+            height="21"
+            rx="2"
             stroke={theme.goldAccent}
-            strokeWidth="1.6"
+            strokeWidth="1.5"
             fill={theme.goldAccent}
-            fillOpacity="0.22"
+            fillOpacity="0.16"
           />
-          <circle cx="20" cy="20" r="3.2" fill={theme.goldAccent} />
+          <rect
+            x="9.5"
+            y="9.5"
+            width="21"
+            height="21"
+            rx="2"
+            stroke={theme.goldAccent}
+            strokeWidth="1.5"
+            fill={theme.goldAccent}
+            fillOpacity="0.16"
+            transform="rotate(45 20 20)"
+          />
+          <circle
+            cx="20"
+            cy="20"
+            r="6.2"
+            stroke={theme.goldAccent}
+            strokeWidth="1.2"
+            fill={theme.bannerBg}
+          />
+          <circle cx="20" cy="20" r="2.6" fill={theme.goldAccent} />
         </svg>
       </div>
 
@@ -841,6 +1017,85 @@ export const AyahRosette: React.FC<{
   );
 };
 
+const SajdahIconSvg: React.FC<{
+  theme: MushafTheme;
+  className?: string;
+}> = ({ theme, className = 'w-full h-full' }) => {
+  const strokeColor = theme.isDark ? '#FBBF24' : '#B45309';
+  const fillColor = theme.isDark ? 'rgba(251,191,36,0.18)' : 'rgba(180,83,9,0.14)';
+  return (
+    <svg viewBox="0 0 32 32" className={className} fill="none" aria-hidden="true">
+      <path
+        d="M6.5 26.5 V14.5 Q16 3.5 25.5 14.5 V26.5 Z"
+        fill={fillColor}
+        stroke={strokeColor}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11 26.5 V17 Q16 11 21 17 V26.5"
+        stroke={strokeColor}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <circle cx="16" cy="18.5" r="2.2" fill={strokeColor} />
+      <path
+        d="M4 26.5 H28"
+        stroke={strokeColor}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
+
+const MutashabihIconSvg: React.FC<{
+  theme: MushafTheme;
+  className?: string;
+}> = ({ theme, className = 'w-full h-full' }) => {
+  const mainColor = theme.isDark ? '#2DD4BF' : '#0F766E';
+  const softFill = theme.isDark ? 'rgba(45,212,191,0.16)' : 'rgba(15,118,110,0.13)';
+  return (
+    <svg viewBox="0 0 32 32" className={className} fill="none" aria-hidden="true">
+      <circle
+        cx="16"
+        cy="16"
+        r="14"
+        fill={softFill}
+        stroke={mainColor}
+        strokeWidth="1.8"
+      />
+      {/* Twin matching Quranic leaves (المتشابهات) */}
+      <rect
+        x="8.5"
+        y="9.5"
+        width="9.5"
+        height="12"
+        rx="2"
+        fill={theme.pageBg}
+        stroke={mainColor}
+        strokeWidth="1.8"
+      />
+      <rect
+        x="14"
+        y="11"
+        width="9.5"
+        height="12"
+        rx="2"
+        fill={theme.pageBg}
+        stroke={mainColor}
+        strokeWidth="1.8"
+      />
+      <path
+        d="M16.5 15 H21 M16.5 18.5 H20"
+        stroke={mainColor}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
+
 export const SajdahMarkGlyph: React.FC<{
   theme: MushafTheme;
   onClick?: (e: React.MouseEvent) => void;
@@ -849,18 +1104,9 @@ export const SajdahMarkGlyph: React.FC<{
     type="button"
     onClick={onClick}
     title="موضع سجدة التلاوة (اضغط للتفصيل)"
-    className="inline-flex items-center justify-center w-[1.28em] h-[1.28em] mx-0.5 align-middle cursor-pointer transition-transform hover:scale-110"
+    className="inline-flex items-center justify-center w-[1.12em] h-[1.12em] align-middle cursor-pointer transition-transform hover:scale-110 shrink-0"
   >
-    <svg viewBox="0 0 32 32" className="w-full h-full" fill="none" aria-hidden="true">
-      <path
-        d="M7 27 V14 Q16 3 25 14 V27 Z"
-        fill={theme.ayahHighlight}
-        stroke={theme.goldAccent}
-        strokeWidth="2"
-      />
-      <circle cx="16" cy="17" r="2.6" fill={theme.accent} />
-      <path d="M5 27 H27" stroke={theme.accent} strokeWidth="2.2" />
-    </svg>
+    <SajdahIconSvg theme={theme} />
   </button>
 );
 
@@ -872,22 +1118,9 @@ export const MutashabihMarkGlyph: React.FC<{
     type="button"
     onClick={onClick}
     title="علامة متشابهات الحفاظ (اضغط للمقارنة)"
-    className="inline-flex items-center justify-center w-[1.18em] h-[1.18em] mx-0.5 align-middle cursor-pointer transition-transform hover:scale-110"
+    className="inline-flex items-center justify-center w-[0.86em] h-[0.86em] align-middle cursor-pointer opacity-90 hover:opacity-100 transition-transform hover:scale-110 shrink-0"
   >
-    <svg viewBox="0 0 32 32" className="w-full h-full" fill="none" aria-hidden="true">
-      <polygon
-        points="11,5 17,16 11,27 5,16"
-        fill={theme.ayahHighlight}
-        stroke={theme.goldAccent}
-        strokeWidth="1.9"
-      />
-      <polygon
-        points="21,5 27,16 21,27 15,16"
-        fill={theme.ayahHighlight}
-        stroke={theme.accent}
-        strokeWidth="1.9"
-      />
-    </svg>
+    <MutashabihIconSvg theme={theme} />
   </button>
 );
 
@@ -895,83 +1128,97 @@ export const TajweedLegendBar: React.FC<{
   theme: MushafTheme;
   showTajweedColors?: boolean;
   onOpenRules?: (tab: 'tajweed' | 'waqf' | 'sajdah') => void;
-}> = ({ theme, showTajweedColors = true, onOpenRules }) => {
-  const rules = [
-    { label: 'غنة وإخفاء', color: theme.isDark ? '#4ADE80' : '#15803D' },
-    { label: 'قلقلة', color: theme.isDark ? '#38BDF8' : '#0369A1' },
-    { label: 'مد لازم / واجب', color: theme.isDark ? '#F87171' : '#B91C1C' },
-    { label: 'إدغام بغنة', color: theme.isDark ? '#C084FC' : '#7E22CE' },
-    { label: 'تفخيم / صلة', color: theme.isDark ? '#FBBF24' : '#B45309' },
-  ];
+  onOpenMutashabihat?: () => void;
+}> = ({ theme, showTajweedColors = true, onOpenRules, onOpenMutashabihat }) => {
+  const { isAr, dir, t } = useMushafI18n();
+  const rules = isAr
+    ? [
+        { label: 'غنة وإخفاء', color: theme.isDark ? '#4ADE80' : '#15803D' },
+        { label: 'قلقلة', color: theme.isDark ? '#38BDF8' : '#0369A1' },
+        { label: 'مد لازم / واجب', color: theme.isDark ? '#F87171' : '#B91C1C' },
+        { label: 'إدغام بغنة', color: theme.isDark ? '#C084FC' : '#7E22CE' },
+        { label: 'تفخيم / صلة', color: theme.isDark ? '#FBBF24' : '#B45309' },
+      ]
+    : [
+        { label: 'Ghunnah / Ikhfa', color: theme.isDark ? '#4ADE80' : '#15803D' },
+        { label: 'Qalqalah', color: theme.isDark ? '#38BDF8' : '#0369A1' },
+        { label: 'Madd', color: theme.isDark ? '#F87171' : '#B91C1C' },
+        { label: 'Idgham', color: theme.isDark ? '#C084FC' : '#7E22CE' },
+        { label: 'Iqlab / Silah', color: theme.isDark ? '#FBBF24' : '#B45309' },
+      ];
 
   return (
     <div
-      className="mt-3 pt-2 border-t flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px]"
+      dir={dir}
+      className="mt-2 pt-2 border-t space-y-2 text-[11px] sm:text-xs"
       style={{ borderColor: theme.surfaceBorder, color: theme.mutedText }}
     >
       {showTajweedColors && (
-        <>
+        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] sm:text-[11px]">
           <span className="font-bold" style={{ color: theme.accent }}>
-            أحكام التجويد:
+            {t.tajweedTabRules}:
           </span>
           {rules.map((r) => (
             <span key={r.label} className="inline-flex items-center gap-1">
               <span
-                className="w-2.5 h-2.5 rounded-sm inline-block shrink-0"
+                className="w-2 h-2 rounded-sm inline-block shrink-0"
                 style={{ backgroundColor: r.color }}
               />
               <span>{r.label}</span>
             </span>
           ))}
-        </>
+        </div>
       )}
 
-      {/* Marginal Quranic Symbol Key (Zero non-Quran text inside Ayahs) */}
-      <span className="inline-flex items-center gap-1">
-        <svg viewBox="0 0 32 32" className="w-3.5 h-3.5 shrink-0" fill="none">
-          <path
-            d="M7 27 V14 Q16 3 25 14 V27 Z"
-            fill={theme.ayahHighlight}
-            stroke={theme.goldAccent}
-            strokeWidth="2"
-          />
-          <circle cx="16" cy="17" r="2.6" fill={theme.accent} />
-        </svg>
-        <span>سجدة تلاوة</span>
-      </span>
-
-      <span className="inline-flex items-center gap-1">
-        <svg viewBox="0 0 32 32" className="w-3.5 h-3.5 shrink-0" fill="none">
-          <polygon
-            points="11,5 17,16 11,27 5,16"
-            fill={theme.ayahHighlight}
-            stroke={theme.goldAccent}
-            strokeWidth="1.9"
-          />
-          <polygon
-            points="21,5 27,16 21,27 15,16"
-            fill={theme.ayahHighlight}
-            stroke={theme.accent}
-            strokeWidth="1.9"
-          />
-        </svg>
-        <span>علامة المتشابه</span>
-      </span>
-
-      {onOpenRules && (
+      {/* Centered, Legible Single Horizontal Row: سجدة | المتشابهات | أحكام التلاوة */}
+      <div className="grid grid-cols-3 items-stretch gap-1.5 sm:gap-2">
         <button
           type="button"
-          onClick={() => onOpenRules('tajweed')}
-          className="px-2 py-0.5 rounded-lg border font-bold cursor-pointer transition-opacity hover:opacity-90"
+          onClick={() => onOpenRules?.('sajdah')}
+          className="px-2 py-1.5 rounded-lg border inline-flex items-center justify-center gap-1.5 font-bold whitespace-nowrap text-center cursor-pointer transition-opacity hover:opacity-85"
+          style={{
+            backgroundColor: theme.surfaceBg,
+            borderColor: theme.surfaceBorder,
+            color: theme.uiText,
+          }}
+        >
+          <SajdahIconSvg theme={theme} className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
+          <span>{isAr ? 'سجدة' : 'Sajdah'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (onOpenMutashabihat) onOpenMutashabihat();
+            else onOpenRules?.('sajdah');
+          }}
+          className="px-2 py-1.5 rounded-lg border inline-flex items-center justify-center gap-1.5 font-bold whitespace-nowrap text-center cursor-pointer transition-opacity hover:opacity-85"
+          style={{
+            backgroundColor: theme.surfaceBg,
+            borderColor: theme.surfaceBorder,
+            color: theme.uiText,
+          }}
+        >
+          <MutashabihIconSvg
+            theme={theme}
+            className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0"
+          />
+          <span>{isAr ? 'المتشابهات' : 'Similar'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenRules?.('tajweed')}
+          className="px-2 py-1.5 rounded-lg border inline-flex items-center justify-center font-bold whitespace-nowrap text-center cursor-pointer transition-opacity hover:opacity-90"
           style={{
             backgroundColor: theme.surfaceBg,
             borderColor: theme.goldAccent,
             color: theme.accent,
           }}
         >
-          أحكام التلاوة والوقفات
+          <span>{isAr ? 'أحكام التلاوة' : 'Tajweed'}</span>
         </button>
-      )}
+      </div>
     </div>
   );
 };

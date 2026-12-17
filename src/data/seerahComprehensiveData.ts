@@ -155,7 +155,7 @@ const BASE_PROPHETIC_SHAMAIL: ShamailChapter[] = [
     evidenceAr: 'قوله تعالى: ﴿وَإِنَّكَ لَعَلَىٰ خُلُقٍ عَظِيمٍ﴾، وقول عائشة في صحيح مسلم (٧٤٦): «فإن خُلق نبي الله ﷺ كان القرآن»، والشمائل المحمدية (باب خلق رسول الله ﷺ).',
     evidenceEn: 'Quran (68:4) & Lady Aishah in Sahih Muslim (746) & Al-Shama’il.',
     sourceAr: 'القرآن الكريم، الشمائل المحمدية للإمام الترمذي (باب الخلق)، وصحيح مسلم',
-    sourceEn: 'Noble Quran, Al-Shama’il al-Muhammadiyyah & Sahih Muslim',
+    sourceEn: 'Holy Quran, Al-Shama’il al-Muhammadiyyah & Sahih Muslim',
     quranRef: {
       surah: 68,
       ayah: 4,
@@ -539,7 +539,7 @@ const BASE_SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     ],
     highlightsEn: [
       'Ransomed and freed persecuted believers in Makkah including Bilal.',
-      'Commissioned Zayd ibn Thabit to compile the Noble Quran.',
+      'Commissioned Zayd ibn Thabit to compile the Holy Quran.',
       'Established historic ethical rules of warfare protecting civilians, elders, children, and trees.',
     ],
     quoteOrVirtueAr: 'قال ﷺ: «لو كنت متخذاً من أمتي خليلاً لاتخذت أبا بكر» (صحيح البخاري ٣٦٥٦).',
@@ -598,7 +598,7 @@ const BASE_SEERAH_BIOGRAPHIES: BiographyProfile[] = [
       'صبر صبراً عظيماً وحقن دماء المسلمين في المحنة حتى استُشهد وهو يتلو القرآن.',
     ],
     highlightsEn: [
-      'Unified and distributed authenticated copies of the Noble Quran across regions.',
+      'Unified and distributed authenticated copies of the Holy Quran across regions.',
       'Endowed the Well of Rumah and expanded the Prophet’s Mosque.',
       'Refused bloodshed among Muslims during turmoil, attaining martyrdom while reciting the Quran.',
     ],
@@ -995,7 +995,7 @@ const BASE_SEERAH_BIOGRAPHIES: BiographyProfile[] = [
     eraAr: 'توفيت ٤٥ هـ',
     eraEn: 'd. 45 AH',
     summaryAr: 'الابنة العالمة للفاروق عمر؛ ائتمنتها الأمة على النسخة الأم للقرآن الكريم التي جُمعت في عهد أبي بكر، وكانت قارئة كاتبة عابدة.',
-    summaryEn: 'Literate, devout daughter of Umar entrusted with safeguarding the original compiled manuscript of the Noble Quran.',
+    summaryEn: 'Literate, devout daughter of Umar entrusted with safeguarding the original compiled manuscript of the Holy Quran.',
     biographyAr:
       'حفصة بنت عمر بن الخطاب، هاجرت مع زوجها خنيس بن حذافة الذي استُشهد بعد بدر، فتزوجها النبي ﷺ. كانت قارئة كاتبة متفقهة، وحفظت عندها الصحف الأولى للقرآن الكريم بعد وفاة أبي بكر وعمر، ومن نسختها الأم اعتمد عثمان بن عفان رضي الله عنه نسخ المصاحف وإرسالها إلى الأمصار.',
     biographyEn:

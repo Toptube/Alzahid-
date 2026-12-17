@@ -2128,11 +2128,11 @@ export const QURANIC_PROPHETS: ProphetEntry[] = [
     regionEn: 'Makkah al-Mukarramah and Al-Madinah al-Munawwarah, radiating mercy across the world',
     mentionsInQuran: 5,
     revealedBookAr: 'القرآن الكريم (المعجزة الخالدة المحفوظة إلى يوم القيامة)',
-    revealedBookEn: 'The Noble Quran (The Eternal, Preserved Miracle)',
+    revealedBookEn: 'The Holy Quran (The Eternal, Preserved Miracle)',
     summaryAr:
       'خاتم النبيين وإمام المرسلين والرحمة المهداة للعالمين؛ جمع الله به شمل النبوة وأتمّ به مكارم الأخلاق وأنزل عليه القرآن الكريم معجزةً باقية إلى يوم الدين.',
     summaryEn:
-      'The Final Messenger and Mercy to all worlds; completed the edifice of prophethood, perfected noble character, and received the Noble Quran as humanity’s eternal, preserved miracle.',
+      'The Final Messenger and Mercy to all worlds; completed the edifice of prophethood, perfected noble character, and received the Holy Quran as humanity’s eternal, preserved miracle.',
     biographyAr: [
       'وُلد سيدنا محمد ﷺ بمكة المكرمة عام الفيل يتيماً، فنشأ على أكمل الأخلاق حتى لقّبه قومه قبل البعثة بـ«الصادق الأمين»، فلما بلغ الأربعين نزل عليه الوحي في غار حراء بكلمة ﴿اقْرَأْ﴾ ليفتتح عصر العلم والتوحيد والرحمة.',
       'صبر في مكة ثلاثة عشر عاماً على الأذى والحصار فربّى جيلاً قرآنياً فريداً، وأكرمه الله بالإسراء والمعراج حيث أمّ الأنبياء جميعاً في المسجد الأقصى المبارك إيذاناً بخاتمية رسالته ووحدة طريق الأنبياء.',
@@ -2149,7 +2149,7 @@ export const QURANIC_PROPHETS: ProphetEntry[] = [
       'انشقاق القمر، ونبع الماء من بين أصابعه الشريفة، وحنين الجذع، وتكثير الطعام.'
     ],
     miraclesEn: [
-      'The Noble Quran—the eternal, miraculously preserved scripture.',
+      'The Holy Quran—the eternal, miraculously preserved scripture.',
       'The Night Journey and Ascension (Al-Isra’ wal-Mi‘raj), leading all Prophets in prayer.',
       'Splitting of the moon, water flowing from his fingers, and abundant blessings.'
     ],

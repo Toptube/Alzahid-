@@ -592,7 +592,7 @@ export const HomePage: React.FC = () => {
                 icon: <BookOpen className="w-5 h-5" />,
                 ar: 'المصحف وفهرس السور',
                 arSub: '١١٤ سورة ومدرّب الحفظ والختمة',
-                en: 'Noble Quran & 114 Surahs',
+                en: 'Holy Quran & 114 Surahs',
                 enSub: 'Mushaf, index, Hifz & Khatmah',
               },
               {

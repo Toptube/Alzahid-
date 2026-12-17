@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Home,
   Search,
-  Sparkles,
+  Feather,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -690,7 +690,7 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
             {/* Prophetic Golden Rule */}
             <div className="rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-4 sm:p-5 space-y-1.5">
               <div className="text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 shrink-0" />
+                <Feather className="w-4 h-4 shrink-0" />
                 <span>{ui.goldenRuleLabel}</span>
               </div>
               <p className="font-editorial text-base sm:text-lg font-bold leading-relaxed">
@@ -845,7 +845,7 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
                 }}
                 className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-opacity"
               >
-                <Sparkles className="w-4 h-4 shrink-0" />
+                <Feather className="w-4 h-4 shrink-0" />
                 <span>
                   {isAr
                     ? 'اختبار الآداب النبوية التفاعلي (٢٠ موقفاً)'

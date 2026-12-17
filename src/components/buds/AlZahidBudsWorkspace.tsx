@@ -15,7 +15,6 @@ import {
   MoonStar,
   Palette,
   ShieldCheck,
-  Sparkles,
   Star,
   Tv,
 } from 'lucide-react';
@@ -665,7 +664,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                 : 'bg-white/12 text-white/90 hover:bg-white/20'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+            <Star className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
             <span>{tabLabels.quranStories}</span>
           </button>
           <button

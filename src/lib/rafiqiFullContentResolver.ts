@@ -501,7 +501,7 @@ export function resolveFullIllustratedQuranStory(
       kind: 'tts',
       text: isAr
         ? `قصة من القرآن الكريم: ${title}. نسمع الآية الكريمة أولاً من سورة ${story.surahNameAr}.`
-        : `A story from the Noble Quran: ${title}. First, let us listen to the verse from Surah ${story.surahNameEn}.`,
+        : `A story from the Holy Quran: ${title}. First, let us listen to the verse from Surah ${story.surahNameEn}.`,
       lang: locale,
       style: 'kids',
     },

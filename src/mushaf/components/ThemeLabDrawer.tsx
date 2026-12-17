@@ -54,6 +54,7 @@ interface ThemeLabDrawerProps {
   currentPage: number;
   offlineConfig: OfflineConfig;
   onUpdate: (partial: Partial<MushafSettings>) => void;
+  onToggleTahajjud?: () => void;
   onUpdateOfflineConfig: (next: OfflineConfig) => void;
   onOpenHifzKhatmah: () => void;
   onOpenStudio: () => void;
@@ -71,6 +72,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
   currentPage,
   offlineConfig,
   onUpdate,
+  onToggleTahajjud,
   onUpdateOfflineConfig,
   onOpenHifzKhatmah,
   onOpenStudio,
@@ -289,6 +291,121 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Direct 1-Tap Tajweed Mushaf Mode Toggle */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdate({
+                      scriptType:
+                        settings.scriptType === 'tajweed' ? 'uthmani' : 'tajweed',
+                    })
+                  }
+                  className="mt-2.5 w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor:
+                      settings.scriptType === 'tajweed'
+                        ? theme.ayahHighlight
+                        : theme.pageBg,
+                    borderColor:
+                      settings.scriptType === 'tajweed'
+                        ? theme.accent
+                        : theme.surfaceBorder,
+                  }}
+                >
+                  <div className="text-right min-w-0">
+                    <div
+                      className="text-xs font-bold flex items-center gap-1.5"
+                      style={{
+                        color:
+                          settings.scriptType === 'tajweed'
+                            ? theme.accent
+                            : theme.uiText,
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-0.5 shrink-0">
+                        <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                        <span className="w-2 h-2 rounded-full bg-[#B91C1C]" />
+                        <span className="w-2 h-2 rounded-full bg-[#0369A1]" />
+                      </span>
+                      <span>مصحف التجويد الملون</span>
+                    </div>
+                    <p
+                      className="text-[10px] mt-0.5"
+                      style={{ color: theme.mutedText }}
+                    >
+                      تلوين أحكام التجويد (غنة، إخفاء، قلقلة، مدود) بوضوح
+                    </p>
+                  </div>
+                  <span
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                    style={{
+                      backgroundColor:
+                        settings.scriptType === 'tajweed'
+                          ? theme.accent
+                          : theme.surfaceBg,
+                      color:
+                        settings.scriptType === 'tajweed'
+                          ? theme.pageBg
+                          : theme.mutedText,
+                    }}
+                  >
+                    {settings.scriptType === 'tajweed' ? 'مُفعّل' : 'تشغيل'}
+                  </span>
+                </button>
+
+                {/* Direct 1-Tap Tahajjud / Qiyam Al-Layl Mushaf Mode Toggle */}
+                {onToggleTahajjud && (
+                  <button
+                    type="button"
+                    onClick={onToggleTahajjud}
+                    className="mt-2 w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: settings.tahajjudMode
+                        ? theme.ayahHighlight
+                        : theme.pageBg,
+                      borderColor: settings.tahajjudMode
+                        ? theme.goldAccent
+                        : theme.surfaceBorder,
+                    }}
+                  >
+                    <div className="text-right min-w-0">
+                      <div
+                        className="text-xs font-bold flex items-center gap-1.5"
+                        style={{
+                          color: settings.tahajjudMode
+                            ? theme.accent
+                            : theme.uiText,
+                        }}
+                      >
+                        <Moon
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: theme.goldAccent }}
+                        />
+                        <span>مصحف التهجد (قيام الليل)</span>
+                      </div>
+                      <p
+                        className="text-[10px] mt-0.5"
+                        style={{ color: theme.mutedText }}
+                      >
+                        خط كبير عريض، إضاءة ليلية هادئة، وإبقاء الشاشة مضاءة
+                      </p>
+                    </div>
+                    <span
+                      className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                      style={{
+                        backgroundColor: settings.tahajjudMode
+                          ? theme.accent
+                          : theme.surfaceBg,
+                        color: settings.tahajjudMode
+                          ? theme.pageBg
+                          : theme.mutedText,
+                      }}
+                    >
+                      {settings.tahajjudMode ? 'مُفعّل' : 'تشغيل'}
+                    </span>
+                  </button>
+                )}
               </section>
 
               {/* Quick Launch Cards: Hifz/Khatmah + Verse Video Studio + Mutashabihat */}
@@ -414,6 +531,9 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                           onUpdate({
                             themeId: t.id as ThemeId,
                             borderId: t.defaultBorderId,
+                            ...(t.id === 'tajweed-crisp-white'
+                              ? { scriptType: 'tajweed' as ScriptType }
+                              : {}),
                           })
                         }
                         className="w-full text-right p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5"
@@ -681,6 +801,64 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 </div>
               </section>
 
+              {/* Tahajjud / Qiyam Reading Mode Card inside Fonts Tab */}
+              {onToggleTahajjud && (
+                <section>
+                  <h3
+                    className="text-xs font-bold mb-2 flex items-center gap-1.5"
+                    style={{ color: theme.accent }}
+                  >
+                    <Moon className="w-3.5 h-3.5" />
+                    <span>وضع مصحف التهجد والقيام</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={onToggleTahajjud}
+                    className="w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: settings.tahajjudMode
+                        ? theme.ayahHighlight
+                        : theme.pageBg,
+                      borderColor: settings.tahajjudMode
+                        ? theme.goldAccent
+                        : theme.surfaceBorder,
+                    }}
+                  >
+                    <div className="text-right min-w-0">
+                      <div
+                        className="text-xs font-bold"
+                        style={{
+                          color: settings.tahajjudMode
+                            ? theme.accent
+                            : theme.uiText,
+                        }}
+                      >
+                        مصحف التهجد (قيام الليل)
+                      </div>
+                      <p
+                        className="text-[10px] mt-0.5"
+                        style={{ color: theme.mutedText }}
+                      >
+                        يكبّر الخط ويعرّضه للقراءة من بُعد مع وضع ليلي ومنع انطفاء الشاشة
+                      </p>
+                    </div>
+                    <span
+                      className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                      style={{
+                        backgroundColor: settings.tahajjudMode
+                          ? theme.accent
+                          : theme.surfaceBg,
+                        color: settings.tahajjudMode
+                          ? theme.pageBg
+                          : theme.mutedText,
+                      }}
+                    >
+                      {settings.tahajjudMode ? 'إيقاف' : 'تفعيل'}
+                    </span>
+                  </button>
+                </section>
+              )}
+
               {/* Quran Script Type */}
               <section>
                 <h3
@@ -689,13 +867,12 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 >
                   نوع الرسم القرآني
                 </h3>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       { id: 'uthmani', label: 'العثماني' },
-                      { id: 'imlaei', label: 'الإملائي' },
                       { id: 'tajweed', label: 'التجويد الملون' },
-                      { id: 'indopak', label: 'هندوباك' },
+                      { id: 'imlaei', label: 'الإملائي' },
                     ] as { id: ScriptType; label: string }[]
                   ).map((s) => {
                     const active = settings.scriptType === s.id;
@@ -928,13 +1105,13 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 </div>
               </section>
 
-              {/* 10 Authentic Fonts */}
+              {/* Authentic Arabic Quran Fonts */}
               <section>
                 <h3
                   className="text-xs font-bold mb-2"
                   style={{ color: theme.accent }}
                 >
-                  الخطوط القرآنية (١٠ خطوط)
+                  الخطوط القرآنية ({toArabicIndicDigits(QURAN_FONTS.length)} خطوط)
                 </h3>
                 <div className="space-y-2">
                   {QURAN_FONTS.map((f) => {

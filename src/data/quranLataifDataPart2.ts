@@ -76,7 +76,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'fruits-in-quran',
     category: 'prophets_beings',
     questionAr: 'ما هي الفواكه والثمار التي ذُكرت في القرآن الكريم؟',
-    questionEn: 'Which fruits are mentioned in the Noble Quran?',
+    questionEn: 'Which fruits are mentioned in the Holy Quran?',
     answerAr: 'التين، الزيتون، العنب، الرمان، النخل (الرطب/التمر)، والموز (الطلح المنضود)',
     answerEn: 'Figs, olives, grapes, pomegranates, dates (palms), and bananas (Talh)',
     detailAr:
@@ -91,7 +91,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'colors-in-quran',
     category: 'prophets_beings',
     questionAr: 'ما هي الألوان التي ذُكرت صراحةً في القرآن الكريم؟',
-    questionEn: 'Which colors are explicitly mentioned in the Noble Quran?',
+    questionEn: 'Which colors are explicitly mentioned in the Holy Quran?',
     answerAr: 'الأبيض، الأسود، الأصفر، الأخضر، الأحمر، الأزرق، والوردي (والأخضر الغامق: مدهامتان)',
     answerEn: 'White, black, yellow, green, red, blue, and rose/crimson',
     detailAr:
@@ -138,7 +138,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'angels-named-in-quran',
     category: 'prophets_beings',
     questionAr: 'من هم الملائكة الذين ذُكرت أسماؤهم صراحةً في القرآن الكريم؟',
-    questionEn: 'Which angels are named explicitly in the Noble Quran?',
+    questionEn: 'Which angels are named explicitly in the Holy Quran?',
     answerAr: 'جبريل، ميكال (ميكائيل)، مالك (خازن النار)، وهاروت وماروت (وملك الموت بالوصف)',
     answerEn: 'Jibril, Mikal, Malik (keeper of Hell), Harut & Marut (plus the Angel of Death by title)',
     detailAr:
@@ -244,7 +244,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'largest-number-in-quran',
     category: 'numbers_structure',
     questionAr: 'ما هو أكبر عدد صريح ذُكر في القرآن الكريم؟',
-    questionEn: 'What is the largest explicit number mentioned in the Noble Quran?',
+    questionEn: 'What is the largest explicit number mentioned in the Holy Quran?',
     answerAr: 'مئة ألف (١٠٠٬٠٠٠) في سورة الصافات (الآية ١٤٧): ﴿وَأَرْسَلْنَاهُ إِلَىٰ مِائَةِ أَلْفٍ أَوْ يَزِيدُونَ﴾',
     answerEn: 'One hundred thousand (100,000) in Surah As-Saffat 37:147',
     detailAr:
@@ -483,7 +483,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'surahs-tawasin',
     category: 'numbers_structure',
     questionAr: 'ما هي «الطواسين» في القرآن الكريم؟',
-    questionEn: 'What are "At-Tawasin" in the Noble Quran?',
+    questionEn: 'What are "At-Tawasin" in the Holy Quran?',
     answerAr: 'ثلاث سور متتابعة تبدأ بـ «طسم» أو «طس»: الشعراء (٢٦)، النمل (٢٧)، والقصص (٢٨)',
     answerEn: 'Three consecutive Surahs opening with Ta-Sin(-Mim): Ash-Shu’ara (26), An-Naml (27), and Al-Qasas (28)',
     detailAr:
@@ -498,7 +498,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'surah-four-mosques',
     category: 'prophets_beings',
     questionAr: 'ما هي المساجد التي ذُكرت في القرآن الكريم؟',
-    questionEn: 'Which specific mosques are mentioned in the Noble Quran?',
+    questionEn: 'Which specific mosques are mentioned in the Holy Quran?',
     answerAr: 'المسجد الحرام، المسجد الأقصى، مسجد قباء (أسس على التقوى)، ومسجد الضرار (مذموماً)',
     answerEn: 'Al-Masjid al-Haram (Makkah), Al-Masjid al-Aqsa (Jerusalem), Quba Mosque, and Masjid ad-Dirar (condemned)',
     detailAr:
@@ -708,9 +708,9 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'surah-four-books',
     category: 'prophets_beings',
     questionAr: 'ما هي الكتب والصحف السماوية التي ذُكرت بالاسم في القرآن الكريم؟',
-    questionEn: 'Which previous heavenly scriptures are named in the Noble Quran?',
+    questionEn: 'Which previous heavenly scriptures are named in the Holy Quran?',
     answerAr: 'التوراة (لموسى)، الإنجيل (لعيسى)، الزبور (لداود)، وصحف إبراهيم وموسى، والقرآن الكريم (لمحمد ﷺ)',
-    answerEn: 'Torah (Musa), Gospel/Injil (Isa), Psalms/Zabur (Dawud), Scrolls of Ibrahim & Musa, and the Noble Quran (Muhammad ﷺ)',
+    answerEn: 'Torah (Musa), Gospel/Injil (Isa), Psalms/Zabur (Dawud), Scrolls of Ibrahim & Musa, and the Holy Quran (Muhammad ﷺ)',
     detailAr:
       'الإيمان بالكتب السماوية المنزّلة على رسل الله ركن أصيل من أركان الإيمان الستة، والقرآن الكريم هو الكتاب الخاتم المهيمن على ما قبله والمحفوظ من التحريف.',
     detailEn:
@@ -1107,7 +1107,7 @@ export const QURAN_LATAIF_FACTS_PART2: QuranLataifItem[] = [
     id: 'surah-first-last-words',
     category: 'surah_wonders',
     questionAr: 'ما أول كلمة في المصحف الشريف وما آخر كلمة فيه؟',
-    questionEn: 'What are the very first and very last words of the Noble Mushaf?',
+    questionEn: 'What are the very first and very last words of the Holy Mushaf?',
     answerAr: 'أول كلمة (بعد البسملة): ﴿الْحَمْدُ﴾ (أو ﴿بِسْمِ﴾)، وآخر كلمة في المصحف: ﴿وَالنَّاسِ﴾',
     answerEn: 'Opens with "Bismillah / Al-Hamdu" (Praise to Allah) and closes with "An-Nas" (Humankind)',
     detailAr:

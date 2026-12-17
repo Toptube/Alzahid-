@@ -88,12 +88,12 @@ const FAMILY_QUIZ_BANK: FamilyQuizQuestion[] = [
     id: 'w0_q4',
     weekIndex: 0,
     promptAr: 'كم عدد سور القرآن الكريم؟',
-    promptEn: 'How many Surahs are in the Noble Quran?',
+    promptEn: 'How many Surahs are in the Holy Quran?',
     optionsAr: ['١١٠ سورة', '١١٢ سورة', '١١٤ سورة', '١٢٠ سورة'],
     optionsEn: ['110 Surahs', '112 Surahs', '114 Surahs', '120 Surahs'],
     correctIndex: 2,
     noteAr: 'يضم المصحف الشريف ١١٤ سورة مرتّبة في ٣٠ جزءاً، أولها الفاتحة وآخرها الناس.',
-    noteEn: 'The Noble Quran contains 114 Surahs organized across 30 Juz, from Al-Fatihah to An-Nas.',
+    noteEn: 'The Holy Quran contains 114 Surahs organized across 30 Juz, from Al-Fatihah to An-Nas.',
   },
   // Week 1
   {

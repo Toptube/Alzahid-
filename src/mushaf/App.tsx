@@ -1,10 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Heart, Layers, WifiOff, X } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Compass,
+  Heart,
+  HelpCircle,
+  Layers,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { HANDSFREE_PAGE_CONTROL_EVENT } from '../lib/accessibleVoiceMode';
 import { notifyExternalAudioStarted } from '../lib/offlineSpeechService';
 import { HifzKhatmahModal } from './components/HifzKhatmahModal';
 import { IndexSearchModal } from './components/IndexSearchModal';
 import { MushafFlipBook3D } from './components/MushafFlipBook3D';
+import { MushafGuidedTourModal } from './components/MushafGuidedTourModal';
+import { MushafLocaleWrapper } from './components/MushafLocaleWrapper';
 import { MushafPage2D } from './components/MushafPage2D';
 import { MutashabihatModal } from './components/MutashabihatModal';
 import { MiniAudioBar, TafsirBottomSheet } from './components/TafsirAudioBar';
@@ -12,6 +23,7 @@ import { TajweedRulesModal } from './components/TajweedRulesModal';
 import { ThemeLabDrawer } from './components/ThemeLabDrawer';
 import { VerseStudioModal } from './components/VerseStudioModal';
 import { WordInspectorModal } from './components/WordInspectorModal';
+import { useMushafI18n } from './data/mushafI18n';
 import {
   FALLBACK_PAGES,
   SURAHS,
@@ -39,6 +51,7 @@ import {
   getPreviousAyahCoordinates,
   prefetchAdjacentPages,
   resolveVersePage,
+  TafsirSourceId,
   VerseWordTimingData,
 } from './services/quranApi';
 import {
@@ -53,6 +66,7 @@ import {
   QuranVerse,
   QuranWord,
   RiwayahId,
+  ScriptType,
   ThemeId,
   ViewMode,
 } from './types/mushaf';
@@ -62,6 +76,8 @@ const SETTINGS_STORAGE_KEY = 'zahid_mushaf_settings_v3';
 const PAGE_STORAGE_KEY = 'zahid_mushaf_page_v1';
 const BOOKMARKS_STORAGE_KEY = 'zahid_mushaf_bookmarks_v1';
 const KHATMAH_STORAGE_KEY = 'zahid_mushaf_khatmah_v1';
+const TOUR_SEEN_KEY = 'zahid_mushaf_tour_seen_v1';
+const ACTIVE_VERSE_STORAGE_KEY = 'zahid_mushaf_active_verse_v1';
 
 function getTodayDateStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -132,12 +148,22 @@ function loadStoredSettings(): MushafSettings {
       const riwayah: RiwayahId = validRiwayat.includes(parsed.riwayah)
         ? parsed.riwayah
         : DEFAULT_MUSHAF_SETTINGS.riwayah;
+      const validScripts: ScriptType[] = ['uthmani', 'imlaei', 'tajweed'];
+      const scriptType: ScriptType = validScripts.includes(parsed.scriptType)
+        ? parsed.scriptType
+        : DEFAULT_MUSHAF_SETTINGS.scriptType;
+      const fontId =
+        parsed.fontId && parsed.fontId !== 'gulzar-indopak'
+          ? parsed.fontId
+          : DEFAULT_MUSHAF_SETTINGS.fontId;
       return {
         ...DEFAULT_MUSHAF_SETTINGS,
         ...parsed,
         themeId,
         viewMode,
         borderId,
+        fontId,
+        scriptType,
         fontWeight,
         hifzMode,
         riwayah,
@@ -202,10 +228,13 @@ export interface ZahidMushafExperienceProps {
   initialAyah?: number;
   initialLaunchMode?: 'read_only' | 'read_and_listen';
   initialOpenHifz?: boolean;
+  initialHifzTab?: 'hifz' | 'khatmah';
+  initialOpenOffline?: boolean;
   initialThemeId?: ThemeId;
   className?: string;
   embedded?: boolean;
   onBack?: () => void;
+  onOpenGroupKhatmah?: () => void;
   backLabel?: string;
 }
 
@@ -215,12 +244,16 @@ export default function App({
   initialAyah,
   initialLaunchMode,
   initialOpenHifz,
+  initialHifzTab = 'hifz',
+  initialOpenOffline,
   initialThemeId,
   className = '',
   embedded = false,
   onBack,
-  backLabel = 'رجوع للموسوعة',
+  onOpenGroupKhatmah,
+  backLabel,
 }: ZahidMushafExperienceProps = {}) {
+  const { locale, isAr, dir, t, formatNum } = useMushafI18n();
   const isEmbeddedContainer = useMemo(() => {
     if (embedded) return true;
     if (typeof window !== 'undefined') {
@@ -268,6 +301,42 @@ export default function App({
   const [selectedVerse, setSelectedVerse] = useState<QuranVerse | null>(null);
   const [popoverVerseKey, setPopoverVerseKey] = useState<string | null>(null);
   const [tafsirOpen, setTafsirOpen] = useState<boolean>(false);
+  const [tafsirInitialEdition, setTafsirInitialEdition] =
+    useState<TafsirSourceId>('ar.muyassar');
+  const [tourOpen, setTourOpen] = useState<boolean>(() => {
+    if (initialOpenHifz || initialOpenOffline) return false;
+    try {
+      return localStorage.getItem(TOUR_SEEN_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showTourBanner, setShowTourBanner] = useState<boolean>(() => {
+    if (initialOpenHifz || initialOpenOffline) return false;
+    try {
+      return localStorage.getItem(TOUR_SEEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleCloseTour = useCallback(() => {
+    try {
+      localStorage.setItem(TOUR_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setTourOpen(false);
+    setShowTourBanner(false);
+  }, []);
+
+  // Auto-dismiss the top "Show Guided Tour" banner after 4 seconds if untouched
+  useEffect(() => {
+    if (tourOpen || !showTourBanner) return;
+    const timer = window.setTimeout(() => {
+      setShowTourBanner(false);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [tourOpen, showTourBanner]);
 
   const [playingVerse, setPlayingVerse] = useState<QuranVerse | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -286,6 +355,7 @@ export default function App({
   >('surahs');
   const [hifzModalOpen, setHifzModalOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
   const [mutashabihatVerse, setMutashabihatVerse] = useState<QuranVerse | null>(null);
   const [mutashabihatOpen, setMutashabihatOpen] = useState(false);
@@ -401,7 +471,16 @@ export default function App({
     } catch {
       // ignore
     }
+    setKhatmah((prev) =>
+      prev.lastPage === currentPage ? prev : { ...prev, lastPage: currentPage },
+    );
   }, [currentPage]);
+
+  useEffect(() => {
+    if (initialPage && initialPage >= 1 && initialPage <= 604) {
+      setCurrentPage(initialPage);
+    }
+  }, [initialPage]);
 
   useEffect(() => {
     try {
@@ -414,6 +493,103 @@ export default function App({
   const updateSettings = useCallback((partial: Partial<MushafSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
+
+  // Tahajjud / Qiyam Al-Layl Mushaf Mode: saves & restores prior normal settings + activates Wake Lock
+  const handleToggleTahajjud = useCallback(() => {
+    const SNAPSHOT_KEY = 'zahid_mushaf_pre_tahajjud_v1';
+    setSettings((prev) => {
+      if (!prev.tahajjudMode) {
+        try {
+          localStorage.setItem(
+            SNAPSHOT_KEY,
+            JSON.stringify({
+              themeId: prev.themeId,
+              borderId: prev.borderId,
+              fontSize: prev.fontSize,
+              fontWeight: prev.fontWeight,
+              lineHeight: prev.lineHeight,
+              pageZoom: prev.pageZoom,
+            }),
+          );
+        } catch {
+          // ignore
+        }
+        return {
+          ...prev,
+          tahajjudMode: true,
+          themeId: 'night-zayti-amber',
+          borderId: 'minimal-focus',
+          fontSize: 34,
+          fontWeight: 700,
+          lineHeight: 2.15,
+          pageZoom: 1.15,
+          viewMode: prev.viewMode === '2d-study' ? '2d-single' : prev.viewMode,
+        };
+      }
+
+      // Restore previous normal reading settings cleanly
+      try {
+        const raw = localStorage.getItem(SNAPSHOT_KEY);
+        if (raw) {
+          const snap = JSON.parse(raw) as Partial<MushafSettings>;
+          return {
+            ...prev,
+            tahajjudMode: false,
+            themeId: snap.themeId || 'royal-zahid-olive',
+            borderId: snap.borderId || 'royal-madinah',
+            fontSize: snap.fontSize || 26,
+            fontWeight: snap.fontWeight || 500,
+            lineHeight: snap.lineHeight || 2.02,
+            pageZoom: snap.pageZoom || 1,
+          };
+        }
+      } catch {
+        // ignore
+      }
+      return {
+        ...prev,
+        tahajjudMode: false,
+        themeId: 'royal-zahid-olive',
+        borderId: 'royal-madinah',
+        fontSize: 26,
+        fontWeight: 500,
+        lineHeight: 2.02,
+        pageZoom: 1,
+      };
+    });
+  }, []);
+
+  // Keep device screen awake while Tahajjud mode is active
+  useEffect(() => {
+    if (!settings.tahajjudMode) return;
+    let wakeLock: { release?: () => Promise<void> } | null = null;
+    let active = true;
+
+    const acquire = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release?: () => Promise<void> }> };
+        };
+        if (nav.wakeLock && active) {
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake Lock not supported or blocked; fail silently
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') acquire();
+    };
+
+    acquire();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      wakeLock?.release?.().catch(() => {});
+    };
+  }, [settings.tahajjudMode]);
 
   const adjustZoom = useCallback((delta: number) => {
     setSettings((prev) => {
@@ -520,6 +696,7 @@ export default function App({
       } else if (e.key === 'Escape') {
         if (popoverVerseKey) setPopoverVerseKey(null);
         else if (tafsirOpen) setTafsirOpen(false);
+        else if (isFullScreen) setIsFullScreen(false);
         else if (settings.pureFocusMode) updateSettings({ pureFocusMode: false });
       }
     };
@@ -530,6 +707,7 @@ export default function App({
     handlePrevPage,
     popoverVerseKey,
     tafsirOpen,
+    isFullScreen,
     settings.pureFocusMode,
     updateSettings,
   ]);
@@ -1070,6 +1248,14 @@ export default function App({
     }
   }, [initialOpenHifz]);
 
+  // Honor initialOpenOffline prop (opens unified Mushaf Offline tab directly)
+  useEffect(() => {
+    if (initialOpenOffline) {
+      setDrawerInitialTab('offline');
+      setDrawerOpen(true);
+    }
+  }, [initialOpenOffline]);
+
   // Honor initialSurah / initialAyah / initialLaunchMode jumps (from Surah Index, Thematic Tree, Khatmah, or Rafiqi)
   useEffect(() => {
     if (!initialSurah || initialSurah < 1 || initialSurah > 114) return;
@@ -1102,15 +1288,36 @@ export default function App({
     };
   }, [initialSurah, initialAyah, initialLaunchMode, startPlayingVerse]);
 
-  // Connect Rafiqi Hands-Free Mode live page & ayah controls to the Mushaf
+  // Keep active verse/page synced so Rafiqi knows what the user is currently reading
+  useEffect(() => {
+    const active = selectedVerse || playingVerse || primaryPageData?.verses[0];
+    if (!active) return;
+    try {
+      localStorage.setItem(
+        ACTIVE_VERSE_STORAGE_KEY,
+        JSON.stringify({
+          surahId: active.surahId,
+          verseNumber: active.verseNumber,
+          verseKey: active.verseKey,
+          pageNumber: active.pageNumber || currentPage,
+          updatedAt: Date.now(),
+        }),
+      );
+    } catch {
+      // ignore
+    }
+  }, [selectedVerse, playingVerse, primaryPageData, currentPage]);
+
+  // Connect Rafiqi Hands-Free Mode live page, ayah & Tafsir controls to the Mushaf
   useEffect(() => {
     const onHandsFreeControl = (evt: Event) => {
       const detail = (evt as CustomEvent<{
-        action?: 'next_page' | 'prev_page' | 'goto_ayah';
+        action?: 'next_page' | 'prev_page' | 'goto_ayah' | 'open_tafsir';
         surahNumber?: number;
         fromAyah?: number;
         toAyah?: number;
         autoplay?: boolean;
+        tafsirEdition?: TafsirSourceId;
       }>).detail;
       if (!detail?.action) return;
 
@@ -1120,6 +1327,47 @@ export default function App({
       }
       if (detail.action === 'prev_page') {
         handlePrevPage();
+        return;
+      }
+      if (detail.action === 'open_tafsir') {
+        if (detail.tafsirEdition) {
+          setTafsirInitialEdition(detail.tafsirEdition);
+        }
+        if (
+          typeof detail.surahNumber === 'number' &&
+          detail.surahNumber >= 1 &&
+          detail.surahNumber <= 114
+        ) {
+          const ayahNum =
+            typeof detail.fromAyah === 'number' && detail.fromAyah >= 1
+              ? detail.fromAyah
+              : 1;
+          const verseKey = `${detail.surahNumber}:${ayahNum}`;
+          resolveVersePage(verseKey)
+            .then((pageNum) => {
+              setCurrentPage(pageNum);
+              fetchMushafPage(pageNum)
+                .then((pData) => {
+                  const match =
+                    pData.verses.find((v) => v.verseKey === verseKey) ||
+                    pData.verses.find((v) => v.surahId === detail.surahNumber) ||
+                    pData.verses[0];
+                  if (match) {
+                    setSelectedVerse(match);
+                    setTafsirOpen(true);
+                  }
+                })
+                .catch(() => {});
+            })
+            .catch(() => {});
+        } else {
+          const fallbackVerse =
+            selectedVerse || playingVerse || primaryPageData?.verses[0] || null;
+          if (fallbackVerse) {
+            setSelectedVerse(fallbackVerse);
+            setTafsirOpen(true);
+          }
+        }
         return;
       }
       if (
@@ -1161,7 +1409,14 @@ export default function App({
         HANDSFREE_PAGE_CONTROL_EVENT,
         onHandsFreeControl,
       );
-  }, [handleNextPage, handlePrevPage, startPlayingVerse]);
+  }, [
+    handleNextPage,
+    handlePrevPage,
+    startPlayingVerse,
+    selectedVerse,
+    playingVerse,
+    primaryPageData,
+  ]);
 
   const handleOpenSearch = useCallback(() => {
     setIndexInitialTab('surahs');
@@ -1277,9 +1532,10 @@ export default function App({
         onError={handleAudioError}
       />
 
-      {/* Minimalist Full-Screen Top Return Strip (only when opened inside Al-Zahid Encyclopedia) */}
-      {onBack && (
+      {/* Minimalist Full-Screen Top Return Strip (hidden when user expands Mushaf to full screen) */}
+      {onBack && !isFullScreen && (
         <div
+          dir={dir}
           className="px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 shrink-0 border-b"
           style={{
             backgroundColor: theme.surfaceBg,
@@ -1288,6 +1544,7 @@ export default function App({
         >
           <button
             type="button"
+            data-tour-id="mushaf-back-btn"
             onClick={() => {
               if (audioRef.current) {
                 audioRef.current.pause();
@@ -1295,29 +1552,87 @@ export default function App({
               setIsPlaying(false);
               onBack();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer transition-transform hover:scale-[1.02]"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer transition-transform hover:scale-[1.02] shrink-0"
             style={{
               backgroundColor: theme.pageBg,
               borderColor: theme.goldAccent,
               color: theme.accent,
             }}
           >
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            <span>{backLabel}</span>
+            <ArrowRight
+              className={`w-3.5 h-3.5 shrink-0 ${isAr ? '' : 'rotate-180'}`}
+            />
+            <span>
+              {backLabel && (isAr || backLabel !== 'رجوع للموسوعة')
+                ? backLabel
+                : t.backToEncyclopedia}
+            </span>
           </button>
 
           <span
-            className="text-[11px] font-bold truncate"
+            className="text-[11px] sm:text-xs font-bold truncate"
             style={{ color: theme.mutedText }}
           >
-            مصحف الزاهد الميسر
+            {t.appTitle}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            title={t.showTour}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+            style={{
+              backgroundColor: theme.pageBg,
+              borderColor: theme.surfaceBorder,
+              color: theme.accent,
+            }}
+          >
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{t.showTour}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Dismissible Re-Open Guided Tour Banner (auto-hides after 4s) */}
+      {!tourOpen && showTourBanner && !settings.pureFocusMode && !isFullScreen && (
+        <div
+          dir={dir}
+          className="px-2.5 sm:px-4 py-1 flex items-center justify-center gap-2 text-[11px] border-b shrink-0"
+          style={{
+            backgroundColor: theme.ayahHighlight,
+            borderColor: theme.surfaceBorder,
+            color: theme.uiText,
+          }}
+        >
+          <Compass className="w-3.5 h-3.5 shrink-0" style={{ color: theme.goldAccent }} />
+          <span className="truncate font-medium">{t.tourBannerText}</span>
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer shrink-0 transition-transform hover:scale-[1.03]"
+            style={{
+              backgroundColor: theme.accent,
+              color: theme.pageBg,
+            }}
+          >
+            {t.showTour}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTourBanner(false)}
+            aria-label={t.close}
+            className="p-0.5 rounded-full cursor-pointer opacity-75 hover:opacity-100 shrink-0"
+            style={{ color: theme.mutedText }}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
       {/* Discreet Offline Indicator Pill when Network is Offline */}
       {!isOnline && (
         <div
+          dir={dir}
           className="px-3 py-1 text-[11px] font-bold flex items-center justify-center gap-1.5 border-b shrink-0"
           style={{
             backgroundColor: theme.surfaceBg,
@@ -1326,18 +1641,54 @@ export default function App({
           }}
         >
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
-          <span>وضع عدم الاتصال (أوفلاين) · يتم العرض من الذاكرة المحفوظة</span>
+          <span>{t.offlineBanner}</span>
+        </div>
+      )}
+
+      {/* Active Tahajjud Mode Quick-Exit Strip */}
+      {settings.tahajjudMode && (
+        <div
+          dir={dir}
+          className="px-3 py-1 text-[11px] font-bold flex items-center justify-between gap-2 border-b shrink-0"
+          style={{
+            backgroundColor: theme.surfaceBg,
+            borderColor: theme.surfaceBorder,
+            color: theme.goldAccent,
+          }}
+        >
+          <span>
+            {isAr
+              ? 'وضع مصحف التهجد (قيام الليل) · خط كبير وإضاءة هادئة'
+              : 'Tahajjud Night Prayer Mode · Large High-Contrast Script'}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleTahajjud}
+            className="px-2.5 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer shrink-0"
+            style={{
+              backgroundColor: theme.pageBg,
+              borderColor: theme.goldAccent,
+              color: theme.uiText,
+            }}
+          >
+            {isAr ? 'إيقاف التهجد' : 'Exit Tahajjud'}
+          </button>
         </div>
       )}
 
       {/* Fit-to-Viewport Mushaf Canvas Stage */}
       <main
         className={`flex-1 min-h-0 w-full max-w-full mx-auto flex flex-col justify-center ${
-          settings.pageZoom >= 1.2 ? 'p-1 sm:p-1.5' : 'p-1.5 sm:p-3'
+          isFullScreen
+            ? 'p-0'
+            : settings.pageZoom >= 1.2
+              ? 'p-1 sm:p-1.5'
+              : 'p-1.5 sm:p-3'
         }`}
       >
         {pageError && (
           <div
+            dir={dir}
             className="max-w-xl mx-auto mb-2 px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-3 shrink-0"
             style={{
               backgroundColor: theme.surfaceBg,
@@ -1352,13 +1703,14 @@ export default function App({
               className="px-3 py-1 rounded-full text-xs font-bold cursor-pointer shrink-0"
               style={{ backgroundColor: theme.accent, color: theme.pageBg }}
             >
-              إعادة المحاولة
+              {t.retry}
             </button>
           </div>
         )}
 
         {loadingPage && !primaryPageData ? (
           <div
+            dir={dir}
             className="max-w-[760px] w-full h-full mx-auto rounded-2xl border flex flex-col items-center justify-center gap-3"
             style={{
               backgroundColor: theme.pageBg,
@@ -1368,7 +1720,7 @@ export default function App({
           >
             <BookOpen className="w-6 h-6" style={{ color: theme.goldAccent }} />
             <p className="text-sm font-medium">
-              جاري تحميل صفحة {toArabicIndicDigits(currentPage)}...
+              {t.loadingPage} {formatNum(currentPage)}...
             </p>
           </div>
         ) : settings.viewMode === '3d-flip' ? (
@@ -1414,13 +1766,19 @@ export default function App({
             onToggleFocus={() =>
               updateSettings({ pureFocusMode: !settings.pureFocusMode })
             }
+            isFullScreen={isFullScreen}
+            onToggleFullScreen={() => setIsFullScreen((f) => !f)}
             onZoomIn={() => adjustZoom(0.1)}
             onZoomOut={() => adjustZoom(-0.1)}
           />
         ) : (
           <div
             className="mx-auto transition-all duration-200 w-full h-full min-h-0"
-            style={{ maxWidth: `min(100%, ${singlePageMaxWidth}px)` }}
+            style={{
+              maxWidth: isFullScreen
+                ? '100%'
+                : `min(100%, ${singlePageMaxWidth}px)`,
+            }}
           >
             {primaryPageData && (
               <MushafPage2D
@@ -1461,6 +1819,8 @@ export default function App({
                 onToggleFocus={() =>
                   updateSettings({ pureFocusMode: !settings.pureFocusMode })
                 }
+                isFullScreen={isFullScreen}
+                onToggleFullScreen={() => setIsFullScreen((f) => !f)}
                 onZoomIn={() => adjustZoom(0.1)}
                 onZoomOut={() => adjustZoom(-0.1)}
               />
@@ -1493,7 +1853,7 @@ export default function App({
         onNextPage={handleNextPage}
         onPrevPage={handlePrevPage}
         onOpenAudioSettings={() => {
-          setDrawerInitialTab('appearance');
+          setDrawerInitialTab('audio');
           setDrawerOpen(true);
         }}
         onClose={() => {
@@ -1503,75 +1863,16 @@ export default function App({
         }}
       />
 
-      {/* Contextual Tafsir Bottom Sheet */}
+      {/* Contextual Tafsir Bottom Sheet (Native 9-Language + Audio Playback) */}
       <TafsirBottomSheet
         open={tafsirOpen}
         verse={selectedVerse}
         theme={theme}
+        initialEdition={tafsirInitialEdition}
         onClose={() => setTafsirOpen(false)}
       />
 
-      {/* Tabbed Settings, Themes & Offline Manager Drawer */}
-      <ThemeLabDrawer
-        open={drawerOpen}
-        initialTab={drawerInitialTab}
-        onClose={() => setDrawerOpen(false)}
-        settings={settings}
-        theme={theme}
-        currentPage={currentPage}
-        offlineConfig={offlineConfig}
-        onUpdate={updateSettings}
-        onUpdateOfflineConfig={handleUpdateOfflineConfig}
-        onOpenHifzKhatmah={() => setHifzModalOpen(true)}
-        onOpenStudio={() => {
-          setStudioVerse(selectedVerse || allVisibleVerses[0] || null);
-          setStudioOpen(true);
-        }}
-        onOpenMutashabihat={() => {
-          setMutashabihatVerse(selectedVerse || null);
-          setMutashabihatOpen(true);
-        }}
-        onOpenTajweedRules={() => setTajweedModalTab('tajweed')}
-        onOpenAbout={() => setAboutOpen(true)}
-      />
-
-      {/* Memorization (Hifz), Audio Range Loop & Daily Wird / Khatmah Modal */}
-      <HifzKhatmahModal
-        open={hifzModalOpen}
-        onClose={() => setHifzModalOpen(false)}
-        theme={theme}
-        currentPage={currentPage}
-        currentSurahId={currentSurahId}
-        hifzMode={settings.hifzMode}
-        onChangeHifzMode={(mode) => updateSettings({ hifzMode: mode })}
-        audioLoop={audioLoop}
-        onStartAudioLoop={handleStartAudioLoop}
-        khatmah={khatmah}
-        onMarkCurrentPageRead={() => markPageRead(currentPage)}
-        onChangeDailyGoal={(pages) =>
-          setKhatmah((prev) => ({ ...prev, dailyGoalPages: pages }))
-        }
-        onResetKhatmah={() =>
-          setKhatmah({
-            ...DEFAULT_KHATMAH,
-            todayDate: getTodayDateStr(),
-          })
-        }
-        onResumePage={(p) => goToPage(p)}
-        onExportBackup={handleExportBackup}
-        onImportBackup={handleImportBackup}
-      />
-
-      {/* Mutashabihat Assistant Modal */}
-      <MutashabihatModal
-        open={mutashabihatOpen}
-        verse={mutashabihatVerse}
-        theme={theme}
-        onClose={() => setMutashabihatOpen(false)}
-        onNavigatePage={goToPage}
-      />
-
-      {/* Word Gharib & Occurrences Inspector Modal */}
+      {/* Word Gharib & Occurrences Inspector Modal (Native 9-Language + Audio Playback) */}
       <WordInspectorModal
         open={Boolean(inspectedTarget)}
         word={inspectedTarget?.word || null}
@@ -1581,121 +1882,194 @@ export default function App({
         onNavigatePage={goToPage}
       />
 
-      {/* Verse Card Image & Recitation Video Studio */}
-      <VerseStudioModal
-        open={studioOpen}
-        initialVerse={studioVerse}
-        currentSurahId={currentSurahId}
+      {/* Interactive 9-Language Guided Onboarding Tour */}
+      <MushafGuidedTourModal
+        open={tourOpen}
         theme={theme}
-        fontId={settings.fontId}
-        reciterId={settings.reciterId}
-        onClose={() => setStudioOpen(false)}
+        onClose={handleCloseTour}
       />
 
-      {/* Tajweed, Waqf & Sajdah Rules Guide Modal */}
-      <TajweedRulesModal
-        open={Boolean(tajweedModalTab)}
-        initialTab={tajweedModalTab || 'tajweed'}
-        theme={theme}
-        onClose={() => setTajweedModalTab(null)}
-        onNavigatePage={goToPage}
-      />
+      {/* Quran-Script-Safe 9-Language Wrapper for Drawers, Modals & Verse Studio */}
+      <MushafLocaleWrapper locale={locale}>
+        {/* Tabbed Settings, Themes & Offline Manager Drawer */}
+        <ThemeLabDrawer
+          open={drawerOpen}
+          initialTab={drawerInitialTab}
+          onClose={() => setDrawerOpen(false)}
+          settings={settings}
+          theme={theme}
+          currentPage={currentPage}
+          offlineConfig={offlineConfig}
+          onUpdate={updateSettings}
+          onToggleTahajjud={handleToggleTahajjud}
+          onUpdateOfflineConfig={handleUpdateOfflineConfig}
+          onOpenHifzKhatmah={() => setHifzModalOpen(true)}
+          onOpenStudio={() => {
+            setStudioVerse(selectedVerse || allVisibleVerses[0] || null);
+            setStudioOpen(true);
+          }}
+          onOpenMutashabihat={() => {
+            setMutashabihatVerse(selectedVerse || null);
+            setMutashabihatOpen(true);
+          }}
+          onOpenTajweedRules={() => setTajweedModalTab('tajweed')}
+          onOpenAbout={() => setAboutOpen(true)}
+        />
 
-      {/* Surah, Juz, Search & Bookmarks Modal */}
-      <IndexSearchModal
-        open={indexOpen}
-        onClose={() => setIndexOpen(false)}
-        initialTab={indexInitialTab}
-        theme={theme}
-        currentPage={currentPage}
-        bookmarks={bookmarks}
-        onNavigatePage={goToPage}
-        onRemoveBookmark={removeBookmark}
-      />
+        {/* Memorization (Hifz), Audio Range Loop & Daily Wird / Khatmah Modal */}
+        <HifzKhatmahModal
+          open={hifzModalOpen}
+          initialTab={initialHifzTab}
+          onClose={() => setHifzModalOpen(false)}
+          theme={theme}
+          currentPage={currentPage}
+          currentSurahId={currentSurahId}
+          hifzMode={settings.hifzMode}
+          onChangeHifzMode={(mode) => updateSettings({ hifzMode: mode })}
+          audioLoop={audioLoop}
+          onStartAudioLoop={handleStartAudioLoop}
+          khatmah={khatmah}
+          onMarkCurrentPageRead={() => markPageRead(currentPage)}
+          onChangeDailyGoal={(pages) =>
+            setKhatmah((prev) => ({ ...prev, dailyGoalPages: pages }))
+          }
+          onResetKhatmah={() =>
+            setKhatmah({
+              ...DEFAULT_KHATMAH,
+              todayDate: getTodayDateStr(),
+            })
+          }
+          onResumePage={(p) => goToPage(p)}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
+          onOpenGroupKhatmah={onOpenGroupKhatmah}
+        />
 
-      {/* Respectful About & Dedication Modal */}
-      {aboutOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55"
-          onClick={() => setAboutOpen(false)}
-        >
+        {/* Mutashabihat Assistant Modal */}
+        <MutashabihatModal
+          open={mutashabihatOpen}
+          verse={mutashabihatVerse}
+          theme={theme}
+          onClose={() => setMutashabihatOpen(false)}
+          onNavigatePage={goToPage}
+        />
+
+        {/* Verse Card Image & Recitation Video Studio */}
+        <VerseStudioModal
+          open={studioOpen}
+          initialVerse={studioVerse}
+          currentSurahId={currentSurahId}
+          theme={theme}
+          fontId={settings.fontId}
+          reciterId={settings.reciterId}
+          onClose={() => setStudioOpen(false)}
+        />
+
+        {/* Tajweed, Waqf & Sajdah Rules Guide Modal */}
+        <TajweedRulesModal
+          open={Boolean(tajweedModalTab)}
+          initialTab={tajweedModalTab || 'tajweed'}
+          theme={theme}
+          onClose={() => setTajweedModalTab(null)}
+          onNavigatePage={goToPage}
+        />
+
+        {/* Surah, Juz, Search & Bookmarks Modal */}
+        <IndexSearchModal
+          open={indexOpen}
+          onClose={() => setIndexOpen(false)}
+          initialTab={indexInitialTab}
+          theme={theme}
+          currentPage={currentPage}
+          bookmarks={bookmarks}
+          onNavigatePage={goToPage}
+          onRemoveBookmark={removeBookmark}
+        />
+
+        {/* Respectful About & Dedication Modal */}
+        {aboutOpen && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl border p-6 shadow-2xl"
-            style={{
-              backgroundColor: theme.surfaceBg,
-              borderColor: theme.goldAccent,
-              color: theme.uiText,
-            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55"
+            onClick={() => setAboutOpen(false)}
           >
             <div
-              className="flex items-center justify-between pb-3 mb-4 border-b"
-              style={{ borderColor: theme.surfaceBorder }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-2xl border p-6 shadow-2xl"
+              style={{
+                backgroundColor: theme.surfaceBg,
+                borderColor: theme.goldAccent,
+                color: theme.uiText,
+              }}
             >
-              <h2 className="text-lg font-bold" style={{ color: theme.accent }}>
-                مصحف الزاهد الميسر
-              </h2>
-              <button
-                type="button"
-                onClick={() => setAboutOpen(false)}
-                className="p-1.5 rounded-full border cursor-pointer"
-                style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-sm leading-7">
-              <p>
-                واجهة قرآنية مجانية بالكامل لوجه الله تعالى ضمن{' '}
-                <strong>موسوعة الزاهد</strong>، تمنح القارئ تجربة مصحف حقيقي
-                بخط مجمع الملك فهد وزخارف تذهيبية متكاملة.
-              </p>
-
               <div
-                className="p-3.5 rounded-xl border space-y-1.5 text-xs"
-                style={{
-                  backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                }}
+                className="flex items-center justify-between pb-3 mb-4 border-b"
+                style={{ borderColor: theme.surfaceBorder }}
               >
-                <div
-                  className="font-bold flex items-center gap-1.5"
-                  style={{ color: theme.accent }}
+                <h2 className="text-lg font-bold" style={{ color: theme.accent }}>
+                  {t.appTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setAboutOpen(false)}
+                  className="p-1.5 rounded-full border cursor-pointer"
+                  style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
                 >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>المزايا المتوفرة مجاناً للجميع:</span>
-                </div>
-                <p>• ضغطة مطوّلة على أي آية للتفسير والرسم الإملائي والغريب والمتشابهات.</p>
-                <p>• نقرتان على أي آية لبدء التلاوة مع تظليل الكلمات لحظياً وتقليب الصفحات.</p>
-                <p>
-                  • {toArabicIndicDigits(Object.keys(MUSHAF_THEMES).length)} سمة معمارية وحرة،{' '}
-                  {toArabicIndicDigits(BORDER_OPTIONS.length)} زخارف، ١٠ خطوط، ٥ روايات، واستوديو
-                  فيديو.
-                </p>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div
-                className="p-3.5 rounded-xl border text-xs leading-6"
-                style={{
-                  backgroundColor: theme.bannerBg,
-                  borderColor: theme.goldAccent,
-                  color: '#FAF4E4',
-                }}
-              >
-                <div className="font-bold flex items-center gap-1.5 mb-1">
-                  <Heart className="w-3.5 h-3.5" style={{ color: theme.goldAccent }} />
-                  <span>إهداء وصدقة جارية</span>
-                </div>
+              <div className="space-y-3 text-sm leading-7">
                 <p>
-                  رحمةٌ ونورٌ على روح الوالد <strong>مصطفى بسيوني</strong> رحمه الله
-                  وغفر له، وذخرٌ وبركةٌ لأولاده، نسأل الله أن ينفع به في الدارين.
+                  واجهة قرآنية مجانية بالكامل لوجه الله تعالى ضمن{' '}
+                  <strong>موسوعة الزاهد</strong>، تمنح القارئ تجربة مصحف حقيقي
+                  بخط مجمع الملك فهد وزخارف تذهيبية متكاملة.
                 </p>
+
+                <div
+                  className="p-3.5 rounded-xl border space-y-1.5 text-xs"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.surfaceBorder,
+                  }}
+                >
+                  <div
+                    className="font-bold flex items-center gap-1.5"
+                    style={{ color: theme.accent }}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>المزايا المتوفرة مجاناً للجميع:</span>
+                  </div>
+                  <p>• ضغطة مطوّلة على أي آية للتفسير والرسم الإملائي والغريب والمتشابهات.</p>
+                  <p>• نقرتان على أي آية لبدء التلاوة مع تظليل الكلمات لحظياً وتقليب الصفحات.</p>
+                  <p>
+                    • {toArabicIndicDigits(Object.keys(MUSHAF_THEMES).length)} سمة معمارية وحرة،{' '}
+                    {toArabicIndicDigits(BORDER_OPTIONS.length)} زخارف، ١٠ خطوط، ٥ روايات، واستوديو
+                    فيديو.
+                  </p>
+                </div>
+
+                <div
+                  className="p-3.5 rounded-xl border text-xs leading-6"
+                  style={{
+                    backgroundColor: theme.bannerBg,
+                    borderColor: theme.goldAccent,
+                    color: '#FAF4E4',
+                  }}
+                >
+                  <div className="font-bold flex items-center gap-1.5 mb-1">
+                    <Heart className="w-3.5 h-3.5" style={{ color: theme.goldAccent }} />
+                    <span>إهداء وصدقة جارية</span>
+                  </div>
+                  <p>
+                    رحمةٌ ونورٌ على روح الوالد <strong>مصطفى بسيوني</strong> رحمه الله
+                    وغفر له، وذخرٌ وبركةٌ لأولاده، نسأل الله أن ينفع به في الدارين.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MushafLocaleWrapper>
     </div>
   );
 }

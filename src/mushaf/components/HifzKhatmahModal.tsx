@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookCheck,
@@ -10,6 +10,7 @@ import {
   Repeat,
   RotateCcw,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { SURAHS, toArabicIndicDigits } from '../data/quranFallback';
@@ -22,6 +23,7 @@ import {
 
 interface HifzKhatmahModalProps {
   open: boolean;
+  initialTab?: 'hifz' | 'khatmah';
   onClose: () => void;
   theme: MushafTheme;
   currentPage: number;
@@ -39,10 +41,12 @@ interface HifzKhatmahModalProps {
   onImportBackup: (
     file: File,
   ) => Promise<{ ok: boolean; message: string }>;
+  onOpenGroupKhatmah?: () => void;
 }
 
 export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
   open,
+  initialTab = 'hifz',
   onClose,
   theme,
   currentPage,
@@ -58,8 +62,9 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
   onResumePage,
   onExportBackup,
   onImportBackup,
+  onOpenGroupKhatmah,
 }) => {
-  const [tab, setTab] = useState<'hifz' | 'khatmah'>('hifz');
+  const [tab, setTab] = useState<'hifz' | 'khatmah'>(initialTab);
   const [loopSurahId, setLoopSurahId] = useState<number>(currentSurahId);
   const [fromAyah, setFromAyah] = useState<number>(1);
   const [toAyah, setToAyah] = useState<number>(5);
@@ -68,6 +73,12 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
     ok: boolean;
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   const selectedSurah = useMemo(
     () => SURAHS.find((s) => s.id === loopSurahId) || SURAHS[0],
@@ -500,6 +511,40 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
                   <span>بدء خَتْمة جديدة (تصفير العداد)</span>
                 </button>
               </section>
+
+              {onOpenGroupKhatmah && (
+                <section
+                  className="p-3.5 rounded-xl border flex items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.goldAccent,
+                  }}
+                >
+                  <div className="min-w-0">
+                    <div
+                      className="text-xs font-bold flex items-center gap-1.5"
+                      style={{ color: theme.accent }}
+                    >
+                      <Users className="w-3.5 h-3.5 shrink-0" />
+                      <span>الختمة الجماعية مع الأهل والأصدقاء</span>
+                    </div>
+                    <p className="text-[11px] mt-0.5" style={{ color: theme.mutedText }}>
+                      أنشئ ختمة مشتركة ووزّع الأجزاء لمتابعة الإنجاز معاً.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenGroupKhatmah();
+                    }}
+                    className="px-3 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer"
+                    style={{ backgroundColor: theme.accent, color: theme.pageBg }}
+                  >
+                    افتح الختمة الجماعية
+                  </button>
+                </section>
+              )}
 
               {/* JSON Backup & Restore (Khatmah + Bookmarks + Settings) */}
               <section

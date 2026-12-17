@@ -52,14 +52,14 @@ export const TajweedRulesModal: React.FC<TajweedRulesModalProps> = ({
         >
           <div className="min-w-0">
             <h3
-              className="text-sm sm:text-base font-bold flex items-center gap-1.5 truncate"
+              className="text-sm sm:text-base font-bold flex items-center gap-1.5 leading-snug"
               style={{ color: theme.accent }}
             >
               <BookOpen className="w-4 h-4 shrink-0" />
               <span>أحكام التلاوة والتجويد والوقفات</span>
             </h3>
-            <p className="text-[11px] truncate" style={{ color: theme.mutedText }}>
-              دليل مصحف الزاهد الميسر لأحكام التجويد وعلامات الوقف وسجدات التلاوة
+            <p className="text-[11px] leading-snug mt-0.5" style={{ color: theme.mutedText }}>
+              دليل التجويد وعلامات الوقف وسجدات التلاوة
             </p>
           </div>
           <button
@@ -73,16 +73,16 @@ export const TajweedRulesModal: React.FC<TajweedRulesModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Bar */}
+        {/* Tab Bar — Full Crisp Labels With Zero Truncation */}
         <div
-          className="px-3 py-2 border-b grid grid-cols-3 gap-1.5 shrink-0"
+          className="px-2.5 sm:px-3 py-2 border-b grid grid-cols-3 gap-1.5 shrink-0"
           style={{ borderColor: theme.surfaceBorder, backgroundColor: theme.pageBg }}
         >
           {(
             [
               { id: 'tajweed', label: 'أحكام التجويد', icon: BookOpen },
               { id: 'waqf', label: 'علامات الوقف', icon: PauseCircle },
-              { id: 'sajdah', label: 'السجدات والرموز', icon: BookmarkCheck },
+              { id: 'sajdah', label: 'السجدات', icon: BookmarkCheck },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -92,14 +92,14 @@ export const TajweedRulesModal: React.FC<TajweedRulesModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="py-1.5 px-1 sm:px-2.5 rounded-xl text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap leading-tight"
                 style={{
                   backgroundColor: active ? theme.accent : theme.surfaceBg,
                   color: active ? theme.pageBg : theme.uiText,
                 }}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span>{item.label}</span>
               </button>
             );
           })}

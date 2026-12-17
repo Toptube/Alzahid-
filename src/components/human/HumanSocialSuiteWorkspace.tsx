@@ -12,7 +12,7 @@ import {
   Play,
   Search,
   ShieldCheck,
-  Sparkles,
+  Feather,
   Users,
   Volume2,
 } from 'lucide-react';
@@ -847,7 +847,7 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
               <section className="space-y-4 pt-2">
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
-                    <Sparkles className="w-4 h-4" />
+                    <Feather className="w-4 h-4" />
                     <span>{ui.pioneersHeading}</span>
                   </div>
                   <p className="text-sm text-[var(--text-secondary)]">{ui.pioneersSubtitle}</p>

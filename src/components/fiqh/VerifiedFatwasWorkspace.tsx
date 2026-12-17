@@ -8,7 +8,7 @@ import {
   Scale,
   Search,
   ShieldCheck,
-  Sparkles,
+  Compass,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -696,7 +696,7 @@ export const VerifiedFatwasWorkspace: React.FC<VerifiedFatwasWorkspaceProps> = (
                 : VERIFIED_FATWAS.filter((f) => f.authority === authItem.id).length;
             const IconComp =
               authItem.id === 'grand_imam_tayeb'
-                ? Sparkles
+                ? Compass
                 : authItem.id === 'abroad_minorities'
                   ? Globe2
                   : authItem.id === 'international_academy'

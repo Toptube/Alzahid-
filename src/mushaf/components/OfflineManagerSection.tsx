@@ -21,6 +21,7 @@ import {
 } from '../services/offlineStorage';
 import {
   downloadPagesBatch,
+  downloadSurahAyahRange,
   OfflineBatchProgress,
 } from '../services/quranApi';
 import {
@@ -66,11 +67,28 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
     totalBytes: 0,
     downloadedPageNumbers: [],
   });
+  const currentPageSurah =
+    SURAHS.find((s) => currentPage >= s.startPage && currentPage <= s.endPage) ||
+    SURAHS[0];
   const [selectedJuz, setSelectedJuz] = useState<number>(30);
+  const [selectedSurahId, setSelectedSurahId] = useState<number>(currentPageSurah.id);
+  const [surahDownloadFull, setSurahDownloadFull] = useState<boolean>(true);
+  const [surahFromAyah, setSurahFromAyah] = useState<number>(1);
+  const [surahToAyah, setSurahToAyah] = useState<number>(currentPageSurah.versesCount);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<OfflineBatchProgress | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const selectedSurah =
+    SURAHS.find((s) => s.id === selectedSurahId) || SURAHS[0];
+
+  const handleSelectSurah = (nextId: number) => {
+    const target = SURAHS.find((s) => s.id === nextId) || SURAHS[0];
+    setSelectedSurahId(target.id);
+    setSurahFromAyah(1);
+    setSurahToAyah(target.versesCount);
+  };
 
   const refreshStats = () => {
     getOfflineStats().then(setStats).catch(() => {});
@@ -150,8 +168,55 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
     startDownloadRange(pages, 'المصحف الشريف كاملاً');
   };
 
-  const maxBytes = offlineConfig.maxStorageMb * 1024 * 1024;
-  const usedPct = Math.min(100, Math.round((stats.totalBytes / maxBytes) * 100));
+  const handleDownloadSelectedSurah = async () => {
+    if (downloading) return;
+    const fromAyah = surahDownloadFull
+      ? 1
+      : Math.max(1, Math.min(selectedSurah.versesCount, surahFromAyah || 1));
+    const toAyah = surahDownloadFull
+      ? selectedSurah.versesCount
+      : Math.max(fromAyah, Math.min(selectedSurah.versesCount, surahToAyah || fromAyah));
+
+    setStatusMessage(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setDownloading(true);
+    try {
+      const result = await downloadSurahAyahRange(
+        selectedSurah.id,
+        fromAyah,
+        toAyah,
+        {
+          scope: offlineConfig.downloadScope,
+          reciterId: offlineConfig.selectedReciterId,
+          audioQuality: offlineConfig.audioQuality,
+        },
+        (p) => setProgress(p),
+        controller.signal,
+      );
+      refreshStats();
+      const label = surahDownloadFull
+        ? `سورة ${selectedSurah.nameArabic} كاملة`
+        : `سورة ${selectedSurah.nameArabic} (من آية ${toArabicIndicDigits(fromAyah)} إلى ${toArabicIndicDigits(toAyah)})`;
+      setStatusMessage(
+        result.cancelled
+          ? 'تم إيقاف التحميل، وحُفظ ما تم تنزيله.'
+          : `تم حفظ ${label} بنجاح للعمل دون إنترنت.`,
+      );
+    } catch {
+      setStatusMessage('تعذر إكمال التحميل؛ تأكد من الاتصال بالشبكة.');
+    } finally {
+      setDownloading(false);
+      abortRef.current = null;
+    }
+  };
+
+  const selectedModeKey: 'text-only' | 'compact-audio' | 'full-audio' =
+    offlineConfig.downloadScope === 'pages-only'
+      ? 'text-only'
+      : offlineConfig.audioQuality === 'standard'
+        ? 'full-audio'
+        : 'compact-audio';
 
   return (
     <div className="space-y-4">
@@ -205,7 +270,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
         )}
       </section>
 
-      {/* Simple Storage Mode Switch (Online-only vs Auto-Save Played vs Offline) */}
+      {/* Simple Storage Mode Switch (Online-only vs Auto-Save Played vs Full Offline) */}
       <section>
         <h3
           className="text-xs font-bold mb-2 flex items-center gap-1.5"
@@ -230,7 +295,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
               {
                 id: 'full-offline',
                 title: 'الوضع الكامل أوفلاين',
-                desc: 'تخزين وحفظ دائم ضمن الحد الأقصى للمساحة أدناه',
+                desc: 'حفظ كامل ودائم للمصحف والتفاسير والتلاوات للعمل دون إنترنت',
               },
             ] as { id: OfflineMode; title: string; desc: string }[]
           ).map((m) => {
@@ -261,55 +326,40 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
         </div>
       </section>
 
-      {/* Storage Quota + Live Usage */}
+      {/* Saved Offline Storage Overview (No artificial MB caps) */}
       <section
         className="p-3 rounded-xl border space-y-2.5"
         style={{ backgroundColor: theme.pageBg, borderColor: theme.surfaceBorder }}
       >
         <div className="flex items-center justify-between text-xs">
-          <span className="font-bold">تحديد أقصى مساحة للتخزين</span>
+          <span className="font-bold">المساحة المحفوظة على جهازك</span>
           <span className="font-bold tabular-nums" style={{ color: theme.accent }}>
-            {formatBytes(stats.totalBytes)} / {toArabicIndicDigits(offlineConfig.maxStorageMb)} م.ب
+            {formatBytes(stats.totalBytes)}
           </span>
         </div>
 
-        <div
-          className="w-full h-2 rounded-full overflow-hidden"
-          style={{ backgroundColor: theme.surfaceBorder }}
-        >
+        <div className="grid grid-cols-2 gap-1.5 text-[11px] tabular-nums">
           <div
-            className="h-full rounded-full transition-all"
-            style={{ width: `${usedPct}%`, backgroundColor: theme.accent }}
-          />
+            className="px-2.5 py-2 rounded-lg border flex items-center justify-between"
+            style={{ backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBorder }}
+          >
+            <span style={{ color: theme.mutedText }}>الصفحات</span>
+            <strong style={{ color: theme.uiText }}>
+              {toArabicIndicDigits(stats.pagesCount)} / ٦٠٤
+            </strong>
+          </div>
+          <div
+            className="px-2.5 py-2 rounded-lg border flex items-center justify-between"
+            style={{ backgroundColor: theme.surfaceBg, borderColor: theme.surfaceBorder }}
+          >
+            <span style={{ color: theme.mutedText }}>الصوتيات</span>
+            <strong style={{ color: theme.uiText }}>
+              {toArabicIndicDigits(stats.audioCount)} آية
+            </strong>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] tabular-nums" style={{ color: theme.mutedText }}>
-          <span>الصفحات المحفوظة: {toArabicIndicDigits(stats.pagesCount)} / ٦٠٤</span>
-          <span>المقاطع الصوتية: {toArabicIndicDigits(stats.audioCount)}</span>
-        </div>
-
-        <div className="grid grid-cols-5 gap-1">
-          {[50, 150, 350, 750, 1500].map((mb) => {
-            const active = offlineConfig.maxStorageMb === mb;
-            return (
-              <button
-                key={mb}
-                type="button"
-                onClick={() => updateCfg({ maxStorageMb: mb })}
-                className="py-1 rounded-lg border text-[10px] font-bold tabular-nums cursor-pointer"
-                style={{
-                  backgroundColor: active ? theme.accent : theme.surfaceBg,
-                  color: active ? theme.pageBg : theme.uiText,
-                  borderColor: active ? theme.accent : theme.surfaceBorder,
-                }}
-              >
-                {mb >= 1000 ? '1.5 ج' : `${mb} م`}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-2 gap-1.5 pt-1">
+        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
           <button
             type="button"
             onClick={async () => {
@@ -339,74 +389,75 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
         </div>
       </section>
 
-      {/* Download Options (Scope, Compressed Audio, Reciter, Batch Targets) */}
+      {/* Download Options (3 Crystal-Clear Choices: Text-only, Compact Audio, Full Original Audio) */}
       <section
         className="p-3 rounded-xl border space-y-2.5"
         style={{ backgroundColor: theme.pageBg, borderColor: theme.surfaceBorder }}
       >
         <div className="text-xs font-bold flex items-center gap-1.5" style={{ color: theme.accent }}>
           <Download className="w-3.5 h-3.5" />
-          <span>تنزيل السور والأجزاء للعمل أوفلاين</span>
+          <span>تنزيل المصحف والسور للعمل أوفلاين</span>
         </div>
 
-        {/* Scope: Pages Only vs Pages + Audio */}
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold flex items-center gap-1" style={{ color: theme.mutedText }}>
+            <Volume2 className="w-3 h-3" style={{ color: theme.accent }} />
+            <span>اختر نوع التحميل المناسب لمساحة جهازك:</span>
+          </div>
           {(
             [
-              { id: 'pages-only', label: 'الصفحات فقط (خفيف)' },
-              { id: 'pages-and-audio', label: 'الصفحات + الصوت' },
-            ] as { id: DownloadScope; label: string }[]
-          ).map((sc) => {
-            const active = offlineConfig.downloadScope === sc.id;
+              {
+                key: 'text-only',
+                title: 'نص المصحف والتفاسير فقط (بدون صوت)',
+                desc: 'حجم خفيف جداً (~٥ م.ب لكامل المصحف) · قراءة وتفسير أوفلاين',
+                patch: { downloadScope: 'pages-only' as DownloadScope },
+              },
+              {
+                key: 'compact-audio',
+                title: 'المصحف + صوت مضغوط (حجم موفّر)',
+                desc: 'تلاوة نقية مضغوطة (٦٤ ك/ث) · توفّر ٦٠٪ من مساحة الهاتف',
+                patch: {
+                  downloadScope: 'pages-and-audio' as DownloadScope,
+                  audioQuality: 'compact' as AudioQualityMode,
+                },
+              },
+              {
+                key: 'full-audio',
+                title: 'المصحف + صوت أصلي كامل (أعلى جودة)',
+                desc: 'أعلى جودة صوتية كاملة بدون ضغط (١٢٨ ك/ث) للاستماع النقي',
+                patch: {
+                  downloadScope: 'pages-and-audio' as DownloadScope,
+                  audioQuality: 'standard' as AudioQualityMode,
+                },
+              },
+            ] as const
+          ).map((opt) => {
+            const active = selectedModeKey === opt.key;
             return (
               <button
-                key={sc.id}
+                key={opt.key}
                 type="button"
-                onClick={() => updateCfg({ downloadScope: sc.id })}
-                className="py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer"
+                onClick={() => updateCfg(opt.patch)}
+                className="w-full text-right p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2"
                 style={{
-                  backgroundColor: active ? theme.accent : theme.surfaceBg,
-                  color: active ? theme.pageBg : theme.uiText,
+                  backgroundColor: active ? theme.ayahHighlight : theme.surfaceBg,
                   borderColor: active ? theme.accent : theme.surfaceBorder,
                 }}
               >
-                {sc.label}
+                <div className="min-w-0">
+                  <div className="text-xs font-bold" style={{ color: theme.uiText }}>
+                    {opt.title}
+                  </div>
+                  <div className="text-[10px] mt-0.5" style={{ color: theme.mutedText }}>
+                    {opt.desc}
+                  </div>
+                </div>
+                {active && (
+                  <Check className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+                )}
               </button>
             );
           })}
-        </div>
-
-        {/* Compressed vs Standard Audio Quality */}
-        <div>
-          <div className="text-[11px] font-semibold mb-1 flex items-center gap-1">
-            <Volume2 className="w-3 h-3" style={{ color: theme.accent }} />
-            <span>جودة وضغط الصوت:</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(
-              [
-                { id: 'compact', label: 'مضغوط (٦٤ ك/ث · توفير ٦٠٪)' },
-                { id: 'standard', label: 'قياسي (١٢٨ ك/ث)' },
-              ] as { id: AudioQualityMode; label: string }[]
-            ).map((q) => {
-              const active = offlineConfig.audioQuality === q.id;
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => updateCfg({ audioQuality: q.id })}
-                  className="py-1.5 px-2 rounded-lg border text-[10px] font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: active ? theme.accent : theme.surfaceBg,
-                    color: active ? theme.pageBg : theme.uiText,
-                    borderColor: active ? theme.accent : theme.surfaceBorder,
-                  }}
-                >
-                  {q.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Reciter Picker for Offline Downloads */}
@@ -460,6 +511,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
           <select
             value={selectedJuz}
             onChange={(e) => setSelectedJuz(Number(e.target.value))}
+            aria-label="اختيار الجزء للتحميل"
             className="flex-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold"
             style={{
               backgroundColor: theme.surfaceBg,
@@ -481,6 +533,139 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
             style={{ backgroundColor: theme.accent, color: theme.pageBg }}
           >
             تحميل الجزء
+          </button>
+        </div>
+
+        {/* Download Specific Surah or Custom Ayah Range */}
+        <div
+          className="p-2.5 rounded-xl border space-y-2"
+          style={{
+            backgroundColor: theme.surfaceBg,
+            borderColor: theme.surfaceBorder,
+          }}
+        >
+          <div
+            className="text-[11px] font-bold flex items-center justify-between"
+            style={{ color: theme.accent }}
+          >
+            <span>تحميل سورة محددة أو مقطع آيات</span>
+            <span className="text-[10px] font-semibold tabular-nums" style={{ color: theme.mutedText }}>
+              {toArabicIndicDigits(selectedSurah.versesCount)} آية
+            </span>
+          </div>
+
+          <select
+            value={selectedSurah.id}
+            onChange={(e) => handleSelectSurah(Number(e.target.value))}
+            aria-label="اختيار السورة للتحميل"
+            className="w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold"
+            style={{
+              backgroundColor: theme.pageBg,
+              borderColor: theme.surfaceBorder,
+              color: theme.uiText,
+            }}
+          >
+            {SURAHS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {toArabicIndicDigits(s.id)}. سورة {s.nameArabic} ({toArabicIndicDigits(s.versesCount)} آية)
+              </option>
+            ))}
+          </select>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSurahDownloadFull(true)}
+              className="py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors"
+              style={{
+                backgroundColor: surahDownloadFull ? theme.ayahHighlight : theme.pageBg,
+                borderColor: surahDownloadFull ? theme.accent : theme.surfaceBorder,
+                color: surahDownloadFull ? theme.accent : theme.mutedText,
+              }}
+            >
+              السورة كاملة
+            </button>
+            <button
+              type="button"
+              onClick={() => setSurahDownloadFull(false)}
+              className="py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors"
+              style={{
+                backgroundColor: !surahDownloadFull ? theme.ayahHighlight : theme.pageBg,
+                borderColor: !surahDownloadFull ? theme.accent : theme.surfaceBorder,
+                color: !surahDownloadFull ? theme.accent : theme.mutedText,
+              }}
+            >
+              من آية إلى آية
+            </button>
+          </div>
+
+          {!surahDownloadFull && (
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold block" style={{ color: theme.mutedText }}>
+                  من آية
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={selectedSurah.versesCount}
+                  value={surahFromAyah}
+                  onChange={(e) => {
+                    const val = Math.max(
+                      1,
+                      Math.min(selectedSurah.versesCount, Number(e.target.value) || 1),
+                    );
+                    setSurahFromAyah(val);
+                    if (val > surahToAyah) setSurahToAyah(val);
+                  }}
+                  className="w-full px-2 py-1 rounded-lg border text-xs text-center font-bold tabular-nums"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.surfaceBorder,
+                    color: theme.uiText,
+                  }}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] font-semibold block" style={{ color: theme.mutedText }}>
+                  إلى آية
+                </span>
+                <input
+                  type="number"
+                  min={surahFromAyah}
+                  max={selectedSurah.versesCount}
+                  value={surahToAyah}
+                  onChange={(e) => {
+                    const val = Math.max(
+                      surahFromAyah,
+                      Math.min(
+                        selectedSurah.versesCount,
+                        Number(e.target.value) || surahFromAyah,
+                      ),
+                    );
+                    setSurahToAyah(val);
+                  }}
+                  className="w-full px-2 py-1 rounded-lg border text-xs text-center font-bold tabular-nums"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.surfaceBorder,
+                    color: theme.uiText,
+                  }}
+                />
+              </label>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={handleDownloadSelectedSurah}
+            className="w-full py-2 px-3 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+            style={{ backgroundColor: theme.accent, color: theme.pageBg }}
+          >
+            {surahDownloadFull
+              ? `تحميل سورة ${selectedSurah.nameArabic} كاملة`
+              : `تحميل سورة ${selectedSurah.nameArabic} (آية ${toArabicIndicDigits(surahFromAyah)} – ${toArabicIndicDigits(surahToAyah)})`}
           </button>
         </div>
 

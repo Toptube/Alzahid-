@@ -16,15 +16,16 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { useMushafI18n } from '../data/mushafI18n';
 import {
   getJuzForPage,
+  getRubInfoForPage,
   getSurahForPage,
   SURAHS,
-  toArabicIndicDigits,
 } from '../data/quranFallback';
 import { getMutashabihatForVerse } from '../data/mutashabihat';
 import { getSajdahForVerse } from '../data/tajweedAndSajdah';
-import { QURAN_FONTS, RIWAYAT_OPTIONS } from '../data/themes';
+import { QURAN_FONTS } from '../data/themes';
 import {
   MushafPageData,
   MushafSettings,
@@ -74,6 +75,8 @@ interface MushafPage2DProps {
   onPrevPage?: () => void;
   onNextPage?: () => void;
   onToggleFocus?: () => void;
+  isFullScreen?: boolean;
+  onToggleFullScreen?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   disableAutoTurn?: boolean;
@@ -84,12 +87,50 @@ interface TajweedSegment {
   rule?: string;
 }
 
+const LEADING_ARABIC_MARKS_RE =
+  /^([\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]+)/;
+const TRAILING_ARABIC_GRAPHEME_RE =
+  /([^\s\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED][\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]*)$/;
+
+/**
+ * Normalizes legacy Quran.com / KFGQPC codepoints that render as broken dotted
+ * circles (◌) on Chrome/Android HarfBuzz without ever removing any Quranic letter:
+ * - U+0672 (ٲ, legacy Tajweed dagger-alif hack) -> U+0670 (ٰ, standard superscript alef)
+ * - U+066E (ٮ, dotless beh in التورٮٰة) -> U+0649 (ى, standard alef maksura)
+ * - U+06DF / U+06E0 (۟ / ۠) on fonts where they draw a dotted-circle placeholder -> U+0652 (ْ)
+ * - Strips any literal U+25CC dotted circle if returned by an upstream source
+ */
+function sanitizeQuranText(text: string, fontId?: string): string {
+  if (!text) return '';
+  let out = text
+    .replace(/\u25CC/g, '')
+    .replace(/\u0672/g, '\u0670')
+    .replace(/\u066E/g, '\u0649')
+    .replace(/\u06A9/g, '\u0643')
+    .replace(/\u06CC/g, '\u064A')
+    .replace(/\u06C1/g, '\u0647');
+
+  // Amiri Quran and Scheherazade New natively anchor U+06DF/U+06E0;
+  // KFGQPC v18 woff2 and general Arabic fonts render a dotted-circle placeholder on U+06DF/U+06E0.
+  const supportsRoundedZero =
+    fontId === 'amiri-quran' || fontId === 'scheherazade-new';
+  if (!supportsRoundedZero) {
+    out = out.replace(/[\u06DF\u06E0]/g, '\u0652');
+  }
+  return out;
+}
+
 function stripEndDigits(text: string): string {
   return text.replace(/[\s\u06DD\u0660-\u0669\u06F0-\u06F90-9۝]+$/g, '').trim();
 }
 
-function parseTajweedMarkup(raw: string): TajweedSegment[] {
-  const segments: TajweedSegment[] = [];
+/**
+ * Parses Quran.com Tajweed markup while guaranteeing NO <span> ever starts with
+ * an orphaned combining Arabic diacritic/mark (which triggers HarfBuzz dotted circles ◌).
+ * Every combining mark stays attached to its base letter inside the same span.
+ */
+function parseTajweedMarkup(raw: string, fontId?: string): TajweedSegment[] {
+  const rawSegments: TajweedSegment[] = [];
   const regex =
     /<tajweed\s+class=([^>\s]+)>([^<]*)<\/tajweed>|<span\s+class=([^>\s]+)>([^<]*)<\/span>/gi;
   let lastIndex = 0;
@@ -97,42 +138,98 @@ function parseTajweedMarkup(raw: string): TajweedSegment[] {
 
   while ((match = regex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const plain = raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, '');
-      if (plain) segments.push({ text: plain });
+      const plain = sanitizeQuranText(
+        raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''),
+        fontId,
+      );
+      if (plain) rawSegments.push({ text: plain });
     }
     const rule = (match[1] || match[3] || '').replace(/["']/g, '');
-    const text = match[2] || match[4] || '';
+    const text = sanitizeQuranText(match[2] || match[4] || '', fontId);
     if (text && rule.toLowerCase() !== 'end') {
-      segments.push({ text, rule });
+      rawSegments.push({ text, rule });
     }
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < raw.length) {
-    const rest = raw.slice(lastIndex).replace(/<[^>]+>/g, '');
+    const rest = sanitizeQuranText(
+      raw.slice(lastIndex).replace(/<[^>]+>/g, ''),
+      fontId,
+    );
     const cleaned = stripEndDigits(rest);
-    if (cleaned) segments.push({ text: cleaned });
+    if (cleaned) rawSegments.push({ text: cleaned });
   }
 
-  // Also ensure the very last segment has no trailing verse digits
-  if (segments.length > 0) {
-    const lastIdx = segments.length - 1;
-    segments[lastIdx] = {
-      ...segments[lastIdx],
-      text: stripEndDigits(segments[lastIdx].text),
+  // Re-anchor any segment beginning with combining marks so HarfBuzz never inserts ◌
+  const segments: TajweedSegment[] = [];
+  for (const seg of rawSegments) {
+    if (!seg.text) continue;
+    const leadMatch = seg.text.match(LEADING_ARABIC_MARKS_RE);
+    if (leadMatch && segments.length > 0) {
+      const marks = leadMatch[1];
+      const rest = seg.text.slice(marks.length);
+      const prev = segments[segments.length - 1];
+
+      if (!rest) {
+        // Entire segment is combining marks (e.g. dagger alif َٰ on ذَٰلِكَ or ٰ on ٱلصَّلَوٰةَ)
+        if (seg.rule) {
+          const prevGrapheme = prev.text.match(TRAILING_ARABIC_GRAPHEME_RE);
+          if (prevGrapheme) {
+            const baseCluster = prevGrapheme[1];
+            prev.text = prev.text.slice(0, prev.text.length - baseCluster.length);
+            if (!prev.text) segments.pop();
+            segments.push({ text: baseCluster + marks, rule: seg.rule });
+          } else {
+            prev.text += marks;
+          }
+        } else {
+          // Plain combining marks after a colored letter stay attached to that letter
+          prev.text += marks;
+        }
+        continue;
+      }
+
+      // Segment starts with combining marks followed by base letters (e.g. بِم + َآ or نّ + َاسِ):
+      // Attach leading marks back to the preceding base letter, keep base letters in current span.
+      prev.text += marks;
+      segments.push({ text: rest, rule: seg.rule });
+      continue;
+    }
+
+    segments.push({ ...seg });
+  }
+
+  // Merge adjacent segments with identical rules & strip trailing verse digits
+  const merged: TajweedSegment[] = [];
+  for (const seg of segments) {
+    if (!seg.text) continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.rule === seg.rule) {
+      prev.text += seg.text;
+    } else {
+      merged.push({ ...seg });
+    }
+  }
+
+  if (merged.length > 0) {
+    const lastIdx = merged.length - 1;
+    merged[lastIdx] = {
+      ...merged[lastIdx],
+      text: stripEndDigits(merged[lastIdx].text),
     };
-    if (!segments[lastIdx].text) segments.pop();
+    if (!merged[lastIdx].text) merged.pop();
   }
 
-  return segments;
+  return merged;
 }
 
 function getTajweedRuleColor(rule: string, isDark: boolean): string | undefined {
   const r = rule.toLowerCase();
-  if (r.includes('ghunnah') || r.includes('ikhfa')) {
+  if (r.includes('ghunnah') || r.includes('ikhfa') || r.includes('ikhafa')) {
     return isDark ? '#4ADE80' : '#15803D';
   }
-  if (r.includes('qalqalah')) {
+  if (r.includes('qalqal') || r.includes('qalaq')) {
     return isDark ? '#38BDF8' : '#0369A1';
   }
   if (r.includes('madda_necessary') || r.includes('madda_obligatory')) {
@@ -145,9 +242,11 @@ function getTajweedRuleColor(rule: string, isDark: boolean): string | undefined 
     return isDark ? '#C084FC' : '#7E22CE';
   }
   if (
-    r.includes('lam_shamsiyyah') ||
+    r.includes('lam_shams') ||
+    r.includes('laam_shams') ||
     r.includes('ham_wasl') ||
-    r.includes('silent')
+    r.includes('silent') ||
+    r === 'slnt'
   ) {
     return isDark ? '#94A3B8' : '#64748B';
   }
@@ -155,6 +254,104 @@ function getTajweedRuleColor(rule: string, isDark: boolean): string | undefined 
     return isDark ? '#FBBF24' : '#B45309';
   }
   return undefined;
+}
+
+const ARABIC_COMBINING_CLASS =
+  '\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06DC\\u06DF-\\u06E4\\u06E7\\u06E8\\u06EA-\\u06ED';
+const GRAPHEME_CLUSTER_RE = new RegExp(
+  `([^${ARABIC_COMBINING_CLASS}][${ARABIC_COMBINING_CLASS}]*)`,
+  'g',
+);
+const VOWEL_MARKS_RE = /[\u064E\u064F\u0650\u064B\u064C\u064D\u0651]/;
+const TANWEEN_RE = /[\u064B\u064C\u064D]/;
+const SUKUN_RE = /[\u0652\u06E1]/;
+const IKHFA_LETTERS = 'صذثكجشقسدطزفتضظ';
+const IDGHAM_GHUNNAH_LETTERS = 'ينمو';
+const QALQALAH_LETTERS = 'قطبجد';
+
+/**
+ * Applies authentic Tajweed coloring on plain Unicode Quranic text (used for
+ * non-Hafs Riwayat such as Warsh, Qaloon, Shubah, and Doori where the API
+ * returns untagged Unicode text). Operates strictly on complete grapheme clusters
+ * so diacritics are never orphaned and no Quranic character is ever altered.
+ */
+function colorizePlainQuranTajweed(raw: string, fontId?: string): TajweedSegment[] {
+  const clean = sanitizeQuranText(stripEndDigits(raw), fontId);
+  if (!clean) return [];
+
+  const clusters = clean.match(GRAPHEME_CLUSTER_RE) || [clean];
+  const segments: TajweedSegment[] = [];
+
+  const findNextLetter = (startIdx: number): { base: string; crossedSpace: boolean } | null => {
+    let crossedSpace = false;
+    for (let j = startIdx + 1; j < clusters.length; j++) {
+      const ch = clusters[j][0];
+      if (/\s/.test(ch)) {
+        crossedSpace = true;
+        continue;
+      }
+      if (ch === '\u0640' || ch === '\u200C') continue;
+      // Skip waqf signs between words
+      if (/[\u06D6-\u06ED]/.test(ch)) continue;
+      return { base: ch, crossedSpace };
+    }
+    return null;
+  };
+
+  for (let i = 0; i < clusters.length; i++) {
+    const cluster = clusters[i];
+    const base = cluster[0];
+    let rule: string | undefined;
+
+    if (cluster.includes('\u0653') || base === '\u0622') {
+      rule = 'madda_obligatory';
+    } else if (cluster.includes('\u0670')) {
+      rule = 'madda_normal';
+    } else if (cluster.includes('\u06E2') || cluster.includes('\u06ED')) {
+      rule = 'iqlab';
+    } else if ((base === 'ن' || base === 'م') && cluster.includes('\u0651')) {
+      rule = 'ghunnah';
+    } else if (QALQALAH_LETTERS.includes(base) && SUKUN_RE.test(cluster)) {
+      rule = 'qalaqah';
+    } else if (base === '\u0671') {
+      rule = 'ham_wasl';
+    } else {
+      const isNoonSakin =
+        base === 'ن' && (SUKUN_RE.test(cluster) || !VOWEL_MARKS_RE.test(cluster));
+      const hasTanween = TANWEEN_RE.test(cluster);
+      const isMeemSakin =
+        base === 'م' && (SUKUN_RE.test(cluster) || !VOWEL_MARKS_RE.test(cluster));
+
+      if (isNoonSakin || hasTanween) {
+        const next = findNextLetter(i);
+        if (next) {
+          if (next.base === 'ب') {
+            rule = 'iqlab';
+          } else if (IKHFA_LETTERS.includes(next.base)) {
+            rule = 'ikhafa';
+          } else if (next.crossedSpace && IDGHAM_GHUNNAH_LETTERS.includes(next.base)) {
+            rule = 'idgham_ghunnah';
+          }
+        }
+      } else if (isMeemSakin) {
+        const next = findNextLetter(i);
+        if (next && next.crossedSpace && next.base === 'ب') {
+          rule = 'ikhafa_shafawi';
+        } else if (next && next.crossedSpace && next.base === 'م') {
+          rule = 'idgham_shafawi';
+        }
+      }
+    }
+
+    const prev = segments[segments.length - 1];
+    if (prev && prev.rule === rule) {
+      prev.text += cluster;
+    } else {
+      segments.push({ text: cluster, rule });
+    }
+  }
+
+  return segments;
 }
 
 export const MushafPage2D: React.FC<MushafPage2DProps> = ({
@@ -190,10 +387,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   onPrevPage,
   onNextPage,
   onToggleFocus,
+  isFullScreen = false,
+  onToggleFullScreen,
   onZoomIn,
   onZoomOut,
   disableAutoTurn = false,
 }) => {
+  const { isAr, dir, t, formatNum } = useMushafI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoveredWord, setHoveredWord] = useState<{
     word: QuranWord;
@@ -247,17 +447,79 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     return () => window.clearTimeout(timer);
   }, [playingVerseKey, pageData.pageNumber]);
 
-  // Smooth Continuous Auto-Scroll during Reading (4 calibrated speeds + automatic page flip)
+  // Persist & restore exact inner scroll offset for the active Mushaf page
+  const prevRenderedPageRef = useRef<number | null>(null);
+  const autoScrollSpeedRef = useRef<number>(settings.autoScrollSpeed || 0);
+  autoScrollSpeedRef.current = settings.autoScrollSpeed || 0;
+
   useEffect(() => {
-    const speed = settings.autoScrollSpeed || 0;
-    if (speed <= 0 || !containerRef.current) return;
+    if (!showControlsInFrame || !containerRef.current) return;
     const scrollEl = containerRef.current.querySelector(
       '[data-mushaf-scroll="true"]',
     ) as HTMLElement | null;
     if (!scrollEl) return;
 
-    // Always begin each newly opened page from the top when auto-scroll is active
-    scrollEl.scrollTop = 0;
+    const pageChanged =
+      prevRenderedPageRef.current !== null &&
+      prevRenderedPageRef.current !== pageData.pageNumber;
+    prevRenderedPageRef.current = pageData.pageNumber;
+
+    if (pageChanged) {
+      scrollEl.scrollTop = 0;
+    } else if ((settings.autoScrollSpeed || 0) === 0) {
+      // Initial open of the saved page: restore exact scroll offset if saved
+      try {
+        const raw = localStorage.getItem('zahid_mushaf_scroll_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { page?: number; scrollTop?: number };
+          if (
+            parsed.page === pageData.pageNumber &&
+            typeof parsed.scrollTop === 'number' &&
+            parsed.scrollTop > 0
+          ) {
+            window.requestAnimationFrame(() => {
+              if (scrollEl) scrollEl.scrollTop = parsed.scrollTop || 0;
+            });
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    let saveTimer: number | null = null;
+    const onScroll = () => {
+      if (saveTimer !== null) window.clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => {
+        try {
+          localStorage.setItem(
+            'zahid_mushaf_scroll_v1',
+            JSON.stringify({
+              page: pageData.pageNumber,
+              scrollTop: Math.round(scrollEl.scrollTop),
+            }),
+          );
+        } catch {
+          // ignore
+        }
+      }, 180);
+    };
+
+    scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (saveTimer !== null) window.clearTimeout(saveTimer);
+      scrollEl.removeEventListener('scroll', onScroll);
+    };
+  }, [pageData.pageNumber, showControlsInFrame]);
+
+  // Smooth Continuous Auto-Scroll during Reading (live 4 calibrated speeds without jumping back to top!)
+  const isAutoScrollOn = (settings.autoScrollSpeed || 0) > 0;
+  useEffect(() => {
+    if (!isAutoScrollOn || !containerRef.current) return;
+    const scrollEl = containerRef.current.querySelector(
+      '[data-mushaf-scroll="true"]',
+    ) as HTMLElement | null;
+    if (!scrollEl) return;
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -275,17 +537,6 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     scrollEl.addEventListener('wheel', pauseBriefly, { passive: true });
     scrollEl.addEventListener('touchstart', pauseBriefly, { passive: true });
 
-    // 1x: very gentle reading speed, scaling smoothly up through 2x, 3x, 4x
-    const pxPerSec =
-      speed === 1 ? 6.5 : speed === 2 ? 12.5 : speed === 3 ? 20 : 30;
-    const endHoldMs =
-      speed === 1 ? 1600 : speed === 2 ? 1200 : speed === 3 ? 900 : 650;
-    const speedFactor =
-      speed === 1 ? 1 : speed === 2 ? 1.45 : speed === 3 ? 2.0 : 2.7;
-    const noOverflowTargetSec =
-      Math.max(5, Math.min(26, (pageData.verses.length || 8) * 1.9)) /
-      speedFactor;
-
     const canAutoTurn =
       !disableAutoTurn &&
       showControlsInFrame &&
@@ -296,6 +547,20 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     const step = (now: number) => {
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
+
+      const speed = autoScrollSpeedRef.current;
+      if (speed <= 0) return;
+
+      // Live speed read directly from ref: tapping 1x -> 2x -> 3x -> 4x accelerates seamlessly in place!
+      const pxPerSec =
+        speed === 1 ? 6.5 : speed === 2 ? 12.5 : speed === 3 ? 20 : 30;
+      const endHoldMs =
+        speed === 1 ? 1600 : speed === 2 ? 1200 : speed === 3 ? 900 : 650;
+      const speedFactor =
+        speed === 1 ? 1 : speed === 2 ? 1.45 : speed === 3 ? 2.0 : 2.7;
+      const noOverflowTargetSec =
+        Math.max(5, Math.min(26, (pageData.verses.length || 8) * 1.9)) /
+        speedFactor;
 
       if (now >= userPausedUntil && !turnFired) {
         const hasOverflow = scrollEl.scrollHeight > scrollEl.clientHeight + 4;
@@ -341,7 +606,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       scrollEl.removeEventListener('touchstart', pauseBriefly);
     };
   }, [
-    settings.autoScrollSpeed,
+    isAutoScrollOn,
     pageData.pageNumber,
     pageData.verses.length,
     disableAutoTurn,
@@ -456,6 +721,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     () => getJuzForPage(pageData.pageNumber),
     [pageData.pageNumber],
   );
+  const rubInfo = useMemo(
+    () =>
+      getRubInfoForPage(
+        pageData.pageNumber,
+        pageData.rubNumber || pageData.verses[0]?.rubNumber,
+      ),
+    [pageData.pageNumber, pageData.rubNumber, pageData.verses],
+  );
 
   const popoverVerse = useMemo(
     () =>
@@ -512,9 +785,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   };
 
   const renderWordText = (word: QuranWord) => {
-    if (settings.scriptType === 'imlaei') return word.textImlaei;
-    if (settings.scriptType === 'indopak') return word.textIndopak;
-    return word.textUthmani;
+    if (settings.scriptType === 'imlaei') {
+      return sanitizeQuranText(word.textImlaei, settings.fontId);
+    }
+    return sanitizeQuranText(word.textUthmani, settings.fontId);
   };
 
   const renderVerseText = (verse: QuranVerse) => {
@@ -522,12 +796,12 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       settings.hifzMode !== 'off' && !revealedKeys.has(verse.verseKey);
 
     if (isVerseMasked) {
-      const rawText =
+      const rawText = sanitizeQuranText(
         settings.scriptType === 'imlaei'
           ? stripEndDigits(verse.textImlaei)
-          : settings.scriptType === 'indopak'
-            ? stripEndDigits(verse.textIndopak)
-            : stripEndDigits(verse.textUthmani);
+          : stripEndDigits(verse.textUthmani),
+        settings.fontId,
+      );
       const wordsArr = rawText.split(/\s+/).filter(Boolean);
       return (
         <>
@@ -559,11 +833,30 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     const riwayahOverride =
       settings.riwayah !== 'hafs' ? riwayahTexts?.[verse.verseKey] : undefined;
     if (riwayahOverride) {
-      return stripEndDigits(riwayahOverride);
+      if (settings.scriptType === 'tajweed') {
+        const segments = colorizePlainQuranTajweed(riwayahOverride, settings.fontId);
+        return (
+          <>
+            {segments.map((seg, idx) => {
+              const color = seg.rule
+                ? getTajweedRuleColor(seg.rule, theme.isDark)
+                : undefined;
+              return (
+                <span key={idx} style={color ? { color } : undefined}>
+                  {seg.text}
+                </span>
+              );
+            })}
+          </>
+        );
+      }
+      return sanitizeQuranText(stripEndDigits(riwayahOverride), settings.fontId);
     }
 
-    if (settings.scriptType === 'tajweed' && verse.textTajweed) {
-      const segments = parseTajweedMarkup(verse.textTajweed);
+    if (settings.scriptType === 'tajweed') {
+      const segments = verse.textTajweed
+        ? parseTajweedMarkup(verse.textTajweed, settings.fontId)
+        : colorizePlainQuranTajweed(verse.textUthmani, settings.fontId);
       return (
         <>
           {segments.map((seg, idx) => {
@@ -635,9 +928,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       );
     }
 
-    if (settings.scriptType === 'imlaei') return stripEndDigits(verse.textImlaei);
-    if (settings.scriptType === 'indopak') return stripEndDigits(verse.textIndopak);
-    return stripEndDigits(verse.textUthmani);
+    if (settings.scriptType === 'imlaei') {
+      return sanitizeQuranText(stripEndDigits(verse.textImlaei), settings.fontId);
+    }
+    return sanitizeQuranText(stripEndDigits(verse.textUthmani), settings.fontId);
   };
 
   const surahSections = useMemo(() => {
@@ -718,12 +1012,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
             ...weightVars,
           }}
         >
-          {sortedLineNumbers.map((lineNo) => {
+          {sortedLineNumbers.map((lineNo, lineIdx) => {
             const tokens = linesMap.get(lineNo) || [];
             const firstKey = tokens[0]?.verse.verseKey;
             return (
               <div
                 key={`line-${lineNo}`}
+                data-tour-id={lineIdx === 0 ? 'mushaf-verse-target' : undefined}
                 className={`quran-text-render w-full max-w-full break-words ${
                   isFatihah ? 'text-center' : 'text-justify'
                 }`}
@@ -754,7 +1049,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                       getMutashabihatForVerse(verse.verseKey).length > 0;
                     const isSajdah = Boolean(getSajdahForVerse(verse.verseKey));
                     return (
-                      <React.Fragment key={`end-${verse.verseKey}-${idx}`}>
+                      <span
+                        key={`end-${verse.verseKey}-${idx}`}
+                        className="inline-flex items-center whitespace-nowrap align-middle gap-1 mx-[2px]"
+                      >
                         <button
                           type="button"
                           data-verse-key={attachKey}
@@ -790,7 +1088,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                             }}
                           />
                         )}
-                      </React.Fragment>
+                      </span>
                     );
                   }
 
@@ -852,7 +1150,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                         {renderWordText(word)}
                       </span>{' '}
                       {isLastWordOfVerse && (
-                        <>
+                        <span className="inline-flex items-center whitespace-nowrap align-middle gap-1 mx-[2px]">
                           <button
                             type="button"
                             onPointerDown={(e) => handleVersePointerDown(e, verse)}
@@ -889,7 +1187,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                                 }}
                               />
                             )}
-                        </>
+                        </span>
                       )}
                     </React.Fragment>
                   );
@@ -930,7 +1228,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   ...weightVars,
                 }}
               >
-                {sec.verses.map((verse) => {
+                {sec.verses.map((verse, vIdx) => {
                   const isActive =
                     activeVerseKey === verse.verseKey ||
                     playingVerseKey === verse.verseKey;
@@ -942,6 +1240,9 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     <React.Fragment key={verse.verseKey}>
                       <span
                         data-verse-key={verse.verseKey}
+                        data-tour-id={
+                          sIdx === 0 && vIdx === 0 ? 'mushaf-verse-target' : undefined
+                        }
                         onPointerDown={(e) => handleVersePointerDown(e, verse)}
                         onPointerMove={handleVersePointerMove}
                         onPointerUp={(e) => handleVersePointerUp(e, verse)}
@@ -963,40 +1264,42 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                       >
                         {renderVerseText(verse)}
                       </span>
-                      <button
-                        type="button"
-                        onPointerDown={(e) => handleVersePointerDown(e, verse)}
-                        onPointerMove={handleVersePointerMove}
-                        onPointerUp={(e) => handleVersePointerUp(e, verse)}
-                        onPointerCancel={clearHoldTimer}
-                        onDoubleClick={(e) => handleVerseDoubleClick(e, verse)}
-                        onContextMenu={(e) => handleVerseContextMenu(e, verse)}
-                        className="inline-flex items-center align-middle cursor-pointer"
-                      >
-                        <AyahRosette
-                          verseNumber={verse.verseNumber}
-                          theme={theme}
-                          isActive={isActive}
-                        />
-                      </button>
-                      {isSajdah && (
-                        <SajdahMarkGlyph
-                          theme={theme}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenTajweedRules?.('sajdah');
-                          }}
-                        />
-                      )}
-                      {hasMutashabih && onOpenMutashabihat && (
-                        <MutashabihMarkGlyph
-                          theme={theme}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenMutashabihat(verse);
-                          }}
-                        />
-                      )}{' '}
+                      <span className="inline-flex items-center whitespace-nowrap align-middle gap-1 mx-[2px]">
+                        <button
+                          type="button"
+                          onPointerDown={(e) => handleVersePointerDown(e, verse)}
+                          onPointerMove={handleVersePointerMove}
+                          onPointerUp={(e) => handleVersePointerUp(e, verse)}
+                          onPointerCancel={clearHoldTimer}
+                          onDoubleClick={(e) => handleVerseDoubleClick(e, verse)}
+                          onContextMenu={(e) => handleVerseContextMenu(e, verse)}
+                          className="inline-flex items-center align-middle cursor-pointer"
+                        >
+                          <AyahRosette
+                            verseNumber={verse.verseNumber}
+                            theme={theme}
+                            isActive={isActive}
+                          />
+                        </button>
+                        {isSajdah && (
+                          <SajdahMarkGlyph
+                            theme={theme}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenTajweedRules?.('sajdah');
+                            }}
+                          />
+                        )}
+                        {hasMutashabih && onOpenMutashabihat && (
+                          <MutashabihMarkGlyph
+                            theme={theme}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenMutashabihat(verse);
+                            }}
+                          />
+                        )}
+                      </span>{' '}
                     </React.Fragment>
                   );
                 })}
@@ -1033,7 +1336,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 className="divide-y"
                 style={{ borderColor: theme.surfaceBorder }}
               >
-                {sec.verses.map((verse) => {
+                {sec.verses.map((verse, vIdx) => {
                   const isActive =
                     activeVerseKey === verse.verseKey ||
                     playingVerseKey === verse.verseKey;
@@ -1043,6 +1346,9 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     <div
                       key={verse.verseKey}
                       data-verse-key={verse.verseKey}
+                      data-tour-id={
+                        sIdx === 0 && vIdx === 0 ? 'mushaf-verse-target' : undefined
+                      }
                       onClick={() => toggleRevealVerse(verse.verseKey)}
                       onDoubleClick={(e) => handleVerseDoubleClick(e, verse)}
                       className="py-3.5 px-2.5 sm:px-3.5 rounded-lg cursor-pointer transition-all duration-200 w-full max-w-full overflow-hidden"
@@ -1081,12 +1387,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                       </div>
 
                       <div
+                        dir={dir}
                         className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                         style={{ color: theme.mutedText }}
                       >
                         <span className="tabular-nums">
-                          سورة {surah?.nameArabic} · آية{' '}
-                          {toArabicIndicDigits(verse.verseNumber)}
+                          {t.surahPrefix}{' '}
+                          {isAr ? surah?.nameArabic : surah?.nameSimple} ·{' '}
+                          {t.ayahLabel} {formatNum(verse.verseNumber)}
                         </span>
 
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1106,7 +1414,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                             }}
                           >
                             <Volume2 className="w-3.5 h-3.5" />
-                            <span>تلاوة</span>
+                            <span>{t.popoverPlay}</span>
                           </button>
 
                           <button
@@ -1122,7 +1430,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                             }}
                           >
                             <BookOpen className="w-3.5 h-3.5" />
-                            <span>التفسير</span>
+                            <span>{t.tafsirTitle}</span>
                           </button>
 
                           <button
@@ -1143,7 +1451,11 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                               className="w-3.5 h-3.5"
                               fill={isBookmarked ? 'currentColor' : 'none'}
                             />
-                            <span>{isBookmarked ? 'محفوظة' : 'حفظ'}</span>
+                            <span>
+                              {isBookmarked
+                                ? t.popoverBookmarkRemove
+                                : t.popoverBookmarkAdd}
+                            </span>
                           </button>
 
                           {onOpenStudio && (
@@ -1160,7 +1472,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                               }}
                             >
                               <Film className="w-3.5 h-3.5" />
-                              <span>فيديو</span>
+                              <span>{t.frameStudioTip}</span>
                             </button>
                           )}
 
@@ -1180,7 +1492,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                                 }}
                               >
                                 <GitCompare className="w-3.5 h-3.5" />
-                                <span>متشابه</span>
+                                <span>{t.popoverMutashabihat}</span>
                               </button>
                             )}
 
@@ -1202,7 +1514,9 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                               <Copy className="w-3.5 h-3.5" />
                             )}
                             <span>
-                              {copiedKey === verse.verseKey ? 'تم' : 'نسخ'}
+                              {copiedKey === verse.verseKey
+                                ? t.popoverCopied
+                                : t.popoverCopy}
                             </span>
                           </button>
                         </div>
@@ -1225,11 +1539,6 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     ? bookmarkedKeys.has(popoverVerse.verseKey)
     : false;
 
-  const activeRiwayahLabel =
-    settings.riwayah !== 'hafs'
-      ? RIWAYAT_OPTIONS.find((r) => r.id === settings.riwayah)?.nameAr
-      : null;
-
   return (
     <div
       ref={containerRef}
@@ -1242,8 +1551,16 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         borderId={settings.borderId}
         theme={theme}
         pageNumber={pageData.pageNumber}
-        surahName={primarySurah.nameArabic}
-        juzName={juzInfo.nameAr}
+        surahName={isAr ? primarySurah.nameArabic : primarySurah.nameSimple}
+        juzName={
+          isAr ? juzInfo.nameAr : `${t.juzPrefix} ${formatNum(juzInfo.juzNumber)}`
+        }
+        rubName={isAr ? rubInfo.shortLabelAr : rubInfo.shortLabelEn}
+        rubTooltip={
+          isAr
+            ? `${juzInfo.nameAr} · ${rubInfo.hizbLabelAr} · ${rubInfo.shortLabelAr}`
+            : `${t.juzPrefix} ${formatNum(juzInfo.juzNumber)} · ${rubInfo.shortLabelEn}`
+        }
         pureFocusMode={settings.pureFocusMode}
         pageZoom={settings.pageZoom}
         autoScrollSpeed={settings.autoScrollSpeed}
@@ -1261,36 +1578,16 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         onPrevPage={onPrevPage}
         onNextPage={onNextPage}
         onToggleFocus={onToggleFocus}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={onToggleFullScreen}
         onCycleAutoScroll={onCycleAutoScroll}
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
         compact={compact}
       >
-        {activeRiwayahLabel && (
-          <div
-            className="mb-2 px-3 py-1 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold"
-            style={{
-              backgroundColor: theme.surfaceBg,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
-            }}
-          >
-            <span>المعروض حالياً برواية: {activeRiwayahLabel}</span>
-            {onResetRiwayah && (
-              <button
-                type="button"
-                onClick={onResetRiwayah}
-                className="px-2 py-0.5 rounded-lg border cursor-pointer"
-                style={{ borderColor: theme.accent, backgroundColor: theme.pageBg }}
-              >
-                العودة لحفص
-              </button>
-            )}
-          </div>
-        )}
-
         {settings.hifzMode !== 'off' && (
           <div
+            dir={dir}
             className="mb-2 px-3 py-1.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold"
             style={{
               backgroundColor: theme.ayahHighlight,
@@ -1300,7 +1597,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           >
             <span className="inline-flex items-center gap-1.5">
               <EyeOff className="w-3.5 h-3.5 shrink-0" />
-              <span>وضع التحفيظ · اضغط على الآية لكشفها</span>
+              <span>{t.hifzTabHifz}</span>
             </span>
             <div className="flex items-center gap-1.5">
               {onOpenHifzKhatmah && (
@@ -1310,7 +1607,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   className="px-2 py-0.5 rounded-lg border cursor-pointer"
                   style={{ borderColor: theme.accent, backgroundColor: theme.pageBg }}
                 >
-                  تخصيص
+                  {t.settingsTabAppearance}
                 </button>
               )}
               {onDisableHifz && (
@@ -1320,7 +1617,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   className="px-2 py-0.5 rounded-lg cursor-pointer"
                   style={{ backgroundColor: theme.accent, color: theme.pageBg }}
                 >
-                  إنهاء
+                  {t.hifzDisableBanner}
                 </button>
               )}
             </div>
@@ -1338,11 +1635,17 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
             theme={theme}
             showTajweedColors={settings.scriptType === 'tajweed'}
             onOpenRules={onOpenTajweedRules}
+            onOpenMutashabihat={
+              onOpenMutashabihat && pageData.verses[0]
+                ? () => onOpenMutashabihat(pageData.verses[0])
+                : undefined
+            }
           />
         )}
 
         {settings.showWordMeaningsOnHover && hoveredWord && (
           <div
+            dir={dir}
             className="mt-2 px-3 py-1.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs"
             style={{
               backgroundColor: theme.surfaceBg,
@@ -1352,14 +1655,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="text-base font-semibold"
+                className="text-base font-semibold quran-text-render"
                 style={{ fontFamily: fontOption.fontFamily, color: theme.accent }}
               >
                 {hoveredWord.word.textUthmani}
               </span>
               <span style={{ color: theme.mutedText }}>·</span>
               <span className="truncate" style={{ color: theme.mutedText }}>
-                الإملائي:{' '}
+                {t.wordImlaeiLabel}:{' '}
                 <strong style={{ color: theme.uiText }}>
                   {hoveredWord.word.textImlaei}
                 </strong>
@@ -1372,7 +1675,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 className="px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer shrink-0"
                 style={{ borderColor: theme.goldAccent, color: theme.accent }}
               >
-                المعنى ومواضع الكلمة
+                {t.popoverWordInspector}
               </button>
             )}
           </div>
@@ -1387,6 +1690,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           onClick={() => setImlaeiVerse(null)}
         >
           <div
+            dir={dir}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg max-h-[82vh] flex flex-col rounded-2xl border-2 shadow-2xl overflow-hidden"
             style={{
@@ -1400,12 +1704,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
               style={{ borderColor: theme.surfaceBorder, backgroundColor: theme.pageBg }}
             >
               <h3 className="text-sm font-bold" style={{ color: theme.accent }}>
-                الرسم الإملائي والكلمات · آية {toArabicIndicDigits(imlaeiVerse.verseNumber)}
+                {t.imlaeiModalTitle} · {t.ayahLabel}{' '}
+                {formatNum(imlaeiVerse.verseNumber)}
               </h3>
               <button
                 type="button"
                 onClick={() => setImlaeiVerse(null)}
-                aria-label="إغلاق"
+                aria-label={t.close}
                 className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer"
                 style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
               >
@@ -1419,9 +1724,12 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 style={{ backgroundColor: theme.pageBg, borderColor: theme.surfaceBorder }}
               >
                 <div className="text-[11px] font-bold mb-1" style={{ color: theme.mutedText }}>
-                  النص بالرسم الإملائي الواضح:
+                  {t.wordImlaeiLabel}:
                 </div>
-                <p className="text-base sm:text-lg leading-8 font-medium">
+                <p
+                  dir="rtl"
+                  className="text-base sm:text-lg leading-8 font-medium quran-text-render"
+                >
                   {stripEndDigits(imlaeiVerse.textImlaei)}
                 </p>
               </div>
@@ -1429,7 +1737,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
               {imlaeiVerse.words.filter((w) => w.charTypeName !== 'end').length > 0 && (
                 <div>
                   <div className="text-xs font-bold mb-2" style={{ color: theme.accent }}>
-                    تفصيل كلمات الآية (اضغط أي كلمة لغريبها ومواضعها):
+                    {t.popoverWordInspector}:
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {imlaeiVerse.words
@@ -1451,13 +1759,15 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                           }}
                         >
                           <div
+                            dir="rtl"
                             className="text-base font-bold quran-text-render"
                             style={{ fontFamily: fontOption.fontFamily, color: theme.inkColor }}
                           >
                             {w.textUthmani}
                           </div>
                           <div
-                            className="text-[11px] mt-0.5 pt-0.5 border-t"
+                            dir="rtl"
+                            className="text-[11px] mt-0.5 pt-0.5 border-t quran-text-render"
                             style={{ borderColor: theme.surfaceBorder, color: theme.mutedText }}
                           >
                             {w.textImlaei}
@@ -1479,7 +1789,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           className="fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 pointer-events-none"
         >
           <div
-            className="pointer-events-auto w-full max-w-[260px] rounded-2xl border-2 shadow-2xl overflow-hidden"
+            dir={dir}
+            className="pointer-events-auto w-full max-w-[290px] rounded-2xl border-2 shadow-2xl overflow-hidden"
             style={{
               backgroundColor: theme.surfaceBg,
               borderColor: theme.accent,
@@ -1495,13 +1806,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
               }}
             >
               <span>
-                سورة {popoverSurah?.nameArabic} · آية{' '}
-                {toArabicIndicDigits(popoverVerse.verseNumber)}
+                {t.surahPrefix}{' '}
+                {isAr ? popoverSurah?.nameArabic : popoverSurah?.nameSimple} ·{' '}
+                {t.ayahLabel} {formatNum(popoverVerse.verseNumber)}
               </span>
               <button
                 type="button"
                 onClick={onDismissPopover}
-                aria-label="إغلاق القائمة"
+                aria-label={t.close}
                 className="p-0.5 rounded cursor-pointer"
                 style={{ color: theme.mutedText }}
               >
@@ -1519,10 +1831,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   onOpenTafsir(popoverVerse);
                   onDismissPopover();
                 }}
-                className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
               >
-                <span>تفسير</span>
-                <BookOpen className="w-4 h-4" style={{ color: theme.accent }} />
+                <span>{t.popoverTafsir}</span>
+                <BookOpen className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
               </button>
 
               <button
@@ -1531,10 +1843,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   setImlaeiVerse(popoverVerse);
                   onDismissPopover();
                 }}
-                className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
               >
-                <span>الرسم الإملائي وغريب الكلمات</span>
-                <FileText className="w-4 h-4" style={{ color: theme.accent }} />
+                <span>{t.popoverImlaei}</span>
+                <FileText className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
               </button>
 
               {onInspectWord && popoverVerse.words.filter((w) => w.charTypeName !== 'end').length > 0 && (
@@ -1545,10 +1857,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     onDismissPopover();
                     if (firstW) onInspectWord(firstW, popoverVerse);
                   }}
-                  className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                 >
-                  <span>مواضع وغريب الكلمة</span>
-                  <Compass className="w-4 h-4" style={{ color: theme.goldAccent }} />
+                  <span>{t.popoverWordInspector}</span>
+                  <Compass className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
                 </button>
               )}
 
@@ -1560,10 +1872,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                       onDismissPopover();
                       onOpenMutashabihat(popoverVerse);
                     }}
-                    className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                   >
-                    <span>متشابهات الآية للحفاظ</span>
-                    <GitCompare className="w-4 h-4" style={{ color: theme.goldAccent }} />
+                    <span>{t.popoverMutashabihat}</span>
+                    <GitCompare className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
                   </button>
                 )}
 
@@ -1574,10 +1886,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     onDismissPopover();
                     onOpenStudio(popoverVerse);
                   }}
-                  className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                 >
-                  <span>استوديو الزاهد (صورة / فيديو)</span>
-                  <Film className="w-4 h-4" style={{ color: theme.accent }} />
+                  <span>{t.popoverStudio}</span>
+                  <Film className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
                 </button>
               )}
 
@@ -1587,13 +1899,15 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   onToggleBookmark(popoverVerse);
                   onDismissPopover();
                 }}
-                className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
               >
                 <span>
-                  {isPopoverBookmarked ? 'إزالة العلامة المرجعية' : 'علامة مرجعية'}
+                  {isPopoverBookmarked
+                    ? t.popoverBookmarkRemove
+                    : t.popoverBookmarkAdd}
                 </span>
                 <Bookmark
-                  className="w-4 h-4"
+                  className="w-4 h-4 shrink-0"
                   style={{
                     color: isPopoverBookmarked ? theme.goldAccent : theme.accent,
                   }}
@@ -1607,10 +1921,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   onPlayVerse(popoverVerse);
                   onDismissPopover();
                 }}
-                className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
               >
-                <span>الاستماع للآيات</span>
-                <Play className="w-4 h-4" style={{ color: theme.accent }} />
+                <span>{t.popoverPlay}</span>
+                <Play className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
               </button>
 
               <button
@@ -1619,14 +1933,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   handleCopyVerse(popoverVerse);
                   onDismissPopover();
                 }}
-                className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
               >
                 <span>
                   {copiedKey === popoverVerse.verseKey
-                    ? 'تم النسخ'
-                    : 'مشاركة / نسخ'}
+                    ? t.popoverCopied
+                    : t.popoverCopy}
                 </span>
-                <Share2 className="w-4 h-4" style={{ color: theme.accent }} />
+                <Share2 className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
               </button>
 
               {onOpenHifzKhatmah && (
@@ -1636,10 +1950,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     onDismissPopover();
                     onOpenHifzKhatmah();
                   }}
-                  className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                 >
-                  <span>التحفيظ والورد اليومي</span>
-                  <Award className="w-4 h-4" style={{ color: theme.goldAccent }} />
+                  <span>{t.popoverHifzKhatmah}</span>
+                  <Award className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
                 </button>
               )}
 
@@ -1650,10 +1964,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     onDismissPopover();
                     onOpenMenu();
                   }}
-                  className="w-full px-4 py-2.5 flex items-center justify-between hover:opacity-80 cursor-pointer"
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                 >
-                  <span>الإعدادات والسمات</span>
-                  <Settings className="w-4 h-4" style={{ color: theme.accent }} />
+                  <span>{t.settingsTitle}</span>
+                  <Settings className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
                 </button>
               )}
             </div>

@@ -651,7 +651,7 @@ export const SCHOLARS_14_15: ScholarEncyclopedia[] = [
       'El Prof. Dr. Fadel Saleh Al-Samarrai (nacido en Samarra en 1933) es una de las mayores autoridades contemporáneas en gramática árabe y retórica coránica.'
     ),
     signatureQuoteAr: '«في القرآن الكريم لا تقع كلمة مكان كلمة، ولا حرف مكان حرف، ولا يتقدم لفظ على آخر إلا لحكمة بيانية بالغة تقتضيها دقة المعنى والسياق.»',
-    signatureQuoteEn: '“In the Noble Quran, no word stands arbitrarily for another, no particle is interchangeable, and no shift in word order occurs except for profound rhetorical wisdom demanded by meaning and context.”',
+    signatureQuoteEn: '“In the Holy Quran, no word stands arbitrarily for another, no particle is interchangeable, and no shift in word order occurs except for profound rhetorical wisdom demanded by meaning and context.”',
     landmarkWorksAr: [
       'التعبير القرآني',
       'بلاغة الكلمة في التعبير القرآني',

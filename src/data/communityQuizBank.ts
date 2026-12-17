@@ -65,7 +65,7 @@ export const COMMUNITY_TRACKS: CommunityTrackMeta[] = [
 
 /**
  * 40 Strictly Authenticated Islamic Knowledge Questions (8 per track).
- * Every single answer is verified against the Noble Quran, Sahih al-Bukhari,
+ * Every single answer is verified against the Holy Quran, Sahih al-Bukhari,
  * Sahih Muslim, or established scholarly consensus.
  */
 export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
@@ -89,14 +89,14 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'quran',
     difficulty: 'easy',
     questionAr: 'ما هي السورة الوحيدة في القرآن الكريم التي تبدأ بدون «بسم الله الرحمن الرحيم»؟',
-    questionEn: 'Which is the only Surah in the Noble Quran that does not begin with the Basmalah?',
+    questionEn: 'Which is the only Surah in the Holy Quran that does not begin with the Basmalah?',
     optionsAr: ['سورة الأنفال', 'سورة التوبة', 'سورة النمل', 'سورة الأحزاب'],
     optionsEn: ['Surah Al-Anfal', 'Surah At-Tawbah', 'Surah An-Naml', 'Surah Al-Ahzab'],
     correctIndex: 1,
     explanationAr: 'سورة التوبة (براءة) هي السورة الوحيدة التي لا تُستفتح بالبسملة، بينما وردت البسملة مرتين في سورة النمل (في مطلعها وفي كتاب سليمان عليه السلام).',
     explanationEn: 'Surah At-Tawbah (Chapter 9) begins without the Basmalah, whereas Surah An-Naml contains the Basmalah twice.',
     sourceAr: 'المصحف الشريف — سورة التوبة (السورة رقم ٩)',
-    sourceEn: 'The Noble Quran — Surah At-Tawbah (Chapter 9)',
+    sourceEn: 'The Holy Quran — Surah At-Tawbah (Chapter 9)',
   },
   {
     id: 'q_quran_3',
@@ -117,7 +117,7 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'quran',
     difficulty: 'medium',
     questionAr: 'ما هي أطول آية في القرآن الكريم؟',
-    questionEn: 'Which is the longest single verse (Ayah) in the Noble Quran?',
+    questionEn: 'Which is the longest single verse (Ayah) in the Holy Quran?',
     optionsAr: ['آية الكرسي (البقرة ٢٥٥)', 'آية الدَّين (البقرة ٢٨٢)', 'آية المواريث (النساء ١١)', 'آية النور (النور ٣٥)'],
     optionsEn: ['Ayat al-Kursi (2:255)', 'Verse of Debt (2:282)', 'Verse of Inheritance (4:11)', 'Verse of Light (24:35)'],
     correctIndex: 1,
@@ -145,14 +145,14 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'quran',
     difficulty: 'medium',
     questionAr: 'كم عدد السور في القرآن الكريم، وكم عدد أجزائه؟',
-    questionEn: 'How many Surahs and Juz’ (parts) make up the Noble Quran?',
+    questionEn: 'How many Surahs and Juz’ (parts) make up the Holy Quran?',
     optionsAr: ['١١٠ سور و٣٠ جزءاً', '١١٤ سورة و٣٠ جزءاً', '١١٤ سورة و٢٠ جزءاً', '١٢٠ سورة و٣٠ جزءاً'],
     optionsEn: ['110 Surahs, 30 Juz’', '114 Surahs, 30 Juz’', '114 Surahs, 20 Juz’', '120 Surahs, 30 Juz’'],
     correctIndex: 1,
     explanationAr: 'يتألف المصحف الشريف من ١١٤ سورة، تبدأ بسورة الفاتحة وتُختم بسورة الناس، ومقسّم لتيسير القراءة والتلاوة إلى ٣٠ جزءاً (٦٠ حزباً).',
     explanationEn: 'The Quran consists of 114 Surahs from Al-Fatihah to An-Nas, traditionally divided into 30 Juz’ (60 Hizbs).',
     sourceAr: 'المصحف الشريف — إجماع الأمة',
-    sourceEn: 'The Noble Quran — Unanimous Consensus',
+    sourceEn: 'The Holy Quran — Unanimous Consensus',
   },
   {
     id: 'q_quran_7',
@@ -273,7 +273,7 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'seerah',
     difficulty: 'scholar',
     questionAr: 'ماذا سمّى القرآن الكريم «صلح الحديبية» الذي أُبرم في السنة السادسة للهجرة؟',
-    questionEn: 'How did the Noble Quran describe the Treaty of Hudaybiyyah concluded in 6 AH?',
+    questionEn: 'How did the Holy Quran describe the Treaty of Hudaybiyyah concluded in 6 AH?',
     optionsAr: ['يوم الفرقان', 'فتحاً مبيناً', 'أياماً معدودات', 'نصراً مؤزراً'],
     optionsEn: ['The Day of Criterion', 'A Clear Victory (Fathan Mubina)', 'Numbered Days', 'A Reinforced Aid'],
     correctIndex: 1,
@@ -412,7 +412,7 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'hadith',
     difficulty: 'scholar',
     questionAr: 'ما الفرق بين «الحديث القدسي» و«القرآن الكريم»؟',
-    questionEn: 'What is a key difference between a Hadith Qudsi and the Noble Quran?',
+    questionEn: 'What is a key difference between a Hadith Qudsi and the Holy Quran?',
     optionsAr: [
       'كلاهما يُتعبّد بتلاوته في الصلاة',
       'القرآن متعبّد بتلاوته ومعجز ومتواتر بلفظه ومعناه، أما الحديث القدسي فلا يُقرأ به في الصلاة كقرآن',
@@ -706,7 +706,7 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
     trackId: 'aqidah',
     difficulty: 'medium',
     questionAr: 'ما هي الكتب السماوية الأربعة التي سُمّيت صراحةً في القرآن الكريم مع الصحف؟',
-    questionEn: 'Which four revealed scriptures are explicitly named in the Noble Quran?',
+    questionEn: 'Which four revealed scriptures are explicitly named in the Holy Quran?',
     optionsAr: [
       'التوراة والزبور والإنجيل والقرآن الكريم',
       'التوراة والصحف فقط',
@@ -714,7 +714,7 @@ export const VERIFIED_QUIZ_BANK: CommunityQuizQuestion[] = [
       'الزبور والقرآن فقط',
     ],
     optionsEn: [
-      'The Tawrah, Zabur, Injil, and the Noble Quran',
+      'The Tawrah, Zabur, Injil, and the Holy Quran',
       'Only the Tawrah and Scrolls',
       'Only the Injil and Quran',
       'Only the Zabur and Quran',

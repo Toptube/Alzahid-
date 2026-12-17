@@ -5,7 +5,7 @@ import type {
 } from '../types/zahed';
 
 /**
- * Official structural reference registry for the 114 Surahs of the Noble Quran
+ * Official structural reference registry for the 114 Surahs of the Holy Quran
  * (Hafs 'an 'Asim / Kufi Ayah numbering: 114 Surahs, 6,236 Ayahs).
  *
  * IMPORTANT: This registry contains ONLY structural index metadata (Surah number,

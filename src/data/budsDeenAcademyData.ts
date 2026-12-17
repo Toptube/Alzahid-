@@ -646,7 +646,7 @@ export const KIDS_IMAN_PILLARS: KidsPillarItem[] = [
     group: 'iman',
     title: { ar: '٣. الإيمان بالكتب السماوية', en: '3. Belief in Revealed Books', es: '3. Fe en los Libros', fr: '3. Foi aux Livres Révélés', nl: '3. Geloof in de Boeken', de: '3. Glaube an die Bücher', tr: '3. Kitaplara İman', id: '3. Iman kepada Kitab Allah', it: '3. Fede nei Libri' },
     meaningAr: 'أؤمن بكل الكتب التي أنزلها الله لهداية الناس (التوراة، الزبور، الإنجيل)، وخاتمها المحفوظ «القرآن الكريم».',
-    meaningEn: 'Believing in all divine scriptures revealed by Allah for guidance, completed and preserved in the Noble Quran.',
+    meaningEn: 'Believing in all divine scriptures revealed by Allah for guidance, completed and preserved in the Holy Quran.',
     dailyPracticeAr: 'أحترم المصحف الشريف وأقرأ منه كل يوم ولو آياتٍ قليلةً بتدبّر.',
     dailyPracticeEn: 'Treat the Quran with honor and read a few verses every day.',
     surah: 15,

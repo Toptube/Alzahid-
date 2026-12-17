@@ -10,7 +10,7 @@ import {
   Home,
   Search,
   ShieldCheck,
-  Sparkles,
+  Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -689,7 +689,7 @@ export const PathToAllahWorkspace: React.FC<PathToAllahWorkspaceProps> = ({
                   }
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] transition-colors cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-[var(--accent-secondary)]" />
+                  <Sun className="w-4 h-4 text-[var(--accent-secondary)]" />
                   <span>{ui.openAsmaBtn}</span>
                 </button>
               )}
@@ -936,7 +936,7 @@ export const PathToAllahWorkspace: React.FC<PathToAllahWorkspaceProps> = ({
             onClick={() => navigate({ view: 'encyclopedia', slug: 'aqidah', branchId: 'aqidah-asma' })}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+            <Sun className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
             <span>{isAr ? 'موسوعة أسماء الله الحسنى الـ ٩٩' : '99 Beautiful Names of Allah'}</span>
           </button>
         </div>

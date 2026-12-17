@@ -1614,7 +1614,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </aside>
 
         <div className="flex-1 min-w-0 flex flex-col">
-          {(route.view !== 'home' || canGoForward) && (
+          {route.view !== 'home' && (
             <nav
               aria-label={lang === 'ar' ? 'شريط التنقل السريع' : 'Quick Page Navigation'}
               className="px-4 sm:px-6 lg:px-10 pt-3 pb-1 flex items-center justify-between gap-2 max-w-[1440px] w-full"
@@ -1686,17 +1686,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 </button>
               </div>
 
-              {route.view !== 'home' && (
-                <button
-                  type="button"
-                  onClick={goHome}
-                  aria-label={t.nav.home}
-                  className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-                >
-                  <Home className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.nav.home}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={goHome}
+                aria-label={t.nav.home}
+                className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.nav.home}</span>
+              </button>
             </nav>
           )}
           <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8">

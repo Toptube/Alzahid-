@@ -46,6 +46,8 @@ interface MushafFlipBook3DProps {
   onOpenHifzKhatmah?: () => void;
   onDisableHifz?: () => void;
   onToggleFocus?: () => void;
+  isFullScreen?: boolean;
+  onToggleFullScreen?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
 }
@@ -94,6 +96,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
   onOpenHifzKhatmah,
   onDisableHifz,
   onToggleFocus,
+  isFullScreen = false,
+  onToggleFullScreen,
   onZoomIn,
   onZoomOut,
 }) => {
@@ -515,6 +519,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onPrevPage={triggerPrevTurn}
                 onNextPage={triggerNextTurn}
                 onToggleFocus={onToggleFocus}
+                isFullScreen={isFullScreen}
+                onToggleFullScreen={onToggleFullScreen}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
                 disableAutoTurn={isDesktopSpread && Boolean(displayedLeftPage)}
@@ -595,6 +601,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onPrevPage={triggerPrevTurn}
                 onNextPage={triggerNextTurn}
                 onToggleFocus={onToggleFocus}
+                isFullScreen={isFullScreen}
+                onToggleFullScreen={onToggleFullScreen}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
                 compact

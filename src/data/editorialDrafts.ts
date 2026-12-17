@@ -50,15 +50,15 @@ export const HUMAN_EDITORIAL_DRAFTS: EditorialCopyDraft[] = [
     slug: 'quran',
     encyclopediaId: 'quran',
     pageLabelAr: 'موسوعة القرآن الكريم',
-    pageLabelEn: 'The Noble Quran Encyclopedia',
+    pageLabelEn: 'The Holy Quran Encyclopedia',
     proposedTitleAr: 'موسوعة القرآن الكريم',
-    proposedTitleEn: 'The Noble Quran',
+    proposedTitleEn: 'The Holy Quran',
     proposedSubtitleAr: 'مساحةٌ هادئة للقراءة والتدبر والرجوع إلى المصحف المعتمد.',
     proposedSubtitleEn: 'A serene space for reading, reflection, and verified Mushaf reference.',
     proposedMissionAr:
       'نجمع في هذا الباب المصحف الشريف بنصّه المعتمد الموثّق، مع فهارس السور والآيات وأسباب النزول وعلوم القرآن، مفصولةً بوضوحٍ تام بين كلام الله عزّ وجلّ وكلام المفسّرين.',
     proposedMissionEn:
-      'Dedicated to the verified text of the Noble Quran alongside Surah indices, occasions of revelation, and Quranic sciences—kept clearly distinct from human commentary.',
+      'Dedicated to the verified text of the Holy Quran alongside Surah indices, occasions of revelation, and Quranic sciences—kept clearly distinct from human commentary.',
     editorialRationaleAr:
       'تبرز الوقار والبساطة، وتوضح التزام المنصة بعدم خلط النص القرآني بأي اجتهاد بشري.',
     editorialRationaleEn:

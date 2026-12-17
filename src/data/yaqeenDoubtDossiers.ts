@@ -107,7 +107,7 @@ export const YAQEEN_CONTEMPORARY_ARTICLES: YaqeenArticle[] = [
     ),
     dialogueAnswer: loc8(
       'قدّم القرآن الكريم أعظم برهان عقلي موجز على التوحيد وسماه علماء الكلام «دليل التمانع»: ﴿لَوْ كَانَ فِيهِمَا آلِهَةٌ إِلَّا اللَّهُ لَفَسَدَتَا﴾. وتقريره العقلي المحكم: لو افترضنا إلهين مطلقي القدرة، فإما أن تتعارض إرادتاهما في شيء واحد (يريد أحدهما تحريك جسم والآخر تسكينه)، فإن نَفَذت إرادة أحدهما دون الآخر كان المغلوب عاجزاً والعاجز لا يكون إلهاً! وإن لم تنفذ إرادة أي منهما كانا معاً عاجزين!\n\nوإن قيل: يتفقان دائماً؛ فإن كان اتفاقهما واجباً قهرياً فهما مقهوران لنظام فوقهما، وإن كان جائزاً فاحتمال الاختلاف قائمٌ في ذات الإلهية، ثم إن استقلال كل واحد منهما بالقدرة يغني عن الآخر فتصبح الألوهية الثانية لغواً لا أثر له.\n\nثم يشهد الواقع العلمي الحديث بوحدة القوانين الكونية من أصغر ذرة إلى أبعد مجرة؛ فالقانون الفيزيائي واحد، والوحدة البنائية للمادة والضوء والجاذبية واحدة، مما يدل بوضوح على أن صانع الكون ومدبّره واحدٌ أحد جل جلاله.',
-      'The Noble Quran presents the classic rational proof of Oneness known as the Proof of Mutual Prevention (Dalil al-Tamanu‘): “Had there been gods besides Allah in the heavens and the earth, both would have been ruined” (21:22). If two all-powerful deities existed and willed opposite outcomes for the same object, either one prevails (proving the other is impotent, hence not God) or neither prevails (proving both are impotent).\n\nIf someone claims they always agree, either agreement is forced upon them by a higher law (contradicting sovereignty) or contingent—leaving divinity fragile and redundant. Furthermore, modern physics reveals one unified tapestry of laws governing subatomic particles and distant galaxies alike, pointing unmistakably to One Sovereign Designer.',
+      'The Holy Quran presents the classic rational proof of Oneness known as the Proof of Mutual Prevention (Dalil al-Tamanu‘): “Had there been gods besides Allah in the heavens and the earth, both would have been ruined” (21:22). If two all-powerful deities existed and willed opposite outcomes for the same object, either one prevails (proving the other is impotent, hence not God) or neither prevails (proving both are impotent).\n\nIf someone claims they always agree, either agreement is forced upon them by a higher law (contradicting sovereignty) or contingent—leaving divinity fragile and redundant. Furthermore, modern physics reveals one unified tapestry of laws governing subatomic particles and distant galaxies alike, pointing unmistakably to One Sovereign Designer.',
       'Le Coran expose la preuve de l’empêchement mutuel (21:22) : deux volontés absolues s’annuleraient ou prouveraient l’impuissance de l’une. L’unité des lois physiques de l’atome aux galaxies confirme l’Unicité du Créateur.',
       'De Koran geeft het bewijs van wederzijdse verhindering (21:22): twee almachtige willen zouden botsen of elkaars almacht opheffen. De eenheid van natuurwetten bevestigt één Schepper.',
       'Der Koran nennt den Beweis der gegenseitigen Verhinderung (21:22): Zwei allmächtige Willen würden sich aufheben. Die Einheit der Naturgesetze bezeugt den Einen Schöpfer.',
@@ -640,7 +640,7 @@ export const YAQEEN_CONTEMPORARY_DEEP_MODULES: Record<string, YaqeenDeepModule> 
         qAr: 'لماذا لم تعد المعجزات الحسية تتكرر اليوم؟',
         aAr: 'لأن الرسالة الخاتمة جاءت بمعجزة خالدة عقلية وعلمية وبيانية باقية لكل جيل حتى قيام الساعة، وهي «القرآن الكريم»، بخلاف المعجزات الحسية المؤقتة التي كانت خاصة بمن شهدها.',
         qEn: 'Why don’t physical prophetic miracles keep happening today?',
-        aEn: 'Because the final message brought a permanent, accessible intellectual and spiritual miracle for every era—the Noble Quran—unlike localized sensory signs witnessed by one generation.',
+        aEn: 'Because the final message brought a permanent, accessible intellectual and spiritual miracle for every era—the Holy Quran—unlike localized sensory signs witnessed by one generation.',
       },
     ],
     recommendedScholarId: 'abu-hamid-ghazali',
@@ -856,7 +856,7 @@ export const YAQEEN_MASTERY_QUIZ: YaqeenQuizQuestion[] = [
     categoryAr: 'حفظ القرآن الكريم',
     categoryEn: 'Quran Preservation',
     questionAr: 'كيف حُفظ القرآن الكريم عبر أكثر من ١٤٠٠ عام دون تحريف؟',
-    questionEn: 'How has the Noble Quran been preserved without alteration for over 1,400 years?',
+    questionEn: 'How has the Holy Quran been preserved without alteration for over 1,400 years?',
     optionsAr: [
       'بالجمع المزدوج بين «التواتر الشفهي» في صدور ملايين الحفاظ و«التوثيق الكتابي» منذ عهد النبي ﷺ والمصحف العثماني',
       'بالاعتماد على مخطوطة واحدة مخفية فقط',

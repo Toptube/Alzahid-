@@ -11,7 +11,6 @@ import {
   Play,
   RotateCcw,
   Search,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -565,7 +564,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-5 space-y-2">
             <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
+              <MoonStar className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
               <span>{ui.grandpaQuestionHeading}</span>
             </div>
             <p className="font-editorial text-base font-bold text-[var(--text-primary)] leading-relaxed">

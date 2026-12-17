@@ -1,7 +1,7 @@
 /**
  * Al-Zahid Encyclopedia — Tazkiyah, Prophetic Ethics, Soul Levels & Heart Healing
  * -------------------------------------------------------------------------------
- * Grounded in the Noble Quran, Sahih Sunnah, Al-Azhar Al-Sharif moderation,
+ * Grounded in the Holy Quran, Sahih Sunnah, Al-Azhar Al-Sharif moderation,
  * Imam Al-Ghazali (Ihya Ulum al-Din), Ibn Al-Qayyim (Madarij al-Salikin),
  * and Sheikh Muhammad al-Ghazali (Khuluq al-Muslim).
  */

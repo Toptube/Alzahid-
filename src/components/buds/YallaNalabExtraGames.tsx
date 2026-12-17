@@ -206,7 +206,7 @@ const PROPHET_RIDDLES: ProphetRiddle[] = [
     id: 'riddle-muhammad',
     emoji: '🌙',
     clueAr: 'خاتم الأنبياء والرحمة المهداة للعالمين، لُقّب بالصادق الأمين ونزل عليه القرآن الكريم في غار حراء!',
-    clueEn: 'The Seal of the Prophets, known as Al-Sadiq Al-Amin, who received the Noble Quran in Cave Hira!',
+    clueEn: 'The Seal of the Prophets, known as Al-Sadiq Al-Amin, who received the Holy Quran in Cave Hira!',
     options: [
       { ar: 'سيدنا عيسى عليه السلام', en: 'Prophet Isa (AS)' },
       { ar: 'سيدنا محمد ﷺ', en: 'Prophet Muhammad ﷺ' },

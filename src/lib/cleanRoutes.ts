@@ -446,7 +446,7 @@ export function getDocumentTitleForRoute(
     }
     case 'encyclopedia': {
       if (route.slug === 'quran' && route.branchId === 'mushaf') {
-        return isAr ? `المصحف الشريف المرتل والمفسّر | ${brandName}` : `Noble Mushaf | ${brandName}`;
+        return isAr ? `المصحف الشريف المرتل والمفسّر | ${brandName}` : `Holy Mushaf | ${brandName}`;
       }
       if (route.slug === 'buds' && route.branchId === 'yalla-nalab') {
         return isAr ? `يلا نلعب — براعم الزاهد | ${brandName}` : `Let’s Play — Al-Zahid Buds | ${brandName}`;

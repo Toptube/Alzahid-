@@ -230,7 +230,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       setIsContentLocked(true);
       setConfig((prev) => ({
         ...prev,
-        kicker: isAr ? 'من كتاب الله الكريم' : 'From the Noble Quran',
+        kicker: isAr ? 'من كتاب الله الكريم' : 'From the Holy Quran',
         mainText: text,
         source: isAr
           ? `سورة ${selectedSurahMeta.nameAr} — الآية ${toArabicIndicDigits(safeAyah)}`
