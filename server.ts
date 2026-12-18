@@ -7,7 +7,7 @@ import path from 'path';
 import { Readable } from 'stream';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes';
+import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
