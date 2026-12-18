@@ -1636,12 +1636,32 @@ export const ZahedChatbotWidget: React.FC = () => {
   }, [isOpen, myUnreadReplies, deliverSupportReplyInChat]);
 
   useEffect(() => {
-    const handleOpenEvent = () => {
+    const handleOpenEvent = (ev: Event) => {
+      const prompt = (ev as CustomEvent<{ prompt?: string }>).detail?.prompt;
       setIsOpen(true);
-      setTimeout(() => inputRef.current?.focus(), 120);
+      if (prompt && typeof prompt === 'string' && prompt.trim()) {
+        const cleanPrompt = prompt.trim();
+        window.setTimeout(() => {
+          void handleSendMessageRef.current(cleanPrompt);
+        }, 120);
+      } else {
+        window.setTimeout(() => inputRef.current?.focus(), 120);
+      }
     };
     window.addEventListener('zahed:open-assistant', handleOpenEvent);
     window.addEventListener('zahed:open-rafiqi', handleOpenEvent);
+
+    // Consume any prompt triggered before Rafiqi lazy-mounted
+    const win = window as unknown as { __zahedPendingRafiqiPrompt?: string };
+    if (win.__zahedPendingRafiqiPrompt) {
+      const pendingPrompt = win.__zahedPendingRafiqiPrompt;
+      delete win.__zahedPendingRafiqiPrompt;
+      setIsOpen(true);
+      window.setTimeout(() => {
+        void handleSendMessageRef.current(pendingPrompt);
+      }, 180);
+    }
+
     return () => {
       window.removeEventListener('zahed:open-assistant', handleOpenEvent);
       window.removeEventListener('zahed:open-rafiqi', handleOpenEvent);

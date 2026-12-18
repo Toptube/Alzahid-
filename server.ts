@@ -7,6 +7,7 @@ import path from 'path';
 import { Readable } from 'stream';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
@@ -2194,6 +2195,48 @@ async function startServer() {
     res.send(result.buf);
   });
 
+  // 6a-GET. GET /api/tts compatibility endpoint for continuous Yaqeen Azhar audio reader
+  app.get('/api/tts', async (req, res) => {
+    const rawText = typeof req.query.text === 'string' ? req.query.text : '';
+    const cleanedText = rawText
+      .replace(/[﴿﴾«»"“”„•·]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1500);
+    if (!cleanedText) {
+      res.status(400).json({ error: 'Text is required' });
+      return;
+    }
+    const rawLang =
+      typeof req.query.lang === 'string' ? req.query.lang.toLowerCase().slice(0, 2) : 'ar';
+    const lang = rawLang in EDGE_MALE_VOICES ? rawLang : 'ar';
+    const activeChain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
+    const primaryVoiceTag = activeChain.find((v) => !isEdgeVoiceCooledDown(v)) || activeChain[0];
+    const cacheKey = crypto
+      .createHash('sha256')
+      .update(`${lang}|${primaryVoiceTag}|scholar|normal|${cleanedText}`)
+      .digest('hex');
+    const cached = getCachedTts(cacheKey);
+    if (cached) {
+      res.setHeader('Content-Type', cached.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached.buf);
+      return;
+    }
+    let result = await synthesizeViaEdgeNeuralTts(cleanedText, lang, 'normal', undefined, 'scholar');
+    if (!result && lang !== 'ar' && /[\u0600-\u06FF]/.test(cleanedText)) {
+      result = await synthesizeViaEdgeNeuralTts(cleanedText, 'ar', 'normal', undefined, 'scholar');
+    }
+    if (!result) {
+      res.status(503).json({ error: 'Voice service temporarily unavailable' });
+      return;
+    }
+    setCachedTts(cacheKey, result);
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(result.buf);
+  });
+
   // 6b. Fast, cached 9-language batch translation for live Hadith, Tafsir, Riyad as-Salihin & Rafiqi replies
   app.post('/api/translate-batch', express.json({ limit: '128kb' }), async (req, res) => {
     const body = req.body as { texts?: unknown; locale?: unknown } | null;
@@ -2609,6 +2652,9 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
       res.status(200).json({ ok: false, totalAvailable: 0, tracks: [], hasMore: false });
     }
   });
+
+  // 9. Yaqeen & Al-Azhar Live Encyclopedias, Book Reader (Turath/Bayan/Archive/Rushdy/Itqan) & Quran Audio Stream
+  registerYaqeenAtlasRoutes(app);
 
   // Mount static dist in production (or automatically if vite dev server is not installed), else Vite dev middleware
   const distDir = path.resolve(process.cwd(), 'dist');

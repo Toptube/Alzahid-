@@ -43,7 +43,6 @@ import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
-import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
@@ -138,11 +137,23 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   // Mount Rafiqi asynchronously right after initial paint so its encyclopedia brain never blocks page load
   useEffect(() => {
     const activate = () => setRafiqiReady(true);
+    const activateWithPrompt = (ev: Event) => {
+      const prompt = (ev as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (prompt && typeof prompt === 'string' && prompt.trim()) {
+        (window as unknown as { __zahedPendingRafiqiPrompt?: string }).__zahedPendingRafiqiPrompt =
+          prompt.trim();
+      }
+      setRafiqiReady(true);
+    };
     const timer = window.setTimeout(activate, 700);
+    window.addEventListener('zahed:open-rafiqi', activateWithPrompt, { once: true });
+    window.addEventListener('zahed:open-assistant', activateWithPrompt, { once: true });
     window.addEventListener('zahed:open-rafiqi-reply', activate, { once: true });
     window.addEventListener('zahed:open-rafiqi-school-radio', activate, { once: true });
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener('zahed:open-rafiqi', activateWithPrompt);
+      window.removeEventListener('zahed:open-assistant', activateWithPrompt);
       window.removeEventListener('zahed:open-rafiqi-reply', activate);
       window.removeEventListener('zahed:open-rafiqi-school-radio', activate);
     };
@@ -545,16 +556,99 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             </>
                           )}
 
-                          {/* Direct Yaqeen Guided Tracks, Doubt Cards & Quiz links at top of Yaqeen submenu */}
+                          {/* Reorganized Yaqeen Submenu: 7 Clean Gateways + Bottom Tests & Tracks (Zero Scattered Chapters) */}
                           {enc.id === 'yaqeen' && (
-                            <li className="pb-1.5 mb-1.5 border-b border-[var(--border-hairline)]/70 space-y-0.5">
+                            <li className="space-y-0.5">
                               <button
                                 type="button"
-                                onClick={() => handleGoToEncyclopedia('yaqeen', 'doubt-cards')}
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'questions-bank')}
                                 className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
                                   route.view === 'encyclopedia' &&
                                   route.slug === 'yaqeen' &&
-                                  route.branchId === 'doubt-cards'
+                                  (route.branchId === 'questions-bank' ||
+                                    route.branchId === 'atlas-axes' ||
+                                    route.branchId === 'all-questions' ||
+                                    route.branchId === 'doubt-cards' ||
+                                    route.branchId?.startsWith('axis:') ||
+                                    route.branchId?.startsWith('question:'))
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'بنك الأسئلة والشبهات (١٢٢ سؤالاً)'
+                                    : 'Unified Q&A Bank (122)'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'encyclopedias')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  (route.branchId === 'encyclopedias' ||
+                                    route.branchId === 'classical' ||
+                                    route.branchId === 'itqan' ||
+                                    route.branchId?.startsWith('encyclopedia:') ||
+                                    route.branchId?.startsWith('book:'))
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'الموسوعات والكتب الأزهرية الحية'
+                                    : 'Al-Azhar Live Encyclopedias'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'foundational-book')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'foundational-book'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'موسوعة براهين الزاهد (٧ فصول)'
+                                    : 'Foundational Proofs Book (7)'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'academy')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  (route.branchId === 'academy' ||
+                                    route.branchId?.startsWith('episode:'))
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <Mic className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'أكاديمية المناظرات المرئية'
+                                    : 'Visual Debates Academy'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'immunity:dialogue')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  (route.branchId === 'immunity' ||
+                                    route.branchId === 'immunity:dialogue')
                                     ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
                                     : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
                                 }`}
@@ -562,10 +656,47 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
                                 <span>
                                   {lang === 'ar'
-                                    ? 'بطاقة الشبهة والجواب الحاسم (٢٢)'
-                                    : 'Official Doubt Cards (22)'}
+                                    ? 'دليل الحوار الهادئ'
+                                    : 'Calm Dialogue Guide'}
                                 </span>
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'methodology')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'methodology'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <ListOrdered className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'المنهجية والمعجم وحالات الشباب'
+                                    : 'Methodology, Glossary & Cases'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleGoToEncyclopedia('yaqeen', 'bookmarks')}
+                                className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                  route.view === 'encyclopedia' &&
+                                  route.slug === 'yaqeen' &&
+                                  route.branchId === 'bookmarks'
+                                    ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                }`}
+                              >
+                                <Bookmark className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'حقيبة الدارس (أوفلاين HTML/PDF)'
+                                    : 'Offline Study Bag'}
+                                </span>
+                              </button>
+                              <div className="my-1.5 border-t border-[var(--border-hairline)]/70" />
                               <button
                                 type="button"
                                 onClick={() => handleGoToEncyclopedia('yaqeen', 'yaqeen-quiz')}
@@ -574,14 +705,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   route.slug === 'yaqeen' &&
                                   route.branchId === 'yaqeen-quiz'
                                     ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                    : 'text-emerald-800 dark:text-emerald-300 hover:bg-[var(--bg-surface-subtle)]/70'
                                 }`}
                               >
-                                <GraduationCap className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <GraduationCap className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                 <span>
                                   {lang === 'ar'
-                                    ? 'اختبار ترسيخ اليقين (١٢ سؤالاً)'
-                                    : 'Yaqeen Mastery Quiz (12)'}
+                                    ? 'اختبارات اليقين (٤ مراحل · ٤٠ سؤالاً)'
+                                    : 'Staged Quiz (4 Stages · 40 Qs)'}
                                 </span>
                               </button>
                               <button
@@ -592,10 +723,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   route.slug === 'yaqeen' &&
                                   route.branchId === 'tracks'
                                     ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                    : 'text-emerald-800 dark:text-emerald-300 hover:bg-[var(--bg-surface-subtle)]/70'
                                 }`}
                               >
-                                <Award className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                <Award className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                 <span>{yaqeenTracksLabel}</span>
                               </button>
                             </li>
@@ -647,29 +778,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                               );
                             })}
                             </>
-                          ) : enc.id === 'yaqeen' ? (
-                            YAQEEN_CHAPTERS.map((chapter) => {
-                              const isChapterActive =
-                                route.view === 'encyclopedia' &&
-                                route.slug === 'yaqeen' &&
-                                route.branchId === chapter.id;
-                              return (
-                                <li key={chapter.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleGoToEncyclopedia('yaqeen', chapter.id)}
-                                    className={`w-full text-start text-xs py-1.5 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
-                                      isChapterActive
-                                        ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
-                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
-                                    }`}
-                                  >
-                                    {chapter.title[locale] || chapter.title.ar}
-                                  </button>
-                                </li>
-                              );
-                            })
-                          ) : (
+                          ) : enc.id === 'yaqeen' ? null : (
                             enc.branches.map((branch) => {
                               if (
                                 (enc.id === 'fiqh' &&

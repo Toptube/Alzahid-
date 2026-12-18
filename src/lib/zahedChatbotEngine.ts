@@ -4943,6 +4943,28 @@ export async function answerWithAlZahidEngineDeep(params: {
   const localeStrings = MULTI_LOCALE_STRINGS[replyLocale];
   const localeDef = LOCALE_MAP[replyLocale];
 
+  // Tier 1: High-signal Yaqeen / Doubts / Apologetics / Youth Faith / Debates / Azhar Library queries
+  // (lazy dynamic import so the Yaqeen Atlas bundles stay split out of initial load)
+  if (scope === 'all') {
+    try {
+      const yaqeenBridge = await import('./rafiqiYaqeenAtlasBridge');
+      if (yaqeenBridge.isYaqeenPriorityQuery(params.userMessage, params.activeEncyclopediaId)) {
+        const atlasMatch = await yaqeenBridge.queryYaqeenAtlasForRafiqi({
+          userMessage: params.userMessage,
+          uiLang: params.uiLang,
+          uiLocale: replyLocale,
+          activeEncyclopediaId: params.activeEncyclopediaId,
+          allowBroadFallback: params.activeEncyclopediaId === 'yaqeen',
+        });
+        if (atlasMatch) {
+          return atlasMatch.reply;
+        }
+      }
+    } catch {
+      // Non-fatal: continue with standard Quran + Sunnah + Entries search
+    }
+  }
+
   // Translate common non-Arabic topic keywords (FR/NL/DE/TR/ID/IT) to searchable English/Arabic Quran terms
   let quranSearchTerm = focused;
   if (replyLocale !== 'ar') {
@@ -5007,7 +5029,32 @@ export async function answerWithAlZahidEngineDeep(params: {
     ...localEntryFindings,
   ];
 
-  // If nothing matched in Quran/Hadith/Entries
+  // Tier 2: Rescue unanswered queries OR enrich general queries with curated Yaqeen Atlas entries & Al-Azhar library
+  if (scope === 'all') {
+    try {
+      const yaqeenBridge = await import('./rafiqiYaqeenAtlasBridge');
+      const atlasRescue = await yaqeenBridge.queryYaqeenAtlasForRafiqi({
+        userMessage: params.userMessage,
+        uiLang: params.uiLang,
+        uiLocale: replyLocale,
+        activeEncyclopediaId: params.activeEncyclopediaId,
+        allowBroadFallback: combinedFindings.length === 0,
+      });
+      if (atlasRescue) {
+        if (combinedFindings.length === 0) {
+          return atlasRescue.reply;
+        }
+        if (atlasRescue.isCuratedEntry && atlasRescue.findings.length > 0) {
+          // Append the primary curated Yaqeen Atlas proof card alongside Quran & Sunnah hits
+          combinedFindings.push(atlasRescue.findings[0]);
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+
+  // If nothing matched in Quran/Hadith/Entries/Yaqeen Atlas
   if (combinedFindings.length === 0) {
     return {
       ...localReply,

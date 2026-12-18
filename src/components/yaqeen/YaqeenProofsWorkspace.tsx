@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookOpen,
+  Briefcase,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -16,8 +17,13 @@ import {
   Home,
   Image as ImageIcon,
   Landmark,
+  Layers,
+  Library,
   Lightbulb,
+  Loader2,
+  MessageCircleHeart,
   Palette,
+  PlayCircle,
   RotateCcw,
   Scale,
   ScrollText,
@@ -50,9 +56,14 @@ import {
 } from '../../data/yaqeenEncyclopediaData';
 import {
   getYaqeenDoubtCard,
-  YAQEEN_MASTERY_QUIZ,
   YAQEEN_QURAN_REFS,
 } from '../../data/yaqeenDoubtDossiers';
+import {
+  ALL_STAGED_YAQEEN_QUIZ,
+  getQuestionsForStage,
+  YAQEEN_QUIZ_STAGES,
+  type StagedYaqeenQuizQuestion,
+} from '../../data/yaqeenStagedQuiz';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { formatDigits } from '../../lib/arabicDigits';
 import type { SpeechSegment } from '../../lib/offlineSpeechService';
@@ -64,6 +75,19 @@ import {
   printYaqeenDossier,
 } from '../../lib/yaqeenExportUtils';
 import { YaqeenCertificateModal } from './YaqeenCertificateModal';
+import {
+  mapAppLocaleToAtlasLang,
+  type YaqeenAtlasTarget,
+} from './YaqeenAtlasShell';
+import { loadQuestionsByLanguage } from '../../yaqeen-atlas/data';
+import { AZHAR_ENCYCLOPEDIAS } from '../../yaqeen-atlas/data/azharEncyclopedias';
+import { CATEGORIES_BY_LANG } from '../../yaqeen-atlas/data/locales';
+import { VISUAL_DEBATE_EPISODES } from '../../yaqeen-atlas/data/visualDebates';
+import type { CategoryId, DoubtEntry } from '../../yaqeen-atlas/types/encyclopedia';
+
+const YaqeenAtlasShell = lazy(() =>
+  import('./YaqeenAtlasShell').then((m) => ({ default: m.YaqeenAtlasShell }))
+);
 
 interface YaqeenProofsWorkspaceProps {
   initialBranchId?: string;
@@ -71,6 +95,9 @@ interface YaqeenProofsWorkspaceProps {
 
 type YaqeenSectionKey =
   | 'hub'
+  | 'questions-bank'
+  | 'foundational-book'
+  | 'atlas'
   | 'proofs-existence'
   | 'prophethood-quran'
   | 'modern-doubts'
@@ -570,10 +597,28 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   const ui = YAQEEN_HUB_UI_9[locale] || YAQEEN_HUB_UI_9.en;
 
   const [activeSection, setActiveSection] = useState<YaqeenSectionKey>('hub');
+  const [atlasTarget, setAtlasTarget] = useState<YaqeenAtlasTarget | null>(null);
+  const [atlasReturnTo, setAtlasReturnTo] = useState<YaqeenSectionKey>('hub');
+  const [atlasQuestions, setAtlasQuestions] = useState<DoubtEntry[]>([]);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
   const [returnSection, setReturnSection] = useState<YaqeenSectionKey>('hub');
   const [certTrack, setCertTrack] = useState<YaqeenGuidedTrack | null>(null);
+
+  const atlasLang = mapAppLocaleToAtlasLang(locale);
+  const atlasCategories = CATEGORIES_BY_LANG[atlasLang] ?? CATEGORIES_BY_LANG.ar;
+
+  useEffect(() => {
+    let active = true;
+    loadQuestionsByLanguage(atlasLang)
+      .then((list) => {
+        if (active) setAtlasQuestions(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [atlasLang]);
 
   // Search & bookmarks
   const [searchQuery, setSearchQuery] = useState('');
@@ -589,11 +634,24 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   const [readIds, setReadIds] = useState<string[]>(() => loadYaqeenReadIds());
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadYaqeenBookmarks());
 
-  // Quiz state
+  // 4-Stage Progressive Quiz state (best score per stage persisted locally)
+  const [selectedQuizStage, setSelectedQuizStage] = useState<1 | 2 | 3 | 4 | null>(null);
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [stageBestScores, setStageBestScores] = useState<Record<number, number>>(() => {
+    try {
+      const raw = localStorage.getItem('zahed_yaqeen_staged_quiz_best_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed as Record<number, number>;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  });
 
   const topRef = useRef<HTMLDivElement | null>(null);
 
@@ -629,9 +687,101 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
     });
   };
 
+  const openAtlas = (target: YaqeenAtlasTarget, backTo: YaqeenSectionKey = 'hub') => {
+    setAtlasTarget(target);
+    setAtlasReturnTo(backTo);
+    setActiveSection('atlas');
+    setSelectedChapterId(null);
+    setSelectedArticleId(null);
+    scrollToTop();
+  };
+
   // Support deep linking from Rafiqi, Sidebar, and Continue Reading!
   useEffect(() => {
     if (!initialBranchId) return;
+
+    // 1. Unified Bank & Foundational Book gateways
+    if (initialBranchId === 'questions-bank' || initialBranchId === 'atlas-axes') {
+      setAtlasTarget(null);
+      setActiveSection('questions-bank');
+      setSelectedChapterId(null);
+      setSelectedArticleId(null);
+      scrollToTop();
+      return;
+    }
+    if (initialBranchId === 'foundational-book') {
+      setAtlasTarget(null);
+      setActiveSection('foundational-book');
+      setSelectedChapterId(null);
+      setSelectedArticleId(null);
+      scrollToTop();
+      return;
+    }
+
+    // 2. Yaqeen Atlas deep links (100 Q&As, 9 Axes, Azhar Encyclopedias & Books, Visual Debates, Dialogue, Methodology, Bookmarks)
+    if (initialBranchId === 'all-questions') {
+      openAtlas({ page: 'axis', axisId: 'all', questionId: null }, 'questions-bank');
+      return;
+    }
+    if (initialBranchId.startsWith('axis:')) {
+      const axisId = initialBranchId.slice('axis:'.length) as CategoryId | 'all';
+      openAtlas({ page: 'axis', axisId: axisId || 'all', questionId: null }, 'questions-bank');
+      return;
+    }
+    if (initialBranchId.startsWith('question:')) {
+      const rest = initialBranchId.slice('question:'.length);
+      const [qId, axisPart] = rest.split('@');
+      openAtlas(
+        {
+          page: 'axis',
+          axisId: (axisPart as CategoryId | undefined) || 'all',
+          questionId: qId || null,
+        },
+        'questions-bank'
+      );
+      return;
+    }
+    if (
+      initialBranchId === 'encyclopedias' ||
+      initialBranchId === 'classical' ||
+      initialBranchId === 'itqan' ||
+      initialBranchId === 'academy' ||
+      initialBranchId === 'methodology' ||
+      initialBranchId === 'bookmarks'
+    ) {
+      openAtlas({ page: initialBranchId }, 'hub');
+      return;
+    }
+    if (initialBranchId === 'immunity' || initialBranchId === 'immunity:dialogue') {
+      openAtlas({ page: 'immunity', immunityTab: 'dialogue' }, 'hub');
+      return;
+    }
+    if (initialBranchId === 'immunity:quiz') {
+      setAtlasTarget(null);
+      setActiveSection('yaqeen-quiz');
+      setSelectedQuizStage(null);
+      setSelectedChapterId(null);
+      setSelectedArticleId(null);
+      scrollToTop();
+      return;
+    }
+    if (initialBranchId.startsWith('encyclopedia:')) {
+      openAtlas({ page: 'encyclopedia', encyclopediaId: initialBranchId.slice('encyclopedia:'.length) }, 'hub');
+      return;
+    }
+    if (initialBranchId.startsWith('book:')) {
+      const parts = initialBranchId.slice('book:'.length).split(':');
+      const bId = parts[0];
+      const pgIdx = parts[1] ? Math.max(0, Number(parts[1]) || 0) : 0;
+      openAtlas({ page: 'book', bookId: bId, bookPageIndex: pgIdx }, 'hub');
+      return;
+    }
+    if (initialBranchId.startsWith('episode:')) {
+      openAtlas({ page: 'episode', episodeId: initialBranchId.slice('episode:'.length) }, 'hub');
+      return;
+    }
+
+    // 3. Existing Al-Zahid Yaqeen Sections
     if (
       initialBranchId === 'proofs-existence' ||
       initialBranchId === 'prophethood-quran' ||
@@ -640,7 +790,11 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
       initialBranchId === 'yaqeen-quiz' ||
       initialBranchId === 'tracks'
     ) {
+      setAtlasTarget(null);
       setActiveSection(initialBranchId);
+      if (initialBranchId === 'yaqeen-quiz') {
+        setSelectedQuizStage(null);
+      }
       setSelectedChapterId(null);
       setSelectedArticleId(null);
       scrollToTop();
@@ -649,9 +803,9 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
 
     const directArticle = ALL_YAQEEN_ARTICLES.find((a) => a.id === initialBranchId);
     if (directArticle) {
-      const parentAxis = getAxisForChapter(directArticle.chapterId);
-      setReturnSection(parentAxis);
-      setActiveSection(parentAxis);
+      setAtlasTarget(null);
+      setReturnSection('foundational-book');
+      setActiveSection('foundational-book');
       setSelectedChapterId(directArticle.chapterId);
       setSelectedArticleId(directArticle.id);
       setOpenQaIndex(0);
@@ -661,6 +815,7 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
 
     const directChapter = YAQEEN_CHAPTERS.find((c) => c.id === initialBranchId);
     if (directChapter) {
+      setAtlasTarget(null);
       setActiveSection('chapter');
       setSelectedChapterId(directChapter.id);
       setSelectedArticleId(null);
@@ -669,22 +824,35 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   }, [initialBranchId]);
 
   const openHub = () => {
+    setAtlasTarget(null);
     setActiveSection('hub');
+    setSelectedQuizStage(null);
     setSelectedChapterId(null);
     setSelectedArticleId(null);
     scrollToTop();
   };
 
   const openSection = (sec: YaqeenSectionKey) => {
+    setAtlasTarget(null);
     setActiveSection(sec);
     setSelectedChapterId(null);
     setSelectedArticleId(null);
     if (sec === 'yaqeen-quiz') {
+      setSelectedQuizStage(null);
       setQuizIndex(0);
       setSelectedOption(null);
       setQuizScore(0);
       setQuizFinished(false);
     }
+    scrollToTop();
+  };
+
+  const startQuizStage = (stage: 1 | 2 | 3 | 4) => {
+    setSelectedQuizStage(stage);
+    setQuizIndex(0);
+    setSelectedOption(null);
+    setQuizScore(0);
+    setQuizFinished(false);
     scrollToTop();
   };
 
@@ -737,6 +905,28 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
     });
   }, [searchQuery, savedOnly, bookmarkSet, locale]);
 
+  const filteredAtlasQuestions = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q || savedOnly) return [];
+    const normQ = normalizeArabicText(q).toLowerCase();
+    return atlasQuestions
+      .filter((item) => {
+        const hay = normalizeArabicText(
+          `${item.question_title} ${item.category} ${item.tldr_summary} ${item.youth_phrasings.join(' ')} ${item.tags.join(' ')}`
+        ).toLowerCase();
+        return hay.includes(normQ);
+      })
+      .slice(0, 10);
+  }, [searchQuery, savedOnly, atlasQuestions]);
+
+  const atlasAxisCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of atlasQuestions) {
+      counts[q.category_id] = (counts[q.category_id] ?? 0) + 1;
+    }
+    return counts;
+  }, [atlasQuestions]);
+
   const filteredDoubtCards = useMemo(() => {
     const normQ = normalizeArabicText(cardsSearch.trim()).toLowerCase();
     return ALL_YAQEEN_ARTICLES.filter((a) => {
@@ -760,11 +950,23 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
     ALL_YAQEEN_ARTICLES.filter((a) => SECTION_CHAPTER_MAP[axis].includes(a.chapterId)).length;
 
   const getSectionTitle = (sec: YaqeenSectionKey): string => {
+    if (sec === 'questions-bank') {
+      return isAr ? 'بنك الأسئلة والشبهات الموحّد (١٢٢ سؤالاً)' : 'Unified 122 Q&A Bank';
+    }
+    if (sec === 'foundational-book') {
+      return isAr
+        ? 'موسوعة براهين الزاهد التأصيلية (٧ فصول)'
+        : 'Al-Zahid Foundational Proofs Book (7 Chapters)';
+    }
     if (sec === 'proofs-existence') return ui.sec1Title;
     if (sec === 'prophethood-quran') return ui.sec2Title;
     if (sec === 'modern-doubts') return ui.sec3Title;
-    if (sec === 'doubt-cards') return ui.sec4Title;
-    if (sec === 'yaqeen-quiz') return ui.sec5Title;
+    if (sec === 'doubt-cards') {
+      return isAr ? 'بطاقات الجواب الحاسم القابلة للتنزيل (٢٢)' : 'Exportable Doubt Cards (22)';
+    }
+    if (sec === 'yaqeen-quiz') {
+      return isAr ? 'اختبارات ترسيخ اليقين المتدرّجة (٤ مراحل)' : 'Staged Yaqeen Quiz (4 Stages)';
+    }
     if (sec === 'tracks') return ui.sec6Title;
     if (sec === 'chapter' && activeChapter) return activeChapter.title[locale] || activeChapter.title.en;
     return ui.backToHub;
@@ -815,6 +1017,43 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
       </div>
     </div>
   );
+
+  // =========================================================================
+  // LEVEL 2 — STANDALONE YAQEEN ATLAS VIEWS (EACH OPENS PURELY BY ITSELF)
+  // =========================================================================
+  if (activeSection === 'atlas' && atlasTarget) {
+    const returnToQuestionsBank = atlasReturnTo === 'questions-bank';
+    return (
+      <div ref={topRef}>
+        <Suspense
+          fallback={
+            <div className="min-h-[45vh] flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <Loader2 className="w-7 h-7 animate-spin text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
+              <p className="text-sm font-medium text-[var(--text-secondary)]">
+                {isAr ? 'جارٍ فتح القسم العلمي...' : 'Loading scholarly section...'}
+              </p>
+            </div>
+          }
+        >
+          <YaqeenAtlasShell
+            target={atlasTarget}
+            onReturnToHub={
+              returnToQuestionsBank ? () => openSection('questions-bank') : openHub
+            }
+            returnLabel={
+              returnToQuestionsBank
+                ? isAr
+                  ? 'عودة لبنك الـ ١٢٢ سؤالاً'
+                  : 'Back to 122 Q&A Bank'
+                : undefined
+            }
+            onOpenTracks={() => openSection('tracks')}
+            onOpenDoubtCards={() => openSection('doubt-cards')}
+          />
+        </Suspense>
+      </div>
+    );
+  }
 
   // =========================================================================
   // LEVEL 3 — STANDALONE VERIFIED PROOF & DOUBT DOSSIER READER
@@ -1258,7 +1497,212 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   }
 
   // =========================================================================
-  // LEVEL 2A — AXIS SUB-SECTIONS (1, 2, 3) OR DIRECT LEGACY CHAPTER VIEW
+  // LEVEL 2A — UNIFIED 122 Q&A BANK (9 PILLARS = 100 Q&As + 22 DOUBT CARDS)
+  // =========================================================================
+  if (activeSection === 'questions-bank') {
+    const total122 = (atlasQuestions.length || 100) + totalCount;
+    return (
+      <div ref={topRef} className="space-y-6">
+        {renderSecondaryEmeraldBar(
+          isAr
+            ? `بنك الأسئلة والشبهات الموحّد (${formatDigits(total122, true)} سؤالاً)`
+            : `Unified Q&A Bank (${total122} Questions)`,
+          ui.backToHub,
+          openHub
+        )}
+
+        <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-[var(--accent-secondary)]">
+                {isAr
+                  ? '١٠٠ سؤال محرّر في ٩ محاور + ٢٢ بطاقة جواب حاسم قابلة للتنزيل'
+                  : '100 Vetted Q&As Across 9 Pillars + 22 Exportable Answer Cards'}
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+                {isAr
+                  ? `بنك الأسئلة والشبهات الموحّد (${formatDigits(total122, true)} سؤالاً وجواباً)`
+                  : `Unified Certainty & Doubts Bank (${total122} Q&As)`}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                openAtlas({ page: 'axis', axisId: 'all', questionId: null }, 'questions-bank')
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer hover:opacity-95 transition-opacity shrink-0"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تصفّح الـ ١٠٠ سؤال كاملة' : 'Browse All 100 Q&As'}</span>
+              <DirArrow className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {isAr
+              ? 'اختر أي محور من المحاور التسعة لاستعراض أسئلته وردوده العقلية والشرعية الموثقة، أو افتح بطاقات الجواب الحاسم الـ ٢٢ القابلة للطباعة والتنزيل كصورة وPDF.'
+              : 'Select any of the 9 scholarly pillars to explore rational and scriptural rebuttals, or open the 22 exportable PNG/PDF decisive answer cards.'}
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {atlasCategories.map((cat) => {
+            const count = atlasAxisCounts[cat.id];
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() =>
+                  openAtlas({ page: 'axis', axisId: cat.id, questionId: null }, 'questions-bank')
+                }
+                className="group text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-5 flex flex-col justify-between gap-3 cursor-pointer transition-colors shadow-xs"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] text-xs font-extrabold tabular-nums">
+                      {formatDigits(cat.order, isAr)}
+                    </span>
+                    {typeof count === 'number' && count > 0 && (
+                      <span className="text-[11px] font-bold text-[var(--accent-secondary)] tabular-nums">
+                        {isAr ? `${formatDigits(count, true)} سؤالاً` : `${count} Q&As`}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                    {cat.title}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                    {cat.description}
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-bold text-[var(--accent-secondary)]">
+                  <span className="truncate">{cat.subtitle}</span>
+                  <DirArrow className="w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+                </div>
+              </button>
+            );
+          })}
+
+          {/* 10th Unified Pillar Card: The 22 Exportable Doubt & Answer Cards (completing 122 Q&As) */}
+          <button
+            type="button"
+            onClick={() => openSection('doubt-cards')}
+            className="group text-start rounded-2xl border-2 border-[var(--zahed-gold)]/70 bg-emerald-950/[0.04] dark:bg-emerald-900/20 hover:border-[var(--zahed-gold)] p-5 flex flex-col justify-between gap-3 cursor-pointer transition-colors shadow-xs"
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs font-extrabold tabular-nums">
+                  {formatDigits(10, isAr)}
+                </span>
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {isAr ? `${formatDigits(totalCount, true)} بطاقة مصوّرة` : `${totalCount} Cards`}
+                </span>
+              </div>
+              <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                {isAr
+                  ? 'بطاقات الشبهة والجواب الحاسم (٢٢ سؤالاً)'
+                  : 'Official Decisive Answer Cards (22 Q&As)'}
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                {isAr
+                  ? '٢٢ بطاقة مركّزة تلخّص الشبهة وأصل المغالطة والرد العقلي والشاهد القرآني — جاهزة للتنزيل كصورة PNG أو ملف PDF أو التصميم في الاستوديو.'
+                  : '22 concise verified cards summarizing each doubt, logical fallacy, rational proof, and Quranic verse—exportable as PNG, PDF, or Studio design.'}
+              </p>
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <span>{isAr ? 'قابلة للتنزيل PNG / PDF' : 'Exportable PNG / PDF'}</span>
+              <DirArrow className="w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LEVEL 2B — UNIFIED FOUNDATIONAL PROOFS BOOK (ALL 7 CHAPTERS IN ONE PLACE)
+  // =========================================================================
+  if (activeSection === 'foundational-book') {
+    return (
+      <div ref={topRef} className="space-y-6">
+        {renderSecondaryEmeraldBar(
+          isAr
+            ? 'موسوعة براهين الزاهد التأصيلية (٧ فصول)'
+            : 'Al-Zahid Foundational Proofs Book (7 Chapters)',
+          ui.backToHub,
+          openHub
+        )}
+
+        <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-2.5">
+          <p className="text-xs font-bold text-[var(--accent-secondary)]">
+            {isAr
+              ? `مؤلَّف تأصيلي متكامل · ٧ فصول مرتّبة · ${formatDigits(totalCount, true)} دراسة مطوّلة`
+              : `Structured Foundational Book · 7 Chapters · ${totalCount} Extended Studies`}
+          </p>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            {isAr
+              ? 'موسوعة براهين الزاهد التأصيلية في أصول اليقين'
+              : 'Al-Zahid Foundational Proofs in Certainty & Faith'}
+          </h2>
+          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+            {isAr
+              ? 'تجمع هذه الموسوعة المؤلَّفة كل الفصول التأصيلية المتسلسلة (من نشأة الكون ووجود الله، مروراً بآدم والكعبة وعيسى ومريم، وحفظ القرآن والسنة والمتشابهات والآيات الكونية، حتى مقاصد الشريعة) في مكان واحد مرتّب بدون تشتيت.'
+              : 'This unified foundational book gathers all 7 sequential chapters—from cosmic origins and God’s existence, Adam and the Kaaba, Jesus and Mary, preservation of Quran and Sunnah, Mutashabihat and cosmic verses, to Shariah ethics—in one structured reader.'}
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {YAQEEN_CHAPTERS.map((chap) => {
+            const chapArticles = ALL_YAQEEN_ARTICLES.filter((a) => a.chapterId === chap.id);
+            const chapRead = chapArticles.filter((a) => readSet.has(a.id)).length;
+            return (
+              <button
+                key={chap.id}
+                type="button"
+                onClick={() => {
+                  setSelectedChapterId(chap.id);
+                  setActiveSection('chapter');
+                  scrollToTop();
+                }}
+                className="group text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-5 flex flex-col justify-between gap-4 cursor-pointer transition-colors shadow-xs"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] text-[11px] font-extrabold tabular-nums">
+                        {formatDigits(chap.order, isAr)}
+                      </span>
+                      <span>{chap.eraBadge[locale] || chap.eraBadge.en}</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
+                      {formatDigits(chapRead, isAr)}/{formatDigits(chapArticles.length, isAr)}{' '}
+                      {ui.dossiersWord}
+                    </span>
+                  </div>
+                  <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                    {chap.title[locale] || chap.title.en}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {chap.subtitle[locale] || chap.subtitle.en}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--accent-secondary)]">
+                  <span>{isAr ? 'افتح الفصل والدراسات' : 'Open Chapter Studies'}</span>
+                  <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LEVEL 2C — CHAPTER / LEGACY AXIS VIEW
   // =========================================================================
   if (
     activeSection === 'proofs-existence' ||
@@ -1284,9 +1728,20 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
             ? ui.sec3Desc
             : activeChapter?.subtitle[locale] || activeChapter?.subtitle.en || '';
 
+    const isSingleChapter = activeSection === 'chapter';
+
     return (
       <div ref={topRef} className="space-y-5">
-        {renderSecondaryEmeraldBar(sectionHeading, ui.backToHub, openHub)}
+        {renderSecondaryEmeraldBar(
+          sectionHeading,
+          isSingleChapter
+            ? isAr
+              ? 'عودة لفصول كتاب البراهين'
+              : 'Back to 7 Chapters'
+            : ui.backToHub,
+          isSingleChapter ? () => openSection('foundational-book') : openHub,
+          isSingleChapter
+        )}
 
         <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-2">
           <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
@@ -1374,7 +1829,12 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
 
     return (
       <div ref={topRef} className="space-y-5">
-        {renderSecondaryEmeraldBar(ui.sec4Title, ui.backToHub, openHub)}
+        {renderSecondaryEmeraldBar(
+          isAr ? 'بطاقات الجواب الحاسم (٢٢ بطاقة)' : 'Official Doubt Cards (22)',
+          isAr ? 'عودة لبنك الـ ١٢٢ سؤالاً' : 'Back to 122 Q&A Bank',
+          () => openSection('questions-bank'),
+          true
+        )}
 
         <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1514,18 +1974,174 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   }
 
   // =========================================================================
-  // LEVEL 2C — SECTION 5: INTERACTIVE YAQEEN MASTERY QUIZ (12 QUESTIONS)
+  // LEVEL 2D — 4-STAGE PROGRESSIVE YAQEEN MASTERY QUIZ (40 QUESTIONS)
   // =========================================================================
   if (activeSection === 'yaqeen-quiz') {
-    const totalQ = YAQEEN_MASTERY_QUIZ.length;
-    const currentQ = YAQEEN_MASTERY_QUIZ[quizIndex];
-    const progressPct = Math.round(((quizIndex + (quizFinished ? 1 : 0)) / totalQ) * 100);
+    const totalAllQ = ALL_STAGED_YAQEEN_QUIZ.length;
+    const totalBestSum = YAQEEN_QUIZ_STAGES.reduce(
+      (sum, st) => sum + (stageBestScores[st.stage] ?? 0),
+      0
+    );
+    const completedStagesCount = YAQEEN_QUIZ_STAGES.filter((st) => {
+      const count = getQuestionsForStage(st.stage).length;
+      const best = stageBestScores[st.stage] ?? 0;
+      return count > 0 && Math.round((best / count) * 100) >= st.passPercent;
+    }).length;
+
+    // Stage Selector Ladder Screen
+    if (selectedQuizStage === null) {
+      return (
+        <div ref={topRef} className="space-y-6">
+          {renderSecondaryEmeraldBar(
+            isAr
+              ? `اختبارات ترسيخ اليقين المتدرّجة (${formatDigits(YAQEEN_QUIZ_STAGES.length, true)} مراحل · ${formatDigits(totalAllQ, true)} سؤالاً)`
+              : `Progressive Yaqeen Quiz (${YAQEEN_QUIZ_STAGES.length} Stages · ${totalAllQ} Questions)`,
+            ui.backToHub,
+            openHub
+          )}
+
+          <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-4">
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-[var(--accent-secondary)]">
+                {isAr
+                  ? '٤ مراحل متدرّجة من التمهيدي إلى الإتقان · ٤٠ سؤالاً علمياً موثقاً'
+                  : '4 Progressive Levels from Foundation to Mastery · 40 Verified Questions'}
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+                {isAr ? 'اختبارات ترسيخ اليقين والمناظرة الهادئة' : 'Staged Certainty & Calm Dialogue Quiz'}
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+                {isAr
+                  ? 'اختر المرحلة التي تريد أن تبدأ بها؛ كل مرحلة تحتوي على ١٠ أسئلة تفاعلية مع التفسير العلمي الفوري والربط المباشر بالمصدر الموثق.'
+                  : 'Choose a stage below—each stage offers 10 interactive questions with instant scholarly explanations and direct source links.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-hairline)] text-xs font-bold text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                <Award className="w-4 h-4" />
+                <span>
+                  {isAr
+                    ? `المراحل المجتازة: ${formatDigits(completedStagesCount, true)} / ${formatDigits(YAQEEN_QUIZ_STAGES.length, true)}`
+                    : `Stages Passed: ${completedStagesCount} / ${YAQEEN_QUIZ_STAGES.length}`}
+                </span>
+              </span>
+              <span className="text-[var(--accent-secondary)]">
+                {isAr
+                  ? `أعلى مجموع نقاطك: ${formatDigits(totalBestSum, true)} / ${formatDigits(totalAllQ, true)}`
+                  : `Total Best Score: ${totalBestSum} / ${totalAllQ}`}
+              </span>
+            </div>
+          </header>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {YAQEEN_QUIZ_STAGES.map((st) => {
+              const stageQuestions = getQuestionsForStage(st.stage);
+              const best = stageBestScores[st.stage] ?? 0;
+              const bestPct = Math.round((best / Math.max(1, stageQuestions.length)) * 100);
+              const passed = bestPct >= st.passPercent;
+
+              return (
+                <button
+                  key={st.stage}
+                  type="button"
+                  onClick={() => startQuizStage(st.stage)}
+                  className="group text-start rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors shadow-xs"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-bold text-[var(--accent-secondary)]">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] text-xs font-extrabold tabular-nums">
+                          {formatDigits(st.stage, isAr)}
+                        </span>
+                        <span>{isAr ? st.levelBadgeAr : st.levelBadgeEn}</span>
+                      </span>
+                      {passed ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'مكتملة' : 'Passed'}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
+                          {isAr
+                            ? `${formatDigits(stageQuestions.length, true)} أسئلة`
+                            : `${stageQuestions.length} Qs`}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                      {isAr ? st.titleAr : st.titleEn}
+                    </h3>
+
+                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                      {isAr ? st.descAr : st.descEn}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2.5 pt-3 border-t border-[var(--border-hairline)]">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-[var(--text-muted)]">
+                        {isAr
+                          ? `أعلى نتيجة: ${formatDigits(best, true)} / ${formatDigits(stageQuestions.length, true)} (${formatDigits(bestPct, true)}%)`
+                          : `Best: ${best} / ${stageQuestions.length} (${bestPct}%)`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[var(--accent-secondary)]">
+                        <span>
+                          {best > 0
+                            ? isAr
+                              ? 'أعد المرحلة'
+                              : 'Retry Stage'
+                            : isAr
+                              ? 'ابدأ المرحلة'
+                              : 'Start Stage'}
+                        </span>
+                        <DirArrow className="w-3.5 h-3.5 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-600 transition-all duration-300"
+                        style={{ width: `${bestPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // Active Stage Question Runner (10 Questions)
+    const stageMeta = YAQEEN_QUIZ_STAGES.find((s) => s.stage === selectedQuizStage)!;
+    const stageQuestions: StagedYaqeenQuizQuestion[] = getQuestionsForStage(selectedQuizStage);
+    const totalQ = stageQuestions.length;
+    const currentQ = stageQuestions[quizIndex] ?? stageQuestions[0];
+    const progressPct = Math.round(((quizIndex + (quizFinished ? 1 : 0)) / Math.max(1, totalQ)) * 100);
+
+    const recordStageBest = (finalScore: number) => {
+      setStageBestScores((prev) => {
+        const currentBest = prev[selectedQuizStage] ?? 0;
+        if (finalScore <= currentBest) return prev;
+        const next = { ...prev, [selectedQuizStage]: finalScore };
+        try {
+          localStorage.setItem('zahed_yaqeen_staged_quiz_best_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    };
 
     const handleSelectOption = (idx: number) => {
       if (selectedOption !== null) return;
       setSelectedOption(idx);
       if (idx === currentQ.correctIndex) {
-        setQuizScore((s) => s + 1);
+        const nextScore = quizScore + 1;
+        setQuizScore(nextScore);
+        recordStageBest(nextScore);
       }
     };
 
@@ -1534,30 +2150,38 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
         setQuizIndex((i) => i + 1);
         setSelectedOption(null);
       } else {
+        recordStageBest(quizScore);
         setQuizFinished(true);
       }
     };
 
-    const handleRestartQuiz = () => {
+    const handleRestartStage = () => {
       setQuizIndex(0);
       setSelectedOption(null);
       setQuizScore(0);
       setQuizFinished(false);
     };
 
-    const relatedArticle = currentQ
+    const relatedArticle = currentQ.relatedArticleId
       ? ALL_YAQEEN_ARTICLES.find((a) => a.id === currentQ.relatedArticleId) || null
       : null;
+    const nextStageNum =
+      selectedQuizStage < 4 ? ((selectedQuizStage + 1) as 1 | 2 | 3 | 4) : null;
 
     return (
       <div ref={topRef} className="space-y-5">
-        {renderSecondaryEmeraldBar(ui.sec5Title, ui.backToHub, openHub)}
+        {renderSecondaryEmeraldBar(
+          isAr ? stageMeta.levelBadgeAr : stageMeta.levelBadgeEn,
+          isAr ? 'كل المراحل الأربع' : 'All 4 Stages',
+          () => setSelectedQuizStage(null),
+          true
+        )}
 
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-8 space-y-6">
           <div className="space-y-2 border-b border-[var(--border-hairline)] pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-                {ui.quizTitle}
+                {isAr ? stageMeta.titleAr : stageMeta.titleEn}
               </h2>
               {!quizFinished && (
                 <span className="text-xs font-bold text-[var(--accent-secondary)]">
@@ -1565,7 +2189,9 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-sm text-[var(--text-secondary)]">{ui.quizSubtitle}</p>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {isAr ? stageMeta.descAr : stageMeta.descEn}
+            </p>
             <div className="h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden mt-2">
               <div
                 className="h-full bg-emerald-600 transition-all duration-300"
@@ -1588,12 +2214,26 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
                 </p>
               </div>
               <div className="text-4xl font-editorial font-bold text-emerald-700 dark:text-emerald-300">
-                {formatDigits(Math.round((quizScore / totalQ) * 100), isAr)}%
+                {formatDigits(Math.round((quizScore / Math.max(1, totalQ)) * 100), isAr)}%
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                {nextStageNum && (
+                  <button
+                    type="button"
+                    onClick={() => startQuizStage(nextStageNum)}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer hover:bg-emerald-800"
+                  >
+                    <span>
+                      {isAr
+                        ? `الانتقال للمرحلة ${formatDigits(nextStageNum, true)}`
+                        : `Continue to Stage ${nextStageNum}`}
+                    </span>
+                    <DirArrow className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleRestartQuiz}
+                  onClick={handleRestartStage}
                   className="px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-sm font-bold inline-flex items-center gap-2 cursor-pointer hover:opacity-95"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -1601,10 +2241,10 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => openSection('doubt-cards')}
+                  onClick={() => setSelectedQuizStage(null)}
                   className="px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] cursor-pointer"
                 >
-                  {ui.sec4Title}
+                  {isAr ? 'العودة للمراحل الأربع' : 'All 4 Stages'}
                 </button>
               </div>
             </div>
@@ -1674,6 +2314,24 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => openArticle(relatedArticle, 'yaqeen-quiz')}
+                        className="text-xs font-bold text-[var(--accent-secondary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{ui.quizOpenRelated}</span>
+                      </button>
+                    ) : currentQ.relatedAtlasQuestionId ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openAtlas(
+                            {
+                              page: 'axis',
+                              axisId: currentQ.relatedAtlasAxisId ?? 'all',
+                              questionId: currentQ.relatedAtlasQuestionId ?? null,
+                            },
+                            'questions-bank'
+                          )
+                        }
                         className="text-xs font-bold text-[var(--accent-secondary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
@@ -1827,182 +2485,423 @@ export const YaqeenProofsWorkspace: React.FC<YaqeenProofsWorkspaceProps> = ({
   }
 
   // =========================================================================
-  // LEVEL 1 — YAQEEN STANDALONE HUB (6 CLEAN EDITORIAL HUB CARDS)
+  // LEVEL 1 — REORGANIZED YAQEEN GATEWAY HUB (CLEAN BUTTONS + CLEAR GUIDES + TESTS AT BOTTOM)
   // =========================================================================
-  const hubCards: Array<{
-    key: YaqeenSectionKey;
+  const totalUnifiedQuestions = (atlasQuestions.length || 100) + totalCount;
+
+  const knowledgeGateways: Array<{
+    id: string;
     title: string;
     desc: string;
     meta: string;
     icon: React.ReactNode;
+    onClick: () => void;
   }> = [
     {
-      key: 'proofs-existence',
-      title: ui.sec1Title,
-      desc: ui.sec1Desc,
-      meta: `${formatDigits(countForAxis('proofs-existence'), isAr)} ${ui.dossiersWord}`,
-      icon: <Compass className="w-5 h-5" />,
+      id: 'questions-bank',
+      title: isAr
+        ? `١. بنك الأسئلة والشبهات الموحّد (${formatDigits(totalUnifiedQuestions, true)} سؤالاً)`
+        : `1. Unified Doubts & Answers Bank (${totalUnifiedQuestions} Q&As)`,
+      desc: isAr
+        ? 'كل الأسئلة والشبهات مجموعة في مكان واحد: ١٠٠ سؤال وجواب محرّر في ٩ محاور بـ ٩ لغات + ٢٢ بطاقة جواب حاسم قابلة للطباعة والتنزيل (PNG / PDF).'
+        : 'All questions unified in one place: 100 curated Q&As across 9 pillars in 9 languages plus 22 exportable PNG/PDF decisive answer cards.',
+      meta: isAr
+        ? `${formatDigits(atlasCategories.length, true)} محاور + ${formatDigits(totalCount, true)} بطاقة`
+        : `${atlasCategories.length} Pillars + ${totalCount} Cards`,
+      icon: <Layers className="w-5 h-5" />,
+      onClick: () => openSection('questions-bank'),
     },
     {
-      key: 'prophethood-quran',
-      title: ui.sec2Title,
-      desc: ui.sec2Desc,
-      meta: `${formatDigits(countForAxis('prophethood-quran'), isAr)} ${ui.dossiersWord}`,
+      id: 'encyclopedias',
+      title: isAr
+        ? '٢. الموسوعات والكتب الأزهرية الحية'
+        : '2. Live Al-Azhar Encyclopedias & Books',
+      desc: isAr
+        ? 'ادخل هنا لتجد أمهات موسوعات الرد على الشبهات والفكر والتراث والفتاوى (بيان الإسلام، الشيخ الشعراوي، الإمام الطنطاوي، الغزالي، عمارة، هبّنكة، د. رشدي، المكتبة التراثية، وإتقان) بقارئ كتاب كامل.'
+        : 'Browse complete refutation encyclopedias and Al-Azhar scholarly books (Bayan, Al-Shaarawi, Tantawi, Al-Ghazali, Emara, Rushdy, classical library, and Itqan) with a full reader.',
+      meta: isAr
+        ? `${formatDigits(AZHAR_ENCYCLOPEDIAS.length, true)} موسوعة وكتاباً`
+        : `${AZHAR_ENCYCLOPEDIAS.length} Encyclopedias`,
+      icon: <Library className="w-5 h-5" />,
+      onClick: () => openAtlas({ page: 'encyclopedias' }, 'hub'),
+    },
+    {
+      id: 'foundational-book',
+      title: isAr
+        ? '٣. موسوعة براهين الزاهد التأصيلية (٧ فصول)'
+        : '3. Al-Zahid Foundational Proofs Book (7 Chapters)',
+      desc: isAr
+        ? 'مؤلَّف تأصيلي مرتّب يجمع فصول نشأة الكون ووجود الله، آدم وبناء الكعبة، عيسى ومريم، حفظ القرآن والسنة، متشابهات الآيات، الآيات الكونية، ومقاصد الشريعة — كلها معاً ككتاب واحد بلا تشتيت.'
+        : 'A cohesive 7-chapter foundational book uniting cosmic origins, Prophet Adam & Kaaba, Jesus & Mary, Quran & Sunnah preservation, Mutashabihat, cosmic verses, and Shariah ethics.',
+      meta: isAr
+        ? `${formatDigits(YAQEEN_CHAPTERS.length, true)} فصول · ${formatDigits(totalCount, true)} دراسة`
+        : `${YAQEEN_CHAPTERS.length} Chapters · ${totalCount} Studies`,
       icon: <BookOpen className="w-5 h-5" />,
+      onClick: () => openSection('foundational-book'),
     },
     {
-      key: 'modern-doubts',
-      title: ui.sec3Title,
-      desc: ui.sec3Desc,
-      meta: `${formatDigits(countForAxis('modern-doubts'), isAr)} ${ui.dossiersWord}`,
-      icon: <Scale className="w-5 h-5" />,
+      id: 'academy',
+      title: isAr
+        ? '٤. أكاديمية المناظرات المرئية والحلقات'
+        : '4. Visual Debates & Episodes Academy',
+      desc: isAr
+        ? 'مسرح عرض مدمج يجمع مناظرات وحلقات كبار العلماء (شيخ الأزهر، الشعراوي، أحمد ديدات، النابلسي، عبد الله رشدي، هيثم طلعت وغيرهم) مع التفريغ النصي والأفكار الرئيسية.'
+        : 'Integrated theater of major scholar debates and youth episodes with full transcripts, key takeaways, and direct source links.',
+      meta: isAr
+        ? `${formatDigits(VISUAL_DEBATE_EPISODES.length, true)} حلقة ومناظرة`
+        : `${VISUAL_DEBATE_EPISODES.length} Episodes`,
+      icon: <PlayCircle className="w-5 h-5" />,
+      onClick: () => openAtlas({ page: 'academy' }, 'hub'),
     },
     {
-      key: 'doubt-cards',
-      title: ui.sec4Title,
-      desc: ui.sec4Desc,
-      meta: `${formatDigits(totalCount, isAr)} ${ui.cardsWord}`,
+      id: 'calm-dialogue',
+      title: isAr
+        ? '٥. دليل الحوار الهادئ وقواعد الرد بالحكمة'
+        : '5. Calm Dialogue & Wise Refutation Guide',
+      desc: isAr
+        ? 'خطوات عملية واضحة لإدارة الحوار الهادئ مع من يطرح شبهة في جلسة أو نقاش، وكيف تفكّك المغالطة وتثبت الدليل بلطف وعلم.'
+        : 'Practical step-by-step guides for responding calmly and wisely when doubts arise in conversation, dismantling fallacies with clarity.',
+      meta: isAr ? 'أدلة حوار عملية' : 'Practical Guides',
       icon: <ShieldCheck className="w-5 h-5" />,
+      onClick: () => openAtlas({ page: 'immunity', immunityTab: 'dialogue' }, 'hub'),
     },
     {
-      key: 'yaqeen-quiz',
-      title: ui.sec5Title,
-      desc: ui.sec5Desc,
-      meta: `${formatDigits(YAQEEN_MASTERY_QUIZ.length, isAr)} ${ui.questionsWord}`,
+      id: 'methodology',
+      title: isAr
+        ? '٦. المنهجية، خريطة اليقين، المعجم وحالات الشباب'
+        : '6. Methodology, Certainty Path, Glossary & Youth Cases',
+      desc: isAr
+        ? 'خارطة التدرّج إلى اليقين خطوة بخطوة، المعجم المصطلحي الأزهري، وقضايا وتجارب واقعية من حياة الشباب مع التشخيص والعلاج.'
+        : 'Step-by-step Certainty Path, Al-Azhar scholarly glossary, and real-world youth case studies with diagnostic clarity.',
+      meta: isAr ? 'خريطة + معجم + حالات' : 'Path + Glossary + Cases',
+      icon: <Compass className="w-5 h-5" />,
+      onClick: () => openAtlas({ page: 'methodology' }, 'hub'),
+    },
+    {
+      id: 'bookmarks',
+      title: isAr
+        ? '٧. حقيبة الدارس والمحفوظات (أوفلاين HTML / PDF)'
+        : '7. Offline Study Bag & Saved Q&As (HTML / PDF)',
+      desc: isAr
+        ? 'احفظ الأسئلة التي تهمك أو صدّر محوراً كاملاً في كتيّب HTML مستقل أو ملف PDF للطباعة والمراجعة بدون إنترنت.'
+        : 'Save important Q&As or export a full pillar into an offline HTML study booklet or printable PDF.',
+      meta: isAr ? 'تصدير HTML / PDF' : 'Offline HTML / PDF',
+      icon: <Briefcase className="w-5 h-5" />,
+      onClick: () => openAtlas({ page: 'bookmarks' }, 'hub'),
+    },
+  ];
+
+  const evaluationAndTracksCards: Array<{
+    id: string;
+    title: string;
+    desc: string;
+    meta: string;
+    icon: React.ReactNode;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'staged-quiz',
+      title: isAr
+        ? `١. اختبارات ترسيخ اليقين المتدرّجة (${formatDigits(YAQEEN_QUIZ_STAGES.length, true)} مراحل · ${formatDigits(ALL_STAGED_YAQEEN_QUIZ.length, true)} سؤالاً)`
+        : `1. Progressive Certainty Quiz (${YAQEEN_QUIZ_STAGES.length} Stages · ${ALL_STAGED_YAQEEN_QUIZ.length} Qs)`,
+      desc: isAr
+        ? 'تدرّج في قياس فهمك عبر ٤ مراحل متصاعدة (التمهيدي ← المتوسط ← المتقدم ← الإتقاني) مع التفسير العلمي الفوري، وحفظ أعلى نتيجة لكل مرحلة.'
+        : 'Test and deepen your certainty across 4 progressive levels (Foundation → Intermediate → Advanced → Mastery) with instant explanations and saved best scores.',
+      meta: isAr
+        ? `${formatDigits(YAQEEN_QUIZ_STAGES.length, true)} مراحل · ${formatDigits(ALL_STAGED_YAQEEN_QUIZ.length, true)} سؤالاً`
+        : `${YAQEEN_QUIZ_STAGES.length} Stages · ${ALL_STAGED_YAQEEN_QUIZ.length} Qs`,
       icon: <Lightbulb className="w-5 h-5" />,
+      onClick: () => openSection('yaqeen-quiz'),
     },
     {
-      key: 'tracks',
-      title: ui.sec6Title,
-      desc: ui.sec6Desc,
-      meta: `${formatDigits(YAQEEN_GUIDED_TRACKS.length, isAr)} ${ui.tracksWord}`,
+      id: 'tracks',
+      title: isAr
+        ? `٢. مسارات اليقين وشهادات الإتمام المعتمدة (${formatDigits(YAQEEN_GUIDED_TRACKS.length, true)} مسارات)`
+        : `2. Certified Guided Tracks & HD Certificates (${YAQEEN_GUIDED_TRACKS.length} Tracks)`,
+      desc: isAr
+        ? 'مسارات قراءة موجّهة ومتدرّجة للشباب والدارسين — أكمل محطات كل مسار لتحصل على شهادة إتمام عالية الدقة باسمك.'
+        : 'Guided study tracks for youth and students—complete each track’s readings to earn an HD completion certificate in your name.',
+      meta: isAr
+        ? `${formatDigits(YAQEEN_GUIDED_TRACKS.length, true)} مسارات بشهادة`
+        : `${YAQEEN_GUIDED_TRACKS.length} Certified Tracks`,
       icon: <GraduationCap className="w-5 h-5" />,
+      onClick: () => openSection('tracks'),
     },
   ];
 
   return (
-    <div ref={topRef} className="space-y-6">
+    <div ref={topRef} className="space-y-7">
       <ContinueReadingBanner sectionId="yaqeen" />
 
       <PageBriefTipCard
-        pageKey="yaqeen_constitution_tip_v2"
-        titleAr="موسوعة اليقين والرد على الشبهات"
-        titleEn="Yaqeen & Answering Doubts Encyclopedia"
-        bodyAr="اختر أي قسم ليُفتح في صفحة مستقلة كاملة — كل دليل مزوّد ببطاقة الشبهة والجواب الحاسم، والقراءة الصوتية بـ ٩ لغات مع تلاوة الآيات بصوت الشيخ محمد جبريل، والتفسير الفوري، والتصدير كصورة وPDF."
-        bodyEn="Open any section in its own clean standalone view—every proof includes an Official Doubt & Answer Dossier Card, 9-language narration with Sheikh Muhammad Jibril recitation, instant Tafsir, and HD Image/PDF export."
+        pageKey="yaqeen_constitution_tip_v4"
+        titleAr="بوابة اليقين والبراهين للرد على الشبهات"
+        titleEn="Certainty, Proofs & Answering Doubts Gateway"
+        bodyAr="كل بوابة هنا تفتح في صفحتها المستقلة بوضوح وترتيب: ابدأ ببنك الأسئلة الموحّد (١٢٢ سؤالاً وبطاقة)، أو الموسوعات الأزهرية، أو كتاب براهين الزاهد، أو المناظرات المرئية — وفي أسفل الصفحة تجد الاختبارات المتدرّجة (٤ مراحل) ومسارات الشهادات."
+        bodyEn="Each gateway below opens on its own clean page: explore the unified 122 Q&A bank, live Al-Azhar encyclopedias, Al-Zahid’s 7-chapter proofs book, or visual debates—and find the 4-stage mastery quiz and certified tracks at the bottom."
       />
 
-      {/* COMPACT SEARCH & READING PROGRESS BAR */}
+      {/* UNIFIED COMPACT SEARCH, STATS & ASK RAFIQI BAR */}
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={copy.searchPlaceholder}
+              placeholder={
+                isAr
+                  ? 'ابحث في ١٢٢ سؤالاً ودليلاً (الإلحاد، القدر، الوسواس، الفتور، التثليث، الميراث، حفظ القرآن)...'
+                  : 'Search 122 vetted Q&As & proofs (atheism, Qadar, waswas, miracles, Quran, ethics)...'
+              }
               className="w-full ps-10 pe-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--zahed-gold)]"
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSavedOnly((v) => !v)}
-            className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
-              savedOnly
-                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold-soft)] text-[var(--text-primary)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
-            <span>
-              {uiExtra.savedOnlyLabel} ({formatDigits(bookmarkedIds.length, isAr)})
-            </span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('zahed:open-rafiqi', {
+                    detail: {
+                      prompt:
+                        searchQuery.trim() ||
+                        (isAr
+                          ? 'أريد سؤالك عن شبهة أو دليل في اليقين والبراهين'
+                          : 'I have a question in Certainty & Answering Doubts'),
+                    },
+                  })
+                )
+              }
+              className="px-3.5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-95 transition-opacity"
+            >
+              <MessageCircleHeart className="w-3.5 h-3.5" />
+              <span>{isAr ? 'اسأل رفيقي' : 'Ask Rafiqi'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSavedOnly((v) => !v)}
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                savedOnly
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold-soft)] text-[var(--text-primary)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
+              }`}
+            >
+              <Bookmark className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+              <span>
+                {uiExtra.savedOnlyLabel} ({formatDigits(bookmarkedIds.length, isAr)})
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
           <span className="font-semibold">
-            {uiExtra.progressLabel}: {formatDigits(readIds.length, isAr)} / {formatDigits(totalCount, isAr)} ({formatDigits(readPercent, isAr)}%)
+            {isAr
+              ? `${formatDigits(totalUnifiedQuestions, true)} سؤالاً وبطاقة · ${formatDigits(AZHAR_ENCYCLOPEDIAS.length, true)} موسوعة أزهرية · ${formatDigits(YAQEEN_CHAPTERS.length, true)} فصول تأصيلية · ${formatDigits(VISUAL_DEBATE_EPISODES.length, true)} حلقة مرئية · ${formatDigits(YAQEEN_QUIZ_STAGES.length, true)} مراحل اختبار`
+              : `${totalUnifiedQuestions} Q&As & Cards · ${AZHAR_ENCYCLOPEDIAS.length} Azhar Libraries · ${YAQEEN_CHAPTERS.length} Foundational Chapters · ${VISUAL_DEBATE_EPISODES.length} Episodes · ${YAQEEN_QUIZ_STAGES.length} Quiz Stages`}
           </span>
-          <div className="w-32 sm:w-48 h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
-            <div
-              className="h-full bg-emerald-600 transition-all duration-300"
-              style={{ width: `${readPercent}%` }}
-            />
+          <div className="flex items-center gap-2">
+            <span className="font-semibold">
+              {uiExtra.progressLabel}: {formatDigits(readPercent, isAr)}%
+            </span>
+            <div className="w-24 sm:w-36 h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+              <div
+                className="h-full bg-emerald-600 transition-all duration-300"
+                style={{ width: `${readPercent}%` }}
+              />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* INSTANT SEARCH / SAVED RESULTS */}
+      {/* UNIFIED INSTANT SEARCH RESULTS (BOTH 100 ATLAS Q&As + 22 DOSSIER PROOFS) */}
       {(searchQuery.trim() || savedOnly) && (
-        <section className="space-y-3">
-          {filteredHubArticles.length === 0 ? (
+        <section className="space-y-4">
+          {filteredAtlasQuestions.length === 0 && filteredHubArticles.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--text-secondary)]">
               {isAr
-                ? 'لا توجد نتائج مطابقة لبحثك حالياً — جرّب كلمات مثل: التوحيد، القدر، الفطرة، المعجزات، حفظ القرآن.'
-                : 'No matching proofs found—try terms like: Tawheed, Qadar, Fitrah, miracles, Quran preservation.'}
+                ? 'لا توجد نتائج مطابقة لبحثك حالياً — جرّب كلمات مثل: التوحيد، القدر، الوسواس، الفتور، التثليث، المعجزات، حفظ القرآن.'
+                : 'No matching proofs found—try terms like: Tawheed, Qadar, waswas, trinity, miracles, Quran preservation.'}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {filteredHubArticles.map((article) => (
-                <button
-                  key={article.id}
-                  type="button"
-                  onClick={() => openArticle(article, 'hub')}
-                  className="group text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 sm:p-5 space-y-2 cursor-pointer transition-colors"
-                >
-                  <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
-                    {article.quranRef[locale] || article.quranRef.en}
-                  </div>
-                  <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors">
-                    {article.title[locale] || article.title.en}
+            <>
+              {filteredAtlasQuestions.length > 0 && (
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-bold text-[var(--accent-secondary)] px-1">
+                    {isAr
+                      ? `نتائج الأسئلة المحرّرة (${formatDigits(filteredAtlasQuestions.length, true)})`
+                      : `Curated Q&A Matches (${filteredAtlasQuestions.length})`}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2">
-                    {article.question[locale] || article.question.en}
-                  </p>
-                </button>
-              ))}
-            </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {filteredAtlasQuestions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() =>
+                          openAtlas(
+                            {
+                              page: 'axis',
+                              axisId: item.category_id,
+                              questionId: item.id,
+                            },
+                            'questions-bank'
+                          )
+                        }
+                        className="group text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 space-y-1.5 cursor-pointer transition-colors"
+                      >
+                        <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                          {item.category}
+                        </div>
+                        <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors">
+                          {item.question_title}
+                        </h4>
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                          {item.tldr_summary}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {filteredHubArticles.length > 0 && (
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-bold text-[var(--accent-secondary)] px-1">
+                    {isAr
+                      ? `ملفات البراهين والبطاقات الحاسمة (${formatDigits(filteredHubArticles.length, true)})`
+                      : `Proof Dossiers & Cards (${filteredHubArticles.length})`}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {filteredHubArticles.map((article) => (
+                      <button
+                        key={article.id}
+                        type="button"
+                        onClick={() => openArticle(article, 'hub')}
+                        className="group text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 space-y-1.5 cursor-pointer transition-colors"
+                      >
+                        <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                          {article.quranRef[locale] || article.quranRef.en}
+                        </div>
+                        <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors">
+                          {article.title[locale] || article.title.en}
+                        </h4>
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                          {article.question[locale] || article.question.en}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
 
-      {/* 6 CLEAN EDITORIAL HUB CARDS */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {hubCards.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => openSection(item.key)}
-            className="group text-start rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors shadow-xs"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
-                  {item.icon}
+      {/* PART I — CLEAN GATEWAY BUTTONS FOR ALL YAQEEN KNOWLEDGE SECTIONS */}
+      <section className="space-y-4">
+        <div className="space-y-1 border-b border-[var(--border-hairline)] pb-3">
+          <p className="text-xs font-bold text-[var(--accent-secondary)]">
+            {isAr
+              ? 'أولاً · بوابات المعرفة والمكتبة (كل قسم يفتح في صفحته المستقلة)'
+              : 'Part I · Knowledge & Library Gateways (Each Opens Standalone)'}
+          </p>
+          <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+            {isAr
+              ? 'اختر البوابة التي تريد تصفّحها'
+              : 'Choose a Gateway to Explore'}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {knowledgeGateways.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="group text-start rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors shadow-xs"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </div>
+                  <span className="text-xs font-bold text-[var(--accent-secondary)]">
+                    {item.meta}
+                  </span>
                 </div>
-                <span className="text-xs font-bold text-[var(--accent-secondary)]">
-                  {item.meta}
-                </span>
+
+                <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                  {item.title}
+                </h3>
+
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {item.desc}
+                </p>
               </div>
 
-              <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
-                {item.title}
-              </h2>
+              <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--accent-secondary)]">
+                <span>{ui.openSection}</span>
+                <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
 
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                {item.desc}
-              </p>
-            </div>
+      {/* PART II (AT THE VERY BOTTOM) — STAGED MASTERY QUIZ & CERTIFIED TRACKS */}
+      <section className="space-y-4 pt-2">
+        <div className="space-y-1 border-b border-[var(--border-hairline)] pb-3">
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            {isAr
+              ? 'ثانياً · التقييم وترسيخ اليقين والشهادات المعتمدة'
+              : 'Part II · Staged Evaluation & Certified Tracks'}
+          </p>
+          <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+            {isAr
+              ? 'اختبر يقينك عبر ٤ مراحل واحصل على شهادة الإتمام'
+              : 'Test Your Certainty Across 4 Stages & Earn Your Certificate'}
+          </h2>
+        </div>
 
-            <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--accent-secondary)]">
-              <span>{ui.openSection}</span>
-              <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-        ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {evaluationAndTracksCards.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="group text-start rounded-3xl border border-emerald-700/35 bg-emerald-950/[0.03] dark:bg-emerald-900/20 hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors shadow-xs"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-800 text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </div>
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    {item.meta}
+                  </span>
+                </div>
+
+                <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
+                  {item.title}
+                </h3>
+
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <span>{ui.openSection}</span>
+                <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+              </div>
+            </button>
+          ))}
+        </div>
       </section>
 
       <YaqeenCertificateModal track={certTrack} onClose={() => setCertTrack(null)} />

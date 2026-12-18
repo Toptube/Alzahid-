@@ -154,6 +154,12 @@ export default defineConfig(({command}) => {
             if (id.includes('/src/data/yaqeen')) {
               return 'data-yaqeen';
             }
+            if (id.includes('/src/yaqeen-atlas/data/visualDebates')) {
+              return 'data-yaqeen-debates';
+            }
+            if (id.includes('/src/yaqeen-atlas/data/azharEncyclopedias')) {
+              return 'data-yaqeen-library';
+            }
             if (id.includes('/src/data/buds')) {
               return 'data-buds';
             }
