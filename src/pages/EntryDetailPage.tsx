@@ -286,8 +286,8 @@ export const EntryDetailPage: React.FC<EntryDetailPageProps> = ({ entryId }) => 
         </div>
       </div>
 
-      {/* Main Scholarly Article Surface */}
-      <article className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-9 space-y-6">
+      {/* Main Scholarly Article — Open Editorial Canvas (Zero Box-in-Box) */}
+      <article className="space-y-6">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           {encyclopedia && (
             <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-secondary)]">
@@ -296,11 +296,11 @@ export const EntryDetailPage: React.FC<EntryDetailPageProps> = ({ entryId }) => 
             </span>
           )}
           <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-          <span className="px-2.5 py-0.5 rounded-md border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--text-primary)] font-semibold">
+          <span className="px-2.5 py-0.5 rounded-md border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold">
             {t.layers[entry.knowledgeLayer]?.title || entry.knowledgeLayer}
           </span>
           {entry.surahNumber && (
-            <span className="px-2.5 py-0.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] tabular-nums">
               {isAr
                 ? `سورة ${entry.surahNameAr || entry.surahNumber} · آية ${entry.ayahNumber}${entry.ayahEndNumber ? `–${entry.ayahEndNumber}` : ''}`
                 : `Surah ${entry.surahNumber} · Ayah ${entry.ayahNumber}${entry.ayahEndNumber ? `–${entry.ayahEndNumber}` : ''}`}
@@ -319,10 +319,10 @@ export const EntryDetailPage: React.FC<EntryDetailPageProps> = ({ entryId }) => 
         {isAr ? (
           <section
             dir="rtl"
-            className={`rounded-2xl border p-5 sm:p-7 space-y-3 ${
+            className={`rounded-2xl border p-4 sm:p-7 space-y-3 ${
               isScripture
-                ? 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60'
+                ? 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
             }`}
           >
             {isScripture && (

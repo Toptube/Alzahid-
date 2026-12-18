@@ -1,5 +1,9 @@
 import { normalizeArabicText } from './arabicSearch';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
+import {
+  AZHAR_BOOKS,
+  AZHAR_ENCYCLOPEDIAS,
+} from '../yaqeen-atlas/data/azharEncyclopedias';
 import type { AppRoute } from '../types/zahed';
 import type { AppLocale } from '../i18n/languages';
 
@@ -156,6 +160,16 @@ export type VoiceCommandAction =
       kind: 'app_control';
       control:
         | 'go_back'
+        | 'go_forward'
+        | 'scroll_down'
+        | 'scroll_up'
+        | 'scroll_top'
+        | 'open_prayer_popup'
+        | 'close_prayer_popup'
+        | 'open_founder_letter'
+        | 'close_founder_letter'
+        | 'close_active_modal'
+        | 'refresh_app'
         | 'dark_mode'
         | 'light_mode'
         | 'bigger_font'
@@ -1044,13 +1058,93 @@ export function resolveVoiceNavigationCommand(
     }
   }
 
-  // 2c. Hands-Free App Controls (Back / Theme / Font Size / Language Switch)
-  if (/^(ارجع|رجوع|ارجع ورا|الخطوة اللي قبلها|go back|back)$/.test(norm)) {
+  // 2c. Complete Hands-Free App Controls (Back / Forward / Scroll / Popups / Modals / Refresh / Theme / Font Size / Language Switch)
+  if (/^(ارجع|رجوع|ارجع ورا|الخطوة اللي قبلها|الصفحة اللي فاتت|go back|back)$/.test(norm)) {
     return {
       kind: 'app_control',
       control: 'go_back',
       confirmAr: 'حاضر، رجعتلك للخطوة السابقة.',
       confirmEn: 'Going back to the previous page.',
+    };
+  }
+  if (/^(تقدم|اطلع قدام|الخطوة اللي بعدها|قدام|go forward|forward)$/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'go_forward',
+      confirmAr: 'حاضر، انتقلتلك للخطوة التالية.',
+      confirmEn: 'Going forward to the next page.',
+    };
+  }
+  if (/(انزل لتحت|انزل تحت|انزل شوية|مرر لاسفل|scroll down)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'scroll_down',
+      confirmAr: 'حاضر، نزلتلك في الصفحة شوية.',
+      confirmEn: 'Scrolling down the page.',
+    };
+  }
+  if (/(اطلع لفوق|اطلع فوق|اطلع شوية|مرر لاعلى|scroll up)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'scroll_up',
+      confirmAr: 'حاضر، طلعتلك لفوق في الصفحة.',
+      confirmEn: 'Scrolling up the page.',
+    };
+  }
+  if (/(اول الصفحة|اعلى الصفحة|اطلع فوق خالص|فوق خالص|scroll to top|top of page)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'scroll_top',
+      confirmAr: 'حاضر، رجعتلك لأول الصفحة.',
+      confirmEn: 'Scrolled to the top of the page.',
+    };
+  }
+  if (/(اقفل|اغلق|قفل|close).*(مواقيت الصلاة|سجادة الصلاة|نافذة الصلاة|prayer popup|prayer times)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'close_prayer_popup',
+      confirmAr: 'حاضر، أغلقتلك نافذة مواقيت الصلاة.',
+      confirmEn: 'Closed the Prayer Times popup.',
+    };
+  }
+  if (/(افتح|اعرض|وريني|اضغط على|دوس على|open|show).*(سجادة الصلاة|نافذة مواقيت|مواقيت الصلاة اليوم|مواقيت اليوم|prayer popup)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'open_prayer_popup',
+      confirmAr: 'حاضر، فتحتلك نافذة مواقيت الصلاة لليوم.',
+      confirmEn: 'Opened today’s Prayer Times popup.',
+    };
+  }
+  if (/(اقفل|اغلق|قفل|close).*(رسالة الزاهد|رسالتي|الرسالة|الظرف|founder letter|letter)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'close_founder_letter',
+      confirmAr: 'حاضر، أغلقتلك رسالة الزاهد.',
+      confirmEn: 'Closed the Al-Zahid message.',
+    };
+  }
+  if (/(افتح|اعرض|اقرا|وريني|open|read).*(رسالة الزاهد|رسالتي|رسالة المؤسس|الظرف|founder letter)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'open_founder_letter',
+      confirmAr: 'حاضر، فتحتلك رسالة الزاهد.',
+      confirmEn: 'Opened the message from Al-Zahid.',
+    };
+  }
+  if (/(اقفل النافذة|اغلق النافذة|اقفل المودال|اقفل الشاشة المنبثقة|close modal|close popup|dismiss)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'close_active_modal',
+      confirmAr: 'حاضر، أغلقتلك النافذة المفتوحة.',
+      confirmEn: 'Closed the active window.',
+    };
+  }
+  if (/(حدث التطبيق|تحديث التطبيق|امسح الكاش|مسح الكاش|ريفريش|اعمل تحديث|refresh app|clear cache|update app)/.test(norm)) {
+    return {
+      kind: 'app_control',
+      control: 'refresh_app',
+      confirmAr: 'حاضر، جاري مسح الكاش القديم وتحديث التطبيق بأحدث نسخة الآن.',
+      confirmEn: 'Clearing cache and refreshing to the latest version now.',
     };
   }
   if (/(الوضع الليلي|الوضع المظلم|دارك مود|خليه ليل|dark mode|night mode)/.test(norm)) {
@@ -1356,6 +1450,55 @@ export function resolveVoiceNavigationCommand(
     };
   }
 
+  // 5b. Direct Global Word Search Voice Command ("ابحث عن ...", "دور على ...", "search for ...")
+  const searchMatch = rawText
+    .trim()
+    .match(/^(?:ابحث عن|ابحث لي عن|دور على|دور لي على|دورلي على|اعمل بحث عن|افتح البحث عن|search for|search about|find in encyclopedia)\s+(.{2,})$/i);
+  if (searchMatch) {
+    const searchQuery = searchMatch[1].trim();
+    return {
+      kind: 'navigate',
+      route: { view: 'search', query: searchQuery },
+      confirmAr: `حاضر، فتحتلك البحث الشامل في الموسوعة عن «${searchQuery}».`,
+      confirmEn: `Opened Global Encyclopedia Search for "${searchQuery}".`,
+    };
+  }
+
+  // 5c. Direct Voice Launch of ANY of the 62 Al-Azhar Encyclopedias or 85 Full Books
+  if (hasOpenIntent(norm, rawLower) && /(كتاب|موسوعة|موسوعه|مجلد|book|encyclopedia)/.test(norm)) {
+    for (const azEnc of AZHAR_ENCYCLOPEDIAS) {
+      const cleanTitle = normalizeArabicText(azEnc.titleByLang.ar || '');
+      if (cleanTitle.length >= 6 && norm.includes(cleanTitle)) {
+        const firstBookId = azEnc.volumeIds[0];
+        return {
+          kind: 'navigate',
+          route: {
+            view: 'encyclopedia',
+            slug: 'yaqeen',
+            branchId: firstBookId ? `book:${firstBookId}:0` : 'encyclopedias',
+          },
+          confirmAr: `حاضر، فتحتلك «${azEnc.titleByLang.ar}» الآن.`,
+          confirmEn: `Opened "${azEnc.titleByLang.en || azEnc.titleByLang.ar}" now.`,
+        };
+      }
+    }
+    for (const book of AZHAR_BOOKS) {
+      const cleanBook = normalizeArabicText(book.titleByLang.ar || '');
+      if (cleanBook.length >= 6 && norm.includes(cleanBook)) {
+        return {
+          kind: 'navigate',
+          route: {
+            view: 'encyclopedia',
+            slug: 'yaqeen',
+            branchId: `book:${book.id}:0`,
+          },
+          confirmAr: `حاضر، فتحتلك كتاب «${book.titleByLang.ar}» الآن.`,
+          confirmEn: `Opened "${book.titleByLang.en || book.titleByLang.ar}" now.`,
+        };
+      }
+    }
+  }
+
   const routes: Array<{
     patterns: string[];
     route: AppRoute;
@@ -1368,11 +1511,176 @@ export function resolveVoiceNavigationCommand(
       confirmAr: 'تم الرجوع إلى الصفحة الرئيسية لموسوعة الزاهد.',
       confirmEn: 'Returned to the Al-Zahid home page.',
     },
+    // Yaqeen & Al-Azhar Encyclopedias / Books / 100 Q&As / Academy / Immunity Tracks
+    {
+      patterns: ['الموسوعات الازهرية', 'موسوعات الازهر', 'موسوعة الكتب الازهرية', 'كتب الازهر', 'بيان الاسلام', 'مكتبة اليقين', 'azhar encyclopedias', 'azhar books'],
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'encyclopedias' },
+      confirmAr: 'فتحتلك قسم الموسوعات والكتب الأزهرية الكاملة في اليقين والبراهين.',
+      confirmEn: 'Opened Al-Azhar Full Encyclopedias & Books in Certainty & Proofs.',
+    },
+    {
+      patterns: ['المائة سؤال', 'الـ 100 سؤال', '100 سؤال', 'مئة سؤال', 'مية سؤال', 'الاسئلة الشاملة', 'اسئلة اليقين', '100 questions'],
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'all-questions' },
+      confirmAr: 'فتحتلك موسوعة الـ ١٠٠ سؤال وجواب في اليقين والبراهين.',
+      confirmEn: 'Opened the 100 Q&As in Certainty & Proofs.',
+    },
+    {
+      patterns: ['اكاديمية المناظرات', 'المناظرات المرئية', 'المناظرات', 'ديدات', 'ذاكر نايك', 'debates academy', 'visual debates'],
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'academy' },
+      confirmAr: 'فتحتلك أكاديمية المناظرات المرئية في اليقين والبراهين.',
+      confirmEn: 'Opened the Visual Debates Academy.',
+    },
+    {
+      patterns: ['اختبار اليقين', 'ترسيخ اليقين', 'مسارات اليقين', 'الحصانة الفكرية', 'شهادات اليقين', 'الحوار الهادئ', 'yaqeen quiz', 'certainty tracks'],
+      route: { view: 'encyclopedia', slug: 'yaqeen', branchId: 'immunity' },
+      confirmAr: 'فتحتلك اختبار ترسيخ اليقين ومسارات الحصانة الفكرية.',
+      confirmEn: 'Opened the Certainty Quiz & Intellectual Immunity tracks.',
+    },
+    {
+      patterns: ['اليقين والبراهين', 'موسوعة اليقين', 'اليقين', 'الرد على الشبهات', 'الشبهات', 'yaqeen', 'certainty', 'doubts'],
+      route: { view: 'encyclopedia', slug: 'yaqeen' },
+      confirmAr: 'فتحتلك موسوعة اليقين والبراهين والرد على الشبهات.',
+      confirmEn: 'Opened the Certainty & Proofs Encyclopedia.',
+    },
+    // All 18 Grand Scholars by name!
+    {
+      patterns: ['احمد الطيب', 'الامام الاكبر', 'شيخ الازهر', 'ahmed el tayeb'],
+      route: { view: 'scholar', scholarId: 'ahmed-el-tayeb' },
+      confirmAr: 'فتحتلك موسوعة فضيلة الإمام الأكبر أ.د. أحمد الطيب.',
+      confirmEn: 'Opened Grand Imam Prof. Dr. Ahmed El-Tayeb’s encyclopedia.',
+    },
+    {
+      patterns: ['الشعراوي', 'الشيخ الشعراوي', 'الامام الشعراوي', 'خواطر الشعراوي', 'shaarawi'],
+      route: { view: 'scholar', scholarId: 'shaarawi' },
+      confirmAr: 'فتحتلك موسوعة الإمام محمد متولي الشعراوي.',
+      confirmEn: 'Opened Imam Muhammad Metwalli Al-Shaarawi’s encyclopedia.',
+    },
+    {
+      patterns: ['مصطفى محمود', 'دكتور مصطفى محمود', 'العلم والايمان', 'mustafa mahmoud'],
+      route: { view: 'scholar', scholarId: 'mustafa-mahmoud' },
+      confirmAr: 'فتحتلك موسوعة الدكتور مصطفى محمود.',
+      confirmEn: 'Opened Dr. Mustafa Mahmoud’s encyclopedia.',
+    },
+    {
+      patterns: ['الشيخ محمد الغزالي', 'محمد الغزالي', 'muhammad ghazali'],
+      route: { view: 'scholar', scholarId: 'muhammad-ghazali' },
+      confirmAr: 'فتحتلك موسوعة الشيخ محمد الغزالي.',
+      confirmEn: 'Opened Sheikh Muhammad Al-Ghazali’s encyclopedia.',
+    },
+    {
+      patterns: ['السيد سابق', 'الشيخ السيد سابق', 'sayyid sabiq'],
+      route: { view: 'scholar', scholarId: 'sayyid-sabiq' },
+      confirmAr: 'فتحتلك موسوعة الشيخ السيد سابق.',
+      confirmEn: 'Opened Sheikh Sayyid Sabiq’s encyclopedia.',
+    },
+    {
+      patterns: ['محمود شلتوت', 'الامام شلتوت', 'شلتوت', 'shaltout'],
+      route: { view: 'scholar', scholarId: 'shaltout' },
+      confirmAr: 'فتحتلك موسوعة الإمام الأكبر محمود شلتوت.',
+      confirmEn: 'Opened Grand Imam Mahmoud Shaltout’s encyclopedia.',
+    },
+    {
+      patterns: ['ابو زهرة', 'الامام ابو زهرة', 'محمد ابو زهرة', 'abu zahra'],
+      route: { view: 'scholar', scholarId: 'abu-zahra' },
+      confirmAr: 'فتحتلك موسوعة الإمام محمد أبو زهرة.',
+      confirmEn: 'Opened Imam Muhammad Abu Zahra’s encyclopedia.',
+    },
+    {
+      patterns: ['عبد الحليم محمود', 'الامام عبد الحليم محمود', 'abdel halim mahmoud'],
+      route: { view: 'scholar', scholarId: 'abdelhalim-mahmoud' },
+      confirmAr: 'فتحتلك موسوعة الإمام الأكبر عبد الحليم محمود.',
+      confirmEn: 'Opened Grand Imam Abdel-Halim Mahmoud’s encyclopedia.',
+    },
+    {
+      patterns: ['سيد طنطاوي', 'الامام طنطاوي', 'الوسيط في التفسير', 'tantawi'],
+      route: { view: 'scholar', scholarId: 'tantawi' },
+      confirmAr: 'فتحتلك موسوعة الإمام الأكبر محمد سيد طنطاوي.',
+      confirmEn: 'Opened Grand Imam Muhammad Sayyid Tantawi’s encyclopedia.',
+    },
+    {
+      patterns: ['عبد الله دراز', 'الشيخ دراز', 'النبا العظيم', 'draz'],
+      route: { view: 'scholar', scholarId: 'draz' },
+      confirmAr: 'فتحتلك موسوعة الشيخ محمد عبد الله دراز.',
+      confirmEn: 'Opened Sheikh Muhammad Abdullah Draz’s encyclopedia.',
+    },
+    {
+      patterns: ['الامام النووي', 'موسوعة النووي', 'يحيى بن شرف النووي', 'imam nawawi'],
+      route: { view: 'scholar', scholarId: 'nawawi' },
+      confirmAr: 'فتحتلك موسوعة الإمام يحيى بن شرف النووي.',
+      confirmEn: 'Opened Imam Al-Nawawi’s encyclopedia.',
+    },
+    {
+      patterns: ['احياء علوم الدين', 'ابو حامد الغزالي', 'الامام الغزالي', 'حجة الاسلام الغزالي', 'الغزالي', 'ihya', 'abu hamid ghazali', 'ghazali'],
+      route: { view: 'scholar', scholarId: 'abu-hamid-ghazali' },
+      confirmAr: 'فتحتلك موسوعة حجة الإسلام أبي حامد الغزالي وإحياء علوم الدين.',
+      confirmEn: 'Opened Imam Abu Hamid Al-Ghazali & Ihya Ulum al-Din.',
+    },
+    {
+      patterns: ['زغلول النجار', 'دكتور زغلول النجار', 'zaghloul naggar'],
+      route: { view: 'scholar', scholarId: 'zaghloul-naggar' },
+      confirmAr: 'فتحتلك موسوعة الدكتور زغلول النجار.',
+      confirmEn: 'Opened Dr. Zaghloul El-Naggar’s encyclopedia.',
+    },
+    {
+      patterns: ['راتب النابلسي', 'محمد راتب النابلسي', 'النابلسي', 'nabulsi'],
+      route: { view: 'scholar', scholarId: 'ratib-nabulsi' },
+      confirmAr: 'فتحتلك موسوعة الأستاذ الدكتور محمد راتب النابلسي.',
+      confirmEn: 'Opened Dr. Muhammad Ratib Al-Nabulsi’s encyclopedia.',
+    },
+    {
+      patterns: ['فاضل السامرائي', 'السامرائي', 'لمسات بيانية', 'samarrai'],
+      route: { view: 'scholar', scholarId: 'fadel-samarrai' },
+      confirmAr: 'فتحتلك موسوعة الأستاذ الدكتور فاضل صالح السامرائي.',
+      confirmEn: 'Opened Dr. Fadel Al-Samarrai’s encyclopedia.',
+    },
+    {
+      patterns: ['ابن القيم', 'ابن قيم الجوزية', 'مدارج السالكين', 'الداء والدواء', 'ibn qayyim'],
+      route: { view: 'scholar', scholarId: 'ibn-qayyim' },
+      confirmAr: 'فتحتلك موسوعة الإمام ابن قيّم الجوزية.',
+      confirmEn: 'Opened Imam Ibn al-Qayyim’s encyclopedia.',
+    },
+    {
+      patterns: ['القاضي عياض', 'الشفا بتعريف حقوق المصطفى', 'الشمائل والشفا', 'qadi iyad'],
+      route: { view: 'scholar', scholarId: 'qadi-iyad-tirmidhi' },
+      confirmAr: 'فتحتلك موسوعة الشمائل والشفا للإمام الترمذي والقاضي عياض.',
+      confirmEn: 'Opened Al-Shama’il & Al-Shifa Encyclopedia.',
+    },
+    {
+      patterns: ['نضرة النعيم', 'مكارم اخلاق الرسول', 'nadrat al naim'],
+      route: { view: 'scholar', scholarId: 'nadrat-al-naim' },
+      confirmAr: 'فتحتلك موسوعة نضرة النعيم في مكارم أخلاق الرسول الكريم ﷺ.',
+      confirmEn: 'Opened Nadrat al-Na’im Encyclopedia.',
+    },
+    // Core Islamic & Human Encyclopedias
+    {
+      patterns: ['التفسير', 'موسوعة التفسير', 'علوم القران', 'اسباب النزول', 'tafsir'],
+      route: { view: 'encyclopedia', slug: 'tafsir' },
+      confirmAr: 'فتحتلك موسوعة التفسير وعلوم القرآن.',
+      confirmEn: 'Opened the Tafsir & Quranic Sciences encyclopedia.',
+    },
+    {
+      patterns: ['الاعجاز العلمي', 'اعجاز القران', 'الاعجاز', 'scientific miracles', 'miracles'],
+      route: { view: 'encyclopedia', slug: 'miracles' },
+      confirmAr: 'فتحتلك موسوعة الإعجاز العلمي في القرآن والسنّة.',
+      confirmEn: 'Opened the Scientific Miracles encyclopedia.',
+    },
+    {
+      patterns: ['النوادر', 'الابتهالات', 'التواشيح', 'النقشبندي', 'نصر الدين طوبار', 'التلاوات النادرة', 'حفلات القران', 'rare audio', 'ibtihalat'],
+      route: { view: 'encyclopedia', slug: 'audio' },
+      confirmAr: 'فتحتلك مكتبة النوادر والتلاوات الخالدة والابتهالات.',
+      confirmEn: 'Opened Rare Recitations & Ibtihalat Audio Library.',
+    },
     {
       patterns: ['الاحاديث القدسية', 'احاديث قدسية', 'حديث قدسي', 'الحديث القدسي', 'hadith qudsi', 'qudsi'],
       route: { view: 'encyclopedia', slug: 'hadith', branchId: 'qudsi' },
       confirmAr: 'فتحتلك قسم الأحاديث القدسية الصحيحة من الصحيحين.',
       confirmEn: 'Opened the Authentic Hadith Qudsi section.',
+    },
+    {
+      patterns: ['رياض الصالحين', 'riyad salihin', 'riyad al salihin'],
+      route: { view: 'encyclopedia', slug: 'hadith', branchId: 'riyad' },
+      confirmAr: 'فتحتلك كتاب رياض الصالحين للإمام النووي.',
+      confirmEn: 'Opened Riyad al-Salihin.',
     },
     {
       patterns: ['السنة النبوية', 'الحديث الشريف', 'كتب الحديث', 'البخاري', 'مسلم', 'احاديث', 'hadith', 'sunnah'],
@@ -1489,6 +1797,12 @@ export function resolveVoiceNavigationCommand(
       confirmEn: 'Opened Aqidah & 99 Names of Allah.',
     },
     {
+      patterns: ['الختمة الجماعية', 'ختمة جماعية', 'group khatmah'],
+      route: { view: 'group_khatmah' },
+      confirmAr: 'فتحتلك الختمة الجماعية مع العائلة والأصدقاء.',
+      confirmEn: 'Opened Group Khatmah.',
+    },
+    {
       patterns: ['الختمة', 'ختمة القران', 'ختمه', 'khatmah'],
       route: { view: 'encyclopedia', slug: 'quran', branchId: 'khatmah' },
       confirmAr: 'فتحتلك خطة ختم القرآن الكريم.',
@@ -1507,22 +1821,101 @@ export function resolveVoiceNavigationCommand(
       confirmEn: 'Opened Live Islamic Radio.',
     },
     {
+      patterns: ['الطريق الى الله', 'حب الله', 'path to allah'],
+      route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'path-allah' },
+      confirmAr: 'فتحتلك موسوعة الطريق إلى الله وحبّ الله.',
+      confirmEn: 'Opened the Path & Love of Allah encyclopedia.',
+    },
+    {
       patterns: ['التزكية', 'الاخلاق', 'تزكية', 'tazkiyah', 'ethics'],
       route: { view: 'encyclopedia', slug: 'tazkiyah' },
       confirmAr: 'فتحتلك مسارات التزكية والأخلاق.',
       confirmEn: 'Opened Tazkiyah & Ethics.',
     },
     {
-      patterns: ['احياء علوم الدين', 'الغزالي', 'الامام الغزالي', 'ihya', 'ghazali'],
-      route: { view: 'scholar', scholarId: 'al-ghazali' },
-      confirmAr: 'فتحتلك موسوعة الإمام الغزالي وإحياء علوم الدين.',
-      confirmEn: 'Opened Imam Al-Ghazali & Ihya Ulum al-Din.',
-    },
-    {
       patterns: ['كبار العلماء', 'المكتبة', 'العلماء', 'scholars', 'library'],
       route: { view: 'encyclopedia', slug: 'library' },
       confirmAr: 'فتحتلك مكتبة كبار العلماء الأزهريين.',
       confirmEn: 'Opened the Grand Scholars Library.',
+    },
+    // Human Suite & Tools
+    {
+      patterns: ['العلاقات الانسانية', 'فن العلاقات', 'human relations'],
+      route: { view: 'encyclopedia', slug: 'human-relations' },
+      confirmAr: 'فتحتلك موسوعة العلاقات الإنسانية.',
+      confirmEn: 'Opened the Human Relations Encyclopedia.',
+    },
+    {
+      patterns: ['فقه الرجولة', 'الرجولة', 'موسوعة الرجل', 'manhood'],
+      route: { view: 'encyclopedia', slug: 'manhood' },
+      confirmAr: 'فتحتلك موسوعة الرجولة والقوامة الرشيدة.',
+      confirmEn: 'Opened the Manhood & Responsibility Encyclopedia.',
+    },
+    {
+      patterns: ['المرأة', 'موسوعة المرأة', 'فقه المرأة', 'woman'],
+      route: { view: 'encyclopedia', slug: 'woman' },
+      confirmAr: 'فتحتلك موسوعة المرأة والأنوثة الكريمة.',
+      confirmEn: 'Opened the Woman Encyclopedia.',
+    },
+    {
+      patterns: ['الاسرة', 'البيت المسلم', 'التربية', 'الزواج', 'family'],
+      route: { view: 'encyclopedia', slug: 'family' },
+      confirmAr: 'فتحتلك موسوعة الأسرة والبيت المسلم.',
+      confirmEn: 'Opened the Family & Muslim Home Encyclopedia.',
+    },
+    {
+      patterns: ['الشباب', 'موسوعة الشباب', 'youth'],
+      route: { view: 'encyclopedia', slug: 'youth' },
+      confirmAr: 'فتحتلك موسوعة الشباب والرسالة.',
+      confirmEn: 'Opened the Youth Encyclopedia.',
+    },
+    {
+      patterns: ['سفير الزاهد', 'السفير', 'ambassador'],
+      route: { view: 'encyclopedia', slug: 'ambassador' },
+      confirmAr: 'فتحتلك قسم سفير الزاهد والدعوة بالحكمة.',
+      confirmEn: 'Opened Al-Zahid Ambassador.',
+    },
+    {
+      patterns: ['استوديو البطاقات', 'استوديو', 'بطاقات دعوية', 'تصميم بطاقة', 'studio', 'card studio'],
+      route: { view: 'encyclopedia', slug: 'studio' },
+      confirmAr: 'فتحتلك استوديو بطاقات الزاهد الدعوية.',
+      confirmEn: 'Opened Al-Zahid Card Studio.',
+    },
+    {
+      patterns: ['تحدي العائلة', 'مسابقة العائلة', 'family challenge'],
+      route: { view: 'family_challenge' },
+      confirmAr: 'فتحتلك تحدي العائلة الإيماني.',
+      confirmEn: 'Opened the Family Challenge.',
+    },
+    {
+      patterns: ['الرفيق اليومي', 'ورد اليوم', 'المتابعة اليومية', 'daily companion', 'companion'],
+      route: { view: 'encyclopedia', slug: 'companion' },
+      confirmAr: 'فتحتلك الرفيق اليومي لمتابعة أورادك وعباداتك.',
+      confirmEn: 'Opened the Daily Companion.',
+    },
+    {
+      patterns: ['مكتبتي', 'المحفوظات', 'المفضلة', 'my library', 'bookmarks'],
+      route: { view: 'encyclopedia', slug: 'my-library' },
+      confirmAr: 'فتحتلك مكتبتي ومحفوظاتك الخاصة.',
+      confirmEn: 'Opened My Library & Bookmarks.',
+    },
+    {
+      patterns: ['حسابي', 'الملف الشخصي', 'اعداداتي', 'تسجيل الدخول', 'my account', 'account', 'profile'],
+      route: { view: 'account' },
+      confirmAr: 'فتحتلك صفحة حسابي والملف الشخصي.',
+      confirmEn: 'Opened your Account page.',
+    },
+    {
+      patterns: ['البحث الشامل', 'صفحة البحث', 'البحث', 'global search', 'search'],
+      route: { view: 'search' },
+      confirmAr: 'فتحتلك صفحة البحث الشامل في كل أركان الموسوعة.',
+      confirmEn: 'Opened Global Encyclopedia Search.',
+    },
+    {
+      patterns: ['منهجية التوثيق', 'المنهجية', 'التوثيق', 'methodology'],
+      route: { view: 'methodology' },
+      confirmAr: 'فتحتلك صفحة منهجية التوثيق العلمي في موسوعة الزاهد.',
+      confirmEn: 'Opened the Verification Methodology page.',
     },
     {
       patterns: ['حواديت جدو حسام', 'حواديت جدو', 'جدو حسام', 'حدوتة نمولة', 'النحلة عسولة', 'الهدهد الشجاع', 'عالم الحكايات', 'حكايات قبل النوم', 'حواديت', 'world of tales', 'bedtime tales', 'grandpa stories'],

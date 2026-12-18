@@ -81,6 +81,7 @@ import {
   type ChatbotUserContext,
 } from '../lib/zahedChatbotEngine';
 import { openFounderLetterModal } from './home/FounderMessageModal';
+import { forceRefreshAndClearAppCache } from '../lib/appUpdateManager';
 import { QuranVerseTafsirButton } from './common/QuranVerseTafsirButton';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
@@ -729,6 +730,7 @@ export const ZahedChatbotWidget: React.FC = () => {
     route,
     navigate,
     goBack,
+    goForward,
     setLocale,
     setTheme,
     readingScale,
@@ -2443,10 +2445,39 @@ export const ZahedChatbotWidget: React.FC = () => {
             return;
           }
 
-          // Hands-Free App Controls (Back / Dark Mode / Light Mode / Font Size / Locale Switch)
+          // Hands-Free Complete App Controls (Back / Forward / Scroll / Modals / Refresh / Theme / Font / Locale)
           if (voiceCmd.kind === 'app_control') {
             if (voiceCmd.control === 'go_back') {
               goBack();
+            } else if (voiceCmd.control === 'go_forward') {
+              goForward();
+            } else if (voiceCmd.control === 'scroll_down') {
+              window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: 'smooth' });
+            } else if (voiceCmd.control === 'scroll_up') {
+              window.scrollBy({ top: -Math.round(window.innerHeight * 0.65), behavior: 'smooth' });
+            } else if (voiceCmd.control === 'scroll_top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (voiceCmd.control === 'open_prayer_popup') {
+              if (route.view !== 'home') {
+                navigate({ view: 'home' });
+                window.setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('zahed:open-prayer-popup'));
+                }, 250);
+              } else {
+                window.dispatchEvent(new CustomEvent('zahed:open-prayer-popup'));
+              }
+            } else if (voiceCmd.control === 'close_prayer_popup') {
+              window.dispatchEvent(new CustomEvent('zahed:close-prayer-popup'));
+            } else if (voiceCmd.control === 'open_founder_letter') {
+              openFounderLetterModal();
+            } else if (voiceCmd.control === 'close_founder_letter') {
+              window.dispatchEvent(new CustomEvent('zahed:close-founder-letter'));
+            } else if (voiceCmd.control === 'close_active_modal') {
+              window.dispatchEvent(new CustomEvent('zahed:close-active-modal'));
+            } else if (voiceCmd.control === 'refresh_app') {
+              window.setTimeout(() => {
+                void forceRefreshAndClearAppCache();
+              }, 850);
             } else if (voiceCmd.control === 'dark_mode') {
               setTheme('dark');
             } else if (voiceCmd.control === 'light_mode') {
@@ -3027,6 +3058,7 @@ export const ZahedChatbotWidget: React.FC = () => {
       route,
       navigate,
       goBack,
+      goForward,
       setTheme,
       setLocale,
       readingScale,

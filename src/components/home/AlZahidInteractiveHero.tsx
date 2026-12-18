@@ -13,7 +13,7 @@ import {
   Heart,
   Home,
   LayoutGrid,
-  MailOpen,
+  MapPin,
   MessageCircle,
   Moon,
   Music,
@@ -27,31 +27,303 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useCms } from '../../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
-import { SCHOLARS_SUMMARIES } from '../../data/scholarsSummary';
+import { CATALOG_STATS } from '../../data/catalogStats';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
 import { openFounderLetterModal } from './FounderMessageModal';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { formatDigits } from '../../lib/arabicDigits';
 
-const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length;
+const TOTAL_ENCYCLOPEDIAS_COUNT = CATALOG_STATS.totalEncyclopedias;
+const TOTAL_BOOKS_COUNT = CATALOG_STATS.totalBooks;
 const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+const TOTAL_BOOKS_AR = TOTAL_BOOKS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
-  ar: 'رسالتي',
-  en: 'My Letter',
-  es: 'Mi carta',
-  fr: 'Ma lettre',
-  nl: 'Mijn brief',
-  de: 'Mein Brief',
-  tr: 'Mesajım',
-  id: 'Pesan saya',
-  it: 'La mia lettera',
+  ar: 'رسالتي — رسالة من قلب أب',
+  en: 'My Letter — A Father’s Message',
+  es: 'Mi carta — Mensaje de un padre',
+  fr: 'Ma lettre — Message d’un père',
+  nl: 'Mijn brief — Boodschap van een vader',
+  de: 'Mein Brief — Botschaft eines Vaters',
+  tr: 'Mesajım — Bir Babanın Mektubu',
+  id: 'Pesan Saya — Pesan Seorang Ayah',
+  it: 'La mia lettera — Messaggio di un padre',
 };
+
+const PRAYER_POPUP_LABELS: Record<
+  AppLocale,
+  {
+    triggerAria: string;
+    title: string;
+    nextPrayerLabel: string;
+    openFullBtn: string;
+    closeLabel: string;
+    todayPrefix: string;
+    prayers: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', string>;
+  }
+> = {
+  ar: {
+    triggerAria: 'عرض مواقيت الصلاة لليوم',
+    title: 'مواقيت الصلاة اليوم',
+    nextPrayerLabel: 'الصلاة القادمة',
+    openFullBtn: 'مواقيت الصلاة وبوصلة القبلة كاملة',
+    closeLabel: 'إغلاق',
+    todayPrefix: 'اليوم',
+    prayers: {
+      fajr: 'الفجر',
+      sunrise: 'الشروق',
+      dhuhr: 'الظهر',
+      asr: 'العصر',
+      maghrib: 'المغرب',
+      isha: 'العشاء',
+    },
+  },
+  en: {
+    triggerAria: 'Show today’s prayer times',
+    title: 'Today’s Prayer Times',
+    nextPrayerLabel: 'Next Prayer',
+    openFullBtn: 'Full Prayer Times & Qibla Compass',
+    closeLabel: 'Close',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fajr',
+      sunrise: 'Sunrise',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
+  },
+  es: {
+    triggerAria: 'Ver horarios de oración de hoy',
+    title: 'Horarios de oración de hoy',
+    nextPrayerLabel: 'Próxima oración',
+    openFullBtn: 'Horarios completos y brújula Qibla',
+    closeLabel: 'Cerrar',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fajr',
+      sunrise: 'Amanecer',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
+  },
+  fr: {
+    triggerAria: 'Voir les horaires de prière du jour',
+    title: 'Horaires de prière du jour',
+    nextPrayerLabel: 'Prochaine prière',
+    openFullBtn: 'Horaires complets et boussole Qibla',
+    closeLabel: 'Fermer',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fajr',
+      sunrise: 'Lever du soleil',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
+  },
+  nl: {
+    triggerAria: 'Gebedstijden van vandaag tonen',
+    title: 'Gebedstijden van vandaag',
+    nextPrayerLabel: 'Volgende gebed',
+    openFullBtn: 'Volledige gebedstijden & Qibla',
+    closeLabel: 'Sluiten',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fajr',
+      sunrise: 'Zonsopgang',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
+  },
+  de: {
+    triggerAria: 'Heutige Gebetszeiten anzeigen',
+    title: 'Heutige Gebetszeiten',
+    nextPrayerLabel: 'Nächstes Gebet',
+    openFullBtn: 'Alle Gebetszeiten & Qibla-Kompass',
+    closeLabel: 'Schließen',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fadschr',
+      sunrise: 'Sonnenaufgang',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Ischa',
+    },
+  },
+  tr: {
+    triggerAria: 'Bugünün namaz vakitlerini göster',
+    title: 'Bugünün Namaz Vakitleri',
+    nextPrayerLabel: 'Sıradaki Namaz',
+    openFullBtn: 'Tüm Vakitler ve Kıble Pusulası',
+    closeLabel: 'Kapat',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'İmsak / Sabah',
+      sunrise: 'Güneş',
+      dhuhr: 'Öğle',
+      asr: 'İkindi',
+      maghrib: 'Akşam',
+      isha: 'Yatsı',
+    },
+  },
+  id: {
+    triggerAria: 'Tampilkan jadwal salat hari ini',
+    title: 'Jadwal Salat Hari Ini',
+    nextPrayerLabel: 'Salat Berikutnya',
+    openFullBtn: 'Jadwal Lengkap & Kompas Kiblat',
+    closeLabel: 'Tutup',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Subuh',
+      sunrise: 'Terbit',
+      dhuhr: 'Zuhur',
+      asr: 'Asar',
+      maghrib: 'Magrib',
+      isha: 'Isya',
+    },
+  },
+  it: {
+    triggerAria: 'Mostra gli orari di preghiera di oggi',
+    title: 'Orari di preghiera di oggi',
+    nextPrayerLabel: 'Prossima preghiera',
+    openFullBtn: 'Orari completi e bussola Qibla',
+    closeLabel: 'Chiudi',
+    todayPrefix: '',
+    prayers: {
+      fajr: 'Fajr',
+      sunrise: 'Alba',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
+  },
+};
+
+/** Compact White Envelope with a Small Emerald-Green Heart perched on top */
+const WhiteEnvelopeGreenHeartIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    viewBox="0 0 28 26"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* White envelope body */}
+    <rect
+      x="2.2"
+      y="7.2"
+      width="23.6"
+      height="16.4"
+      rx="3.2"
+      fill="#FFFFFF"
+      stroke="#123B46"
+      strokeWidth="1.5"
+    />
+    {/* Envelope inner fold lines */}
+    <path
+      d="M3.4 8.6L14 16.4L24.6 8.6"
+      stroke="#C6A15B"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M3.6 22.2L10.2 15.8M24.4 22.2L17.8 15.8"
+      stroke="#123B46"
+      strokeOpacity="0.28"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+    {/* Small emerald-green heart perched on top of the white envelope */}
+    <path
+      d="M14 11.4C13.8 11.2 9.4 8.3 9.4 5.5C9.4 3.85 10.7 2.6 12.25 2.6C13.15 2.6 13.75 3.08 14 3.62C14.25 3.08 14.85 2.6 15.75 2.6C17.3 2.6 18.6 3.85 18.6 5.5C18.6 8.3 14.2 11.2 14 11.4Z"
+      fill="#16A34A"
+      stroke="#FFFFFF"
+      strokeWidth="1.35"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** Bespoke Clear Islamic Prayer Rug (سجادة صلاة) Icon — Crisp without any background frame */
+const PrayerRugIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
+  <svg
+    viewBox="0 0 28 32"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Top woven fringe tassels */}
+    <path
+      d="M7 1.4V4.2M10.5 1.4V4.2M14 1.4V4.2M17.5 1.4V4.2M21 1.4V4.2"
+      stroke="#D4AD5F"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+    {/* Bottom woven fringe tassels */}
+    <path
+      d="M7 27.8V30.6M10.5 27.8V30.6M14 27.8V30.6M17.5 27.8V30.6M21 27.8V30.6"
+      stroke="#D4AD5F"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+    {/* Rich emerald prayer rug body */}
+    <rect
+      x="4.5"
+      y="4.2"
+      width="19"
+      height="23.6"
+      rx="2.4"
+      fill="#115E42"
+      stroke="#D4AD5F"
+      strokeWidth="1.7"
+    />
+    {/* Inner golden ornate trim */}
+    <rect
+      x="7"
+      y="6.6"
+      width="14"
+      height="18.8"
+      rx="1.2"
+      stroke="#F5DC93"
+      strokeOpacity="0.65"
+      strokeWidth="1"
+    />
+    {/* Classic pointed Islamic Mihrab arch filled subtly */}
+    <path
+      d="M9.4 23.2V14.8C9.4 11.7 11.4 9.7 14 8.2C16.6 9.7 18.6 11.7 18.6 14.8V23.2Z"
+      fill="#0B3D2C"
+      stroke="#F5DC93"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    {/* Hanging mosque lantern chain + glowing golden bulb */}
+    <path d="M14 8.4V12.2" stroke="#F5DC93" strokeWidth="1.1" strokeLinecap="round" />
+    <circle cx="14" cy="13.4" r="1.55" fill="#F9E097" />
+    {/* Subtle geometric diamond at the base */}
+    <path
+      d="M14 18.2L15.8 20L14 21.8L12.2 20L14 18.2Z"
+      fill="#D4AD5F"
+      fillOpacity="0.85"
+    />
+  </svg>
+);
 
 interface HeroShellCopy {
   welcomeTitle: string;
-  manifestoLead: string;
+  manifestoLeadLine1: string;
+  manifestoLeadLine2: string;
   manifestoParagraphs: [string, string, string];
   manifestoClosing: string;
   tourHeading: string;
@@ -71,7 +343,8 @@ interface HeroShellCopy {
 const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   ar: {
     welcomeTitle: 'مرحبًا بك في عالم الزاهد',
-    manifestoLead: 'هنا لا نبني مجرد معرفة دينية… بل نسعى لبناء إنسان.',
+    manifestoLeadLine1: 'هنا لا نبني مجرد معرفة دينية...',
+    manifestoLeadLine2: 'بل نسعى لبناء كيان.. أوله أنت كإنسان',
     manifestoParagraphs: [
       'إنسان لا يكتفي بأن يعرف دينه، بل يجعل الناس ترى أثره في أخلاقه. لا يتحدث عن الأمانة، بل يكون أمينًا. ولا يدعو إلى الرحمة، بل يكون رحيمًا بمن حوله.',
       'فالدين ليس عبارات تُردَّد، بل إيمان يظهر في السلوك، وأخلاق فرسان تُترجمها الأفعال قبل الأقوال.',
@@ -85,7 +358,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'التالي',
     backBtn: 'رجوع للجولة',
     homeBtn: 'الرئيسية',
-    exploreAllBtn: `تصفّح كل الموسوعات (${TOTAL_COUNT_AR}+)`,
+    exploreAllBtn: `تصفّح كل الموسوعات والكتب (${TOTAL_COUNT_AR} موسوعة · ${TOTAL_BOOKS_AR}+ كتاب)`,
     methodologyBtn: 'منهجية التوثيق والأمانة',
     includedLabel: 'الأقسام المرتبطة في هذه المحطة:',
     prayerBtn: 'المواقيت والقبلة',
@@ -94,7 +367,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   en: {
     welcomeTitle: 'Welcome to the World of Al-Zahid',
-    manifestoLead: 'Here, we do not merely build religious knowledge… we strive to build a human being.',
+    manifestoLeadLine1: 'Here, we do not merely build religious knowledge…',
+    manifestoLeadLine2: 'We strive to build a living edifice… beginning with you as a human being.',
     manifestoParagraphs: [
       'A person who is not content merely knowing their faith, but lets others see its light in their character—who does not just speak of trustworthiness, but is trustworthy; and does not merely preach mercy, but is merciful to everyone around them.',
       'For faith is not phrases repeated on the tongue, but conviction lived through conduct, and noble chivalry translated into deeds before words.',
@@ -108,7 +382,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Next',
     backBtn: 'Back to Tour',
     homeBtn: 'Home',
-    exploreAllBtn: `Browse All ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Encyclopedias`,
+    exploreAllBtn: `Browse All ${TOTAL_ENCYCLOPEDIAS_COUNT} Encyclopedias & ${TOTAL_BOOKS_COUNT}+ Books`,
     methodologyBtn: 'Verification Methodology',
     includedLabel: 'Encyclopedias in this world:',
     prayerBtn: 'Prayer & Qibla',
@@ -117,7 +391,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   es: {
     welcomeTitle: 'Bienvenido al mundo de Al-Zahid',
-    manifestoLead: 'Aquí no construimos solo conocimiento religioso… buscamos construir al ser humano.',
+    manifestoLeadLine1: 'Aquí no construimos solo conocimiento religioso…',
+    manifestoLeadLine2: 'Buscamos edificar un legado vivo… que comienza por ti como ser humano.',
     manifestoParagraphs: [
       'Una persona que no se conforma con conocer su fe, sino que hace visible su huella en su carácter. No habla de la honestidad, sino que es honesta; no solo predica la misericordia, sino que es misericordiosa con quienes la rodean.',
       'Porque la religión no son frases que se repiten, sino fe que se manifiesta en la conducta y nobleza de espíritu que se traduce en hechos antes que en palabras.',
@@ -131,7 +406,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Siguiente',
     backBtn: 'Volver al recorrido',
     homeBtn: 'Inicio',
-    exploreAllBtn: `Explorar las ${TOTAL_ENCYCLOPEDIAS_COUNT}+ enciclopedias`,
+    exploreAllBtn: `Explorar ${TOTAL_ENCYCLOPEDIAS_COUNT} enciclopedias y ${TOTAL_BOOKS_COUNT}+ libros`,
     methodologyBtn: 'Metodología verificada',
     includedLabel: 'Enciclopedias en esta sección:',
     prayerBtn: 'Oración y Qibla',
@@ -140,7 +415,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   fr: {
     welcomeTitle: 'Bienvenue dans l’univers d’Al-Zahid',
-    manifestoLead: 'Ici, nous ne bâtissons pas un simple savoir religieux… nous œuvrons à bâtir un être humain.',
+    manifestoLeadLine1: 'Ici, nous ne bâtissons pas un simple savoir religieux…',
+    manifestoLeadLine2: 'Nous œuvrons à bâtir un édifice vivant… qui commence par toi en tant qu’être humain.',
     manifestoParagraphs: [
       'Un être qui ne se contente pas de connaître sa foi, mais qui en laisse rayonner l’effet dans son caractère. Il ne parle pas d’honnêteté, il est honnête ; il n’appelle pas seulement à la miséricorde, il est miséricordieux envers ceux qui l’entourent.',
       'Car la religion n’est pas faite de paroles répétées, mais d’une foi qui se révèle dans le comportement, et d’une noblesse d’âme qui s’exprime par les actes avant les mots.',
@@ -154,7 +430,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Suivant',
     backBtn: 'Retour',
     homeBtn: 'Accueil',
-    exploreAllBtn: `Explorer les ${TOTAL_ENCYCLOPEDIAS_COUNT}+ encyclopédies`,
+    exploreAllBtn: `Explorer ${TOTAL_ENCYCLOPEDIAS_COUNT} encyclopédies & ${TOTAL_BOOKS_COUNT}+ livres`,
     methodologyBtn: 'Méthodologie vérifiée',
     includedLabel: 'Sections incluses :',
     prayerBtn: 'Prières & Qibla',
@@ -163,7 +439,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   nl: {
     welcomeTitle: 'Welkom in de wereld van Al-Zahid',
-    manifestoLead: 'Hier bouwen wij niet alleen religieuze kennis op… wij streven ernaar een mens te vormen.',
+    manifestoLeadLine1: 'Hier bouwen wij niet alleen religieuze kennis op…',
+    manifestoLeadLine2: 'Wij bouwen aan een levend fundament… dat begint bij jou als mens.',
     manifestoParagraphs: [
       'Een mens die niet enkel zijn geloof kent, maar anderen de vrucht ervan laat zien in zijn karakter. Hij praat niet over betrouwbaarheid, maar is betrouwbaar; en roept niet alleen op tot barmhartigheid, maar is barmhartig voor iedereen om zich heen.',
       'Want geloof bestaat niet uit herhaalde woorden, maar uit overtuiging die zichtbaar wordt in gedrag, en edele ridderlijkheid die zich toont in daden vóór woorden.',
@@ -177,7 +454,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Volgende',
     backBtn: 'Terug',
     homeBtn: 'Start',
-    exploreAllBtn: `Bekijk alle ${TOTAL_ENCYCLOPEDIAS_COUNT}+ encyclopedieën`,
+    exploreAllBtn: `Bekijk alle ${TOTAL_ENCYCLOPEDIAS_COUNT} encyclopedieën & ${TOTAL_BOOKS_COUNT}+ boeken`,
     methodologyBtn: 'Verificatiemethodologie',
     includedLabel: 'Onderdelen in dit gedeelte:',
     prayerBtn: 'Gebed & Qibla',
@@ -186,7 +463,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   de: {
     welcomeTitle: 'Willkommen in der Welt von Al-Zahid',
-    manifestoLead: 'Hier vermitteln wir nicht bloß religiöses Wissen… wir streben danach, einen Menschen zu formen.',
+    manifestoLeadLine1: 'Hier vermitteln wir nicht bloß religiöses Wissen…',
+    manifestoLeadLine2: 'Wir streben danach, ein lebendiges Fundament zu bauen… beginnend bei dir als Mensch.',
     manifestoParagraphs: [
       'Einen Menschen, dem es nicht genügt, seinen Glauben zu kennen, sondern der dessen Wirkung in seinem Charakter sichtbar macht. Er redet nicht über Aufrichtigkeit, sondern ist aufrichtig; er ruft nicht nur zur Barmherzigkeit auf, sondern ist barmherzig zu allen um ihn herum.',
       'Denn Religion besteht nicht aus wiederholten Phrasen, sondern aus Glauben, der sich im Verhalten zeigt, und edler Ritterlichkeit, die Taten vor Worte stellt.',
@@ -200,7 +478,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Weiter',
     backBtn: 'Zurück',
     homeBtn: 'Startseite',
-    exploreAllBtn: `Alle ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Enzyklopädien entdecken`,
+    exploreAllBtn: `Alle ${TOTAL_ENCYCLOPEDIAS_COUNT} Enzyklopädien & ${TOTAL_BOOKS_COUNT}+ Bücher`,
     methodologyBtn: 'Prüfmethodik',
     includedLabel: 'Enthaltene Bereiche:',
     prayerBtn: 'Gebet & Qibla',
@@ -209,7 +487,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   tr: {
     welcomeTitle: 'Al-Zahid Dünyasına Hoş Geldiniz',
-    manifestoLead: 'Burada yalnızca dinî bilgi inşa etmiyoruz… bir insan inşa etmeye gayret ediyoruz.',
+    manifestoLeadLine1: 'Burada yalnızca dinî bilgi inşa etmiyoruz…',
+    manifestoLeadLine2: 'Önce insan olarak seninle başlayan yaşayan bir yapı inşa ediyoruz.',
     manifestoParagraphs: [
       'Dinini sadece bilmekle yetinmeyen, onun izini ahlakında insanlara gösteren bir insan. Emanetten söz etmekle kalmayıp emin olan; merhamete yalnızca çağırmayıp çevresine merhametle yaklaşan bir insan.',
       'Çünkü din, dilde tekrarlanan cümleler değil; davranışa yansıyan iman ve sözden önce eylemle tercüme edilen asil bir ahlaktır.',
@@ -223,7 +502,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Sonraki',
     backBtn: 'Geri',
     homeBtn: 'Ana Sayfa',
-    exploreAllBtn: `Tüm ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ansiklopediyi Keşfet`,
+    exploreAllBtn: `Tüm ${TOTAL_ENCYCLOPEDIAS_COUNT} Ansiklopedi ve ${TOTAL_BOOKS_COUNT}+ Kitap`,
     methodologyBtn: 'Doğrulama Metodolojisi',
     includedLabel: 'Bu bölümdeki ansiklopediler:',
     prayerBtn: 'Namaz & Kıble',
@@ -232,7 +511,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   id: {
     welcomeTitle: 'Selamat Datang di Dunia Al-Zahid',
-    manifestoLead: 'Di sini kami tidak sekadar membangun pengetahuan agama… kami berupaya membangun manusia.',
+    manifestoLeadLine1: 'Di sini kami tidak sekadar membangun pengetahuan agama…',
+    manifestoLeadLine2: 'Kami berupaya membangun peradaban hidup… yang berawal dari dirimu sebagai manusia.',
     manifestoParagraphs: [
       'Manusia yang tidak cukup hanya mengetahui agamanya, melainkan membuat orang lain melihat pengaruhnya dalam akhlaknya. Tidak sekadar berbicara tentang amanah, tetapi menjadi pribadi yang amanah; tidak sekadar menyeru pada kasih sayang, tetapi menjadi penyayang bagi sesama.',
       'Sebab agama bukanlah ungkapan yang sekadar diulang, melainkan iman yang tampak dalam perilaku, dan akhlak kesatria yang diwujudkan melalui perbuatan sebelum perkataan.',
@@ -246,7 +526,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Berikutnya',
     backBtn: 'Kembali',
     homeBtn: 'Beranda',
-    exploreAllBtn: `Jelajahi ${TOTAL_ENCYCLOPEDIAS_COUNT}+ Ensiklopedia`,
+    exploreAllBtn: `Jelajahi ${TOTAL_ENCYCLOPEDIAS_COUNT} Ensiklopedia & ${TOTAL_BOOKS_COUNT}+ Buku`,
     methodologyBtn: 'Metodologi Verifikasi',
     includedLabel: 'Bagian terkait:',
     prayerBtn: 'Shalat & Kiblat',
@@ -255,7 +535,8 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
   },
   it: {
     welcomeTitle: 'Benvenuto nel mondo di Al-Zahid',
-    manifestoLead: 'Qui non costruiamo soltanto conoscenza religiosa… ci impegniamo a costruire un essere umano.',
+    manifestoLeadLine1: 'Qui non costruiamo soltanto conoscenza religiosa…',
+    manifestoLeadLine2: 'Costruiamo un edificio vivo… che inizia da te come essere umano.',
     manifestoParagraphs: [
       'Una persona che non si accontenta di conoscere la propria fede, ma ne lascia vedere il frutto nel proprio carattere. Non parla di lealtà, ma è leale; non predica soltanto la misericordia, ma è misericordiosa verso chi le sta accanto.',
       'Perché la religione non è fatta di frasi ripetute, ma di una fede che si rivela nella condotta e di una nobiltà d’animo espressa nei fatti prima che nelle parole.',
@@ -269,7 +550,7 @@ const HERO_SHELL_COPY: Record<AppLocale, HeroShellCopy> = {
     nextBtn: 'Avanti',
     backBtn: 'Torna al Tour',
     homeBtn: 'Home',
-    exploreAllBtn: `Esplora tutte le ${TOTAL_ENCYCLOPEDIAS_COUNT}+ enciclopedie`,
+    exploreAllBtn: `Esplora ${TOTAL_ENCYCLOPEDIAS_COUNT} enciclopedie e ${TOTAL_BOOKS_COUNT}+ libri`,
     methodologyBtn: 'Metodologia di verifica',
     includedLabel: 'Sezioni incluse:',
     prayerBtn: 'Preghiera & Qibla',
@@ -1167,6 +1448,13 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
   },
 ];
 
+interface DailyPrayerItem {
+  key: 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  labelAr: string;
+  labelEn: string;
+  formatted: string;
+}
+
 interface AlZahidInteractiveHeroProps {
   searchInput: string;
   onSearchChange: (val: string) => void;
@@ -1175,11 +1463,22 @@ interface AlZahidInteractiveHeroProps {
   searchButtonLabel: string;
   livePrayer: {
     cityLabel: string;
+    nextKey?: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
     nextName: string;
     nextTime: string;
     countdown: string;
+    times?: DailyPrayerItem[];
   };
   hijriFormatted: string;
+  dateInfo?: {
+    weekdayAr: string;
+    weekdayEn: string;
+    hijriDay: number;
+    hijriMonthAr: string;
+    hijriMonthEn: string;
+    hijriYear: number;
+    nowDate: Date;
+  };
   extraHeroButtons?: React.ReactNode;
 }
 
@@ -1191,12 +1490,82 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   searchButtonLabel,
   livePrayer,
   hijriFormatted,
+  dateInfo,
   extraHeroButtons,
 }) => {
   const { lang, locale, navigate } = useApp();
   const { settings, resolvedHeroManifestoBgUrl } = useCms();
   const isAr = lang === 'ar';
   const copy = HERO_SHELL_COPY[locale] || HERO_SHELL_COPY.ar;
+  const prayerUi = PRAYER_POPUP_LABELS[locale] || PRAYER_POPUP_LABELS.ar;
+  const [prayerPopupOpen, setPrayerPopupOpen] = useState(false);
+
+  const formattedDateParts = useMemo(() => {
+    const now = dateInfo?.nowDate || new Date();
+    if (isAr) {
+      const weekday = dateInfo?.weekdayAr
+        ? `${prayerUi.todayPrefix} ${dateInfo.weekdayAr}`
+        : `${prayerUi.todayPrefix} ${new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(now)}`;
+      const hijriPart = dateInfo
+        ? `${formatDigits(dateInfo.hijriDay, true)} ${dateInfo.hijriMonthAr} ${formatDigits(dateInfo.hijriYear, true)} هـ`
+        : hijriFormatted;
+      let gregPart = '';
+      try {
+        gregPart = new Intl.DateTimeFormat('ar-EG', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(now);
+      } catch {
+        gregPart = formatDigits(now.toLocaleDateString('en-GB'), true);
+      }
+      return { weekday, hijriPart, gregPart };
+    }
+
+    let weekday = dateInfo?.weekdayEn || '';
+    let gregPart = '';
+    try {
+      weekday = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(now);
+      gregPart = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(now);
+    } catch {
+      weekday = dateInfo?.weekdayEn || 'Today';
+      gregPart = now.toDateString();
+    }
+    const hijriPart = dateInfo
+      ? `${dateInfo.hijriDay} ${dateInfo.hijriMonthEn} ${dateInfo.hijriYear} AH`
+      : hijriFormatted;
+    return { weekday, hijriPart, gregPart };
+  }, [dateInfo, hijriFormatted, isAr, locale, prayerUi.todayPrefix]);
+
+  useEffect(() => {
+    const onOpenPrayer = () => setPrayerPopupOpen(true);
+    const onClosePrayer = () => setPrayerPopupOpen(false);
+    const onCloseAny = () => {
+      setPrayerPopupOpen(false);
+      setFocusedStationIdx(null);
+    };
+    window.addEventListener('zahed:open-prayer-popup', onOpenPrayer);
+    window.addEventListener('zahed:close-prayer-popup', onClosePrayer);
+    window.addEventListener('zahed:close-active-modal', onCloseAny);
+    return () => {
+      window.removeEventListener('zahed:open-prayer-popup', onOpenPrayer);
+      window.removeEventListener('zahed:close-prayer-popup', onClosePrayer);
+      window.removeEventListener('zahed:close-active-modal', onCloseAny);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!prayerPopupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPrayerPopupOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [prayerPopupOpen]);
 
   const showHeroManifestoBg =
     settings.theme.heroManifestoBgVisible !== false &&
@@ -1489,19 +1858,13 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   };
 
   return (
-    <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-5 sm:px-7 sm:py-7 space-y-6">
-      {/* 1. Al-Zahid Editorial Manifesto + Compact "رسالتي" Trigger (Optional Translucent Background Behind Text ONLY) */}
-      <div
-        className={`relative overflow-hidden rounded-2xl ${
-          showHeroManifestoBg
-            ? 'px-4 py-5 sm:px-6 sm:py-6 border border-[var(--border-hairline)]/80 bg-[var(--bg-surface)]'
-            : 'py-1'
-        }`}
-      >
+    <section className="space-y-6 sm:space-y-8">
+      {/* 1. Open Editorial Manifesto — Zero Nested Frames, Seamless Canvas Breathing Room */}
+      <div className="relative overflow-hidden rounded-2xl px-1.5 py-2 sm:px-4 sm:py-4">
         {showHeroManifestoBg && (
           <div
             aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
+            className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden rounded-2xl"
           >
             <img
               src={resolvedHeroManifestoBgUrl}
@@ -1510,43 +1873,88 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               className="w-full h-full object-cover object-[50%_22%]"
               style={{ opacity: heroManifestoBgOpacity }}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-surface)]/35 via-transparent to-[var(--bg-surface)]/55" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[var(--bg-canvas)]/55 via-transparent to-[var(--bg-canvas)]/80" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[var(--bg-canvas)]/40 via-transparent to-[var(--bg-canvas)]/40" />
           </div>
         )}
 
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-nowrap items-center justify-between gap-2.5">
-            <h1 className="font-editorial text-lg sm:text-2xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight min-w-0 truncate">
-              {copy.welcomeTitle}
-            </h1>
-            <button
-              type="button"
-              onClick={openFounderLetterModal}
-              className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 rounded-xl border-2 border-[var(--zahed-gold)]/75 bg-[var(--bg-surface)]/90 hover:bg-[var(--zahed-gold)]/20 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
-            >
-              <MailOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--zahed-gold)] shrink-0" />
-              <span>{FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.en}</span>
-            </button>
+        <div className="relative z-10 space-y-3.5 sm:space-y-4">
+          {/* Header Block: Row 1 (Single-Line Welcome + Frameless White Envelope w/ Green Heart right beside it) + Row 2 (Single-Line 3-Color Date + Frameless Breeze-Animated Prayer Rug right beside it) */}
+          <div className="space-y-2 pb-3 border-b border-[var(--accent-gold-line)]/55">
+            {/* ROW 1: Guaranteed Single Line — Envelope right next to the title, ZERO background box */}
+            <div className="flex flex-nowrap items-center justify-start gap-2">
+              <h1 className="font-editorial text-[18px] sm:text-2xl lg:text-[28px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight whitespace-nowrap min-w-0 truncate">
+                {copy.welcomeTitle}
+              </h1>
+              <button
+                type="button"
+                onClick={openFounderLetterModal}
+                aria-label={FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.ar}
+                title={FOUNDER_LETTER_TRIGGER_LABELS[locale] || FOUNDER_LETTER_TRIGGER_LABELS.ar}
+                className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
+              >
+                <WhiteEnvelopeGreenHeartIcon className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-xs" />
+              </button>
+            </div>
+
+            {/* ROW 2: Single-Line Colored Weekday + Hijri + Gregorian + Frameless Animated Prayer Rug right beside them */}
+            <div className="flex flex-nowrap items-center justify-start gap-2">
+              <div className="flex flex-nowrap items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap text-[11px] sm:text-[13px] font-bold leading-snug">
+                <span className="text-[var(--date-weekday)]">
+                  {formattedDateParts.weekday}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]/60 font-normal">
+                  ·
+                </span>
+                <span className="text-[var(--date-hijri)]">
+                  {formattedDateParts.hijriPart}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]/60 font-normal">
+                  ·
+                </span>
+                <span className="text-[var(--date-gregorian)]">
+                  {formattedDateParts.gregPart}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPrayerPopupOpen(true)}
+                aria-label={prayerUi.triggerAria}
+                title={`${prayerUi.title} — ${livePrayer.nextName} ${livePrayer.nextTime}`}
+                className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
+              >
+                <span className="zahed-rug-breeze">
+                  <PrayerRugIcon className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-sm" />
+                </span>
+              </button>
+            </div>
           </div>
 
-          <p className="font-editorial text-base sm:text-xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-snug max-w-3xl text-balance">
-            {copy.manifestoLead}
-          </p>
+          {/* Exact 2-Line Editorial Headline */}
+          <div className="space-y-1 max-w-3xl">
+            <p className="font-editorial text-[15.5px] sm:text-xl lg:text-2xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-snug whitespace-nowrap overflow-x-auto no-scrollbar">
+              {copy.manifestoLeadLine1}
+            </p>
+            <p className="font-editorial text-[16px] sm:text-xl lg:text-2xl font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
+              {copy.manifestoLeadLine2}
+            </p>
+          </div>
 
-          <div className="space-y-3 max-w-3xl text-sm sm:text-[15px] text-[var(--text-primary)]/90 dark:text-[var(--zahed-ivory)]/92 leading-relaxed">
+          <div className="space-y-2.5 max-w-3xl text-sm sm:text-[15px] text-[var(--text-primary)]/92 dark:text-[var(--zahed-ivory)]/92 leading-relaxed">
             {copy.manifestoParagraphs.map((para, idx) => (
               <p key={idx}>{para}</p>
             ))}
           </div>
 
-          <p className="pt-3 border-t border-[var(--accent-gold-line)]/70 font-editorial text-sm sm:text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] max-w-3xl leading-relaxed">
+          <p className="pt-3 border-t border-[var(--accent-gold-line)]/60 font-editorial text-sm sm:text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] max-w-3xl leading-relaxed">
             {copy.manifestoClosing}
           </p>
         </div>
       </div>
 
-      {/* 2. Compact 2-Column Mobile Grid for All 12 Interactive Worlds (Tap opens Full-Page Station View!) */}
-      <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/70 p-3.5 sm:p-5 space-y-3">
+      {/* 2. Open Full-Width Grid for All Interactive Worlds (Zero Outer Box-in-Box!) */}
+      <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3.5">
         <div className="space-y-1">
           <div className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
             <Compass className="w-4 h-4 shrink-0" />
@@ -1558,7 +1966,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
         </div>
 
         {/* 2 columns side-by-side on mobile, 3 on tablet, 4 on desktop — full complete labels, zero truncation */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
           {orderedStations.map((st, idx) => {
             if (st.id === 'yalla-nalab') {
               return (
@@ -1566,7 +1974,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                   key={st.id}
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' })}
-                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border-2 border-amber-400/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-white shadow-md hover:shadow-lg hover:scale-[1.03] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border border-amber-400/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-white shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
@@ -1609,6 +2017,119 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           })}
         </div>
       </div>
+
+      {/* Instant Today's Prayer Times Popup (Triggered by Prayer Rug Icon) */}
+      {prayerPopupOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={prayerUi.title}
+          onClick={() => setPrayerPopupOpen(false)}
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden"
+          >
+            {/* Header */}
+            <div className="px-4 py-3.5 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-white/10 border border-[var(--zahed-gold)]/45 inline-flex items-center justify-center shrink-0">
+                  <PrayerRugIcon className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight truncate">
+                    {prayerUi.title}
+                  </h2>
+                  <p className="text-[11px] text-[var(--zahed-gold)] flex items-center gap-1 truncate mt-0.5">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{livePrayer.cityLabel}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrayerPopupOpen(false)}
+                aria-label={prayerUi.closeLabel}
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Date & Next Prayer Highlight */}
+            <div className="px-4 py-3 bg-[var(--bg-canvas)]/70 border-b border-[var(--border-hairline)] space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold">
+                <span className="text-[var(--date-weekday)]">{formattedDateParts.weekday}</span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="text-[var(--date-hijri)]">{formattedDateParts.hijriPart}</span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="text-[var(--date-gregorian)]">{formattedDateParts.gregPart}</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--zahed-petrol)]/8 dark:bg-[var(--zahed-gold)]/12 border border-[var(--accent-gold-line)]/70">
+                <span className="text-xs font-bold text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[var(--zahed-gold-deep)] dark:text-[var(--zahed-gold)]" />
+                  <span>{prayerUi.nextPrayerLabel}:</span>
+                  <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                    {livePrayer.nextName}
+                  </strong>
+                </span>
+                <span className="text-xs font-bold tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+                  {livePrayer.nextTime}{' '}
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                    ({livePrayer.countdown})
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {/* All 6 Daily Prayer Times */}
+            <div className="p-4 space-y-3">
+              <div className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40 overflow-hidden">
+                {(livePrayer.times || []).map((item) => {
+                  const isNext = livePrayer.nextKey === item.key;
+                  const localizedName = prayerUi.prayers[item.key] || (isAr ? item.labelAr : item.labelEn);
+                  return (
+                    <div
+                      key={item.key}
+                      className={`px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm ${
+                        isNext
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isNext
+                              ? 'bg-[var(--zahed-gold)] dark:bg-[var(--zahed-midnight)]'
+                              : 'bg-[var(--accent-gold-line)]'
+                          }`}
+                        />
+                        <span>{localizedName}</span>
+                      </span>
+                      <span className="tabular-nums font-bold">{item.formatted}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPrayerPopupOpen(false);
+                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' });
+                }}
+                className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer transition-opacity"
+              >
+                <Compass className="w-4 h-4 shrink-0" />
+                <span>{prayerUi.openFullBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3. Global Instant Search Bar + Quick Links */}
       <div className="space-y-3">

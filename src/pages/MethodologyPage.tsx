@@ -56,13 +56,13 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      {/* Header */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-9 space-y-4">
+      {/* Header — Open Editorial Canvas */}
+      <section className="pb-6 border-b border-[var(--accent-gold-line)] space-y-4">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
           <ShieldCheck className="w-4 h-4" />
           <span>{t.brand.tagline}</span>
         </div>
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+        <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
           {t.methodology.title}
         </h1>
         <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-3xl">
@@ -73,7 +73,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
         <div
           role="tablist"
           aria-label={t.methodology.title}
-          className="pt-3 flex flex-wrap items-center gap-1.5"
+          className="pt-2 flex flex-wrap items-center gap-1.5"
         >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -87,7 +87,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                 className={`min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -130,7 +130,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
       {/* TAB 2: SCHOLARLY REVIEW, ROLES & COPYRIGHT */}
       {activeTab === 'review' && (
         <section className="space-y-8">
-          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-5">
+          <div className="space-y-5">
             <div className="space-y-2">
               <h2 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
                 {t.methodology.reviewHeading}
@@ -144,7 +144,7 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
               {REVIEW_STATES.map((status, idx) => (
                 <div
                   key={status}
-                  className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] space-y-1"
+                  className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-1"
                 >
                   <div className="text-xs text-[var(--text-muted)] tabular-nums">
                     0{idx + 1}

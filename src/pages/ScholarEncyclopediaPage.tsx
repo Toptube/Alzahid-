@@ -228,7 +228,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
   const NextChevron = isRtl ? ChevronLeft : ChevronRight;
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="max-w-5xl mx-auto space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Dedicated Top Navigation Bar: Back, Prev/Next Scholar, Home, Close */}
       <nav
         aria-label={pickLoc8(scholar.name, locale)}
@@ -552,8 +552,8 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
             </div>
           </div>
 
-          {/* Chapter Content Card */}
-          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5 shadow-xs">
+          {/* Chapter Content — Open Editorial Flow (Zero Nested Box-in-Box) */}
+          <div className="pt-2 space-y-5">
             {/* Chapter Heading & Unboxed Meta */}
             <div className="space-y-1.5 border-b border-[var(--border-hairline)] pb-4">
               <div className="text-xs font-bold text-[var(--zahed-gold)]">
@@ -570,7 +570,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
             </div>
 
             {/* Authenticated Proof Card */}
-            <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 space-y-2.5">
+            <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                   {ui.proofHeading}

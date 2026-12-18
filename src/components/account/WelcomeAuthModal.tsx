@@ -195,7 +195,10 @@ export const WelcomeAuthModal: React.FC = () => {
         new URLSearchParams(window.location.search).get('embed') === 'true';
       if (isEmbed) return;
       const pathname = window.location.pathname || '/';
-      const founderSeen = sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
+      const founderSeen =
+        localStorage.getItem('zahed_founder_letter_seen_v3') === '1' ||
+        sessionStorage.getItem('zahed_founder_letter_seen_v2') === '1' ||
+        sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
       if (pathname !== '/' || founderSeen) {
         setGuestTimerArmed(true);
       }

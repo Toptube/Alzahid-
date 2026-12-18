@@ -1,10 +1,11 @@
 import { ENCYCLOPEDIAS, ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { CATALOG_STATS } from '../data/catalogStats';
 import { FOUNDATIONAL_CONTENT_RECORDS } from '../data/foundationalEntries';
 
 const CORE_ENC_COUNT = ENCYCLOPEDIAS.length;
 const SCHOLARS_ENC_COUNT = SCHOLARS_ENCYCLOPEDIAS.length;
-const TOTAL_ENC_COUNT = CORE_ENC_COUNT + SCHOLARS_ENC_COUNT;
+const TOTAL_ENC_COUNT = CATALOG_STATS.totalEncyclopedias;
 const toArNum = (n: number) => n.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 import { PROPHET_STORIES } from '../data/budsProphetStories';
 import { SEERAH_MILESTONES } from '../data/seerahTimelineData';

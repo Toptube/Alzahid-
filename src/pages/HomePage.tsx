@@ -25,6 +25,7 @@ import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
+import { CATALOG_STATS } from '../data/catalogStats';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
@@ -74,10 +75,11 @@ const QUICK_TASBIH_PHRASES = [
 ];
 
 const PRAYER_NAMES: Record<
-  'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha',
+  'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha',
   { ar: string; en: string }
 > = {
   fajr: { ar: 'الفجر', en: 'Fajr' },
+  sunrise: { ar: 'الشروق', en: 'Sunrise' },
   dhuhr: { ar: 'الظهر', en: 'Dhuhr' },
   asr: { ar: 'العصر', en: 'Asr' },
   maghrib: { ar: 'المغرب', en: 'Maghrib' },
@@ -221,11 +223,26 @@ export const HomePage: React.FC = () => {
     }
     const remH = Math.floor(diffH);
     const remM = Math.floor((diffH - remH) * 60);
+    const allKeys: Array<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'> = [
+      'fajr',
+      'sunrise',
+      'dhuhr',
+      'asr',
+      'maghrib',
+      'isha',
+    ];
     return {
       cityLabel: isAr ? ctx.cityLabelAr : ctx.cityLabelEn,
+      nextKey,
       nextName: isAr ? PRAYER_NAMES[nextKey].ar : PRAYER_NAMES[nextKey].en,
       nextTime: formatPrayerHour(schedule[nextKey], isAr),
       countdown: isAr ? `بعد ${remH} س ${remM} د` : `in ${remH}h ${remM}m`,
+      times: allKeys.map((k) => ({
+        key: k,
+        labelAr: PRAYER_NAMES[k].ar,
+        labelEn: PRAYER_NAMES[k].en,
+        formatted: formatPrayerHour(schedule[k], isAr),
+      })),
     };
   }, [nowTick, isAr]);
 
@@ -288,6 +305,15 @@ export const HomePage: React.FC = () => {
         searchButtonLabel={t.home.searchButton}
         livePrayer={livePrayer}
         hijriFormatted={isAr ? hijri.formattedAr : hijri.formattedEn}
+        dateInfo={{
+          weekdayAr: hijri.weekdayAr,
+          weekdayEn: hijri.weekdayEn,
+          hijriDay: hijri.day,
+          hijriMonthAr: hijri.monthNameAr,
+          hijriMonthEn: hijri.monthNameEn,
+          hijriYear: hijri.year,
+          nowDate: nowTick,
+        }}
         extraHeroButtons={
           heroGlobalButtons.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -521,18 +547,18 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Interactive Card C: Live Personal Worship Resume & Quick Launch */}
-          <div className="lg:col-span-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-3">
+          {/* Interactive Card C: Live Personal Worship Resume & Quick Launch (Clean Hairline Rows, Zero Box-in-Box) */}
+          <div className="lg:col-span-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="text-xs font-bold text-[var(--accent-secondary)]">
                 {isAr ? 'واصل إنجازك الآن' : 'Continue Your Worship'}
               </div>
 
-              <div className="space-y-2 text-xs">
+              <div className="divide-y divide-[var(--border-hairline)] text-xs">
                 <button
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'khatmah' })}
-                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full py-2.5 hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <span className="font-bold text-[var(--text-primary)]">{isAr ? 'ختمة القرآن' : 'Quran Khatmah'}</span>
                   <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
@@ -543,7 +569,7 @@ export const HomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasks' })}
-                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full py-2.5 hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <span className="font-bold text-[var(--text-primary)]">{isAr ? 'مهام اليوم' : 'Daily Tasks'}</span>
                   <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
@@ -554,7 +580,7 @@ export const HomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
-                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--accent-gold)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full py-2.5 hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <span className="font-bold text-[var(--text-primary)]">{isAr ? 'سجل الصيام' : 'Fasting Log'}</span>
                   <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
@@ -890,8 +916,8 @@ export const HomePage: React.FC = () => {
           <div className="space-y-1.5 max-w-2xl">
             <p className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
               {isAr
-                ? `${formatDigits(ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length, true)} موسوعة متكاملة (${formatDigits(ENCYCLOPEDIAS.length, true)} موسوعة رئيسية · ${formatDigits(SCHOLARS_SUMMARIES.length, true)} مكتبة لكبار العلماء)`
-                : `${ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length} Complete Encyclopedias (${ENCYCLOPEDIAS.length} Core · ${SCHOLARS_SUMMARIES.length} Grand Scholars)`}
+                ? `${formatDigits(CATALOG_STATS.totalEncyclopedias, true)} موسوعة و${formatDigits(CATALOG_STATS.totalBooks, true)}+ كتاب (${formatDigits(CATALOG_STATS.coreEncyclopedias, true)} رئيسية · ${formatDigits(CATALOG_STATS.scholarEncyclopedias, true)} لكبار العلماء · ${formatDigits(CATALOG_STATS.azharYaqeenEncyclopedias, true)} أزهرية ويقينية)`
+                : `${CATALOG_STATS.totalEncyclopedias} Encyclopedias & ${CATALOG_STATS.totalBooks}+ Books (${CATALOG_STATS.coreEncyclopedias} Core · ${CATALOG_STATS.scholarEncyclopedias} Grand Scholars · ${CATALOG_STATS.azharYaqeenEncyclopedias} Al-Azhar & Yaqeen)`}
             </p>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               {t.home.gatewaysTitle}
@@ -1007,9 +1033,9 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* =====================================================================
-          5. FIVE-LAYER SCHOLARLY INTEGRITY OVERVIEW
+          5. FIVE-LAYER SCHOLARLY INTEGRITY OVERVIEW (Open Canvas — Zero Nested Box)
           ===================================================================== */}
-      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-5">
+      <section className="pt-8 border-t border-[var(--border-hairline)] space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
@@ -1031,7 +1057,7 @@ export const HomePage: React.FC = () => {
           {LAYER_IDS.map((layerId) => (
             <div
               key={layerId}
-              className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 space-y-1.5"
+              className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-1.5"
             >
               <h3 className="text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                 {t.layers[layerId].title}

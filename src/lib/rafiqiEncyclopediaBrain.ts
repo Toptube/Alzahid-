@@ -52,6 +52,10 @@ import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import { ALL_YAQEEN_ARTICLES, YAQEEN_DEEP_MODULES } from '../data/yaqeenDeepExpansion';
 import { YAQEEN_CHAPTERS } from '../data/yaqeenEncyclopediaData';
+import {
+  AZHAR_BOOKS,
+  AZHAR_ENCYCLOPEDIAS,
+} from '../yaqeen-atlas/data/azharEncyclopedias';
 import type { AppLocale } from '../i18n/languages';
 import {
   damerauLevenshtein,
@@ -3194,6 +3198,71 @@ export function searchRafiqiEncyclopediaBrain(params: {
             score: bSc + 4,
           });
         }
+      }
+    }
+
+    // 5g. All 62 Al-Azhar & Yaqeen Encyclopedias + 85 Full Books (so Rafiqi knows every new title & author!)
+    for (const azEnc of AZHAR_ENCYCLOPEDIAS) {
+      const tAr = azEnc.titleByLang.ar || '';
+      const tEn = azEnc.titleByLang.en || tAr;
+      const aAr = azEnc.authorByLang.ar || '';
+      const aEn = azEnc.authorByLang.en || aAr;
+      const sumAr = azEnc.ideaSummaryByLang.ar || '';
+      const sumEn = azEnc.ideaSummaryByLang.en || sumAr;
+      const sc = scoreBest({
+        title: `${tAr} ${tEn}`,
+        subtitle: `${aAr} ${aEn}`,
+        body: `${sumAr} ${sumEn}`,
+      });
+      if (sc >= 16) {
+        const firstVolId = azEnc.volumeIds[0];
+        combinedHits.push({
+          id: `tool:azhar-enc:${azEnc.id}`,
+          kind: 'encyclopedia',
+          sectionLabel: isAr ? 'اليقين والبراهين · الموسوعات الأزهرية' : 'Certainty & Proofs · Al-Azhar Encyclopedias',
+          reference: isAr ? tAr : tEn,
+          snippet: trimClean(
+            `${isAr ? aAr : aEn} — ${isAr ? sumAr : sumEn}`,
+            230
+          ),
+          route: {
+            view: 'encyclopedia',
+            slug: 'yaqeen',
+            branchId: firstVolId ? `book:${firstVolId}:0` : 'encyclopedias',
+          },
+          sourceTitle: isAr ? tAr : tEn,
+          score: sc + 6,
+        });
+      }
+    }
+
+    for (const book of AZHAR_BOOKS) {
+      const tAr = book.titleByLang.ar || '';
+      const tEn = book.titleByLang.en || tAr;
+      const aAr = book.authorByLang.ar || '';
+      const aEn = book.authorByLang.en || aAr;
+      const descAr = book.descriptionByLang.ar || book.subtitleByLang.ar || '';
+      const descEn = book.descriptionByLang.en || book.subtitleByLang.en || descAr;
+      const sc = scoreBest({
+        title: `${tAr} ${tEn} ${book.shortVolumeTitleAr}`,
+        subtitle: `${aAr} ${aEn}`,
+        body: `${descAr} ${descEn}`,
+      });
+      if (sc >= 18) {
+        combinedHits.push({
+          id: `tool:azhar-book:${book.id}`,
+          kind: 'entry',
+          sectionLabel: isAr ? 'كتب اليقين والأزهر الكاملة' : 'Al-Azhar & Yaqeen Full Books',
+          reference: isAr ? tAr : tEn,
+          snippet: trimClean(`${isAr ? aAr : aEn} — ${isAr ? descAr : descEn}`, 230),
+          route: {
+            view: 'encyclopedia',
+            slug: 'yaqeen',
+            branchId: `book:${book.id}:0`,
+          },
+          sourceTitle: isAr ? tAr : tEn,
+          score: sc + 5,
+        });
       }
     }
 

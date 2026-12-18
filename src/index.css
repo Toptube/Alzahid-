@@ -48,6 +48,11 @@
   --status-draft: #516166;
   --status-alert: #8f3a34;
 
+  /* Editorial Date Bar Tokens (Day Mode — High Contrast on Warm Ivory) */
+  --date-weekday: #123b46;
+  --date-hijri: #8f5b10;
+  --date-gregorian: #166847;
+
   /* Unified Typography System (Harmonious across all 8 languages) */
   --font-display-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-scripture-ar: "Amiri", "Scheherazade New", Georgia, serif;
@@ -84,6 +89,11 @@
   --status-review: #dfbd79;
   --status-draft: #a8bcc2;
   --status-alert: #e09189;
+
+  /* Editorial Date Bar Tokens (Night Mode — Luminous High Contrast on Midnight Petrol) */
+  --date-weekday: #f4efe4;
+  --date-hijri: #f0c975;
+  --date-gregorian: #72d6ab;
 }
 
 /* Senior-Friendly Easy Reading Mode (High Contrast + Enlarged Comfortable Scale) */
@@ -410,6 +420,51 @@ html[data-reading-scale="large"] {
   paint-order: stroke fill;
   -webkit-text-stroke-width: var(--quran-stroke, 0px);
   -webkit-text-stroke-color: currentColor;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Gentle serene breeze wave animation for the Prayer Rug (سجادة الصلاة) icon */
+@keyframes zahedRugBreeze {
+  0% {
+    transform: perspective(180px) rotateX(0deg) rotateY(0deg) skewY(0deg) translateY(0px) scaleY(1);
+  }
+  20% {
+    transform: perspective(180px) rotateX(16deg) rotateY(-10deg) skewY(3.5deg) translateY(-2px) scaleY(0.96);
+  }
+  45% {
+    transform: perspective(180px) rotateX(-12deg) rotateY(10deg) skewY(-3.5deg) translateY(-1.5px) scaleY(1.03);
+  }
+  70% {
+    transform: perspective(180px) rotateX(10deg) rotateY(-6deg) skewY(2.2deg) translateY(-0.5px) scaleY(0.98);
+  }
+  100% {
+    transform: perspective(180px) rotateX(0deg) rotateY(0deg) skewY(0deg) translateY(0px) scaleY(1);
+  }
+}
+
+.zahed-rug-breeze {
+  display: inline-block;
+  transform-origin: center bottom;
+  animation: zahedRugBreeze 4.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.zahed-rug-breeze:hover {
+  animation-duration: 2.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zahed-rug-breeze {
+    animation: none;
+  }
 }
 
 .ayah-highlight-glow {

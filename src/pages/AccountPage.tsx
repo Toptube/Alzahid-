@@ -1288,8 +1288,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      {/* Account Header */}
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-5">
+      {/* Account Header — Open Editorial Canvas */}
+      <section className="pb-6 border-b border-[var(--accent-gold-line)] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <label className="relative cursor-pointer group shrink-0">

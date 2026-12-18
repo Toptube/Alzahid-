@@ -556,7 +556,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         slug !== 'manhood' &&
         slug !== 'youth' &&
         slug !== 'human-relations' && (
-      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
+      <section className="pt-2 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2">
@@ -675,7 +675,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   key={entry.id}
                   type="button"
                   onClick={() => navigate({ view: 'entry', id: entry.id })}
-                  className="text-start p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 hover:border-[var(--accent-gold)] transition-colors space-y-3 cursor-pointer flex flex-col justify-between"
+                  className="text-start p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors space-y-3 cursor-pointer flex flex-col justify-between"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
@@ -737,9 +737,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         <CmsBlocksRenderer blocks={cmsOverride.blocks} />
       )}
 
-      {/* Interactive Age Tracks for Al-Zahid Buds */}
+      {/* Interactive Age Tracks for Al-Zahid Buds (Open Canvas — Zero Box-in-Box) */}
       {encyclopedia.ageTracks && encyclopedia.ageTracks.length > 0 && (
-        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5">
+        <section className="pt-6 border-t border-[var(--border-hairline)] space-y-5">
           <div className="space-y-1">
             <h2 className="font-editorial text-xl font-bold text-[var(--text-primary)]">
               {t.encyclopedia.ageTracksTitle}
@@ -760,7 +760,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   className={`min-h-[44px] px-3 py-2 rounded-xl border text-center text-xs sm:text-sm font-semibold cursor-pointer ${
                     active
                       ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
                   }`}
                 >
                   {track.range[lang]}
@@ -770,7 +770,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           </div>
 
           {selectedAgeTrack && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-1.5">
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5">
               <div className="text-xs font-semibold text-[var(--accent-secondary)]">
                 {selectedAgeTrack.range[lang]} · {selectedAgeTrack.approach[lang]}
               </div>

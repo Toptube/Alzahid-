@@ -55,8 +55,8 @@ export const CustomCmsPage: React.FC<CustomCmsPageProps> = ({ slug }) => {
         <span className="text-[var(--text-primary)] font-medium">{title}</span>
       </div>
 
-      <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-9 space-y-4">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+      <section className="pb-6 border-b border-[var(--accent-gold-line)] space-y-4">
+        <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
           {title}
         </h1>
         {subtitle && (

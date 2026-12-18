@@ -1880,12 +1880,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               </button>
             </nav>
           )}
-          <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
+          <main className="flex-1 px-3 sm:px-6 lg:px-10 py-4 sm:py-7">
             {children}
           </main>
 
           {/* Quiet Institutional Footer */}
-          <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-4 sm:px-6 lg:px-10 py-8">
+          <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-3 sm:px-6 lg:px-10 py-7">
             <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
               <div className="flex items-start gap-3">
                 <BrandMark variant="icon" size="sm" className="mt-0.5" />

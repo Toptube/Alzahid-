@@ -11,9 +11,11 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../../i18n/languages';
 
 const FOUNDER_LETTER_SESSION_KEY = 'zahed_founder_letter_seen_v2';
+const FOUNDER_LETTER_LOCAL_KEY = 'zahed_founder_letter_seen_v3';
 const FOUNDER_LETTER_ZOOM_KEY = 'zahed_founder_letter_zoom_v1';
 const MIN_CLOSE_DELAY_SECONDS = 3;
 export const OPEN_FOUNDER_LETTER_EVENT = 'zahed:open-founder-letter';
@@ -695,6 +697,7 @@ export const FounderMessageModal: React.FC = () => {
     return 1;
   });
 
+  const { user, authReady } = useAuth();
   const isAr = locale === 'ar';
   const copy = FOUNDER_LETTER_I18N[locale] || FOUNDER_LETTER_I18N.en;
   const activeLocaleDef = LOCALE_MAP[locale];
@@ -711,10 +714,17 @@ export const FounderMessageModal: React.FC = () => {
     }
   };
 
-  // Auto-open full-screen ONLY on the root home page (/) in a fresh session.
-  // Never block deep-linked tools (/quran/mushaf, /radio, /inheritance, /zakah, /group-khatmah/...) or ?embed=1!
+  // Auto-open ONLY for brand-new first-time visitors who have NOT signed in yet,
+  // and ONLY on the root home page (/). Never bother signed-in or returning users!
+  // Manual reopen via the compact envelope-with-green-heart icon always works anytime.
   useEffect(() => {
+    if (!authReady) return;
     try {
+      if (user) {
+        localStorage.setItem(FOUNDER_LETTER_LOCAL_KEY, '1');
+        sessionStorage.setItem(FOUNDER_LETTER_SESSION_KEY, '1');
+        return;
+      }
       const pathname = window.location.pathname || '/';
       const params = new URLSearchParams(window.location.search || '');
       const isEmbed = params.get('embed') === '1' || params.get('embed') === 'true';
@@ -722,28 +732,40 @@ export const FounderMessageModal: React.FC = () => {
       if (isEmbed || !isHomeRoot) {
         return;
       }
-      const seen = sessionStorage.getItem(FOUNDER_LETTER_SESSION_KEY);
-      if (!seen) {
+      const seenLocally = localStorage.getItem(FOUNDER_LETTER_LOCAL_KEY) === '1';
+      const seenSession = sessionStorage.getItem(FOUNDER_LETTER_SESSION_KEY) === '1';
+      if (!seenLocally && !seenSession) {
         setLockSeconds(MIN_CLOSE_DELAY_SECONDS);
         setOpen(true);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [authReady, user]);
 
-  // Reopen at any time via the enlarged landing page icon
+  // Reopen or close at any time via the compact envelope icon or Rafiqi Hands-Free voice control
   useEffect(() => {
     const handleOpen = () => {
       setLangMenuOpen(false);
-      setLockSeconds(MIN_CLOSE_DELAY_SECONDS);
+      setLockSeconds(0);
       setOpen(true);
     };
+    const handleForceClose = () => {
+      setOpen(false);
+      setLangMenuOpen(false);
+      setLockSeconds(0);
+    };
     window.addEventListener(OPEN_FOUNDER_LETTER_EVENT, handleOpen);
-    return () => window.removeEventListener(OPEN_FOUNDER_LETTER_EVENT, handleOpen);
+    window.addEventListener('zahed:close-founder-letter', handleForceClose);
+    window.addEventListener('zahed:close-active-modal', handleForceClose);
+    return () => {
+      window.removeEventListener(OPEN_FOUNDER_LETTER_EVENT, handleOpen);
+      window.removeEventListener('zahed:close-founder-letter', handleForceClose);
+      window.removeEventListener('zahed:close-active-modal', handleForceClose);
+    };
   }, []);
 
-  // Minimum 3-second display lock before allowing dismissal
+  // Minimum 3-second display lock before allowing dismissal on first auto-open
   useEffect(() => {
     if (!open || lockSeconds <= 0) return;
     const timer = window.setInterval(() => {
@@ -752,15 +774,20 @@ export const FounderMessageModal: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [open, lockSeconds]);
 
+  const markLetterSeen = () => {
+    try {
+      sessionStorage.setItem(FOUNDER_LETTER_SESSION_KEY, '1');
+      localStorage.setItem(FOUNDER_LETTER_LOCAL_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
+
   const handleClose = () => {
     if (lockSeconds > 0) return;
     setOpen(false);
     setLangMenuOpen(false);
-    try {
-      sessionStorage.setItem(FOUNDER_LETTER_SESSION_KEY, '1');
-    } catch {
-      // ignore
-    }
+    markLetterSeen();
     window.dispatchEvent(new CustomEvent('zahed:founder-modal-closed'));
   };
 
@@ -773,11 +800,7 @@ export const FounderMessageModal: React.FC = () => {
       if (e.key === 'Escape' && lockSeconds === 0) {
         setOpen(false);
         setLangMenuOpen(false);
-        try {
-          sessionStorage.setItem(FOUNDER_LETTER_SESSION_KEY, '1');
-        } catch {
-          // ignore
-        }
+        markLetterSeen();
         window.dispatchEvent(new CustomEvent('zahed:founder-modal-closed'));
       }
     };

@@ -170,8 +170,8 @@ export const MyLibraryPage: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-10">
-      {/* Header */}
-      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-3">
+      {/* Header — Open Editorial Canvas */}
+      <section className="pb-6 border-b border-[var(--accent-gold-line)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
             <Bookmark className="w-4 h-4" />
@@ -190,7 +190,7 @@ export const MyLibraryPage: React.FC = () => {
             </span>
           </div>
         </div>
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
+        <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
           {t.myLibrary.title}
         </h1>
         <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-3xl">
