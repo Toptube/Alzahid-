@@ -22,6 +22,7 @@ import {
   Mic,
   Moon,
   Radio,
+  RefreshCw,
   Scale,
   Share2,
   ShieldCheck,
@@ -30,6 +31,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  forceRefreshAndClearAppCache,
+  getAppUpdateAvailable,
+  subscribeAppUpdateAvailable,
+} from '../lib/appUpdateManager';
 import { buildAbsoluteShareUrl } from '../lib/cleanRoutes';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -94,7 +100,40 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [rafiqiReady, setRafiqiReady] = useState(false);
+  const [isRefreshingApp, setIsRefreshingApp] = useState(false);
+  const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(() => getAppUpdateAvailable());
   useBodyScrollLock(mobileDrawerOpen || offlineModalOpen);
+
+  useEffect(() => {
+    return subscribeAppUpdateAvailable(() => {
+      setHasAppUpdate(getAppUpdateAvailable());
+    });
+  }, []);
+
+  const refreshTooltip =
+    locale === 'ar'
+      ? 'تحديث التطبيق ومسح الكاش القديم'
+      : locale === 'es'
+        ? 'Actualizar la aplicación y limpiar caché antigua'
+        : locale === 'fr'
+          ? 'Actualiser l’application et vider l’ancien cache'
+          : locale === 'nl'
+            ? 'App vernieuwen en oude cache wissen'
+            : locale === 'de'
+              ? 'App aktualisieren und alten Cache leeren'
+              : locale === 'tr'
+                ? 'Uygulamayı yenile ve eski önbelleği temizle'
+                : locale === 'id'
+                  ? 'Perbarui aplikasi & hapus cache lama'
+                  : locale === 'it'
+                    ? 'Aggiorna l’app e svuota la cache vecchia'
+                    : 'Refresh app & clear old cache';
+
+  const handleForceRefreshApp = async () => {
+    if (isRefreshingApp) return;
+    setIsRefreshingApp(true);
+    await forceRefreshAndClearAppCache();
+  };
 
   // Mount Rafiqi asynchronously right after initial paint so its encyclopedia brain never blocks page load
   useEffect(() => {
@@ -1384,7 +1423,26 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </nav>
 
           {/* Zone 3: Sleek Compact Action Controls (Zero Overflow at Every Viewport Width) */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleForceRefreshApp}
+              disabled={isRefreshingApp}
+              aria-label={refreshTooltip}
+              title={refreshTooltip}
+              className="relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 transition-all shrink-0 cursor-pointer disabled:opacity-70"
+            >
+              <RefreshCw
+                className={`w-4 h-4 shrink-0 ${isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''}`}
+              />
+              {hasAppUpdate && !isRefreshingApp && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[var(--zahed-gold)] ring-2 ring-[var(--bg-canvas)]"
+                />
+              )}
+            </button>
+
             <NotificationBellPopover />
 
             <button
