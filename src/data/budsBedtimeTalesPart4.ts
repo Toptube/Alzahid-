@@ -1,10 +1,13 @@
 import type { BedtimeTaleItem } from './budsBedtimeTalesData';
 
 /**
- * Shelf 4: موسوعة القصص المصوّرة للأطفال — كنوز التراث والحكمة (8 Full 5-Chapter Heritage Illustrated Tales)
- * Timeless authentic Islamic & Arab heritage stories retold cinematically for children — ZERO songs, ZERO dry lecturing.
+ * Shelf 4 (Orders 29..36): كنوز الحكايات التراثية مع جدو حسام الزاهد والأطفال الستة
+ * (نانا، ديدو، ميمو، ميرا، لولو، إيمي)
  */
 export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
+  // =========================================================================
+  // 29. الفتاة الأمينة وبائعة اللبن في ليل المدينة المنوّرة
+  // =========================================================================
   {
     id: 'tale-29-milk-seller-daughter',
     order: 29,
@@ -14,68 +17,109 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
     valueBadgeAr: 'مراقبة الله في الخفاء',
     valueBadgeEn: 'Allah Always Sees Us',
     title: {
-      ar: 'الفتاة الأمينة وبائعة اللبن في ليل المدينة المنوّرة',
-      en: 'The Honest Milk Seller’s Daughter in Quiet Madinah',
-      es: 'La hija honesta de la lechera en Medina',
-      fr: 'La fille honnête de la laitière à Médine',
-      nl: 'De eerlijke dochter van de melkverkoopster',
-      de: 'Die ehrliche Tochter der Milchverkäuferin',
-      tr: 'Medine’deki Dürüst Sütçü Kızın Hikayesi',
+      ar: 'حدوتة البنت الأمينة وسيدنا عمر في ليل المدينة',
+      en: 'The Honest Milk-Seller’s Daughter in Madinah',
+      es: 'La joven honesta de la leche en Medina',
+      fr: 'La jeune fille honnête de Médine',
+      nl: 'Het eerlijke meisje in Medina',
+      de: 'Das ehrliche Mädchen in Medina',
+      tr: 'Medine’de Dürüst Sütçü Kızı',
       id: 'Gadis Jujur Penjual Susu di Madinah',
-      it: 'La figlia onesta della lattaia a Medina',
+      it: 'La ragazza onesta del latte a Medina',
     },
     teaserAr:
-      'في جولة ليلية هادئة بشوارع المدينة المنوّرة، يسمع الخليفة عمر بن الخطاب حواراً عجيباً خلف جدار بيت بسيط عن إبريق لبن... قصة حقيقية تهزّ القلوب!',
+      'في ليل المدينة الهادئ، سيدنا عمر بن الخطاب سمع حوار مدهش بين أم وبنتها عن غش اللبن... والبنت قالت كلمة هزت التاريخ كله!',
     teaserEn:
-      'On a quiet nighttime patrol through Madinah, Caliph Umar ibn al-Khattab overhears an unforgettable conversation behind a humble wall about a jug of milk—a true story that inspires every generation!',
+      'On a quiet night in Madinah, Umar ibn al-Khattab overhears an unforgettable dialogue about honesty when nobody is watching!',
     chapters: [
       {
-        chapterTitleAr: 'الجولات الليلية للخليفة الرحيم',
-        chapterTitleEn: 'The Nighttime Walk of a Caring Leader',
-        textAr:
-          'في ليالي المدينة المنوّرة الساكنة، اعتاد أمير المؤمنين عمر بن الخطاب رضي الله عنه أن يمشي في الأزقّة بنفسه ليطمئن أن كل أسرة بخير، وأنه لا يوجد طفل جائع أو مسافر يحتاج مساعدة. وذات ليلة، شعر بالتعب فاستند قليلاً ليستريح بجانب جدار بيت طيني صغير تسلّل منه نور سراج دافئ.',
-        textEn:
-          'On quiet nights in Madinah, Caliph Umar ibn al-Khattab walked the lanes himself to make sure every family was safe and no child went hungry. One evening, pausing to rest against the mud-brick wall of a modest home, he noticed warm lamplight glowing inside.',
+        chapterTitleAr: 'جولة سيدنا عمر بالليل',
+        chapterTitleEn: 'Umar’s Night Walk in Madinah',
+        textAr: [
+          'ديدو قال، احكيلنا بقى يا جدو قصة البنت الأمينة وبائعة اللبن في المدينة المنوّرة!',
+          'جدو حسام الزاهد قال، في زمن الخليفة العادل سيدنا عمر بن الخطاب رضي الله عنه، كان بيحب ينزل يتمشى في شوارع المدينة بالليل عشان يطمن على الناس ويشوف مين محتاج مساعدة.',
+          'لولو قالت، قد إيه كان حاكم رحيم وبيخاف على رعيته يا جدو!',
+          'جدو حسام الزاهد قال، وهو ماشي جنب بيت بسيط، وقف يستريح شوية، فسمع صوت أم بتتكلم مع بنتها جوه البيت قبل الفجر.',
+        ].join('\n'),
+        textEn: [
+          'Dido said, Tell us Grandpa the story of the honest girl and the milk-seller in Madinah!',
+          'Grandpa Hussam Al-Zahid said, During the rule of the just Caliph Umar ibn al-Khattab, he walked through Madinah’s quiet streets at night to check if any family needed help.',
+          'Lolo said, What a caring and humble leader, Grandpa!',
+          'Grandpa Hussam Al-Zahid said, Pausing to rest beside a modest house before Fajr, he overheard a mother speaking to her daughter inside.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الاقتراح الخاطئ في سكون الليل',
-        chapterTitleEn: 'The Wrong Suggestion in the Dark',
-        textAr:
-          'سمع عمر صوت أمّ تقول لابنتها الشابة وهما تجهّزان اللبن لبيعه في الصباح: «يا ابنتي، قومي فامزجي هذا اللبن بقليل من الماء حتى تزيد كميته ونربح مالاً أكثر غداً». توقّفت الفتاة عن تحريك الإبريق وقالت لأمها بأدب ولطف شديدين: «يا أماه، ألم تعلمي أن أمير المؤمنين نهى أن يُغشّ اللبن بالماء؟»',
-        textEn:
-          'Umar heard a mother speak to her young daughter as they prepared milk for the morning market: "Daughter, pour a little water into the milk so there is more to sell tomorrow." The girl paused and answered her mother with gentle respect: "Mother, didn’t the Caliph forbid mixing water into milk to deceive buyers?"',
+        chapterTitleAr: 'كلمة الحق اللي نوّرت الليل',
+        chapterTitleEn: 'The Truthful Words That Lit the Night',
+        textAr: [
+          'جدو حسام الزاهد قال، الأم قالت لبنتها: قومي يا بنتي زوّدي شوية مية على اللبن عشان يكتر ونكسب أكتر! فالبنت الصالحة قالت بأدب: يا أمي، أمير المؤمنين عمر منع غش اللبن!',
+          'نانا قالت، والأم ردت قالت إيه يا جدو؟',
+          'جدو حسام الزاهد قال، الأم قالت لها: وإحنا بالليل فين عمر عشان يشوفنا؟! ساعتها البنت قالت أعظم جملة في الدنيا: «يا أمي، إن كان عمر لا يرانا، فإن ربّ عمر يرانا!»',
+          'ميمو قال، الله أكبر! كلمة زي النور: ربنا شايفنا حتى لو محدش شايفنا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The mother said: Daughter, mix a little water into the milk so we have more to sell! The righteous daughter replied gently: Mother, Caliph Umar forbade watering down milk!',
+          'Nana said, What did the mother answer, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, She said: It’s the middle of the night—where is Umar to see us? And the girl spoke words that echoed through history: "Mother, if Umar cannot see us, surely the Lord of Umar sees us!"',
+          'Mimo said, Allahu Akbar! What shining words—Allah sees us even when nobody else does!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الجواب الذي أضاء التاريخ كله',
-        chapterTitleEn: 'The Answer That Lit Up History',
-        textAr:
-          'قالت الأمّ: «يا ابنتي، الليل مظلم، وأين عمر الآن؟ إنه نائم في بيته ولا يرانا أحد!». عندها جاء صوت الفتاة هادئاً نقياً كضوء الفجر: «يا أماه... إن كان عمر لا يرانا، فإنّ ربّ عمر يرانا! وما كنتُ لأطيعه في العلن وأعصي الله في الخفاء!». فسكتت الأم وتأثرت بكلام ابنتها الأمينة وتراجعت فوراً عن الفكرة.',
-        textEn:
-          'The mother whispered, "Daughter, it’s the middle of the night—where is Umar now? He isn’t here, and nobody can see us!" The girl’s answer rang pure and bright as dawn: "Mother... even if Umar does not see us, the Lord of Umar sees us! I would never do right in public and cheat when hidden!" Touched by her daughter’s pure heart, the mother set the water pitcher down immediately.',
+        chapterTitleAr: 'مكافأة الأمانة العظيمة',
+        chapterTitleEn: 'The Great Reward of Honesty',
+        textAr: [
+          'جدو حسام الزاهد قال، سيدنا عمر اتأثر أوي بكلامها الصادق، فطلب من ابنه عاصم يروح يخطب البنت الأمينة دي، ومن ذريتها جه الخليفة العادل العظيم عمر بن عبد العزيز!',
+          'ميرا قالت، يا سلام! شوفوا الأمانة والصدق عملوا إيه ورفعوا شأنها إزاي!',
+          'إيمي قالت، الغش وحش أوي يا جدو، إنما الأمانة بتجيب بركة كبيرة.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Umar was deeply moved by her integrity and asked his son Asim to marry that noble girl—and from her lineage came the famously just ruler Umar ibn Abd al-Aziz!',
+          'Mira said, Wow! Look how honesty lifted her name forever!',
+          'Emy said, Cheating is never right, Grandpa—honesty brings huge blessings.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'المكافأة الإلهية التي لم تخطر ببالها',
-        chapterTitleEn: 'A Blessing Beyond Imagination',
-        textAr:
-          'أُعجب عمر بن الخطاب بأمانة هذه الفتاة الصالحة إعجاباً شديداً. وفي الصباح، أرسل يسأل عن ذلك البيت، ثم خطب هذه الفتاة الكريمة لابنه الصالح «عاصم بن عمر»! فتزوجت الفتاة الأمينة ودخلت بيت أمير المؤمنين مكرّمة معزّزة بفضل صدقها وخوفها من الله.',
-        textEn:
-          'Umar ibn al-Khattab was deeply moved by the girl’s noble honesty. The next morning, he inquired about the household and proposed that this trustworthy young woman marry his righteous son Asim! Because she chose honesty when nobody watched, Allah honored her with a blessed, respected home.',
+        chapterTitleAr: 'إحسان ومراقبة ربنا',
+        chapterTitleEn: 'Remembering Allah Sees Us',
+        textAr: [
+          'جدو حسام الزاهد قال، في الامتحان، في اللعب، وفي البيت... لما تفتكر إن ربنا شايفك دايماً، عمرك ما تغش ولا تظلم حد.',
+          'ديدو قال، إن كان الناس مش شايفيننا، فرب الناس شايفنا وبيحبنا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, In a test, in a game, or at home—when you remember Allah sees you, you never cheat or treat anyone unfairly.',
+          'Dido said, Even when people aren’t looking, the Lord of all people sees and loves the honest!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الحفيد العظيم الذي أنار العالم',
-        chapterTitleEn: 'The Great Grandchild Who Lit the World',
-        textAr:
-          'وهل تعلمون من جاء من نسل هذه الفتاة الأمينة؟ جاءت حفيدتها «أمّ عاصم»، التي أنجبت الخليفة العادل العظيم «عمر بن عبد العزيز» الذي ملأ الدنيا عدلاً ورحمة! وهكذا يبارك الله في ذرية وحياة كل من يراقب الله في سرّه وعلنه.',
-        textEn:
-          'And do you know who descended from that honest young woman? Her granddaughter became the mother of the famously just and merciful Caliph Umar ibn Abd al-Aziz! That is how Allah blesses the life and legacy of everyone who stays honest even when nobody else is looking.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'نانا قالت، هكون أمينة في كل حاجة حتى لو لوحدي.',
+          'لولو قالت، وهنصح اللي حواليا بأدب وحب زي البنت الصالحة.',
+          'ميمو قال، جدو... إنت عارف إيه أغرب قصة سحابة في التاريخ؟ سحابة نزل منها صوت بينادي على اسم راجل عشان تسقي بستانه هو بس!',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة السحابة العجيبة اللي أمطرت فوق بستان راجل واحد، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Nana said, I will be honest in everything, even when alone.',
+          'Lolo said, And I will remind others kindly and politely just like that wise girl.',
+          'Mimo said, Grandpa... know the most amazing cloud story ever? A cloud called out a man’s name and rained ONLY on his garden!',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the miraculous cloud that rained on one man’s orchard... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما الجملة الجميلة التي قالتها الفتاة لأمها والتي يتذكّرها المسلمون منذ أكثر من ألف عام؟',
-    grandpaQuestionEn: 'What unforgettable sentence did the honest girl say to her mother that people still remember over a thousand years later?',
-    heartSparkAr: 'الإحسان أن تعبد الله كأنك تراه؛ ومن يتّق الله في الخفاء يرفع الله قدره ويبارك حياته.',
-    heartSparkEn: 'Excellence is remembering Allah sees us even in private—honesty in secret brings honor in life.',
-    keywords: ['بائعة اللبن', 'عمر بن الخطاب', 'الأمانة', 'المراقبة', 'التراث', 'milk', 'umar', 'honesty'],
+    grandpaQuestionAr: 'إيه الموقف اللي تقدر تثبت فيه أمانتك حتى لو مفيش حد شايفك غير ربنا؟',
+    grandpaQuestionEn: 'In what everyday moment can you choose honesty even when only Allah is watching?',
+    heartSparkAr: 'أعلى درجات الأمانة هي إنك تعبد الله وتصدق مع الناس كأنك تراه، فإن لم تكن تراه فإنه يراك.',
+    heartSparkEn: 'The highest honesty is doing what is right because Allah always sees us.',
+    nextStoryId: 'tale-30-cloud-one-garden',
+    nextStoryLabelAr: 'الحدوتة الجاية: السحابة العجيبة التي أمطرت على بستان واحد',
+    nextStoryLabelEn: 'Next Tale: The Miraculous Cloud That Watered One Garden',
+    keywords: ['الأمانة', 'بائعة اللبن', 'سيدنا عمر', 'مراقبة الله', 'جدو حسام', 'madinah', 'milk'],
   },
+
+  // =========================================================================
+  // 30. السحابة العجيبة التي أمطرت فوق بستان رجل واحد!
+  // =========================================================================
   {
     id: 'tale-30-cloud-one-garden',
     order: 30,
@@ -83,212 +127,333 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
     durationMin: 5,
     illustrationKey: 'honeybee_garden',
     valueBadgeAr: 'بركة العدل والعطاء',
-    valueBadgeEn: 'Blessing of Fair Sharing',
+    valueBadgeEn: 'Blessing of Fair Giving',
     title: {
-      ar: 'السحابة العجيبة التي أمطرت فوق بستان رجل واحد!',
-      en: 'The Wondrous Cloud That Watered One Man’s Orchard',
-      es: 'La nube maravillosa que regó un solo huerto',
-      fr: 'Le nuage merveilleux qui arrosa un seul verger',
-      nl: 'De wonderlijke wolk boven één boomgaard',
-      de: 'Die wundersame Wolke über einem einzigen Garten',
-      tr: 'Sadece Bir Bahçeyi Sulayan Mucize Bulut',
+      ar: 'حدوتة السحابة العجيبة وبستان الراجل الطيب',
+      en: 'The Miraculous Cloud That Watered One Garden',
+      es: 'La nube milagrosa que regó un solo huerto',
+      fr: 'Le nuage miraculeux qui arrosa un seul verger',
+      nl: 'De wonderwolk die één boomgaard besproeide',
+      de: 'Die Wunderwolke über dem einen Garten',
+      tr: 'Tek Bir Bahçeyi Sulayan Mucize Bulut',
       id: 'Awan Ajaib yang Menyiram Satu Kebun',
-      it: 'La nuvola meravigliosa sopra un solo giardino',
+      it: 'La nuvola miracolosa che innaffiò un solo giardino',
     },
     teaserAr:
-      'رجل يمشي في صحراء جافة فيسمع صوتاً من السحابة ينادي باسم بستان معيّن! فيتبع السحابة بذهول ليكتشف السرّ الجميل الذي يفعله صاحب هذا البستان...',
+      'مسافر في الصحرا سمع صوت من سحابة في السما: «اسقِ حديقة فلان!» فمشي وراها لحد ما عرف السر العجيب اللي الراجل ده بيعمله!',
     teaserEn:
-      'A traveler crossing dry hills hears a wondrous command to a raincloud naming one specific garden! Following the cloud in awe, he discovers the owner’s heartwarming secret...',
+      'A traveler in the desert hears a voice from a cloud: "Water so-and-so’s garden!"—he follows it and discovers the gardener’s beautiful secret!',
     chapters: [
       {
-        chapterTitleAr: 'المسافر والسحابة المأمورة',
-        chapterTitleEn: 'The Traveler and the Guided Cloud',
-        textAr:
-          'يحكي النبي ﷺ لنا قصة حقيقية عجيبة: كان رجل يمشي في أرض فلاة جافة تحت سماء زرقاء، فإذا بسحابة بيضاء كثيفة تتشكّل فوق رأسه، وسمع من السحابة صوتاً واضحاً يقول: «اسْقِ حديقة فلان!». تعجّب المسافر كثيراً وتساءل: «من هذا الرجل الذي تُرسل له السماء سحابة خاصة باسمه؟ سأتبعها لأعرف سرّه!»',
-        textEn:
-          'The Prophet ﷺ told us a wondrous true story: a traveler walking across dry open country saw a lush raincloud gather above him and heard a clear voice inside it command: "Water the orchard of so-and-so!" Amazed, the traveler wondered, "Who is this person that the sky sends a special cloud by name? I must follow it to learn his secret!"',
+        chapterTitleAr: 'الصوت العجيب في السحابة',
+        chapterTitleEn: 'The Voice in the Cloud',
+        textAr: [
+          'ميمو قال، يلا يا جدو احكيلنا حدوتة السحابة العجيبة اللي أمطرت على بستان واحد!',
+          'جدو حسام الزاهد قال، القصة دي حكاها لنا سيدنا النبي ﷺ في صحيح مسلم! في يوم كان في راجل ماشي في صحرا فاضية، وفجأة سمع صوت جاي من سحابة فوقه بيقول: «اسقِ حديقة فلان!»',
+          'إيمي قالت، إيه ده يا جدو؟! سحابة رايحة بالاسم لحديقة راجل معين؟!',
+          'جدو حسام الزاهد قال، الراجل المسافر استغرب أوي ومشي ورا السحابة عشان يشوف هتروح فين!',
+        ].join('\n'),
+        textEn: [
+          'Mimo said, Come on Grandpa, tell us about the miraculous cloud that rained on one garden!',
+          'Grandpa Hussam Al-Zahid said, Prophet Muhammad ﷺ told us this true story! A man walking across an open desert heard a voice from a cloud overhead saying: "Water the garden of so-and-so!"',
+          'Emy said, Wait Grandpa?! A cloud sent by name to one specific garden?!',
+          'Grandpa Hussam Al-Zahid said, The traveler was amazed and followed the cloud to see where it would go!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'رحلة المطر فوق الصخور',
-        chapterTitleEn: 'Following the Rain Over the Hills',
-        textAr:
-          'مشت السحابة في السماء والمسافر يتبع ظلها على الأرض، حتى وصلت إلى أرض حجرية سوداء فأفرغت ماءها العذب كله هناك! تجمّع الماء في جدول صافٍ يجري بسرعة نحو بستان أخضر قريب يقف فيه رجل بسيط يرتدي ثياب المزارعين وبيده مجرفة يوجّه بها الماء إلى جذور أشجاره.',
-        textEn:
-          'The cloud drifted steadily while the traveler followed its cool shadow across the hills, until it poured all its fresh rain onto a rocky ridge! Every drop gathered into a sparkling stream flowing straight into a lush green orchard, where a humble farmer stood with a spade gently guiding water to his trees.',
+        chapterTitleAr: 'المطر نزل على بستان واحد!',
+        chapterTitleEn: 'Rain Over One Orchard!',
+        textAr: [
+          'جدو حسام الزاهد قال، السحابة فضلت ماشية لحد ما وقفت فوق أرض صخرية، ونزلت ميتها كلها في مجرى واحد، والمية جريت لحد ما دخلت بستان راجل طيب واقف بيحوّل المية للشجر!',
+          'ديدو قال، يا سبحان الله! والمسافر سأله إيه اسمك يا عم؟',
+          'جدو حسام الزاهد قال، سأله عن اسمه فطلع نفس الاسم بالظبط اللي سمعه في السحابة! فقاله المسافر: أنا سمعت السحابة بتنادي باسمك... قولي بالله عليك إنت بتعمل إيه عشان ربنا يكرمك كده؟',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The cloud drifted to a rocky slope and poured all its rain into a single stream that flowed straight into the orchard of a kind man guiding the water to his trees!',
+          'Dido said, SubhanAllah! Did the traveler ask his name?',
+          'Grandpa Hussam Al-Zahid said, He did—and it was the exact name he heard in the cloud! So he asked: Tell me, what good deed do you do that Allah honored you like this?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'السؤال الذي كشف السرّ',
-        chapterTitleEn: 'The Question That Unlocked the Secret',
-        textAr:
-          'اقترب المسافر وسلّم على المزارع وقال: «يا عبد الله، ما اسمك؟». فأخبره بالاسم نفسه الذي سمعه من السحابة! اندهش المزارع وقال: «ولماذا تسألني عن اسمي؟». حكى له المسافر ما سمعه ورآه من السحابة المأمورة، ثم سأله بشوق: «أخبرني بالله عليك، ماذا تصنع في هذا البستان حتى يكرمك الله بهذه الكرامة؟»',
-        textEn:
-          'The traveler greeted the farmer warmly and asked his name—it was the EXACT name he had heard from the cloud! Surprised, the farmer asked why he wanted to know. The traveler told him the whole marvel and asked eagerly: "Tell me, please—what do you do in this garden that Allah honors you with such a miracle?"',
+        chapterTitleAr: 'سر الأتلات التلاتة',
+        chapterTitleEn: 'The Secret of Three Thirds',
+        textAr: [
+          'جدو حسام الزاهد قال، الراجل الطيب قاله بتواضع: لما البستان بيطلع ثمر، بقسمه ٣ أتلات بالعدل: تلت أتصدق بيه على الفقراء والمساكين، وتلت آكل منه أنا وعيلتي، وتلت أرجّعه أزرعه تاني في الأرض!',
+          'نانا قالت، الله! عشان كده ربنا سخر له السحابة من السما تسقي بستانه!',
+          'لولو قالت، بيتصدق وبيطعم أهله وبيشتغل بإتقان... تلاتة مع بعض!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The gardener answered humbly: Whenever my orchard bears fruit, I divide it fairly into three thirds—one third I give in charity to the poor, one third feeds my family, and one third I plant back into the soil!',
+          'Nana said, SubhanAllah! That is why Allah sent a cloud straight from the sky to water his trees!',
+          'Lolo said, Giving to the needy, caring for family, and working hard—all three together!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'قسمة الأثلاث الثلاثة العجيبة',
-        chapterTitleEn: 'The Golden Rule of Three Thirds',
-        textAr:
-          'ابتسم المزارع بتواضع وقال: «ما دمتَ قد سألتني، فإنني أنظر إلى ما يخرج من ثمر هذا البستان كل موسم فأقسّمه ثلاثة أثلاث: ثلثاً أتصدق به على الفقراء والمحتاجين، وثلثاً آكله أنا وأهلي وأولادي، وثلثاً أعيده في الأرض بذوراً وعملاً للموسم القادم!»',
-        textEn:
-          'The farmer smiled humbly: "Since you ask, whenever my orchard yields its harvest, I divide it into three fair thirds: one third I give in charity to the poor and neighbors in need; one third feeds my family and children; and one third I reinvest into seeds and care for the next season!"',
+        chapterTitleAr: 'كيف نطبق قاعدة التلاتة؟',
+        chapterTitleEn: 'How Can We Live the Rule of Three?',
+        textAr: [
+          'ميرا قالت، يعني حتى في مصروفنا يا جدو نقدر نعمل كده: جزء للخير والصدقة، وجزء لينا، وجزء نحوّشه للمستقبل!',
+          'جدو حسام الزاهد ابتسم وقال، يا عيني عليكي يا ميرا! ده ذكاء وبركة ما بعدها بركة!',
+        ].join('\n'),
+        textEn: [
+          'Mira said, Even with our allowance, Grandpa, we can do that: some for charity, some for ourselves, and some saved for the future!',
+          'Grandpa Hussam Al-Zahid smiled and said, Brilliant Mira! That brings wisdom and endless blessing!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'السماء تحبّ اليد الكريمة',
-        chapterTitleEn: 'Heaven Loves a Generous Hand',
-        textAr:
-          'انصرف المسافر وقلبه ممتلئ باليقين والفرح؛ فقد عرف بوضوح أن من يجعل للفقراء نصيباً في رزقه، ويتوازن بين أهله وعمله وعطائه، فإن الله يسخّر له السحاب والبركة من حيث لا يحتسب!',
-        textEn:
-          'The traveler walked away with his heart brimming with wonder and certainty: whoever shares their blessings with the needy while caring wisely for their family and work will find Allah sending rain and blessing from places they never imagined!',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'ميمو قال، اللي يرحم الفقراء ربنا بيبعتله رزقه لحد عنده.',
+          'ديدو قال، وأنا هقسم مصروفي بالعدل زي صاحب البستان.',
+          'لولو قالت، جدو... إيه قصة التلات صحاب اللي اتحبسوا جوه غار واتسدت عليهم صخرة عملاقة ومحدش قدر يزقها غير بدعائهم؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى مغامرة الأصدقاء التلاتة والصخرة العملاقة عند باب الغار، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Mimo said, Whoever helps the poor has Allah send blessings right to their doorstep.',
+          'Dido said, And I will divide my allowance fairly just like the orchard owner.',
+          'Lolo said, Grandpa... what about the three friends trapped inside a cave behind a giant boulder that only moved when they prayed?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the three friends and the giant boulder at the cave mouth... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'كيف قسّم المزارع الكريم ثمار بستانه إلى ثلاثة أجزاء؟ وأي جزء لفت انتباهك أكثر؟',
-    grandpaQuestionEn: 'How did the kind farmer divide his harvest into three thirds, and which part inspired you most?',
-    heartSparkAr: 'العطاء المنظّم والكرم الصادق يجلبان رزق الله وبركاته كالغيث العذب من السماء.',
-    heartSparkEn: 'Generous, balanced giving attracts Allah’s blessings like fresh rain from a clear sky.',
-    keywords: ['السحابة', 'البستان', 'الصدقة', 'المزارع', 'البركة', 'cloud', 'orchard', 'charity'],
+    grandpaQuestionAr: 'لو عندك مصروف أو هدية حلوة، إزاي تقسمها بين نفسك وبين الخير والتوفير؟',
+    grandpaQuestionEn: 'If you have allowance money or treats, how would you divide them between yourself, charity, and saving?',
+    heartSparkAr: 'من أخرج حق الفقراء من رزقه بارك الله له وسخّر له أسباب الخير من السماء.',
+    heartSparkEn: 'Whoever shares their blessings with those in need receives miraculous provision from Allah.',
+    nextStoryId: 'tale-31-three-friends-cave',
+    nextStoryLabelAr: 'الحدوتة الجاية: الأصدقاء التلاتة والصخرة العملاقة',
+    nextStoryLabelEn: 'Next Tale: The Three Friends and the Cave Boulder',
+    keywords: ['السحابة', 'البستان', 'الصدقة', 'العدل', 'جدو حسام', 'cloud', 'garden'],
   },
+
+  // =========================================================================
+  // 31. مغامرة الأصدقاء الثلاثة والصخرة العملاقة عند باب الغار
+  // =========================================================================
   {
     id: 'tale-31-three-friends-cave',
     order: 31,
     category: 'heritage_illustrated',
-    durationMin: 6,
+    durationMin: 5,
     illustrationKey: 'desert_stars',
     valueBadgeAr: 'الإخلاص وتفريج الكربات',
-    valueBadgeEn: 'Sincerity & Overcoming Hardship',
+    valueBadgeEn: 'Sincerity Moves Mountains',
     title: {
-      ar: 'مغامرة الأصدقاء الثلاثة والصخرة العملاقة عند باب الغار',
-      en: 'The Three Friends and the Giant Boulder at the Cave Mouth',
+      ar: 'حدوتة التلات صحاب والصخرة العملاقة في الغار',
+      en: 'The Three Friends and the Giant Cave Boulder',
       es: 'Los tres amigos y la gran roca en la cueva',
-      fr: 'Les trois amis et le grand rocher de la grotte',
-      nl: 'De drie vrienden en de grote rots bij de grot',
-      de: 'Die drei Freunde und der große Fels vor der Höhle',
+      fr: 'Les trois amis et le rocher devant la grotte',
+      nl: 'De drie vrienden en het enorme rotsblok',
+      de: 'Die drei Freunde und der riesige Felsbrocken',
       tr: 'Üç Arkadaş ve Mağara Kapısındaki Dev Kaya',
       id: 'Tiga Sahabat dan Batu Besar di Pintu Gua',
-      it: 'I tre amici e il grande masso davanti alla grotta',
+      it: 'I tre amici e il grande masso nella grotta',
     },
     teaserAr:
-      'ثلاثة مسافرين يحتمون بغار من المطر الغزير، فتتدحرج صخرة ضخمة تسدّ الباب تماماً! لا حبل ولا مخرج... إلا بمفتاح عجيب واحد في قلوبهم!',
+      'مطر شديد خلّى ٣ صحاب يدخلوا غار في الجبل، وفجأة صخرة عملاقة وقعت وسدت الباب! مفيش أي مخرج غير عمل صالح خالص لربنا!',
     teaserEn:
-      'Three travelers shelter inside a mountain cave during a storm when a giant boulder rolls down and seals the entrance! With no way out, only one miraculous key inside their hearts can move the rock...',
+      'Heavy rain drives three friends into a mountain cave when a giant boulder rolls shut across the entrance—only sincere good deeds can move it!',
     chapters: [
       {
-        chapterTitleAr: 'العاصفة والصخرة التي أغلقت الباب',
-        chapterTitleEn: 'The Storm and the Sealed Entrance',
-        textAr:
-          'في زمن قديم، كان ثلاثة مسافرين يسيرون في طريق جبلي فأدركهم مطر غزير، فدخلوا غاراً واسعاً في الجبل ليحتموا به حتى يهدأ المطر. وفجأة، سمعوا دوياً عظيماً! لقد تدحرجت صخرة عملاقة من أعلى الجبل واستقرت تماماً على فم الغار فأغلقته تماماً! دفعها الثلاثة بكل قوتهم فلم تتحرك قيد أنملة!',
-        textEn:
-          'Long ago, three travelers caught in a sudden mountain downpour stepped into a wide cave to wait out the rain. Suddenly—RUMBLE! A massive boulder rolled down the cliff and wedged itself tightly across the cave mouth, sealing them inside! All three pushed with every ounce of strength, yet the giant rock did not budge an inch!',
+        chapterTitleAr: 'الصخرة اللي سدت باب الغار',
+        chapterTitleEn: 'The Boulder That Sealed the Cave',
+        textAr: [
+          'لولو قالت، احكيلنا يا جدو حكاية التلات صحاب والصخرة العملاقة في الغار!',
+          'جدو حسام الزاهد قال، زمان أوي كان في ٣ صحاب مسافرين، والمطرة نزلت جامد فدخلوا يستخبوا جوه غار في الجبل... وفجأة: «بوووم!» صخرة ضخمة قد الأوضة اتدحرجت وسدت باب الغار كله!',
+          'إيمي قالت، يا رب استر! حاولوا يزقوها يا جدو؟',
+          'جدو حسام الزاهد قال، زقّوها بكل قوتهم ما اتحركتش ولا سنتي! فساعتها قالوا: مفيش حد ينجينا غير ربنا... كل واحد يدعي ربنا بأخلص عمل صالح عمله في حياته!',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, Tell us Grandpa the story of the three friends and the giant cave boulder!',
+          'Grandpa Hussam Al-Zahid said, Long ago three travelers ducked into a mountain cave during a storm—when BOOM! A massive boulder rolled down and sealed the cave mouth completely!',
+          'Emy said, Oh my! Did they try pushing it, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, They pushed with all their might and it didn’t budge an inch! So they said: Only Allah can save us—let each of us pray by the most sincere good deed we ever did for Him alone!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'مفتاح الأعمال الصالحة الخالصة',
-        chapterTitleEn: 'The Key of Sincere Good Deeds',
-        textAr:
-          'عندما أدركوا أن قوتهم وحدها لا تكفي، قال أحدهم بهدوء وثقة: «لن يُنجينا من هذه الصخرة إلا أن ندعو الله بأصدق عمل صالح عملناه خالصاً لوجهه الكريم!». فتقدم الأول وتذكّر حبه الكبير لوالديه العجوزين.',
-        textEn:
-          'Realizing muscle alone could not move the mountain boulder, one friend spoke calmly: "Nothing can rescue us now except praying to Allah by the purest, most sincere good deed each of us has ever done for His sake alone!" The first friend stepped forward, remembering his deep devotion to his elderly parents.',
+        chapterTitleAr: 'الدعوة الأولى: برّ الوالدين',
+        chapterTitleEn: 'First Prayer: Honoring Parents',
+        textAr: [
+          'جدو حسام الزاهد قال، الأول رفع إيده وقال: يا رب، كان عندي أم وأب كبار في السن، وفي ليلة رجعت باللبن لقيتهم ناموا، ففضلت واقف بالطبق طول الليل ما أكلتش ولا نمت لحد ما صحوا الفجر وشربوا... يا رب لو كنت عملت ده خالص لوجهك فرّج عننا!',
+          'ديدو قال، الصخرة اتحركت يا جدو؟!',
+          'جدو حسام الزاهد قال، اتحركت تلت المسافة ودخل أول شعاع نور، لكن لسه مش قادرين يخرجوا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The first man prayed: O Allah, I had elderly parents; one night I brought their warm milk and found them asleep, so I stood patiently holding the bowl all night until they woke at Fajr—if I did that solely for You, relieve us!',
+          'Dido said, Did the boulder move, Grandpa?!',
+          'Grandpa Hussam Al-Zahid said, It slid one-third open, letting in a beam of light—not quite enough to escape yet!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'برّ الوالدين يحرّك الصخرة لأول مرة!',
-        chapterTitleEn: 'Honoring Parents Moves the Rock!',
-        textAr:
-          'قال الأول في دعائه: «يا ربّ، كان لي أبوان شيخان كبيران، وكنتُ لا أسقي أهلي ولا أولادي اللبن قبلهما. وتأخرتُ ذات ليلة فوجدتهما قد ناما، فكرهتُ أن أوقظهما أو أسقي غيرهما قبلهما، فوقفتُ والقدح في يدي أنتظر استيقاظهما حتى طلع الفجر، فاستيقظا وشربا! اللهم إن كنتُ فعلتُ ذلك ابتغاء وجهك ففرّج عنا!». فاهتزت الصخرة وانفرجت فرجة صغيرة أضاء منها بصيص نور!',
-        textEn:
-          'He prayed: "O Allah, I had elderly parents whom I always served milk before anyone else. One night I returned late and found them asleep. Disliking to disturb them or feed anyone before them, I stood patiently holding their cup until dawn broke, when they woke and drank! O Lord, if I did that purely for You, open a way for us!" Suddenly the giant rock rumbled and slid open a crack, letting in a beam of daylight!',
+        chapterTitleAr: 'الدعوة التانية والتالتة: الأمانة والعفاف',
+        chapterTitleEn: 'Second & Third Prayers: Honoring Trust',
+        textAr: [
+          'جدو حسام الزاهد قال، التاني دعا ربنا بعفته وخوفه من الله لما ساعد قريبته المحتاجة لوجه الله وبس... فالصخرة اتحركت التلت التاني!',
+          'نانا قالت، والتالت دعا بإيه يا جدو؟',
+          'جدو حسام الزاهد قال، التالت قال: يا رب، استأجرت عامل ومشي قبل ما ياخد أجرته، فحفظت له فلوسه وتاجرت له بيها لحد ما بقت بقر وغنم كتير، ولما رجع بعد سنين اديتها له كلها من غير ما أنقص منها حاجة! لو كنت عملت ده عشان رضاك افتح لنا الباب!',
+          'ميرا قالت، والصخرة اتفتحت كلها يا جدو؟!',
+          'جدو حسام الزاهد قال، اتزحزحت الصخرة العملاقة كلها وخرجوا التلاتة بيمشوا تحت الشمس وهم بيحمدوا ربنا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The second prayed by his purity and fear of Allah when he helped a relative in need for Allah’s sake alone—and the boulder rolled another third!',
+          'Nana said, And what did the third friend pray by, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, He prayed: O Allah, a worker left without taking his wage, so I invested it faithfully for him until it grew into herds of cattle and sheep, and when he returned years later I gave him every single one! If I did that purely for You, open our way!',
+          'Mira said, Did the whole boulder roll aside, Grandpa?!',
+          'Grandpa Hussam Al-Zahid said, The giant boulder rolled right out of the way, and all three walked out into the sunshine praising Allah!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'العفة وردّ الأمانة يفتحان الطريق',
-        chapterTitleEn: 'Purity and Honest Wages Push It Wider',
-        textAr:
-          'ثم دعا الثاني بعمل عظيم اختار فيه طاعة الله والعفة حين كان قادراً على الخطأ وترك ماله لله رحمةً بإنسان محتاج، فانفرجت الصخرة أكثر! ثم تقدم الثالث فقال: «يا رب، استأجرتُ عاملاً فترك أجره عندي ومضى، فثمّرتُ له أجره وحفظته حتى صار بستاناً وإبلاً وبقراً، فلما عاد بعد سنين أعطيته كل ذلك ولم آخذ منه شيئاً!».',
-        textEn:
-          'The second friend prayed by a noble moment when he chose purity, mercy, and obedience to Allah when tempted to do wrong—and the boulder rumbled wider! Then the third stepped forward: "O Allah, I hired a worker who left before taking his pay. I invested his wage faithfully until it grew into a whole herd of livestock—and years later when he returned, I handed every bit of it to him without keeping a single coin!"',
+        chapterTitleAr: 'كنز العمل الصالح الخالص',
+        chapterTitleEn: 'The Treasure of Sincere Deeds',
+        textAr: [
+          'جدو حسام الزاهد قال، العمل الصالح الخالص اللي بنعمله لرضا ربنا—زي برّ الوالدين والأمانة—بيبقى زي الدرع اللي ربنا بينجينا بيه في وقت الشدة.',
+          'ميمو قال، سبحان الله! الأعمال الحلوة بتحرّك الصخور!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Sincere deeds done purely to please Allah—like honoring parents and guarding trusts—become a shield that rescues us in hard times.',
+          'Mimo said, SubhanAllah! Good deeds can literally move mountains!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الخروج إلى نور الشمس والحرية',
-        chapterTitleEn: 'Stepping Out Into Sunlight',
-        textAr:
-          'وما إن أنهى الثالث دعاءه حتى تدحرجت الصخرة العملاقة جانباً بالكامل، وانفتح باب الغار واسعاً على السماء الزرقاء الصافية! خرج الأصدقاء الثلاثة يحمدون الله ويشكرونه، وعرفوا أن الأعمال الصالحة الخالصة هي أعظم كنز يدّخره الإنسان لأيام الشدّة.',
-        textEn:
-          'The moment the third finished praying, the huge boulder rolled completely aside, opening the cave wide onto the bright blue sky! The three friends stepped out thanking Allah, knowing forever that sincere good deeds are the greatest treasure anyone can store for hard times.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'إيمي قالت، هعمل الخير عشان ربنا يرضى عني مش عشان حد يشكرني.',
+          'ديدو قال، برّ ماما وبابا وحفظ الأمانة من أعظم الأعمال عند ربنا.',
+          'نانا قالت، جدو... ليه الراجل العجوز في الحكاية التانية زرع شتلة نخلة صغيرة رغم إنها هتكبر بعد سنين طويلة؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة الشيخ الحكيم وشتلة النخلة الصغيرة، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Emy said, I will do good to please Allah, not just to be praised.',
+          'Dido said, Honoring Mom and Dad and keeping trusts are among the greatest deeds.',
+          'Nana said, Grandpa... why did the wise old man in the other story plant a tiny palm shoot even though it takes years to bear dates?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the wise old man planting a baby palm tree... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'أي واحد من الأعمال الثلاثة — برّ الوالدين، أم العفة والرحمة، أم ردّ الأمانة — أعجبك أكثر في هذه القصة؟',
-    grandpaQuestionEn: 'Which of the three deeds—honoring parents, choosing mercy and purity, or faithfully protecting a worker’s wage—moved you most?',
-    heartSparkAr: 'الأعمال الصالحة الخالصة لله تحرّك الجبال وتفرّج أشدّ الكربات في الوقت الذي نحتاجها فيه.',
-    heartSparkEn: 'Sincere good deeds done purely for Allah can move boulders and open doors when we need help most.',
-    keywords: ['أصحاب الغار', 'الصخرة', 'بر الوالدين', 'الأمانة', 'الإخلاص', 'cave', 'boulder', 'sincerity'],
+    grandpaQuestionAr: 'إيه أحلى عمل صالح عملته لرضا ربنا بس وتحب تدعي ربنا بيه؟',
+    grandpaQuestionEn: 'What sincere good deed have you done purely to please Allah?',
+    heartSparkAr: 'الإخلاص وبرّ الوالدين والأمانة مفاتيح بتفرّج أصعب الكربات بإذن الله.',
+    heartSparkEn: 'Sincerity, honoring parents, and trustworthiness unlock every hardship by Allah’s grace.',
+    nextStoryId: 'tale-32-old-man-palm-tree',
+    nextStoryLabelAr: 'الحدوتة الجاية: الشيخ الحكيم وشتلة النخلة الصغيرة',
+    nextStoryLabelEn: 'Next Tale: The Wise Old Man Planting a Palm Tree',
+    keywords: ['الغار', 'الصخرة', 'الإخلاص', 'بر الوالدين', 'جدو حسام', 'cave', 'sincerity'],
   },
+
+  // =========================================================================
+  // 32. الشيخ الحكيم وشتلة النخلة الصغيرة التي ستُثمر للقادمين
+  // =========================================================================
   {
     id: 'tale-32-old-man-palm-tree',
     order: 32,
     category: 'heritage_illustrated',
     durationMin: 5,
-    illustrationKey: 'ant_valley',
+    illustrationKey: 'honeybee_garden',
     valueBadgeAr: 'حبّ الخير للأجيال القادمة',
-    valueBadgeEn: 'Planting Goodness for Tomorrow',
+    valueBadgeEn: 'Planting Good for Tomorrow',
     title: {
-      ar: 'الشيخ الحكيم وشتلة النخلة الصغيرة التي ستُثمر للقادمين',
-      en: 'The Wise Elder Planting a Date Palm for Tomorrow’s Children',
-      es: 'El anciano sabio que plantó una palmera',
-      fr: 'Le vieil homme sage qui plantait un palmier',
-      nl: 'De wijze oude man en de jonge dadelpalm',
-      de: 'Der weise alte Mann und die junge Dattelpalme',
-      tr: 'Gelecek Nesiller İçin Hurma Fidanı Diken Bilge',
+      ar: 'حدوتة الشيخ الحكيم وشتلة النخلة الصغيرة',
+      en: 'The Wise Old Man and the Baby Palm Tree',
+      es: 'El anciano sabio y la pequeña palmera',
+      fr: 'Le sage vieillard et le jeune palmier',
+      nl: 'De wijze oude man en het kleine palmboompje',
+      de: 'Der weise alte Mann und die kleine Palme',
+      tr: 'Bilge İhtiyar ve Küçük Hurma Fidanı',
       id: 'Orang Tua Bijak yang Menanam Pohon Kurma',
-      it: 'Il saggio anziano che piantava una palma',
+      it: 'Il vecchio saggio e la piccola palma',
     },
     teaserAr:
-      'يضحك بعض المارة حين يرون شيخاً طاعناً في السنّ يغرس شتلة نخيل صغيرة تحتاج سنوات طويلة لتُثمر... فيُجيبهم بجملة قصيرة صارت حكمة خالدة!',
+      'راجل عجوز بيزرع شتلة نخلة صغيرة بتاخد سنين عشان تطرح بلح، فمرّ عليه ملك واستغرب... لكن رد الشيخ الحكيم خلّى الملك يبتسم ويكافئه!',
     teaserEn:
-      'Passersby smile in puzzlement seeing a very elderly man planting a tiny date-palm shoot that takes years to bear fruit—until his seven-word answer becomes timeless wisdom!',
+      'An elderly man plants a baby date palm that takes years to bear fruit; a passing king asks why—and his wise answer wins every heart!',
     chapters: [
       {
-        chapterTitleAr: 'المجرفة الصغيرة تحت شمس الضحى',
-        chapterTitleEn: 'A Small Spade Under the Morning Sun',
-        textAr:
-          'على طرف بستان جميل قرب طريق القوافل، كان شيخ وقور جاوز الثمانين من عمره ينحني بهدوء وهو يحفر حفرة صغيرة في التراب الخصيب ويغرس فيها فسيلة نخيل صغيرة جداً، ثم يسقيها بماء عذب ويعتني بتربتها كما لو كانت جوهرة نفيسة.',
-        textEn:
-          'Along the edge of a sunny orchard near the caravan road, a graceful elder past eighty years old knelt gently in the rich soil, planting a tiny date-palm shoot and watering it as carefully as a precious jewel.',
+        chapterTitleAr: 'النخلة الصغيرة والملك المندهش',
+        chapterTitleEn: 'The Baby Palm and the Surprised King',
+        textAr: [
+          'نانا قالت، احكيلنا بقى يا جدو قصة الشيخ الحكيم وشتلة النخلة!',
+          'جدو حسام الزاهد قال، كان فيه راجل كبير وطيب شعره أبيض زي القطن واقف في بستانه بيزرع شتلة نخلة صغننة بحب وصبر... عدّى عليه ملك البلاد واستغرب جداً!',
+          'ديدو قال، استغرب ليه يا جدو؟',
+          'جدو حسام الزاهد قال، الملك قاله: يا عم، النخلة دي بتاخد سنين طويلة عشان تكبر وتطلع بلح... إنت بتزرعها ليه وإنت كبير في السن؟',
+        ].join('\n'),
+        textEn: [
+          'Nana said, Tell us Grandpa about the wise old man and the baby palm tree!',
+          'Grandpa Hussam Al-Zahid said, A gentle elderly man with snow-white hair was patiently planting a tiny palm shoot in his orchard when the king rode by and stopped in surprise!',
+          'Dido said, Why was the king surprised, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, The king asked: Good sir, a date palm takes many years before it bears fruit—why plant it now at your age?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'سؤال المسافر المتعجّب',
-        chapterTitleEn: 'The Puzzled Traveler’s Question',
-        textAr:
-          'مرّ به مسافر شاب فوق فرسه فتوقف متعجباً وسأله بأدب: «يا عمّاه، بارك الله في عمرك! أراك تغرس نخلة صغيرة اليوم، والنخل يحتاج سنوات طويلة قبل أن يكبر ويحمل التمر الحلو... أفتظن أنك ستأكل من ثمرها؟»',
-        textEn:
-          'A young traveler riding past halted in surprise and asked politely: "Honorable Uncle, may Allah bless your years! You are planting a tiny palm today, yet date palms take many long years to grow tall and bear sweet fruit... do you really expect to eat from it?"',
+        chapterTitleAr: 'أجمل حكمة في البستان',
+        chapterTitleEn: 'The Wisest Answer in the Orchard',
+        textAr: [
+          'جدو حسام الزاهد قال، الشيخ الحكيم ابتسم ابتسامة دافية وقال للملك جملة من دهب: «زرعوا فأكلنا، ونزرع فيأكلون!»',
+          'لولو قالت، الله! يعني أجدادنا زرعوا الشجر عشان إحنا ناكل منه، وإحنا نزرع عشان الأطفال اللي بعدنا ياكلوا ويدعولنا!',
+          'جدو حسام الزاهد قال، بالظبط يا لولو! الملك انبسط أوي من الحكمة دي واداله صرة دنانير دهب هدية، فالشيخ ضحك وقال: شفت يا مولاي؟ النخلة طرحت خيرها من أول يوم!',
+          'ميرا قالت، هههه حلوة أوي يا جدو! زرعها بحب فربنا كافئه فوراً!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The old man smiled warmly and spoke golden words: "Those before us planted so we could eat, and now we plant so those after us may eat!"',
+          'Lolo said, Aw! Our grandparents planted trees for us, so we plant for future kids too!',
+          'Grandpa Hussam Al-Zahid said, Exactly, Lolo! Delighted by his wisdom, the king gifted him a pouch of gold coins—and the old man chuckled: Look Your Majesty, my palm tree bore fruit on its very first day!',
+          'Mira said, Haha I love that, Grandpa! He planted with love and Allah rewarded him right away!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الحكمة الخالدة في أربع كلمات',
-        chapterTitleEn: 'Timeless Wisdom in One Sentence',
-        textAr:
-          'مسح الشيخ الحكيم العرق عن جبينه، وابتسم ابتسامة دافئة تملأ الوجه نوراً، وقال: «يا بني... غرسوا فأكلنا، ونغرس فيأكلون!». وقف الشاب صامتاً يتأمل جمال هذه الكلمات البسيطة العميقة.',
-        textEn:
-          'The wise elder brushed soil from his hands and smiled with radiant warmth: "My son... those before us planted and we ate; now we plant so those after us may eat!" The young traveler fell completely silent, amazed by the beauty of those simple words.',
+        chapterTitleAr: 'الصدقة الجارية',
+        chapterTitleEn: 'Ongoing Charity',
+        textAr: [
+          'جدو حسام الزاهد قال، وسيدنا النبي ﷺ علمنا إن أي مسلم يزرع زرع أو شجرة فياكل منها طير أو إنسان أو حيوان، بيكون له بيها صدقة وحسنات جارية طول ما الشجرة عايشة!',
+          'ميمو قال، يعني لما نزرع شجرة في المدرسة أو الجنينة بناخد حسنات كل يوم!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Prophet Muhammad ﷺ taught us that whenever a believer plants a tree and any bird, person, or animal eats from it, it counts as ongoing charity for them!',
+          'Mimo said, So planting a tree at school or in the garden earns rewards every single day!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'عندما يزرع الخير أطفال وشباب',
-        chapterTitleEn: 'When Young Hands Join the Planting',
-        textAr:
-          'نزل المسافر الشاب عن فرسه بحماس وقال: «والله يا عمّ، لقد علّمتني اليوم درساً يساوي وزن الأرض ذهباً! دعني أساعدك في غرس ثلاث فسائل أخرى بجانبها!». وتجمع أطفال القرية الفرحون يحملون أباريق الماء الصغيرة ليسقوا الشتلات الجديدة ويحموا جذورها.',
-        textEn:
-          'Filled with inspiration, the young traveler dismounted eagerly: "Uncle, you just taught me a lesson worth its weight in gold! Let me help you plant three more palm shoots right beside it!" Soon village children ran over with little watering pitchers to care for the new saplings too.',
+        chapterTitleAr: 'نسيب أثر حلو في كل مكان',
+        chapterTitleEn: 'Leaving Beauty Everywhere',
+        textAr: [
+          'إيمي قالت، مش بس نزرع شجر، كمان نسيب الفصل نضيف والجنينة حلوة عشان اللي يجوا بعدنا يفرحوا!',
+          'جدو حسام الزاهد قال، شاطرة يا إيمي! ده اسمه «عمارة الأرض» بالخير.',
+        ].join('\n'),
+        textEn: [
+          'Emy said, Not just planting trees—keeping our classroom and parks clean so whoever comes next enjoys them!',
+          'Grandpa Hussam Al-Zahid said, Clever Emy! That is building the world with goodness.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الواحة التي ظلت تُطعم وتُظلّ',
-        chapterTitleEn: 'The Oasis That Kept Giving',
-        textAr:
-          'بعد سنوات طويلة، صارت تلك الفسائل نخلاً باسقاً يستظلّ به المسافرون وتأكل منه الطيور والأطفال، وكان كل من يأكل تمرة حلوة يدعو بالرحمة للشيخ الحكيم! وهكذا تعلمنا أن «الصدقة الجارية» — شجرة نزرعها، أو كتاب نافع، أو علم نعلّمه — تبقى تضيء بالخير سنين طويلة.',
-        textEn:
-          'Years later, those small shoots towered into majestic date palms shading weary travelers and feeding birds and children, while everyone who tasted a sweet date prayed for that wise elder! Even a single tree, kind lesson, or helpful book keeps giving goodness for generations.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'نانا قالت، «زرعوا فأكلنا، ونزرع فيأكلون» هفضل فاكرة الحكمة دي طول عمري.',
+          'ديدو قال، يلا نزرع شتلة جديدة في الجنينة يوم الجمعة الجاي يا جدو!',
+          'ميرا قالت، جدو... إيه حكاية الولد الشاطر اللي وعد مامته ما يكدبش أبداً وهو مسافر يطلب العلم، ولما قابلوه لصوص في الطريق صدقه غيّر حياتهم كلها؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة الفتى الصادق وعهد أمه في رحلة طلب العلم، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Nana said, "They planted so we ate, and we plant so they may eat"—I will remember that forever.',
+          'Dido said, Let’s plant a new sapling in the garden next Friday, Grandpa!',
+          'Mira said, Grandpa... what about the young student who promised his mom never to lie on his journey for knowledge, and his honesty changed even highway robbers?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the truthful boy and his promise to his mother... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما الخير الجميل الذي يمكنك أن تزرعه اليوم ليستفيد منه غيرك بعد سنوات — مثل شجرة أو كتاب أو ابتسامة؟',
-    grandpaQuestionEn: 'What lasting goodness could you plant today—like a tree, a shared book, or a kind habit—that helps others long after?',
-    heartSparkAr: 'غرسوا فأكلنا، ونغرس فيأكلون؛ ما من مسلم يغرس غرساً فيأكل منه إنسان أو طير إلا كان له به صدقة.',
-    heartSparkEn: 'They planted and we ate; we plant so others may eat—every living thing nourished by what you plant counts as charity.',
-    keywords: ['النخلة', 'الصدقة الجارية', 'الزراعة', 'الحكمة', 'التراث', 'palm tree', 'sadaqah jariyah', 'planting'],
+    grandpaQuestionAr: 'إيه الحاجة الحلوة اللي تقدر تزرعها أو تعملها النهاردة وتفضل تفيد الناس بعدك؟',
+    grandpaQuestionEn: 'What wonderful seed or kindness can you plant today that keeps helping people long after?',
+    heartSparkAr: '«زرعوا فأكلنا، ونزرع فيأكلون» — حب الخير للناس صدقة جارية ما بتخلصش.',
+    heartSparkEn: 'Planting goodness for others is an endless ongoing charity that blooms for generations.',
+    nextStoryId: 'tale-33-young-truthful-caravan',
+    nextStoryLabelAr: 'الحدوتة الجاية: الفتى الصادق وعهد أمه في طلب العلم',
+    nextStoryLabelEn: 'Next Tale: The Truthful Boy and His Promise to Mom',
+    keywords: ['النخلة', 'الصدقة الجارية', 'الشيخ الحكيم', 'الزراعة', 'جدو حسام', 'palm tree', 'charity'],
   },
+
+  // =========================================================================
+  // 33. الفتى الصادق وعهد أمه في رحلة طلب العلم
+  // =========================================================================
   {
     id: 'tale-33-young-truthful-caravan',
     order: 33,
@@ -296,281 +461,439 @@ export const BEDTIME_TALES_PART4_HERITAGE: BedtimeTaleItem[] = [
     durationMin: 5,
     illustrationKey: 'desert_stars',
     valueBadgeAr: 'صدق العهد مع الأم',
-    valueBadgeEn: 'Keeping a Mother’s Trust',
+    valueBadgeEn: 'Honesty in Every Test',
     title: {
-      ar: 'الفتى الصادق وعهد أمه في رحلة طلب العلم',
-      en: 'The Truthful Boy and His Mother’s Promise on the Road to Knowledge',
-      es: 'El joven sincero y la promesa a su madre',
-      fr: 'Le jeune garçon sincère et la promesse faite à sa mère',
-      nl: 'De eerlijke jongen en de belofte aan zijn moeder',
-      de: 'Der wahrhaftige Junge und das Versprechen an seine Mutter',
-      tr: 'İlim Yolundaki Dürüst Çocuk ve Annesine Verdiği Söz',
-      id: 'Anak Jujur dan Janji kepada Ibunya di Jalan Ilmu',
+      ar: 'حدوتة الفتى الصادق وعهد أمه في القافلة',
+      en: 'The Truthful Boy and His Mother’s Covenant',
+      es: 'El joven veraz y la promesa a su madre',
+      fr: 'Le garçon sincère et sa promesse à sa mère',
+      nl: 'De oprechte jongen en de belofte aan zijn moeder',
+      de: 'Der ehrliche Junge und das Versprechen an seine Mutter',
+      tr: 'Doğru Sözlü Çocuk ve Annesine Verdiği Söz',
+      id: 'Anak Jujur dan Janji kepada Ibunya',
       it: 'Il ragazzo sincero e la promessa alla madre',
     },
     teaserAr:
-      'فتى صغير يُسافر مع قافلة لطلب العلم، وعاهد أمه ألا يكذب أبداً مهما حدث... وفي وسط الطريق يتعرضون لموقف عصيب يقلب حياة قاطع طريق بالكامل!',
+      'فتى صغير مسافر يتعلم العلم وعد مامته ما يكدبش مهما حصل... ولما لصوص الطريق سألوه معاك فلوس قال الحقيقة فحصلت معجزة!',
     teaserEn:
-      'A young boy traveling with a caravan to study promises his mother never to tell a lie—and on the desert road, his startling honesty transforms even the toughest stranger’s heart!',
+      'A young scholar traveling to study promises his mother never to tell a lie—when bandits question him on the road, his honesty transforms their hearts!',
     chapters: [
       {
-        chapterTitleAr: 'وداع الأمّ ووصية الصدق',
-        chapterTitleEn: 'A Mother’s Farewell and Promise',
-        textAr:
-          'في قديم الزمان، عزم فتى صغير محبّ للعلم أن يسافر مع قافلة المسافرين إلى بغداد ليدرس على يد كبار العلماء. قبل الوداع، خاطت له أمه الصالحة أربعين ديناراً داخل بطانة معطفه الصوفي لتحفظها له لنفقات دراسته، وقالت له بحنان: «يا بني، عاهدني ألا تكذب أبداً في أي حال من الأحوال!». فعاهدها الفتى بقلب صادق.',
-        textEn:
-          'Long ago, a bright young boy set out with a travelers’ caravan to study under great scholars. Before farewell, his loving mother stitched forty gold coins safely inside the lining of his wool coat for his studies and told him gently: "My son, promise me you will NEVER tell a lie, no matter what happens!" The boy promised with all his heart.',
+        chapterTitleAr: 'وصية الأم الذهبية قبل السفر',
+        chapterTitleEn: 'A Mother’s Golden Advice',
+        textAr: [
+          'ميرا قالت، احكيلنا يا جدو حدوتة الفتى الصادق وعهد أمه!',
+          'جدو حسام الزاهد قال، زمان كان فيه فتى مجتهد بيحب العلم أوي، استأذن مامته يسافر مع قافلة لمدينة كبيرة يتعلم فيها عند العلماء، فمامته خيّطت له ٤٠ دينار جوه جيب قميصه وقالتله: أوعدني يا ابني عهد قدام ربنا ما تكدبش أبداً مهما حصل!',
+          'ديدو قال، ووعدها يا جدو؟',
+          'جدو حسام الزاهد قال، وعدها بقلب صادق وقالها: أوعدك يا أمي مش هكدب أبداً!',
+        ].join('\n'),
+        textEn: [
+          'Mira said, Tell us Grandpa about the truthful boy and his promise to his mom!',
+          'Grandpa Hussam Al-Zahid said, Long ago a bright young student set off with a caravan to study under great scholars; his mother sewed forty gold coins inside his coat lining and said: Promise me before Allah never to tell a lie, no matter what!',
+          'Dido said, Did he promise her, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, He promised with all his heart: I promise, Mother—I will never lie!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'القافلة والمفاجأة عند ممرّ الجبل',
-        chapterTitleEn: 'The Ambush at the Mountain Pass',
-        textAr:
-          'وفي الطريق بين الجبال، خرج على القافلة لصوص طريق وأخذوا يفتشون الأمتعة! مرّ أحدهم بالفتى الصغير الذي كان يرتدي ثياباً بسيطة، فسأله ساخراً: «وأنت أيها الصغير، هل معك شيء من المال؟». فكّر الفتى ثانيةً: لو قلتُ لا، فلن يفتش معطفي أبداً! لكنني عاهدتُ أمي وربّي ألا أكذب!',
-        textEn:
-          'Along a quiet mountain pass, highway robbers halted the caravan and searched the baggage! One man walked past the young student in his plain wool coat and asked casually, "And you, kid—do you have any money?" For one second the boy realized: if I say no, they’ll never check my coat lining! Yet I promised my mother and Allah never to lie!',
+        chapterTitleAr: 'المفاجأة في الطريق وصدق البطل',
+        chapterTitleEn: 'Bandits on the Road and Brave Truth',
+        textAr: [
+          'جدو حسام الزاهد قال، في نص الطريق في الصحرا، هجم لصوص على القافلة، وواحد منهم سأل الفتى الصغير: معاك إيه يا ولد؟ فالفتى رد بهدوء وثقة: معايا ٤٠ دينار مخيطة تحت قميصي!',
+          'إيمي قالت، يا نهار أبيض! قالهم الحقيقة فعلاً؟!',
+          'جدو حسام الزاهد قال، اللص افتكر إنه بيهزر، بس لما راحوا لكبير اللصوص وسأله: إيه اللي خلاك تقول الحقيقة وإحنا ما كناش هنعرف؟ قال الفتى: عشان عاهدت أمي قدام ربنا إني ما أكدبش أبداً، وما ينفعش أخون عهد أمي!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Halfway across the desert, bandits stopped the caravan, and one asked the boy: What do you have, lad? The boy replied calmly: Forty gold coins sewn inside my coat!',
+          'Emy said, Whoa! He actually told them the truth?!',
+          'Grandpa Hussam Al-Zahid said, The bandit thought he was joking until their leader asked: Why on earth did you tell us when we never would have known? The boy answered: Because I promised my mother before Allah never to lie, and I will never break my covenant!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الحقيقة التي أذهلت قائد القوم',
-        chapterTitleEn: 'The Honesty That Stunned the Leader',
-        textAr:
-          'قال الفتى بشجاعة وهدوء: «نعم، معي أربعون ديناراً خاطتها أمي داخل معطفي!». ظنّ الرجل أنه يمزح، فأخذه إلى رئيس القوم الذي سأله مندهشاً: «ما الذي حملك على الاعتراف بمالك ولم يكن أحد يعلم به؟». أجاب الفتى بوضوح: «عاهدتُ أمي ألا أكذب، وأنا لا أخون عهد أمي ولا أعصي الله الذي يراني!»',
-        textEn:
-          'Calmly and clearly, the boy answered: "Yes, I have forty gold coins stitched by my mother inside my coat." Thinking he was joking, the man brought him to the band’s leader, who stared in disbelief: "Why on earth did you tell us about hidden gold nobody could see?!" The boy answered steadily: "I promised my mother never to lie—I will not break my mother’s trust or disobey Allah!"',
+        chapterTitleAr: 'الصدق اللي غيّر القلوب',
+        chapterTitleEn: 'Honesty That Changed Hearts',
+        textAr: [
+          'جدو حسام الزاهد قال، كبير اللصوص عيونه دمعت وقال: ولد صغير خاف يخون عهد أمه، وإحنا بقى لنا سنين بنخون عهد ربنا! وتاب هو وكل أصحابه ورجّعوا للقافلة كل حاجتها كاملة!',
+          'نانا قالت، يا سبحان الله! صدق طفل واحد أنقذ القافلة كلها وخلى اللصوص يتوبوا!',
+          'لولو قالت، الصدق دايماً منجاة حتى لو في الأول يبان صعب!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The bandit leader’s eyes filled with tears: This young boy refused to break a promise to his mother, while we have been breaking our covenant with Allah for years! He and his whole band repented and returned everything to the caravan!',
+          'Nana said, SubhanAllah! One boy’s honesty saved the entire caravan and transformed the bandits!',
+          'Lolo said, Telling the truth always saves us, even when it feels scary at first!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الدمعة التي غيّرت حياة الجميع',
-        chapterTitleEn: 'The Tear That Changed Everyone’s Life',
-        textAr:
-          'ارتجف قلب رئيس القوم وسقطت دمعة ندم على خده، وقال بصوت متهدج: «طفل صغير يخاف أن يخون عهد أمه، وأنا منذ سنين أخون عهد الله وآخذ أموال الناس بالباطل! أشهد الله أنني تبتُ على يديك أيها الصغير!» ثم أمر رجاله فوراً فأعادوا للقافلة كل متاعها ودنانيرها دون أن ينقص درهم واحد!',
-        textEn:
-          'The leader’s heart softened instantly and a tear of remorse rolled down his cheek. "A young boy fears breaking his mother’s promise, while for years I have broken Allah’s trust and wronged travelers! I repent to Allah right here!" Immediately he ordered every single coin and bag returned to the caravan untouched!',
+        chapterTitleAr: 'الصدق ينجّي صاحبه',
+        chapterTitleEn: 'Truth Always Rescues',
+        textAr: [
+          'جدو حسام الزاهد قال، افتكروا دايماً يا حبايبي: الكذب ممكن يبان مخرج سهل ثانية واحدة، لكن الصدق هو اللي بينجي وبيرفع صاحبه عند الله والناس.',
+          'ميمو قال، وأنا هحافظ على عهد ماما وبابا دايماً ومش هكدب أبداً.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Always remember, darlings: a lie may look easy for one second, but truth is what rescues and honors you before Allah and people.',
+          'Mimo said, I will always keep my promises to Mom and Dad and tell the truth.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'نور الصدق لا ينطفئ',
-        chapterTitleEn: 'The Light of Truth Never Fades',
-        textAr:
-          'أكمل الفتى رحلته بأمان، وصار بعد سنوات من أشهر العلماء والصالحين الذين ينشرون العلم والخير بين الناس، وبقيت قصته تُحكى لكل طفل قبل النوم لتذكّره أن صدق طفل واحد قد يهدي قلوباً كاملة!',
-        textEn:
-          'The boy reached his teachers safely and grew into a beloved scholar known far and wide—and his story has been told for centuries to remind every child that one honest voice can brighten the darkest heart!',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'ميرا قالت، صدقك بيقدر يغيّر قلوب اللي حواليك للأحسن.',
+          'ديدو قال، عهد ماما وبابا أمانة كبيرة في رقبتنا.',
+          'لولو قالت، جدو... إيه حكاية النجار الأمين اللي لقى عقدة مخفية جوه الخشب ورفض يغش الزبون رغم إن محدش شايفها؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة النجار الأمين وسر العقدة الخشبية المخفية، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Mira said, Your honesty can inspire everyone around you to become better.',
+          'Dido said, Keeping our word to Mom and Dad is a great trust.',
+          'Lolo said, Grandpa... what about the honest carpenter who found a hidden knot inside the wood and refused to hide it from the buyer?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the honest carpenter and the hidden wooden knot... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'كيف استطاع صدق طفل صغير واحد أن يغيّر قلب رئيس القوم ويعيد كل أموال القافلة؟',
-    grandpaQuestionEn: 'How did the simple honesty of one young boy soften a tough leader’s heart and save the entire caravan?',
-    heartSparkAr: 'الصدق نورٌ قويّ يفتح القلوب المغلقة؛ ومن يصدق مع الله وأمه يحفظه الله في كل طريق.',
-    heartSparkEn: 'Truth is a powerful light that opens even locked hearts—honesty always protects its owner.',
-    keywords: ['الصدق', 'الأم', 'القافلة', 'طلب العلم', 'الشجاعة', 'truth', 'caravan', 'mother'],
+    grandpaQuestionAr: 'ليه الصدق حتى في المواقف الصعبة بيكون أقوى وأشجع من أي كذبة؟',
+    grandpaQuestionEn: 'Why is telling the truth in a tough moment always braver and stronger than any lie?',
+    heartSparkAr: 'الصدق منجاة وقوة بتغيّر القلوب، والوفاء بعهد الأم بركة طول العمر.',
+    heartSparkEn: 'Honesty rescues and transforms hearts, and keeping a promise to Mom brings lifelong blessings.',
+    nextStoryId: 'tale-34-honest-carpenter-scale',
+    nextStoryLabelAr: 'الحدوتة الجاية: النجّار الأمين وسر العقدة الخشبية',
+    nextStoryLabelEn: 'Next Tale: The Honest Carpenter and the Hidden Knot',
+    keywords: ['الصدق', 'القافلة', 'عهد الأم', 'طلب العلم', 'جدو حسام', 'caravan', 'truth'],
   },
+
+  // =========================================================================
+  // 34. النجّار الأمين وسرّ العقدة الخشبية المخفية
+  // =========================================================================
   {
     id: 'tale-34-honest-carpenter-scale',
     order: 34,
     category: 'heritage_illustrated',
     durationMin: 5,
-    illustrationKey: 'treehouse_library',
+    illustrationKey: 'courtyard_bakery',
     valueBadgeAr: 'الأمانة وإتقان الصنعة',
-    valueBadgeEn: 'Honest Craftsmanship',
+    valueBadgeEn: 'Craftsmanship & Integrity',
     title: {
-      ar: 'النجّار الأمين وسرّ العقدة الخشبية المخفية',
+      ar: 'حدوتة النجّار الأمين وسر العقدة الخشبية',
       en: 'The Honest Carpenter and the Hidden Wooden Knot',
       es: 'El carpintero honesto y el nudo oculto',
-      fr: 'Le menuisier honnête et le nœud caché dans le bois',
-      nl: 'De eerlijke timmerman en de verborgen houtknoop',
-      de: 'Der ehrliche Tischler und der versteckte Astknoten',
-      tr: 'Dürüst Marangoz ve Gizli Ahşap Budak',
+      fr: 'Le menuisier honnête et le nœud caché',
+      nl: 'De eerlijke timmerman en de verborgen knoest',
+      de: 'Der ehrliche Tischler und der versteckte Ast',
+      tr: 'Dürüst Marangoz ve Gizli Budak Sırrı',
       id: 'Tukang Kayu Jujur dan Mata Kayu Tersembunyi',
-      it: 'Il falegname onesto e il nodo nascosto nel legno',
+      it: 'Il falegname onesto e il nodo nascosto',
     },
     teaserAr:
-      'يقترح مساعد النجّار الصغير أن يُخفي عيباً صغيراً في خشب الخزانة بالطلاء الذهبي لأن الزبون لن يراه أبداً... فبماذا يُجيبه المعلم الحكيم؟',
+      'النجّار خلّص باب المسجد الكبير وبقى تحفة فنية، لكنه شاف شق صغنن جوه الخشب محدش هيشوفه بعد الدهان... يا ترى خبّاه ولا صلّحه بأمانة؟',
     teaserEn:
-      'A young carpenter’s apprentice suggests painting over a tiny hidden crack in a cabinet since the customer will never spot it—how does the master craftsman answer?',
+      'A master carpenter finishes a grand door and spots a tiny hidden crack inside the wood that paint would cover—does he hide it or replace it?',
     chapters: [
       {
-        chapterTitleAr: 'ورشة خشب الأرز الفوّاحة',
-        chapterTitleEn: 'The Fragrant Cedar Workshop',
-        textAr:
-          'في سوق الحرفيين القديم، كانت ورشة العمّ «إبراهيم» النجّار تفوح برائحة خشب الأرز والجوز العطرة. كان يتدرّب عنده فتى ذكي اسمه «وليد» يتعلم صناعة المكاتب والخزائن الخشبية. وذات أسبوع، صنعا خزانة كتب جميلة جداً لأستاذ المدرسة، ولم يبقَ سوى طلائها بالزيت اللامع.',
-        textEn:
-          'In the old artisans’ market, Uncle Ibrahim’s carpentry shop smelled wonderfully of fresh cedar and walnut wood. His eager young apprentice Walid was helping craft a handsome bookcase for the village schoolteacher, with only the final polish left.',
+        chapterTitleAr: 'ورشة عم منصور النجار',
+        chapterTitleEn: 'Uncle Mansour’s Workshop',
+        textAr: [
+          'لولو قالت، احكيلنا يا جدو قصة النجار الأمين والعقدة الخشبية المخفية!',
+          'جدو حسام الزاهد قال، كان فيه نجّار شاطر ومحبوب اسمه عم منصور، كل الناس بتثق فيه... وفي يوم طلبوا منه يعمل باب خشب ضخم لمدرسة الأطفال في القرية.',
+          'ديدو قال، أكيد عمله متين وجميل أوي يا جدو!',
+          'جدو حسام الزاهد قال، قعد أسبوعين ينحته بإتقان، ولما خلاص هيدهن آخر طبقة، لمح عقدة خشبية ضعيفة جوه المفصلة من تحت، لو اتدهنت محدش في الدنيا هيشوفها!',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, Tell us Grandpa about the honest carpenter and the hidden wooden knot!',
+          'Grandpa Hussam Al-Zahid said, There was a beloved master carpenter named Uncle Mansour whom everyone trusted—one day the village asked him to build a grand wooden door for the children’s school.',
+          'Dido said, I bet he made it super sturdy and beautiful, Grandpa!',
+          'Grandpa Hussam Al-Zahid said, He carved it carefully for two weeks, and right before painting the final coat, he spotted a weak wooden knot hidden inside the hinge joint—paint would have hidden it completely!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الشرخ الصغير في اللوح الخلفي',
-        chapterTitleEn: 'The Tiny Crack in the Back Panel',
-        textAr:
-          'وبينما كان وليد يلمّع الخزانة، اكتشف شرخاً رفيعاً في اللوح الخلفي السفلي الذي سيلاصق الجدار! همس وليد للعمّ إبراهيم: «يا معلمي، هذا اللوح سيواجه الحائط ولن يراه الأستاذ أبداً! ما رأيك أن نملأه بالشمع ونطليه فيختفي تماماً ونوفّر ثمن لوح جديد وساعتين من العمل؟»',
-        textEn:
-          'While sanding the back corner, Walid noticed a hairline crack in the lower back panel that would sit flat against the wall! He whispered to Uncle Ibrahim: "Master, this board faces the wall—nobody will ever see it! Let’s just fill it with wax and varnish over it so we save a new board and two hours of work!"',
+        chapterTitleAr: 'المساعد استغرب... لكن عم منصور اختار الإتقان',
+        chapterTitleEn: 'Choosing Excellence Over Shortcuts',
+        textAr: [
+          'جدو حسام الزاهد قال، المساعد بتاعه قاله: سيبها يا عم منصور الدهان هيغطيها ومحدش هياخد باله! فعم منصور هز راسه وقاله: لو محدش شافها، أنا عارفها وربنا شايفها! ولو الباب وقع على طفل بعد سنة هتبقى في رقبتي!',
+          'نانا قالت، الله على ضميره الحي يا جدو! شال القطعة كلها وغيّرها؟',
+          'جدو حسام الزاهد قال، أيوه يا نانا! فكّ الجزء ده كله وركّب خشب سليم ومتين من أول وجديد، وسلم الباب سليم مية في المية!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, His apprentice said: Leave it Uncle Mansour, paint will hide it and nobody will ever notice! Uncle Mansour shook his head: Even if nobody sees it, I know it’s there and Allah sees it—what if the door hurts a child next year?',
+          'Nana said, What a living conscience, Grandpa! Did he replace the whole piece?',
+          'Grandpa Hussam Al-Zahid said, Yes, Nana! He took that section apart, fitted solid healthy timber from scratch, and delivered a rock-solid door!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'عين الله التي ترى خلف الجدار',
-        chapterTitleEn: 'The Eyes That See Behind the Wall',
-        textAr:
-          'توقّف العمّ إبراهيم ووضع يده الحانية على كتف وليد، وقال بابتسامة وقورة: «يا وليد، صحيح أن الأستاذ لن يرى اللوح الخلفي... لكن هناك اثنان سيعرفان به دائماً: أنا وأنت، وقبلنا ربّ العالمين! وإذا وضع الأستاذ فوقه كتباً ثقيلة بعد سنة، سينكسر الرفّ ونتسبب له بالأذى. المسلم لا يغشّ حتى في الجزء المخفيّ!»',
-        textEn:
-          'Uncle Ibrahim set down his brush, rested a warm hand on Walid’s shoulder, and smiled gently: "True, Walid, the teacher won’t see behind the bookcase—yet two eyes WILL know: ours, and before us, the Lord of the Worlds! And if the teacher stacks heavy books on it next year, that crack could split. A craftsman of integrity never cuts corners even where nobody looks!"',
+        chapterTitleAr: 'الباب اللي عاش خمسين سنة',
+        chapterTitleEn: 'The Door That Lasted Fifty Years',
+        textAr: [
+          'جدو حسام الزاهد قال، الباب ده عاش خمسين سنة بحالها في المدرسة، وكل ما حد يعدي منه يدعي لعم منصور بالرحمة والبركة!',
+          'ميمو قال، يعني حتى في واجب المدرسة أو اللوحة بتاعتنا، نتقن الحتة اللي محدش شايفها زي اللي الكل شايفها!',
+          'ميرا قالت، ده معنى الحديث الجميل: «إن الله يحب إذا عمل أحدكم عملاً أن يتقنه»!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, That school door stood strong for fifty whole years, and every generation passing through prayed for Uncle Mansour!',
+          'Mimo said, So even on our homework or artwork, we take care of the hidden details just like the visible ones!',
+          'Mira said, That is the exact meaning of the Hadith: Allah loves when any of you does a job to do it with excellence!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'ساعة إتقان تصنع اسماً من ذهب',
-        chapterTitleEn: 'One Hour of Care Builds a Golden Name',
-        textAr:
-          'أحسّ وليد بجمال هذه الأمانة، فأحضر لوحاً سليماً متيناً واستبدل اللوح المشروخ بكل فرح وإتقان. وعندما جاء أستاذ المدرسة يستلم الخزانة، قلبها بحماس ليُعجب بنقشها، فلفت انتباهه أن حتى ظهر الخزانة مصقول ومتقن كوجهها الأمامي!',
-        textEn:
-          'Inspired by his master’s honor, Walid happily replaced the cracked panel with a solid cedar board and sanded it silky smooth. When the schoolteacher came to pick up the bookcase, he admired even the back—amazed that the hidden side was finished just as flawlessly as the front!',
+        chapterTitleAr: 'الضمير الصاحي',
+        chapterTitleEn: 'A Wide-Awake Conscience',
+        textAr: [
+          'إيمي قالت، الضمير الصاحي بيخلينا نعمل الصح حتى لو مفيش أستاذ ولا مراقب واقف جنبنا.',
+          'جدو حسام الزاهد ابتسم وقال، أحسنتي يا إيمي يا شاطرة!',
+        ].join('\n'),
+        textEn: [
+          'Emy said, A wide-awake conscience helps us do our best even when no teacher is looking.',
+          'Grandpa Hussam Al-Zahid smiled and said, Well said, clever Emy!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'السمعة التي لا تشتريها الدنانير',
-        chapterTitleEn: 'A Reputation Priceless as Gold',
-        textAr:
-          'انتشر خبر أمانة العمّ إبراهيم وتلميذه وليد في المدينة كلها، فصار الناس يطلبون منهما صناعة كل مكتبات المدارس والبيوت وهم مطمئنون دون أن يراجعوا وراءهما! وأدرك وليد أن الإتقان في الخفاء هو سرّ النجاح الحقيقي والبركة الدائمة.',
-        textEn:
-          'Word of Uncle Ibrahim and Walid’s flawless honesty spread across the whole town, and schools and families trusted them to build every library shelf without even needing to inspect! Walid knew forever that excellence in unseen details is the truest secret of blessing.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'لولو قالت، عمري ما أغش في شغلي وهتقن كل حاجة بعملها.',
+          'ديدو قال، الأمانة في الشغل بتخلي البركة تفضل سنين طويلة.',
+          'ميمو قال، جدو... إيه قصة فردة الجزمة القديمة والعملة الفضية اللي طالب العلم حطها في الحقل عشان يفرح الفلاح؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة الحذاء القديم والعملة الفضية في الحقل، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, I will never take dishonest shortcuts—I will do every task with care.',
+          'Dido said, Honest work leaves blessings that last for years.',
+          'Mimo said, Grandpa... what about the old pair of shoes and the silver coin a student slipped inside to surprise a farmer?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the old shoes and the silver coin in the field... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'لماذا أصرّ العمّ إبراهيم على تغيير اللوح الخلفي رغم أن الجدار سيُخفيه عن العيون؟',
-    grandpaQuestionEn: 'Why did Uncle Ibrahim insist on replacing the hidden back panel even though the wall would cover it?',
-    heartSparkAr: 'الإتقان الحقيقي أن تعمل بأمانة في الخفاء كما تعمل في العلن؛ من غشّنا فليس منا، ومن أتقن بارك الله رزقه.',
-    heartSparkEn: 'True excellence means doing honest, careful work even where nobody sees—and Allah blesses every trustworthy hand.',
-    keywords: ['الإتقان', 'الأمانة', 'النجار', 'عدم الغش', 'العمل', 'carpenter', 'honesty', 'excellence'],
+    grandpaQuestionAr: 'إيه الشغل أو الواجب اللي هتتقنه النهاردة بضمير صاحي زي عم منصور النجار؟',
+    grandpaQuestionEn: 'What task or homework will you do with extra care today like Uncle Mansour the carpenter?',
+    heartSparkAr: 'الإتقان هو إنك تعمل شغلك بأمانة كاملة حتى في التفاصيل اللي محدش شايفها غير ربنا.',
+    heartSparkEn: 'True excellence means doing honest work even in the hidden details only Allah sees.',
+    nextStoryId: 'tale-35-two-sandals-road',
+    nextStoryLabelAr: 'الحدوتة الجاية: الحذاء القديم والعملة الفضية في الحقل',
+    nextStoryLabelEn: 'Next Tale: The Old Shoes and the Silver Coin',
+    keywords: ['النجار', 'الإتقان', 'الأمانة', 'عم منصور', 'جدو حسام', 'carpenter', 'mastery'],
   },
+
+  // =========================================================================
+  // 35. قصة فردة الحذاء القديمة والعملة الفضية في الحقل
+  // =========================================================================
   {
     id: 'tale-35-two-sandals-road',
     order: 35,
     category: 'heritage_illustrated',
     durationMin: 5,
-    illustrationKey: 'courtyard_bakery',
-    valueBadgeAr: 'الفطنة وحبّ الخير للناس',
-    valueBadgeEn: 'Thoughtful Kindness',
+    illustrationKey: 'honeybee_garden',
+    valueBadgeAr: 'الفطنة وإدخال السرور',
+    valueBadgeEn: 'Spreading Joy Wisely',
     title: {
-      ar: 'قصة فردة الحذاء القديمة والعملة الفضية في الحقل',
-      en: 'The Old Worn Shoes and the Silver Coins in the Field',
-      es: 'Los zapatos gastados y las monedas de plata',
-      fr: 'Les vieux souliers et les pièces d’argent dans le champ',
-      nl: 'De oude schoenen en de zilveren munten',
-      de: 'Die alten Schuhe und die Silbermünzen im Feld',
-      tr: 'Eski Ayakkabılar ve Tarladaki Gümüş Paralar',
+      ar: 'حدوتة الحذاء القديم والعملة الفضية في الحقل',
+      en: 'The Old Shoes and the Silver Coin in the Field',
+      es: 'Los zapatos viejos y la moneda de plata',
+      fr: 'Les vieilles chaussures et la pièce d’argent',
+      nl: 'De oude schoenen en de zilveren munt',
+      de: 'Die alten Schuhe und die Silbermünze',
+      tr: 'Eski Ayakkabılar ve Tarladaki Gümüş Para',
       id: 'Sepatu Tua dan Keping Perak di Ladang',
-      it: 'Le vecchie scarpe e le monete d’argento',
+      it: 'Le vecchie scarpe e la moneta d’argento',
     },
     teaserAr:
-      'طالب صغير يريد أن يمازح فلاحاً فقيراً بإخفاء حذائه القديم أثناء عمله في الحقل... لكن معلّمه الحكيم يقترح «مزحة» أخرى مدهشة تجعل الاثنين يبكيان من الفرح!',
+      'ولد كان هيعمل مقلب يخبي جزمة الفلاح العجوز عشان يضحك، لكن معلمه الحكيم اقترح عليه «مقلب خير» بالعملة الفضية خلى الكل يبكي من الفرحة!',
     teaserEn:
-      'A playful student wants to hide a poor farmer’s worn shoes as a prank—until his wise teacher suggests a very different surprise that brings tears of pure joy!',
+      'A boy wants to play a prank hiding a poor farmer’s worn shoes, until his wise teacher suggests a "kindness prank" with a silver coin instead!',
     chapters: [
       {
-        chapterTitleAr: 'الحذاء المتعب على حافة الحقل',
-        chapterTitleEn: 'Worn Shoes by the Field’s Edge',
-        textAr:
-          'بينما كان أستاذ حكيم يمشي مع تلميذه الشاب «سلمان» قرب المزارع الخضراء وقت العصر، رأيا حذاءً جلدياً قديماً ومهترئاً موضوعاً على طرف الطريق، وعلم الاثنان أنه يخصّ الفلاح الفقير الذي كان يُنهي عمله الشاقّ في آخر الحقل.',
-        textEn:
-          'Walking beside green farm fields one late afternoon, a wise teacher and his young student Salman noticed a pair of badly worn leather shoes resting by the path, belonging to a hardworking poor farmer finishing his chores across the meadow.',
+        chapterTitleAr: 'فكرة المقلب... واقتراح المعلم الحكيم',
+        chapterTitleEn: 'A Prank Turned Into Kindness',
+        textAr: [
+          'ميمو قال، احكيلنا يا جدو حكاية الحذاء القديم والعملة الفضية في الحقل!',
+          'جدو حسام الزاهد قال، كان في معلم حكيم بيتمشى مع تلميذه جنب حقل أخضر، فشافوا حذاء قديم ومقطّع بتاع فلاح فقير بيشتغل في الأرض.',
+          'ديدو قال، والتلميذ قال إيه يا جدو؟',
+          'جدو حسام الزاهد قال، التلميذ ضحك وقال: تيجي نعمل مقلب ونخبي الحذاء بتاعه ونتفرج عليه وهو بيدوّر؟! فالمعلم الحكيم ابتسم وقاله: لأ يا ابني، عمرنا ما نفرح لما نضايق فقير... تيجي نعمل «مقلب خير» أحلى بمليون مرة؟',
+        ].join('\n'),
+        textEn: [
+          'Mimo said, Tell us Grandpa the story of the old shoes and the silver coin!',
+          'Grandpa Hussam Al-Zahid said, A wise teacher strolled with his student beside a green field and spotted a pair of worn-out shoes left by a poor farmer working nearby.',
+          'Dido said, What did the student say, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, The student chuckled: Let’s hide his shoes as a prank and watch him search! The wise teacher smiled: Never find fun in upsetting someone—want to try a "kindness prank" a million times better?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'المزحة التي كادت تؤذي... والفكرة البديلة',
-        chapterTitleEn: 'The Prank That Could Hurt—and a Brighter Idea',
-        textAr:
-          'ضحك سلمان وقال: «يا أستاذي، ما رأيك أن نمزح مزحة صغيرة؟ نُخفي حذاءه خلف الشجيرة ونراقب وجهه المندهش حين يبحث عنه!». ابتسم الأستاذ بهدوء وقال: «يا بني، لا نسلي أنفسنا أبداً بإخافة إنسان متعب أو إزعاجه! لكن عندي لك فكرة أروع بكثير: ما رأيك أن نضع قطعة فضية داخل كل فردة من حذائه ثم نختبئ لنشاهد ردة فعله؟»',
-        textEn:
-          'Salman grinned mischievously: "Teacher, let’s play a tiny prank—hide his shoes behind the bush and watch him look confused!" The teacher smiled gently: "My son, we never amuse ourselves by worrying a tired worker! I have a far better idea: what if we slip a shiny silver coin inside each shoe, then step behind the trees and watch what happens?"',
+        chapterTitleAr: 'مقلب العملة الفضية',
+        chapterTitleEn: 'The Silver Coin Surprise',
+        textAr: [
+          'لولو قالت، الله! إيه هو «مقلب الخير» يا جدو؟',
+          'جدو حسام الزاهد قال، المعلم قاله: حط عملة فضية جوه كل فردة حذاء، ونستخبى ورا الشجرة نشوف رد فعله!',
+          'إيمي قالت، ياااه فكرة تجنن! والفلاح عمل إيه لما رجع يلبس جزمته؟',
+          'جدو حسام الزاهد قال، الفلاح خلّص شغله وجيه يلبس الفردة الأولى فحس بحاجة جواها... طلعها لقاها عملة فضية! بص حواليه باستغراب، فلبس الفردة التانية لقى عملة تانية!',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, Ooh! What was the kindness prank, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, The teacher said: Slip a silver coin inside each shoe, then let’s hide behind the tree and watch!',
+          'Emy said, What an awesome idea! What did the farmer do when he came back?',
+          'Grandpa Hussam Al-Zahid said, Finishing his work, the farmer slipped his foot into the first shoe and felt something hard—a silver coin! Amazed, he checked the second shoe and found another one!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الدهشة عند غروب الشمس',
-        chapterTitleEn: 'Wonder at Sunset',
-        textAr:
-          'تحمّس سلمان للفكرة، ووضع العملتين الفضيتين بعناية داخل الحذاء القديم، ثم اختبآ خلف شجرة التوت القريبة. بعد دقائق جاء الفلاح المتعب، ومدّ قدمه داخل الفردة الأولى فشعر بشيء صلب! انحنى وأخرج العملة الفضية وهو يفرك عينيه غير مصدق، ثم نظر في الفردة الثانية فوجد الأخرى!',
-        textEn:
-          'Excited, Salman tucked a silver coin carefully into each worn shoe, and they stepped quietly behind a mulberry tree. Minutes later, the tired farmer walked up, slipped his foot into the first shoe, and felt something hard! Bending down, he pulled out a gleaming silver coin, rubbed his eyes in disbelief, and checked the other shoe—finding the second!',
+        chapterTitleAr: 'دموع الفرح والدعاء من القلب',
+        chapterTitleEn: 'Tears of Joy and Gratitude',
+        textAr: [
+          'جدو حسام الزاهد قال، الفلاح نزل على ركبتيه ورفع إيده للسما وعينيه بتدمع من الفرحة وقال: يا رب أشكرك! إنت عالم إن مراتي تعبانة وأولادي محتاجين أكل ودوا، ربنا يبارك في اللي ساعدني ويفرح قلبه!',
+          'نانا قالت، والتلميذ اللي ورا الشجرة حس بإيه يا جدو؟',
+          'جدو حسام الزاهد قال، التلميذ عيونه دمعت وقال لمعلمه: دي أسعد لحظة في حياتي! لو كنت عملت المقلب الوحش كنت هزعل قلبه، إنما لما فرحته حسيت بسعادة ما تتوصفش!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The farmer dropped to his knees with tears of joy, raising his hands to the sky: Thank You, O Allah! You knew my wife was ill and my children needed food and medicine—bless whoever left this!',
+          'Nana said, And how did the student behind the tree feel, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, With happy tears he told his teacher: This is the happiest moment of my life! A mean prank would have broken his heart, while cheering him up filled mine with joy!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الدعاء الذي هزّ قلب سلمان',
-        chapterTitleEn: 'The Prayer That Touched Salman’s Heart',
-        textAr:
-          'التفت الفلاح يميناً ويساراً فلم يرَ أحداً، فخرّ ساجداً لله وبكى من شدة التأثر وقال بصوت مسموع: «الحمد لك يا رب! أرسلتَ لي هذا الفرج في وقته؛ فزوجتي مريضة وأطفالي يحتاجون الطعام والخبز الليلة! اللهم بارك لمن وضع هذا الخير وأسعد قلبه كما أسعدنا!»',
-        textEn:
-          'Looking left and right and seeing nobody, the farmer bowed in gratitude with tears of relief, speaking aloud: "All praise to You, O Allah! You sent relief at the exact hour—my wife is ill and my children needed bread tonight! O Lord, bless whoever left this kindness and fill their heart with joy as they filled ours!"',
+        chapterTitleAr: 'الهزار الحلو والهزار المؤذي',
+        chapterTitleEn: 'Joyful Jokes vs. Hurtful Pranks',
+        textAr: [
+          'جدو حسام الزاهد قال، الهزار الحلو بيفرحنا كلنا، أما المقالب اللي بتخوّف أو تضايق حد مش من أخلاقنا أبداً.',
+          'ميرا قالت، أحلى مقالب في الدنيا هي «مقالب الخير» اللي بتفاجئ الناس بحاجة تفرحهم!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Good humor makes everyone smile—pranks that scare or upset others are never our way.',
+          'Mira said, The best pranks in the world are "kindness pranks" that surprise people with joy!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'أحلى درس في الحياة كلها',
-        chapterTitleEn: 'The Sweetest Lesson of All',
-        textAr:
-          'دمعت عينا سلمان من السعادة والتأثر، فالتفت إلى أستاذه وقال: «والله يا أستاذي، لم أشعر في حياتي بمتعة ولذة في قلبي مثل هذه اللحظة!». فأجابه الأستاذ: «تذكّر دائماً يا سلمان: العطاء وإسعاد الناس أمتع ألف مرة من أي مزحة مؤذية!».',
-        textEn:
-          'Salman’s own eyes shimmered with happy tears as he whispered to his teacher: "Truly, Teacher, I have never felt joy this deep in my whole life!" The teacher smiled: "Always remember, Salman—making someone’s heart smile is a thousand times sweeter than any teasing prank!"',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'ديدو قال، عمري ما هخبي حاجة صاحبي عشان أضحك عليه، هعمله مفاجآت حلوة تفرحه.',
+          'ميمو قال، إدخال السرور على قلب المسلم من أحب الأعمال عند ربنا.',
+          'إيمي قالت، جدو... ووصلنا لآخر حكاية في المجموعة الجميلة دي! إيه قصة المصباح اللي اتطفى والضيف الكريم في بيت الأنصاري في المدينة؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة المصباح والضيف الكريم في بيت الأنصاري، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, I will never hide a friend’s things to laugh—I will surprise them with kindness instead.',
+          'Mimo said, Bringing joy to a fellow believer’s heart is one of Allah’s most beloved deeds.',
+          'Emy said, Grandpa... we reached the grand finale of our collection! What is the story of the dimmed lamp and the noble guest in Madinah?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the dimmed lamp and the noble guest in Madinah... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما الفرق بين المزحة التي تزعج الآخرين وبين المفاجأة اللطيفة التي تُفرح قلوبهم؟',
-    grandpaQuestionEn: 'What is the difference between a prank that upsets someone and a kind surprise that fills them with joy?',
-    heartSparkAr: 'إدخال السرور على قلب محتاج من أحبّ الأعمال إلى الله، ولذّته في القلب لا تُوصف.',
-    heartSparkEn: 'Bringing unexpected joy to someone in need is among the deeds dearest to Allah.',
-    keywords: ['الفلاح', 'المفاجأة', 'إدخال السرور', 'الصدقة', 'عدم الأذى', 'shoes', 'surprise', 'kindness'],
+    grandpaQuestionAr: 'إيه «مقلب الخير» الجميل اللي ممكن تعمله النهاردة عشان تفاجئ حد وتفرح قلبه؟',
+    grandpaQuestionEn: 'What sweet "kindness surprise" could you pull off today to make someone smile?',
+    heartSparkAr: 'السعادة الحقيقية مش إننا نضايق غيرنا... السعادة الحقيقية إننا نكون سبب في فرحة قلوبهم.',
+    heartSparkEn: 'True happiness never comes from teasing—it comes from being the reason someone smiles.',
+    nextStoryId: 'tale-36-guest-of-madinah',
+    nextStoryLabelAr: 'الحدوتة الجاية: مصباح الليل والضيف الكريم في المدينة',
+    nextStoryLabelEn: 'Next Tale: The Dimmed Lamp and the Noble Guest in Madinah',
+    keywords: ['مقلب الخير', 'الفلاح', 'إدخال السرور', 'العملة الفضية', 'جدو حسام', 'shoes', 'kindness'],
   },
+
+  // =========================================================================
+  // 36. مصباح الليل والضيف الكريم في بيت الأنصاري
+  // =========================================================================
   {
     id: 'tale-36-guest-of-madinah',
     order: 36,
     category: 'heritage_illustrated',
-    durationMin: 6,
+    durationMin: 5,
     illustrationKey: 'lantern_circle',
     valueBadgeAr: 'الكرم وإكرام الضيف',
     valueBadgeEn: 'Generosity & Hospitality',
     title: {
-      ar: 'مصباح الليل والضيف الكريم في بيت الأنصاري',
-      en: 'The Dimmed Lamp and the Honored Guest in Madinah',
-      es: 'La lámpara atenuada y el huésped honrado',
-      fr: 'La lampe tamisée et l’invité d’honneur à Médine',
-      nl: 'De gedimde lamp en de geëerde gast',
-      de: 'Die gedimmte Lampe und der geehrte Gast',
-      tr: 'Söndürülen Kandil ve Medine’deki Aziz Misafir',
+      ar: 'حدوتة المصباح والضيف الكريم في بيت الأنصاري',
+      en: 'The Dimmed Lamp and the Noble Guest in Madinah',
+      es: 'La lámpara y el noble huésped en Medina',
+      fr: 'La lampe tamisée et l’hôte généreux à Médine',
+      nl: 'De gedimde lamp en de nobele gast in Medina',
+      de: 'Die gedimmte Lampe und der edle Gast in Medina',
+      tr: 'Medine’de Kısık Kandil ve Kıymetli Misafir',
       id: 'Lampu yang Diredupkan dan Tamu Mulia di Madinah',
-      it: 'La lampada abbassata e l’ospite d’onore',
+      it: 'La lampada e il nobile ospite a Medina',
     },
     teaserAr:
-      'ينزل ضيف جائع ضيفاً على رجل من الأنصار لا يملك في بيته سوى طعام يكفي أطفاله الصغار فقط! فكيف يُكرم الزوجان ضيفهما بحيلة حانية تُنزّل فيها آية من القرآن؟',
+      'ضيف جعان جه عند سيدنا النبي ﷺ فاستضافه صحابي كريم ما عندوش في بيته غير عشا أولاده... فابتكر هو ومراته حيلة كرم نزل فيها قرآن يُتلى ليوم القيامة!',
     teaserEn:
-      'A hungry traveler becomes the guest of a kind Ansari family who have only enough dinner for their children—how does their loving hospitality earn a verse of praise in the Quran?',
+      'A hungry guest visits the Prophet ﷺ and a generous Companion welcomes him with his family’s only meal—earning a verse of the Quran forever!',
     chapters: [
       {
-        chapterTitleAr: 'الضيف الجائع والقلب الواسع',
-        chapterTitleEn: 'The Hungry Guest and the Wide Heart',
-        textAr:
-          'في المدينة المنوّرة، جاء رجل مسافر أنهكه الجوع والسفر إلى النبي ﷺ، فسأل النبي ﷺ أصحابه: «من يُضيف هذا الرجل الليلة رحمه الله؟». نهض رجل كريم من الأنصار بابتسامة واسعة وقال: «أنا يا رسول الله!»، وأخذ الضيف إلى بيته بفرح وترحيب وكأن البيت مليء بكل ما لذّ وطاب.',
-        textEn:
-          'In Madinah, a weary, hungry traveler arrived at the Prophet’s ﷺ mosque. The Prophet ﷺ asked his Companions, "Who will host this guest tonight, may Allah have mercy on him?" A warm-hearted man from the Ansar stood up smiling: "I will, O Messenger of Allah!" and welcomed the guest home with open arms.',
+        chapterTitleAr: 'ضيف سيدنا النبي ﷺ',
+        chapterTitleEn: 'The Guest of the Prophet ﷺ',
+        textAr: [
+          'إيمي قالت، احكيلنا يا جدو حكاية المصباح والضيف الكريم في المدينة!',
+          'جدو حسام الزاهد قال، في يوم جه ضيف فقير وجعان أوي لمسجد سيدنا النبي ﷺ، فسيدنا النبي سأل أصحابه: «من يُضيف هذا الليلة رحمه الله؟» فقام صحابي كريم من الأنصار اسمه أبو طلحة وقال: أنا يا رسول الله!',
+          'نانا قالت، وأخده لبيته عشان يكرمه، صح يا جدو؟',
+          'جدو حسام الزاهد قال، أخده لبيته وسأل زوجته الكريمة: عندنا أكل إيه؟ فقالت له: ما عندناش غير شوية أكل صغيرين على قد عشا الأولاد بس!',
+        ].join('\n'),
+        textEn: [
+          'Emy said, Tell us Grandpa the story of the dimmed lamp and the noble guest in Madinah!',
+          'Grandpa Hussam Al-Zahid said, One evening a hungry traveler arrived at the Prophet’s mosque, and Prophet Muhammad ﷺ asked: "Who will host this guest tonight, may Allah have mercy on him?" A generous Companion named Abu Talhah stood right up: I will, Messenger of Allah!',
+          'Nana said, And he brought him home to honor him, right Grandpa?',
+          'Grandpa Hussam Al-Zahid said, He asked his noble wife what food they had, and she said: Only enough for the children’s dinner!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الطعام الذي لا يكفي إلا لشخص واحد',
-        chapterTitleEn: 'Dinner Enough for Only One',
-        textAr:
-          'سأل الرجل زوجته الكريمة بصوت هامس: «هل عندكِ شيء من الطعام لضيف رسول الله ﷺ؟». فقالت بصدق وهدوء: «والله ما عندي إلا قوتُ صبياني الصغار الليلة!». لم يتذمّر الرجل ولم يعتذر عن إكرام ضيفه، بل تشاور مع زوجته في حيلة لطيفة جداً تجعل الضيف يأكل وهو شبعان ومطمئن دون أن يشعر بالحرج!',
-        textEn:
-          'Quietly, the host asked his kind wife, "Do we have dinner for the guest of Allah’s Messenger ﷺ?" She answered softly, "Only enough food for our little children tonight!" Neither of them complained or turned the guest away—instead, they thought of a wonderfully tender plan so their guest could eat his fill without ever feeling embarrassed!',
+        chapterTitleAr: 'حيلة الكرم المدهشة',
+        chapterTitleEn: 'The Clever Plan of Generosity',
+        textAr: [
+          'ديدو قال، طب عملوا إيه يا جدو؟ الأكل قليل أوي!',
+          'جدو حسام الزاهد قال، الصحابي الكريم وزوجته الطيبة اتفقوا على خطة كرم عجيبة: ينيّموا الأولاد بدري بحب، ويحطوا الأكل كله للضيف، ولما يقعدوا معاه، الزوجة تقوم كأنها بتظبّط المصباح فتطفيه بالراحة عشان الضيف ياكل ويشبع من غير ما يحس إنهم ما بياكلوش!',
+          'لولو قالت، يا الله! عملوا نفسهم بياكلوا في الضلمة عشان الضيف ما يتكسفش وياكل لحد ما يشبع!',
+          'ميرا قالت، عمري ما سمعت كرم وذوق في الدنيا أجمل من كده!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, What did they do, Grandpa? There was barely any food!',
+          'Grandpa Hussam Al-Zahid said, The generous couple made an astonishing plan: gently tuck the children into bed, serve the whole meal to their guest, and as they sat down, the wife pretended to adjust the lamp and dimmed it out—so they could pretend to eat in the dark while the guest ate his fill without feeling shy!',
+          'Lolo said, Oh my! They pretended to eat so their guest wouldn’t feel embarrassed!',
+          'Mira said, I have never heard of sweeter hospitality in my whole life!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'حيلة السراج والابتسامة في الظلام',
-        chapterTitleEn: 'The Gentle Lamp Plan',
-        textAr:
-          'نوّمت الزوجة الأطفال الصغار بحنان وهدهدة لطيفة بعد أن أطعمتهم القليل وهدأوا، ثم قدّمت الطعام الدافئ كله أمام الضيف، وتظاهرت بأنها تُصلح فتيلة السراج الصغير فانطفأ النور برفق! وجلس الزوجان بجانب الضيف في ضوء القمر الخافت يحرّكان أيديهما نحو الطبق كأنهما يأكلان معه حتى لا يخجل، فظنّ الضيف أنهما شبعانان مثله وأكل حتى ارتوى وشكرهما بحرارة!',
-        textEn:
-          'The mother gently tucked the little ones into peaceful sleep, placed the entire warm meal before their guest, and softly dimmed the oil lamp as if trimming its wick! Sitting beside him in gentle moonlight, the husband and wife moved their hands gracefully as though eating too so he wouldn’t feel shy—and the traveler ate until completely satisfied, thanking them warmly!',
+        chapterTitleAr: 'آية من السماء بتكرمهم للأبد',
+        chapterTitleEn: 'A Verse from Heaven Forever',
+        textAr: [
+          'جدو حسام الزاهد قال، تاني يوم الصبح، لما الصحابي راح المسجد، سيدنا النبي ﷺ بصّ له وابتسم وقال: «لقد عجب الله من صنيعكما بضيفكما الليلة!» ونزل قرآن يُتلى ليوم القيامة في سورة الحشر: «ويؤثرون على أنفسهم ولو كان بهم خصاصة»!',
+          'ميمو قال، سبحان الله! ربنا فرح بكرمهم وأنزل فيهم آية في القرآن!',
+          'نانا قالت، وإكرام الضيف في بيتنا معناه نبتسم له ونقدمله أحسن حاجة عندنا بحب!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, The very next morning at the mosque, Prophet Muhammad ﷺ smiled at him and said: "Allah Himself marveled at what the two of you did for your guest last night!"—and Allah revealed a verse in Surah Al-Hashr praising those who prefer others over themselves even in need!',
+          'Mimo said, SubhanAllah! Allah honored their generosity in the Quran forever!',
+          'Nana said, Honoring guests means greeting them warmly and sharing our very best with love!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'بشارة الفجر عند رسول الله ﷺ',
-        chapterTitleEn: 'The Dawn Greeting from the Prophet ﷺ',
-        textAr:
-          'وفي صباح اليوم التالي، ذهب الصحابي إلى المسجد لصلاة الفجر، وما إن رآه النبي ﷺ حتى ابتسم له ابتسامة مشرقة وقال له: «قد عجب الله — أو ضحك الله — الليلة من صنيعكما بضيفكما!». ثم تلا قوله تعالى الذي خلد كرمهما إلى يوم القيامة: ﴿وَيُؤْثِرُونَ عَلَىٰ أَنفُسِهِمْ وَلَوْ كَانَ بِهِمْ خَصَاصَةٌ﴾.',
-        textEn:
-          'Next morning at Fajr prayer, the moment the Prophet ﷺ saw the host enter the mosque, he smiled radiantly and told him: "Allah was amazed and pleased last night with how you and your wife honored your guest!" And Allah revealed a verse honoring such selfless generosity forever in the Quran.',
+        chapterTitleAr: 'أهل الكرم والقلوب الكبيرة',
+        chapterTitleEn: 'Big Generous Hearts',
+        textAr: [
+          'جدو حسام الزاهد قال، البيت اللي فيه كرم وابتسامة للضيف بيت مليان بركة ورضا من ربنا، وسيدنا النبي ﷺ قال: «من كان يؤمن بالله واليوم الآخر فليكرم ضيفه».',
+          'إيمي قالت، كل ما يجيلنا ضيف هرحب بيه بابتسامة كبيرة وأساعد ماما أقدم له الضيافة!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, A home that welcomes guests with warmth and generosity overflows with Allah’s blessings.',
+          'Emy said, Whenever a guest visits us, I will welcome them with a big smile and help Mom serve them!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الكرم الذي يملأ البيت بركة',
-        chapterTitleEn: 'Hospitality That Fills Every Home With Light',
-        textAr:
-          'عاد الصحابي وزوجته وقد امتلأ قلبهما فرحاً لا يساويه كنوز الدنيا، وبارك الله في رزقهما وأولادهما! وهكذا نتعلم قبل النوم أن إكرام الضيف ومشاركة الطعام بحب ولطف يجعلان البيت بيتاً سعيداً يرضى عنه الله.',
-        textEn:
-          'The host and his wife felt a joy richer than any treasure on earth, and Allah blessed their home and children abundantly! Before sleep, we remember that welcoming guests and sharing warmly fills every home with light and blessing.',
+        chapterTitleAr: 'خاتمة جميلة وتشويق للمزيد',
+        chapterTitleEn: 'Warm Finale & More Adventures Ahead',
+        textAr: [
+          'ديدو قال، اتعلمنا من حواديتك يا جدو الصدق والأمانة والكرم والرحمة والشجاعة!',
+          'نانا قالت، وكل حدوتة أحلى من اللي قبلها يا جدو حسام!',
+          'لولو قالت، وهنفضل نسمعهم ونقراهم تاني من أول «نمولة وتوتو» عشان عمرنا ما ننسى دروسهم الحلوة!',
+          'ميمو قال، طب يا جدو... لسه عندك حواديت جديدة تانية هتحكيهالنا في الحديقة؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حواديتنا الجديدة الجاية، لا دي بقى هبقى أحكيهالكم المرة الجاية — وتقدروا ترجعوا من الأول تبدأوا الرحلة تاني مع نمولة وتوتو!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, From your tales, Grandpa, we learned honesty, courage, mercy, and generosity!',
+          'Nana said, Every single story was sweeter than the last, Grandpa Hussam!',
+          'Lolo said, We will read them all over again starting from Namoula & Toto so we never forget!',
+          'Mimo said, Wait Grandpa... do you still have even more new stories to tell us in the garden?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for our brand-new upcoming adventures... I will save those for next time—and you can always start the journey again with Namoula & Toto!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'لماذا خفض الزوجان نور المصباح وجلسا بجانب الضيف كأنهما يأكلان معه؟',
-    grandpaQuestionEn: 'Why did the generous couple dim the lamp and sit warmly beside their guest as if eating together?',
-    heartSparkAr: 'إكرام الضيف والإيثار بلطف وأدب من أجمل الأخلاق التي يحبّها الله ويبارك بها البيوت.',
-    heartSparkEn: 'Honoring guests with tact and warmth is one of the noblest manners Allah loves and blesses.',
-    keywords: ['الضيف', 'الإيثار', 'الأنصار', 'الكرم', 'المدينة', 'hospitality', 'guest', 'generosity'],
+    grandpaQuestionAr: 'لما يجيلنا ضيف في البيت، إزاي نرحب بيه ونخليه يحس إنه في بيته؟',
+    grandpaQuestionEn: 'When a guest visits your home, how can you welcome them so they feel truly honored?',
+    heartSparkAr: 'الكرم وإكرام الضيف من أعظم أخلاق الإيمان، وربنا يبارك في البيت الكريم.',
+    heartSparkEn: 'Hospitality and generosity are shining signs of faith—Allah blesses every welcoming home.',
+    nextStoryId: 'namoula-toto',
+    nextStoryLabelAr: 'ابدأ الرحلة من جديد: حدوتة نمولة وتوتو',
+    nextStoryLabelEn: 'Start the Series Again: Namoula & Toto',
+    keywords: ['الكرم', 'الضيف', 'الأنصاري', 'المصباح', 'المدينة', 'جدو حسام', 'hospitality', 'guest'],
   },
 ];

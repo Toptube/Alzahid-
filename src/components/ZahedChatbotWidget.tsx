@@ -109,6 +109,7 @@ import {
   buildInstantQuranTrack,
   resolveFullAdhkarSet,
   resolveFullBedtimeTale,
+  resolveFullBraaemGrandpaStory,
   resolveFullContentForRoute,
   resolveFullContentFromFinding,
   resolveFullIllustratedQuranStory,
@@ -2316,17 +2317,76 @@ export const ZahedChatbotWidget: React.FC = () => {
             return;
           }
 
-          // Immediate Full Story Reading (World of Tales or Illustrated Quran Story)
+          // Complete Hands-Free Mushaf Al-Zahid & Active Page Controls
+          if (voiceCmd.kind === 'mushaf_control') {
+            const isReadCurrent = voiceCmd.detail.action === 'read_current';
+            const alreadyOnMushaf =
+              route.view === 'encyclopedia' && route.slug === 'quran';
+            const alreadyOnBuds =
+              route.view === 'encyclopedia' && route.slug === 'buds';
+
+            if (isReadCurrent && alreadyOnBuds) {
+              // Trigger active Baraem Al-Zahid storybook page narration directly without leaving the story!
+              window.dispatchEvent(
+                new CustomEvent(HANDSFREE_PAGE_CONTROL_EVENT, {
+                  detail: voiceCmd.detail,
+                })
+              );
+            } else {
+              if (!alreadyOnMushaf) {
+                handsFreeContextRef.current.lastRoute = {
+                  view: 'encyclopedia',
+                  slug: 'quran',
+                  branchId: 'mushaf',
+                };
+                navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+              }
+              window.dispatchEvent(
+                new CustomEvent(HANDSFREE_PAGE_CONTROL_EVENT, {
+                  detail: voiceCmd.detail,
+                })
+              );
+              if (!alreadyOnMushaf) {
+                window.setTimeout(() => {
+                  window.dispatchEvent(
+                    new CustomEvent(HANDSFREE_PAGE_CONTROL_EVENT, {
+                      detail: voiceCmd.detail,
+                    })
+                  );
+                }, 480);
+              }
+            }
+
+            const ctrlMsg: ChatMessageItem = {
+              id: `a_${Date.now() + 1}`,
+              role: 'assistant',
+              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              lang,
+              createdAt: new Date().toISOString(),
+            };
+            setMessages((prev) => [...prev, cmdUserMsg, ctrlMsg]);
+            if (voiceEnabledRef.current && !isReadCurrent) {
+              speakRafiqiMessage(ctrlMsg);
+            }
+            return;
+          }
+
+          // Immediate Full Story Reading (Grandpa Hussam Baraem Al-Zahid, World of Tales, or Illustrated Quran Story)
           if (voiceCmd.kind === 'read_story_now') {
             const cursor = handsFreeContextRef.current.routeCursor;
             const resolved =
-              voiceCmd.storyType === 'quran-stories'
-                ? resolveFullIllustratedQuranStory(cursor, locale)
-                : resolveFullBedtimeTale(cursor, locale);
+              voiceCmd.storyType === 'grandpa-stories'
+                ? resolveFullBraaemGrandpaStory(voiceCmd.storyId ?? cursor, locale)
+                : voiceCmd.storyType === 'quran-stories'
+                  ? resolveFullIllustratedQuranStory(cursor, locale)
+                  : resolveFullBedtimeTale(cursor, locale);
             if (resolved) {
               handsFreeContextRef.current.lastFullContent = resolved;
               handsFreeContextRef.current.lastRoute = resolved.route || null;
               handsFreeContextRef.current.routeCursor = cursor + 1;
+              if (voiceCmd.storyType === 'grandpa-stories' && resolved.route) {
+                navigate(resolved.route);
+              }
               const storyMsg: ChatMessageItem = {
                 id: `a_${Date.now() + 1}`,
                 role: 'assistant',

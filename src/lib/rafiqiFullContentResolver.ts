@@ -20,6 +20,7 @@ import { parseQuranRefFromSource } from './humanAdhkarAudioService';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { loadLastQuranPosition } from './quranOfflineService';
 import { BEDTIME_TALES } from '../data/budsBedtimeTalesData';
+import { BRAAEM_GRANDPA_STORIES } from '../data/braaemAlZahidStories';
 import { KIDS_ILLUSTRATED_QURAN_STORIES } from '../data/budsQuranIllustratedStories';
 import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { AUTHENTIC_HADITH_QUDSI } from '../data/hadithQudsiData';
@@ -479,6 +480,104 @@ export function resolveFullBedtimeTale(
 }
 
 /**
+ * Resolves one of Grandpa Hussam Al-Zahid's illustrated Braaem Al-Zahid stories
+ * (1. Namoula & Toto, 2. Bee Asoula, 3. Brave Hudhud) in full for Rafiqi read-aloud!
+ */
+export function resolveFullBraaemGrandpaStory(
+  storyIdOrIndex: string | number,
+  locale: AppLocale
+): ResolvedFullContent | null {
+  const isAr = locale === 'ar';
+  const idx =
+    typeof storyIdOrIndex === 'number'
+      ? Math.max(0, Math.min(BRAAEM_GRANDPA_STORIES.length - 1, storyIdOrIndex))
+      : BRAAEM_GRANDPA_STORIES.findIndex((s) => s.id === storyIdOrIndex);
+  const story = idx >= 0 ? BRAAEM_GRANDPA_STORIES[idx] : BRAAEM_GRANDPA_STORIES[0];
+  if (!story) return null;
+
+  const title = story.title[locale] || (isAr ? story.title.ar : story.title.en);
+  const nextBraaem = story.nextStoryId
+    ? BRAAEM_GRANDPA_STORIES.find((s) => s.id === story.nextStoryId)
+    : undefined;
+  const nextBedtime =
+    !nextBraaem && story.nextStoryId
+      ? BEDTIME_TALES.find((t) => t.id === story.nextStoryId)
+      : undefined;
+  const nextTarget = nextBraaem || nextBedtime;
+
+  const segments: SpeechSegment[] = [
+    {
+      kind: 'tts',
+      text: isAr
+        ? `براعم الزاهد، ${title}، من مجموعة عالم الحيوان في القرآن، مع جدو حسام الزاهد.`
+        : `Al-Zahid Buds, ${title}, from the Animals in the Quran series with Grandpa Hussam Al-Zahid.`,
+      lang: locale,
+      style: 'kids',
+    },
+  ];
+
+  const displayParts: string[] = [
+    `📖 ${title} — ${isAr ? story.seriesAr : story.seriesEn}`,
+  ];
+
+  story.pages.forEach((pg, pageIdx) => {
+    if (pg.kind === 'story') {
+      const pageLines = pg.lines.map((ln) =>
+        isAr
+          ? ln.prefixAr
+            ? `${ln.prefixAr} ${ln.textAr}`
+            : ln.textAr
+          : ln.prefixEn
+            ? `${ln.prefixEn} ${ln.textEn}`
+            : ln.textEn
+      );
+      const joined = pageLines.join('\n');
+      displayParts.push(`\n— ${isAr ? `صفحة ${pageIdx + 1}` : `Page ${pageIdx + 1}`}\n${joined}`);
+      segments.push(...splitLongNarration(pageLines.join('. '), locale, 'kids', 460));
+    } else {
+      const actHeading = isAr ? pg.activityHeadingAr : pg.activityHeadingEn;
+      const prompts = isAr ? pg.activityPromptsAr || [] : pg.activityPromptsEn || [];
+      const drawing = isAr ? pg.drawingMissionAr : pg.drawingMissionEn;
+      displayParts.push(
+        `\n🎨 ${actHeading}\n${prompts.map((p) => `• ${p}`).join('\n')}${drawing ? `\n• ${drawing}` : ''}`
+      );
+      segments.push(
+        ...splitLongNarration(
+          `${actHeading}. ${prompts.join('. ')}. ${drawing || ''}`,
+          locale,
+          'kids',
+          460
+        )
+      );
+    }
+  });
+
+  // Recite the story's linked Quranic verse with Sheikh Muhammad Jibril
+  segments.push({
+    kind: 'tts',
+    text: isAr
+      ? `ونسمع معاً الآية الكريمة من ${story.surahNameAr}:`
+      : `And let us listen to the verse from ${story.surahNameEn}:`,
+    lang: locale,
+    style: 'kids',
+  });
+  segments.push({ kind: 'quran', ref: { surah: story.surah, fromAyah: story.ayah, toAyah: story.ayah } });
+
+  return {
+    title,
+    displayText: displayParts.join('\n'),
+    segments,
+    route: { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${story.id}` },
+    nextRoute: nextTarget
+      ? { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${nextTarget.id}` }
+      : undefined,
+    nextTitle: nextTarget
+      ? nextTarget.title[locale] || (isAr ? nextTarget.title.ar : nextTarget.title.en)
+      : undefined,
+  };
+}
+
+/**
  * Resolves a full 3-page Illustrated Quran Story (قصص القرآن المصوّرة) with real Sheikh Jibril recitation!
  */
 export function resolveFullIllustratedQuranStory(
@@ -600,10 +699,33 @@ export function resolveFullContentFromFinding(
   const route = finding.route;
   const hay = normalizeMatch(`${finding.id} ${finding.reference} ${finding.snippet}`);
 
-  // 1. World of Tales (Bedtime story)
+  // 1. Grandpa Hussam's Official Stories & World of Tales (Buds)
   if (route.view === 'encyclopedia' && route.slug === 'buds') {
+    if (route.branchId?.startsWith('grandpa-stories:')) {
+      const gsId = route.branchId.replace('grandpa-stories:', '');
+      const resolved = resolveFullBraaemGrandpaStory(gsId, locale);
+      if (resolved) return resolved;
+    }
+    if (route.branchId === 'grandpa-stories') {
+      const resolved = resolveFullBraaemGrandpaStory(0, locale);
+      if (resolved) return resolved;
+    }
+    const matchedGrandpa = BRAAEM_GRANDPA_STORIES.find(
+      (s) =>
+        hay.includes(normalizeMatch(s.title.ar)) ||
+        hay.includes(normalizeMatch(s.title.en)) ||
+        finding.id.includes(s.id)
+    );
+    if (matchedGrandpa) {
+      const resolved = resolveFullBraaemGrandpaStory(matchedGrandpa.id, locale);
+      if (resolved) return resolved;
+    }
     if (route.branchId?.startsWith('bedtime:')) {
       const taleId = route.branchId.replace('bedtime:', '');
+      if (BRAAEM_GRANDPA_STORIES.some((s) => s.id === taleId)) {
+        const resolved = resolveFullBraaemGrandpaStory(taleId, locale);
+        if (resolved) return resolved;
+      }
       const resolved = resolveFullBedtimeTale(taleId, locale);
       if (resolved) return resolved;
     }
@@ -994,8 +1116,18 @@ export function resolveFullContentForRoute(
 
   if (route.view === 'encyclopedia') {
     if (route.slug === 'buds') {
+      if (route.branchId?.startsWith('grandpa-stories:')) {
+        return resolveFullBraaemGrandpaStory(route.branchId.replace('grandpa-stories:', ''), locale);
+      }
+      if (route.branchId === 'grandpa-stories') {
+        return resolveFullBraaemGrandpaStory(cursorIndex, locale);
+      }
       if (route.branchId?.startsWith('bedtime:')) {
-        return resolveFullBedtimeTale(route.branchId.replace('bedtime:', ''), locale);
+        const taleId = route.branchId.replace('bedtime:', '');
+        if (BRAAEM_GRANDPA_STORIES.some((s) => s.id === taleId)) {
+          return resolveFullBraaemGrandpaStory(taleId, locale);
+        }
+        return resolveFullBedtimeTale(taleId, locale);
       }
       if (route.branchId?.startsWith('quran-stories:')) {
         return resolveFullIllustratedQuranStory(
@@ -1006,8 +1138,8 @@ export function resolveFullContentForRoute(
       if (route.branchId === 'quran-stories') {
         return resolveFullIllustratedQuranStory(cursorIndex, locale);
       }
-      // Default for Buds / World of Tales: read a full 5-page Bedtime Tale!
-      return resolveFullBedtimeTale(cursorIndex, locale);
+      // Default for Buds: read Grandpa Hussam's official stories first!
+      return resolveFullBraaemGrandpaStory(cursorIndex, locale);
     }
 
     if (route.slug === 'adhkar') {

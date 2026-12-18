@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   AudioLines,
   Award,
   BookOpen,
   Check,
+  ChevronDown,
   Eye,
+  EyeOff,
   Film,
+  Filter,
   GitCompare,
   HardDrive,
   Heart,
@@ -15,11 +18,14 @@ import {
   Moon,
   Palette,
   RotateCcw,
+  Search,
+  Star,
   Sun,
   Type,
   Volume2,
   X,
 } from 'lucide-react';
+import { useMushafI18n } from '../data/mushafI18n';
 import { toArabicIndicDigits } from '../data/quranFallback';
 import {
   BORDER_OPTIONS,
@@ -27,13 +33,23 @@ import {
   DEFAULT_MUSHAF_SETTINGS,
   MUSHAF_THEMES,
   QURAN_FONTS,
-  RECITERS,
   RIWAYAT_OPTIONS,
 } from '../data/themes';
+import {
+  filterAndSortMushafReciters,
+  getReciterUiStrings,
+  getUnifiedRecitersSync,
+  hydrateLiveMp3QuranReciters,
+  MushafReciterSchool,
+  MushafReciterSort,
+  subscribeReciterCatalog,
+  UnifiedMushafReciter,
+} from '../services/mushafReciterCatalog';
 import {
   BorderStyleId,
   CustomThemeConfig,
   FontId,
+  HifzMaskMode,
   LayoutStyle,
   MushafSettings,
   MushafTheme,
@@ -53,10 +69,15 @@ interface ThemeLabDrawerProps {
   theme: MushafTheme;
   currentPage: number;
   offlineConfig: OfflineConfig;
+  favoriteReciterIds?: string[];
+  onToggleFavoriteReciter?: (reciterId: string) => void;
   onUpdate: (partial: Partial<MushafSettings>) => void;
   onToggleTahajjud?: () => void;
+  onSelectReadingMode?: (mode: 'normal' | 'tajweed' | 'tahajjud') => void;
+  onChangeHifzMode?: (mode: HifzMaskMode) => void;
   onUpdateOfflineConfig: (next: OfflineConfig) => void;
   onOpenHifzKhatmah: () => void;
+  onOpenKhatmah?: () => void;
   onOpenStudio: () => void;
   onOpenMutashabihat: () => void;
   onOpenTajweedRules: () => void;
@@ -71,23 +92,107 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
   theme,
   currentPage,
   offlineConfig,
+  favoriteReciterIds = [],
+  onToggleFavoriteReciter,
   onUpdate,
   onToggleTahajjud,
+  onSelectReadingMode,
   onUpdateOfflineConfig,
   onOpenHifzKhatmah,
+  onOpenKhatmah,
   onOpenStudio,
   onOpenMutashabihat,
   onOpenTajweedRules,
   onOpenAbout,
 }) => {
+  const { locale, dir, formatNum } = useMushafI18n();
+  const recUi = useMemo(() => getReciterUiStrings(locale), [locale]);
   const [tab, setTab] = useState<'appearance' | 'fonts' | 'audio' | 'offline'>(
     initialTab,
   );
   const [themeFilter, setThemeFilter] = useState<'all' | 'light' | 'dark'>('all');
+  const [allReciters, setAllReciters] = useState<UnifiedMushafReciter[]>(() =>
+    getUnifiedRecitersSync(),
+  );
+  const [reciterSearch, setReciterSearch] = useState<string>('');
+  const [selectedSchools, setSelectedSchools] = useState<MushafReciterSchool[]>([]);
+  const [youngEgyptianOnly, setYoungEgyptianOnly] = useState<boolean>(false);
+  const [muallimOnly, setMuallimOnly] = useState<boolean>(false);
+  const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
+  const [reciterSort, setReciterSort] = useState<MushafReciterSort>('era_asc');
+  const [schoolDropdownOpen, setSchoolDropdownOpen] = useState<boolean>(false);
+  const schoolDropdownRef = useRef<HTMLDivElement | null>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  useEffect(() => {
+    if (!schoolDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        schoolDropdownRef.current &&
+        !schoolDropdownRef.current.contains(e.target as Node)
+      ) {
+        setSchoolDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [schoolDropdownOpen]);
+
+  useEffect(() => {
+    if (!open || tab !== 'audio') return;
+    setAllReciters(getUnifiedRecitersSync());
+    const unsub = subscribeReciterCatalog(() => {
+      setAllReciters(getUnifiedRecitersSync());
+    });
+    hydrateLiveMp3QuranReciters().then((updated) => {
+      setAllReciters(updated);
+    });
+    return unsub;
+  }, [open, tab]);
+
+  const favoriteSet = useMemo(
+    () => new Set(favoriteReciterIds),
+    [favoriteReciterIds],
+  );
+
+  const activeSchoolFilterCount =
+    selectedSchools.length +
+    (youngEgyptianOnly ? 1 : 0) +
+    (muallimOnly ? 1 : 0);
+
+  const filteredReciters = useMemo(
+    () =>
+      filterAndSortMushafReciters(allReciters, {
+        query: reciterSearch,
+        selectedSchools,
+        youngEgyptianOnly,
+        muallimOnly,
+        favoritesOnly,
+        favoriteIds: favoriteReciterIds,
+        sort: reciterSort,
+      }),
+    [
+      allReciters,
+      reciterSearch,
+      selectedSchools,
+      youngEgyptianOnly,
+      muallimOnly,
+      favoritesOnly,
+      favoriteReciterIds,
+      reciterSort,
+    ],
+  );
+
+  const toggleSchoolFilter = (school: MushafReciterSchool) => {
+    setSelectedSchools((prev) =>
+      prev.includes(school)
+        ? prev.filter((s) => s !== school)
+        : [...prev, school],
+    );
+  };
 
   if (!open) return null;
 
@@ -149,6 +254,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
               type="button"
               onClick={() =>
                 onUpdate({
+                  tahajjudMode: false,
                   themeId: theme.isDark
                     ? 'royal-zahid-olive'
                     : 'night-zayti-amber',
@@ -252,8 +358,8 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                       },
                       {
                         id: '2d-study',
-                        label: 'التدبر',
-                        desc: 'آية بآية',
+                        label: 'آية بآية',
+                        desc: 'مع التفسير',
                       },
                     ] as { id: ViewMode; label: string; desc: string }[]
                   ).map((m) => {
@@ -291,130 +397,181 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     );
                   })}
                 </div>
+              </section>
 
-                {/* Direct 1-Tap Tajweed Mushaf Mode Toggle */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdate({
-                      scriptType:
-                        settings.scriptType === 'tajweed' ? 'uthmani' : 'tajweed',
-                    })
-                  }
-                  className="mt-2.5 w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor:
-                      settings.scriptType === 'tajweed'
-                        ? theme.ayahHighlight
-                        : theme.pageBg,
-                    borderColor:
-                      settings.scriptType === 'tajweed'
-                        ? theme.accent
-                        : theme.surfaceBorder,
-                  }}
-                >
-                  <div className="text-right min-w-0">
-                    <div
-                      className="text-xs font-bold flex items-center gap-1.5"
+              {/* Mutually Exclusive Reading Modes (Normal vs Tajweed Colored vs Tahajjud) */}
+              <section>
+                <div className="flex items-center justify-between mb-2">
+                  <h3
+                    className="text-xs font-bold flex items-center gap-1.5"
+                    style={{ color: theme.accent }}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>أوضاع القراءة</span>
+                  </h3>
+                  <span className="text-[10px]" style={{ color: theme.mutedText }}>
+                    وضع واحد في كل مرة
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {(
+                    [
+                      {
+                        id: 'normal' as const,
+                        title: 'الوضع العادي (المصحف المضيء)',
+                        desc: 'رسم عثماني صافٍ بألوان السمة المختارة',
+                        active: !settings.tahajjudMode && settings.scriptType !== 'tajweed',
+                        icon: <Sun className="w-3.5 h-3.5 shrink-0" style={{ color: theme.goldAccent }} />,
+                      },
+                      {
+                        id: 'tajweed' as const,
+                        title: 'مصحف التجويد الملون',
+                        desc: 'تلوين أحكام التجويد (غنة، إخفاء، قلقلة، مدود) بوضوح',
+                        active: !settings.tahajjudMode && settings.scriptType === 'tajweed',
+                        icon: (
+                          <span className="inline-flex items-center gap-0.5 shrink-0">
+                            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                            <span className="w-2 h-2 rounded-full bg-[#B91C1C]" />
+                            <span className="w-2 h-2 rounded-full bg-[#0369A1]" />
+                          </span>
+                        ),
+                      },
+                      {
+                        id: 'tahajjud' as const,
+                        title: 'مصحف التهجد (قيام الليل)',
+                        desc: 'خط كبير عريض، إضاءة ليلية هادئة، وإبقاء الشاشة مضاءة',
+                        active: Boolean(settings.tahajjudMode),
+                        icon: <Moon className="w-3.5 h-3.5 shrink-0" style={{ color: theme.goldAccent }} />,
+                      },
+                    ]
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (onSelectReadingMode) {
+                          onSelectReadingMode(item.id);
+                        } else if (item.id === 'tahajjud') {
+                          if (!settings.tahajjudMode) onToggleTahajjud?.();
+                        } else if (item.id === 'tajweed') {
+                          onUpdate({ tahajjudMode: false, scriptType: 'tajweed' });
+                        } else {
+                          onUpdate({ tahajjudMode: false, scriptType: 'uthmani' });
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
                       style={{
-                        color:
-                          settings.scriptType === 'tajweed'
-                            ? theme.accent
-                            : theme.uiText,
+                        backgroundColor: item.active
+                          ? theme.ayahHighlight
+                          : theme.pageBg,
+                        borderColor: item.active
+                          ? theme.accent
+                          : theme.surfaceBorder,
                       }}
                     >
-                      <span className="inline-flex items-center gap-0.5 shrink-0">
-                        <span className="w-2 h-2 rounded-full bg-[#15803D]" />
-                        <span className="w-2 h-2 rounded-full bg-[#B91C1C]" />
-                        <span className="w-2 h-2 rounded-full bg-[#0369A1]" />
+                      <div className="text-right min-w-0">
+                        <div
+                          className="text-xs font-bold flex items-center gap-1.5"
+                          style={{
+                            color: item.active ? theme.accent : theme.uiText,
+                          }}
+                        >
+                          {item.icon}
+                          <span>{item.title}</span>
+                        </div>
+                        <p
+                          className="text-[10px] mt-0.5"
+                          style={{ color: theme.mutedText }}
+                        >
+                          {item.desc}
+                        </p>
+                      </div>
+                      <span
+                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
+                        style={{
+                          backgroundColor: item.active
+                            ? theme.accent
+                            : theme.surfaceBg,
+                          color: item.active ? theme.pageBg : theme.mutedText,
+                        }}
+                      >
+                        {item.active ? 'نشط' : 'اختيار'}
                       </span>
-                      <span>مصحف التجويد الملون</span>
-                    </div>
-                    <p
-                      className="text-[10px] mt-0.5"
-                      style={{ color: theme.mutedText }}
-                    >
-                      تلوين أحكام التجويد (غنة، إخفاء، قلقلة، مدود) بوضوح
-                    </p>
-                  </div>
-                  <span
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
-                    style={{
-                      backgroundColor:
-                        settings.scriptType === 'tajweed'
-                          ? theme.accent
-                          : theme.surfaceBg,
-                      color:
-                        settings.scriptType === 'tajweed'
-                          ? theme.pageBg
-                          : theme.mutedText,
-                    }}
-                  >
-                    {settings.scriptType === 'tajweed' ? 'مُفعّل' : 'تشغيل'}
-                  </span>
-                </button>
+                    </button>
+                  ))}
 
-                {/* Direct 1-Tap Tahajjud / Qiyam Al-Layl Mushaf Mode Toggle */}
-                {onToggleTahajjud && (
+                  {/* Unified Memorization (Hifz) Mode right under Tahajjud — opens all Hifz controls in one place */}
                   <button
                     type="button"
-                    onClick={onToggleTahajjud}
-                    className="mt-2 w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                    onClick={() => {
+                      onClose();
+                      onOpenHifzKhatmah();
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
                     style={{
-                      backgroundColor: settings.tahajjudMode
-                        ? theme.ayahHighlight
-                        : theme.pageBg,
-                      borderColor: settings.tahajjudMode
-                        ? theme.goldAccent
-                        : theme.surfaceBorder,
+                      backgroundColor:
+                        settings.hifzMode !== 'off'
+                          ? theme.ayahHighlight
+                          : theme.pageBg,
+                      borderColor:
+                        settings.hifzMode !== 'off'
+                          ? theme.goldAccent
+                          : theme.surfaceBorder,
                     }}
                   >
                     <div className="text-right min-w-0">
                       <div
                         className="text-xs font-bold flex items-center gap-1.5"
                         style={{
-                          color: settings.tahajjudMode
-                            ? theme.accent
-                            : theme.uiText,
+                          color:
+                            settings.hifzMode !== 'off'
+                              ? theme.accent
+                              : theme.uiText,
                         }}
                       >
-                        <Moon
+                        <EyeOff
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: theme.goldAccent }}
                         />
-                        <span>مصحف التهجد (قيام الليل)</span>
+                        <span>وضع التحفيظ والتسميع</span>
                       </div>
                       <p
                         className="text-[10px] mt-0.5"
                         style={{ color: theme.mutedText }}
                       >
-                        خط كبير عريض، إضاءة ليلية هادئة، وإبقاء الشاشة مضاءة
+                        إخفاء الكلمات (كلي أو جزئي)، التكرار، الفاصل الزمني، وتكرار المقطع
                       </p>
                     </div>
                     <span
                       className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
                       style={{
-                        backgroundColor: settings.tahajjudMode
-                          ? theme.accent
-                          : theme.surfaceBg,
-                        color: settings.tahajjudMode
-                          ? theme.pageBg
-                          : theme.mutedText,
+                        backgroundColor:
+                          settings.hifzMode !== 'off'
+                            ? theme.accent
+                            : theme.surfaceBg,
+                        color:
+                          settings.hifzMode !== 'off'
+                            ? theme.pageBg
+                            : theme.accent,
                       }}
                     >
-                      {settings.tahajjudMode ? 'مُفعّل' : 'تشغيل'}
+                      {settings.hifzMode !== 'off' ? 'نشط · فتح' : 'فتح'}
                     </span>
                   </button>
-                )}
+                </div>
               </section>
 
-              {/* Quick Launch Cards: Hifz/Khatmah + Verse Video Studio + Mutashabihat */}
+              {/* Quick Launch Cards: Daily Wird / Khatmah + Verse Studio + Mutashabihat */}
               <div className="space-y-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenHifzKhatmah();
+                    if (onOpenKhatmah) {
+                      onOpenKhatmah();
+                    } else {
+                      onOpenHifzKhatmah();
+                    }
                   }}
                   className="w-full p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors"
                   style={{
@@ -425,7 +582,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 >
                   <span className="inline-flex items-center gap-2">
                     <Award className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
-                    <span>التحفيظ وتكرار المقطع والورد اليومي</span>
+                    <span>الختمة والورد اليومي</span>
                   </span>
                   <span className="text-[10px] opacity-80">فتح</span>
                 </button>
@@ -529,6 +686,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                         type="button"
                         onClick={() =>
                           onUpdate({
+                            tahajjudMode: false,
                             themeId: t.id as ThemeId,
                             borderId: t.defaultBorderId,
                             ...(t.id === 'tajweed-crisp-white'
@@ -801,64 +959,6 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 </div>
               </section>
 
-              {/* Tahajjud / Qiyam Reading Mode Card inside Fonts Tab */}
-              {onToggleTahajjud && (
-                <section>
-                  <h3
-                    className="text-xs font-bold mb-2 flex items-center gap-1.5"
-                    style={{ color: theme.accent }}
-                  >
-                    <Moon className="w-3.5 h-3.5" />
-                    <span>وضع مصحف التهجد والقيام</span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={onToggleTahajjud}
-                    className="w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor: settings.tahajjudMode
-                        ? theme.ayahHighlight
-                        : theme.pageBg,
-                      borderColor: settings.tahajjudMode
-                        ? theme.goldAccent
-                        : theme.surfaceBorder,
-                    }}
-                  >
-                    <div className="text-right min-w-0">
-                      <div
-                        className="text-xs font-bold"
-                        style={{
-                          color: settings.tahajjudMode
-                            ? theme.accent
-                            : theme.uiText,
-                        }}
-                      >
-                        مصحف التهجد (قيام الليل)
-                      </div>
-                      <p
-                        className="text-[10px] mt-0.5"
-                        style={{ color: theme.mutedText }}
-                      >
-                        يكبّر الخط ويعرّضه للقراءة من بُعد مع وضع ليلي ومنع انطفاء الشاشة
-                      </p>
-                    </div>
-                    <span
-                      className="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0"
-                      style={{
-                        backgroundColor: settings.tahajjudMode
-                          ? theme.accent
-                          : theme.surfaceBg,
-                        color: settings.tahajjudMode
-                          ? theme.pageBg
-                          : theme.mutedText,
-                      }}
-                    >
-                      {settings.tahajjudMode ? 'إيقاف' : 'تفعيل'}
-                    </span>
-                  </button>
-                </section>
-              )}
-
               {/* Quran Script Type */}
               <section>
                 <h3
@@ -880,7 +980,16 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                       <button
                         key={s.id}
                         type="button"
-                        onClick={() => onUpdate({ scriptType: s.id })}
+                        onClick={() => {
+                          if (s.id === 'tajweed' && onSelectReadingMode) {
+                            onSelectReadingMode('tajweed');
+                          } else {
+                            onUpdate({
+                              scriptType: s.id,
+                              ...(s.id === 'tajweed' ? { tahajjudMode: false } : {}),
+                            });
+                          }
+                        }}
                         className="px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors"
                         style={{
                           backgroundColor: active ? theme.accent : theme.pageBg,
@@ -1162,53 +1271,329 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
           )}
 
           {tab === 'audio' && (
-            <>
-              {/* 8 Qaris List */}
-              <section>
-                <h3
-                  className="text-xs font-bold mb-2"
-                  style={{ color: theme.accent }}
-                >
-                  قائمة القراء (التلاوة المرتلة)
-                </h3>
-                <div className="space-y-1.5">
-                  {RECITERS.map((r) => {
-                    const active = settings.reciterId === r.id;
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => onUpdate({ reciterId: r.id })}
-                        className="w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                        style={{
-                          backgroundColor: active
+            <div dir={dir} className="space-y-4">
+              {/* Reciters Directory: Search + Compact Multi-Select School Dropdown + Clean 3-Option Sort + Favorites */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3
+                    className="text-xs font-bold tabular-nums"
+                    style={{ color: theme.accent }}
+                  >
+                    {recUi.listTitle} ({formatNum(filteredReciters.length)}{' '}
+                    {recUi.ofWord} {formatNum(allReciters.length)}{' '}
+                    {recUi.recitersWord})
+                  </h3>
+
+                  {favoriteReciterIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFavoritesOnly((v) => !v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                      style={{
+                        backgroundColor: favoritesOnly
+                          ? theme.accent
+                          : theme.pageBg,
+                        borderColor: favoritesOnly
+                          ? theme.accent
+                          : theme.goldAccent,
+                        color: favoritesOnly ? theme.pageBg : theme.accent,
+                      }}
+                    >
+                      <Star
+                        className="w-3 h-3"
+                        fill={favoritesOnly ? 'currentColor' : theme.goldAccent}
+                      />
+                      <span>
+                        {recUi.favoritesOnly} ({formatNum(favoriteReciterIds.length)})
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Search Input */}
+                <div className="relative">
+                  <Search
+                    className={`w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+                      dir === 'rtl' ? 'right-3' : 'left-3'
+                    }`}
+                    style={{ color: theme.mutedText }}
+                  />
+                  <input
+                    type="text"
+                    value={reciterSearch}
+                    onChange={(e) => setReciterSearch(e.target.value)}
+                    placeholder={recUi.searchPlaceholder}
+                    className={`w-full h-10 rounded-xl border text-xs font-medium ${
+                      dir === 'rtl' ? 'pr-9 pl-8' : 'pl-9 pr-8'
+                    }`}
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
+                    }}
+                  />
+                  {reciterSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setReciterSearch('')}
+                      aria-label={recUi.clearSearch}
+                      className={`absolute top-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer ${
+                        dir === 'rtl' ? 'left-2.5' : 'right-2.5'
+                      }`}
+                      style={{ color: theme.mutedText }}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Compact Single-Row Controls: Multi-Select School Dropdown + Clean 3-Option Sort */}
+                <div className="grid grid-cols-2 gap-2">
+                  {/* Collapsible Multi-Select School Dropdown */}
+                  <div ref={schoolDropdownRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setSchoolDropdownOpen((v) => !v)}
+                      aria-expanded={schoolDropdownOpen}
+                      className="w-full h-10 px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-1.5 cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor:
+                          activeSchoolFilterCount > 0 || schoolDropdownOpen
                             ? theme.ayahHighlight
                             : theme.pageBg,
-                          borderColor: active
+                        borderColor:
+                          activeSchoolFilterCount > 0 || schoolDropdownOpen
                             ? theme.accent
                             : theme.surfaceBorder,
+                        color: theme.uiText,
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Filter
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: theme.accent }}
+                        />
+                        <span className="truncate">
+                          {recUi.filterBySchool}
+                          {activeSchoolFilterCount > 0
+                            ? ` · ${formatNum(activeSchoolFilterCount)}`
+                            : ''}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          schoolDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                        style={{ color: theme.mutedText }}
+                      />
+                    </button>
+
+                    {schoolDropdownOpen && (
+                      <div
+                        className="absolute top-[calc(100%+6px)] inset-x-0 min-w-[230px] z-30 rounded-xl border p-2 shadow-xl space-y-1"
+                        style={{
+                          backgroundColor: theme.surfaceBg,
+                          borderColor: theme.goldAccent,
+                          color: theme.uiText,
                         }}
                       >
-                        <div className="text-right min-w-0">
-                          <div className="text-xs font-bold truncate">
-                            {r.nameAr}
-                          </div>
-                          <div
-                            className="text-[10px]"
-                            style={{ color: theme.mutedText }}
-                          >
-                            {r.styleAr}
-                          </div>
-                        </div>
-                        {active && (
-                          <Check
-                            className="w-3.5 h-3.5 shrink-0"
+                        <div
+                          className="flex items-center justify-between px-1.5 pb-1.5 mb-1 border-b"
+                          style={{ borderColor: theme.surfaceBorder }}
+                        >
+                          <span
+                            className="text-[11px] font-bold"
                             style={{ color: theme.accent }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
+                          >
+                            {recUi.filterBySchool}
+                          </span>
+                          {activeSchoolFilterCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedSchools([]);
+                                setYoungEgyptianOnly(false);
+                                setMuallimOnly(false);
+                              }}
+                              className="text-[11px] font-bold underline cursor-pointer"
+                              style={{ color: theme.secondaryAccent }}
+                            >
+                              {recUi.clearFilters}
+                            </button>
+                          )}
+                        </div>
+
+                        {[
+                          {
+                            key: 'egyptian',
+                            label: recUi.schoolEgyptian,
+                            checked: selectedSchools.includes('egyptian'),
+                            onToggle: () => toggleSchoolFilter('egyptian'),
+                          },
+                          {
+                            key: 'saudi',
+                            label: recUi.schoolSaudi,
+                            checked: selectedSchools.includes('saudi'),
+                            onToggle: () => toggleSchoolFilter('saudi'),
+                          },
+                          {
+                            key: 'young-egyptian',
+                            label: recUi.schoolYoungEgyptian,
+                            checked: youngEgyptianOnly,
+                            onToggle: () => setYoungEgyptianOnly((v) => !v),
+                          },
+                          {
+                            key: 'muallim',
+                            label: recUi.schoolMuallim,
+                            checked: muallimOnly,
+                            onToggle: () => setMuallimOnly((v) => !v),
+                          },
+                          {
+                            key: 'gulf',
+                            label: recUi.schoolGulf,
+                            checked: selectedSchools.includes('gulf'),
+                            onToggle: () => toggleSchoolFilter('gulf'),
+                          },
+                          {
+                            key: 'levant_maghreb',
+                            label: recUi.schoolWorld,
+                            checked: selectedSchools.includes('levant_maghreb'),
+                            onToggle: () => toggleSchoolFilter('levant_maghreb'),
+                          },
+                        ].map((item) => (
+                          <label
+                            key={item.key}
+                            className="flex items-center gap-2.5 min-h-[38px] px-2 py-1.5 rounded-lg cursor-pointer text-xs font-semibold transition-colors"
+                            style={{
+                              backgroundColor: item.checked
+                                ? theme.ayahHighlight
+                                : 'transparent',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={item.checked}
+                              onChange={item.onToggle}
+                              className="w-4 h-4 accent-[#3B5226] shrink-0"
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clean 3-Option Sort Selector */}
+                  <select
+                    aria-label={recUi.sortLabel}
+                    value={reciterSort === 'school_era_asc' ? 'era_asc' : reciterSort}
+                    onChange={(e) =>
+                      setReciterSort(e.target.value as MushafReciterSort)
+                    }
+                    className="w-full h-10 px-2.5 rounded-xl border text-[11px] font-bold cursor-pointer truncate"
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
+                    }}
+                  >
+                    <option value="era_asc">{recUi.sortOldestFirst}</option>
+                    <option value="era_desc">{recUi.sortNewestFirst}</option>
+                    <option value="alpha_asc">{recUi.sortAlphabetical}</option>
+                  </select>
+                </div>
+
+                {/* Filtered Reciters List with Favorite Star Checkbox on Every Row */}
+                <div className="space-y-1.5 max-h-[370px] overflow-y-auto pl-0.5">
+                  {filteredReciters.length === 0 ? (
+                    <div
+                      className="p-4 rounded-xl border text-center text-xs"
+                      style={{
+                        backgroundColor: theme.pageBg,
+                        borderColor: theme.surfaceBorder,
+                        color: theme.mutedText,
+                      }}
+                    >
+                      {recUi.noMatchingReciters}
+                    </div>
+                  ) : (
+                    filteredReciters.map((r) => {
+                      const active = settings.reciterId === r.id;
+                      const isFav = favoriteSet.has(r.id);
+                      return (
+                        <div
+                          key={r.id}
+                          className="w-full min-h-[48px] rounded-xl border flex items-center gap-1.5 transition-colors"
+                          style={{
+                            backgroundColor: active
+                              ? theme.ayahHighlight
+                              : theme.pageBg,
+                            borderColor: active
+                              ? theme.accent
+                              : theme.surfaceBorder,
+                          }}
+                        >
+                          {onToggleFavoriteReciter && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavoriteReciter(r.id);
+                              }}
+                              aria-label={
+                                isFav
+                                  ? recUi.favoriteTooltipRemove
+                                  : recUi.favoriteTooltipAdd
+                              }
+                              title={
+                                isFav
+                                  ? recUi.favoriteTooltipRemove
+                                  : recUi.favoriteTooltipAdd
+                              }
+                              className="min-w-[40px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-95"
+                              style={{
+                                color: isFav ? theme.goldAccent : theme.mutedText,
+                              }}
+                            >
+                              <Star
+                                className="w-4 h-4"
+                                fill={isFav ? 'currentColor' : 'none'}
+                              />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => onUpdate({ reciterId: r.id })}
+                            className={`flex-1 min-w-0 min-h-[44px] py-2 flex items-center justify-between gap-2 cursor-pointer ${
+                              dir === 'rtl' ? 'pl-3 text-right' : 'pr-3 text-left'
+                            } ${onToggleFavoriteReciter ? '' : 'px-3'}`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold truncate">
+                                {r.nameAr}
+                              </div>
+                              <div
+                                className="text-[10px] truncate"
+                                style={{ color: theme.mutedText }}
+                              >
+                                {r.styleAr} ·{' '}
+                                {r.playbackMode === 'ayah'
+                                  ? recUi.ayahByAyahTag
+                                  : recUi.fullSurahTag}
+                              </div>
+                            </div>
+                            {active && (
+                              <Check
+                                className="w-4 h-4 shrink-0"
+                                style={{ color: theme.accent }}
+                              />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </section>
 
@@ -1218,7 +1603,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                   className="text-xs font-bold mb-2"
                   style={{ color: theme.accent }}
                 >
-                  سرعة التلاوة
+                  {recUi.recitationSpeed}
                 </h3>
                 <div className="grid grid-cols-4 gap-2">
                   {[0.75, 1, 1.25, 1.5].map((rate) => {
@@ -1255,7 +1640,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <span className="inline-flex items-center gap-2">
                     <Volume2 className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                    <span>صوت تقليب الصفحات</span>
+                    <span>{recUi.pageFlipSound}</span>
                   </span>
                   <input
                     type="checkbox"
@@ -1270,7 +1655,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <span className="inline-flex items-center gap-2">
                     <Type className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                    <span>معاينة الكلمة عند التمرير</span>
+                    <span>{recUi.wordHoverPreview}</span>
                   </span>
                   <input
                     type="checkbox"
@@ -1285,7 +1670,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <span className="inline-flex items-center gap-2">
                     <AudioLines className="w-3.5 h-3.5" style={{ color: theme.goldAccent }} />
-                    <span>تظليل الكلمة لحظياً مع التلاوة</span>
+                    <span>{recUi.wordSyncLabel}</span>
                   </span>
                   <input
                     type="checkbox"
@@ -1348,7 +1733,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 </span>
                 <Info className="w-3.5 h-3.5 opacity-80" />
               </button>
-            </>
+            </div>
           )}
 
           {tab === 'offline' && (

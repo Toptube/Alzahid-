@@ -6,7 +6,9 @@ import {
   Download,
   EyeOff,
   Flame,
+  Minus,
   Play,
+  Plus,
   Repeat,
   RotateCcw,
   Upload,
@@ -30,6 +32,18 @@ interface HifzKhatmahModalProps {
   currentSurahId: number;
   hifzMode: HifzMaskMode;
   onChangeHifzMode: (mode: HifzMaskMode) => void;
+  ayahRepeatCount?: number;
+  onChangeAyahRepeatCount?: (count: number) => void;
+  echoPauseEnabled?: boolean;
+  onToggleEchoPause?: (enabled: boolean) => void;
+  echoPauseMode?: 'natural' | 'custom';
+  onChangeEchoPauseMode?: (mode: 'natural' | 'custom') => void;
+  echoExtraSec?: number;
+  onChangeEchoExtraSec?: (sec: number) => void;
+  echoCustomSec?: number;
+  onChangeEchoCustomSec?: (sec: number) => void;
+  activeReciterName?: string;
+  onOpenReciters?: () => void;
   audioLoop: AudioLoopRange | null;
   onStartAudioLoop: (loop: AudioLoopRange | null) => void;
   khatmah: KhatmahState;
@@ -53,6 +67,18 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
   currentSurahId,
   hifzMode,
   onChangeHifzMode,
+  ayahRepeatCount = 1,
+  onChangeAyahRepeatCount,
+  echoPauseEnabled = false,
+  onToggleEchoPause,
+  echoPauseMode = 'natural',
+  onChangeEchoPauseMode,
+  echoExtraSec = 0,
+  onChangeEchoExtraSec,
+  echoCustomSec = 5,
+  onChangeEchoCustomSec,
+  activeReciterName,
+  onOpenReciters,
   audioLoop,
   onStartAudioLoop,
   khatmah,
@@ -77,8 +103,9 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
   useEffect(() => {
     if (open) {
       setTab(initialTab);
+      setLoopSurahId(currentSurahId);
     }
-  }, [open, initialTab]);
+  }, [open, initialTab, currentSurahId]);
 
   const selectedSurah = useMemo(
     () => SURAHS.find((s) => s.id === loopSurahId) || SURAHS[0],
@@ -109,6 +136,8 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
       fromVerseKey: `${selectedSurah.id}:${safeFrom}`,
       toVerseKey: `${selectedSurah.id}:${safeTo}`,
       repeatCount,
+      ayahRepeatCount,
+      echoPauseEnabled,
     });
     onClose();
   };
@@ -182,6 +211,251 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {tab === 'hifz' ? (
             <>
+              {/* Active Memorization Reciter Banner (defaults to Al-Husary Al-Muallim) */}
+              {activeReciterName && (
+                <section
+                  className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.goldAccent,
+                  }}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold" style={{ color: theme.mutedText }}>
+                      قارئ التحفيظ الحالي (تلقائي للمصحف المعلم)
+                    </div>
+                    <div className="text-xs font-bold truncate mt-0.5" style={{ color: theme.accent }}>
+                      {activeReciterName}
+                    </div>
+                  </div>
+                  {onOpenReciters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenReciters();
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold shrink-0 cursor-pointer"
+                      style={{
+                        backgroundColor: theme.surfaceBg,
+                        borderColor: theme.surfaceBorder,
+                        color: theme.accent,
+                      }}
+                    >
+                      تغيير القارئ
+                    </button>
+                  )}
+                </section>
+              )}
+
+              {/* Per-Ayah Repeat & Echo Pause Section */}
+              <section
+                className="p-3.5 rounded-xl border space-y-2.5"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.surfaceBorder,
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className="text-xs font-bold flex items-center gap-1.5"
+                    style={{ color: theme.accent }}
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                    <span>عدد تكرار كل آية (يُطبّق فوراً)</span>
+                  </span>
+                  <span className="text-[11px] font-bold tabular-nums" style={{ color: theme.goldAccent }}>
+                    {ayahRepeatCount === 0 ? 'مفتوح ∞' : `${toArabicIndicDigits(ayahRepeatCount)}×`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {[
+                    { val: 1, label: '1x' },
+                    { val: 2, label: '2x' },
+                    { val: 3, label: '3x' },
+                    { val: 4, label: '4x' },
+                    { val: 5, label: '5x' },
+                    { val: 7, label: '7x' },
+                    { val: 0, label: '∞' },
+                  ].map((opt) => {
+                    const active = ayahRepeatCount === opt.val;
+                    return (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => onChangeAyahRepeatCount?.(opt.val)}
+                        className="py-2 rounded-lg border text-xs font-bold tabular-nums cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active ? theme.accent : theme.surfaceBg,
+                          color: active ? theme.pageBg : theme.uiText,
+                          borderColor: active ? theme.accent : theme.surfaceBorder,
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={echoPauseEnabled}
+                    onChange={(e) => onToggleEchoPause?.(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-emerald-700 cursor-pointer shrink-0"
+                  />
+                  <span className="text-[11px] leading-relaxed" style={{ color: theme.uiText }}>
+                    <strong className="block" style={{ color: theme.accent }}>
+                      الفاصل الزمني للترديد خلف القارئ
+                    </strong>
+                    <span style={{ color: theme.mutedText }}>
+                      بعد كل آية يتوقف الصوت لترددها بصوتك قبل التكرار أو الانتقال للآية التالية.
+                    </span>
+                  </span>
+                </label>
+
+                {echoPauseEnabled && (
+                  <div
+                    className="mt-2 p-2.5 rounded-xl border space-y-2.5"
+                    style={{
+                      backgroundColor: theme.surfaceBg,
+                      borderColor: theme.surfaceBorder,
+                    }}
+                  >
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onChangeEchoPauseMode?.('natural')}
+                        className="py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor:
+                            echoPauseMode === 'natural' ? theme.accent : theme.pageBg,
+                          color:
+                            echoPauseMode === 'natural' ? theme.pageBg : theme.uiText,
+                          borderColor:
+                            echoPauseMode === 'natural'
+                              ? theme.accent
+                              : theme.surfaceBorder,
+                        }}
+                      >
+                        فاصل طبيعي (زمن الآية)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChangeEchoPauseMode?.('custom')}
+                        className="py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor:
+                            echoPauseMode === 'custom' ? theme.accent : theme.pageBg,
+                          color:
+                            echoPauseMode === 'custom' ? theme.pageBg : theme.uiText,
+                          borderColor:
+                            echoPauseMode === 'custom'
+                              ? theme.accent
+                              : theme.surfaceBorder,
+                        }}
+                      >
+                        مدة ثابتة بالثواني
+                      </button>
+                    </div>
+
+                    {echoPauseMode === 'natural' ? (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[11px] font-semibold" style={{ color: theme.uiText }}>
+                          تعديل ثوانٍ إضافية:
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeEchoExtraSec?.(Math.max(-3, echoExtraSec - 1))
+                            }
+                            aria-label="إنقاص ثانية"
+                            className="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer active:scale-95"
+                            style={{
+                              backgroundColor: theme.pageBg,
+                              borderColor: theme.surfaceBorder,
+                              color: theme.accent,
+                            }}
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span
+                            className="min-w-[74px] text-center text-xs font-bold tabular-nums"
+                            style={{ color: theme.accent }}
+                          >
+                            {echoExtraSec === 0
+                              ? 'طبيعي (٠ ث)'
+                              : echoExtraSec > 0
+                                ? `+${toArabicIndicDigits(echoExtraSec)} ث`
+                                : `-${toArabicIndicDigits(Math.abs(echoExtraSec))} ث`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeEchoExtraSec?.(Math.min(15, echoExtraSec + 1))
+                            }
+                            aria-label="زيادة ثانية"
+                            className="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer active:scale-95"
+                            style={{
+                              backgroundColor: theme.pageBg,
+                              borderColor: theme.surfaceBorder,
+                              color: theme.accent,
+                            }}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[11px] font-semibold" style={{ color: theme.uiText }}>
+                          مدة التوقف بعد كل آية:
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeEchoCustomSec?.(Math.max(2, echoCustomSec - 1))
+                            }
+                            aria-label="إنقاص ثانية"
+                            className="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer active:scale-95"
+                            style={{
+                              backgroundColor: theme.pageBg,
+                              borderColor: theme.surfaceBorder,
+                              color: theme.accent,
+                            }}
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span
+                            className="min-w-[74px] text-center text-xs font-bold tabular-nums"
+                            style={{ color: theme.accent }}
+                          >
+                            {toArabicIndicDigits(echoCustomSec)} ثوانٍ
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeEchoCustomSec?.(Math.min(30, echoCustomSec + 1))
+                            }
+                            aria-label="زيادة ثانية"
+                            className="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer active:scale-95"
+                            style={{
+                              backgroundColor: theme.pageBg,
+                              borderColor: theme.surfaceBorder,
+                              color: theme.accent,
+                            }}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+
               {/* Word Masking Section */}
               <section
                 className="p-3.5 rounded-xl border space-y-2.5"
@@ -318,9 +592,10 @@ export const HifzKhatmahModal: React.FC<HifzKhatmahModalProps> = ({
                   </div>
 
                   <div>
-                    <span className="block mb-1 font-semibold">عدد مرات التكرار</span>
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <span className="block mb-1 font-semibold">عدد مرات تكرار المقطع كاملاً</span>
+                    <div className="grid grid-cols-5 gap-1.5">
                       {[
+                        { val: 1, label: '١×' },
                         { val: 2, label: '٢×' },
                         { val: 3, label: '٣×' },
                         { val: 5, label: '٥×' },

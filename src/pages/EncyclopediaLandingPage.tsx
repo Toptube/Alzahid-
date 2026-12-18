@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,27 +20,75 @@ import { scoreDocumentAgainstQuery } from '../lib/arabicSearch';
 import type { HadithGrade } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
-import { QuranEncyclopediaWorkspace } from '../components/quran/QuranEncyclopediaWorkspace';
-import { TafsirEncyclopediaWorkspace } from '../components/tafsir/TafsirEncyclopediaWorkspace';
-import { HadithEncyclopediaWorkspace } from '../components/hadith/HadithEncyclopediaWorkspace';
-import { AdhkarEncyclopediaWorkspace } from '../components/adhkar/AdhkarEncyclopediaWorkspace';
-import { AlZahidStudioWorkspace } from '../components/studio/AlZahidStudioWorkspace';
-import { AlZahidCommunityWorkspace } from '../components/community/AlZahidCommunityWorkspace';
-import { IbtihalatTawashihStudio } from '../components/audio/IbtihalatTawashihStudio';
-import { RareConcertsWorkspace } from '../components/audio/RareConcertsWorkspace';
-import { FiqhEncyclopediaWorkspace } from '../components/fiqh/FiqhEncyclopediaWorkspace';
-import { ProphetsEncyclopediaWorkspace } from '../components/prophets/ProphetsEncyclopediaWorkspace';
-import { SeerahTimelineWorkspace } from '../components/seerah/SeerahTimelineWorkspace';
-import { AlZahidBudsWorkspace } from '../components/buds/AlZahidBudsWorkspace';
-import { TazkiyahTracksWorkspace } from '../components/tazkiyah/TazkiyahTracksWorkspace';
-import { AqidahEncyclopediaWorkspace } from '../components/aqidah/AqidahEncyclopediaWorkspace';
-import { YaqeenProofsWorkspace } from '../components/yaqeen/YaqeenProofsWorkspace';
-import { MiraclesEncyclopediaWorkspace } from '../components/miracles/MiraclesEncyclopediaWorkspace';
-import { ScholarsDirectoryWorkspace } from '../components/scholars/ScholarsDirectoryWorkspace';
-import { HumanSocialSuiteWorkspace } from '../components/human/HumanSocialSuiteWorkspace';
 import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
-import { MyLibraryPage } from './MyLibraryPage';
-import { SearchPage } from './SearchPage';
+
+const QuranEncyclopediaWorkspace = lazy(() =>
+  import('../components/quran/QuranEncyclopediaWorkspace').then((m) => ({ default: m.QuranEncyclopediaWorkspace }))
+);
+const TafsirEncyclopediaWorkspace = lazy(() =>
+  import('../components/tafsir/TafsirEncyclopediaWorkspace').then((m) => ({ default: m.TafsirEncyclopediaWorkspace }))
+);
+const HadithEncyclopediaWorkspace = lazy(() =>
+  import('../components/hadith/HadithEncyclopediaWorkspace').then((m) => ({ default: m.HadithEncyclopediaWorkspace }))
+);
+const AdhkarEncyclopediaWorkspace = lazy(() =>
+  import('../components/adhkar/AdhkarEncyclopediaWorkspace').then((m) => ({ default: m.AdhkarEncyclopediaWorkspace }))
+);
+const AlZahidStudioWorkspace = lazy(() =>
+  import('../components/studio/AlZahidStudioWorkspace').then((m) => ({ default: m.AlZahidStudioWorkspace }))
+);
+const AlZahidCommunityWorkspace = lazy(() =>
+  import('../components/community/AlZahidCommunityWorkspace').then((m) => ({ default: m.AlZahidCommunityWorkspace }))
+);
+const IbtihalatTawashihStudio = lazy(() =>
+  import('../components/audio/IbtihalatTawashihStudio').then((m) => ({ default: m.IbtihalatTawashihStudio }))
+);
+const RareConcertsWorkspace = lazy(() =>
+  import('../components/audio/RareConcertsWorkspace').then((m) => ({ default: m.RareConcertsWorkspace }))
+);
+const FiqhEncyclopediaWorkspace = lazy(() =>
+  import('../components/fiqh/FiqhEncyclopediaWorkspace').then((m) => ({ default: m.FiqhEncyclopediaWorkspace }))
+);
+const ProphetsEncyclopediaWorkspace = lazy(() =>
+  import('../components/prophets/ProphetsEncyclopediaWorkspace').then((m) => ({ default: m.ProphetsEncyclopediaWorkspace }))
+);
+const SeerahTimelineWorkspace = lazy(() =>
+  import('../components/seerah/SeerahTimelineWorkspace').then((m) => ({ default: m.SeerahTimelineWorkspace }))
+);
+const AlZahidBudsWorkspace = lazy(() =>
+  import('../components/buds/AlZahidBudsWorkspace').then((m) => ({ default: m.AlZahidBudsWorkspace }))
+);
+const TazkiyahTracksWorkspace = lazy(() =>
+  import('../components/tazkiyah/TazkiyahTracksWorkspace').then((m) => ({ default: m.TazkiyahTracksWorkspace }))
+);
+const AqidahEncyclopediaWorkspace = lazy(() =>
+  import('../components/aqidah/AqidahEncyclopediaWorkspace').then((m) => ({ default: m.AqidahEncyclopediaWorkspace }))
+);
+const YaqeenProofsWorkspace = lazy(() =>
+  import('../components/yaqeen/YaqeenProofsWorkspace').then((m) => ({ default: m.YaqeenProofsWorkspace }))
+);
+const MiraclesEncyclopediaWorkspace = lazy(() =>
+  import('../components/miracles/MiraclesEncyclopediaWorkspace').then((m) => ({ default: m.MiraclesEncyclopediaWorkspace }))
+);
+const ScholarsDirectoryWorkspace = lazy(() =>
+  import('../components/scholars/ScholarsDirectoryWorkspace').then((m) => ({ default: m.ScholarsDirectoryWorkspace }))
+);
+const HumanSocialSuiteWorkspace = lazy(() =>
+  import('../components/human/HumanSocialSuiteWorkspace').then((m) => ({ default: m.HumanSocialSuiteWorkspace }))
+);
+const MyLibraryPage = lazy(() =>
+  import('./MyLibraryPage').then((m) => ({ default: m.MyLibraryPage }))
+);
+const SearchPage = lazy(() =>
+  import('./SearchPage').then((m) => ({ default: m.SearchPage }))
+);
+
+const WorkspaceLoadingFallback: React.FC = () => (
+  <div className="min-h-[40vh] flex flex-col items-center justify-center gap-3 py-14 text-center">
+    <div className="w-9 h-9 rounded-full border-3 border-[var(--zahed-petrol)]/20 border-t-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)]/20 dark:border-t-[var(--zahed-gold)] animate-spin" />
+    <p className="text-sm text-[var(--text-secondary)]">جارٍ تحميل المحتوى...</p>
+  </div>
+);
 
 const HADITH_GRADE_LABELS: Record<HadithGrade, { ar: string; en: string }> = {
   sahih: { ar: 'صحيح', en: 'Sahih' },
@@ -137,10 +185,18 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
   // Delegate interactive personal tools directly
   if (slug === 'my-library') {
-    return <MyLibraryPage />;
+    return (
+      <Suspense fallback={<WorkspaceLoadingFallback />}>
+        <MyLibraryPage />
+      </Suspense>
+    );
   }
   if (slug === 'global-search') {
-    return <SearchPage initialQuery="" />;
+    return (
+      <Suspense fallback={<WorkspaceLoadingFallback />}>
+        <SearchPage initialQuery="" />
+      </Suspense>
+    );
   }
 
   if (!encyclopedia) {
@@ -287,6 +343,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {/* =====================================================================
           1. LIVE INTERACTIVE CORE WORKSPACES (IMMEDIATELY ABOVE THE FOLD!)
           ===================================================================== */}
+      <Suspense fallback={<WorkspaceLoadingFallback />}>
       {effectiveSlug === 'quran' && (
         <QuranEncyclopediaWorkspace
           key={`quran_${hubResetKey}`}
@@ -434,21 +491,23 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           key={`buds_${hubResetKey}`}
           initialBranchId={initialBranchId}
           initialTab={
-            initialBranchId === 'yalla-nalab'
-              ? 'play'
-              : initialBranchId?.startsWith('academy')
-                ? 'academy'
-                : initialBranchId?.startsWith('bedtime')
-                  ? 'bedtime'
-                  : initialBranchId?.startsWith('quran-stories')
-                    ? 'quran-stories'
-                    : initialBranchId?.startsWith('quran-cinema')
-                      ? 'quran-cinema'
-                      : initialBranchId === 'videos'
-                        ? 'videos'
-                        : initialBranchId === 'stories' || initialBranchId === 'buds-stories'
-                          ? 'stories'
-                          : 'bedtime'
+            initialBranchId?.startsWith('grandpa-stories')
+              ? 'bedtime'
+              : initialBranchId === 'yalla-nalab'
+                ? 'play'
+                : initialBranchId?.startsWith('academy')
+                  ? 'academy'
+                  : initialBranchId?.startsWith('bedtime')
+                    ? 'bedtime'
+                    : initialBranchId?.startsWith('quran-stories')
+                      ? 'quran-stories'
+                      : initialBranchId?.startsWith('quran-cinema')
+                        ? 'quran-cinema'
+                        : initialBranchId === 'videos'
+                          ? 'videos'
+                          : initialBranchId === 'stories' || initialBranchId === 'buds-stories'
+                            ? 'stories'
+                            : 'bedtime'
           }
         />
       )}
@@ -476,6 +535,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           initialBranchId={initialBranchId}
         />
       )}
+      </Suspense>
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES

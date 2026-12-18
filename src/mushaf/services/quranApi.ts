@@ -18,6 +18,7 @@ import {
   saveCachedPage,
   saveCachedTafsir,
 } from './offlineStorage';
+import { resolveMushafReciterAudio } from './mushafReciterCatalog';
 
 const pageCache = new Map<number, MushafPageData>();
 const tafsirCache = new Map<string, string>();
@@ -654,17 +655,13 @@ export function getAyahAudioUrl(
   useBackupCdn = false,
   quality: AudioQualityMode = 'standard',
 ): string {
-  const reciter = RECITERS.find((r) => r.id === reciterId) || RECITERS[0];
-  if (useBackupCdn) {
-    const globalId = getGlobalAyahNumber(surahId, verseNumber);
-    const br = reciter.backupBitrate || 64;
-    return `https://cdn.islamic.network/quran/audio/${br}/${reciter.islamicNetworkSlug}/${globalId}.mp3`;
-  }
-  const s = String(surahId).padStart(3, '0');
-  const a = String(verseNumber).padStart(3, '0');
-  const folder =
-    quality === 'compact' ? reciter.compactFolder : reciter.everyAyahFolder;
-  return `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+  return resolveMushafReciterAudio(
+    surahId,
+    verseNumber,
+    reciterId,
+    useBackupCdn,
+    quality,
+  ).url;
 }
 
 export interface OfflineBatchProgress {
@@ -953,7 +950,10 @@ export async function fetchChapterWordSegments(
   reciterId: string,
   surahId: number,
 ): Promise<Record<string, VerseWordTimingData>> {
-  const reciter = RECITERS.find((r) => r.id === reciterId) || RECITERS[0];
+  const reciter = RECITERS.find((r) => r.id === reciterId);
+  if (!reciter) {
+    return {};
+  }
   const recId = reciter.quranComRecitationId;
   if (!recId || recId <= 0) {
     return {};
@@ -980,13 +980,21 @@ export async function fetchChapterWordSegments(
       const rawSegments: number[][] = Array.isArray(item.segments)
         ? item.segments
         : [];
-      const segments: WordTimingSegment[] = rawSegments
-        .filter((s) => Array.isArray(s) && s.length >= 3)
-        .map((s) => ({
-          pos: Number(s[0]),
-          fromMs: Math.max(0, Number(s[1]) - base),
-          toMs: Math.max(0, Number(s[2]) - base),
-        }));
+      const segments: WordTimingSegment[] = [];
+      for (const s of rawSegments) {
+        if (!Array.isArray(s) || s.length < 3) continue;
+        // Support both [wordPos, fromMs, toMs] and [wordPos, endWordPos, fromMs, toMs]
+        const pos = Number(s[0]);
+        const fromRaw = s.length >= 4 ? Number(s[2]) : Number(s[1]);
+        const toRaw = s.length >= 4 ? Number(s[3]) : Number(s[2]);
+        if (!Number.isFinite(pos) || pos < 1 || !Number.isFinite(fromRaw) || !Number.isFinite(toRaw)) {
+          continue;
+        }
+        const isChapterAbsolute = base > 200 && fromRaw >= base - 250;
+        const fromMs = Math.max(0, isChapterAbsolute ? fromRaw - base : fromRaw);
+        const toMs = Math.max(fromMs + 40, isChapterAbsolute ? toRaw - base : toRaw);
+        segments.push({ pos, fromMs, toMs });
+      }
       if (segments.length > 0) {
         map[key] = { totalMs, segments };
       }

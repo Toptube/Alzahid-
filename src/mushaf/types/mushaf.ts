@@ -209,7 +209,9 @@ export type HifzMaskMode = 'off' | 'hide-ending' | 'hide-all';
 export interface AudioLoopRange {
   fromVerseKey: string;
   toVerseKey: string;
-  repeatCount: number; // 0 means infinite loop
+  repeatCount: number; // 0 means infinite loop of range
+  ayahRepeatCount?: number; // per-ayah repeat count (1..7, 0 = infinite)
+  echoPauseEnabled?: boolean; // wait ayah duration after each recitation for user repetition
 }
 
 export interface OfflineConfig {

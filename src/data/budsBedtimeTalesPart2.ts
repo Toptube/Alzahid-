@@ -1,507 +1,471 @@
 import type { BedtimeTaleItem } from './budsBedtimeTalesData';
 
 /**
- * Shelf 2: مغامرات النملة والنحلة والطبيعة العجيبة (9 Full 5-Chapter Dramatic Nature Stories)
- * Vivid animal & nature dramas — ZERO dry lecturing, ZERO songs.
+ * Shelf 2 (Orders 14..19): أصدقاء الغابة مع جدو حسام الزاهد والأطفال الستة
+ * (تأتي مباشرةً بعد القصص الثلاث الأولى في عالم الحيوان: نمولة وتوتو، النحلة عسولة، الهدهد الشجاع)
  */
 export const BEDTIME_TALES_PART2_NATURE: BedtimeTaleItem[] = [
+  // =========================================================================
+  // 14. العنكبوت الصغير «حرير» والريح التي هدمت بيته ثلاث مرات
+  // =========================================================================
   {
-    id: 'tale-11-leaf-bridge-ant',
-    order: 11,
+    id: 'tale-13-patient-spider',
+    order: 14,
     category: 'nature',
     durationMin: 5,
     illustrationKey: 'ant_valley',
-    valueBadgeAr: 'التعاون وحبّ الخير',
-    valueBadgeEn: 'Teamwork & Care',
-    title: {
-      ar: 'النملة «ندى» وجسر الورقة الخضراء بعد المطر',
-      en: 'Little Ant Nada and the Green Leaf Bridge After the Rain',
-      es: 'La hormiguita Nada y el puente de hoja verde',
-      fr: 'La petite fourmi Nada et le pont de feuille verte',
-      nl: 'Mier Nada en de groene bladbrug',
-      de: 'Die kleine Ameise Nada und die grüne Blattbrücke',
-      tr: 'Küçük Karınca Nada ve Yeşil Yaprak Köprüsü',
-      id: 'Semut Kecil Nada dan Jembatan Daun Hijau',
-      it: 'La formichina Nada e il ponte di foglia verde',
-    },
-    teaserAr:
-      'سيل مطر مفاجئ يفصل النملة الصغيرة «ندى» عن قريتها قبل حلول الظلام، ومعها حبة قمح ثقيلة... كيف تنقذ نفسها وأخواتها بحيلة عبقرية؟',
-    teaserEn:
-      'A sudden rainwater brook cuts tiny ant Nada off from her village just before dusk while she carries a heavy grain of wheat—how will her clever idea save everyone?',
-    chapters: [
-      {
-        chapterTitleAr: 'صباح النّدى وحبة القمح الذهبية',
-        chapterTitleEn: 'Dewy Morning and the Golden Grain',
-        textAr:
-          'في وادٍ أخضر تفوح منه رائحة النفل والزعتر البري، استيقظت النملة الصغيرة «ندى» مبكراً وحملت حقيبتها القشية الصغيرة. كانت أصغر نملة في قريتها، وكثيراً ما كانت تسأل نفسها: «هل يمكن لنملة صغيرة مثلي أن تنفع القرية كلها؟». وفي ذلك الصباح، وجدت ندى تحت شجرة التين حبة قمح ذهبية لامعة تكفي لإطعام عشر نملات، ففرحت وحملتها بفخر نحو بيت القرية.',
-        textEn:
-          'In a green meadow fragrant with clover and wild thyme, tiny ant Nada woke early with her little woven satchel. She was the smallest ant in her village and often wondered, "Can someone as tiny as me really help the whole colony?" That morning beneath a fig tree, she discovered a gleaming golden grain of wheat big enough to feed ten ants, and lifted it proudly toward home.',
-      },
-      {
-        chapterTitleAr: 'الجدول المفاجئ الذي قطع الطريق',
-        chapterTitleEn: 'The Brook That Cut the Road',
-        textAr:
-          'فجأة، انهمرت سحابة صيفية سريعة لدقائق، فامتلأت القناة الترابية الصغيرة بالماء الصافي المتدفق وصارت كالنهر العريض في عيني ندى! وقفت ندى عند الحافة تنظر بقلق؛ لم تكن وحدها، بل كانت ثلاث نملات أخريات عالقات معها على الضفة نفسها، والشمس بدأت تقترب من المغيب والهواء يبرد تدريجياً.',
-        textEn:
-          'Suddenly a quick summer shower swept over the meadow, filling the tiny earthen ditch with rushing sparkling water that looked like a mighty river to Nada! She stopped nervously at the bank—three other ants were stranded with her on the same side, and the sun was already dipping low while the breeze grew cool.',
-      },
-      {
-        chapterTitleAr: 'لماذا فشلت المحاولة الفردية؟',
-        chapterTitleEn: 'Why Trying Alone Failed',
-        textAr:
-          'حاولت نملة قوية أن تقفز فوق حصاة في وسط الماء لكنها كادت تنزلق، وحاولت ندى أن تدفع ورقة نعناع طويلة نحو الماء وحدها، لكن الورقة كانت أثقل منها بأربع مرات فلم تتحرك! جلست النملات متعبات يخشين قضاء الليل في البرد. عندها نظرت ندى إلى الورقة الطويلة وإلى أخواتها الثلاث، ولمعت في رأسها فكرة رائعة!',
-        textEn:
-          'One strong ant tried hopping onto a pebble midstream and nearly slipped; Nada tried pushing a long mint leaf toward the water all by herself, but the leaf was four times heavier than she was and wouldn’t budge! The ants huddled nervously, fearing a cold night outdoors. Then Nada looked at the long sturdy leaf, then at her three sisters—and a brilliant idea sparked!',
-      },
-      {
-        chapterTitleAr: 'واحد... اثنان... ثلاثة، معاً!',
-        chapterTitleEn: 'One, Two, Three—Together!',
-        textAr:
-          'صاحت ندى بحماس: «وحدي لا أستطيع تحريك الورقة، لكننا أربع نملات! لو أمسكنا جميعاً بطرفها ورفعناها معاً عند العدّ لثلاثة، ستصبح جسراً أخضر متيناً فوق الماء!». اصطفت النملات الأربع كتفاً إلى كتف، وصحن معاً: «واحد... اثنان... ثلاثة!». وبانسياب مدهش، انزلقت الورقة الطويلة فاستقرّ طرفها الأول على الحافة هنا وطرفها الثاني على الضفة المقابلة!',
-        textEn:
-          'Nada called out eagerly, "Alone I can’t move this leaf, but there are four of us! If we grip the edge side by side and lift on three, it will become a sturdy green bridge!" The four ants lined up shoulder to shoulder and counted: "One... two... three!" Smoothly, the long green leaf slid forward until one tip rested on their bank and the other touched the opposite shore!',
-      },
-      {
-        chapterTitleAr: 'العبور المضيء بفوانيس اليراع',
-        chapterTitleEn: 'Crossing Under Firefly Lanterns',
-        textAr:
-          'تطايَرت حشرات اليراع المضيئة فوق الجسر الأخضر كأنها فوانيس صغيرة تحتفي بهنّ، وعبرت النملات الأربع بأمان مع حبة القمح الذهبية، بل وعبرت خلفهنّ عشرون نملة أخرى كنّ عائدات من الحقل! وفي المساء، أدركت ندى أن الحجم الصغير لا يمنع أبداً من صنع خير كبير عندما تتحد القلوب والأيدي.',
-        textEn:
-          'Glowing fireflies hovered above the leaf bridge like tiny lanterns cheering them on! All four ants marched safely across with the golden wheat grain—followed by twenty more foraging ants returning from the field! That evening, Nada realized being small never stops anyone from doing something grand when hearts and hands work together.',
-      },
-    ],
-    grandpaQuestionAr: 'كيف استطاعت النملة «ندى» رغم صغر حجمها أن تحلّ المشكلة التي عجزت عنها القوة وحدها؟',
-    grandpaQuestionEn: 'How did tiny Nada solve a problem that strength alone couldn’t fix?',
-    heartSparkAr: 'يد الله مع الجماعة؛ بالتفكير الهادئ والتعاون الصادق نبني جسوراً نعبر بها أصعب العقبات.',
-    heartSparkEn: 'Allah’s blessing is with those who unite—calm thinking and teamwork build bridges over the toughest obstacles.',
-    keywords: ['النملة', 'التعاون', 'الجسر', 'الطبيعة', 'الورقة', 'ant', 'teamwork', 'bridge'],
-  },
-  {
-    id: 'tale-12-lost-honeybee',
-    order: 12,
-    category: 'nature',
-    durationMin: 5,
-    illustrationKey: 'honeybee_garden',
-    valueBadgeAr: 'التوكّل وحسن الظن بالله',
-    valueBadgeEn: 'Trust in Allah & Courage',
-    title: {
-      ar: 'النحلة الصغيرة «عسولة» وطريق العودة قبل الغروب',
-      en: 'Little Honeybee Asoula and the Sunset Flight Home',
-      es: 'La abejita Asoula y el vuelo de regreso al atardecer',
-      fr: 'La petite abeille Asoula et le retour avant le coucher du soleil',
-      nl: 'Honingbij Asoula en de vlucht naar huis',
-      de: 'Die kleine Honigbiene Asoula und der Heimflug',
-      tr: 'Küçük Bal Arısı Asula ve Eve Dönüş Yolculuğu',
-      id: 'Lebah Kecil Asoula dan Perjalanan Pulang',
-      it: 'La piccola ape Asoula e il ritorno al tramonto',
-    },
-    teaserAr:
-      'في أول رحلة طيران لها خارج الخلية، تنجذب النحلة الصغيرة وراء زهرة خزامى بعيدة فتضيع وسط بستان شاسع... كيف تهديها البوصلة العجيبة التي وضعها الله في قلبها؟',
-    teaserEn:
-      'On her very first flight beyond the hive, a curious little honeybee chases a distant lavender bloom and loses her way—how will the wondrous compass Allah placed inside her guide her home?',
-    chapters: [
-      {
-        chapterTitleAr: 'الأجنحة الجديدة وبستان الخزامى',
-        chapterTitleEn: 'New Wings and the Lavender Orchard',
-        textAr:
-          'في صباح ربيعي دافئ، فتحت النحلة الصغيرة «عسولة» جناحيها الشفافين للمرة الأولى لتجمع الرحيق مع أخواتها. نصحتها النحلة الكبيرة الحكيمة قبل الانطلاق: «تذكّري يا عسولة: لا تطيري أبعد من صفّ أشجار البرتقال في يومك الأول، واحفظي دائماً موقع الشمس في السماء». طارت عسولة بفرح بين الزهور البيضاء وهي تسمع لحن النسيم العذب.',
-        textEn:
-          'On a warm spring morning, little honeybee Asoula spread her shimmering wings for her very first nectar flight. The wise elder bee advised her gently: "Remember, Asoula—don’t fly past the row of orange trees on your first day, and always notice where the sun sits in the sky." Joyfully, Asoula buzzed among white blossoms.',
-      },
-      {
-        chapterTitleAr: 'الفراشة الزرقاء والابتعاد عن الطريق',
-        chapterTitleEn: 'The Blue Butterfly and the Detour',
-        textAr:
-          'رأت عسولة فراشة زرقاء رشيقة تطير نحو تلة من زهور الخزامى البنفسجية خلف أشجار البرتقال. قالت في نفسها: «دقيقة واحدة فقط! سآخذ قطرة رحيق من هناك وأعود فوراً». لكنها حين امتلأت سلّتاها الصغيرتان بالرحيق ورفعت رأسها، كانت السماء قد تلونت بالبرتقالي الذهبي، ولم تعد ترى خلية الخشب الدافئة في أي مكان!',
-        textEn:
-          'Then Asoula spotted a graceful blue butterfly fluttering toward a hill of purple lavender beyond the orange trees. "Just one minute!" she thought. "I’ll sip one drop of nectar and zoom right back." Yet when her tiny pollen baskets were full and she looked up, the sky had turned golden orange—and her cozy wooden beehive was nowhere in sight!',
-      },
-      {
-        chapterTitleAr: 'الارتباك وسط الأشجار العالية',
-        chapterTitleEn: 'Lost Among the Tall Trees',
-        textAr:
-          'ارتجف جناحا عسولة الصغيران، ودارت في دوائر سريعة وهي تهمس بخوف: «لقد ضعتُ! كل الأشجار متشابهة!». توقفت على ورقة ليمون لتلتقط أنفاسها، فشعرت بدمعة صغيرة تكاد تسقط. ثم تذكرت همسة النحلة الحكيمة: «الله الذي خلقكِ علّمكِ كيف تعرفين طريقكِ بالشمس والرائحة، لكن الخوف والعجلة يغطّيان البصيرة؛ اهدئي أولاً ثم انظري!»',
-        textEn:
-          'Asoula’s tiny wings fluttered anxiously as she spun in hurried circles. "I’m lost! Every tree looks the same!" She landed on a lemon leaf to catch her breath. Then she remembered the elder bee’s quiet words: "The Creator who shaped your wings placed a compass of sunlight and blossom scent inside you—panic only clouds it. Pause, breathe, and look carefully!"',
-      },
-      {
-        chapterTitleAr: 'الهدوء يكشف البوصلة الإلهية',
-        chapterTitleEn: 'Calm Reveals the Creator’s Compass',
-        textAr:
-          'أغمضت عسولة عينيها لحظة وهدأت، ثم استنشقت الهواء برفق فشمت رائحة زهر البرتقال قادمة من ناحية اليمين، ونظرت إلى قرص الشمس الغارب فعرفت زاوية العودة تماماً! ارتفعت فوق قمم الشجيرات بخط مستقيم ثابت، وهناك — وسط نور الغروب الذهبي — لمحت الخلية الخشبية وأخواتها يرفرفن عند الباب بانتظارها!',
-        textEn:
-          'Asoula closed her eyes for one quiet second and calmed her wings. Gently sniffing the evening breeze, she caught the sweet perfume of orange blossoms drifting from the right, lined up her angle with the setting sun, and soared smoothly above the treetops. There—glowing in golden sunset rays—stood her wooden hive, with her sisters fluttering warmly at the doorway!',
-      },
-      {
-        chapterTitleAr: 'قطرة عسل فيها شفاء وشكر',
-        chapterTitleEn: 'A Drop of Healing Honey and Gratitude',
-        textAr:
-          'استقبلتها الخلية بفرح كبير، ووضعت عسولة أول قطرة رحيق جمعتها في العين السداسية النظيفة، ثم أدّت «رقصة النحل» لتخبر أخواتها بمكان تلة الخزامى الجميلة ليذهبن إليها معاً في الصباح. ونامت عسولة سعيدة وهي تعلم أن الله يهدي مخلوقاته كلها برحمته، وأن سماع نصيحة الكبار والهدوء عند الخوف هما أجمل جناحين للنجاة.',
-        textEn:
-          'The hive welcomed her with joyful buzzing! Asoula poured her very first drop of nectar into a neat hexagonal cell and danced the little bee-dance to share the lavender hill’s map so they could visit together next morning. She drifted off to sleep knowing Allah guides every tiny creature with mercy—and that listening to wise advice and staying calm are the finest wings of all.',
-      },
-    ],
-    grandpaQuestionAr: 'ماذا فعلت النحلة «عسولة» حين شعرت بالخوف حتى استطاعت أن تجد طريق العودة؟',
-    grandpaQuestionEn: 'What did little Asoula do when she felt scared so she could find her way safely home?',
-    heartSparkAr: 'الله الذي هدى النحلة الصغيرة إلى بيتها يحفظنا ويرشدنا حين نهدأ ونستعين به.',
-    heartSparkEn: 'The Lord who guides the tiniest honeybee home watches over us whenever we pause, stay calm, and ask Him for guidance.',
-    keywords: ['النحلة', 'العسل', 'الهداية', 'التوكل', 'الطبيعة', 'bee', 'honey', 'guidance'],
-  },
-  {
-    id: 'tale-13-patient-spider',
-    order: 13,
-    category: 'nature',
-    durationMin: 5,
-    illustrationKey: 'desert_stars',
     valueBadgeAr: 'الصبر وعدم الاستسلام',
     valueBadgeEn: 'Patience & Perseverance',
     title: {
-      ar: 'العنكبوت الصغير «حرير» والريح التي هدمت بيته ثلاث مرات',
-      en: 'Little Spider Harir and the Wind That Blew Three Times',
-      es: 'La arañita Harir y el viento que sopló tres veces',
-      fr: 'La petite araignée Harir et le vent des trois rafales',
-      nl: 'Spinnetje Harir en de wind die drie keer waaide',
+      ar: 'حدوتة العنكبوت حرير والريح العاصفة',
+      en: 'Little Spider Hareer and the Gusty Wind',
+      es: 'La pequeña araña Harir y el viento',
+      fr: 'La petite araignée Harir et le vent',
+      nl: 'Kleine spin Harir en de harde wind',
       de: 'Die kleine Spinne Harir und der Wind',
-      tr: 'Küçük Örümcek Harir ve Üç Kez Esen Rüzgar',
+      tr: 'Küçük Örümcek Harir ve Rüzgar',
       id: 'Laba-laba Kecil Harir dan Angin Tiga Kali',
-      it: 'Il ragnetto Harir e il vento delle tre raffiche',
+      it: 'Il piccolo ragno Harir e il vento',
     },
     teaserAr:
-      'ثلاث مرات متتالية تهبّ الريح فتُمزّق خيوط العنكبوت الصغير قبل أن يكتمل بيته... لكنه يتعلم سراً هندسياً مدهشاً يجعله يصمد أمام العاصفة!',
+      'عنكبوت صغنن اسمه حرير بنى بيته بين غصنين، بس الهوا هدمه ٣ مرات ورا بعض! يا ترى هيستسلم ويعيط ولا هيفكر بطريقة أذكى؟',
     teaserEn:
-      'Three times in a row the desert breeze tears apart little spider Harir’s silver web before he finishes—until he discovers a clever secret that lets his home stand firm!',
+      'Little spider Hareer weaves his web between two twigs, only for the wind to tear it down three times—will he give up or think smarter?',
     chapters: [
       {
-        chapterTitleAr: 'الحلم بشبكة تتلألأ تحت القمر',
-        chapterTitleEn: 'Dreaming of a Moonlit Web',
-        textAr:
-          'على صخرة دافئة عند مدخل واحة النخيل، عاش عنكبوت صغير اسمه «حرير». كان يحلم بأن ينسج أتقن شبكة فضية تجمع قطرات الندى عند الفجر لتلمع كالنجوم. بدأ عمله في الصباح بنشاط وحماس بين غصنين مكشوفين للريح في أعلى شجرة السدر.',
-        textEn:
-          'On a warm sandstone ledge near a palm oasis lived a little spider named Harir. He dreamed of weaving the finest silver web that would catch morning dewdrops like sparkling pearls. Full of enthusiasm, he began spinning high up between two exposed twigs of a jujube tree.',
+        chapterTitleAr: 'العنكبوت حرير وأول خيط فضي',
+        chapterTitleEn: 'Hareer’s First Silver Thread',
+        textAr: [
+          'ميمو قال، احكيلنا يا جدو حكاية العنكبوت الصغنن اللي شوفناه على الشباك!',
+          'جدو حسام الزاهد قال، اسمه «حرير» يا ميمو، كان عنكبوت صغير ومجتهد أوي، صحى بدري وقرر يبني أول بيت ليه بين غصنين عاليين في الجنينة.',
+          'لولو قالت، الله! خيوط العنكبوت بتلمع زي الفضة في الشمس يا جدو!',
+          'جدو حسام الزاهد قال، فعلاً يا لولو! اشتغل بساعات طويلة لحد ما خلّص الشبكة، وفجأة هبّت ريح جامدة: «ووووش!» طيرت البيت كله في ثانية!',
+          'إيمي قالت، يا عيني عليه! تعب أوي عشان يعمله!',
+        ].join('\n'),
+        textEn: [
+          'Mimo said, Tell us Grandpa about the tiny spider we saw by the window!',
+          'Grandpa Hussam Al-Zahid said, Let’s call him Hareer, Mimo—a tiny hardworking spider who woke up early to weave his very first web between two high twigs.',
+          'Lolo said, Wow! Spider threads sparkle like silver in the sunlight, Grandpa!',
+          'Grandpa Hussam Al-Zahid said, They really do, Lolo! He worked for hours to finish it, when suddenly a strong gust—WHOOSH!—blew the whole web away in a second!',
+          'Emy said, Oh poor little guy! He worked so hard on it!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الريح العاصفة والخيبة المتكررة',
-        chapterTitleEn: 'Gusts of Wind and Repeat Disappointment',
-        textAr:
-          'ما إن نسج نصف الشبكة حتى هبّت ريح الظهيرة فمزّقتها في ثوانٍ! لم يستسلم حرير؛ أعاد النسج في المكان نفسه فجاءت ريح العصر وهدمتها ثانية، ثم الثالثة! جلس حرير متعباً فوق ورقة جافة ينظر إلى خيوطه المقطوعة وهو يقول: «أنا أعمل بجدّ... فلماذا ينهار بيتي كل مرة؟»',
-        textEn:
-          'No sooner had he spun half the web than the midday wind swept through and snapped it in seconds! Harir didn’t quit; he rebuilt in the exact same spot, only for the afternoon breeze to tear it a second time—and a third! Exhausted, Harir sat on a dry leaf gazing at the broken strands: "I’m working so hard... why does it break every single time?"',
+        chapterTitleAr: 'المحاولة التانية والتالتة',
+        chapterTitleEn: 'Try Two and Try Three',
+        textAr: [
+          'جدو حسام الزاهد قال، حرير ما قعدش يعيط، قال لنفسه: مفيش مشكلة هجرب تاني! وبنى بيته تاني... وبرضه الهوا جه وهدمه! وبناه تالت مرة... وبرضه وقع!',
+          'ديدو قال، ٣ مرات يا جدو؟! أنا لو مكانه كنت هزهق وأمشي!',
+          'نانا قالت، استنى يا ديدو! يمكن المكان نفسه مكشوف أوي للهوا؟',
+          'جدو حسام الزاهد ابتسم وقال، يا عيني عليكي يا نانا! حرير وقف شوية يهدى ويفكر زيك بالظبط، وقال: أنا مش فاشل... أنا بس اخترت مكان في وش الهوا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Hareer didn’t sit and cry—he told himself: No problem, I will try again! He rebuilt it—and the wind tore it again! A third time—and down it went again!',
+          'Dido said, Three times, Grandpa?! If I were him I would feel like giving up!',
+          'Nana said, Wait Dido! Maybe that spot itself is way too exposed to the wind?',
+          'Grandpa Hussam Al-Zahid smiled and said, Clever Nana! Hareer paused to think just like you and said: I am not a failure—I just picked a spot right in the wind’s path!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'درس من سعف النخيل الصامد',
-        chapterTitleEn: 'A Lesson from the Swaying Palm Fronds',
-        textAr:
-          'مرّ به خنفساء الصحراء الحكيم وقال وهو يشير إلى شجرة النخيل: «انظر يا حرير: الصبر ليس أن نكرّر الخطأ نفسه بلا تفكير، بل أن ننظر حولنا ونتعلم! أين تختبئ العصافير الصغيرة حين تهبّ الريح؟». رفع حرير عينيه فرأى تجويفاً دافئاً محمياً بين جذع النخلة وصخرة الواحة، حيث يدخل النور والنسيم اللطيف ولا تصل إليه العاصفة العنيفة!',
-        textEn:
-          'A wise desert beetle strolled past and nodded toward the palm tree: "Look, Harir—patience isn’t repeating the same mistake blindly; it’s pausing to learn! Where do little sparrows shelter when gusts blow?" Harir looked up and noticed a cozy sheltered nook between the palm trunk and the oasis boulder—bright with sunlight and gentle air, yet shielded from fierce winds!',
+        chapterTitleAr: 'الركن الدافي ورا ورقة التين',
+        chapterTitleEn: 'The Sheltered Corner Behind the Fig Leaf',
+        textAr: [
+          'جدو حسام الزاهد قال، بص حواليه فلقى ركن دافي ومستخبي ورا ورقة تين كبيرة بتصد الهوا، فبدأ يغزل خيوطه بهدوء وصبر.',
+          'ميرا قالت، ولما الهوا جه تاني، حصل إيه يا جدو؟',
+          'جدو حسام الزاهد قال، الهوا صفّر جامد بره، لكن بيت حرير ورا ورقة التين فضل ثابت وبيلمع زي الجوهرة!',
+          'ميمو قال، يعني الصبر ومعاه التفكير الذكي دايماً بيكسبوا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, He looked around and spotted a cozy sheltered corner tucked behind a big fig leaf blocking the wind, and began weaving calmly.',
+          'Mira said, And when the wind blew again, what happened, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, The wind whistled loudly outside, while Hareer’s web behind the fig leaf stayed firm and sparkled like a jewel!',
+          'Mimo said, So patience plus smart thinking always wins!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'النسج الذكي في المكان الآمن',
-        chapterTitleEn: 'Smart Weaving in the Sheltered Nook',
-        textAr:
-          'انتقل حرير إلى ذلك الركن المحميّ، وثبّت أولاً أربعة خيوط قوية مزدوجة كالأعمدة، ثم بدأ يدور بهدوء وانتظام ينسج الدوائر الفضية بدقة مذهلة. وعندما هبّت ريح المساء القوية، اهتزت الشبكة بلطف كالأرجوحة المرنة دون أن ينقطع منها خيط واحد!',
-        textEn:
-          'Harir moved into the sheltered nook, anchored four double-strong support threads first, and spun neat silver rings with calm precision. When the brisk evening wind blew across the dunes, his web swayed softly like a hammock without a single strand snapping!',
+        chapterTitleAr: 'درس حرير لينا كلنا',
+        chapterTitleEn: 'Hareer’s Lesson for All of Us',
+        textAr: [
+          'جدو حسام الزاهد قال، ساعات في المذاكرة أو حفظ سورة جديدة بنغلط مرة واتنين... الشاطر ما يقولش «أنا مش بعرف»، يقول «هجرب بطريقة أذكى لحد ما أنجح».',
+          'لولو قالت، زي العنكبوت حرير لما غير مكانه ونجح في الرابعة!',
+          'إيمي قالت، أنا بحب حرير أوي عشان صبور وما بيستسلمش.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Sometimes in studying or memorizing a new Surah we stumble once or twice—the wise hero never says "I can’t," they say "I will try a smarter way until I succeed."',
+          'Lolo said, Just like spider Hareer moving to a sheltered spot and succeeding on try four!',
+          'Emy said, I love Hareer because he is patient and never gives up.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'لآلئ الندى عند الفجر',
-        chapterTitleEn: 'Dewdrop Pearls at Dawn',
-        textAr:
-          'مع أول خيوط الفجر، تجمّعت قطرات الندى فوق شبكة حرير فأضاءت كعقدٍ من اللؤلؤ تحت نور الشمس! ابتسم حرير وشكر الله الذي علّمه أن الفشل الأول ليس نهاية الطريق، بل هو المعلم الذكي الذي يدلّنا على الطريقة الأفضل.',
-        textEn:
-          'At first dawn, shimmering dewdrops gathered across Harir’s web like a necklace of pearls catching the sunrise! Harir smiled gratefully, realizing that an early setback is never the end—it’s the quiet teacher pointing us toward a wiser way.',
+        chapterTitleAr: 'كلام الشاطرين وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'ديدو قال، مش هستسلم لو غلطت، هفكر تاني وأحاول.',
+          'نانا قالت، الصبر مع التفكير مفتاح كل نجاح.',
+          'ميرا قالت، جدو... شايف العصفور الصغنن اللي واقف على السور شايل حباية قمح واحدة في البرد ده؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة العصفور الصغير وحباية القمح الأخيرة في الشتا، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, I won’t quit when I make a mistake—I will think smarter and try again.',
+          'Nana said, Patience paired with smart thinking unlocks every success.',
+          'Mira said, Grandpa... look at that tiny sparrow perched on the fence holding one last wheat grain in the cold!',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the little sparrow and his very last grain of wheat in winter... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما الفرق بين من يستسلم بعد أول محاولة، ومن يصبر ويفكر في طريقة أذكى مثل «حرير»؟',
-    grandpaQuestionEn: 'What is the difference between giving up on try one and pausing to try a smarter way like Harir?',
-    heartSparkAr: 'الصبر الذكي والتفكير الهادئ يحوّلان العقبات إلى سلّم للنجاح والجمال.',
-    heartSparkEn: 'Wise patience and calm thinking turn every obstacle into a stepping-stone toward success.',
-    keywords: ['العنكبوت', 'الصبر', 'المثابرة', 'الواحة', 'spider', 'patience', 'perseverance'],
+    grandpaQuestionAr: 'إيه الحاجة الصعبة اللي مش هتستسلم فيها وهتجربها تاني بصبر زي حرير؟',
+    grandpaQuestionEn: 'What tricky skill will you keep practicing with patience like Hareer?',
+    heartSparkAr: 'الفشل مش نهاية الطريق... الصبر والتفكير بطريقة جديدة بيوصلوا للنجاح الأكيد.',
+    heartSparkEn: 'A setback is never the end—patience and a smarter approach lead straight to success.',
+    nextStoryId: 'tale-14-sparrow-last-seed',
+    nextStoryLabelAr: 'الحدوتة الجاية: العصفور الصغير وحباية القمح الأخيرة',
+    nextStoryLabelEn: 'Next Tale: The Little Sparrow and the Last Grain of Wheat',
+    keywords: ['العنكبوت', 'حرير', 'الصبر', 'عدم الاستسلام', 'جدو حسام', 'spider', 'patience'],
   },
+
+  // =========================================================================
+  // 15. العصفور الصغير وحبة القمح الأخيرة في الشتاء
+  // =========================================================================
   {
     id: 'tale-14-sparrow-last-seed',
-    order: 14,
+    order: 15,
     category: 'nature',
     durationMin: 5,
     illustrationKey: 'honeybee_garden',
     valueBadgeAr: 'الإيثار والبركة',
     valueBadgeEn: 'Generosity & Blessing',
     title: {
-      ar: 'العصفور الصغير وحبة القمح الأخيرة في الشتاء',
-      en: 'The Little Sparrow and the Last Grain of Winter',
-      es: 'El gorrioncito y el último grano del invierno',
-      fr: 'Le petit moineau et le dernier grain de l’hiver',
+      ar: 'حدوتة العصفور الصغير وحباية القمح الأخيرة',
+      en: 'The Little Sparrow and the Last Grain of Wheat',
+      es: 'El pequeño gorrión y el último grano de trigo',
+      fr: 'Le petit moineau et le dernier grain de blé',
       nl: 'De kleine mus en de laatste graankorrel',
       de: 'Der kleine Spatz und das letzte Weizenkorn',
-      tr: 'Küçük Serçe ve Kışın Son Buğday Tanesi',
+      tr: 'Küçük Serçe ve Son Buğday Tanesi',
       id: 'Burung Pipit Kecil dan Butir Gandum Terakhir',
-      it: 'Il passerotto e l’ultimo chicco d’inverno',
+      it: 'Il piccolo passero e l’ultimo chicco di grano',
     },
     teaserAr:
-      'في صباح شتوي بارد، لا يجد العصفور الصغير سوى حبة قمح واحدة... لكنه يسمع زقزقة عصفور جريح يرتجف في عشّ مجاور، فماذا سيختار؟',
+      'عصفور صغير في يوم برد شديد مش معاه غير حباية قمح واحدة، وشاف عصفورة أصغر منه بترتعش من الجوع... يا ترى عمل إيه وربنا كافئه بإيه؟',
     teaserEn:
-      'On a frosty winter morning, a little sparrow finds only one last grain of wheat—then hears an injured young bird shivering in a nearby nest. What will he choose?',
+      'On a freezing winter morning a little sparrow has only one wheat grain left when he spots an even tinier shivering bird—what does he do?',
     chapters: [
       {
-        chapterTitleAr: 'صباح أبيض شديد البرد',
-        chapterTitleEn: 'A Frosty Silver Morning',
-        textAr:
-          'غطّى الندى الأبيض البارد أغصان البستان، واختبأت معظم البذور تحت الأوراق المبتلّة. طار العصفور الصغير «زقزوق» ساعة كاملة يبحث عن فطوره، حتى لمح أخيراً حبة قمح ممتلئة عند حافة شرفة خشبية! نزل إليها فرحاً وهو يرتجف من البرد والجوع.',
-        textEn:
-          'Crisp winter frost blanketed the orchard branches, hiding nearly every seed under damp leaves. Little sparrow Zaqzouq flew for a full hour searching for breakfast until he finally spotted one plump grain of wheat on a wooden sill! Shivering and hungry, he fluttered down with joy.',
+        chapterTitleAr: 'صباح الشتا البارد',
+        chapterTitleEn: 'A Freezing Winter Morning',
+        textAr: [
+          'ميرا قالت، احكيلنا يا جدو قصة العصفور الصغير وحباية القمح!',
+          'جدو حسام الزاهد قال، في صباح شتا ساقع أوي والأرض كلها مبلولة، عصفور صغير اسمه «زقزوق» فضل يطير ويدور على أكل لحد ما لقى حباية قمح واحدة دهبية!',
+          'إيمي قالت، أكيد فرح بيها أوي يا جدو عشان كان جعان!',
+          'جدو حسام الزاهد قال، فعلاً كان لسه هياكلها، فسمع صوت صوصوة ضعيفة جنب غصن مبلول... لقى عصفورة صغيرة أصغر منه جناحها مبلول وبترتعش من الجوع.',
+        ].join('\n'),
+        textEn: [
+          'Mira said, Tell us Grandpa about the little sparrow and the last grain of wheat!',
+          'Grandpa Hussam Al-Zahid said, On a frosty winter morning when the ground was soaking wet, a little sparrow named Zaqzouq flew everywhere until he found one single golden grain of wheat!',
+          'Emy said, He must have been so excited because he was hungry!',
+          'Grandpa Hussam Al-Zahid said, Just as he was about to eat it, he heard a tiny chirp on a wet branch—an even smaller sparrow with damp wings shivering from hunger.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الصوت الخافت فوق غصن الزيتون',
-        chapterTitleEn: 'The Faint Chirp on the Olive Branch',
-        textAr:
-          'وقبل أن ينقر حبة القمح، سمع زقزوق صوتاً ضعيفاً متقطعاً يأتي من شجرة الزيتون القريبة. التفت فرأى عصفوراً صغيراً جناحه مصاب بريح البارحة ولا يستطيع الطيران للبحث عن طعام. تردّد زقزوق للحظة: بطنه خاوية، ولا يضمن أنه سيجد حبة أخرى في هذا البرد!',
-        textEn:
-          'Just before pecking the grain, Zaqzouq heard a faint, trembling chirp from the nearby olive tree. Looking over, he saw a smaller sparrow whose wing had been bruised by last night’s wind, unable to fly for food. Zaqzouq hesitated—his own belly was empty, and in this cold there was no guarantee of finding another seed!',
+        chapterTitleAr: 'أكبر قلب في أصغر عصفور',
+        chapterTitleEn: 'The Biggest Heart in the Tiniest Bird',
+        textAr: [
+          'لولو قالت، يا عيني! يا ترى زقزوق هيديها الحباية ولا يقسمها معاها؟',
+          'جدو حسام الزاهد قال، زقزوق بص للحباية وبص للعصفورة الصغيرة، وحس إن قلبه مش هيطاوعه ياكل وهي جعانة... فراح حط الحباية كلها قدامها وابتسم وقالها: كلي إنتي يا صغيرة، ربنا هيرزقني غيرها!',
+          'نانا قالت، الله! ده اسمه «الإيثار» يا جدو، إنك تفضّل غيرك على نفسك!',
+          'ديدو قال، طب وزقزوق بقى جعان يا جدو؟ ربنا هيسيبه؟',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, Aw! Did Zaqzouq share it or give it to her?',
+          'Grandpa Hussam Al-Zahid said, Zaqzouq looked at the grain and at the shivering little bird, and his kind heart couldn’t bear to eat while she was hungry—so he placed the whole grain before her and smiled: You eat it, little one; Allah will provide for me!',
+          'Nana said, Wow! That is called Ithar—putting someone else before yourself!',
+          'Dido said, Wait Grandpa, what about hungry Zaqzouq? Did Allah look after him?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الجناح الذي اختار الرحمة',
-        chapterTitleEn: 'Wings That Chose Mercy',
-        textAr:
-          'تذكّر زقزوق قول أمه دائماً: «الذي يرزق الطير في السماء لا ينسى من يرحم ضعيفاً». حمل زقزوق حبة القمح في منقاره، وطار بها إلى عشّ العصفور المصاب، وقسمها بمنقاره نصفين — بل ترك الجزء الأكبر لصديقه الجريح! أكل العصفور الصغير واستعاد بعض قوته وهو ينظر إلى زقزوق بعينين مليئتين بالامتنان.',
-        textEn:
-          'Zaqzouq remembered what his mother always chirped: "The One who feeds every bird in the sky never forgets a merciful heart." Picking up the grain in his beak, he flew straight to the injured bird’s nest, split it in two—and gave the bigger half to his shivering neighbor! The little bird ate and regained strength, gazing back with shining gratitude.',
+        chapterTitleAr: 'مفاجأة الشباك الدافي',
+        chapterTitleEn: 'The Warm Windowsill Surprise',
+        textAr: [
+          'جدو حسام الزاهد ابتسم وقال، ربنا كريم أوي يا ديدو ومش بينسى حد بيعمل خير! بعد دقيقتين بالظبط، شباك بيت طيب اتفتح، وبنت حنونة حطت طبق مليان قمح ومية دافية للعصافير!',
+          'ميمو قال، يا سلااام! ادى حباية واحدة فربنا رزقه بطبق كامل مليان!',
+          'جدو حسام الزاهد قال، وزقزوق نادى على العصفورة الصغيرة وكل صحابه العصافير وقعدوا ياكلوا ويزقزقوا بفرحة ويشكروا ربنا.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid smiled and said, Allah is so generous, Dido, and never forgets a kind heart! Just two minutes later, a warm window opened and a gentle girl placed a whole bowl of wheat grains and fresh water on the sill!',
+          'Mimo said, Amazing! He gave one grain and Allah blessed him with a whole bowl!',
+          'Grandpa Hussam Al-Zahid said, Zaqzouq called the little bird and all his feathered friends, and they feasted happily while chirping praises to Allah.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'المفاجأة عند نافذة الطفل الكريم',
-        chapterTitleEn: 'The Surprise at the Kind Child’s Window',
-        textAr:
-          'وبعد دقائق، وبينما كان زقزوق يرفرف ليبحث عن قطرة ماء، فُتحت نافذة البيت القريب! كان طفل صغير يراقب المشهد كله من خلف الزجاج وعيناه تلمعان دهشة وإعجاباً. أخرج الطفل طبقاً فخارياً واسعاً مليئاً بفتات الخبز الدافئ وحبوب القمح والسمسم، ووضعه بلطف على حافة الشرفة بجانب إناء ماء دافئ!',
-        textEn:
-          'Minutes later, as Zaqzouq fluttered out to look for water, the nearby house window gently slid open! A young child had watched the entire scene from behind the glass in amazed admiration. Smiling warmly, the child placed a wide clay dish brimming with warm breadcrumbs, wheat, and sesame seeds right on the sill beside a fresh bowl of water!',
+        chapterTitleAr: 'بركة الكرم والمشاركة',
+        chapterTitleEn: 'The Blessing of Sharing',
+        textAr: [
+          'جدو حسام الزاهد قال، الكرم عمره ما بينقص حاجة يا ولاد... بالعكس بيفتح أبواب رزق وبركة ما كناش نتخيلها.',
+          'ميرا قالت، وإحنا كمان نقدر نحط طبق مية وحبوب للعصافير في البلكونة كل يوم!',
+          'إيمي قالت، فكرة حلوة أوي يا ميرا، نعملها النهاردة كلنا!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Generosity never shrinks what we have, kids—it opens doors of blessing bigger than we can ever imagine.',
+          'Mira said, We can put a little bowl of water and seeds for the birds on our balcony every day too!',
+          'Emy said, What a lovely idea, Mira—let’s do it today!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'وليمة البستان الدافئة',
-        chapterTitleEn: 'The Warm Orchard Feast',
-        textAr:
-          'نادى زقزوق بصوته العذب كل عصافير البستان، وجلب لرفيقه المصاب أطيب البذور حتى شُفي جناحه بعد أيام قليلة وصارا يطيران معاً في السماء الزرقاء! وهكذا عرف البستان كله أن الرحمة لا تُنقص الرزق أبداً، بل تفتح له أبواباً لم تخطر على البال.',
-        textEn:
-          'Zaqzouq chirped happily to invite all the orchard birds and carried the tastiest seeds back to his injured friend until his wing healed days later and they soared through the blue sky together! The whole orchard saw that mercy never empties your hands—it opens doors of blessing you never imagined.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'نانا قالت، اللي يرحم الضعيف ربنا يرحمه ويرزقه من واسع فضله.',
+          'ديدو قال، أنا هشارك ألعابي وأكلي مع صحابي بحب.',
+          'لولو قالت، جدو... إنت حكيت لنا عن النملة والنحلة والهدهد والعنكبوت والعصفور، فين بقى حدوتة الجمل الصغير اللي في الصحرا تحت النجوم؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة الجمل الصغير «سحاب» تحت نجوم الواحة، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Nana said, Whoever shows mercy to the weak receives Allah’s mercy and provision.',
+          'Dido said, I will gladly share my toys and snacks with my friends.',
+          'Lolo said, Grandpa... you told us about the ant, the bee, the hoopoe, the spider, and the sparrow—what about the baby camel under the desert stars?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for baby camel Sahab under the oasis stars... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'هل لاحظتَ كيف فُتح باب الرزق للعصفور زقزوق مباشرة بعد أن شارك حبته الوحيدة؟',
-    grandpaQuestionEn: 'Did you notice how a whole feast opened up right after little Zaqzouq shared his single grain?',
-    heartSparkAr: 'الراحمون يرحمهم الرحمن؛ ومن يؤثر غيره بلقمة صغيرة يفتح الله له خزائن الكرم والبركة.',
-    heartSparkEn: 'The Most Merciful shows mercy to the merciful—sharing even a tiny blessing opens doors of abundance.',
-    keywords: ['العصفور', 'الرحمة', 'الإيثار', 'الشتاء', 'الرزق', 'sparrow', 'mercy', 'sharing'],
+    grandpaQuestionAr: 'إيه الخير الصغير اللي نقدر نقدمه النهاردة لطائر أو حيوان أو صاحب محتاج؟',
+    grandpaQuestionEn: 'What small act of kindness can we offer today to a bird, an animal, or a friend?',
+    heartSparkAr: 'العطاء والإيثار بيجيبوا بركة كبيرة، والراحمون يرحمهم الرحمن.',
+    heartSparkEn: 'Generosity brings abundant blessings—the Merciful One shows mercy to the merciful.',
+    nextStoryId: 'tale-15-oasis-baby-camel',
+    nextStoryLabelAr: 'الحدوتة الجاية: الجمل الصغير «سحاب» تحت نجوم الواحة',
+    nextStoryLabelEn: 'Next Tale: Baby Camel Sahab Under the Oasis Stars',
+    keywords: ['العصفور', 'الإيثار', 'القمح', 'البركة', 'جدو حسام', 'sparrow', 'generosity'],
   },
+
+  // =========================================================================
+  // 16. الجمل الصغير «سحاب» تحت نجوم الواحة
+  // =========================================================================
   {
     id: 'tale-15-oasis-baby-camel',
-    order: 15,
+    order: 16,
     category: 'nature',
     durationMin: 5,
     illustrationKey: 'desert_stars',
     valueBadgeAr: 'الرفق بالحيوان وبرّ الأم',
-    valueBadgeEn: 'Kindness to Animals & Love for Mom',
+    valueBadgeEn: 'Kindness to Animals & Mom',
     title: {
-      ar: 'الجمل الصغير «سحاب» تحت نجوم الواحة',
-      en: 'Little Camel Sahab Under the Oasis Stars',
+      ar: 'حدوتة الجمل الصغير سحاب تحت نجوم الواحة',
+      en: 'Baby Camel Sahab Under the Oasis Stars',
       es: 'El camellito Sahab bajo las estrellas del oasis',
-      fr: 'Le petit chameau Sahab sous les étoiles de l’oasis',
+      fr: 'Le petit chameau Sahab sous les étoiles',
       nl: 'Kameeltje Sahab onder de oasesterren',
-      de: 'Das kleine Kamel Sahab unter den Oasensternen',
+      de: 'Das kleine Kamel Sahab unter den Sternen',
       tr: 'Vaha Yıldızları Altında Küçük Deve Sahab',
       id: 'Unta Kecil Sahab di Bawah Bintang Oasis',
       it: 'Il cammellino Sahab sotto le stelle dell’oasi',
     },
     teaserAr:
-      'ينفصل الجمل الصغير عن القافلة في صحراء الليل ليتبع فراشة مضيئة، لكن كيف ترشده أمه والطفل الراعي الرحيم إلى عين الماء الدافئة؟',
+      'جمل صغنن اسمه سحاب ماشي مع مامته في الصحرا وتاه لحظة ورا فراشة، لكن قلب أمه والرفق بالحيوان علمونا درس ما يتنسيش!',
     teaserEn:
-      'A curious baby camel wanders from the caravan into the starlit dunes chasing a glowing moth—how do his mother’s call and a gentle young shepherd guide him safely back?',
+      'Baby camel Sahab wanders off in the desert chasing a glowing moth—and learns a warm lesson about listening to Mom and kindness to animals!',
     chapters: [
       {
-        chapterTitleAr: 'القافلة الهادئة وقمر الصحراء',
-        chapterTitleEn: 'The Peaceful Caravan and Desert Moon',
-        textAr:
-          'في صحراء ذهبية ناعمة الرمال، كانت قافلة المسافرين تستريح عند غروب الشمس قرب واحة النخيل الزمردية. كان الجمل الصغير «سحاب» فرحاً بخطواته الأولى السريعة، وكانت أمه الحنون تمسح رأسه وتهمس له: «الصحراء واسعة يا صغيري؛ ابقَ دائماً حيث ترى نور الفوانيس وتسمع صوتي».',
-        textEn:
-          'Across soft golden dunes, a travelers’ caravan settled at dusk beside an emerald palm oasis. Baby camel Sahab loved his bouncy new legs, while his gentle mother nuzzled his head: "The desert is wide, little one—always stay where you can see the glowing lanterns and hear my voice."',
+        chapterTitleAr: 'سحاب في الواحة الخضرا',
+        chapterTitleEn: 'Sahab at the Green Oasis',
+        textAr: [
+          'لولو قالت، يلا يا جدو احكيلنا حدوتة الجمل الصغير «سحاب»!',
+          'جدو حسام الزاهد قال، في واحة جميلة مليانة نخل ومية صافية في قلب الصحرا، كان عايش جمل صغنن أبيض اسمه «سحاب» مع مامته الحنونة.',
+          'ميرا قالت، الله! اسمه سحاب عشان لونه أبيض زي السحابة الحلوة!',
+          'جدو حسام الزاهد قال، صح يا ميرا! مامته دايماً كانت تقوله: يا سحاب يا حبيبي خليك جنبي لما الدنيا تليل عشان الرمل بيبقى واسع أوي.',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, Come on Grandpa, tell us the story of baby camel Sahab!',
+          'Grandpa Hussam Al-Zahid said, In a green palm oasis in the heart of the desert lived a fluffy white baby camel named Sahab with his gentle mother.',
+          'Mira said, Aw! His name means cloud because he is white like a fluffy cloud!',
+          'Grandpa Hussam Al-Zahid said, Yes, Mira! His mother always reminded him: Stay right beside me at dusk, Sahab, because the desert sands stretch far and wide.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الفراشة المضيئة خلف الكثيب',
-        chapterTitleEn: 'The Glowing Moth Beyond the Dune',
-        textAr:
-          'بينما كان القمر يرتفع كالهلال الفضي، رأى سحاب فراشة ليلية لامعة تحوم فوق الكثيب الرملي المجاور. ركض خلفها ضاحكاً خطوة بعد خطوة حتى تجاوز قمة الكثيب... وعندما توقف ليلتفت إلى الوراء، لم يجد أمه ولا النخيل! كانت الرمال حوله هادئة ومظلمة والنسيم بارد.',
-        textEn:
-          'As the silver crescent moon rose, Sahab spotted a shimmering night moth dancing over the neighboring sand dune. Playfully he trotted after it step by step over the ridge—and when he finally turned around, neither his mother nor the palm trees were visible! Only cool quiet sand stretched around him.',
+        chapterTitleAr: 'الفراشة المنورة والضلمة',
+        chapterTitleEn: 'The Glowing Moth and Twilight',
+        textAr: [
+          'جدو حسام الزاهد قال، قبل الغروب بشوية، سحاب شاف فراشة صفرا بتلمع، فنسي كلام مامته وفضل يجري وراها فوق الكثبان لحد ما الدنيا ضلّمت وبص وراه ما لقاش الواحة!',
+          'إيمي قالت، يا عيني! ده تاه زي عسولة وخاف أوي!',
+          'جدو حسام الزاهد قال، فعلاً سحاب قعد يرنّ بصوته الصغير وينادي على مامته، وكان في ولد بدوي طيب اسمه زيد معدي بقافلته فسمعه.',
+          'ديدو قال، الولد زيد ساعده يا جدو؟',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Right before sunset, Sahab spotted a glowing golden moth, forgot his mom’s advice, and chased it over the dunes until twilight fell and he couldn’t see the oasis!',
+          'Emy said, Oh no! He got lost just like Asoula and felt scared!',
+          'Grandpa Hussam Al-Zahid said, Sahab whimpered softly calling for his mom—and a kind young traveler named Zaid passing nearby heard him.',
+          'Dido said, Did Zaid help him, Grandpa?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'نداء الحنان وفانوس الراعي الصغير',
-        chapterTitleEn: 'A Mother’s Call and the Shepherd’s Lantern',
-        textAr:
-          'خاف سحاب وبدأ يطلق صوتاً رقيقاً حزيناً. في الواحة، انتبهت أمه فوراً إلى غيابه، ولاحظ الطفل «زيد» — ابن راعي القافلة — قلق الناقة الأم وهي تلتفت نحو الكثيب. لم يغضب زيد ولم يصرخ، بل حمل فانوسه النحاسي الدافئ وقربة ماء صغيرة ومشى برفق مع الناقة الأم وهو يتتبع آثار الأقدام الصغيرة على الرمل الناعم.',
-        textEn:
-          'Frightened, Sahab let out a soft lonely cry. Back at the oasis, his mother noticed immediately, and young Zayd—the caravan shepherd’s son—saw the mother camel’s anxious eyes turned toward the dune. Gently, Zayd lifted his warm brass lantern and a small waterskin, walking calmly beside the mother camel while tracing tiny hoofprints across the smooth sand.',
+        chapterTitleAr: 'الرفق بالحيوان وحضن الأم',
+        chapterTitleEn: 'Gentleness and a Mother’s Hug',
+        textAr: [
+          'جدو حسام الزاهد قال، زيد طبطب على سحاب بالراحة وسقاه شوية مية ساقعة، وقاله: ما تخافش يا صغير هنرجعك لمامتك حالاً، وفضل ماشي ورا آثار رجليه في الرمل لحد ما وصلوا للواحة!',
+          'نانا قالت، الله على الرفق بالحيوان! ماما سحاب أكيد فرحت بيه أوي!',
+          'جدو حسام الزاهد قال، أول ما شافته جريت عليه وحضنته برقبتها الطويلة، وسحاب وعدها إنه عمره ما هيبعد عنها تاني أبداً من غير ما يقولها.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Zaid patted Sahab gently, offered him cool water, and whispered: Don’t worry little one, we will get you back to Mom—then he followed Sahab’s little hoofprints right back to the oasis!',
+          'Nana said, What wonderful kindness to animals! Sahab’s mom must have been overjoyed!',
+          'Grandpa Hussam Al-Zahid said, She ran up and nuzzled him warmly, and Sahab promised never to wander away without telling her again.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'اللقاء الدافئ عند ضوء الفانوس',
-        chapterTitleEn: 'The Warm Reunion by Lantern Light',
-        textAr:
-          'فجأة، رأى سحاب ضوء الفانوس الذهبي يعلو فوق الكثيب، وسمع صوت أمه الحنون يناديه! ركض سحاب بكل قوته ودفن رأسه الدافئ بجانب عنق أمه، فمسح زيد على ظهره برفق وسقاه ماءً عذباً من إناء خشبي وهو يقول بابتسامة: «الحمد لله على سلامتك يا سحاب! الحيوانات أمانة عندنا نرحمها كما يرحمنا الله».',
-        textEn:
-          'Suddenly Sahab saw golden lantern light cresting the dune and heard his mother’s loving call! He bounded straight into her warm side, while Zayd gently patted his furry back and offered cool oasis water from a wooden bowl: "Alhamdulillah you’re safe, Sahab! Every creature is a trust we care for with mercy."',
+        chapterTitleAr: 'وصية النبي ﷺ بالرحمة',
+        chapterTitleEn: 'The Prophet’s Teaching on Mercy',
+        textAr: [
+          'جدو حسام الزاهد قال، ديننا علمنا إن في كل حيوان بنسقيه أو نرحمه أجر وحسنات عند ربنا، وإن سماع كلام ماما بيحمينا من أي خطر.',
+          'ميمو قال، وكمان ربنا قالنا نبص للجمل ونتفكر إزاي ربنا خلقه يتحمل الصحرا: «أفلا ينظرون إلى الإبل كيف خلقت»!',
+          'جدو حسام الزاهد ابتسم وقال، يا سلام عليك يا ميمو حافظ الآية وشاطر أوي!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Our faith teaches us that caring for any living creature earns reward with Allah—and listening to Mom keeps us safe.',
+          'Mimo said, And Allah tells us in the Quran to look at the camel and marvel at how wonderfully He created it!',
+          'Grandpa Hussam Al-Zahid smiled and said, MashAllah Mimo, you remembered the verse!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'ليلة هادئة بجانب الينبوع الفيروزي',
-        chapterTitleEn: 'Peaceful Sleep Beside the Turquoise Spring',
-        textAr:
-          'عاد سحاب مع أمه إلى السجادة الدافئة قرب عين الماء الفيروزية المتلألئة تحت النجوم. وضع رأسه مطمئناً بجانب أمه، وقرر في قلبه الصغير أنه سيستمع دائماً لنصيحة أمه التي تحبّه وتحميه، ونامت الواحة كلها في سلام جميل.',
-        textEn:
-          'Sahab walked safely back with his mother to the cozy woven rug beside the glowing turquoise oasis spring. Resting his head peacefully against her under the Milky Way, he promised his little heart he would always listen to his loving mother—and the whole oasis drifted into sweet sleep.',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'إيمي قالت، مش هبعد عن ماما أبداً في أي مكان بره البيت.',
+          'ديدو قال، وأنا هكون حنين على كل الحيوانات ومش هأذي أي حيوان.',
+          'نانا قالت، جدو... إحنا زرعنا بذرة زيتون صغننة في الجنينة من شهر ولسه ما كبرتش، هي ليه بتاخد وقت طويل كده؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة بذرة الزيتون الصغننة اللي ما استعجلتش الثمار، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Emy said, I will never wander away from Mom when we are out.',
+          'Dido said, And I will always be gentle with every animal.',
+          'Nana said, Grandpa... we planted a tiny olive seed in the garden a month ago and it still hasn’t grown tall—why does it take so long?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the tiny olive seed that didn’t rush its fruit... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'كيف تعامل الطفل «زيد» مع الجمل الصغير حين ضاع؟ وماذا نتعلم منه عن الرحمة بالحيوان؟',
-    grandpaQuestionEn: 'How did young Zayd treat baby camel Sahab when he got lost, and what does that show us about mercy to animals?',
-    heartSparkAr: 'في كل كبد رطبة أجر؛ الرحمة بالحيوان والاستماع لنصيحة الأم يجلبان الأمان والسكينة.',
-    heartSparkEn: 'There is reward in kindness to every living creature—and listening to our mothers keeps us safe and loved.',
-    keywords: ['الجمل', 'الواحة', 'الرفق بالحيوان', 'الأم', 'الصحراء', 'camel', 'oasis', 'mercy'],
+    grandpaQuestionAr: 'ليه سماع كلام ماما بيحمينا؟ وإزاي نقدر نرحم الحيوانات حوالينا؟',
+    grandpaQuestionEn: 'How does listening to Mom keep us safe, and how can we show kindness to animals around us?',
+    heartSparkAr: 'الرفق بالحيوان عبادة جميلة، وسماع كلام ماما وبابا هو الأمان اللي بيحمينا دايماً.',
+    heartSparkEn: 'Kindness to animals is a cherished deed, and listening to our parents keeps us safe.',
+    nextStoryId: 'tale-17-tiny-olive-seed',
+    nextStoryLabelAr: 'الحدوتة الجاية: بذرة الزيتون الصغيرة التي لم تستعجل',
+    nextStoryLabelEn: 'Next Tale: The Patient Little Olive Seed',
+    keywords: ['الجمل', 'سحاب', 'الرفق بالحيوان', 'الأم', 'جدو حسام', 'camel', 'oasis'],
   },
-  {
-    id: 'tale-16-wise-hoopoe-message',
-    order: 16,
-    category: 'nature',
-    durationMin: 5,
-    illustrationKey: 'ant_valley',
-    valueBadgeAr: 'التثبّت من الأخبار',
-    valueBadgeEn: 'Verifying News Wisely',
-    title: {
-      ar: 'الهدهد الصغير والشائعة التي أربكت الغابة',
-      en: 'The Young Hoopoe and the Rumor That Startled the Meadow',
-      es: 'La joven abubilla y el rumor del prado',
-      fr: 'La jeune huppe et la rumeur dans la prairie',
-      nl: 'De jonge hop en het gerucht in het bos',
-      de: 'Der junge Wiedehopf und das Gerücht im Wald',
-      tr: 'Küçük Hüdhüd ve Ormanı Şaşırtan Söylenti',
-      id: 'Burung Hudhud Muda dan Kabar Angin di Hutan',
-      it: 'La giovane upupa e la voce nel prato',
-    },
-    teaserAr:
-      'ينتشر خبر مخيف في الوادي أن النبع الصافي سيجفّ غداً، فتبدأ الطيور بالهجرة مذعورة... لكن الهدهد الذكي يقرّر أن يتحقق بنفسه قبل أن يصدق!',
-    teaserEn:
-      'A scary rumor races through the valley that the fresh spring will dry up tomorrow, panicking all the birds—until a wise young hoopoe decides to fly and verify the truth himself!',
-    chapters: [
-      {
-        chapterTitleAr: 'الخبر الذي انتشر كالنار',
-        chapterTitleEn: 'The Rumor That Spread Like Wildfire',
-        textAr:
-          'في صباح هادئ بوادي الزهور، صاح غراب متسرّع وهو يطير فوق الأشجار: «لقد سمعتُ من ضفدع، سمع من أرنب، أن النبع الصافي قد انقطع ماؤه ولن يبقى في الوادي قطرة واحدة غداً!». خلال عشر دقائق، ارتبكت العصافير والسناجب وبدأت بعض الطيور تترك أعشاشها خائفة دون أن يرى أحد النبع بعينه!',
-        textEn:
-          'One peaceful morning in the Flower Valley, a hasty crow squawked across the treetops: "I heard from a frog, who heard from a rabbit, that our fresh spring has stopped flowing and there won’t be a drop left tomorrow!" Within ten minutes, birds and squirrels panicked, packing up their nests—even though nobody had actually checked the spring!',
-      },
-      {
-        chapterTitleAr: 'سؤال الهدهد الهادئ',
-        chapterTitleEn: 'The Young Hoopoe’s Calm Question',
-        textAr:
-          'توقف الهدهد الصغير ذو التاج الذهبي الجميل فوق غصن اللوز وسأل الغراب بلطف: «يا صديقي، هل رأيتَ النبع بنفسك؟». ارتبك الغراب وقال: «لا، لكن الجميع يردد ذلك!». قال الهدهد بابتسامة واثقة: «الخبر المهم لا ننقله ولا نبني عليه قراراً قبل أن نتثبّت منه! سأطير الآن إلى منبع الماء وأعود لكم باليقين».',
-        textEn:
-          'A young hoopoe with a handsome golden crest perched on an almond branch and asked gently, "My friend, did you see the spring with your own eyes?" The crow stammered, "Well, no—but everyone is repeating it!" The hoopoe smiled steadily: "We should never pass along scary news or make big choices before checking! I’ll fly to the source right now and bring back the truth."',
-      },
-      {
-        chapterTitleAr: 'ما وجده الهدهد عند النبع',
-        chapterTitleEn: 'What the Hoopoe Found at the Spring',
-        textAr:
-          'حلّق الهدهد عالياً فوق التلة الخضراء حتى وصل إلى صخرة النبع. وهناك اكتشف الحقيقة الكاملة في لحظة! لم يجفّ النبع أبداً؛ كل ما في الأمر أن غصناً كبيراً سقط من شجرة قديمة فسدّ المجرى الصغير وحوّل الماء مؤقتاً نحو الممر الجانبي!',
-        textEn:
-          'The hoopoe soared above the green hillside until he reached the spring’s rock basin. In a single glance, he saw the whole truth! The spring hadn’t dried up at all—a fallen tree branch had simply lodged across the narrow channel, temporarily diverting the clear water into a side brook!',
-      },
-      {
-        chapterTitleAr: 'الحقيقة تُعيد الطمأنينة وتحلّ المشكلة',
-        chapterTitleEn: 'Truth Restores Calm and Solves the Problem',
-        textAr:
-          'عاد الهدهد إلى الوادي وحكى للجميع بهدوء ما رآه بعينه. تنفّست الحيوانات الصعداء، وبدلاً من الخوف والهجرة، تعاونت القنادس والسناجب معاً فأزاحت الغصن الساقط في خمس دقائق، وعاد الماء الفيروزي يتدفق صافياً أعذب من قبل!',
-        textEn:
-          'The hoopoe flew back and calmly told everyone exactly what he had seen. Every creature breathed a huge sigh of relief! Instead of fleeing in fear, the beavers and squirrels teamed up, cleared the fallen branch in five minutes, and sparkling turquoise water rushed back fresher than ever!',
-      },
-      {
-        chapterTitleAr: 'قاعدة الوادي الذهبية',
-        chapterTitleEn: 'The Valley’s Golden Rule',
-        textAr:
-          'منذ ذلك اليوم، تعلّم سكان الوادي قاعدة الهدهد الذهبية: «قبل أن تصدّق خبراً أو تنقله لغيرك، اسأل نفسك: هل تأكدتُ من صحته؟». ونامت الطيور في أعشاشها آمنة تشرب من النبع الصافي وتبتسم لحكمة الهدهد الصغير.',
-        textEn:
-          'From that day onward, the whole valley lived by the Hoopoe’s Golden Rule: "Before believing or repeating a story, ask first: have I checked if it is true?" And every bird slept safely in its nest beside the crystal spring.',
-      },
-    ],
-    grandpaQuestionAr: 'لماذا كادت الشائعة تضرّ سكان الوادي؟ وكيف نتصرّف إذا سمعنا كلاماً غير متأكدين منه في المدرسة؟',
-    grandpaQuestionEn: 'Why did an unchecked rumor nearly hurt the whole valley, and what should we do if we hear an unverified rumor at school?',
-    heartSparkAr: 'التثبّت من الأخبار يحمي القلوب من الخوف والظلم، والعاقل لا يردد كل ما يسمعه قبل أن يتحقق.',
-    heartSparkEn: 'Verifying news protects hearts from fear and unfairness—a wise mind checks before repeating.',
-    keywords: ['الهدهد', 'التثبت', 'الشائعة', 'الصدق', 'النبع', 'hoopoe', 'truth', 'rumor'],
-  },
+
+  // =========================================================================
+  // 17. بذرة الزيتون الصغيرة التي لم تستعجل الثمار
+  // =========================================================================
   {
     id: 'tale-17-tiny-olive-seed',
     order: 17,
     category: 'nature',
     durationMin: 5,
-    illustrationKey: 'ant_valley',
-    valueBadgeAr: 'الأمل والنمو البطيء',
-    valueBadgeEn: 'Hope & Steady Growth',
+    illustrationKey: 'honeybee_garden',
+    valueBadgeAr: 'الأمل والنمو الهادئ',
+    valueBadgeEn: 'Hope & Patient Growth',
     title: {
-      ar: 'بذرة الزيتون الصغيرة التي لم تستعجل الثمار',
-      en: 'The Little Olive Seed That Never Rushed Its Fruit',
-      es: 'La pequeña semilla de olivo que no tuvo prisa',
-      fr: 'La petite graine d’olivier qui n’était pas pressée',
-      nl: 'Het kleine olijfzaadje dat geduld had',
-      de: 'Der kleine Olivenkern, der nicht eilte',
+      ar: 'حدوتة بذرة الزيتون اللي ما استعجلتش',
+      en: 'The Little Olive Seed That Didn’t Rush',
+      es: 'La semillita de olivo que no tuvo prisa',
+      fr: 'La petite graine d’olivier patiente',
+      nl: 'Het geduldige olijfzaadje',
+      de: 'Der geduldige kleine Olivenkern',
       tr: 'Acele Etmeyen Küçük Zeytin Çekirdeği',
       id: 'Biji Zaitun Kecil yang Sabar Tumbuh',
-      it: 'Il piccolo seme d’ulivo che non aveva fretta',
+      it: 'Il piccolo seme d’ulivo paziente',
     },
     teaserAr:
-      'بجانب بذرة الزيتون الصغيرة، تنمو عشبة سريعة تتفاخر بطولها بعد أسبوع واحد فقط... لكن ماذا يحدث عندما تهبّ ريح الخريف الأولى؟',
+      'الوردة طلعت بسرعة في أسبوع، وبذرة الزيتون لسه تحت التراب بتمد جذورها بالراحة... يا ترى مين فيهم صمدت لما جه الصيف والريح؟',
     teaserEn:
-      'Beside a tiny olive seed, a fast-growing weed boasts after just one week—but what happens when the first autumn gust sweeps across the hill?',
+      'A flashy weed shoots up in one week while the olive seed quietly grows deep roots underground—which one stands strong when summer winds blow?',
     chapters: [
       {
-        chapterTitleAr: 'تحت التراب الدافئ',
-        chapterTitleEn: 'Beneath the Warm Soil',
-        textAr:
-          'غرس بستانيّ عجوز بذرة زيتون صغيرة في تلة مشمسة، وسقاها بماء عذب ثم دعا لها بالبركة. في الأسبوع الأول، أخرجت عشبة برية بجانبها أوراقاً طويلة بسرعة مذهلة، ونظرت إلى بذرة الزيتون التي لم تخرج منها سوى برعمة صغيرة جداً وقالت بسخرية: «أنتِ بطيئة جداً! انظري إليّ، صرتُ طويلة في سبعة أيام فقط!»',
-        textEn:
-          'An old gardener planted a tiny olive seed on a sunny hillside, watered it gently, and prayed for its blessing. Within one week, a wild weed beside it shot up tall leaves and teased the olive sprout, which had barely peeked above the soil: "You’re so slow! Look at me—I grew tall in just seven days!"',
+        chapterTitleAr: 'سباق البذور في البستان',
+        chapterTitleEn: 'The Seed Race in the Orchard',
+        textAr: [
+          'نانا قالت، احكيلنا بقى يا جدو ليه بذرة الزيتون بتاخد وقت طويل عشان تكبر؟',
+          'جدو حسام الزاهد قال، كان في بستان جميل فيه بذرة زيتون صغننة اتزرعت جنب نبتة عشب سريعة أوي. بعد أسبوع واحد، العشب طلع طويل وبدأ يضحك على بذرة الزيتون ويقولها: إنتي لسه نايمة تحت التراب؟!',
+          'ديدو قال، هي كانت نايمة فعلاً يا جدو؟',
+          'جدو حسام الزاهد قال، لأ يا ديدو! هي كانت بتعمل أهم شغل في الدنيا تحت الأرض ومحدش شايفه: كانت بتمُد جذور قوية وعميقة عشان تمسك في الأرض كويس!',
+        ].join('\n'),
+        textEn: [
+          'Nana said, Tell us Grandpa, why does an olive seed take so long to grow?',
+          'Grandpa Hussam Al-Zahid said, In a lovely orchard, a tiny olive seed was planted next to a fast-growing weed. In just one week, the weed shot up tall and teased the olive seed: Are you still sleeping underground?!',
+          'Dido said, Was she really sleeping, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, Not at all, Dido! She was doing the most important work of all underground where nobody could see: growing deep, strong roots!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'سرّ الجذور العميقة',
-        chapterTitleEn: 'The Secret of Deep Roots',
-        textAr:
-          'شعرت شتلة الزيتون الصغيرة ببعض الحزن في البداية، وتمنّت لو تكبر في يوم وليلة. لكن دودة الأرض الطيبة همست لها تحت التراب: «لا تحزني يا صديقتي؛ أنتِ لا تتأخرين، بل تبنين الآن أهم جزء لا يراه أحد فوق الأرض: جذوركِ العميقة القوية!»',
-        textEn:
-          'At first the little olive sprout felt discouraged and wished she could grow overnight. Yet a friendly earthworm beneath the soil whispered, "Don’t be sad, little friend! You aren’t falling behind—you are building the most important part nobody above ground can see: deep, strong roots!"',
+        chapterTitleAr: 'يوم الريح والشمس الحامية',
+        chapterTitleEn: 'The Day of Hot Sun and Wind',
+        textAr: [
+          'جدو حسام الزاهد قال، مرّ الربيع وجه الصيف بهوا سخن جامد... النبتة اللي طلعت بسرعة من غير جذور دبلت في يوم واحد وطارت مع الهوا!',
+          'لولو قالت، وبذرة الزيتون حصلها إيه يا جدو؟',
+          'جدو حسام الزاهد قال، بذرة الزيتون كانت طلعت شتلة خضرا صغننة، لكن جذورها العميقة شربت مية من تحت الأرض وثبتتها قصاد الهوا زي البطل!',
+          'ميرا قالت، الله! عشان أسست نفسها صح من الأول!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Spring passed and hot summer winds blew hard—the flashy weed with shallow roots wilted in a single day and blew away!',
+          'Lolo said, And what happened to the olive seed, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, By then she had sprouted into a sturdy green sapling, and her deep roots drank cool water below and held her steady like a hero!',
+          'Mira said, Wow! Because she built strong roots first!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'امتحان الشمس الحارّة والريح',
-        chapterTitleEn: 'The Test of Heat and Wind',
-        textAr:
-          'جاء شهر الصيف الحارّ، ثم هبّت عاصفة خريفية شديدة. ولأن العشبة المتعجّلة لم يكن لها جذور عميقة، ذبلت سريعاً وطارت أوراقها مع أول ريح! أما شتلة الزيتون الصغيرة، فقد تمسّكت جذورها بالأرض بقوة وشربت من الماء المختبئ في الأعماق، وبقيت خضراء نضرة تبتسم للشمس.',
-        textEn:
-          'Hot summer days arrived, followed by a fierce autumn wind. Because the hasty weed had shallow roots, it wilted quickly and blew away in the first gale! Meanwhile, the little olive sapling anchored firmly in the deep soil, drank from hidden moisture below, and stayed vibrant green smiling up at the sun.',
+        chapterTitleAr: 'شجرة مباركة لمئات السنين',
+        chapterTitleEn: 'A Blessed Tree for Hundreds of Years',
+        textAr: [
+          'جدو حسام الزاهد قال، وسنة ورا سنة كبرت وبقت شجرة زيتون مباركة ضلها واسع وثمرها حلو بيفيد الناس لسنين طويلة أوي، وربنا أقسم بيها في القرآن: «والتين والزيتون»!',
+          'ميمو قال، زي حفظ القرآن والتعلّم بالظبط يا جدو... مش مهم نبقى أسرع حد، المهم نبقى أثبت حد!',
+          'جدو حسام الزاهد ابتسم وقال، يا سلام عليك يا ميمو! كل خطوة صغيرة بنعملها كل يوم بتبني جذورنا وتخلينا نكبر أقوياء.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Year after year she grew into a blessed olive tree giving cool shade and sweet fruit for generations—the very tree Allah mentions in Surah At-Tin!',
+          'Mimo said, Just like memorizing Quran and learning, Grandpa—it isn’t about being fastest, it’s about building strong roots!',
+          'Grandpa Hussam Al-Zahid smiled and said, Brilliant, Mimo! Every tiny step you take each day deepens your roots.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الظلّ الذي يجمع الطيور والناس',
-        chapterTitleEn: 'Shade for Birds and Travelers',
-        textAr:
-          'مرّت الفصول بهدوء، وكل يوم كانت شجرة الزيتون تكبر قليلاً قليلاً بإتقان وثبات، حتى صارت شجرة مباركة وارفة الظلال! بنت العصافير فوق أغصانها أعشاشاً آمنة، وجلس المسافرون تحت ظلها يستريحون، وأعطت ثماراً وزيتاً صافياً يضيء ويُطعم عشرات البيوت.',
-        textEn:
-          'Seasons turned gently, and day by day the olive sapling grew steady and true until she became a grand, blessed tree! Songbirds wove safe nests in her branches, travelers rested in her cool shade, and her golden olives nourished dozens of homes.',
+        chapterTitleAr: 'صبر الأبطال',
+        chapterTitleEn: 'The Patience of Heroes',
+        textAr: [
+          'إيمي قالت، يعني لما أتعلم الخط أو أحفظ آيتين كل يوم، أنا كده بعمل جذور قوية زي شجرة الزيتون!',
+          'جدو حسام الزاهد قال، بالظبط يا إيمي! القليل الدائم أحسن بكتير من الاستعجال اللي بيخلص بسرعة.',
+        ].join('\n'),
+        textEn: [
+          'Emy said, So when I practice handwriting or memorize two verses every day, I am growing strong roots like the olive tree!',
+          'Grandpa Hussam Al-Zahid said, Exactly, Emy! Steady little steps every day beat rushing every time.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'كل خطوة صغيرة لها قيمة',
-        chapterTitleEn: 'Every Small Step Counts',
-        textAr:
-          'في المساء، همست الشجرة لبذرة صغيرة جديدة بجانبها: «لا تستعجلي؛ كل مهارة جميلة — كحفظ سورة أو تعلّم القراءة أو إتقان خُلق كريم — تحتاج جذوراً عميقة وخطوات صغيرة كل يوم، ثم تبقى مثمرة طوال العمر!».',
-        textEn:
-          'One twilight, the olive tree whispered to a new sprout beside her: "Never rush; every lasting beauty—memorizing a surah, learning to read, or growing a noble habit—starts with quiet deep roots and small daily steps, then bears fruit for a lifetime!"',
+        chapterTitleAr: 'اتعلمنا إيه وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'نانا قالت، مش هستعجل النتيجة، هزرع كل يوم خير وأصبر عليه.',
+          'لولو قالت، الشاطر بيبني جذور قوية بالعلم والأخلاق.',
+          'ديدو قال، طب يا جدو... مين الأسرع في السباق؟ الأرنب اللي بيتفاخر ولا السلحفاة الهادية اللي بتساعد صحابها عند النهر؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة السلحفاة «مرجانة» وسباق الضفة التانية، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Nana said, I won’t rush results—I will plant good habits every day and be patient.',
+          'Lolo said, True strength comes from deep roots of knowledge and good character.',
+          'Dido said, Hey Grandpa... who wins the river race—a bragging racer or a calm turtle who helps friends along the way?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for Marjana the river turtle and the race across the stream... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما المهارة الجميلة التي تنمو عندك مثل شجرة الزيتون: خطوة صغيرة كل يوم حتى تصبح قوية؟',
-    grandpaQuestionEn: 'What wonderful skill are you growing like the olive tree—a little bit stronger every single day?',
-    heartSparkAr: 'أحبّ الأعمال إلى الله أدومها وإن قلّ؛ فالنموّ الثابت يصنع جذوراً لا تهزّها العواصف.',
-    heartSparkEn: 'The most beloved deeds to Allah are steady ones even if small—deep roots stand firm through every wind.',
-    keywords: ['الزيتون', 'الصبر', 'الجذور', 'النمو', 'الأمل', 'olive', 'roots', 'growth'],
+    grandpaQuestionAr: 'إيه العادة الحلوة الصغيرة اللي هتسقيها كل يوم عشان تكبر زي شجرة الزيتون؟',
+    grandpaQuestionEn: 'What small good habit will you water every day so it grows strong like an olive tree?',
+    heartSparkAr: 'الجذور القوية بتحتاج صبر وهدوء، وكل خطوة صغيرة كل يوم بتصنع شجرة مباركة.',
+    heartSparkEn: 'Deep roots grow quietly with patience—every small daily step builds a blessed tree.',
+    nextStoryId: 'tale-18-river-turtle-kindness',
+    nextStoryLabelAr: 'الحدوتة الجاية: السلحفاة «مرجانة» وسباق الضفة الأخرى',
+    nextStoryLabelEn: 'Next Tale: Marjana the River Turtle’s Race',
+    keywords: ['بذرة الزيتون', 'الصبر', 'النمو', 'نانا', 'جدو حسام', 'olive', 'patience'],
   },
+
+  // =========================================================================
+  // 18. السلحفاة «مرجانة» وسباق الضفة الأخرى
+  // =========================================================================
   {
     id: 'tale-18-river-turtle-kindness',
     order: 18,
@@ -511,68 +475,109 @@ export const BEDTIME_TALES_PART2_NATURE: BedtimeTaleItem[] = [
     valueBadgeAr: 'الهدوء والثقة بالنفس',
     valueBadgeEn: 'Calm Confidence',
     title: {
-      ar: 'السلحفاة «مرجانة» وسباق الضفة الأخرى',
-      en: 'River Turtle Marjana and the Crossing of the Stream',
-      es: 'La tortuga Marjana y el cruce del arroyo',
-      fr: 'La tortue Marjana et la traversée du ruisseau',
-      nl: 'Rivierschildpad Marjana en de oversteek',
-      de: 'Die Schildkröte Marjana und der Fluss',
-      tr: 'Nehir Kaplumbağası Mercan ve Karşı Kıyı',
-      id: 'Kura-kura Sungai Marjana dan Seberang Sungai',
-      it: 'La tartaruga Marjana e la traversata',
+      ar: 'حدوتة السلحفاة مرجانة وسباق النهر',
+      en: 'Marjana the River Turtle and the Crossing',
+      es: 'La tortuga Marjana y la carrera del río',
+      fr: 'La tortue Marjana et la traversée',
+      nl: 'Schildpad Marjana en de rivierwedstrijd',
+      de: 'Schildkröte Marjana und der Flusswettlauf',
+      tr: 'Kaplumbağa Mercane ve Nehir Yarışı',
+      id: 'Kura-kura Marjana dan Seberang Sungai',
+      it: 'La tartaruga Marjana e la gara del fiume',
     },
     teaserAr:
-      'يسخر الأرنب السريع من بطء السلحفاة «مرجانة»... لكن عندما يعلق فرخ بطّ صغير على صخرة وسط النهر، يكتشف الجميع الموهبة الفريدة التي وهبها الله لكل مخلوق!',
+      'الكل ضحك على السلحفاة مرجانة عشان خطواتها بطيئة في السباق... بس لما وصلوا للنهر العميق اكتشفوا إن كل مخلوق ربنا اداله موهبة عظيمة!',
     teaserEn:
-      'The speedy hare teases slow turtle Marjana—until a tiny duckling gets stranded on a mid-river rock, revealing the unique gift Allah placed inside every creature!',
+      'Everyone teased Marjana the turtle for her slow footsteps—until the race reached the deep river and revealed the gift Allah gave her!',
     chapters: [
       {
-        chapterTitleAr: 'الضحك على المشية الهادئة',
-        chapterTitleEn: 'Teasing the Gentle Pace',
-        textAr:
-          'على ضفة جدول صافٍ تحيط به أزهار البابونج، كانت السلحفاة الصغيرة «مرجانة» تسير بخطوات هادئة متزنة. مرّ بها الأرنب السريع قافزاً وقال ضاحكاً: «يا مرجانة، لو مشيتِ أسبوعاً كاملاً لن تصلي إلى آخر المرج! ما فائدة هذا الدرع الثقيل فوق ظهرك؟». خجلت مرجانة قليلاً، لكنها ابتسمت وقالت: «كل مخلوق أعطاه الله ما يناسب مهمته في الحياة».',
-        textEn:
-          'Along a crystal brook edged with chamomile flowers, river turtle Marjana walked at a calm, steady pace. The speedy hare bounded past laughing: "Marjana, even if you walked all week you wouldn’t cross the meadow! What’s the use of that heavy shell?" Marjana felt a tiny sting, yet smiled softly: "Allah gave every creature a gift suited for its purpose."',
+        chapterTitleAr: 'السخرية قبل السباق',
+        chapterTitleEn: 'Teasing Before the Race',
+        textAr: [
+          'ديدو قال، احكيلنا يا جدو حكاية السلحفاة «مرجانة»!',
+          'جدو حسام الزاهد قال، عند نهر صافي وجميل، حيوانات الغابة عملوا سباق عشان يوصلوا لجزيرة الفاكهة اللي في الضفة التانية، والسلحفاة الهادية «مرجانة» قالت: وأنا كمان هشترك!',
+          'ميمو قال، أكيد الحيوانات السريعة ضحكوا عليها يا جدو!',
+          'جدو حسام الزاهد قال، فعلاً السنجاب والأرنب قعدوا يضحكوا ويقولوا: إنتي بتاخدي ساعة في خطوتين! لكن مرجانة ابتسمت بثقة وقالت: كل واحد فينا ربنا اداله ميزة حلوة، ويلا نجرب!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, Tell us Grandpa the story of Marjana the turtle!',
+          'Grandpa Hussam Al-Zahid said, Beside a sparkling river, the forest animals held a race to Fruit Island on the far bank, and calm turtle Marjana said: I am joining too!',
+          'Mimo said, I bet the fast animals laughed at her, Grandpa!',
+          'Grandpa Hussam Al-Zahid said, The squirrel and rabbit chuckled: It takes you an hour to walk two steps! Yet Marjana smiled calmly and said: Allah gave every creature a special gift—let’s try!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'صيحة استغاثة من وسط الماء',
-        chapterTitleEn: 'A Cry for Help Midstream',
-        textAr:
-          'وبعد ساعة، علا صوت بطّة أمّ مذعورة على الضفة: لقد انجرف فرخها الصغير مع تيار سريع وتعلّق بصخرة ملساء في منتصف الجدول، ولم يستطع العودة لأن جناحيه الصغيرين تعبا! ركض الأرنب السريع حتى الحافة، لكنه توقف عاجزاً؛ فهو بارع في الجري على اليابسة لكنه لا يجيد السباحة في التيار القوي!',
-        textEn:
-          'An hour later, a mother duck cried out in alarm from the bank: her tiny yellow duckling had drifted with a brisk current onto a slick rock midstream, too tired to swim back! The speedy hare sprinted straight to the edge, yet stopped helplessly—he was a champion runner on land, but he couldn’t swim in swift water!',
+        chapterTitleAr: 'المفاجأة عند النهر العميق',
+        chapterTitleEn: 'The Surprise at the Deep River',
+        textAr: [
+          'جدو حسام الزاهد قال، أول ما بدأ السباق، الأرنب والسنجاب جريوا زي البرق ووصلوا لشط النهر... ووقفوا محتارين! النهر عميق ومفيش كوبري ومبيعرفوش يعوموا!',
+          'لولو قالت، يوووه! ومرجانة بتعرف تعوم زي السمكة!',
+          'جدو حسام الزاهد قال، وصلت مرجانة بهدوء ونزلت المية... لكن بدل ما تسيبهم وتضحك عليهم زي ما عملوا، بصت لهم بابتسامة وقالت: اطلعوا على ضهري وأنا هوصلكم معايا للضفة التانية!',
+          'ميرا قالت، يا سلام على طيبة قلبها! ما ردّتش السخرية بالسخرية!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, At the start whistle, the rabbit and squirrel bolted like lightning to the riverbank—and froze! The river was deep with no bridge, and neither could swim!',
+          'Lolo said, Oh! And Marjana swims like a champ!',
+          'Grandpa Hussam Al-Zahid said, Marjana arrived calmly and slipped into the water—yet instead of teasing them back, she smiled and said: Hop onto my sturdy shell, I will carry you across!',
+          'Mira said, What a huge heart! She didn’t repay teasing with teasing!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'اللحظة التي تألقت فيها «مرجانة»',
-        chapterTitleEn: 'Marjana’s Shining Moment',
-        textAr:
-          'انزلقت «مرجانة» بهدوء إلى الماء الصافي، وما إن دخلت الجدول حتى تحوّلت من سلحفاة بطيئة إلى سبّاحة ماهرة تشقّ الماء بانسياب عجيب! لم يُعيقها درعها؛ بل صار قارباً آمناً ومستقراً! وصلت إلى الصخرة وقالت للفرخ المرتجف بلطف: «اصعد فوق ظهري يا صغيري، وتمسّك جيداً!»',
-        textEn:
-          'Calmly, Marjana slipped into the clear water—and the moment she entered the brook, the slow walker transformed into a graceful, powerful swimmer! Her sturdy shell didn’t slow her down at all; it became a steady, safe little boat! Reaching the rock, she told the shivering duckling gently, "Hop right onto my shell, little one, and hold on!"',
+        chapterTitleAr: 'الفوز الحقيقي هو التعاون',
+        chapterTitleEn: 'Teamwork Is the Real Victory',
+        textAr: [
+          'جدو حسام الزاهد قال، عَدّت بيهم النهر بالسلامة ووصلوا سوا لجزيرة الفاكهة، والأرنب والسنجاب اتكسفوا واعتذروا لها وقالوا: إنتي الفايزة الحقيقية يا مرجانة عشان قلبك كبير وهادية وواثقة في نفسك!',
+          'نانا قالت، عمرنا ما نضحك على حد مختلف عننا، عشان كل واحد عنده موهبة ربنا خلقه بيها!',
+          'إيمي قالت، واللي يرد الإساءة بالخير بيكسب قلوب الكل!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, She ferried them safely across to Fruit Island, and the rabbit and squirrel blushed and apologized: You are the true winner, Marjana, for your calm confidence and huge heart!',
+          'Nana said, We should never laugh at anyone for being different—Allah gave every single person a special gift!',
+          'Emy said, And returning kindness for teasing wins everyone’s heart!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'القارب الذهبي يعود إلى الضفة',
-        chapterTitleEn: 'The Little Boat Reaches Shore',
-        textAr:
-          'سبحت مرجانة بهدوء وثبات حتى وصلت إلى الشاطئ الرملي، فقفز الفرخ الصغير إلى حضن أمه وسط تصفيق كل حيوانات المرج! تقدّم الأرنب السريع خجلاً وقال بصدق: «أنا آسف يا مرجانة! لقد سخرتُ من بطئك ولم أفهم أن الله وهبكِ قوة وموهبة لا أملكها أنا!»',
-        textEn:
-          'Marjana swam steadily back to the sandy shore, where the little duckling hopped safely into its mother’s wings while the whole meadow cheered! The speedy hare stepped forward humbly: "I’m truly sorry, Marjana. I teased your slow walk and didn’t realize Allah gave you a gift and strength I don’t even have!"',
+        chapterTitleAr: 'كلنا بنكمل بعض',
+        chapterTitleEn: 'We Complete Each Other',
+        textAr: [
+          'جدو حسام الزاهد قال، ربنا خلقنا مختلفين عشان نكمل بعض يا حبايبي: واحد شاطر في الرسم، وواحد في الرياضة، وواحد في الحفظ، وكلنا فريق واحد جميل.',
+          'ديدو قال، أنا فخور بموهبتي وبحب مواهب أخواتي كلها!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Allah created us different so we complete one another: one shines in drawing, another in sports, another in reading—one wonderful team.',
+          'Dido said, I am proud of my gifts and I love my cousins’ gifts too!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'لكلّ طفل موهبته الخاصة',
-        chapterTitleEn: 'Every Child Has a Unique Gift',
-        textAr:
-          'أصبح الأرنب ومرجانة صديقين رائعين: الأرنب يحضر الأخبار السعيدة سريعاً من أنحاء المرج، ومرجانة تساعد الصغار على عبور الجدول بأمان. وهكذا تعلم الجميع ألا يسخروا من أحد أبداً، لأن الله يوزع المواهب بحكمة وعدل بين خلقه.',
-        textEn:
-          'From then on, the hare and Marjana became great teammates: the hare carried happy news swiftly across the meadow, and Marjana ferried little friends safely over the stream. Everyone learned never to mock another’s pace, for Allah blesses each soul with its own special gift.',
+        chapterTitleAr: 'كلام الشاطرين وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'لولو قالت، عمري ما هضحك على حد أبطأ مني، هساعده وأشجعه.',
+          'ميمو قال، الثقة في النفس مع الهدوء أجمل بكتير من التفاخر.',
+          'ميرا قالت، جدو... إيه حكاية الطائر الفضولي اللي شاف خاتم فضة بيلمع وأخده من غير استئذان؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى حدوتة طائر الزرزور والخاتم الفضي اللامع، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Lolo said, I will never tease anyone slower than me—I will cheer and help them.',
+          'Mimo said, Quiet confidence is far better than showing off.',
+          'Mira said, Grandpa... what about the curious bird who took a shiny silver ring without asking?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the curious starling and the shiny silver ring... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'ما الموهبة الجميلة التي تشعر أن الله وهبها لك وتحبّ أن تساعد بها الآخرين؟',
-    grandpaQuestionEn: 'What special talent or kindness do you feel Allah placed inside you to help others?',
-    heartSparkAr: 'لا نسخر من أحد أبداً؛ فلكل إنسان موهبة فريدة تلمع في وقتها وتكمل جمال العالم.',
-    heartSparkEn: 'Never mock anyone’s pace—every person carries a unique gift that shines when needed most.',
-    keywords: ['السلحفاة', 'الأرنب', 'السخرية', 'الموهبة', 'الثقة', 'turtle', 'talent', 'respect'],
+    grandpaQuestionAr: 'إيه الموهبة الحلوة اللي ربنا ادهالك؟ وإزاي تساعد بيها أصحابك زي مرجانة؟',
+    grandpaQuestionEn: 'What special talent did Allah give you, and how can you use it to help friends like Marjana?',
+    heartSparkAr: 'لكل إنسان موهبة جميلة، والهدوء والطيبة بيكسبوا القلوب دايماً.',
+    heartSparkEn: 'Every person has a unique gift—calm confidence and kindness always win hearts.',
+    nextStoryId: 'tale-19-starling-silver-ring',
+    nextStoryLabelAr: 'الحدوتة الجاية: طائر الزرزور والخاتم الفضي اللامع',
+    nextStoryLabelEn: 'Next Tale: The Curious Starling and the Silver Ring',
+    keywords: ['السلحفاة', 'مرجانة', 'الثقة بالنفس', 'الهدوء', 'جدو حسام', 'turtle', 'kindness'],
   },
+
+  // =========================================================================
+  // 19. طائر الزرزور والخاتم الفضي اللامع
+  // =========================================================================
   {
     id: 'tale-19-starling-silver-ring',
     order: 19,
@@ -582,66 +587,105 @@ export const BEDTIME_TALES_PART2_NATURE: BedtimeTaleItem[] = [
     valueBadgeAr: 'إصلاح الخطأ وردّ الحقوق',
     valueBadgeEn: 'Making Things Right',
     title: {
-      ar: 'طائر الزرزور والخاتم الفضي اللامع',
-      en: 'The Curious Starling and the Lost Silver Ring',
+      ar: 'حدوتة طائر الزرزور والخاتم الفضي اللامع',
+      en: 'The Curious Starling and the Shiny Silver Ring',
       es: 'El estornino curioso y el anillo de plata',
       fr: 'L’étourneau curieux et la bague d’argent',
       nl: 'De nieuwsgierige spreeuw en de zilveren ring',
-      de: 'Der neugierige Star und der silberne Ring',
-      tr: 'Meraklı Sığırcık ve Kayıp Gümüş Yüzük',
-      id: 'Burung Jalak yang Penasaran dan Cincin Perak',
+      de: 'Der neugierige Star und der Silberring',
+      tr: 'Meraklı Sığırcık ve Gümüş Yüzük',
+      id: 'Burung Jalak dan Cincin Perak Berkilau',
       it: 'Lo storno curioso e l’anello d’argento',
     },
     teaserAr:
-      'يأخذ طائر صغير شيئاً لامعاً من شرفة البيت ليُزيّن به عشّه دون أن يعرف أنه يخصّ الجدة... كيف يتعلّم متعة إعادة الحقوق لأصحابها؟',
+      'طائر صغير انبهر بخاتم فضة بيلمع على الشباك فخده لعشّه... بس لما سمع صاحبته بتعيط عرف إن إصلاح الغلط هو أعظم شجاعة!',
     teaserEn:
-      'A curious young bird borrows a shiny ring from a windowsill to decorate his nest without realizing how much it means to Grandma—how does he discover the joy of returning what isn’t his?',
+      'A little starling gets dazzled by a silver ring on a windowsill and flies off with it—until he hears its owner crying and chooses to make it right!',
     chapters: [
       {
-        chapterTitleAr: 'الشيء اللامع على حافة النافذة',
-        chapterTitleEn: 'Something Sparkly on the Sill',
-        textAr:
-          'كان طائر الزرزور الصغير «برق» يعشق كل ما يلمع تحت الشمس: حبات الندى، وأوراق القصدير، والخرز الملوّن. وفي صباح مشمس، رأى على حافة شرفة الحديقة خاتماً فضياً صغيراً وضعته الجدة لحظةً بينما كانت تسقي الزهور. طار برق سريعاً والتقطه بمنقاره ووضعه في عشّه وسط أغصان الرمّان قائلاً: «ما أجمل عشّي الآن!»',
-        textEn:
-          'Little starling Barq loved everything sparkly in the sunshine—dewdrops, shiny pebbles, and colorful beads. One bright morning, he spotted a gleaming silver ring Grandma had set on the windowsill while watering her flowers. Barq swooped down, scooped it up, and tucked it into his pomegranate-tree nest: "Now my nest looks dazzling!"',
+        chapterTitleAr: 'الخاتم اللي بيلمع في الشمس',
+        chapterTitleEn: 'The Ring Sparkling in the Sun',
+        textAr: [
+          'ميرا قالت، احكيلنا بقى يا جدو حدوتة طائر الزرزور والخاتم الفضي!',
+          'جدو حسام الزاهد قال، كان في طائر صغنن فضولي اسمه «زرزور» بيحب يجمع أي حاجة بتلمع: زرار، ورقة فويل، حصوة ناعمة... وفي يوم عدّى من جنب شباك وشاف خاتم فضة جميل محطوط جنب المية.',
+          'إيمي قالت، لأ يا زرزور! ده مش بتاعك ما تاخدوش!',
+          'جدو حسام الزاهد قال، للأسف الفضول غلبه وخطف الخاتم في منقاره وطير بيه على عشّه فوق الشجرة!',
+        ].join('\n'),
+        textEn: [
+          'Mira said, Tell us Grandpa about the starling and the shiny silver ring!',
+          'Grandpa Hussam Al-Zahid said, There was a curious little starling named Zarzour who loved collecting shiny buttons and pebbles—one day he flew past a windowsill and saw a sparkling silver ring.',
+          'Emy said, No Zarzour! That doesn’t belong to you—don’t take it!',
+          'Grandpa Hussam Al-Zahid said, Sadly curiosity got the best of him, and he swooped off with the ring to his nest high in the tree!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الحزن الذي لم يتوقّعه برق',
-        chapterTitleEn: 'The Sadness Barq Didn’t Expect',
-        textAr:
-          'بعد قليل، رأى برق من فوق الغصن الجدة الطيبة تبحث بقلق شديد تحت الأصص وبين العشب، وعيناها حزينتان وهي تقول لحفيدتها: «كان هذا خاتم والدتي، وهو أغلى تذكار عندي!». شعر برق بوخزة غريبة في قلبه الصغير؛ لم يعد الخاتم يبدو جميلاً في عشّه بعد أن رأى الحزن في عيني الجدة التي كانت دائماً تنثر له الحبوب والماء!',
-        textEn:
-          'Moments later, Barq watched from his branch as kind Grandma searched anxiously beneath the flowerpots and grass, telling her granddaughter softly, "That was my mother’s ring—my dearest keepsake!" A sudden ache tugged at Barq’s little chest. The ring didn’t look pretty in his nest anymore now that he saw sadness in the eyes of the grandmother who always left seeds and water for him!',
+        chapterTitleAr: 'دموع الجدة الطيبة',
+        chapterTitleEn: 'The Kind Grandmother’s Tears',
+        textAr: [
+          'جدو حسام الزاهد قال، بعد شوية، زرزور سمع صوت جدة طيبة تحت الشجرة بتدور في الجنينة وعينيها مدمعة وبتقول: ده خاتم والدتي الغالي، ضاع مني فين؟',
+          'نانا قالت، يا عيني عليها! زرزور حس بالذنب صح يا جدو؟',
+          'جدو حسام الزاهد قال، قلبه دق جامد وحس إن لمعة الخاتم في عشّه ما بقتش حلوة خالص وهو مزعّل الجدة الطيبة دي!',
+          'ديدو قال، هيصلح غلطه ويرجّعه يا جدو؟',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Soon after, Zarzour heard a sweet grandmother below searching the grass with teary eyes: That was my mother’s treasured ring—where could it have gone?',
+          'Nana said, Oh poor grandma! Zarzour felt guilty, didn’t he, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, His tiny heart pounded, and suddenly the ring didn’t look pretty in his nest anymore while she was so sad!',
+          'Dido said, Will he fix his mistake and return it, Grandpa?',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'الشجاعة لإعادة ما ليس لنا',
-        chapterTitleEn: 'The Courage to Return What Isn’t Ours',
-        textAr:
-          'تساءل برق: «ماذا لو رأتني الجدة وأنا أعيده وغضبت مني؟». لكن صوتاً لطيفاً في داخله أجابه: «إصلاح الخطأ وإعادة الشيء لصاحبه أشجع وأجمل ألف مرة من الاحتفاظ بما ليس لك!». حمل برق الخاتم الفضي بمنقاره، ورفرف بخفة حتى وقف فوق حافة النافذة تماماً حيث أخذه.',
-        textEn:
-          'Barq wondered, "What if Grandma sees me bringing it back and gets upset?" Yet a gentle voice inside answered: "Fixing a mistake and returning what belongs to someone else is a thousand times braver than keeping what isn’t yours!" Lifting the silver ring carefully in his beak, Barq fluttered right back onto the sunny windowsill.',
+        chapterTitleAr: 'رجوع الحق وفرحة القلب',
+        chapterTitleEn: 'Returning What’s Right',
+        textAr: [
+          'جدو حسام الزاهد قال، زرزور شال الخاتم في منقاره ونزل طار بهدوء لحد الشباك وحطه بالظبط مكانه، وقعد يزقزق بصوت عالي عشان الجدة تبص وتلاقيه!',
+          'لولو قالت، ولقت الخاتم يا جدو؟',
+          'جدو حسام الزاهد قال، لقته وضحكت من قلبها وحمدت ربنا وحطت لزرزور شوية توت حلو هدية، وزرزور طار وهو مبسوط وقرر عمره ما ياخد حاجة مش بتاعته تاني!',
+          'ميمو قال، الغلط وارد يا جدو، بس البطل هو اللي يصلّحه بسرعة ويرد الحق لصاحبه.',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Zarzour carried the ring right back to the exact spot on the windowsill and chirped loudly until the grandmother looked up and spotted it!',
+          'Lolo said, Did she find it, Grandpa?',
+          'Grandpa Hussam Al-Zahid said, She beamed with joy, thanked Allah, and left Zarzour a handful of sweet mulberries—and Zarzour vowed never to take anything that wasn’t his again!',
+          'Mimo said, Anyone can make a mistake, Grandpa, but a hero fixes it right away and returns what belongs to others.',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'رنّة الفضة وضحكة الجدة',
-        chapterTitleEn: 'The Clink of Silver and Grandma’s Laugh',
-        textAr:
-          'وضع برق الخاتم بلطف فأصدر رنّة خفيفة «تِن!»، وزقزق زقزقة ناعمة كأنه يعتذر. التفتت الجدة ورأت الخاتم يلمع أمامها ورأت الطائر الصغير ينظر إليها بخجل، فضحكت من أعماق قلبها ومسحت دمعتها قائلة: «أنتَ أذكى وأأمن زرزور في الدنيا! شكراً لك يا صغيري أنك أعدتَه لي!»',
-        textEn:
-          'Barq set the ring down with a soft silver CLINK and gave a gentle apologetic chirp. Grandma turned, saw her precious ring sparkling right there beside the shy little bird, and laughed with sheer delight: "You are the smartest, most honest little starling in the whole world! Thank you for bringing it back!"',
+        chapterTitleAr: 'درس الاستئذان والأمانة',
+        chapterTitleEn: 'Asking Permission',
+        textAr: [
+          'جدو حسام الزاهد قال، حتى القلم أو الأستيكة بتاعة صاحبك في المدرسة، ما ناخدهاش أبداً غير لما نستأذن ونرجّعها مكانها.',
+          'إيمي قالت، ولو أخدت حاجة بالغلط هرجّعها فوراً وأعتذر!',
+        ].join('\n'),
+        textEn: [
+          'Grandpa Hussam Al-Zahid said, Even a classmate’s pencil or eraser—we never take it without asking, and we always return it.',
+          'Emy said, And if I ever take something by mistake, I will return it right away and say sorry!',
+        ].join('\n'),
       },
       {
-        chapterTitleAr: 'العشّ الذي ازداد جمالاً بالراحة',
-        chapterTitleEn: 'The Nest That Felt Brighter Than Silver',
-        textAr:
-          'وضعت الجدة له حبات رمان حمراء حلوة وشريطاً أزرق صغيراً هدّيةً حلالاً لعشّه! طار برق إلى غصنه سعيداً وهو يعلم أن أجمل زينة في العالم ليست الأشياء اللامعة، بل القلب النظيف الذي لا يأخذ إلا ما هو حقّه.',
-        textEn:
-          'Grandma left him sweet ruby pomegranate seeds and a bright blue ribbon as an honest gift for his nest! Barq soared back to his branch happily, realizing the finest sparkle in the world isn’t borrowed silver—it’s a clean, honest heart.',
+        chapterTitleAr: 'كلام الشاطرين وتشويق الحدوتة الجاية',
+        chapterTitleEn: 'Lessons & Next Story Teaser',
+        textAr: [
+          'ديدو قال، ما فيش حاجة تلمع أحلى من القلب النظيف الأمين.',
+          'ميرا قالت، الشاطر بيستأذن قبل ما ياخد أي حاجة مش بتاعته.',
+          'لولو قالت، جدو... إنت وعدتنا النهاردة نبدأ «ليالي الفانوس»! إيه لغز سلة العيش السخن اللي بتظهر الفجر في حارة الياسمين؟',
+          'جدو حسام الزاهد ابتسم وقال، نكبر بالعلم ونحلو بالأخلاق وتوتة توتة خلصت الحدوتة... أما بقى لغز سلة الخبز الدافئ عند الفجر في حارة الياسمين، لا دي بقى هبقى أحكيهالكم المرة الجاية!',
+        ].join('\n'),
+        textEn: [
+          'Dido said, Nothing sparkles brighter than an honest heart.',
+          'Mira said, A polite kid always asks permission before taking anything.',
+          'Lolo said, Grandpa... you promised we would start "Lantern Nights"! What is the mystery of the warm bread basket at Fajr in Jasmine Lane?',
+          'Grandpa Hussam Al-Zahid smiled and said, Growing with knowledge and shining with good character—and that ends our tale! As for the mystery of the warm bread basket at Fajr in Jasmine Lane... I will tell you that one next time!',
+        ].join('\n'),
       },
     ],
-    grandpaQuestionAr: 'لماذا شعر الزرزور «برق» بالسعادة الحقيقية فقط بعد أن أعاد الخاتم إلى الجدة؟',
-    grandpaQuestionEn: 'Why did little Barq only feel truly happy AFTER returning the silver ring to Grandma?',
-    heartSparkAr: 'لا نأخذ شيئاً ليس لنا أبداً، وإذا أخطأنا فإن الاعتذار وإعادة الحقوق يملأ القلب نوراً وفرحاً.',
-    heartSparkEn: 'We never take what isn’t ours—and fixing a mistake by returning what belongs to others fills the heart with light.',
-    keywords: ['الأمانة', 'إصلاح الخطأ', 'الخاتم', 'الطائر', 'الاعتذار', 'honesty', 'ring', 'bird'],
+    grandpaQuestionAr: 'لو أخدت حاجة من غير ما تاخد بالك أو غلطت في حق صاحبك، إيه أحلى طريقة تصلّح بيها الغلط؟',
+    grandpaQuestionEn: 'If you ever take something by mistake or wrong a friend, what is the best way to make it right?',
+    heartSparkAr: 'الشجاع الحقيقي لا يتمادى في الخطأ... بل يصلحه فوراً ويرد الحقوق لأصحابها.',
+    heartSparkEn: 'A true hero never hides a mistake—they fix it right away and return every right.',
+    nextStoryId: 'tale-20-secret-bread-basket',
+    nextStoryLabelAr: 'الحدوتة الجاية: لغز سلة الخبز الدافئ عند الفجر',
+    nextStoryLabelEn: 'Next Tale: The Mystery of the Warm Bread Basket at Fajr',
+    keywords: ['الزرزور', 'الخاتم', 'إصلاح الخطأ', 'الاستئذان', 'جدو حسام', 'starling', 'ring'],
   },
 ];

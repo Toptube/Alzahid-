@@ -21,6 +21,7 @@ import { QURAN_STORIES } from '../data/quranStoriesData';
 import { KIDS_ILLUSTRATED_QURAN_STORIES } from '../data/budsQuranIllustratedStories';
 import { QURAN_CINEMA_EPISODES } from '../data/budsQuranCinemaData';
 import { BEDTIME_TALES } from '../data/budsBedtimeTalesData';
+import { BRAAEM_GRANDPA_STORIES } from '../data/braaemAlZahidStories';
 import {
   KIDS_HADITH_MISSIONS,
   KIDS_HERO_MANNERS,
@@ -1213,6 +1214,129 @@ export function searchRafiqiEncyclopediaBrain(params: {
           introEn: 'Here is this official episode from Ramadan Classics with its written translated script:',
         });
       }
+    }
+  }
+
+  // 0d2e-bis. Mushaf Al-Zahid Full Feature Guide (604 pages, 30 Reciters, 5 Riwayat, Tajweed, Tahajjud, 8 Tafsirs + Shaarawi, Offline, Fullscreen, Auto-Scroll)
+  const asksMushafFeatures =
+    fuzzyContainsPhrase(normRaw, 'مصحف الزاهد') ||
+    fuzzyContainsPhrase(normRaw, 'مصحف التهجد') ||
+    fuzzyContainsPhrase(normRaw, 'قيام الليل') ||
+    fuzzyContainsPhrase(normRaw, 'مصحف التجويد') ||
+    fuzzyContainsPhrase(normRaw, 'المصحف الملون') ||
+    fuzzyContainsPhrase(normRaw, 'رواية ورش') ||
+    fuzzyContainsPhrase(normRaw, 'رواية قالون') ||
+    fuzzyContainsPhrase(normRaw, 'رواية شعبة') ||
+    fuzzyContainsPhrase(normRaw, 'رواية الدوري') ||
+    fuzzyContainsPhrase(normRaw, 'الروايات') ||
+    fuzzyContainsPhrase(normRaw, 'تحميل المصحف') ||
+    fuzzyContainsPhrase(normRaw, 'اوفلاين') ||
+    fuzzyContainsPhrase(normRaw, 'المتشابهات') ||
+    fuzzyContainsPhrase(normRaw, 'سجدات التلاوة') ||
+    fuzzyContainsPhrase(normRaw, 'احكام التلاوة') ||
+    rawLower.includes('tahajjud') ||
+    rawLower.includes('tajweed') ||
+    rawLower.includes('warsh') ||
+    rawLower.includes('qaloon') ||
+    rawLower.includes('mushaf al-zahid');
+
+  if (asksMushafFeatures) {
+    newEncHits.push({
+      id: 'tool:quran:mushaf-zahid-guide',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'مصحف الزاهد الميسر · الدليل الكامل' : 'Al-Zahid Easy Mushaf · Complete Guide',
+      reference: isAr
+        ? '٦٠٤ صفحة · ٣٠ قارئاً · ٥ روايات · التجويد الملون · وضع التهجد · ٨ تفاسير والشعراوي بـ ٩ لغات'
+        : '604 Pages · 30 Reciters · 5 Riwayat · Tajweed Colors · Tahajjud Mode · 8 Tafsirs + Shaarawy in 9 Languages',
+      snippet: isAr
+        ? 'يضم مصحف الزاهد الميسر: ٣٠ قارئاً (يتصدرهم قراء مصر الكبار مثل المنشاوي ومحمد جبريل والحصري وعبد الباسط)، و٥ روايات (حفص، ورش، قالون، شعبة، الدوري) مع تلوين أحكام التجويد في جميع الروايات، ووضع مصحف التهجد لقيام الليل بخط كبير ومنع إطفاء الشاشة، والتمرير التلقائي بـ ٤ سرعات، والتكبير لملء الشاشة، والمتشابهات القرآنية وسجدات التلاوة، و٨ كتب تفسير مع خواطر الشعراوي مترجمة لـ ٩ لغات، والتحميل للعمل بدون إنترنت.'
+        : 'Al-Zahid Easy Mushaf features 604 pages, 30 reciters, 5 authentic Riwayat (Hafs, Warsh, Qaloon, Shu’bah, Ad-Duri) with Tajweed color-coding across all Riwayat, Tahajjud night-prayer mode with Screen Wake Lock, 4-speed smooth auto-scroll, fullscreen reading, Mutashabihat & Sajdah markers, 8 Tafsir books + Sheikh Al-Shaarawy reflections in 9 languages, and full offline download.',
+      route: { view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' },
+      score: 295,
+      introAr: 'إليك «مصحف الزاهد الميسر» بكل مميزاته الجديدة والمتكاملة:',
+      introEn: 'Here is Al-Zahid Easy Mushaf with all its complete interactive features:',
+    });
+  }
+
+  // 0d2e-ter. Grandpa Hussam Al-Zahid's Official Illustrated Storybooks (براعم الزاهد — سلسلة عالم الحيوان في القرآن: نمولة وتوتو، النحلة عسولة، الهدهد الشجاع)
+  const asksGrandpaStoriesIntent =
+    fuzzyContainsPhrase(normRaw, 'جدو حسام') ||
+    fuzzyContainsPhrase(normRaw, 'حسام الزاهد') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت جدو') ||
+    fuzzyContainsPhrase(normRaw, 'حواديت براعم') ||
+    fuzzyContainsPhrase(normRaw, 'نمولة') ||
+    fuzzyContainsPhrase(normRaw, 'نمولة وتوتو') ||
+    fuzzyContainsPhrase(normRaw, 'توتو') ||
+    fuzzyContainsPhrase(normRaw, 'عسولة') ||
+    fuzzyContainsPhrase(normRaw, 'النحلة عسولة') ||
+    fuzzyContainsPhrase(normRaw, 'الهدهد الشجاع') ||
+    fuzzyContainsPhrase(normRaw, 'عالم الحيوان في القران') ||
+    fuzzyContainsPhrase(normRaw, 'نكبر بالعلم ونحلو بالاخلاق') ||
+    fuzzyContainsPhrase(normRaw, 'ديدو') ||
+    fuzzyContainsPhrase(normRaw, 'لولو') ||
+    fuzzyContainsPhrase(normRaw, 'ايمي') ||
+    fuzzyContainsPhrase(normRaw, 'نانا') ||
+    fuzzyContainsPhrase(normRaw, 'ميمو') ||
+    fuzzyContainsPhrase(normRaw, 'ميرا') ||
+    rawLower.includes('namoula') ||
+    rawLower.includes('asoula') ||
+    rawLower.includes('hudhud') ||
+    rawLower.includes('grandpa hussam');
+
+  if (asksGrandpaStoriesIntent) {
+    newEncHits.push({
+      id: 'tool:buds:grandpa-stories:hub',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · عالم الحكايات' : 'Al-Zahid Buds · World of Tales',
+      reference: isAr
+        ? 'عالم الحكايات — ٣٦ حدوتة مصوّرة مع جدو حسام الزاهد (تبدأ بنمولة وتوتو · النحلة عسولة · الهدهد الشجاع)'
+        : 'World of Tales — 36 Illustrated Stories with Grandpa Hussam Al-Zahid (Starting with Namoula & Toto, Asoula the Bee, Brave Hoopoe)',
+      snippet: isAr
+        ? 'عالم الحكايات المصوّر في براعم الزاهد: ٣٦ حدوتة دافئة مع جدو حسام الزاهد وأحفاده الستة (ديدو، لولو، إيمي، نانا، ميمو، ميرا) تحت شعار «نكبر بالعلم ونحلو بالأخلاق»، تبدأ بـ ١) حدوتة نمولة وتوتو، ٢) حدوتة النحلة عسولة، ٣) حدوتة الهدهد الشجاع وتستمر بـ ٣٣ حدوتة مصوّرة متصلة.'
+        : 'Al-Zahid Buds World of Tales: 36 illustrated stories with Grandpa Hussam Al-Zahid and his 6 grandkids (Dido, Lolo, Emy, Nana, Mimo, Mira) starting with Namoula & Toto, Asoula the Bee, and The Brave Hoopoe.',
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
+      score: 315,
+      introAr: 'إليك «عالم الحكايات» المصوّر في براعم الزاهد مع جدو حسام الزاهد (نكبر بالعلم ونحلو بالأخلاق):',
+      introEn: 'Here is the illustrated World of Tales in Al-Zahid Buds with Grandpa Hussam Al-Zahid:',
+    });
+  }
+
+  for (const gs of BRAAEM_GRANDPA_STORIES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${gs.title.ar} ${gs.title.en}`,
+      subtitle: `${gs.subtitleAr} ${gs.subtitleEn} ${gs.keywords.join(' ')}`,
+      body: `${gs.moralAr} ${gs.moralEn} ${gs.surahNameAr}`,
+    });
+    const kwHit = gs.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return (
+        nkw.length >= 3 &&
+        !['براعم الزاهد', 'جدو حسام', 'عالم الحيوان في القران'].includes(nkw) &&
+        fuzzyContainsPhrase(normRaw, nkw)
+      );
+    });
+    const titleHit =
+      fuzzyContainsPhrase(normRaw, normalizeArabicText(gs.title.ar)) ||
+      rawLower.includes(gs.title.en.toLowerCase());
+    if (kwHit || titleHit || (asksGrandpaStoriesIntent && (m?.score || 0) >= 18)) {
+      newEncHits.push({
+        id: `tool:buds:grandpa:${gs.id}`,
+        kind: 'quran',
+        surahNumber: gs.surah,
+        ayahNumber: gs.ayah,
+        sectionLabel: isAr ? 'براعم الزاهد · عالم الحكايات' : 'Al-Zahid Buds · World of Tales',
+        reference: `${isAr ? gs.title.ar : gs.title.en} · ${isAr ? gs.surahNameAr : gs.surahNameEn}`,
+        snippet: trimClean(
+          isAr
+            ? `${gs.subtitleAr} — رسالة جدو حسام: ${gs.moralAr} — ﴿${gs.verseAr}﴾`
+            : `${gs.subtitleEn} — Moral: ${gs.moralEn}`,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${gs.id}` },
+        score: (m?.score || 0) + (titleHit ? 160 : 0) + (kwHit ? 145 : 0) + 195,
+        introAr: `إليك «${gs.title.ar}» المصوّرة كاملة من عالم الحكايات مع جدو حسام الزاهد:`,
+        introEn: `Here is "${gs.title.en}" from World of Tales with Grandpa Hussam Al-Zahid:`,
+      });
     }
   }
 

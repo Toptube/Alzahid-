@@ -23,7 +23,7 @@ import {
   saveBrowserPushPrefs,
   type BrowserPushPermissionStatus,
 } from '../../lib/browserPushService';
-import { OPEN_RAFIQI_REPLY_EVENT } from '../ZahedChatbotWidget';
+const OPEN_RAFIQI_REPLY_EVENT = 'zahed:open-rafiqi-reply';
 
 function readRecentCommunityMessages(): Array<{ id: string; senderName: string; text: string }> {
   try {

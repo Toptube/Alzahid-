@@ -33,6 +33,12 @@ interface ReferenceReciter {
 
 const REFERENCE_RECITERS: ReferenceReciter[] = [
   {
+    id: 'ar.husary-muallim',
+    everyAyahFolder: 'Husary_Muallim_128kbps',
+    nameAr: 'الشيخ محمود خليل الحصري (المصحف المعلم)',
+    nameEn: 'Sheikh Mahmoud Al-Husary (Muallim - Teaching)',
+  },
+  {
     id: 'ar.husary',
     everyAyahFolder: 'Husary_128kbps',
     nameAr: 'الشيخ محمود خليل الحصري (مرتّل)',
@@ -90,11 +96,12 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
     initialSurah >= 1 && initialSurah <= 114 ? initialSurah : 1
   );
   const [selectedAyahNum, setSelectedAyahNum] = useState<number>(Math.max(1, initialAyah));
-  const [reciterId, setReciterId] = useState<string>('ar.husary');
+  const [reciterId, setReciterId] = useState<string>('ar.husary-muallim');
   const [surahAyahs, setSurahAyahs] = useState<SimpleAyah[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [lastAyahDurationMs, setLastAyahDurationMs] = useState<number>(4000);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -241,7 +248,17 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
         setIsPlaying(false);
         return;
       }
-      audio.onended = () => setIsPlaying(false);
+      audio.onloadedmetadata = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setLastAyahDurationMs(Math.round(audio.duration * 1000));
+        }
+      };
+      audio.onended = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setLastAyahDurationMs(Math.round(audio.duration * 1000));
+        }
+        setIsPlaying(false);
+      };
       audio.onerror = () => tryIdx(idx + 1);
       audio.src = candidates[idx];
       const p = audio.play();
@@ -455,7 +472,9 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
           ayahNumber={activeAyah.numberInSurah}
           ayahText={activeAyah.text}
           isAyahPlaying={isPlaying}
+          lastAyahDurationMs={lastAyahDurationMs}
           onPlayActiveAyah={handleTogglePlayAyah}
+          onStopActiveAyah={stopAudio}
           defaultTab="voice"
           onJumpToAyah={(targetSurah, targetAyah) => {
             stopAudio();

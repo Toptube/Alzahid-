@@ -9,11 +9,32 @@ export const HANDSFREE_PAGE_CONTROL_EVENT = 'zahed:handsfree-page-control';
 export const ACCESSIBLE_SILENCE_MS = 3000; // Minimum 3 seconds silence before auto-send
 
 export interface HandsFreePageControlDetail {
-  action: 'next_page' | 'prev_page' | 'goto_ayah' | 'read_current' | 'open_tafsir';
+  action:
+    | 'next_page'
+    | 'prev_page'
+    | 'goto_ayah'
+    | 'goto_page'
+    | 'read_current'
+    | 'open_tafsir'
+    | 'toggle_tajweed'
+    | 'toggle_tahajjud'
+    | 'toggle_fullscreen'
+    | 'toggle_autoscroll'
+    | 'set_riwayah'
+    | 'open_offline'
+    | 'open_tajweed_rules'
+    | 'play_current_page'
+    | 'pause_mushaf_audio';
   surahNumber?: number;
   fromAyah?: number;
   toAyah?: number;
+  pageNumber?: number;
   tafsirEdition?: string;
+  riwayah?: 'hafs' | 'warsh' | 'qaloon' | 'shubah' | 'doori';
+  tajweedEnabled?: boolean;
+  fullscreenEnabled?: boolean;
+  autoScrollStop?: boolean;
+  tajweedTab?: 'tajweed' | 'waqf' | 'sajdah';
 }
 
 export function loadAccessibleVoiceMode(): boolean {
@@ -89,7 +110,14 @@ export type VoiceCommandAction =
     }
   | {
       kind: 'read_story_now';
-      storyType: 'bedtime' | 'quran-stories';
+      storyType: 'grandpa-stories' | 'bedtime' | 'quran-stories';
+      storyId?: 'namoula-toto' | 'bee-asoula' | 'brave-hudhud';
+    }
+  | {
+      kind: 'mushaf_control';
+      detail: HandsFreePageControlDetail;
+      confirmAr: string;
+      confirmEn: string;
     }
   | {
       kind: 'read_school_radio';
@@ -764,6 +792,161 @@ export function resolveVoiceNavigationCommand(
       return { kind: 'page_flip', direction: 'prev' };
     }
 
+    // 2a-1b. Complete Hands-Free Mushaf Al-Zahid & Active Page Controls (Strictly Hands-Free ONLY!)
+    // Read current page aloud (works for both Baraem Al-Zahid storybooks and Mushaf Al-Zahid)
+    if (
+      /(اقرا الصفحة الحالية|اقرأ الصفحة الحالية|اقرا الصفحة دي|اقرأ الصفحة دي|اقرا هذه الصفحة|اقرأ هذه الصفحة|اسمع الصفحة الحالية|اسمع الصفحة دي|read current page|read this page)/.test(
+        norm
+      )
+    ) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'read_current' },
+        confirmAr: 'حاضر، بشغّلك قراءة الصفحة الحالية الآن.',
+        confirmEn: 'Reading the current page aloud now.',
+      };
+    }
+
+    // Jump to exact Mushaf page (1..604): "افتح صفحة 250 في المصحف", "روح صفحة ١٠٠"
+    const westernDigitsText = rawText.replace(/[٠-٩]/g, (d) =>
+      String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    );
+    const pageNumMatch = westernDigitsText.match(
+      /(?:صفحة|صفحه|page)\s*(?:رقم\s*)?(\d{1,3})/i
+    );
+    if (pageNumMatch) {
+      const pNum = parseInt(pageNumMatch[1], 10);
+      if (pNum >= 1 && pNum <= 604) {
+        return {
+          kind: 'mushaf_control',
+          detail: { action: 'goto_page', pageNumber: pNum },
+          confirmAr: `حاضر، فتحتلك صفحة ${pNum} في مصحف الزاهد الميسر الآن.`,
+          confirmEn: `Opened page ${pNum} in Mushaf Al-Zahid.`,
+        };
+      }
+    }
+
+    // Toggle / enable / disable Tajweed Colored Mushaf (works across all 5 Riwayat!)
+    if (
+      /(مصحف التجويد|المصحف الملون|التجويد الملون|تلوين التجويد|الوان التجويد|tajweed mode|color tajweed|colored mushaf)/.test(
+        norm
+      )
+    ) {
+      const wantsDisable = /(اقفل|اغلق|الغي|إلغاء|وقف|اطفي|disable|turn off|off)/.test(norm);
+      const wantsEnable = /(شغل|افتح|فعل|فعّل|enable|turn on|on)/.test(norm);
+      const tajweedEnabled = wantsDisable ? false : wantsEnable ? true : undefined;
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_tajweed', tajweedEnabled },
+        confirmAr:
+          tajweedEnabled === false
+            ? 'حاضر، رجّعتلك المصحف للرسم العثماني العادي بدون تلوين.'
+            : 'حاضر، فعّلتلك مصحف التجويد الملون بالرسم العثماني الواضح.',
+        confirmEn:
+          tajweedEnabled === false
+            ? 'Switched back to standard Uthmani script.'
+            : 'Enabled Color-Coded Tajweed Mushaf.',
+      };
+    }
+
+    // Switch Riwayah (Hafs / Warsh / Qaloon / Shubah / Doori)
+    if (/(رواية|روايه|ريواية|قراءة|riwayah|warsh|qaloon|shubah|doori|hafs)/.test(norm)) {
+      const riwayahMap: Array<{
+        id: 'hafs' | 'warsh' | 'qaloon' | 'shubah' | 'doori';
+        re: RegExp;
+        ar: string;
+        en: string;
+      }> = [
+        { id: 'warsh', re: /(ورش|warsh)/i, ar: 'رواية ورش عن نافع', en: 'Warsh an Nafi' },
+        { id: 'qaloon', re: /(قالون|qaloon|qalun)/i, ar: 'رواية قالون عن نافع', en: 'Qaloon an Nafi' },
+        { id: 'shubah', re: /(شعبة|شعبه|shubah|shuba)/i, ar: 'رواية شعبة عن عاصم', en: 'Shubah an Asim' },
+        { id: 'doori', re: /(الدوري|دوري|doori|duri)/i, ar: 'رواية الدوري عن أبي عمرو', en: 'Ad-Doori an Abi Amr' },
+        { id: 'hafs', re: /(حفص|hafs)/i, ar: 'رواية حفص عن عاصم', en: 'Hafs an Asim' },
+      ];
+      for (const r of riwayahMap) {
+        if (r.re.test(norm) || r.re.test(rawLower)) {
+          return {
+            kind: 'mushaf_control',
+            detail: { action: 'set_riwayah', riwayah: r.id },
+            confirmAr: `حاضر، حوّلتلك مصحف الزاهد إلى ${r.ar} الآن.`,
+            confirmEn: `Switched Mushaf Al-Zahid to ${r.en}.`,
+          };
+        }
+      }
+    }
+
+    // Tahajjud / Qiyam Al-Layl Night Reading Mode
+    if (/(وضع التهجد|التهجد|قيام الليل|مصحف التهجد|tahajjud mode|qiyam mode)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_tahajjud' },
+        confirmAr: 'حاضر، بدّلتلك وضع التهجد وقيام الليل المريح للعين في المصحف.',
+        confirmEn: 'Toggled Tahajjud Night Reading mode in the Mushaf.',
+      };
+    }
+
+    // Fullscreen / Expand / Minimize Mushaf
+    if (/(كبر المصحف|كبّر المصحف|ملء الشاشة|شاشة كاملة|ملي الشاشة|fullscreen mushaf|expand mushaf)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_fullscreen', fullscreenEnabled: true },
+        confirmAr: 'حاضر، فتحتلك المصحف بملء الشاشة للقراءة المريحة.',
+        confirmEn: 'Expanded the Mushaf to full screen.',
+      };
+    }
+    if (/(صغر المصحف|صغّر المصحف|اخرج من ملء الشاشة|الغاء ملء الشاشة|exit fullscreen|minimize mushaf)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_fullscreen', fullscreenEnabled: false },
+        confirmAr: 'حاضر، خرجتلك من وضع ملء الشاشة في المصحف.',
+        confirmEn: 'Exited full-screen Mushaf view.',
+      };
+    }
+
+    // 4-Speed Auto-Scroll inside Mushaf
+    if (/(وقف التمرير|اوقف التمرير|اقفل التمرير|ايقاف التمرير|stop auto scroll|stop scrolling)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_autoscroll', autoScrollStop: true },
+        confirmAr: 'حاضر، وقّفتلك التمرير التلقائي في المصحف.',
+        confirmEn: 'Stopped Mushaf auto-scroll.',
+      };
+    }
+    if (/(التمرير التلقائي|شغل التمرير|سرع التمرير|سرّع التمرير|تحريك الصفحة تلقائي|auto scroll)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'toggle_autoscroll' },
+        confirmAr: 'حاضر، غيّرتلك سرعة التمرير التلقائي في المصحف من موضعك الحالي.',
+        confirmEn: 'Adjusted Mushaf auto-scroll speed from your current position.',
+      };
+    }
+
+    // Mushaf Tajweed / Sajdah / Waqf Guides & Offline Downloads
+    if (/(سجدات التلاوة|مواضع السجود|السجدات في المصحف|sajdah verses|sajdah guide)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'open_tajweed_rules', tajweedTab: 'sajdah' },
+        confirmAr: 'حاضر، فتحتلك دليل سجدات التلاوة الـ ١٥ داخل المصحف.',
+        confirmEn: 'Opened the 15 Sajdah verses guide inside the Mushaf.',
+      };
+    }
+    if (/(احكام التلاوة|احكام التجويد|دليل التجويد|tajweed rules|tajweed guide)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'open_tajweed_rules', tajweedTab: 'tajweed' },
+        confirmAr: 'حاضر، فتحتلك دليل أحكام التلاوة والتجويد داخل المصحف.',
+        confirmEn: 'Opened the Tajweed rules guide inside the Mushaf.',
+      };
+    }
+    if (/(تحميل المصحف|اوفلاين المصحف|تحميلات المصحف|التحميلات الاوفلاين|mushaf offline|download mushaf)/.test(norm)) {
+      return {
+        kind: 'mushaf_control',
+        detail: { action: 'open_offline' },
+        confirmAr: 'حاضر، فتحتلك نافذة التحميل والأوفلاين داخل مصحف الزاهد.',
+        confirmEn: 'Opened Offline Downloads inside Mushaf Al-Zahid.',
+      };
+    }
+
     // 2a-2. Source Rejection / Correction ("لا مش هو ده شوف لي غيره", "لا أنا أقصد [كذا]")
     const meantMatch = rawText
       .trim()
@@ -1003,9 +1186,21 @@ export function resolveVoiceNavigationCommand(
     }
   }
 
-  // 2f. Direct Story / School Radio Reading Request
+  // 2f. Direct Story / Grandpa Hussam Baraem Al-Zahid / School Radio Reading Request
+  if (/(نمولة وتوتو|نموله وتوتو|حدوتة نمولة|حدوته نموله|قصة نمولة|قصه نموله|حكاية نمولة|namoula|toto)/.test(norm) || /(namoula|toto)/i.test(rawLower)) {
+    return { kind: 'read_story_now', storyType: 'grandpa-stories', storyId: 'namoula-toto' };
+  }
+  if (/(النحلة عسولة|النحله عسوله|حدوتة عسولة|حدوته عسوله|قصة عسولة|قصه عسوله|حدوتة النحلة|حدوته النحله|قصة النحلة|asoula|bee asoula)/.test(norm) || /(asoula|bee asoula)/i.test(rawLower)) {
+    return { kind: 'read_story_now', storyType: 'grandpa-stories', storyId: 'bee-asoula' };
+  }
+  if (/(الهدهد الشجاع|حدوتة الهدهد|حدوته الهدهد|قصة الهدهد|قصه الهدهد|حكاية الهدهد|brave hudhud|hudhud story)/.test(norm) || /(brave hudhud|hudhud)/i.test(rawLower)) {
+    return { kind: 'read_story_now', storyType: 'grandpa-stories', storyId: 'brave-hudhud' };
+  }
+  if (/(حواديت جدو|حدوتة جدو|حدوته جدو|قصص جدو|جدو حسام|grandpa hussam|grandpa stories)/.test(norm) || /(grandpa hussam|grandpa stories)/i.test(rawLower)) {
+    return { kind: 'read_story_now', storyType: 'grandpa-stories' };
+  }
   if (
-    /(احكي لي حكاية|احكيلي حكاية|احكي لي قصة|احكيلي قصة|اقرا لي حكاية|اقرأ لي حكاية|اقرا لي قصة|اقرأ لي قصة|tell me a story|read me a story|bedtime story)/.test(
+    /(احكي لي حدوتة|احكيلي حدوتة|احكيلي حدوته|احكي لي حكاية|احكيلي حكاية|احكي لي قصة|احكيلي قصة|اقرا لي حكاية|اقرأ لي حكاية|اقرا لي قصة|اقرأ لي قصة|tell me a story|read me a story|bedtime story)/.test(
       norm
     ) &&
     !norm.includes('نبي') &&
@@ -1014,7 +1209,11 @@ export function resolveVoiceNavigationCommand(
     !norm.includes('يوسف')
   ) {
     const isQuranStory = norm.includes('قران') || norm.includes('القران') || rawLower.includes('quran');
-    return { kind: 'read_story_now', storyType: isQuranStory ? 'quran-stories' : 'bedtime' };
+    const isHadouta = /(حدوتة|حدوته|براعم|جدو)/.test(norm);
+    return {
+      kind: 'read_story_now',
+      storyType: isHadouta ? 'grandpa-stories' : isQuranStory ? 'quran-stories' : 'bedtime',
+    };
   }
   if (
     /(اقرا لي اذاعة|اقرأ لي اذاعة|اذاعة اليوم|اذاعة مدرسية|الإذاعة المدرسية|الاذاعة المدرسية|school radio)/.test(
@@ -1326,7 +1525,7 @@ export function resolveVoiceNavigationCommand(
       confirmEn: 'Opened the Grand Scholars Library.',
     },
     {
-      patterns: ['عالم الحكايات', 'حكايات قبل النوم', 'حواديت', 'world of tales', 'bedtime tales'],
+      patterns: ['حواديت جدو حسام', 'حواديت جدو', 'جدو حسام', 'حدوتة نمولة', 'النحلة عسولة', 'الهدهد الشجاع', 'عالم الحكايات', 'حكايات قبل النوم', 'حواديت', 'world of tales', 'bedtime tales', 'grandpa stories'],
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
       confirmAr: 'فتحتلك عالم الحكايات المصوّر في براعم الزاهد.',
       confirmEn: 'Opened the World of Tales in Al-Zahid Buds.',

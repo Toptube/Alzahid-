@@ -81,12 +81,26 @@
           }
           document.documentElement.lang = chosen;
           document.documentElement.dir = chosen === 'ar' ? 'rtl' : 'ltr';
+          if (
+            'serviceWorker' in navigator &&
+            (location.hostname === 'localhost' || location.hostname.indexOf('ais-dev-') === 0)
+          ) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              for (var r = 0; r < regs.length; r++) regs[r].unregister();
+            }).catch(function () {});
+          }
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#faf7f1;color:#0d2f3b;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;">
+        <div style="width:52px;height:52px;border-radius:16px;background:#0d2f3b;color:#e7cf98;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;box-shadow:0 8px 24px rgba(13,47,59,0.16);">ز</div>
+        <div style="font-size:18px;font-weight:700;">موسوعة الزاهد</div>
+        <div style="font-size:13px;opacity:0.7;">جارٍ التحميل...</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

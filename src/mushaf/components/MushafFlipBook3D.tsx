@@ -50,6 +50,8 @@ interface MushafFlipBook3DProps {
   onToggleFullScreen?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
+  isAudioPlaying?: boolean;
+  onQuickToggleAudio?: () => void;
 }
 
 interface FlipAnimState {
@@ -100,6 +102,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
   onToggleFullScreen,
   onZoomIn,
   onZoomOut,
+  isAudioPlaying = false,
+  onQuickToggleAudio,
 }) => {
   const bookRef = useRef<HTMLDivElement | null>(null);
   const animFrameRef = useRef<number>(0);
@@ -523,6 +527,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onToggleFullScreen={onToggleFullScreen}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
+                isAudioPlaying={isAudioPlaying}
+                onQuickToggleAudio={onQuickToggleAudio}
                 disableAutoTurn={isDesktopSpread && Boolean(displayedLeftPage)}
                 compact
               />
@@ -605,6 +611,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onToggleFullScreen={onToggleFullScreen}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
+                isAudioPlaying={isAudioPlaying}
+                onQuickToggleAudio={onQuickToggleAudio}
                 compact
               />
             ) : (

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -42,7 +42,9 @@ import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
-import { ZahedChatbotWidget } from './ZahedChatbotWidget';
+const ZahedChatbotWidget = lazy(() =>
+  import('./ZahedChatbotWidget').then((m) => ({ default: m.ZahedChatbotWidget }))
+);
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
 import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
@@ -91,7 +93,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [rafiqiReady, setRafiqiReady] = useState(false);
   useBodyScrollLock(mobileDrawerOpen || offlineModalOpen);
+
+  // Mount Rafiqi asynchronously right after initial paint so its encyclopedia brain never blocks page load
+  useEffect(() => {
+    const activate = () => setRafiqiReady(true);
+    const timer = window.setTimeout(activate, 700);
+    window.addEventListener('zahed:open-rafiqi-reply', activate, { once: true });
+    window.addEventListener('zahed:open-rafiqi-school-radio', activate, { once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('zahed:open-rafiqi-reply', activate);
+      window.removeEventListener('zahed:open-rafiqi-school-radio', activate);
+    };
+  }, []);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const currentLocaleDef = LOCALE_MAP[locale];
 
@@ -1764,7 +1780,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       </div>
 
       <BackgroundQuranBar />
-      <ZahedChatbotWidget />
+      {rafiqiReady && (
+        <Suspense fallback={null}>
+          <ZahedChatbotWidget />
+        </Suspense>
+      )}
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
       <WorshipOnboardingModal />

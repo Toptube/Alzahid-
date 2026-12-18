@@ -13,7 +13,9 @@
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
+    "@types/compression": "^1.8.1",
     "@types/three": "^0.187.0",
+    "compression": "^1.8.2",
     "express": "^4.21.2",
     "mp4-muxer": "^5.2.2",
     "msedge-tts": "^2.1.1",

@@ -10,7 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { HANDSFREE_PAGE_CONTROL_EVENT } from '../lib/accessibleVoiceMode';
-import { notifyExternalAudioStarted } from '../lib/offlineSpeechService';
+import {
+  getOfflineSpeechSnapshot,
+  notifyExternalAudioStarted,
+  stopOfflineSpeech,
+  toggleSpeakArabicOffline,
+} from '../lib/offlineSpeechService';
 import { HifzKhatmahModal } from './components/HifzKhatmahModal';
 import { IndexSearchModal } from './components/IndexSearchModal';
 import { MushafFlipBook3D } from './components/MushafFlipBook3D';
@@ -18,7 +23,11 @@ import { MushafGuidedTourModal } from './components/MushafGuidedTourModal';
 import { MushafLocaleWrapper } from './components/MushafLocaleWrapper';
 import { MushafPage2D } from './components/MushafPage2D';
 import { MutashabihatModal } from './components/MutashabihatModal';
-import { MiniAudioBar, TafsirBottomSheet } from './components/TafsirAudioBar';
+import {
+  EchoPauseStatus,
+  MiniAudioBar,
+  TafsirBottomSheet,
+} from './components/TafsirAudioBar';
 import { TajweedRulesModal } from './components/TajweedRulesModal';
 import { ThemeLabDrawer } from './components/ThemeLabDrawer';
 import { VerseStudioModal } from './components/VerseStudioModal';
@@ -42,6 +51,17 @@ import {
   loadOfflineConfig,
   saveOfflineConfig,
 } from './services/offlineStorage';
+import {
+  computeQuranWordAcousticWeight,
+  fetchMp3QuranAyahTimings,
+  fetchWeightedSurahAyahTimings,
+  findUnifiedReciter,
+  isQuranPauseOnlyToken,
+  loadFavoriteReciterIds,
+  Mp3QuranAyahTiming,
+  resolveMushafReciterAudio,
+  toggleFavoriteReciterId,
+} from './services/mushafReciterCatalog';
 import {
   fetchChapterWordSegments,
   fetchMushafPage,
@@ -78,6 +98,8 @@ const BOOKMARKS_STORAGE_KEY = 'zahid_mushaf_bookmarks_v1';
 const KHATMAH_STORAGE_KEY = 'zahid_mushaf_khatmah_v1';
 const TOUR_SEEN_KEY = 'zahid_mushaf_tour_seen_v1';
 const ACTIVE_VERSE_STORAGE_KEY = 'zahid_mushaf_active_verse_v1';
+const VIEWMODE_MANUAL_AR_KEY = 'zahid_mushaf_viewmode_manual_ar_v1';
+const VIEWMODE_MANUAL_INTL_KEY = 'zahid_mushaf_viewmode_manual_intl_v1';
 
 function getTodayDateStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -343,6 +365,12 @@ export default function App({
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
   const [audioBarOpen, setAudioBarOpen] = useState<boolean>(false);
   const [repeatVerse, setRepeatVerse] = useState<boolean>(false);
+  const [ayahRepeatCount, setAyahRepeatCount] = useState<number>(1);
+  const [echoPauseEnabled, setEchoPauseEnabled] = useState<boolean>(false);
+  const [echoPauseMode, setEchoPauseMode] = useState<'natural' | 'custom'>('natural');
+  const [echoExtraSec, setEchoExtraSec] = useState<number>(0);
+  const [echoCustomSec, setEchoCustomSec] = useState<number>(5);
+  const [echoPauseStatus, setEchoPauseStatus] = useState<EchoPauseStatus | null>(null);
   const [audioLoop, setAudioLoop] = useState<AudioLoopRange | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -354,6 +382,15 @@ export default function App({
     'surahs' | 'juz' | 'search' | 'bookmarks'
   >('surahs');
   const [hifzModalOpen, setHifzModalOpen] = useState(false);
+  const [hifzModalTab, setHifzModalTab] = useState<'hifz' | 'khatmah'>(
+    initialHifzTab,
+  );
+  const [pendingTafsirSpeech, setPendingTafsirSpeech] = useState<{
+    id: string;
+    text: string;
+    lang: string;
+    voiceStyle?: 'scholar';
+  } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -369,6 +406,13 @@ export default function App({
     'tajweed' | 'waqf' | 'sajdah' | null
   >(null);
 
+  const [favoriteReciterIds, setFavoriteReciterIds] = useState<string[]>(() =>
+    loadFavoriteReciterIds(),
+  );
+  const handleToggleFavoriteReciter = useCallback((reciterId: string) => {
+    setFavoriteReciterIds((prev) => toggleFavoriteReciterId(prev, reciterId));
+  }, []);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const triedBackupCdnRef = useRef<boolean>(false);
@@ -376,7 +420,112 @@ export default function App({
   const activeObjectUrlRef = useRef<string | null>(null);
   const playSeqRef = useRef<number>(0);
   const loopIterationRef = useRef<number>(1);
+  const ayahRepeatDoneRef = useRef<number>(1);
+  const echoPauseTimerRef = useRef<number | null>(null);
+  const echoCountdownRef = useRef<number | null>(null);
+  const hifzAutoSwitchedRef = useRef<boolean>(false);
   const wordTimingsMapRef = useRef<Record<string, VerseWordTimingData>>({});
+  const pageChangeFromAudioRef = useRef<boolean>(false);
+  const pendingHighlightVerseRef = useRef<string | null>(null);
+  const surahTimingsRef = useRef<{
+    reciterId: string;
+    surahId: number;
+    timings: Mp3QuranAyahTiming[];
+  } | null>(null);
+  const pendingSurahSeekVerseRef = useRef<{
+    surahId: number;
+    verseNumber: number;
+  } | null>(null);
+  const loadedSurahUrlRef = useRef<string>('');
+  const lastSurahSyncAyahRef = useRef<string>('');
+  const surahEchoBoundaryRef = useRef<string>('');
+  const pendingTafsirSpeechRef = useRef<{
+    id: string;
+    text: string;
+    lang: string;
+    voiceStyle?: 'scholar';
+  } | null>(null);
+
+  useEffect(() => {
+    setHifzModalTab(initialHifzTab);
+  }, [initialHifzTab]);
+
+  const activeReciterMeta = useMemo(
+    () => findUnifiedReciter(settings.reciterId),
+    [settings.reciterId],
+  );
+  const isSurahModeReciter = activeReciterMeta.playbackMode === 'surah';
+
+  const clearEchoPause = useCallback(() => {
+    if (echoPauseTimerRef.current !== null) {
+      window.clearTimeout(echoPauseTimerRef.current);
+      echoPauseTimerRef.current = null;
+    }
+    if (echoCountdownRef.current !== null) {
+      window.clearInterval(echoCountdownRef.current);
+      echoCountdownRef.current = null;
+    }
+    setEchoPauseStatus(null);
+  }, []);
+
+  const clearPendingTafsirSpeech = useCallback(() => {
+    pendingTafsirSpeechRef.current = null;
+    setPendingTafsirSpeech(null);
+  }, []);
+
+  const triggerQueuedTafsirSpeechIfAny = useCallback((): boolean => {
+    const queued = pendingTafsirSpeechRef.current;
+    if (!queued) return false;
+    pendingTafsirSpeechRef.current = null;
+    setPendingTafsirSpeech(null);
+    clearEchoPause();
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+      } catch {
+        // ignore
+      }
+    }
+    setIsPlaying(false);
+    toggleSpeakArabicOffline(queued.id, queued.text, {
+      lang: queued.lang,
+      voiceStyle: queued.voiceStyle || 'scholar',
+      startFromBeginning: true,
+    });
+    return true;
+  }, [clearEchoPause]);
+
+  const handleRequestTafsirSpeech = useCallback(
+    (req: { id: string; text: string; lang: string; voiceStyle?: 'scholar' }) => {
+      if (pendingTafsirSpeechRef.current?.id === req.id) {
+        clearPendingTafsirSpeech();
+        return;
+      }
+      if (getOfflineSpeechSnapshot().speakingId === req.id) {
+        stopOfflineSpeech();
+        return;
+      }
+      const audio = audioRef.current;
+      const quranActivelyReciting =
+        isPlaying && Boolean(audio && !audio.paused && !audio.ended);
+      if (quranActivelyReciting) {
+        stopOfflineSpeech();
+        pendingTafsirSpeechRef.current = req;
+        setPendingTafsirSpeech(req);
+        return;
+      }
+      clearEchoPause();
+      clearPendingTafsirSpeech();
+      toggleSpeakArabicOffline(req.id, req.text, {
+        lang: req.lang,
+        voiceStyle: req.voiceStyle || 'scholar',
+        startFromBeginning: true,
+      });
+    },
+    [isPlaying, clearEchoPause, clearPendingTafsirSpeech],
+  );
+
+  useEffect(() => clearEchoPause, [clearEchoPause]);
 
   const theme = useMemo(() => resolveActiveTheme(settings), [settings]);
 
@@ -490,15 +639,170 @@ export default function App({
     }
   }, [bookmarks]);
 
-  const updateSettings = useCallback((partial: Partial<MushafSettings>) => {
-    setSettings((prev) => ({ ...prev, ...partial }));
+  const updateSettings = useCallback(
+    (partial: Partial<MushafSettings>) => {
+      if (partial.viewMode) {
+        try {
+          localStorage.setItem(
+            locale === 'ar' ? VIEWMODE_MANUAL_AR_KEY : VIEWMODE_MANUAL_INTL_KEY,
+            partial.viewMode,
+          );
+        } catch {
+          // ignore
+        }
+      }
+      setSettings((prev) => {
+        const next: MushafSettings = { ...prev, ...partial };
+        // Keep reading modes strictly consistent: picking a non-Tahajjud theme clears Tahajjud
+        if (partial.themeId && partial.tahajjudMode !== true) {
+          next.tahajjudMode = false;
+        }
+        return next;
+      });
+    },
+    [locale],
+  );
+
+  // Auto-default Verse-by-Verse reading mode for non-Arabic locales; keep standard Mushaf page for Arabic
+  useEffect(() => {
+    try {
+      if (locale !== 'ar') {
+        const manualIntl = localStorage.getItem(VIEWMODE_MANUAL_INTL_KEY) as ViewMode | null;
+        if (manualIntl) {
+          setSettings((prev) =>
+            prev.viewMode === manualIntl
+              ? prev
+              : {
+                  ...prev,
+                  viewMode: manualIntl,
+                  layoutStyle: manualIntl === '2d-study' ? 'study' : 'flowing',
+                },
+          );
+        } else {
+          setSettings((prev) =>
+            prev.viewMode === '2d-study'
+              ? prev
+              : { ...prev, viewMode: '2d-study', layoutStyle: 'study' },
+          );
+        }
+      } else {
+        const manualAr = localStorage.getItem(VIEWMODE_MANUAL_AR_KEY) as ViewMode | null;
+        if (!manualAr) {
+          setSettings((prev) =>
+            prev.viewMode === '2d-study'
+              ? { ...prev, viewMode: '2d-single', layoutStyle: 'flowing' }
+              : prev,
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [locale]);
+
+  const ensureHusaryMuallimForHifz = useCallback(() => {
+    if (hifzAutoSwitchedRef.current) return;
+    hifzAutoSwitchedRef.current = true;
+    setSettings((prev) =>
+      prev.reciterId === 'husary-muallim'
+        ? prev
+        : { ...prev, reciterId: 'husary-muallim' },
+    );
   }, []);
 
-  // Tahajjud / Qiyam Al-Layl Mushaf Mode: saves & restores prior normal settings + activates Wake Lock
-  const handleToggleTahajjud = useCallback(() => {
+  const restorePreTahajjudSnapshot = (
+    prev: MushafSettings,
+    nextScript?: ScriptType,
+  ): MushafSettings => {
     const SNAPSHOT_KEY = 'zahid_mushaf_pre_tahajjud_v1';
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_KEY);
+      if (raw) {
+        const snap = JSON.parse(raw) as Partial<MushafSettings>;
+        return {
+          ...prev,
+          tahajjudMode: false,
+          themeId: snap.themeId || 'royal-zahid-olive',
+          borderId: snap.borderId || 'royal-madinah',
+          fontSize: snap.fontSize || 26,
+          fontWeight: snap.fontWeight || 500,
+          lineHeight: snap.lineHeight || 2.02,
+          pageZoom: snap.pageZoom || 1,
+          ...(nextScript ? { scriptType: nextScript } : {}),
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      ...prev,
+      tahajjudMode: false,
+      themeId: 'royal-zahid-olive',
+      borderId: 'royal-madinah',
+      fontSize: 26,
+      fontWeight: 500,
+      lineHeight: 2.02,
+      pageZoom: 1,
+      ...(nextScript ? { scriptType: nextScript } : {}),
+    };
+  };
+
+  // Mutually exclusive Reading Mode selector: Normal vs Tajweed Colored vs Tahajjud
+  const handleSelectReadingMode = useCallback(
+    (mode: 'normal' | 'tajweed' | 'tahajjud') => {
+      const SNAPSHOT_KEY = 'zahid_mushaf_pre_tahajjud_v1';
+      setSettings((prev) => {
+        if (mode === 'tahajjud') {
+          if (!prev.tahajjudMode) {
+            try {
+              localStorage.setItem(
+                SNAPSHOT_KEY,
+                JSON.stringify({
+                  themeId: prev.themeId,
+                  borderId: prev.borderId,
+                  fontSize: prev.fontSize,
+                  fontWeight: prev.fontWeight,
+                  lineHeight: prev.lineHeight,
+                  pageZoom: prev.pageZoom,
+                }),
+              );
+            } catch {
+              // ignore
+            }
+          }
+          return {
+            ...prev,
+            tahajjudMode: true,
+            scriptType: 'uthmani',
+            themeId: 'night-zayti-amber',
+            borderId: 'minimal-focus',
+            fontSize: 34,
+            fontWeight: 700,
+            lineHeight: 2.15,
+            pageZoom: 1.15,
+            viewMode: prev.viewMode === '2d-study' ? '2d-single' : prev.viewMode,
+          };
+        }
+
+        const targetScript: ScriptType = mode === 'tajweed' ? 'tajweed' : 'uthmani';
+        if (prev.tahajjudMode) {
+          return restorePreTahajjudSnapshot(prev, targetScript);
+        }
+        return {
+          ...prev,
+          tahajjudMode: false,
+          scriptType: targetScript,
+        };
+      });
+    },
+    [],
+  );
+
+  // Tahajjud / Qiyam Al-Layl Mushaf Mode toggle (always mutually exclusive with Tajweed)
+  const handleToggleTahajjud = useCallback(() => {
     setSettings((prev) => {
       if (!prev.tahajjudMode) {
+        const SNAPSHOT_KEY = 'zahid_mushaf_pre_tahajjud_v1';
         try {
           localStorage.setItem(
             SNAPSHOT_KEY,
@@ -517,6 +821,7 @@ export default function App({
         return {
           ...prev,
           tahajjudMode: true,
+          scriptType: 'uthmani',
           themeId: 'night-zayti-amber',
           borderId: 'minimal-focus',
           fontSize: 34,
@@ -526,38 +831,20 @@ export default function App({
           viewMode: prev.viewMode === '2d-study' ? '2d-single' : prev.viewMode,
         };
       }
-
-      // Restore previous normal reading settings cleanly
-      try {
-        const raw = localStorage.getItem(SNAPSHOT_KEY);
-        if (raw) {
-          const snap = JSON.parse(raw) as Partial<MushafSettings>;
-          return {
-            ...prev,
-            tahajjudMode: false,
-            themeId: snap.themeId || 'royal-zahid-olive',
-            borderId: snap.borderId || 'royal-madinah',
-            fontSize: snap.fontSize || 26,
-            fontWeight: snap.fontWeight || 500,
-            lineHeight: snap.lineHeight || 2.02,
-            pageZoom: snap.pageZoom || 1,
-          };
-        }
-      } catch {
-        // ignore
-      }
-      return {
-        ...prev,
-        tahajjudMode: false,
-        themeId: 'royal-zahid-olive',
-        borderId: 'royal-madinah',
-        fontSize: 26,
-        fontWeight: 500,
-        lineHeight: 2.02,
-        pageZoom: 1,
-      };
+      return restorePreTahajjudSnapshot(prev);
     });
   }, []);
+
+  const handleChangeHifzMode = useCallback(
+    (mode: HifzMaskMode) => {
+      if (mode !== 'off') {
+        ensureHusaryMuallimForHifz();
+        setEchoPauseEnabled(true);
+      }
+      updateSettings({ hifzMode: mode });
+    },
+    [ensureHusaryMuallimForHifz, updateSettings],
+  );
 
   // Keep device screen awake while Tahajjud mode is active
   useEffect(() => {
@@ -648,6 +935,8 @@ export default function App({
 
   const goToPage = useCallback((page: number, highlightVerseKey?: string) => {
     const safe = Math.max(1, Math.min(604, page));
+    pageChangeFromAudioRef.current = false;
+    pendingHighlightVerseRef.current = highlightVerseKey || null;
     setCurrentPage(safe);
     setPopoverVerseKey(null);
     if (highlightVerseKey) {
@@ -664,6 +953,8 @@ export default function App({
 
   const handleNextPage = useCallback(() => {
     const step = isFlipSpread ? 2 : 1;
+    pageChangeFromAudioRef.current = false;
+    pendingHighlightVerseRef.current = null;
     setPopoverVerseKey(null);
     if (settings.viewMode !== '3d-flip' && settings.pageFlipSound) {
       playPageFlipSound();
@@ -673,6 +964,8 @@ export default function App({
 
   const handlePrevPage = useCallback(() => {
     const step = isFlipSpread ? 2 : 1;
+    pageChangeFromAudioRef.current = false;
+    pendingHighlightVerseRef.current = null;
     setPopoverVerseKey(null);
     if (settings.viewMode !== '3d-flip' && settings.pageFlipSound) {
       playPageFlipSound();
@@ -785,7 +1078,7 @@ export default function App({
     };
   }, [settings.riwayah, allVisibleVerses]);
 
-  // Fetch & sync active word position during live recitation
+  // Fetch & sync active word position during live recitation (supports BOTH ayah-mode & surah-mode reciters!)
   useEffect(() => {
     if (!playingVerse || !isPlaying || !settings.wordSyncEnabled) {
       setActiveWordPosition(null);
@@ -793,48 +1086,119 @@ export default function App({
     }
     let cancelled = false;
     let rafId = 0;
+    const activeReciterId = settings.reciterId;
 
-    fetchChapterWordSegments(settings.reciterId, playingVerse.surahId).then(
-      (map) => {
-        if (!cancelled) {
-          wordTimingsMapRef.current = { ...wordTimingsMapRef.current, ...map };
-        }
-      },
-    );
+    if (!isSurahModeReciter) {
+      fetchChapterWordSegments(activeReciterId, playingVerse.surahId).then(
+        (map) => {
+          if (cancelled || Object.keys(map).length === 0) return;
+          const keyed: Record<string, VerseWordTimingData> = {};
+          for (const [vKey, timing] of Object.entries(map)) {
+            keyed[`${activeReciterId}:${vKey}`] = timing;
+          }
+          wordTimingsMapRef.current = { ...wordTimingsMapRef.current, ...keyed };
+        },
+      );
+    }
+
+    // Build spoken-word acoustic weights (skipping Waqf/pause-only signs & ayah-end markers)
+    // so index (1..N) matches MushafPage2D's spoken word numbering 1-to-1!
+    const spokenWords = playingVerse.words.filter((w) => {
+      if (w.charTypeName === 'end' || w.charTypeName === 'pause') return false;
+      const txt = (w.textUthmani || w.textImlaei || '').trim();
+      return Boolean(txt) && !isQuranPauseOnlyToken(txt);
+    });
+    const fallbackTokens =
+      spokenWords.length === 0
+        ? (playingVerse.textUthmani || '')
+            .trim()
+            .split(/\s+/)
+            .filter((tok) => Boolean(tok) && !isQuranPauseOnlyToken(tok))
+        : [];
+    const wordWeights =
+      spokenWords.length > 0
+        ? spokenWords.map((w) =>
+            computeQuranWordAcousticWeight(w.textUthmani || w.textImlaei || ''),
+          )
+        : fallbackTokens.map((tok) => computeQuranWordAcousticWeight(tok));
+    const spokenCount = wordWeights.length;
+    const totalWordWeight = wordWeights.reduce((sum, n) => sum + n, 0) || 1;
+
+    const computeWordPositionFromProgress = (progress01: number): number | null => {
+      if (spokenCount === 0) return null;
+      const clamped = Math.max(0, Math.min(0.9999, progress01));
+      const target = clamped * totalWordWeight;
+      let acc = 0;
+      for (let i = 0; i < spokenCount; i += 1) {
+        acc += wordWeights[i];
+        if (target <= acc) return i + 1;
+      }
+      return spokenCount;
+    };
 
     const tick = () => {
       if (cancelled) return;
       const audio = audioRef.current;
-      if (audio && audio.duration > 0 && !audio.paused) {
+      if (audio && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.paused) {
         const audioCurrentMs = audio.currentTime * 1000;
         const audioDurationMs = audio.duration * 1000;
-        const timing = wordTimingsMapRef.current[playingVerse.verseKey];
 
-        if (timing && timing.segments.length > 0) {
-          const scale = timing.totalMs / audioDurationMs;
-          const mappedMs = audioCurrentMs * scale;
-          const seg = timing.segments.find(
-            (s) => mappedMs >= s.fromMs && mappedMs <= s.toMs,
-          );
-          if (seg) {
-            setActiveWordPosition(seg.pos);
+        if (isSurahModeReciter) {
+          const timingData = surahTimingsRef.current;
+          const ayahSlice =
+            timingData && timingData.surahId === playingVerse.surahId
+              ? timingData.timings.find((t) => t.ayah === playingVerse.verseNumber)
+              : undefined;
+          let progress = 0;
+          if (ayahSlice && ayahSlice.endMs > ayahSlice.startMs) {
+            const sliceDur = ayahSlice.endMs - ayahSlice.startMs;
+            const margin = Math.min(140, sliceDur * 0.05);
+            progress =
+              (audioCurrentMs - (ayahSlice.startMs + margin)) /
+              Math.max(300, sliceDur - margin * 2);
+          } else {
+            const surah = SURAHS.find((s) => s.id === playingVerse.surahId);
+            const totalVerses = Math.max(1, surah?.versesCount || 1);
+            const sliceMs = audioDurationMs / totalVerses;
+            const startMs = (playingVerse.verseNumber - 1) * sliceMs;
+            progress = (audioCurrentMs - startMs) / Math.max(350, sliceMs);
           }
+          const pos = computeWordPositionFromProgress(progress);
+          if (pos !== null) setActiveWordPosition(pos);
         } else {
-          const words = playingVerse.words.filter((w) => w.charTypeName !== 'end');
-          if (words.length > 0) {
-            const totalChars = words.reduce(
-              (sum, w) => sum + Math.max(1, w.textImlaei.length),
-              0,
+          const timing =
+            wordTimingsMapRef.current[`${activeReciterId}:${playingVerse.verseKey}`];
+          if (timing && timing.segments.length > 0) {
+            const scale = timing.totalMs / audioDurationMs;
+            const mappedMs = audioCurrentMs * scale;
+            let matched = timing.segments.find(
+              (s) => mappedMs >= s.fromMs && mappedMs <= s.toMs,
             );
-            const targetChar = (audio.currentTime / audio.duration) * totalChars;
-            let acc = 0;
-            for (const w of words) {
-              acc += Math.max(1, w.textImlaei.length);
-              if (targetChar <= acc) {
-                setActiveWordPosition(w.position);
-                break;
+            if (!matched) {
+              // Hold the most recent spoken word smoothly across brief inter-word breath gaps
+              for (let i = timing.segments.length - 1; i >= 0; i -= 1) {
+                if (mappedMs >= timing.segments[i].fromMs) {
+                  matched = timing.segments[i];
+                  break;
+                }
               }
+              if (!matched) matched = timing.segments[0];
             }
+            if (matched) {
+              const clampedPos =
+                spokenCount > 0
+                  ? Math.max(1, Math.min(spokenCount, matched.pos))
+                  : matched.pos;
+              setActiveWordPosition(clampedPos);
+            }
+          } else {
+            // Trim leading & trailing silence from per-ayah MP3 before acoustic word interpolation
+            const leadMs = Math.min(260, audioDurationMs * 0.045);
+            const tailMs = Math.min(420, audioDurationMs * 0.09);
+            const effectiveDur = Math.max(300, audioDurationMs - leadMs - tailMs);
+            const progress = (audioCurrentMs - leadMs) / effectiveDur;
+            const pos = computeWordPositionFromProgress(progress);
+            if (pos !== null) setActiveWordPosition(pos);
           }
         }
       }
@@ -846,10 +1210,41 @@ export default function App({
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [playingVerse, isPlaying, settings.wordSyncEnabled, settings.reciterId]);
+  }, [
+    playingVerse,
+    isPlaying,
+    isSurahModeReciter,
+    settings.wordSyncEnabled,
+    settings.reciterId,
+  ]);
 
   const preloadNextAyahAudio = useCallback(
     (surahId: number, verseNumber: number, reciterId: string) => {
+      const resolved = resolveMushafReciterAudio(
+        surahId,
+        verseNumber,
+        reciterId,
+        false,
+        offlineConfig.audioQuality,
+      );
+      if (resolved.mode === 'surah') {
+        const nextSurah = surahId < 114 ? surahId + 1 : null;
+        if (!nextSurah) return;
+        const nextSurahAudio = resolveMushafReciterAudio(
+          nextSurah,
+          1,
+          reciterId,
+          false,
+          offlineConfig.audioQuality,
+        );
+        if (!preloadAudioRef.current) {
+          preloadAudioRef.current = new Audio();
+          preloadAudioRef.current.preload = 'metadata';
+        }
+        preloadAudioRef.current.src = nextSurahAudio.url;
+        return;
+      }
+
       const next = getNextAyahCoordinates(surahId, verseNumber);
       if (!next) return;
       const nextUrl = getAyahAudioUrl(
@@ -876,6 +1271,45 @@ export default function App({
     [offlineConfig.audioQuality, offlineConfig.mode],
   );
 
+  const applySurahSeekForVerse = useCallback(
+    (audio: HTMLAudioElement, surahId: number, verseNumber: number) => {
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      if (verseNumber <= 1) {
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      const timingData = surahTimingsRef.current;
+      if (timingData && timingData.surahId === surahId && timingData.timings.length > 0) {
+        const match = timingData.timings.find((item) => item.ayah === verseNumber);
+        if (match) {
+          const targetSec = Math.max(
+            0,
+            Math.min(audio.duration - 0.3, match.startMs / 1000),
+          );
+          try {
+            audio.currentTime = targetSec;
+          } catch {
+            // ignore
+          }
+          return;
+        }
+      }
+      const surah = SURAHS.find((s) => s.id === surahId);
+      const totalVerses = Math.max(1, surah?.versesCount || 1);
+      const ratio = Math.min(0.98, Math.max(0, (verseNumber - 1) / totalVerses));
+      try {
+        audio.currentTime = ratio * audio.duration;
+      } catch {
+        // ignore
+      }
+    },
+    [],
+  );
+
   const loadAndPlayVerseAudio = useCallback(
     async (verse: QuranVerse, reciterId: string, useBackup: boolean) => {
       const seq = ++playSeqRef.current;
@@ -883,16 +1317,66 @@ export default function App({
       if (!audio) return;
 
       const quality = offlineConfig.audioQuality;
-      const remoteUrl = getAyahAudioUrl(
+      const resolved = resolveMushafReciterAudio(
         verse.surahId,
         verse.verseNumber,
         reciterId,
         useBackup,
         quality,
       );
+      const remoteUrl = resolved.url;
 
-      let blobUrl = await getCachedAudioBlobUrl(remoteUrl);
-      if (!blobUrl && !useBackup) {
+      if (resolved.mode === 'surah') {
+        pendingSurahSeekVerseRef.current = {
+          surahId: verse.surahId,
+          verseNumber: verse.verseNumber,
+        };
+        lastSurahSyncAyahRef.current = verse.verseKey;
+
+        // Fetch exact MP3Quran ayah timings when moshafId is available
+        if (
+          resolved.reciter.mp3QuranMoshafId &&
+          (!surahTimingsRef.current ||
+            surahTimingsRef.current.reciterId !== reciterId ||
+            surahTimingsRef.current.surahId !== verse.surahId)
+        ) {
+          const fetchedTimings = await fetchMp3QuranAyahTimings(
+            verse.surahId,
+            resolved.reciter.mp3QuranMoshafId,
+          );
+          if (seq !== playSeqRef.current) return;
+          surahTimingsRef.current = {
+            reciterId,
+            surahId: verse.surahId,
+            timings: fetchedTimings,
+          };
+        }
+
+        // If the exact same surah MP3 is already loaded, seek directly to the target verse!
+        if (
+          loadedSurahUrlRef.current === remoteUrl &&
+          audio.readyState >= 1 &&
+          Number.isFinite(audio.duration) &&
+          audio.duration > 0
+        ) {
+          applySurahSeekForVerse(audio, verse.surahId, verse.verseNumber);
+          pendingSurahSeekVerseRef.current = null;
+          audio.playbackRate = settings.playbackRate || 1;
+          notifyExternalAudioStarted('quran');
+          audio.play().catch((err: unknown) => {
+            const name = (err as { name?: string })?.name;
+            if (name !== 'AbortError') setIsPlaying(false);
+          });
+          return;
+        }
+      } else {
+        loadedSurahUrlRef.current = '';
+        pendingSurahSeekVerseRef.current = null;
+      }
+
+      let blobUrl =
+        resolved.mode === 'ayah' ? await getCachedAudioBlobUrl(remoteUrl) : null;
+      if (!blobUrl && !useBackup && resolved.mode === 'ayah') {
         const backupUrl = getAyahAudioUrl(
           verse.surahId,
           verse.verseNumber,
@@ -924,7 +1408,10 @@ export default function App({
         audio.src = blobUrl;
       } else {
         audio.src = remoteUrl;
-        if (offlineConfig.mode !== 'online-only') {
+        if (resolved.mode === 'surah') {
+          loadedSurahUrlRef.current = remoteUrl;
+        }
+        if (resolved.mode === 'ayah' && offlineConfig.mode !== 'online-only') {
           cacheAudioUrlIfAllowed(remoteUrl, {
             verseKey: verse.verseKey,
             reciterId,
@@ -943,11 +1430,23 @@ export default function App({
         }
       });
     },
-    [offlineConfig.audioQuality, offlineConfig.mode, settings.playbackRate],
+    [
+      offlineConfig.audioQuality,
+      offlineConfig.mode,
+      settings.playbackRate,
+      applySurahSeekForVerse,
+    ],
   );
 
   const startPlayingVerse = useCallback(
-    (verse: QuranVerse, reciterOverride?: string) => {
+    (verse: QuranVerse, reciterOverride?: string, resetRepCounter = true) => {
+      clearEchoPause();
+      clearPendingTafsirSpeech();
+      stopOfflineSpeech();
+      surahEchoBoundaryRef.current = '';
+      if (resetRepCounter) {
+        ayahRepeatDoneRef.current = 1;
+      }
       const activeReciter = reciterOverride || settings.reciterId;
       triedBackupCdnRef.current = false;
       loadedReciterRef.current = activeReciter;
@@ -959,31 +1458,104 @@ export default function App({
       loadAndPlayVerseAudio(verse, activeReciter, false);
       preloadNextAyahAudio(verse.surahId, verse.verseNumber, activeReciter);
     },
-    [settings.reciterId, loadAndPlayVerseAudio, preloadNextAyahAudio],
+    [
+      clearEchoPause,
+      clearPendingTafsirSpeech,
+      settings.reciterId,
+      loadAndPlayVerseAudio,
+      preloadNextAyahAudio,
+    ],
   );
 
-  // Immediately reload audio whenever reciter or audio compression changes
+  // CRITICAL SYNC: Whenever the user manually turns a page (or jumps to a Surah/Juz/Search),
+  // lock selection and audio strictly to the visible page so audio and page NEVER desync!
+  useEffect(() => {
+    if (allVisibleVerses.length === 0) return;
+
+    if (pageChangeFromAudioRef.current) {
+      pageChangeFromAudioRef.current = false;
+      return;
+    }
+
+    const pendingKey = pendingHighlightVerseRef.current;
+    pendingHighlightVerseRef.current = null;
+    const pendingMatch = pendingKey
+      ? allVisibleVerses.find((v) => v.verseKey === pendingKey)
+      : null;
+
+    const selectedOnPage = selectedVerse
+      ? allVisibleVerses.find((v) => v.verseKey === selectedVerse.verseKey)
+      : null;
+    const targetVerse = pendingMatch || selectedOnPage || allVisibleVerses[0];
+
+    if (!selectedOnPage || pendingMatch) {
+      setSelectedVerse(targetVerse);
+    }
+
+    const playingOnPage = playingVerse
+      ? allVisibleVerses.some((v) => v.verseKey === playingVerse.verseKey)
+      : false;
+
+    if (playingVerse && !playingOnPage) {
+      if (isPlaying) {
+        // User turned pages while listening: immediately jump recitation to the new visible page!
+        startPlayingVerse(targetVerse);
+      } else {
+        // Paused on an earlier page: clear stale playingVerse so pressing Play starts on THIS page!
+        clearEchoPause();
+        clearPendingTafsirSpeech();
+        setPlayingVerse(null);
+        loadedSurahUrlRef.current = '';
+        pendingSurahSeekVerseRef.current = null;
+        if (audioRef.current) {
+          try {
+            audioRef.current.pause();
+            audioRef.current.removeAttribute('src');
+            audioRef.current.load();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryPageData?.pageNumber, partnerPageData?.pageNumber]);
+
+  // Immediately reload audio whenever reciter changes
   useEffect(() => {
     if (loadedReciterRef.current === settings.reciterId) return;
     loadedReciterRef.current = settings.reciterId;
     triedBackupCdnRef.current = false;
+    loadedSurahUrlRef.current = '';
+    clearEchoPause();
 
-    if (!playingVerse) return;
+    const target =
+      (playingVerse &&
+      allVisibleVerses.some((v) => v.verseKey === playingVerse.verseKey)
+        ? playingVerse
+        : null) ||
+      (selectedVerse &&
+      allVisibleVerses.some((v) => v.verseKey === selectedVerse.verseKey)
+        ? selectedVerse
+        : null) ||
+      allVisibleVerses[0];
+    if (!target) return;
 
     if (isPlaying || audioBarOpen) {
+      setPlayingVerse(target);
+      setSelectedVerse(target);
       setIsPlaying(true);
-      loadAndPlayVerseAudio(playingVerse, settings.reciterId, false);
+      loadAndPlayVerseAudio(target, settings.reciterId, false);
     }
-    preloadNextAyahAudio(
-      playingVerse.surahId,
-      playingVerse.verseNumber,
-      settings.reciterId,
-    );
+    preloadNextAyahAudio(target.surahId, target.verseNumber, settings.reciterId);
   }, [
     settings.reciterId,
     playingVerse,
+    selectedVerse,
+    allVisibleVerses,
     isPlaying,
     audioBarOpen,
+    clearEchoPause,
     loadAndPlayVerseAudio,
     preloadNextAyahAudio,
   ]);
@@ -992,16 +1564,32 @@ export default function App({
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (isPlaying) {
+    if (isPlaying || echoPauseStatus) {
+      clearEchoPause();
       audio.pause();
       setIsPlaying(false);
       return;
     }
 
-    const target = playingVerse || selectedVerse || allVisibleVerses[0];
+    const playingOnPage = playingVerse
+      ? allVisibleVerses.find((v) => v.verseKey === playingVerse.verseKey)
+      : null;
+    const selectedOnPage = selectedVerse
+      ? allVisibleVerses.find((v) => v.verseKey === selectedVerse.verseKey)
+      : null;
+    const target = playingOnPage || selectedOnPage || allVisibleVerses[0];
+
     if (target) {
-      if (audio.src && playingVerse && playingVerse.verseKey === target.verseKey) {
+      clearPendingTafsirSpeech();
+      stopOfflineSpeech();
+      if (
+        audio.src &&
+        playingOnPage &&
+        playingOnPage.verseKey === target.verseKey
+      ) {
         audio.playbackRate = settings.playbackRate || 1;
+        setAudioBarOpen(true);
+        notifyExternalAudioStarted('quran');
         audio.play().catch(() => setIsPlaying(false));
         setIsPlaying(true);
       } else {
@@ -1010,6 +1598,9 @@ export default function App({
     }
   }, [
     isPlaying,
+    echoPauseStatus,
+    clearEchoPause,
+    clearPendingTafsirSpeech,
     playingVerse,
     selectedVerse,
     allVisibleVerses,
@@ -1017,121 +1608,307 @@ export default function App({
     startPlayingVerse,
   ]);
 
-  const handleNextAyah = useCallback(() => {
+  const handleQuickToggleAudio = useCallback(() => {
+    setAudioBarOpen(true);
+    handleTogglePlay();
+  }, [handleTogglePlay]);
+
+  const jumpToSurahStart = useCallback(
+    (targetSurahId: number, autoPlay: boolean) => {
+      const clamped = Math.max(1, Math.min(114, targetSurahId));
+      const surah = SURAHS.find((s) => s.id === clamped);
+      const targetPage = surah?.startPage || 1;
+      const placeholder = buildFallbackVerse(clamped, 1, targetPage);
+      pageChangeFromAudioRef.current = true;
+      setCurrentPage(targetPage);
+      if (autoPlay) {
+        startPlayingVerse(placeholder);
+      } else {
+        setSelectedVerse(placeholder);
+      }
+      fetchMushafPage(targetPage)
+        .then((pData) => {
+          const match =
+            pData.verses.find((v) => v.verseKey === `${clamped}:1`) ||
+            pData.verses[0];
+          if (match) {
+            setSelectedVerse(match);
+            if (autoPlay) setPlayingVerse(match);
+          }
+        })
+        .catch(() => {});
+    },
+    [startPlayingVerse],
+  );
+
+  const advanceToNextAyah = useCallback(
+    (autoPlay = true) => {
+      clearEchoPause();
+      ayahRepeatDoneRef.current = 1;
+
+      const playingOnPage = playingVerse
+        ? allVisibleVerses.find((v) => v.verseKey === playingVerse.verseKey)
+        : null;
+      const selectedOnPage = selectedVerse
+        ? allVisibleVerses.find((v) => v.verseKey === selectedVerse.verseKey)
+        : null;
+      const active = playingOnPage || selectedOnPage || allVisibleVerses[0];
+      if (!active) {
+        if (autoPlay) setIsPlaying(false);
+        return;
+      }
+
+      // Handle active Hifz Audio Loop Range
+      if (autoPlay && audioLoop && active.verseKey === audioLoop.toVerseKey) {
+        if (
+          audioLoop.repeatCount === 0 ||
+          loopIterationRef.current < audioLoop.repeatCount
+        ) {
+          loopIterationRef.current += 1;
+          const [fromS, fromA] = audioLoop.fromVerseKey.split(':').map(Number);
+          const targetVerse = buildFallbackVerse(fromS, fromA, currentPage);
+          resolveVersePage(audioLoop.fromVerseKey)
+            .then((p) => {
+              pageChangeFromAudioRef.current = true;
+              setCurrentPage(p);
+              startPlayingVerse({ ...targetVerse, pageNumber: p });
+            })
+            .catch(() => startPlayingVerse(targetVerse));
+          return;
+        }
+        setAudioLoop(null);
+        setIsPlaying(false);
+        return;
+      }
+
+      const currentIdx = allVisibleVerses.findIndex(
+        (v) => v.verseKey === active.verseKey,
+      );
+
+      // Next Ayah is already visible on current page/spread
+      if (currentIdx >= 0 && currentIdx + 1 < allVisibleVerses.length) {
+        const nextVerse = allVisibleVerses[currentIdx + 1];
+        if (
+          !isFlipSpread &&
+          nextVerse.pageNumber &&
+          nextVerse.pageNumber !== currentPage
+        ) {
+          pageChangeFromAudioRef.current = true;
+          setCurrentPage(nextVerse.pageNumber);
+        }
+        if (autoPlay) {
+          startPlayingVerse(nextVerse);
+        } else {
+          setSelectedVerse(nextVerse);
+        }
+        return;
+      }
+
+      // Reached end of visible page: advance synchronously to next Ayah AND turn the page!
+      const nextCoords = getNextAyahCoordinates(active.surahId, active.verseNumber);
+      if (!nextCoords) {
+        if (autoPlay) setIsPlaying(false);
+        return;
+      }
+
+      const targetPageNum = isFlipSpread
+        ? Math.min(604, rightSpreadPageNum + 2)
+        : Math.min(604, currentPage + 1);
+
+      if (targetPageNum !== currentPage && settings.pageFlipSound) {
+        playPageFlipSound();
+      }
+
+      const placeholder = buildFallbackVerse(
+        nextCoords.surahId,
+        nextCoords.verseNumber,
+        targetPageNum,
+      );
+      pageChangeFromAudioRef.current = true;
+      if (autoPlay) {
+        startPlayingVerse(placeholder);
+      } else {
+        setSelectedVerse(placeholder);
+      }
+      setCurrentPage(targetPageNum);
+
+      fetchMushafPage(targetPageNum)
+        .then((pData) => {
+          const match = pData.verses.find(
+            (v) => v.verseKey === nextCoords.verseKey,
+          );
+          if (match) {
+            if (autoPlay) setPlayingVerse(match);
+            setSelectedVerse(match);
+          } else {
+            resolveVersePage(nextCoords.verseKey)
+              .then((resolvedPage) => {
+                if (resolvedPage !== targetPageNum) {
+                  pageChangeFromAudioRef.current = true;
+                  setCurrentPage(resolvedPage);
+                }
+              })
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    },
+    [
+      clearEchoPause,
+      isSurahModeReciter,
+      jumpToSurahStart,
+      audioLoop,
+      playingVerse,
+      selectedVerse,
+      allVisibleVerses,
+      currentPage,
+      isFlipSpread,
+      rightSpreadPageNum,
+      settings.pageFlipSound,
+      startPlayingVerse,
+    ],
+  );
+
+  const computeEchoPauseMs = useCallback(
+    (naturalAyahSec: number): number => {
+      if (echoPauseMode === 'custom') {
+        return Math.max(2000, Math.min(30000, Math.round(echoCustomSec * 1000)));
+      }
+      const adjustedSec = Math.max(1, naturalAyahSec + echoExtraSec);
+      return Math.max(1000, Math.min(45000, Math.round(adjustedSec * 1000)));
+    },
+    [echoPauseMode, echoCustomSec, echoExtraSec],
+  );
+
+  // Audio Element onEnded: supports respectful queued Tafsir + per-ayah repeat (1x..7x, ∞) + adjustable echo pause
+  const handleAudioEnded = useCallback(() => {
+    if (triggerQueuedTafsirSpeechIfAny()) {
+      return;
+    }
+
     const active = playingVerse || allVisibleVerses[0];
     if (!active) {
       setIsPlaying(false);
       return;
     }
 
-    if (repeatVerse && playingVerse) {
-      startPlayingVerse(playingVerse);
-      return;
-    }
-
-    // Handle active Hifz Audio Loop Range
-    if (audioLoop && active.verseKey === audioLoop.toVerseKey) {
-      if (
-        audioLoop.repeatCount === 0 ||
-        loopIterationRef.current < audioLoop.repeatCount
-      ) {
-        loopIterationRef.current += 1;
-        const [fromS, fromA] = audioLoop.fromVerseKey.split(':').map(Number);
-        const targetVerse = buildFallbackVerse(fromS, fromA, currentPage);
-        resolveVersePage(audioLoop.fromVerseKey)
-          .then((p) => {
-            setCurrentPage(p);
-            startPlayingVerse({ ...targetVerse, pageNumber: p });
-          })
-          .catch(() => startPlayingVerse(targetVerse));
-        return;
+    if (isSurahModeReciter) {
+      if (active.surahId < 114) {
+        jumpToSurahStart(active.surahId + 1, true);
+      } else {
+        setIsPlaying(false);
       }
-      setAudioLoop(null);
-      setIsPlaying(false);
       return;
     }
 
-    const currentIdx = allVisibleVerses.findIndex(
-      (v) => v.verseKey === active.verseKey,
+    const effectiveRepeat = repeatVerse
+      ? 0
+      : (audioLoop?.ayahRepeatCount ?? ayahRepeatCount);
+    const shouldRepeatSameAyah =
+      effectiveRepeat === 0 || ayahRepeatDoneRef.current < effectiveRepeat;
+
+    const useEchoPause = Boolean(
+      audioLoop && typeof audioLoop.echoPauseEnabled === 'boolean'
+        ? audioLoop.echoPauseEnabled
+        : echoPauseEnabled,
     );
 
-    // Next Ayah is already visible on current page/spread
-    if (currentIdx >= 0 && currentIdx + 1 < allVisibleVerses.length) {
-      const nextVerse = allVisibleVerses[currentIdx + 1];
-      if (
-        !isFlipSpread &&
-        nextVerse.pageNumber &&
-        nextVerse.pageNumber !== currentPage
-      ) {
-        setCurrentPage(nextVerse.pageNumber);
+    const performNextStep = () => {
+      clearEchoPause();
+      if (shouldRepeatSameAyah) {
+        ayahRepeatDoneRef.current += 1;
+        startPlayingVerse(active, undefined, false);
+      } else {
+        ayahRepeatDoneRef.current = 1;
+        advanceToNextAyah(true);
       }
-      startPlayingVerse(nextVerse);
-      return;
-    }
+    };
 
-    // Reached end of visible page: advance synchronously to next Ayah AND turn the page!
-    const nextCoords = getNextAyahCoordinates(active.surahId, active.verseNumber);
-    if (!nextCoords) {
+    if (useEchoPause) {
+      const audio = audioRef.current;
+      const rawSec =
+        audio && Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration / (settings.playbackRate || 1)
+          : 4;
+      const echoMs = computeEchoPauseMs(rawSec);
+      const endAt = Date.now() + echoMs;
+      const repNumber = ayahRepeatDoneRef.current;
+
+      clearEchoPause();
       setIsPlaying(false);
-      return;
-    }
+      setEchoPauseStatus({
+        currentRep: repNumber,
+        totalReps: effectiveRepeat,
+        remainingSec: Math.max(1, Math.ceil(echoMs / 1000)),
+      });
 
-    const targetPageNum = isFlipSpread
-      ? Math.min(604, rightSpreadPageNum + 2)
-      : Math.min(604, currentPage + 1);
-
-    if (targetPageNum !== currentPage && settings.pageFlipSound) {
-      playPageFlipSound();
-    }
-
-    const placeholder = buildFallbackVerse(
-      nextCoords.surahId,
-      nextCoords.verseNumber,
-      targetPageNum,
-    );
-    startPlayingVerse(placeholder);
-    setCurrentPage(targetPageNum);
-
-    fetchMushafPage(targetPageNum)
-      .then((pData) => {
-        const match = pData.verses.find(
-          (v) => v.verseKey === nextCoords.verseKey,
+      echoCountdownRef.current = window.setInterval(() => {
+        const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        setEchoPauseStatus((prev) =>
+          prev ? { ...prev, remainingSec: Math.max(1, rem) } : null,
         );
-        if (match) {
-          setPlayingVerse(match);
-          setSelectedVerse(match);
-        } else {
-          resolveVersePage(nextCoords.verseKey)
-            .then((resolvedPage) => {
-              if (resolvedPage !== targetPageNum) {
-                setCurrentPage(resolvedPage);
-              }
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
+      }, 250);
+
+      echoPauseTimerRef.current = window.setTimeout(() => {
+        performNextStep();
+      }, echoMs);
+      return;
+    }
+
+    if (shouldRepeatSameAyah) {
+      clearEchoPause();
+      echoPauseTimerRef.current = window.setTimeout(() => {
+        performNextStep();
+      }, 500);
+      return;
+    }
+
+    performNextStep();
   }, [
-    repeatVerse,
-    audioLoop,
     playingVerse,
     allVisibleVerses,
-    currentPage,
-    isFlipSpread,
-    rightSpreadPageNum,
-    settings.pageFlipSound,
+    isSurahModeReciter,
+    jumpToSurahStart,
+    repeatVerse,
+    audioLoop,
+    ayahRepeatCount,
+    echoPauseEnabled,
+    settings.playbackRate,
+    computeEchoPauseMs,
+    clearEchoPause,
+    triggerQueuedTafsirSpeechIfAny,
     startPlayingVerse,
+    advanceToNextAyah,
   ]);
 
+  const handleNextAyah = useCallback(() => {
+    const shouldPlay = isPlaying || Boolean(echoPauseStatus) || audioBarOpen;
+    advanceToNextAyah(shouldPlay);
+  }, [isPlaying, echoPauseStatus, audioBarOpen, advanceToNextAyah]);
+
   const handlePrevAyah = useCallback(() => {
-    const active = playingVerse || allVisibleVerses[0];
+    clearEchoPause();
+    ayahRepeatDoneRef.current = 1;
+    const shouldPlay = isPlaying || Boolean(echoPauseStatus) || audioBarOpen;
+    const playingOnPage = playingVerse
+      ? allVisibleVerses.find((v) => v.verseKey === playingVerse.verseKey)
+      : null;
+    const selectedOnPage = selectedVerse
+      ? allVisibleVerses.find((v) => v.verseKey === selectedVerse.verseKey)
+      : null;
+    const active = playingOnPage || selectedOnPage || allVisibleVerses[0];
     if (!active) return;
 
     const currentIdx = allVisibleVerses.findIndex(
       (v) => v.verseKey === active.verseKey,
     );
     if (currentIdx > 0) {
-      startPlayingVerse(allVisibleVerses[currentIdx - 1]);
+      const prevVerse = allVisibleVerses[currentIdx - 1];
+      if (shouldPlay) {
+        startPlayingVerse(prevVerse);
+      } else {
+        setSelectedVerse(prevVerse);
+      }
       return;
     }
 
@@ -1144,7 +1921,12 @@ export default function App({
       prevCoords.verseNumber,
       targetPageNum,
     );
-    startPlayingVerse(placeholder);
+    pageChangeFromAudioRef.current = true;
+    if (shouldPlay) {
+      startPlayingVerse(placeholder);
+    } else {
+      setSelectedVerse(placeholder);
+    }
     setCurrentPage(targetPageNum);
 
     fetchMushafPage(targetPageNum)
@@ -1153,12 +1935,13 @@ export default function App({
           (v) => v.verseKey === prevCoords.verseKey,
         );
         if (match) {
-          setPlayingVerse(match);
+          if (shouldPlay) setPlayingVerse(match);
           setSelectedVerse(match);
         } else {
           resolveVersePage(prevCoords.verseKey)
             .then((resolvedPage) => {
               if (resolvedPage !== targetPageNum) {
+                pageChangeFromAudioRef.current = true;
                 setCurrentPage(resolvedPage);
               }
             })
@@ -1167,11 +1950,247 @@ export default function App({
       })
       .catch(() => {});
   }, [
+    clearEchoPause,
+    isPlaying,
+    echoPauseStatus,
+    audioBarOpen,
     playingVerse,
+    selectedVerse,
     allVisibleVerses,
     currentPage,
     isFlipSpread,
     startPlayingVerse,
+  ]);
+
+  const handleAudioLoadedMetadata = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !isSurahModeReciter) return;
+    const pending = pendingSurahSeekVerseRef.current;
+    const targetSurahId = pending?.surahId ?? playingVerse?.surahId;
+    const targetVerseNum = pending?.verseNumber ?? playingVerse?.verseNumber ?? 1;
+
+    if (
+      targetSurahId &&
+      Number.isFinite(audio.duration) &&
+      audio.duration > 0 &&
+      (!surahTimingsRef.current ||
+        surahTimingsRef.current.reciterId !== settings.reciterId ||
+        surahTimingsRef.current.surahId !== targetSurahId ||
+        surahTimingsRef.current.timings.length === 0)
+    ) {
+      const reciterIdSnapshot = settings.reciterId;
+      const moshafIdSnapshot = activeReciterMeta.mp3QuranMoshafId;
+      const durationSnapshot = audio.duration;
+      fetchWeightedSurahAyahTimings(
+        targetSurahId,
+        durationSnapshot,
+        moshafIdSnapshot,
+      )
+        .then((timings) => {
+          if (timings.length === 0) return;
+          surahTimingsRef.current = {
+            reciterId: reciterIdSnapshot,
+            surahId: targetSurahId,
+            timings,
+          };
+          if (pendingSurahSeekVerseRef.current?.surahId === targetSurahId) {
+            applySurahSeekForVerse(
+              audio,
+              targetSurahId,
+              pendingSurahSeekVerseRef.current.verseNumber,
+            );
+            pendingSurahSeekVerseRef.current = null;
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (pending && surahTimingsRef.current?.timings.length) {
+      applySurahSeekForVerse(audio, pending.surahId, targetVerseNum);
+      pendingSurahSeekVerseRef.current = null;
+    }
+  }, [
+    isSurahModeReciter,
+    playingVerse?.surahId,
+    playingVerse?.verseNumber,
+    settings.reciterId,
+    activeReciterMeta.mp3QuranMoshafId,
+    applySurahSeekForVerse,
+  ]);
+
+  const handleAudioTimeUpdate = useCallback(() => {
+    const audio = audioRef.current;
+    if (
+      !audio ||
+      !isSurahModeReciter ||
+      !isPlaying ||
+      !playingVerse ||
+      !Number.isFinite(audio.duration) ||
+      audio.duration <= 0
+    ) {
+      return;
+    }
+
+    const currentMs = audio.currentTime * 1000;
+    const timingData = surahTimingsRef.current;
+
+    // Surah-mode Echo Pause & Per-Ayah Repeat at ayah boundary
+    if (
+      timingData &&
+      timingData.surahId === playingVerse.surahId &&
+      timingData.timings.length > 0
+    ) {
+      const activeSlice = timingData.timings.find(
+        (item) => item.ayah === playingVerse.verseNumber,
+      );
+
+      // Respectful Quran-priority queue: pause right as the current ayah completes and speak queued Tafsir
+      if (
+        pendingTafsirSpeechRef.current &&
+        activeSlice &&
+        currentMs >= activeSlice.endMs - 140
+      ) {
+        if (triggerQueuedTafsirSpeechIfAny()) return;
+      }
+
+      const effectiveRepeat = repeatVerse
+        ? 0
+        : (audioLoop?.ayahRepeatCount ?? ayahRepeatCount);
+      const shouldRepeatSameAyah =
+        effectiveRepeat === 0 || ayahRepeatDoneRef.current < effectiveRepeat;
+      const useEchoPause = Boolean(
+        audioLoop && typeof audioLoop.echoPauseEnabled === 'boolean'
+          ? audioLoop.echoPauseEnabled
+          : echoPauseEnabled,
+      );
+
+      if (
+        activeSlice &&
+        (useEchoPause || shouldRepeatSameAyah) &&
+        currentMs >= activeSlice.endMs - 140
+      ) {
+        const boundaryToken = `${playingVerse.verseKey}:${ayahRepeatDoneRef.current}`;
+        if (surahEchoBoundaryRef.current !== boundaryToken) {
+          surahEchoBoundaryRef.current = boundaryToken;
+          audio.pause();
+          const naturalSec =
+            Math.max(1.2, (activeSlice.endMs - activeSlice.startMs) / 1000) /
+            (settings.playbackRate || 1);
+          const waitMs = useEchoPause ? computeEchoPauseMs(naturalSec) : 450;
+          const repNum = ayahRepeatDoneRef.current;
+          const endAt = Date.now() + waitMs;
+
+          clearEchoPause();
+          setIsPlaying(false);
+          if (useEchoPause) {
+            setEchoPauseStatus({
+              currentRep: repNum,
+              totalReps: effectiveRepeat,
+              remainingSec: Math.max(1, Math.ceil(waitMs / 1000)),
+            });
+            echoCountdownRef.current = window.setInterval(() => {
+              const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+              setEchoPauseStatus((prev) =>
+                prev ? { ...prev, remainingSec: Math.max(1, rem) } : null,
+              );
+            }, 250);
+          }
+
+          echoPauseTimerRef.current = window.setTimeout(() => {
+            clearEchoPause();
+            const a = audioRef.current;
+            if (!a) return;
+            if (shouldRepeatSameAyah) {
+              ayahRepeatDoneRef.current += 1;
+              try {
+                a.currentTime = Math.max(0, activeSlice.startMs / 1000);
+              } catch {
+                // ignore
+              }
+            } else {
+              ayahRepeatDoneRef.current = 1;
+            }
+            a.playbackRate = settings.playbackRate || 1;
+            setIsPlaying(true);
+            a.play().catch(() => setIsPlaying(false));
+          }, waitMs);
+          return;
+        }
+      }
+    }
+
+    let computedAyah = playingVerse.verseNumber;
+    if (
+      timingData &&
+      timingData.surahId === playingVerse.surahId &&
+      timingData.timings.length > 0
+    ) {
+      let matchedAyah = timingData.timings[0].ayah;
+      for (const item of timingData.timings) {
+        if (currentMs >= item.startMs) {
+          matchedAyah = item.ayah;
+        } else {
+          break;
+        }
+      }
+      computedAyah = matchedAyah;
+    } else {
+      const surah = SURAHS.find((s) => s.id === playingVerse.surahId);
+      const totalVerses = Math.max(1, surah?.versesCount || 1);
+      computedAyah = Math.min(
+        totalVerses,
+        Math.max(
+          1,
+          Math.floor((audio.currentTime / audio.duration) * totalVerses) + 1,
+        ),
+      );
+    }
+
+    const nextKey = `${playingVerse.surahId}:${computedAyah}`;
+    if (nextKey === lastSurahSyncAyahRef.current) return;
+    if (pendingTafsirSpeechRef.current && nextKey !== playingVerse.verseKey) {
+      if (triggerQueuedTafsirSpeechIfAny()) return;
+    }
+    lastSurahSyncAyahRef.current = nextKey;
+    ayahRepeatDoneRef.current = 1;
+    surahEchoBoundaryRef.current = '';
+
+    const visibleMatch = allVisibleVerses.find((v) => v.verseKey === nextKey);
+    if (visibleMatch) {
+      setPlayingVerse(visibleMatch);
+      setSelectedVerse(visibleMatch);
+      return;
+    }
+
+    // Recitation crossed onto the next Mushaf page: sync visible page automatically!
+    resolveVersePage(nextKey)
+      .then((resolvedPage) => {
+        pageChangeFromAudioRef.current = true;
+        setCurrentPage(resolvedPage);
+        fetchMushafPage(resolvedPage)
+          .then((pData) => {
+            const match = pData.verses.find((v) => v.verseKey === nextKey);
+            if (match) {
+              setPlayingVerse(match);
+              setSelectedVerse(match);
+            }
+          })
+          .catch(() => {});
+      })
+      .catch(() => {});
+  }, [
+    isSurahModeReciter,
+    isPlaying,
+    playingVerse,
+    allVisibleVerses,
+    repeatVerse,
+    audioLoop,
+    ayahRepeatCount,
+    echoPauseEnabled,
+    settings.playbackRate,
+    computeEchoPauseMs,
+    clearEchoPause,
+    triggerQueuedTafsirSpeechIfAny,
   ]);
 
   const handleAudioError = useCallback(() => {
@@ -1185,22 +2204,64 @@ export default function App({
 
   const handleStartAudioLoop = useCallback(
     (loop: AudioLoopRange | null) => {
+      clearEchoPause();
       setAudioLoop(loop);
       loopIterationRef.current = 1;
+      ayahRepeatDoneRef.current = 1;
       if (!loop) return;
+      ensureHusaryMuallimForHifz();
+      if (typeof loop.ayahRepeatCount === 'number') {
+        setAyahRepeatCount(loop.ayahRepeatCount);
+        setRepeatVerse(loop.ayahRepeatCount === 0);
+      }
+      if (typeof loop.echoPauseEnabled === 'boolean') {
+        setEchoPauseEnabled(loop.echoPauseEnabled);
+      }
       const [fromS, fromA] = loop.fromVerseKey.split(':').map(Number);
       const startPlaceholder = buildFallbackVerse(fromS, fromA, currentPage);
+      const reciterForLoop = hifzAutoSwitchedRef.current
+        ? settings.reciterId
+        : 'husary-muallim';
       resolveVersePage(loop.fromVerseKey)
         .then((p) => {
+          pageChangeFromAudioRef.current = true;
           setCurrentPage(p);
-          startPlayingVerse({ ...startPlaceholder, pageNumber: p });
+          startPlayingVerse({ ...startPlaceholder, pageNumber: p }, reciterForLoop);
         })
-        .catch(() => startPlayingVerse(startPlaceholder));
+        .catch(() => startPlayingVerse(startPlaceholder, reciterForLoop));
     },
-    [currentPage, startPlayingVerse],
+    [clearEchoPause, ensureHusaryMuallimForHifz, currentPage, settings.reciterId, startPlayingVerse],
+  );
+
+  const handleCycleAyahRepeat = useCallback(() => {
+    const cycle = [1, 2, 3, 4, 5, 7, 0];
+    const current = repeatVerse ? 0 : ayahRepeatCount;
+    const idx = cycle.indexOf(current);
+    const next = cycle[(idx + 1) % cycle.length];
+    setAyahRepeatCount(next);
+    setRepeatVerse(next === 0);
+    ayahRepeatDoneRef.current = 1;
+    if (next !== 1) {
+      setEchoPauseEnabled(true);
+    }
+  }, [repeatVerse, ayahRepeatCount]);
+
+  const handleChangeAyahRepeatCount = useCallback(
+    (count: number) => {
+      setAyahRepeatCount(count);
+      setRepeatVerse(count === 0);
+      ayahRepeatDoneRef.current = 1;
+      if (count !== 1) {
+        ensureHusaryMuallimForHifz();
+        setEchoPauseEnabled(true);
+      }
+      setAudioLoop((prev) => (prev ? { ...prev, ayahRepeatCount: count } : prev));
+    },
+    [ensureHusaryMuallimForHifz],
   );
 
   const handleChangeReciter = (reciterId: string) => {
+    hifzAutoSwitchedRef.current = true;
     updateSettings({ reciterId });
   };
 
@@ -1241,12 +2302,21 @@ export default function App({
     };
   }, [onBack, isEmbeddedContainer]);
 
-  // Honor initialOpenHifz prop
+  // Honor initialOpenHifz prop & auto-select Al-Husary Al-Muallim when entering Memorization
   useEffect(() => {
     if (initialOpenHifz) {
       setHifzModalOpen(true);
+      if (initialHifzTab === 'hifz') {
+        ensureHusaryMuallimForHifz();
+      }
     }
-  }, [initialOpenHifz]);
+  }, [initialOpenHifz, initialHifzTab, ensureHusaryMuallimForHifz]);
+
+  useEffect(() => {
+    if (hifzModalOpen && initialHifzTab === 'hifz') {
+      ensureHusaryMuallimForHifz();
+    }
+  }, [hifzModalOpen, initialHifzTab, ensureHusaryMuallimForHifz]);
 
   // Honor initialOpenOffline prop (opens unified Mushaf Offline tab directly)
   useEffect(() => {
@@ -1308,16 +2378,37 @@ export default function App({
     }
   }, [selectedVerse, playingVerse, primaryPageData, currentPage]);
 
-  // Connect Rafiqi Hands-Free Mode live page, ayah & Tafsir controls to the Mushaf
+  // Connect Rafiqi Hands-Free Mode live page, ayah, Riwayah, Tajweed, Tahajjud, fullscreen, auto-scroll & Tafsir controls to the Mushaf
   useEffect(() => {
     const onHandsFreeControl = (evt: Event) => {
       const detail = (evt as CustomEvent<{
-        action?: 'next_page' | 'prev_page' | 'goto_ayah' | 'open_tafsir';
+        action?:
+          | 'next_page'
+          | 'prev_page'
+          | 'goto_ayah'
+          | 'goto_page'
+          | 'read_current'
+          | 'open_tafsir'
+          | 'toggle_tajweed'
+          | 'toggle_tahajjud'
+          | 'toggle_fullscreen'
+          | 'toggle_autoscroll'
+          | 'set_riwayah'
+          | 'open_offline'
+          | 'open_tajweed_rules'
+          | 'play_current_page'
+          | 'pause_mushaf_audio';
         surahNumber?: number;
         fromAyah?: number;
         toAyah?: number;
+        pageNumber?: number;
         autoplay?: boolean;
         tafsirEdition?: TafsirSourceId;
+        riwayah?: RiwayahId;
+        tajweedEnabled?: boolean;
+        fullscreenEnabled?: boolean;
+        autoScrollStop?: boolean;
+        tajweedTab?: 'tajweed' | 'waqf' | 'sajdah';
       }>).detail;
       if (!detail?.action) return;
 
@@ -1327,6 +2418,79 @@ export default function App({
       }
       if (detail.action === 'prev_page') {
         handlePrevPage();
+        return;
+      }
+      if (
+        detail.action === 'goto_page' &&
+        typeof detail.pageNumber === 'number' &&
+        detail.pageNumber >= 1 &&
+        detail.pageNumber <= 604
+      ) {
+        setCurrentPage(Math.min(604, Math.max(1, Math.round(detail.pageNumber))));
+        return;
+      }
+      if (detail.action === 'toggle_tajweed') {
+        setSettings((prev) => {
+          const nextScript: ScriptType =
+            detail.tajweedEnabled === false
+              ? 'uthmani'
+              : detail.tajweedEnabled === true
+                ? 'tajweed'
+                : prev.scriptType === 'tajweed'
+                  ? 'uthmani'
+                  : 'tajweed';
+          return { ...prev, scriptType: nextScript };
+        });
+        return;
+      }
+      if (detail.action === 'toggle_tahajjud') {
+        handleToggleTahajjud();
+        return;
+      }
+      if (detail.action === 'toggle_fullscreen') {
+        setIsFullScreen((prev) =>
+          typeof detail.fullscreenEnabled === 'boolean' ? detail.fullscreenEnabled : !prev,
+        );
+        return;
+      }
+      if (detail.action === 'toggle_autoscroll') {
+        setSettings((prev) => ({
+          ...prev,
+          autoScrollSpeed: detail.autoScrollStop
+            ? 0
+            : ((prev.autoScrollSpeed || 0) + 1) % 5,
+        }));
+        return;
+      }
+      if (detail.action === 'set_riwayah' && detail.riwayah) {
+        const validRiwayat: RiwayahId[] = ['hafs', 'warsh', 'qaloon', 'shubah', 'doori'];
+        if (validRiwayat.includes(detail.riwayah)) {
+          updateSettings({ riwayah: detail.riwayah });
+        }
+        return;
+      }
+      if (detail.action === 'open_offline') {
+        setDrawerInitialTab('offline');
+        setDrawerOpen(true);
+        return;
+      }
+      if (detail.action === 'open_tajweed_rules') {
+        setTajweedModalTab(detail.tajweedTab || 'tajweed');
+        return;
+      }
+      if (detail.action === 'read_current' || detail.action === 'play_current_page') {
+        const target = selectedVerse || playingVerse || primaryPageData?.verses[0] || null;
+        if (target) {
+          setSelectedVerse(target);
+          startPlayingVerse(target);
+        }
+        return;
+      }
+      if (detail.action === 'pause_mushaf_audio') {
+        if (audioRef.current) {
+          audioRef.current.pause();
+        }
+        setIsPlaying(false);
         return;
       }
       if (detail.action === 'open_tafsir') {
@@ -1412,6 +2576,8 @@ export default function App({
   }, [
     handleNextPage,
     handlePrevPage,
+    handleToggleTahajjud,
+    updateSettings,
     startPlayingVerse,
     selectedVerse,
     playingVerse,
@@ -1525,10 +2691,12 @@ export default function App({
         color: theme.uiText,
       }}
     >
-      {/* Hidden Real Audio Element with Offline Cache & Backup CDN Failover */}
+      {/* Hidden Real Audio Element with Offline Cache, Backup CDN Failover & Surah Sync */}
       <audio
         ref={audioRef}
-        onEnded={handleNextAyah}
+        onLoadedMetadata={handleAudioLoadedMetadata}
+        onTimeUpdate={handleAudioTimeUpdate}
+        onEnded={handleAudioEnded}
         onError={handleAudioError}
       />
 
@@ -1761,7 +2929,11 @@ export default function App({
             onOpenSearch={handleOpenSearch}
             onOpenJuz={handleOpenJuz}
             onOpenMenu={handleOpenMenu}
-            onOpenHifzKhatmah={() => setHifzModalOpen(true)}
+            onOpenHifzKhatmah={() => {
+              ensureHusaryMuallimForHifz();
+              setHifzModalTab('hifz');
+              setHifzModalOpen(true);
+            }}
             onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
             onToggleFocus={() =>
               updateSettings({ pureFocusMode: !settings.pureFocusMode })
@@ -1770,6 +2942,8 @@ export default function App({
             onToggleFullScreen={() => setIsFullScreen((f) => !f)}
             onZoomIn={() => adjustZoom(0.1)}
             onZoomOut={() => adjustZoom(-0.1)}
+            isAudioPlaying={isPlaying}
+            onQuickToggleAudio={handleQuickToggleAudio}
           />
         ) : (
           <div
@@ -1812,7 +2986,11 @@ export default function App({
                 onOpenSearch={handleOpenSearch}
                 onOpenJuz={handleOpenJuz}
                 onOpenMenu={handleOpenMenu}
-                onOpenHifzKhatmah={() => setHifzModalOpen(true)}
+                onOpenHifzKhatmah={() => {
+                  ensureHusaryMuallimForHifz();
+                  setHifzModalTab('hifz');
+                  setHifzModalOpen(true);
+                }}
                 onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
                 onPrevPage={handlePrevPage}
                 onNextPage={handleNextPage}
@@ -1823,6 +3001,15 @@ export default function App({
                 onToggleFullScreen={() => setIsFullScreen((f) => !f)}
                 onZoomIn={() => adjustZoom(0.1)}
                 onZoomOut={() => adjustZoom(-0.1)}
+                isAudioPlaying={isPlaying}
+                onQuickToggleAudio={handleQuickToggleAudio}
+                onPrevAyah={handlePrevAyah}
+                onNextAyah={handleNextAyah}
+                onSwitchToPageView={() =>
+                  updateSettings({ viewMode: '2d-single', layoutStyle: 'flowing' })
+                }
+                pendingTafsirSpeechId={pendingTafsirSpeech?.id || null}
+                onRequestTafsirSpeech={handleRequestTafsirSpeech}
               />
             )}
           </div>
@@ -1835,11 +3022,23 @@ export default function App({
         theme={theme}
         isPlaying={isPlaying}
         reciterId={settings.reciterId}
+        favoriteReciterIds={favoriteReciterIds}
         playbackRate={settings.playbackRate}
         repeatVerse={repeatVerse}
+        ayahRepeatCount={ayahRepeatCount}
+        onCycleAyahRepeat={handleCycleAyahRepeat}
+        echoPauseStatus={echoPauseStatus}
+        isSurahModeReciter={isSurahModeReciter}
         audioLoop={audioLoop}
-        onClearLoop={() => setAudioLoop(null)}
-        onOpenHifzKhatmah={() => setHifzModalOpen(true)}
+        onClearLoop={() => {
+          clearEchoPause();
+          setAudioLoop(null);
+        }}
+        onOpenHifzKhatmah={() => {
+          ensureHusaryMuallimForHifz();
+          setHifzModalTab('hifz');
+          setHifzModalOpen(true);
+        }}
         onOpenStudio={() => {
           setStudioVerse(selectedVerse || allVisibleVerses[0] || null);
           setStudioOpen(true);
@@ -1857,6 +3056,7 @@ export default function App({
           setDrawerOpen(true);
         }}
         onClose={() => {
+          clearEchoPause();
           if (audioRef.current) audioRef.current.pause();
           setIsPlaying(false);
           setAudioBarOpen(false);
@@ -1869,6 +3069,8 @@ export default function App({
         verse={selectedVerse}
         theme={theme}
         initialEdition={tafsirInitialEdition}
+        pendingTafsirSpeechId={pendingTafsirSpeech?.id || null}
+        onRequestTafsirSpeech={handleRequestTafsirSpeech}
         onClose={() => setTafsirOpen(false)}
       />
 
@@ -1900,10 +3102,22 @@ export default function App({
           theme={theme}
           currentPage={currentPage}
           offlineConfig={offlineConfig}
+          favoriteReciterIds={favoriteReciterIds}
+          onToggleFavoriteReciter={handleToggleFavoriteReciter}
           onUpdate={updateSettings}
           onToggleTahajjud={handleToggleTahajjud}
+          onSelectReadingMode={handleSelectReadingMode}
+          onChangeHifzMode={handleChangeHifzMode}
           onUpdateOfflineConfig={handleUpdateOfflineConfig}
-          onOpenHifzKhatmah={() => setHifzModalOpen(true)}
+          onOpenHifzKhatmah={() => {
+            ensureHusaryMuallimForHifz();
+            setHifzModalTab('hifz');
+            setHifzModalOpen(true);
+          }}
+          onOpenKhatmah={() => {
+            setHifzModalTab('khatmah');
+            setHifzModalOpen(true);
+          }}
           onOpenStudio={() => {
             setStudioVerse(selectedVerse || allVisibleVerses[0] || null);
             setStudioOpen(true);
@@ -1919,13 +3133,33 @@ export default function App({
         {/* Memorization (Hifz), Audio Range Loop & Daily Wird / Khatmah Modal */}
         <HifzKhatmahModal
           open={hifzModalOpen}
-          initialTab={initialHifzTab}
+          initialTab={hifzModalTab}
           onClose={() => setHifzModalOpen(false)}
           theme={theme}
           currentPage={currentPage}
           currentSurahId={currentSurahId}
           hifzMode={settings.hifzMode}
-          onChangeHifzMode={(mode) => updateSettings({ hifzMode: mode })}
+          onChangeHifzMode={handleChangeHifzMode}
+          ayahRepeatCount={repeatVerse ? 0 : ayahRepeatCount}
+          onChangeAyahRepeatCount={handleChangeAyahRepeatCount}
+          echoPauseEnabled={echoPauseEnabled}
+          onToggleEchoPause={(enabled) => {
+            setEchoPauseEnabled(enabled);
+            setAudioLoop((prev) =>
+              prev ? { ...prev, echoPauseEnabled: enabled } : prev,
+            );
+          }}
+          echoPauseMode={echoPauseMode}
+          onChangeEchoPauseMode={setEchoPauseMode}
+          echoExtraSec={echoExtraSec}
+          onChangeEchoExtraSec={setEchoExtraSec}
+          echoCustomSec={echoCustomSec}
+          onChangeEchoCustomSec={setEchoCustomSec}
+          activeReciterName={activeReciterMeta.nameAr}
+          onOpenReciters={() => {
+            setDrawerInitialTab('audio');
+            setDrawerOpen(true);
+          }}
           audioLoop={audioLoop}
           onStartAudioLoop={handleStartAudioLoop}
           khatmah={khatmah}

@@ -3,9 +3,7 @@ import {
   Award,
   Bookmark,
   BookOpen,
-  Check,
   Compass,
-  Copy,
   EyeOff,
   FileText,
   Film,
@@ -13,7 +11,6 @@ import {
   Play,
   Settings,
   Share2,
-  Volume2,
   X,
 } from 'lucide-react';
 import { useMushafI18n } from '../data/mushafI18n';
@@ -26,6 +23,7 @@ import {
 import { getMutashabihatForVerse } from '../data/mutashabihat';
 import { getSajdahForVerse } from '../data/tajweedAndSajdah';
 import { QURAN_FONTS } from '../data/themes';
+import { isQuranPauseOnlyToken } from '../services/mushafReciterCatalog';
 import {
   MushafPageData,
   MushafSettings,
@@ -41,6 +39,7 @@ import {
   SurahBanner,
   TajweedLegendBar,
 } from './MushafOrnament';
+import { VerseByVerseView } from './VerseByVerseView';
 
 interface MushafPage2DProps {
   pageData: MushafPageData;
@@ -79,7 +78,19 @@ interface MushafPage2DProps {
   onToggleFullScreen?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
+  isAudioPlaying?: boolean;
+  onQuickToggleAudio?: () => void;
+  onPrevAyah?: () => void;
+  onNextAyah?: () => void;
+  onSwitchToPageView?: () => void;
   disableAutoTurn?: boolean;
+  pendingTafsirSpeechId?: string | null;
+  onRequestTafsirSpeech?: (req: {
+    id: string;
+    text: string;
+    lang: string;
+    voiceStyle?: 'scholar';
+  }) => void;
 }
 
 interface TajweedSegment {
@@ -391,7 +402,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   onToggleFullScreen,
   onZoomIn,
   onZoomOut,
+  isAudioPlaying = false,
+  onQuickToggleAudio,
+  onPrevAyah,
+  onNextAyah,
+  onSwitchToPageView,
   disableAutoTurn = false,
+  pendingTafsirSpeechId = null,
+  onRequestTafsirSpeech,
 }) => {
   const { isAr, dir, t, formatNum } = useMushafI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -431,7 +449,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Auto-scroll active playing Ayah cleanly inside the Mushaf inner paper box
+  // Auto-scroll active playing Ayah smoothly up to the TOP of the Mushaf inner paper box
   useEffect(() => {
     if (!playingVerseKey || !containerRef.current) return;
     const timer = window.setTimeout(() => {
@@ -440,12 +458,25 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       const target = containerRef.current.querySelector(
         `[data-verse-key="${escaped}"]`,
       ) as HTMLElement | null;
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!target) return;
+
+      const scrollEl = containerRef.current.querySelector(
+        '[data-mushaf-scroll="true"]',
+      ) as HTMLElement | null;
+      if (scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 8) {
+        const targetRect = target.getBoundingClientRect();
+        const scrollRect = scrollEl.getBoundingClientRect();
+        const nextTop = Math.max(
+          0,
+          targetRect.top - scrollRect.top + scrollEl.scrollTop - 14,
+        );
+        scrollEl.scrollTo({ top: nextTop, behavior: 'smooth' });
+      } else {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }, 80);
+    }, 90);
     return () => window.clearTimeout(timer);
-  }, [playingVerseKey, pageData.pageNumber]);
+  }, [playingVerseKey, isAudioPlaying, pageData.pageNumber]);
 
   // Persist & restore exact inner scroll offset for the active Mushaf page
   const prevRenderedPageRef = useRef<number | null>(null);
@@ -830,11 +861,11 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       );
     }
 
-    const riwayahOverride =
-      settings.riwayah !== 'hafs' ? riwayahTexts?.[verse.verseKey] : undefined;
-    if (riwayahOverride) {
-      if (settings.scriptType === 'tajweed') {
-        const segments = colorizePlainQuranTajweed(riwayahOverride, settings.fontId);
+    const isVersePlaying = playingVerseKey === verse.verseKey;
+    const wordSyncActive = isVersePlaying && settings.wordSyncEnabled;
+
+    const renderTajweedSegmentsWithWordHighlight = (segments: TajweedSegment[]) => {
+      if (!wordSyncActive) {
         return (
           <>
             {segments.map((seg, idx) => {
@@ -850,48 +881,160 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           </>
         );
       }
-      return sanitizeQuranText(stripEndDigits(riwayahOverride), settings.fontId);
+
+      // Group Tajweed segments into spoken words (1-indexed), keeping standalone Waqf/pause signs
+      // attached to their preceding word so spoken word indices NEVER shift off-beat!
+      const rawGroups: TajweedSegment[][] = [];
+      let currentGroup: TajweedSegment[] = [];
+
+      for (const seg of segments) {
+        const tokens = seg.text.split(/(\s+)/);
+        for (const tok of tokens) {
+          if (!tok) continue;
+          if (/^\s+$/.test(tok)) {
+            if (currentGroup.length > 0) {
+              rawGroups.push(currentGroup);
+              currentGroup = [];
+            }
+          } else {
+            currentGroup.push({ text: tok, rule: seg.rule });
+          }
+        }
+      }
+      if (currentGroup.length > 0) {
+        rawGroups.push(currentGroup);
+      }
+
+      const spokenEntries: Array<{
+        segments: TajweedSegment[];
+        spokenIndex: number | null;
+      }> = [];
+      let spokenCounter = 0;
+      for (const grp of rawGroups) {
+        const combined = grp.map((g) => g.text).join('');
+        if (isQuranPauseOnlyToken(combined)) {
+          spokenEntries.push({ segments: grp, spokenIndex: null });
+        } else {
+          spokenCounter += 1;
+          spokenEntries.push({ segments: grp, spokenIndex: spokenCounter });
+        }
+      }
+
+      return (
+        <>
+          {spokenEntries.map((entry, idx) => {
+            const isWordSpoken =
+              entry.spokenIndex !== null &&
+              activeWordPosition === entry.spokenIndex;
+            return (
+              <React.Fragment key={`${verse.verseKey}-tw-${idx}`}>
+                <span
+                  className="inline rounded px-[2px] transition-colors duration-150"
+                  style={{
+                    backgroundColor: isWordSpoken
+                      ? theme.wordHighlight
+                      : 'transparent',
+                    textDecorationLine: isWordSpoken ? 'underline' : 'none',
+                    textDecorationColor: theme.goldAccent,
+                    textUnderlineOffset: '6px',
+                  }}
+                >
+                  {entry.segments.map((seg, segIdx) => {
+                    const color = seg.rule
+                      ? getTajweedRuleColor(seg.rule, theme.isDark)
+                      : undefined;
+                    return (
+                      <span key={segIdx} style={color ? { color } : undefined}>
+                        {seg.text}
+                      </span>
+                    );
+                  })}
+                </span>
+                {idx + 1 < spokenEntries.length ? ' ' : ''}
+              </React.Fragment>
+            );
+          })}
+        </>
+      );
+    };
+
+    const renderPlainTextWithWordHighlight = (text: string) => {
+      if (!wordSyncActive) return text;
+      const wordsArr = text.split(/\s+/).filter(Boolean);
+      let spokenCounter = 0;
+      return (
+        <>
+          {wordsArr.map((w, idx) => {
+            const spokenIdx = isQuranPauseOnlyToken(w)
+              ? null
+              : (spokenCounter += 1);
+            const isWordSpoken =
+              spokenIdx !== null && activeWordPosition === spokenIdx;
+            return (
+              <React.Fragment key={`${verse.verseKey}-pw-${idx}`}>
+                <span
+                  className="inline rounded px-[2px] transition-colors duration-150"
+                  style={{
+                    backgroundColor: isWordSpoken
+                      ? theme.wordHighlight
+                      : 'transparent',
+                    textDecorationLine: isWordSpoken ? 'underline' : 'none',
+                    textDecorationColor: theme.goldAccent,
+                    textUnderlineOffset: '6px',
+                  }}
+                >
+                  {w}
+                </span>
+                {idx + 1 < wordsArr.length ? ' ' : ''}
+              </React.Fragment>
+            );
+          })}
+        </>
+      );
+    };
+
+    const riwayahOverride =
+      settings.riwayah !== 'hafs' ? riwayahTexts?.[verse.verseKey] : undefined;
+    if (riwayahOverride) {
+      if (settings.scriptType === 'tajweed') {
+        const segments = colorizePlainQuranTajweed(riwayahOverride, settings.fontId);
+        return renderTajweedSegmentsWithWordHighlight(segments);
+      }
+      return renderPlainTextWithWordHighlight(
+        sanitizeQuranText(stripEndDigits(riwayahOverride), settings.fontId),
+      );
     }
 
     if (settings.scriptType === 'tajweed') {
       const segments = verse.textTajweed
         ? parseTajweedMarkup(verse.textTajweed, settings.fontId)
         : colorizePlainQuranTajweed(verse.textUthmani, settings.fontId);
-      return (
-        <>
-          {segments.map((seg, idx) => {
-            const color = seg.rule
-              ? getTajweedRuleColor(seg.rule, theme.isDark)
-              : undefined;
-            return (
-              <span key={idx} style={color ? { color } : undefined}>
-                {seg.text}
-              </span>
-            );
-          })}
-        </>
-      );
+      return renderTajweedSegmentsWithWordHighlight(segments);
     }
 
-    const isVersePlaying = playingVerseKey === verse.verseKey;
     const shouldRenderWords =
       verse.words.length > 0 &&
-      (settings.showWordMeaningsOnHover ||
-        (settings.wordSyncEnabled && isVersePlaying));
+      (settings.showWordMeaningsOnHover || wordSyncActive);
 
     if (shouldRenderWords) {
+      let spokenCounter = 0;
       return (
         <>
           {verse.words
             .filter((w) => w.charTypeName !== 'end')
             .map((word) => {
+              const renderedText = renderWordText(word);
+              const isPauseToken =
+                word.charTypeName === 'pause' ||
+                isQuranPauseOnlyToken(word.textUthmani || renderedText);
+              const spokenIdx = isPauseToken ? null : (spokenCounter += 1);
               const isWordHovered =
                 hoveredWord?.word.id === word.id &&
                 hoveredWord?.word.verseKey === word.verseKey;
               const isWordSpoken =
-                isVersePlaying &&
-                settings.wordSyncEnabled &&
-                activeWordPosition === word.position;
+                wordSyncActive &&
+                spokenIdx !== null &&
+                activeWordPosition === spokenIdx;
               return (
                 <span
                   key={`${verse.verseKey}-${word.position}`}
@@ -920,7 +1063,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     textUnderlineOffset: '6px',
                   }}
                 >
-                  {renderWordText(word)}{' '}
+                  {renderedText}{' '}
                 </span>
               );
             })}
@@ -929,9 +1072,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     }
 
     if (settings.scriptType === 'imlaei') {
-      return sanitizeQuranText(stripEndDigits(verse.textImlaei), settings.fontId);
+      return renderPlainTextWithWordHighlight(
+        sanitizeQuranText(stripEndDigits(verse.textImlaei), settings.fontId),
+      );
     }
-    return sanitizeQuranText(stripEndDigits(verse.textUthmani), settings.fontId);
+    return renderPlainTextWithWordHighlight(
+      sanitizeQuranText(stripEndDigits(verse.textUthmani), settings.fontId),
+    );
   };
 
   const surahSections = useMemo(() => {
@@ -1311,227 +1458,6 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     );
   };
 
-  const renderStudyCards = () => {
-    return (
-      <div
-        className="w-full max-w-full overflow-hidden divide-y"
-        style={{ borderColor: theme.surfaceBorder }}
-      >
-        {surahSections.map((sec, sIdx) => {
-          const surah = SURAHS.find((s) => s.id === sec.surahId);
-          return (
-            <div
-              key={`study-${sec.surahId}-${sIdx}`}
-              className="py-2 first:pt-0 w-full max-w-full"
-            >
-              {sec.showHeader && surah && (
-                <SurahBanner
-                  surah={surah}
-                  theme={theme}
-                  fontFamily={fontOption.fontFamily}
-                  showBismillah={surah.bismillahPre}
-                />
-              )}
-              <div
-                className="divide-y"
-                style={{ borderColor: theme.surfaceBorder }}
-              >
-                {sec.verses.map((verse, vIdx) => {
-                  const isActive =
-                    activeVerseKey === verse.verseKey ||
-                    playingVerseKey === verse.verseKey;
-                  const isBookmarked = bookmarkedKeys.has(verse.verseKey);
-
-                  return (
-                    <div
-                      key={verse.verseKey}
-                      data-verse-key={verse.verseKey}
-                      data-tour-id={
-                        sIdx === 0 && vIdx === 0 ? 'mushaf-verse-target' : undefined
-                      }
-                      onClick={() => toggleRevealVerse(verse.verseKey)}
-                      onDoubleClick={(e) => handleVerseDoubleClick(e, verse)}
-                      className="py-3.5 px-2.5 sm:px-3.5 rounded-lg cursor-pointer transition-all duration-200 w-full max-w-full overflow-hidden"
-                      style={{
-                        backgroundColor: isActive
-                          ? theme.ayahHighlight
-                          : 'transparent',
-                        boxShadow: isActive ? theme.ayahGlow : 'none',
-                        borderColor: theme.surfaceBorder,
-                      }}
-                    >
-                      <div
-                        className="quran-text-render quran-weight-stroke leading-loose text-right break-words"
-                        style={{
-                          fontFamily: fontOption.fontFamily,
-                          fontSize: `${computedFontSize}px`,
-                          lineHeight: computedLineHeight,
-                          ...weightVars,
-                        }}
-                      >
-                        {renderVerseText(verse)}
-                        <AyahRosette
-                          verseNumber={verse.verseNumber}
-                          theme={theme}
-                          isActive={isActive}
-                        />
-                        {Boolean(getSajdahForVerse(verse.verseKey)) && (
-                          <SajdahMarkGlyph
-                            theme={theme}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenTajweedRules?.('sajdah');
-                            }}
-                          />
-                        )}
-                      </div>
-
-                      <div
-                        dir={dir}
-                        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                        style={{ color: theme.mutedText }}
-                      >
-                        <span className="tabular-nums">
-                          {t.surahPrefix}{' '}
-                          {isAr ? surah?.nameArabic : surah?.nameSimple} ·{' '}
-                          {t.ayahLabel} {formatNum(verse.verseNumber)}
-                        </span>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onPlayVerse(verse);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                            style={{
-                              borderColor: theme.surfaceBorder,
-                              color:
-                                playingVerseKey === verse.verseKey
-                                  ? theme.accent
-                                  : theme.uiText,
-                            }}
-                          >
-                            <Volume2 className="w-3.5 h-3.5" />
-                            <span>{t.popoverPlay}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenTafsir(verse);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                            style={{
-                              borderColor: theme.surfaceBorder,
-                              color: theme.uiText,
-                            }}
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>{t.tafsirTitle}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleBookmark(verse);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                            style={{
-                              borderColor: theme.surfaceBorder,
-                              color: isBookmarked
-                                ? theme.goldAccent
-                                : theme.uiText,
-                            }}
-                          >
-                            <Bookmark
-                              className="w-3.5 h-3.5"
-                              fill={isBookmarked ? 'currentColor' : 'none'}
-                            />
-                            <span>
-                              {isBookmarked
-                                ? t.popoverBookmarkRemove
-                                : t.popoverBookmarkAdd}
-                            </span>
-                          </button>
-
-                          {onOpenStudio && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenStudio(verse);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                              style={{
-                                borderColor: theme.surfaceBorder,
-                                color: theme.accent,
-                              }}
-                            >
-                              <Film className="w-3.5 h-3.5" />
-                              <span>{t.frameStudioTip}</span>
-                            </button>
-                          )}
-
-                          {onOpenMutashabihat &&
-                            settings.showMutashabihat &&
-                            getMutashabihatForVerse(verse.verseKey).length > 0 && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenMutashabihat(verse);
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                                style={{
-                                  borderColor: theme.goldAccent,
-                                  color: theme.accent,
-                                }}
-                              >
-                                <GitCompare className="w-3.5 h-3.5" />
-                                <span>{t.popoverMutashabihat}</span>
-                              </button>
-                            )}
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCopyVerse(verse);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer"
-                            style={{
-                              borderColor: theme.surfaceBorder,
-                              color: theme.uiText,
-                            }}
-                          >
-                            {copiedKey === verse.verseKey ? (
-                              <Check className="w-3.5 h-3.5" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                            <span>
-                              {copiedKey === verse.verseKey
-                                ? t.popoverCopied
-                                : t.popoverCopy}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
   const popoverSurah = popoverVerse
     ? SURAHS.find((s) => s.id === popoverVerse.surahId)
     : null;
@@ -1583,6 +1509,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         onCycleAutoScroll={onCycleAutoScroll}
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
+        isAudioPlaying={isAudioPlaying}
+        onQuickToggleAudio={onQuickToggleAudio}
         compact={compact}
       >
         {settings.hifzMode !== 'off' && (
@@ -1624,11 +1552,37 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
           </div>
         )}
 
-        {settings.layoutStyle === 'study' || settings.viewMode === '2d-study'
-          ? renderStudyCards()
-          : settings.layoutStyle === 'lines'
-            ? renderMadinahLines()
-            : renderFlowingSections()}
+        {settings.layoutStyle === 'study' || settings.viewMode === '2d-study' ? (
+          <VerseByVerseView
+            pageData={pageData}
+            theme={theme}
+            fontFamily={fontOption.fontFamily}
+            fontSize={computedFontSize}
+            lineHeight={computedLineHeight}
+            weightVars={weightVars}
+            activeVerseKey={activeVerseKey}
+            playingVerseKey={playingVerseKey}
+            isAudioPlaying={isAudioPlaying}
+            bookmarkedKeys={bookmarkedKeys}
+            renderVerseText={renderVerseText}
+            onSelectVerse={onSelectVerse}
+            onPlayVerse={onPlayVerse}
+            onToggleBookmark={onToggleBookmark}
+            onOpenTafsir={onOpenTafsir}
+            onCopyVerse={handleCopyVerse}
+            copiedKey={copiedKey}
+            onOpenTajweedRules={onOpenTajweedRules}
+            onPrevAyah={onPrevAyah}
+            onNextAyah={onNextAyah}
+            onSwitchToPageView={onSwitchToPageView}
+            pendingTafsirSpeechId={pendingTafsirSpeechId}
+            onRequestTafsirSpeech={onRequestTafsirSpeech}
+          />
+        ) : settings.layoutStyle === 'lines' ? (
+          renderMadinahLines()
+        ) : (
+          renderFlowingSections()
+        )}
 
         {!settings.pureFocusMode && (
           <TajweedLegendBar

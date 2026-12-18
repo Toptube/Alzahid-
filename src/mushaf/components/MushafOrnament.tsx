@@ -9,6 +9,8 @@ import {
   Film,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   Search,
   Settings,
   ZoomIn,
@@ -48,6 +50,8 @@ interface MushafPageFrameProps {
   onCycleAutoScroll?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
+  isAudioPlaying?: boolean;
+  onQuickToggleAudio?: () => void;
   children: React.ReactNode;
   compact?: boolean;
 }
@@ -327,6 +331,8 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   onCycleAutoScroll,
   onZoomIn,
   onZoomOut,
+  isAudioPlaying = false,
+  onQuickToggleAudio,
   children,
   compact = false,
 }) => {
@@ -762,21 +768,61 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            title={t.indexTabPages}
-            className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer shrink-0"
-            style={{
-              backgroundColor: theme.pageBg,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
-              boxShadow: `0 2px 6px ${theme.goldAccent}2E`,
-            }}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>{formatNum(pageNumber)}</span>
-          </button>
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onQuickToggleAudio && (
+              <button
+                type="button"
+                onClick={onQuickToggleAudio}
+                title={
+                  isAudioPlaying
+                    ? isAr
+                      ? 'إيقاف التلاوة مؤقتاً'
+                      : 'Pause Recitation'
+                    : isAr
+                      ? 'تشغيل التلاوة الصوتية'
+                      : 'Play Quran Recitation'
+                }
+                aria-label={
+                  isAudioPlaying
+                    ? isAr
+                      ? 'إيقاف التلاوة مؤقتاً'
+                      : 'Pause Recitation'
+                    : isAr
+                      ? 'تشغيل التلاوة الصوتية'
+                      : 'Play Quran Recitation'
+                }
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 flex items-center justify-center shadow-sm cursor-pointer transition-transform hover:scale-105 shrink-0"
+                style={{
+                  backgroundColor: theme.accent,
+                  borderColor: theme.goldAccent,
+                  color: theme.pageBg,
+                  boxShadow: `0 2px 8px ${theme.goldAccent}40`,
+                }}
+              >
+                {isAudioPlaying ? (
+                  <Pause className="w-4 h-4 fill-current" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current" />
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              title={t.indexTabPages}
+              className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer shrink-0"
+              style={{
+                backgroundColor: theme.pageBg,
+                borderColor: theme.goldAccent,
+                color: theme.accent,
+                boxShadow: `0 2px 6px ${theme.goldAccent}2E`,
+              }}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{formatNum(pageNumber)}</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-1">
             {!pureFocusMode && onZoomOut && onZoomIn && (

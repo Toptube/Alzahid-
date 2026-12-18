@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CmsProvider, useCms } from './context/CmsContext';
@@ -23,21 +23,59 @@ import {
   syncReadingProgressFromCloud,
 } from './lib/readingProgressService';
 import { HomePage } from './pages/HomePage';
-import { EncyclopediaLandingPage } from './pages/EncyclopediaLandingPage';
-import { EntryDetailPage } from './pages/EntryDetailPage';
-import { MethodologyPage } from './pages/MethodologyPage';
-import { SearchPage } from './pages/SearchPage';
-import { AccountPage } from './pages/AccountPage';
-import { AdminCmsPage } from './pages/AdminCmsPage';
-import { CustomCmsPage } from './pages/CustomCmsPage';
-import { ScholarEncyclopediaPage } from './pages/ScholarEncyclopediaPage';
-import { IslamicRadioPage } from './pages/IslamicRadioPage';
-import { StandaloneCalculatorPage } from './pages/StandaloneCalculatorPage';
-import { ZahidMushafExperience } from './mushaf/mushafModule';
-import { CompanionModePage } from './pages/CompanionModePage';
-import { FamilyChallengePage } from './pages/FamilyChallengePage';
-import { PromoCardsPage } from './pages/PromoCardsPage';
-import { GroupKhatmahPage } from './pages/GroupKhatmahPage';
+
+const EncyclopediaLandingPage = lazy(() =>
+  import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
+);
+const EntryDetailPage = lazy(() =>
+  import('./pages/EntryDetailPage').then((m) => ({ default: m.EntryDetailPage }))
+);
+const MethodologyPage = lazy(() =>
+  import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
+);
+const SearchPage = lazy(() =>
+  import('./pages/SearchPage').then((m) => ({ default: m.SearchPage }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const AdminCmsPage = lazy(() =>
+  import('./pages/AdminCmsPage').then((m) => ({ default: m.AdminCmsPage }))
+);
+const CustomCmsPage = lazy(() =>
+  import('./pages/CustomCmsPage').then((m) => ({ default: m.CustomCmsPage }))
+);
+const ScholarEncyclopediaPage = lazy(() =>
+  import('./pages/ScholarEncyclopediaPage').then((m) => ({ default: m.ScholarEncyclopediaPage }))
+);
+const IslamicRadioPage = lazy(() =>
+  import('./pages/IslamicRadioPage').then((m) => ({ default: m.IslamicRadioPage }))
+);
+const StandaloneCalculatorPage = lazy(() =>
+  import('./pages/StandaloneCalculatorPage').then((m) => ({ default: m.StandaloneCalculatorPage }))
+);
+const ZahidMushafExperience = lazy(() =>
+  import('./mushaf/mushafModule').then((m) => ({ default: m.ZahidMushafExperience }))
+);
+const CompanionModePage = lazy(() =>
+  import('./pages/CompanionModePage').then((m) => ({ default: m.CompanionModePage }))
+);
+const FamilyChallengePage = lazy(() =>
+  import('./pages/FamilyChallengePage').then((m) => ({ default: m.FamilyChallengePage }))
+);
+const PromoCardsPage = lazy(() =>
+  import('./pages/PromoCardsPage').then((m) => ({ default: m.PromoCardsPage }))
+);
+const GroupKhatmahPage = lazy(() =>
+  import('./pages/GroupKhatmahPage').then((m) => ({ default: m.GroupKhatmahPage }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 py-16 text-center">
+    <div className="w-10 h-10 rounded-full border-3 border-[var(--zahed-petrol)]/20 border-t-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)]/20 dark:border-t-[var(--zahed-gold)] animate-spin" />
+    <p className="text-sm font-medium text-[var(--text-secondary)]">جارٍ فتح القسم...</p>
+  </div>
+);
 
 const AppRouter: React.FC = () => {
   const { route, navigate } = useApp();
@@ -133,66 +171,70 @@ const AppRouter: React.FC = () => {
     return () => document.removeEventListener('click', onGlobalClick);
   }, [routePathKey, trackClickEvent]);
 
-  switch (route.view) {
-    case 'home':
-      return <HomePage />;
-    case 'radio':
-      return <IslamicRadioPage initialStationId={route.stationId} />;
-    case 'inheritance':
-      return <StandaloneCalculatorPage mode="inheritance" />;
-    case 'zakah':
-      return <StandaloneCalculatorPage mode="zakah" />;
-    case 'memorization':
-      return (
-        <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden">
-          <ZahidMushafExperience
-            initialSurah={route.surah}
-            initialAyah={route.ayah}
-            initialOpenHifz
-            initialHifzTab="hifz"
-            onOpenGroupKhatmah={() => navigate({ view: 'group_khatmah' })}
-            onBack={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+  const renderRoute = () => {
+    switch (route.view) {
+      case 'home':
+        return <HomePage />;
+      case 'radio':
+        return <IslamicRadioPage initialStationId={route.stationId} />;
+      case 'inheritance':
+        return <StandaloneCalculatorPage mode="inheritance" />;
+      case 'zakah':
+        return <StandaloneCalculatorPage mode="zakah" />;
+      case 'memorization':
+        return (
+          <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden">
+            <ZahidMushafExperience
+              initialSurah={route.surah}
+              initialAyah={route.ayah}
+              initialOpenHifz
+              initialHifzTab="hifz"
+              onOpenGroupKhatmah={() => navigate({ view: 'group_khatmah' })}
+              onBack={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+            />
+          </div>
+        );
+      case 'group_khatmah':
+        return <GroupKhatmahPage code={route.code} />;
+      case 'companion':
+        return <CompanionModePage />;
+      case 'family_challenge':
+        return <FamilyChallengePage />;
+      case 'promo_cards':
+        return <PromoCardsPage />;
+      case 'encyclopedia':
+        return (
+          <EncyclopediaLandingPage
+            slug={route.slug}
+            initialBranchId={route.branchId}
           />
-        </div>
-      );
-    case 'group_khatmah':
-      return <GroupKhatmahPage code={route.code} />;
-    case 'companion':
-      return <CompanionModePage />;
-    case 'family_challenge':
-      return <FamilyChallengePage />;
-    case 'promo_cards':
-      return <PromoCardsPage />;
-    case 'encyclopedia':
-      return (
-        <EncyclopediaLandingPage
-          slug={route.slug}
-          initialBranchId={route.branchId}
-        />
-      );
-    case 'scholar':
-      return (
-        <ScholarEncyclopediaPage
-          scholarId={route.scholarId}
-          initialVolumeId={route.volumeId}
-          initialChapterId={route.chapterId}
-        />
-      );
-    case 'entry':
-      return <EntryDetailPage entryId={route.id} />;
-    case 'custom_page':
-      return <CustomCmsPage slug={route.slug} />;
-    case 'methodology':
-      return <MethodologyPage initialTab={route.tab} />;
-    case 'search':
-      return <SearchPage initialQuery={route.query} />;
-    case 'account':
-      return <AccountPage initialTab={route.tab} />;
-    case 'admin':
-      return <AdminCmsPage initialTab={route.tab} />;
-    default:
-      return <HomePage />;
-  }
+        );
+      case 'scholar':
+        return (
+          <ScholarEncyclopediaPage
+            scholarId={route.scholarId}
+            initialVolumeId={route.volumeId}
+            initialChapterId={route.chapterId}
+          />
+        );
+      case 'entry':
+        return <EntryDetailPage entryId={route.id} />;
+      case 'custom_page':
+        return <CustomCmsPage slug={route.slug} />;
+      case 'methodology':
+        return <MethodologyPage initialTab={route.tab} />;
+      case 'search':
+        return <SearchPage initialQuery={route.query} />;
+      case 'account':
+        return <AccountPage initialTab={route.tab} />;
+      case 'admin':
+        return <AdminCmsPage initialTab={route.tab} />;
+      default:
+        return <HomePage />;
+    }
+  };
+
+  return <Suspense fallback={<RouteLoadingFallback />}>{renderRoute()}</Suspense>;
 };
 
 export default function App() {

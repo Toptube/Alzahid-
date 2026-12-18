@@ -42,6 +42,7 @@ const BUDS_PROGRESS_KEY = 'zahed_buds_stars_v1';
 const BUDS_TAB_LABELS: Record<
   AppLocale,
   {
+    grandpaStories: string;
     play: string;
     academy: string;
     bedtime: string;
@@ -67,6 +68,7 @@ const BUDS_TAB_LABELS: Record<
   }
 > = {
   ar: {
+    grandpaStories: 'حواديت جدو حسام',
     play: 'يلا نلعب',
     academy: 'قواعد ديني',
     bedtime: 'عالم الحكايات',
@@ -92,6 +94,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'إدارة صلاحيات الطفل من شجرة العائلة',
   },
   en: {
+    grandpaStories: 'Grandpa Hussam’s Tales',
     play: "Let's Play",
     academy: 'Faith & Missions',
     bedtime: 'World of Tales',
@@ -117,6 +120,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Manage Child Permissions in Family Tree',
   },
   es: {
+    grandpaStories: 'Cuentos del Abuelo',
     play: '¡A jugar!',
     academy: 'Fe y Misiones',
     bedtime: 'Mundo Cuentos',
@@ -142,6 +146,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Gestionar permisos en el Árbol Familiar',
   },
   fr: {
+    grandpaStories: 'Contes de Papy Hussam',
     play: 'Jouons !',
     academy: 'Foi & Missions',
     bedtime: 'Monde Contes',
@@ -167,6 +172,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Gérer les accès dans l’Arbre Familial',
   },
   nl: {
+    grandpaStories: 'Opa Hussams Verhalen',
     play: 'Spelen!',
     academy: 'Geloof & Missies',
     bedtime: 'Verhalenwereld',
@@ -192,6 +198,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Beheer toegang in Stamboom',
   },
   de: {
+    grandpaStories: 'Opa Hussams Märchen',
     play: 'Spielen!',
     academy: 'Glaube & Missionen',
     bedtime: 'Geschichtenwelt',
@@ -217,6 +224,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Freigaben im Stammbaum verwalten',
   },
   tr: {
+    grandpaStories: 'Husam Dede Hikayeleri',
     play: 'Oynayalım!',
     academy: 'Dinim ve Görevler',
     bedtime: 'Masal Dünyası',
@@ -242,6 +250,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Aile Ağacından İzinleri Yönet',
   },
   id: {
+    grandpaStories: 'Kisah Kakek Hussam',
     play: 'Ayo Bermain!',
     academy: 'Dasar Iman & Misi',
     bedtime: 'Dunia Kisah',
@@ -267,6 +276,7 @@ const BUDS_TAB_LABELS: Record<
     parentsManageTree: 'Atur Izin Anak di Pohon Keluarga',
   },
   it: {
+    grandpaStories: 'Storie di Nonno Hussam',
     play: 'Giochiamo!',
     academy: 'Fede e Missioni',
     bedtime: 'Mondo Fiabe',
@@ -313,6 +323,7 @@ function loadBudsProgress(): BudsProgress {
 }
 
 export type BudsTabId =
+  | 'grandpa-stories'
   | 'play'
   | 'academy'
   | 'bedtime'
@@ -343,6 +354,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   const tabLabels = BUDS_TAB_LABELS[locale] || BUDS_TAB_LABELS.en;
 
   const [activeTab, setActiveTab] = useState<BudsTabId>(() => {
+    if (initialBranchId?.startsWith('grandpa-stories')) return 'bedtime';
     if (initialBranchId === 'yalla-nalab') return 'play';
     if (initialBranchId?.startsWith('academy')) return 'academy';
     if (initialBranchId?.startsWith('bedtime')) return 'bedtime';
@@ -352,6 +364,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     }
     if (initialBranchId === 'stories' || initialBranchId === 'buds-stories') return 'stories';
     if (initialTab === 'videos') return 'quran-cinema';
+    if (initialTab === 'grandpa-stories') return 'bedtime';
     return initialTab || 'bedtime';
   });
   const [classicsSubTab, setClassicsSubTab] = useState<'ramadan' | 'prophets'>(() =>
@@ -360,9 +373,15 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   const [academySection, setAcademySection] = useState<BudsAcademySectionId>(() =>
     parseAcademySection(initialBranchId)
   );
-  const [bedtimeTaleId, setBedtimeTaleId] = useState<string | null>(() =>
-    initialBranchId?.startsWith('bedtime:') ? initialBranchId.slice('bedtime:'.length) : null
-  );
+  const [bedtimeTaleId, setBedtimeTaleId] = useState<string | null>(() => {
+    if (initialBranchId?.startsWith('bedtime:')) {
+      return initialBranchId.slice('bedtime:'.length);
+    }
+    if (initialBranchId?.startsWith('grandpa-stories:')) {
+      return initialBranchId.slice('grandpa-stories:'.length);
+    }
+    return null;
+  });
   const [illustratedStoryId, setIllustratedStoryId] = useState<string | null>(() =>
     initialBranchId?.startsWith('quran-stories:')
       ? initialBranchId.slice('quran-stories:'.length)
@@ -402,6 +421,15 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     if (initialBranchId === 'buds-guardian') {
       setShowParentsCorner(true);
       setActiveTab('bedtime');
+      return;
+    }
+    if (initialBranchId?.startsWith('grandpa-stories')) {
+      setActiveTab('bedtime');
+      setBedtimeTaleId(
+        initialBranchId.startsWith('grandpa-stories:')
+          ? initialBranchId.slice('grandpa-stories:'.length)
+          : null
+      );
       return;
     }
     if (initialBranchId === 'yalla-nalab') {
@@ -452,6 +480,8 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       if (initialTab === 'videos') {
         setActiveTab('quran-cinema');
         setClassicsSubTab('prophets');
+      } else if (initialTab === 'grandpa-stories') {
+        setActiveTab('bedtime');
       } else {
         setActiveTab(initialTab);
       }
@@ -644,7 +674,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
               setReadingStoryId(null);
             }}
             className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'bedtime'
+              activeTab === 'bedtime' || activeTab === 'grandpa-stories'
                 ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
                 : 'bg-white/12 text-white/90 hover:bg-white/20'
             }`}
@@ -750,7 +780,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
               })
             }
           />
-        ) : activeTab === 'bedtime' ? (
+        ) : activeTab === 'bedtime' || activeTab === 'grandpa-stories' ? (
           <KidsBedtimeTalesPanel
             initialTaleId={bedtimeTaleId}
             onEarnStars={(delta) =>

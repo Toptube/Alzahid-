@@ -1067,7 +1067,7 @@ export const DEFAULT_MUSHAF_SETTINGS: MushafSettings = {
   autoScrollSpeed: 0,
   pureFocusMode: false,
   tahajjudMode: false,
-  reciterId: 'husary',
+  reciterId: 'muhammad-jibreel',
   hifzMode: 'off',
   customTheme: DEFAULT_CUSTOM_THEME,
 };

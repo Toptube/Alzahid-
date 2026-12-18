@@ -63,6 +63,10 @@ export interface BedtimeTaleItem {
   /** Gentle heartfelt takeaway discovered through the story */
   heartSparkAr: string;
   heartSparkEn: string;
+  /** Optional sequential link to the next story in the 36-tale Grandpa Hussam series */
+  nextStoryId?: string;
+  nextStoryLabelAr?: string;
+  nextStoryLabelEn?: string;
   keywords: string[];
 }
 
@@ -100,9 +104,9 @@ export interface BedtimeUiCopy {
 
 export const BEDTIME_UI_9: Record<AppLocale, BedtimeUiCopy> = {
   ar: {
-    kicker: 'عالم الحكايات',
+    kicker: 'عالم الحكايات · براعم الزاهد',
     heading: 'عالم الحكايات',
-    subtitle: 'اختر حكايتك… واقرأ واستمع بالصور!',
+    subtitle: '٣٦ حدوتة مصوّرة مع جدو حسام الزاهد وأحفاده الستة — اقرأ واستمع وقلّب الصفحات!',
     resumeTitle: 'أكمل حكايتك من حيث توقفت',
     resumeBtn: 'استكمل القراءة والاستماع',
     resumeChapterPrefix: 'ص',
@@ -111,21 +115,21 @@ export const BEDTIME_UI_9: Record<AppLocale, BedtimeUiCopy> = {
     catNature: 'أصدقاء الغابة',
     catRadioDrama: 'ليالي الفانوس',
     catHeritage: 'كنوز الحكايات',
-    searchPlaceholder: 'ابحث عن حكاية...',
+    searchPlaceholder: 'ابحث عن حكاية أو شخصية...',
     listenedCount: 'حكايات مكتملة',
     chaptersCountSuffix: 'صفحات مصوّرة',
-    openTaleBtn: 'افتح الحكاية المصوّرة',
+    openTaleBtn: 'افتح الحدوتة المصوّرة',
     backToTales: 'العودة لعالم الحكايات',
     chapterLabel: 'ص',
     prevChapter: 'السابق',
     nextChapter: 'التالي',
-    listenFullTale: 'استمع للحكاية كاملة',
+    listenFullTale: 'استمع للحدوتة كاملة',
     listenChapter: 'استمع لهذه الصفحة',
-    grandpaQuestionHeading: 'همسة الجدّ الحكيم بعد الحكاية',
-    heartSparkHeading: 'المعنى الجميل في قلب الحكاية',
-    markFinishedBtn: 'أتممتُ الحكاية (+٢ ★)',
-    finishedBadge: 'أتممت هذه الحكاية ★',
-    certificateBtn: 'شهادة بطل الحكايات',
+    grandpaQuestionHeading: 'همسة جدو حسام الزاهد بعد الحدوتة',
+    heartSparkHeading: 'المعنى الجميل في قلب الحدوتة',
+    markFinishedBtn: 'أتممتُ الحدوتة (+٢ ★)',
+    finishedBadge: 'أتممت هذه الحدوتة ★',
+    certificateBtn: 'شهادة بطل براعم الزاهد',
     pageLabel: 'صفحة',
     noResults: 'لا توجد حكاية تطابق هذا البحث، جرّب كلمة أخرى.',
     minSuffix: 'دقائق',

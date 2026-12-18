@@ -379,7 +379,9 @@ interface QuranMemorizationTrainerProps {
   ayahNumber: number;
   ayahText: string;
   isAyahPlaying: boolean;
+  lastAyahDurationMs?: number;
   onPlayActiveAyah: () => void;
+  onStopActiveAyah?: () => void;
   onJumpToAyah?: (surahNumber: number, ayahNumber: number) => void;
   defaultTab?: 'reveal' | 'challenge' | 'voice';
 }
@@ -389,7 +391,9 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   ayahNumber,
   ayahText,
   isAyahPlaying,
+  lastAyahDurationMs = 4000,
   onPlayActiveAyah,
+  onStopActiveAyah,
   onJumpToAyah,
   defaultTab = 'reveal',
 }) => {
@@ -428,10 +432,14 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafLevelRef = useRef<number | null>(null);
 
-  // Audio loop repeat state (x3 / x5 / x7)
+  // Audio loop repeat state (1x / 2x / 3x / 4x / 5x / 7x) + Ayah-duration echo pause
   const [repeatTarget, setRepeatTarget] = useState<number>(0);
   const [repeatDone, setRepeatDone] = useState<number>(0);
+  const [echoPauseEnabled, setEchoPauseEnabled] = useState<boolean>(true);
+  const [echoRemainingSec, setEchoRemainingSec] = useState<number | null>(null);
   const prevPlayingRef = useRef<boolean>(isAyahPlaying);
+  const echoTimerRef = useRef<number | null>(null);
+  const echoTickRef = useRef<number | null>(null);
 
   const words = useMemo(
     () => ayahText.trim().split(/\s+/).filter(Boolean),
@@ -805,25 +813,82 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
     }
   };
 
-  // Trigger next repeat cycle cleanly when ayah audio finishes playing
+  const clearEchoTimers = useCallback(() => {
+    if (echoTimerRef.current !== null) {
+      window.clearTimeout(echoTimerRef.current);
+      echoTimerRef.current = null;
+    }
+    if (echoTickRef.current !== null) {
+      window.clearInterval(echoTickRef.current);
+      echoTickRef.current = null;
+    }
+    setEchoRemainingSec(null);
+  }, []);
+
+  // Reset active repeat loop cleanly whenever verse changes
+  useEffect(() => {
+    clearEchoTimers();
+    setRepeatTarget(0);
+    setRepeatDone(0);
+  }, [surahNumber, ayahNumber, clearEchoTimers]);
+
+  useEffect(() => clearEchoTimers, [clearEchoTimers]);
+
+  // Trigger next repeat cycle cleanly with an ayah-duration echo pause for student recitation
   useEffect(() => {
     const wasPlaying = prevPlayingRef.current;
     prevPlayingRef.current = isAyahPlaying;
 
     if (wasPlaying && !isAyahPlaying && repeatTarget > 0) {
+      const waitMs = echoPauseEnabled
+        ? Math.max(1800, Math.min(30000, Math.round(lastAyahDurationMs || 4000)))
+        : 600;
+
       if (repeatDone < repeatTarget) {
-        const nextCount = repeatDone + 1;
-        setRepeatDone(nextCount);
-        const timer = window.setTimeout(() => {
+        clearEchoTimers();
+        if (echoPauseEnabled) {
+          const endAt = Date.now() + waitMs;
+          setEchoRemainingSec(Math.max(1, Math.ceil(waitMs / 1000)));
+          echoTickRef.current = window.setInterval(() => {
+            const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+            setEchoRemainingSec(rem > 0 ? rem : null);
+          }, 250);
+        }
+        echoTimerRef.current = window.setTimeout(() => {
+          clearEchoTimers();
+          setRepeatDone((prev) => prev + 1);
           onPlayActiveAyah();
-        }, 450);
-        return () => window.clearTimeout(timer);
+        }, waitMs);
       } else {
-        setRepeatTarget(0);
-        setRepeatDone(0);
+        // Final echo pause after the last repetition so learner finishes reciting aloud
+        clearEchoTimers();
+        if (echoPauseEnabled) {
+          const endAt = Date.now() + waitMs;
+          setEchoRemainingSec(Math.max(1, Math.ceil(waitMs / 1000)));
+          echoTickRef.current = window.setInterval(() => {
+            const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+            setEchoRemainingSec(rem > 0 ? rem : null);
+          }, 250);
+          echoTimerRef.current = window.setTimeout(() => {
+            clearEchoTimers();
+            setRepeatTarget(0);
+            setRepeatDone(0);
+          }, waitMs);
+        } else {
+          setRepeatTarget(0);
+          setRepeatDone(0);
+        }
       }
     }
-  }, [isAyahPlaying, repeatTarget, repeatDone, onPlayActiveAyah]);
+  }, [
+    isAyahPlaying,
+    repeatTarget,
+    repeatDone,
+    echoPauseEnabled,
+    lastAyahDurationMs,
+    onPlayActiveAyah,
+    clearEchoTimers,
+  ]);
 
   // Compute which word indices are hidden for the current mode & seed
   const hiddenSet = useMemo(() => {
@@ -923,6 +988,7 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   };
 
   const startRepeatLoop = (times: number) => {
+    clearEchoTimers();
     setRepeatTarget(times);
     setRepeatDone(1);
     if (!isAyahPlaying) {
@@ -1538,31 +1604,55 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
             <span>{copy.repeatLabel}:</span>
           </span>
           {repeatTarget > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setRepeatTarget(0);
-                setRepeatDone(0);
-              }}
-              className="min-h-[36px] px-3 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Square className="w-3 h-3 fill-current" />
-              <span>
-                {copy.stopRepeat} ({copy.repeatProgress(repeatDone, repeatTarget)})
-              </span>
-            </button>
-          ) : (
-            [3, 5, 7].map((times) => (
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={times}
                 type="button"
-                onClick={() => startRepeatLoop(times)}
-                className="min-h-[36px] px-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 tabular-nums cursor-pointer"
+                onClick={() => {
+                  clearEchoTimers();
+                  onStopActiveAyah?.();
+                  setRepeatTarget(0);
+                  setRepeatDone(0);
+                }}
+                className="min-h-[36px] px-3 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Play className="w-3 h-3" />
-                <span>×{times}</span>
+                <Square className="w-3 h-3 fill-current" />
+                <span>
+                  {copy.stopRepeat} ({copy.repeatProgress(repeatDone, repeatTarget)})
+                </span>
               </button>
-            ))
+              {echoRemainingSec !== null && (
+                <span className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                  {isAr
+                    ? `دورك للترديد الآن... (${echoRemainingSec} ث)`
+                    : `Your turn to repeat... (${echoRemainingSec}s)`}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[1, 2, 3, 4, 5, 7].map((times) => (
+                <button
+                  key={times}
+                  type="button"
+                  onClick={() => startRepeatLoop(times)}
+                  className="min-h-[36px] px-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 tabular-nums cursor-pointer"
+                >
+                  <Play className="w-3 h-3" />
+                  <span>{times}x</span>
+                </button>
+              ))}
+              <label className="ms-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={echoPauseEnabled}
+                  onChange={(e) => setEchoPauseEnabled(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-emerald-700 cursor-pointer"
+                />
+                <span>
+                  {isAr ? 'مهلة ترديد بنفس مدة الآية' : 'Echo pause (ayah length)'}
+                </span>
+              </label>
+            </div>
           )}
         </div>
 

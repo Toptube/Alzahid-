@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import compression from 'compression';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
@@ -1826,6 +1827,30 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  // Enable gzip/deflate compression for all text, JS, CSS, JSON, HTML & SVG responses
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req, res) => {
+        if (
+          req.path.startsWith('/api/record-stream') ||
+          req.path.startsWith('/api/tts')
+        ) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
+
+  // Cache content-hashed Vite pre-bundled deps so reloads stay instant
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/node_modules/.vite/deps/') && req.query.v) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+    next();
+  });
+
   // 0. Instant Health Check Endpoint (always responds immediately on port 3000)
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ ok: true });
@@ -2428,7 +2453,7 @@ Allowed actions:
 2. "disambiguate_quran": User asks generally for the Quran/Mushaf ("افتح القرآن", "عايز القرآن", "شغلي قرآن") WITHOUT naming a specific Surah AND without clearly choosing read-only vs audio radio.
 3. "navigate": User wants to open a specific app section/encyclopedia directly rather than asking a specific question.
    Valid slugs & optional branchIds:
-   - slug="quran", branchId="mushaf" (with launchMode "read_only" or "read_and_listen") | "surah-index" (فهرس السور الـ ١١٤) | "thematic" (الشجرة الموضوعية للتدبّر) | "khatmah" (خطة ختم القرآن) | "hifz"
+   - slug="quran", branchId="mushaf" (مصحف الزاهد الميسر بـ ٦٠٤ صفحة، ٣٠ قارئاً يتصدرهم قراء مصر الكبار، ٥ روايات حفص وورش وقالون وشعبة والدوري، التجويد الملون في جميع الروايات، وضع مصحف التهجد لقيام الليل، ٨ تفاسير والشعراوي بـ ٩ لغات، المتشابهات والسجدات وأحكام التلاوة، التمرير السلس ٤ سرعات، التكبير لملء الشاشة، والتحميل الأوفلاين — with launchMode "read_only" or "read_and_listen") | "surah-index" (فهرس السور الـ ١١٤) | "thematic" (الشجرة الموضوعية للتدبّر) | "khatmah" (خطة ختم القرآن) | "hifz"
    - slug="tafsir", branchId="tafsir-classical" (أمهات كتب التفسير الستة) | "tafsir-shaarawi" (خواطر الشيخ محمد متولي الشعراوي) | "tafsir-compare" (مقارنة التفاسير جنباً إلى جنب) | "tafsir-sciences" (علوم القرآن وأسباب النزول) | "tafsir-lataif" (لطائف وحقائق القرآن الكريم سؤال وجواب: السور ذات البسملتين، بدون بسملة، أطول آية، السجدات)
    - slug="hadith", branchId="qudsi" (الأحاديث القدسية الصحيحة) | "bukhari" (صحيح البخاري كاملاً ٩٧ كتاباً) | "muslim" (صحيح مسلم كاملاً ٥٦ كتاباً) | "tirmidhi" (جامع الترمذي ٤٩ كتاباً) | "ibnmajah" (سنن ابن ماجه ٣٧ كتاباً) | "nawawi" (الأربعون النووية مشروحة ٤٢ حديثاً) | "riyad" (رياض الصالحين للإمام النووي) | "sunan-others" (سنن أبي داود والنسائي وموطأ مالك) | "hadith-ethics" (حديث اليوم والأحاديث الجامعة في الأخلاق) | "hadith-sciences" (مصطلح الحديث وعلوم الإسناد ومناهج الأئمة)
    - slug="aqidah", branchId="aqidah-asma" (موسوعة أسماء الله الحسنى الـ ٩٩ الموسّعة: الشرح اللغوي والإيماني، أثر الاسم في القلب ومحبة الله، وقفة التدبّر اليومية، حظّ العبد، التلاوة والتفسير لجميع الآيات، مسار الحفظ، والاختبار) | "aqidah-asma:pairings" (مقترنات أسماء الله الحسنى في القرآن ١٠ ملفات، القواعد الست للفهم والإحصاء، والاسم الأعظم) | "asma:<1-99>" (فتح اسم محدد من الـ ٩٩ مباشرة مثل asma:47 للودود أو asma:68 للصمد) | "aqidah-pillars" (أركان الإيمان الستة) | "aqidah-texts" (متون العقيدة الوسطية) | "aqidah-questions" (القدر والابتلاء والأنس بالله)
@@ -2442,7 +2467,7 @@ Allowed actions:
    - slug="yaqeen", branchId="doubt-cards" (بطاقة الشبهة والجواب الحاسم) | "yaqeen-quiz" (اختبار اليقين) | "tracks" (مسارات اليقين)
    - slug="miracles", branchId="miracles-human" (الإعجاز في الإنسان والأجنّة والبصمة واللبن) | "miracles-cosmos" (الإعجاز في الكون والفلك وتوسع الكون والطارق وضيق التنفس) | "miracles-earth" (الإعجاز في الأرض والحديد والجبال والبحار والنمل والنحل) | "miracles-history" (الإعجاز التاريخي والبياني وفرعون والروم) | "miracles-numbers-ethics" (التناسق البياني دراز والسامرائي وضوابط الإعجاز الرقمي) | "miracles-sunnah" (الإعجاز العلمي في السنّة النبوية الصحيحة: ٣٦٠ مفصلاً، الحجر الصحي، السواك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي)
    - slug="tazkiyah", branchId="path-to-allah" (موسوعة الطريق إلى الله وحبّ الله ١٠ منازل: حب الله لذاته، التوبة والإنابة، الأنس بالله وعلاج الوحشة، الشوق وحسن الظن، الرضا والسكينة، الإخلاص والمراقبة والإحسان، التوكل والافتقار، الشكر والصبر، الحياء والخشوع، ومنجيات القلوب والاستقامة) | "path-allah:<id>" (فتح منزلة محددة مباشرة) | "prophetic-adab" (موسوعة الآداب والأخلاق النبوية اليومية ١٠ أبواب: الطعام والمائدة، السلام والاستئذان، المجالس وحفظ اللسان، الجوار والضيافة، الطريق والقيادة، العمل والإتقان، البيت والرحمة، عيادة المريض والتعزية، الرحمة بالحيوان والبيئة، والتواصل الرقمي) | "prophetic-adab:quiz" (اختبار الآداب والأخلاق النبوية التفاعلي ٢٠ موقفاً بالحديث الصحيح وشهادة التقدير) | "zahid-tawakkul" (منهج الزاهد والتوكل مقابل التواكل ومختارات كتاب «فتوح الغيب» للشيخ عبد القادر الجيلاني بضوابط الكتاب والسنّة) | "prophetic-ethics" (أخلاق النبي ﷺ والفرسان والصحابة) | "soul-levels" (مراتب النفس السبع وكيف تتحكم في نفسك) | "heart-cards" (بطاقات علاج أمراض القلوب) | "tazkiyah-tracks" (مسارات التزكية العملية) | "tazkiyah-quiz" (اختبار الوعي القلبي والأخلاقي)
-   - slug="buds", branchId="bedtime" (عالم الحكايات — القسم الأول في عالم براعم الزاهد: ٣٦ حكاية مصوّرة مكتملة الأركان × ٥ صفحات مصوّرة لكل حكاية مع تقليب تلقائي للصفحات أثناء الاستماع بصوت راوٍ رجالي دافئ وبلا أغانٍ) | "bedtime:<id>" | "quran-stories" (قصص القرآن المصوّرة للأطفال ٢٠ قصة مصوّرة بالصفحات وتقليب تلقائي وتلاوة الشيخ محمد جبريل) | "quran-stories:<id>" | "buds-stories" (قصص الأنبياء المقروءة للأطفال) | "quran-cinema" (حلقات الزمن الجميل — كلاسيكيات رمضان الكرتونية والصلصال ٦٩ حلقة في ١٠ سلاسل مراجعة الأزهر الشريف + حلقات قصص الأنبياء بالصلصال ٢٣ حلقة مرتبة مع نصّ مترجم بـ ٩ لغات) | "quran-cinema:<id>" | "videos" (حلقات قصص الأنبياء بالصلصال داخل حلقات الزمن الجميل) | "academy" | "academy:foundations" (قواعد ديني للأطفال: أركان الإسلام الخمسة والإيمان الستة وخطوات الوضوء والصلاة) | "academy:missions" (٢٥ حديثاً نبوياً قصيراً ومهام البطل الصغير بـ ٦ أوسمة ذهبية) | "academy:manners" (١٢ بطاقة آداب للبطل الصغير) | "yalla-nalab" (يلا نلعب وألعاب براعم الزاهد والإذاعة المدرسية المتجددة ١٨٠ إذاعة لكل مرحلة = ٥٤٠ إذاعة) | "buds-guardian" (بوابة ولي الأمر)
+   - slug="buds", branchId="grandpa-stories" (حواديت جدو حسام الزاهد — القسم الأول الرئيسي في براعم الزاهد من سلسلة عالم الحيوان في القرآن مع الأحفاد الستة ديدو ولولو وإيمي ونانا وميمو وميرا تحت شعار نكبر بالعلم ونحلو بالأخلاق) | "grandpa-stories:namoula-toto" (١. حدوتة نمولة وتوتو) | "grandpa-stories:bee-asoula" (٢. حدوتة النحلة عسولة) | "grandpa-stories:brave-hudhud" (٣. حدوتة الهدهد الشجاع) | "bedtime" (عالم الحكايات: ٣٦ حكاية مصوّرة × ٥ صفحات) | "bedtime:<id>" | "quran-stories" (قصص القرآن المصوّرة للأطفال ٢٠ قصة) | "quran-stories:<id>" | "buds-stories" (قصص الأنبياء المقروءة للأطفال) | "quran-cinema" (حلقات الزمن الجميل ٦٩ حلقة + قصص الأنبياء بالصلصال ٢٣ حلقة) | "quran-cinema:<id>" | "videos" | "academy" | "academy:foundations" | "academy:missions" | "academy:manners" | "yalla-nalab" | "buds-guardian"
    - slug="family", branchId="family-marriage" (الاختيار والزواج والمودة) | "family-parenting" (تربية الأبناء والمراهقة) | "family-conflicts" (حل الخلافات الزوجية وبر الوالدين ورفض العنف)
    - slug="woman", branchId="woman-dignity-faith" (كرامة المرأة والعلم) | "woman-rights-agency" (حقوق المرأة والميراث والذمة المالية) | "woman-vocation-society" (التعليم والعمل والتوازن) | "woman-pioneers" (رائدات التاريخ الإسلامي: خديجة وعائشة وفاطمة الفهرية والشفاء ورفيدة وأم الدرداء)
    - slug="manhood", branchId="manhood-muruah" (أخلاق المروءة وضبط النفس) | "manhood-qiwamah" (ملف القوامة الموثّق) | "manhood-work-fatherhood" (الكسب الحلال والأبوة الحانية)
