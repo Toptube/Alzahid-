@@ -23,7 +23,7 @@ import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import { pickLoc8 } from '../data/scholarsHelpers';
-import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
@@ -837,7 +837,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
-              {SCHOLARS_ENCYCLOPEDIAS.map((scholar, idx) => {
+              {SCHOLARS_SUMMARIES.map((scholar, idx) => {
                 const rawName = pickLoc8(scholar.shortName, locale);
                 const displayName = isAr
                   ? scholar.id === 'imam-al-nawawi' ||
@@ -869,8 +869,8 @@ export const HomePage: React.FC = () => {
                     </div>
                     <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
                       <span className="truncate">
-                        {scholar.volumes.length} {sui.volumesLabel} ·{' '}
-                        {scholar.volumes.reduce((n, v) => n + v.chapters.length, 0)} {sui.chaptersLabel}
+                        {scholar.volumesCount} {sui.volumesLabel} ·{' '}
+                        {scholar.chaptersCount} {sui.chaptersLabel}
                       </span>
                       <DirArrow className="w-3 h-3 text-[var(--zahed-gold)] shrink-0" />
                     </div>
@@ -890,8 +890,8 @@ export const HomePage: React.FC = () => {
           <div className="space-y-1.5 max-w-2xl">
             <p className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
               {isAr
-                ? `${formatDigits(ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length, true)} موسوعة متكاملة (${formatDigits(ENCYCLOPEDIAS.length, true)} موسوعة رئيسية · ${formatDigits(SCHOLARS_ENCYCLOPEDIAS.length, true)} مكتبة لكبار العلماء)`
-                : `${ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length} Complete Encyclopedias (${ENCYCLOPEDIAS.length} Core · ${SCHOLARS_ENCYCLOPEDIAS.length} Grand Scholars)`}
+                ? `${formatDigits(ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length, true)} موسوعة متكاملة (${formatDigits(ENCYCLOPEDIAS.length, true)} موسوعة رئيسية · ${formatDigits(SCHOLARS_SUMMARIES.length, true)} مكتبة لكبار العلماء)`
+                : `${ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length} Complete Encyclopedias (${ENCYCLOPEDIAS.length} Core · ${SCHOLARS_SUMMARIES.length} Grand Scholars)`}
             </p>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               {t.home.gatewaysTitle}

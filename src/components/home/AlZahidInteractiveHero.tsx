@@ -27,14 +27,14 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useCms } from '../../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
-import { SCHOLARS_ENCYCLOPEDIAS } from '../../data/scholarsRegistry';
+import { SCHOLARS_SUMMARIES } from '../../data/scholarsSummary';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
 import { openFounderLetterModal } from './FounderMessageModal';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { formatDigits } from '../../lib/arabicDigits';
 
-const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_ENCYCLOPEDIAS.length;
+const TOTAL_ENCYCLOPEDIAS_COUNT = ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length;
 const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {

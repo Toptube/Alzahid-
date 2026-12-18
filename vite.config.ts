@@ -58,10 +58,46 @@ export default defineConfig(({command}) => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: [
+            'index.html',
+            'manifest.webmanifest',
+            '*.{ico,png,svg}',
+            'assets/index-*.{js,css}',
+            'assets/vendor-react-*.js',
+            'assets/vendor-icons-*.js',
+            'fonts/*.{woff,woff2}',
+          ],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.js$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'zahed-route-chunks-v1',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/(?:assets|src\/assets|og)\/.*\.(?:jpg|jpeg|png|webp|svg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'zahed-media-cache-v1',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -148,7 +184,12 @@ export default defineConfig(({command}) => {
             if (id.includes('node_modules/react')) {
               return 'vendor-react';
             }
-            if (id.includes('/src/data/scholars')) {
+            if (
+              (id.includes('/src/data/scholars') || id.includes('/src/data/scholar13_')) &&
+              !id.includes('scholarsSummary') &&
+              !id.includes('scholarsHelpers') &&
+              !id.includes('scholarsUiI18n')
+            ) {
               return 'data-scholars';
             }
             if (id.includes('/src/data/yaqeen')) {

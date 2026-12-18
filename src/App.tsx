@@ -16,7 +16,7 @@ import { ArabicDigitsGuard } from './components/common/ArabicDigitsGuard';
 import { FounderMessageModal } from './components/home/FounderMessageModal';
 import { WelcomeAuthModal } from './components/account/WelcomeAuthModal';
 import { ENCYCLOPEDIA_MAP } from './data/encyclopedias';
-import { SCHOLARS_ENCYCLOPEDIAS } from './data/scholarsRegistry';
+import { SCHOLARS_SUMMARIES } from './data/scholarsSummary';
 import { buildCleanPath } from './lib/cleanRoutes';
 import {
   recordReadingProgress,
@@ -131,7 +131,7 @@ const AppRouter: React.FC = () => {
         itemId: route.branchId,
       });
     } else if (route.view === 'scholar') {
-      const scholar = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === route.scholarId);
+      const scholar = SCHOLARS_SUMMARIES.find((s) => s.id === route.scholarId);
       if (!scholar) return;
       recordReadingProgress({
         sectionId: `scholar_${scholar.id}`,

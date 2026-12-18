@@ -1,5 +1,5 @@
 import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
-import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import type { AppLocale } from '../i18n/languages';
 import type { AccountTab, AdminTab, AppRoute } from '../types/zahed';
 
@@ -437,7 +437,7 @@ export function getDocumentTitleForRoute(
         ? `بطاقات الدعاية الجاهزة للنشر | ${brandName}`
         : `Promo Social Cards | ${brandName}`;
     case 'scholar': {
-      const sch = SCHOLARS_ENCYCLOPEDIAS.find((s) => s.id === route.scholarId);
+      const sch = SCHOLARS_SUMMARIES.find((s) => s.id === route.scholarId);
       if (sch) {
         const name = sch.shortName[locale] || sch.shortName.ar;
         return `${name} | ${brandName}`;

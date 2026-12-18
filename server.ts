@@ -1014,7 +1014,7 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     title: 'الإعجاز العلمي في القرآن الكريم والسنّة النبوية | الزاهد',
     description:
       '٣٤ ملفاً موثّقاً في الإنسان والكون والأرض والتاريخ والبيان والإعجاز العلمي في السنّة النبوية الصحيحة بالمنهج الأزهري المنضبط.',
-    image: '/og/quran.jpg',
+    image: '/og/mushaf.jpg',
   },
   library: {
     title: 'مكتبة كبار العلماء والموسوعات المعتمدة | الزاهد',
@@ -2656,10 +2656,12 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
   // 9. Yaqeen & Al-Azhar Live Encyclopedias, Book Reader (Turath/Bayan/Archive/Rushdy/Itqan) & Quran Audio Stream
   registerYaqeenAtlasRoutes(app);
 
-  // Mount static dist in production (or automatically if vite dev server is not installed), else Vite dev middleware
+  // Mount static dist in production or npm start (or automatically if vite dev server is not installed), else Vite dev middleware
   const distDir = path.resolve(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
-  let serveStaticDist = process.env.NODE_ENV === 'production' && hasDist;
+  let serveStaticDist =
+    hasDist &&
+    (process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start');
 
   let viteInstance: Awaited<ReturnType<typeof import('vite').createServer>> | null = null;
   let templateHtmlCache: string | null = null;

@@ -42,7 +42,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickLoc8 } from '../data/scholarsHelpers';
-import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
+import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
@@ -754,7 +754,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   </span>
                                 </button>
                               </li>
-                              {SCHOLARS_ENCYCLOPEDIAS.map((scholar) => {
+                              {SCHOLARS_SUMMARIES.map((scholar) => {
                               const isScholarActive =
                                 route.view === 'scholar' && route.scholarId === scholar.id;
                               const shortLabel = pickLoc8(scholar.shortName, locale);
