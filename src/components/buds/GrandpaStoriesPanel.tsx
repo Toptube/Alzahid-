@@ -15,6 +15,7 @@ import {
   Play,
   RotateCcw,
   ScrollText,
+  Share2,
   Star,
   Sun,
 } from 'lucide-react';
@@ -43,7 +44,6 @@ import {
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
-import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import {
   isWarmBedtimeModeActive,
@@ -52,8 +52,11 @@ import {
   subscribeBedtimeLighting,
   type BedtimeLightingPref,
 } from '../../lib/budsBedtimeModeService';
+import { buildCleanPath, getPublicSiteOrigin } from '../../lib/cleanRoutes';
+import type { ExportableStoryPayload } from '../../lib/storyMediaExporter';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
 import { LittleTravelerJourneyMap } from './LittleTravelerJourneyMap';
+import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
@@ -148,6 +151,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   const [doneIds, setDoneIds] = useState<string[]>(() => loadDoneIds());
   const [resumeCp, setResumeCp] = useState<ResumeCheckpoint | null>(() => loadResume());
   const [checkedPrompts, setCheckedPrompts] = useState<Record<string, boolean>>({});
+  const [showExportModal, setShowExportModal] = useState(false);
   const [bedtimePref, setBedtimePref] = useState<BedtimeLightingPref>(() =>
     loadBedtimeLightingPref()
   );
@@ -811,16 +815,14 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             ))}
           </div>
 
-          <ShareDirectLinkButton
-            route={{
-              view: 'encyclopedia',
-              slug: 'buds',
-              branchId: `bedtime:${activeStory.id}`,
-            }}
-            title={localizedStory.title}
-            variant="surface"
-            compact
-          />
+          <button
+            type="button"
+            onClick={() => setShowExportModal(true)}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-opacity shrink-0"
+          >
+            <Share2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{isAr ? 'مشاركة وتصدير (فيديو / PDF)' : 'Share & Export (Video / PDF)'}</span>
+          </button>
         </div>
 
         {/* Story Title & Full-Book Synchronized Narration Bar */}
@@ -879,7 +881,52 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         </div>
 
         {/* Optional Grandpa / Parent Personal Voice Recording Studio (100% Offline) */}
-        <StoryVoiceRecorderBar storyId={activeStory.id} storyTitle={localizedStory.title} />
+        <StoryVoiceRecorderBar
+          storyId={activeStory.id}
+          storyTitle={localizedStory.title}
+          onOpenExportHub={() => setShowExportModal(true)}
+        />
+
+        {/* Universal Story Share & Export Hub (Video + PDF + Audio + Social) */}
+        <StoryShareExportModal
+          open={showExportModal}
+          onClose={() => setShowExportModal(false)}
+          payload={
+            {
+              id: activeStory.id,
+              title: localizedStory.title,
+              subtitle: localizedStory.subtitle,
+              seriesLabel: isAr ? activeStory.seriesAr : activeStory.seriesEn,
+              motto: ui.motto,
+              moral: localizedStory.moral,
+              coverImage: activeStory.coverImage,
+              shareUrl: `${getPublicSiteOrigin()}${buildCleanPath({
+                view: 'encyclopedia',
+                slug: 'buds',
+                branchId: `bedtime:${activeStory.id}`,
+              })}`,
+              verseAr: activeStory.verseAr,
+              verseRef: `${isAr ? activeStory.surahNameAr : activeStory.surahNameEn} (${formatDigits(activeStory.ayah, isAr)})`,
+              isAr,
+              slides: localizedStory.pages.map((pg) => ({
+                pageNumber: pg.pageNumber,
+                imageUrl: pg.image,
+                heading: pg.kind === 'activity' ? pg.locHeading : undefined,
+                lines:
+                  pg.kind === 'activity'
+                    ? [
+                        ...pg.locPrompts.map((pr) => ({ text: `• ${pr}` })),
+                        ...(pg.locDrawing ? [{ prefix: `${ui.drawingMissionLabel}:`, text: pg.locDrawing }] : []),
+                      ]
+                    : pg.locLines.map((ln) => ({
+                        prefix: ln.displayPrefix || undefined,
+                        prefixColor: (BRAAEM_CHARACTERS[ln.speaker] || BRAAEM_CHARACTERS.narrator).colorLight,
+                        text: ln.displayText,
+                      })),
+              })),
+            } satisfies ExportableStoryPayload
+          }
+        />
 
         {/* Storybook Content Stage (Single / 3D Book Flip / Continuous Scroll) */}
         {viewMode === 'scroll' ? (

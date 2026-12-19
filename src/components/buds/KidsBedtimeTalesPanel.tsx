@@ -16,6 +16,7 @@ import {
   RotateCcw,
   ScrollText,
   Search,
+  Share2,
   Star,
   X,
 } from 'lucide-react';
@@ -49,12 +50,15 @@ import {
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
+import { buildCleanPath, getPublicSiteOrigin } from '../../lib/cleanRoutes';
+import type { ExportableStoryPayload } from '../../lib/storyMediaExporter';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
-import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
 import { GrandpaStoriesPanel } from './GrandpaStoriesPanel';
+import { StoryShareExportModal } from './StoryShareExportModal';
+import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 import {
   downloadKidsOfflinePack,
   formatStorageSize,
@@ -284,6 +288,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
     loadResumeCheckpoint()
   );
   const [offlinePack, setOfflinePack] = useState<KidsOfflinePackStatus | null>(null);
+  const [showTaleExportModal, setShowTaleExportModal] = useState(false);
   const [packProgress, setPackProgress] = useState<KidsOfflinePackProgress | null>(null);
   const [downloadingPack, setDownloadingPack] = useState(false);
   const packAbortRef = useRef<AbortController | null>(null);
@@ -711,12 +716,14 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
             <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
               {formatDigits(activeTale.order, isAr)} / {formatDigits(TOTAL_WORLD_TALES, isAr)}
             </span>
-            <ShareDirectLinkButton
-              route={{ view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${activeTale.id}` }}
-              title={title}
-              variant="surface"
-              compact
-            />
+            <button
+              type="button"
+              onClick={() => setShowTaleExportModal(true)}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-opacity shrink-0"
+            >
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'مشاركة وتصدير (فيديو / PDF)' : 'Share & Export (Video / PDF)'}</span>
+            </button>
           </div>
         </div>
 
@@ -838,6 +845,56 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                 <BedtimeSleepTimerControl />
               </div>
             </div>
+
+            {/* Grandpa / Parent Personal Voice Recorder + 1-Tap Video/PDF/Audio Export */}
+            <StoryVoiceRecorderBar
+              storyId={activeTale.id}
+              storyTitle={title}
+              onOpenExportHub={() => setShowTaleExportModal(true)}
+            />
+
+            <StoryShareExportModal
+              open={showTaleExportModal}
+              onClose={() => setShowTaleExportModal(false)}
+              payload={
+                {
+                  id: activeTale.id,
+                  title,
+                  subtitle: teaser,
+                  seriesLabel: badge,
+                  motto: braaemUi.motto,
+                  moral: heartSpark,
+                  coverImage: storyArtworkUrl,
+                  shareUrl: `${getPublicSiteOrigin()}${buildCleanPath({
+                    view: 'encyclopedia',
+                    slug: 'buds',
+                    branchId: `bedtime:${activeTale.id}`,
+                  })}`,
+                  isAr,
+                  slides: localizedChapters.map((ch, idx) => ({
+                    pageNumber: idx + 1,
+                    imageUrl: storyArtworkUrl,
+                    heading: ch.heading,
+                    lines: ch.text
+                      .split(/\n+/)
+                      .map((p) => p.trim())
+                      .filter(Boolean)
+                      .map((p) => {
+                        const parsed = parseDialogueLine(p);
+                        return {
+                          prefix: parsed.prefix || undefined,
+                          prefixColor:
+                            parsed.speaker !== 'narrator'
+                              ? (BRAAEM_CHARACTERS[parsed.speaker] || BRAAEM_CHARACTERS.narrator)
+                                  .colorLight
+                              : undefined,
+                          text: parsed.body,
+                        };
+                      }),
+                  })),
+                } satisfies ExportableStoryPayload
+              }
+            />
 
             {viewMode === 'scroll' ? (
               /* Continuous Scroll Mode: All 5 Chapters in Clean Dialogue Cards */

@@ -194,9 +194,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEYS.theme) === 'dark' ? 'dark' : 'light';
+      return localStorage.getItem(STORAGE_KEYS.theme) === 'light' ? 'light' : 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -64,10 +64,10 @@
       (function () {
         try {
           var savedTheme = localStorage.getItem('zahed_theme');
-          if (savedTheme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
+          if (savedTheme === 'light') {
             document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
           }
           var savedScale = localStorage.getItem('zahed_reading_scale');
           if (savedScale === 'senior' || savedScale === 'large') {
@@ -127,7 +127,7 @@
       </style>
       <div
         id="zahed-boot-splash"
-        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#faf7f1;color:#133a2c;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0d1915;color:#e7cf98;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;"
       >
         <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;">
           <img
@@ -144,10 +144,10 @@
             style="position:absolute;inset:0;margin:auto;height:108px;width:auto;max-width:72vw;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(19,58,44,0.22));animation:zbWriteRtl 2.4s cubic-bezier(0.37,0,0.25,1) infinite;"
           />
         </div>
-        <div style="width:140px;height:4px;border-radius:999px;background:rgba(19,58,44,0.14);overflow:hidden;">
+        <div style="width:140px;height:4px;border-radius:999px;background:rgba(201,162,75,0.18);overflow:hidden;">
           <div style="width:50%;height:100%;border-radius:999px;background:linear-gradient(90deg,#2D5A27,#C9A24B,#2D5A27);animation:zbInkBar 1.6s ease-in-out infinite;"></div>
         </div>
-        <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.82;">
+        <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.86;">
           جارٍ التحميل...
         </div>
       </div>
@@ -159,9 +159,9 @@
             var ghost = document.getElementById('zahed-boot-ghost-img');
             var img = document.getElementById('zahed-boot-loader-img');
             var lbl = document.getElementById('zahed-boot-label');
-            if (isDark && splash) {
-              splash.style.background = '#0d1915';
-              splash.style.color = '#e7cf98';
+            if (!isDark && splash) {
+              splash.style.background = '#faf7f1';
+              splash.style.color = '#133a2c';
             }
             var isAr = document.documentElement.lang === 'ar';
             var logoUrl = isAr ? '/assets/brand/logo-ar.webp' : '/assets/brand/logo-en.webp';

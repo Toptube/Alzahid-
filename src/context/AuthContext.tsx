@@ -173,7 +173,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: firebaseUser.email || '',
         photoURL: firebaseUser.photoURL || undefined,
         preferredLang: (localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar') as Language,
-        preferredTheme: (localStorage.getItem('zahed_theme') === 'dark' ? 'dark' : 'light') as ThemeMode,
+        preferredTheme: (localStorage.getItem('zahed_theme') === 'light' ? 'light' : 'dark') as ThemeMode,
         readingScale: (
           localStorage.getItem('zahed_reading_scale') === 'senior'
             ? 'senior'
@@ -233,7 +233,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           country: d.country ? String(d.country) : undefined,
           bio: d.bio ? String(d.bio) : undefined,
           preferredLang: d.preferredLang === 'en' ? 'en' : 'ar',
-          preferredTheme: d.preferredTheme === 'dark' ? 'dark' : 'light',
+          preferredTheme: d.preferredTheme === 'light' ? 'light' : 'dark',
           readingScale:
             d.readingScale === 'senior'
               ? 'senior'
@@ -247,7 +247,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const preferredLang: Language =
           localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar';
         const preferredTheme: ThemeMode =
-          localStorage.getItem('zahed_theme') === 'dark' ? 'dark' : 'light';
+          localStorage.getItem('zahed_theme') === 'light' ? 'light' : 'dark';
         const rawScale = localStorage.getItem('zahed_reading_scale');
         const readingScale: ReadingScale =
           rawScale === 'senior' ? 'senior' : rawScale === 'large' ? 'large' : 'normal';

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Gift, Mic, Pause, Play, Square, Trash2, Volume2 } from 'lucide-react';
+import { Film, Gift, Mic, Pause, Play, Square, Trash2, Volume2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
@@ -14,6 +14,7 @@ import {
 interface StoryVoiceRecorderBarProps {
   storyId: string;
   storyTitle?: string;
+  onOpenExportHub?: () => void;
 }
 
 const NARRATOR_PRESETS_AR = ['بصوت جدو', 'بصوت بابا', 'بصوت ماما', 'بصوت تيتة'];
@@ -30,6 +31,7 @@ function formatSec(totalSec: number, isAr: boolean): string {
 export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
   storyId,
   storyTitle,
+  onOpenExportHub,
 }) => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
@@ -346,6 +348,21 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
               </button>
               {savedNote && (
                 <>
+                  {onOpenExportHub && (
+                    <button
+                      type="button"
+                      onClick={onOpenExportHub}
+                      title={
+                        isAr
+                          ? 'تصدير الحدوتة كفيديو بصوتك مع الصور والكتابة أو كـ PDF'
+                          : 'Export story as a video with your voice, illustrations, and text or as PDF'
+                      }
+                      className="min-h-[34px] px-3 py-1 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Film className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isAr ? 'فيديو بصوتك' : 'Video + Voice'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleShareVoiceGift}
