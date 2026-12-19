@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   BookOpenText,
   CheckCircle2,
@@ -55,7 +56,10 @@ import {
 import { buildCleanPath, getPublicSiteOrigin } from '../../lib/cleanRoutes';
 import type { ExportableStoryPayload } from '../../lib/storyMediaExporter';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
+import { BudsHeroCertificateModal } from './BudsHeroCertificateModal';
 import { LittleTravelerJourneyMap } from './LittleTravelerJourneyMap';
+import { StoryAmbienceToggleBar } from './StoryAmbienceToggleBar';
+import { StoryMemoryQuizCard } from './StoryMemoryQuizCard';
 import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 
@@ -152,6 +156,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   const [resumeCp, setResumeCp] = useState<ResumeCheckpoint | null>(() => loadResume());
   const [checkedPrompts, setCheckedPrompts] = useState<Record<string, boolean>>({});
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showCertModal, setShowCertModal] = useState(false);
   const [bedtimePref, setBedtimePref] = useState<BedtimeLightingPref>(() =>
     loadBedtimeLightingPref()
   );
@@ -887,6 +892,9 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           onOpenExportHub={() => setShowExportModal(true)}
         />
 
+        {/* Soft Nature Soundscape Toggle (No Music, 100% Offline) */}
+        <StoryAmbienceToggleBar />
+
         {/* Universal Story Share & Export Hub (Video + PDF + Audio + Social) */}
         <StoryShareExportModal
           open={showExportModal}
@@ -1025,6 +1033,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         </section>
 
+        {/* Grandpa's 3-Question Visual Memory Quiz (+3 Bonus Stars) */}
+        <StoryMemoryQuizCard
+          storyId={activeStory.id}
+          storyTitle={localizedStory.title}
+          moral={localizedStory.moral}
+          coverImage={activeStory.coverImage}
+          onEarnStars={onEarnStars}
+        />
+
         {/* Bottom Moral + Completion + Next Story in Series */}
         <div className="rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-5 space-y-4">
           <div className="space-y-1">
@@ -1050,6 +1067,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             >
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{isDone ? ui.completedLabel : ui.markCompleted}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCertModal(true)}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-[#C9A24B]/65 bg-[#C9A24B]/12 hover:bg-[#C9A24B]/20 text-xs sm:text-sm font-extrabold text-[#183C2B] dark:text-[#F5DFAA] inline-flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              <Award className="w-4 h-4 text-[#C9A24B] shrink-0" />
+              <span>{isAr ? 'شهادة البطل بصورة الطفل' : 'Hero Certificate (with Photo)'}</span>
             </button>
 
             <button
@@ -1093,6 +1119,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             )}
           </div>
         </div>
+
+        <BudsHeroCertificateModal
+          open={showCertModal}
+          onClose={() => setShowCertModal(false)}
+          defaultChildName={childName}
+          completedCount={doneIds.length}
+          totalStories={BRAAEM_GRANDPA_STORIES.length}
+          latestStoryTitle={localizedStory.title}
+        />
       </div>
     );
   }
@@ -1175,6 +1210,19 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         stories={BRAAEM_GRANDPA_STORIES}
         doneIds={doneIds}
         onSelectStory={(st) => openStory(st, 0)}
+        onOpenCertificate={() => setShowCertModal(true)}
+      />
+
+      <BudsHeroCertificateModal
+        open={showCertModal}
+        onClose={() => setShowCertModal(false)}
+        defaultChildName={
+          profile?.displayName?.trim() ||
+          user?.displayName?.trim() ||
+          (isAr ? 'بطل براعم الزاهد' : 'Al-Zahid Buds Hero')
+        }
+        completedCount={doneIds.length}
+        totalStories={BRAAEM_GRANDPA_STORIES.length}
       />
 
       {/* Ordered 3-Book Illustrated Shelf (1. Namoula -> 2. Bee Asoula -> 3. Brave Hudhud) */}

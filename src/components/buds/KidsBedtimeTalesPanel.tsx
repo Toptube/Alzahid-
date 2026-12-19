@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -56,7 +57,10 @@ import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
+import { BudsHeroCertificateModal } from './BudsHeroCertificateModal';
 import { GrandpaStoriesPanel } from './GrandpaStoriesPanel';
+import { StoryAmbienceToggleBar } from './StoryAmbienceToggleBar';
+import { StoryMemoryQuizCard } from './StoryMemoryQuizCard';
 import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 import {
@@ -289,6 +293,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
   );
   const [offlinePack, setOfflinePack] = useState<KidsOfflinePackStatus | null>(null);
   const [showTaleExportModal, setShowTaleExportModal] = useState(false);
+  const [showTaleCertModal, setShowTaleCertModal] = useState(false);
   const [packProgress, setPackProgress] = useState<KidsOfflinePackProgress | null>(null);
   const [downloadingPack, setDownloadingPack] = useState(false);
   const packAbortRef = useRef<AbortController | null>(null);
@@ -853,6 +858,9 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
               onOpenExportHub={() => setShowTaleExportModal(true)}
             />
 
+            {/* Soft Nature Soundscape Toggle (No Music, 100% Offline) */}
+            <StoryAmbienceToggleBar />
+
             <StoryShareExportModal
               open={showTaleExportModal}
               onClose={() => setShowTaleExportModal(false)}
@@ -1026,7 +1034,16 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
           </section>
         </div>
 
-        {/* Finish Tale, Studio Certificate & Next Tale in Series */}
+        {/* Grandpa's 3-Question Visual Memory Quiz (+3 Bonus Stars) */}
+        <StoryMemoryQuizCard
+          storyId={activeTale.id}
+          storyTitle={title}
+          moral={heartSpark}
+          coverImage={storyArtworkUrl}
+          onEarnStars={onEarnStars}
+        />
+
+        {/* Finish Tale, Hero Certificate, Studio Card & Next Tale in Series */}
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -1040,6 +1057,15 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{isFinished ? ui.finishedBadge : ui.markFinishedBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTaleCertModal(true)}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#C9A24B]/65 bg-[#C9A24B]/12 hover:bg-[#C9A24B]/20 text-xs sm:text-sm font-extrabold text-[#183C2B] dark:text-[#F5DFAA] inline-flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Award className="w-4 h-4 text-[#C9A24B] shrink-0" />
+            <span>{isAr ? 'شهادة البطل بصورة الطفل' : 'Hero Certificate (with Photo)'}</span>
           </button>
 
           <button
@@ -1078,6 +1104,15 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
             </button>
           )}
         </div>
+
+        <BudsHeroCertificateModal
+          open={showTaleCertModal}
+          onClose={() => setShowTaleCertModal(false)}
+          defaultChildName={childName}
+          completedCount={finishedIds.length}
+          totalStories={TOTAL_WORLD_TALES}
+          latestStoryTitle={title}
+        />
       </div>
     );
   }

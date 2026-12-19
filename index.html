@@ -47,12 +47,14 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      crossorigin="anonymous"
     />
     <link
+      id="zahed-extra-fonts"
       href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Dancing+Script:wght@600;700&family=Gulzar&family=Harmattan:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lateef:wght@400;500;600;700;800&family=Mirza:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&display=swap"
       rel="stylesheet"
       media="print"
-      onload="this.media='all'"
+      crossorigin="anonymous"
     />
     <noscript>
       <link
@@ -63,6 +65,37 @@
     <script>
       (function () {
         try {
+          window.addEventListener(
+            'error',
+            function (ev) {
+              if (
+                ev &&
+                ev.message === 'Script error.' &&
+                !ev.filename &&
+                !ev.lineno &&
+                !ev.colno &&
+                !ev.error
+              ) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+              }
+            },
+            true
+          );
+          var extraFonts = document.getElementById('zahed-extra-fonts');
+          if (extraFonts) {
+            if (extraFonts.sheet) {
+              extraFonts.media = 'all';
+            } else {
+              extraFonts.addEventListener(
+                'load',
+                function () {
+                  extraFonts.media = 'all';
+                },
+                { once: true }
+              );
+            }
+          }
           var savedTheme = localStorage.getItem('zahed_theme');
           if (savedTheme === 'light') {
             document.documentElement.classList.remove('dark');

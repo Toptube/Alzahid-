@@ -41,10 +41,40 @@ export interface ExportableStoryPayload {
 }
 
 export function isStoryVideoExportSupported(): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (typeof MediaRecorder === 'undefined') return false;
-  const c = document.createElement('canvas');
-  return typeof c.captureStream === 'function';
+  try {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    if (typeof MediaRecorder === 'undefined') return false;
+    const c = document.createElement('canvas');
+    return typeof c.captureStream === 'function';
+  } catch {
+    return false;
+  }
+}
+
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, radius);
+    return;
+  }
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
 }
 
 function pickBestVideoMimeType(): { mimeType: string; ext: string } {
@@ -57,10 +87,14 @@ function pickBestVideoMimeType(): { mimeType: string; ext: string } {
   ];
   if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
     for (const c of candidates) {
-      if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
+      try {
+        if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
+      } catch {
+        // ignore unsupported probe
+      }
     }
   }
-  return { mimeType: 'video/webm', ext: 'webm' };
+  return { mimeType: '', ext: 'webm' };
 }
 
 function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
@@ -251,8 +285,7 @@ export async function exportStoryVideoReel(
     const imgW = W - 72;
     const imgH = 340;
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(imgX, imgY, imgW, imgH, 24);
+    traceRoundedRect(ctx, imgX, imgY, imgW, imgH, 24);
     ctx.clip();
     if (slideImg) {
       const zoom = 1.0 + 0.055 * slideProgress;
@@ -265,8 +298,7 @@ export async function exportStoryVideoReel(
 
     ctx.strokeStyle = '#C9A24B';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(imgX, imgY, imgW, imgH, 24);
+    traceRoundedRect(ctx, imgX, imgY, imgW, imgH, 24);
     ctx.stroke();
 
     // Page pill badge on illustration corner
@@ -274,8 +306,7 @@ export async function exportStoryVideoReel(
       ? `صفحة ${slide.pageNumber} / ${slides.length}`
       : `Page ${slide.pageNumber} / ${slides.length}`;
     ctx.fillStyle = 'rgba(12, 36, 27, 0.82)';
-    ctx.beginPath();
-    ctx.roundRect(W - 186, imgY + 14, 134, 34, 12);
+    traceRoundedRect(ctx, W - 186, imgY + 14, 134, 34, 12);
     ctx.fill();
     ctx.fillStyle = '#F2D58B';
     ctx.font = '700 17px Cairo, system-ui, sans-serif';
@@ -290,8 +321,7 @@ export async function exportStoryVideoReel(
     cardGrad.addColorStop(0, '#FDFBF4');
     cardGrad.addColorStop(1, '#F3E8D0');
     ctx.fillStyle = cardGrad;
-    ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, 26);
+    traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
     ctx.fill();
 
     ctx.strokeStyle = 'rgba(45, 90, 39, 0.35)';
@@ -354,13 +384,11 @@ export async function exportStoryVideoReel(
     const barY = H - 92;
     const barW = W - 96;
     ctx.fillStyle = 'rgba(244, 239, 228, 0.16)';
-    ctx.beginPath();
-    ctx.roundRect(barX, barY, barW, 8, 999);
+    traceRoundedRect(ctx, barX, barY, barW, 8, 4);
     ctx.fill();
 
     ctx.fillStyle = '#C9A24B';
-    ctx.beginPath();
-    ctx.roundRect(barX, barY, Math.max(12, barW * overallProgress), 8, 999);
+    traceRoundedRect(ctx, barX, barY, Math.max(12, barW * overallProgress), 8, 4);
     ctx.fill();
 
     ctx.textAlign = 'center';
@@ -372,20 +400,41 @@ export async function exportStoryVideoReel(
   // Paint initial frame before starting MediaRecorder
   drawSlideFrame(0, 0, 0);
 
-  const canvasStream = canvas.captureStream(20);
+  let canvasStream: MediaStream;
+  try {
+    canvasStream = canvas.captureStream(20);
+  } catch {
+    audioCtx?.close().catch(() => {});
+    return null;
+  }
+
+  const hasMixedAudio = Boolean(audioDest && audioBuffer);
   const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
-  if (audioDest && audioBuffer) {
+  if (hasMixedAudio && audioDest) {
     tracks.push(...audioDest.stream.getAudioTracks());
   }
   const combinedStream = new MediaStream(tracks);
   const { mimeType, ext } = pickBestVideoMimeType();
 
   const chunks: Blob[] = [];
-  const recorder = new MediaRecorder(combinedStream, {
-    mimeType,
-    videoBitsPerSecond: 1_400_000,
-    audioBitsPerSecond: 64_000,
-  });
+  let recorder: MediaRecorder;
+  try {
+    const options: MediaRecorderOptions = { videoBitsPerSecond: 1_400_000 };
+    if (mimeType) options.mimeType = mimeType;
+    if (hasMixedAudio) options.audioBitsPerSecond = 64_000;
+    recorder = new MediaRecorder(combinedStream, options);
+  } catch {
+    try {
+      recorder = new MediaRecorder(combinedStream);
+    } catch {
+      audioCtx?.close().catch(() => {});
+      tracks.forEach((t) => t.stop());
+      return null;
+    }
+  }
+
+  const resolvedMime = recorder.mimeType || mimeType || 'video/webm';
+  const resolvedExt = resolvedMime.includes('mp4') ? 'mp4' : ext;
 
   return await new Promise<{ blob: Blob; ext: string; mimeType: string } | null>((resolve) => {
     let rafId = 0;
@@ -423,9 +472,13 @@ export async function exportStoryVideoReel(
       if (finished) return;
       finished = true;
       cleanup();
-      const finalBlob = new Blob(chunks, { type: recorder.mimeType || mimeType });
+      const finalBlob = new Blob(chunks, { type: resolvedMime });
       onProgress?.(100);
-      resolve(finalBlob.size > 500 ? { blob: finalBlob, ext, mimeType: finalBlob.type } : null);
+      resolve(
+        finalBlob.size > 500
+          ? { blob: finalBlob, ext: resolvedExt, mimeType: finalBlob.type || resolvedMime }
+          : null
+      );
     };
 
     recorder.onerror = () => {
@@ -435,7 +488,14 @@ export async function exportStoryVideoReel(
       resolve(null);
     };
 
-    recorder.start(250);
+    try {
+      recorder.start(250);
+    } catch {
+      finished = true;
+      cleanup();
+      resolve(null);
+      return;
+    }
 
     // Start mixed voice audio playback into MediaStreamDestination if present
     if (audioCtx && audioBuffer && audioDest) {
@@ -679,6 +739,22 @@ export async function exportStoryPrintablePdf(payload: ExportableStoryPayload): 
 }
 
 /**
+ * Always saves an exported Blob (video / audio / image) directly to the user's device
+ * without opening the OS Share Sheet.
+ */
+export function downloadMediaBlobOnly(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+}
+
+/**
  * Shares any exported Blob (video/audio/image) via OS Share Sheet (WhatsApp,
  * Facebook, Instagram, Telegram) or triggers a clean offline file download.
  */
@@ -704,13 +780,6 @@ export async function shareOrDownloadMediaFile(
     }
   }
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  downloadMediaBlobOnly(blob, fileName);
   return 'downloaded';
 }

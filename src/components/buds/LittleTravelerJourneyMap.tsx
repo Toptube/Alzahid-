@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Compass, Sparkles, Star } from 'lucide-react';
+import { Award, Check, Compass, Sparkles, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { BraaemStoryBook } from '../../data/braaemAlZahidStories';
 import { formatDigits } from '../../lib/arabicDigits';
@@ -8,6 +8,7 @@ interface LittleTravelerJourneyMapProps {
   stories: BraaemStoryBook[];
   doneIds: string[];
   onSelectStory: (story: BraaemStoryBook) => void;
+  onOpenCertificate?: () => void;
 }
 
 /**
@@ -19,6 +20,7 @@ export const LittleTravelerJourneyMap: React.FC<LittleTravelerJourneyMapProps> =
   stories,
   doneIds,
   onSelectStory,
+  onOpenCertificate,
 }) => {
   const { lang, locale } = useApp();
   const isAr = lang === 'ar';
@@ -53,12 +55,25 @@ export const LittleTravelerJourneyMap: React.FC<LittleTravelerJourneyMapProps> =
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-black/25 border border-[#C9A24B]/45 text-xs font-extrabold text-[#183C2B] dark:text-[#F5DFAA] tabular-nums">
-          <Star className="w-4 h-4 text-[#C9A24B] fill-[#C9A24B]" />
-          <span>
-            {formatDigits(completedCount, isAr)} / {formatDigits(stories.length, isAr)}
-          </span>
-          <span className="text-[11px] opacity-75">({formatDigits(pct, isAr)}%)</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-black/25 border border-[#C9A24B]/45 text-xs font-extrabold text-[#183C2B] dark:text-[#F5DFAA] tabular-nums">
+            <Star className="w-4 h-4 text-[#C9A24B] fill-[#C9A24B]" />
+            <span>
+              {formatDigits(completedCount, isAr)} / {formatDigits(stories.length, isAr)}
+            </span>
+            <span className="text-[11px] opacity-75">({formatDigits(pct, isAr)}%)</span>
+          </div>
+
+          {onOpenCertificate && (
+            <button
+              type="button"
+              onClick={onOpenCertificate}
+              className="min-h-[34px] px-3 py-1.5 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+            >
+              <Award className="w-4 h-4 shrink-0" />
+              <span>{isAr ? 'شهادة بطل براعم الزاهد' : 'Hero Certificate'}</span>
+            </button>
+          )}
         </div>
       </div>
 

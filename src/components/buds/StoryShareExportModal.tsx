@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
+  Download,
   FileText,
   Film,
   Gift,
@@ -13,6 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
+  downloadMediaBlobOnly,
   exportStoryPrintablePdf,
   exportStoryVideoReel,
   isStoryVideoExportSupported,
@@ -39,6 +41,12 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
   const isAr = lang === 'ar';
 
   const [voiceNote, setVoiceNote] = useState<StoredStoryVoiceNote | null>(null);
+  const [renderedVideo, setRenderedVideo] = useState<{
+    blob: Blob;
+    ext: string;
+    mimeType: string;
+    cacheKey: string;
+  } | null>(null);
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoPct, setVideoPct] = useState(0);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -46,16 +54,21 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
-  const videoSupported = isStoryVideoExportSupported();
+  const videoSupported = useMemo(() => isStoryVideoExportSupported(), []);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
     setStatusMsg(null);
     setCopied(false);
+    setRenderedVideo(null);
     (async () => {
-      const note = await getStoryVoiceNote(payload.id);
-      if (alive) setVoiceNote(note);
+      try {
+        const note = await getStoryVoiceNote(payload.id);
+        if (alive) setVoiceNote(note);
+      } catch {
+        if (alive) setVoiceNote(null);
+      }
     })();
     return () => {
       alive = false;
@@ -98,52 +111,86 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
     }
   };
 
-  const handleExportVideo = async () => {
+  const handleExportVideo = async (mode: 'save_only' | 'save_and_share') => {
     if (videoBusy) return;
-    setVideoBusy(true);
-    setVideoPct(2);
     setStatusMsg(null);
-    const controller = new AbortController();
-    abortRef.current = controller;
+
+    const cacheKey = `${payload.id}__${voiceNote?.recordedAt ?? 'silent'}`;
+    let ready = renderedVideo && renderedVideo.cacheKey === cacheKey ? renderedVideo : null;
+
+    if (!ready) {
+      setVideoBusy(true);
+      setVideoPct(2);
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await exportStoryVideoReel(
+          payload,
+          voiceNote,
+          (pct) => setVideoPct(pct),
+          controller.signal
+        );
+        if (!res) {
+          if (!controller.signal.aborted) {
+            setStatusMsg(
+              isAr
+                ? 'المتصفح الحالي لا يدعم تصدير الفيديو المباشر — يمكنك تصدير القصة ككتاب PDF أو ملف صوتي.'
+                : 'Direct video recording is not supported on this browser — try PDF or Audio export.'
+            );
+          }
+          return;
+        }
+        ready = { ...res, cacheKey };
+        setRenderedVideo(ready);
+      } catch {
+        setStatusMsg(
+          isAr
+            ? 'تعذّر تجهيز الفيديو على هذا المتصفح — يمكنك تصدير القصة ككتاب PDF مصوّر أو ملف صوتي.'
+            : 'Could not render video on this browser — try Printable PDF or Audio export.'
+        );
+        return;
+      } finally {
+        setVideoBusy(false);
+        abortRef.current = null;
+      }
+    }
+
+    const fileName = `al-zahid-${payload.id}.${ready.ext}`;
+    if (mode === 'save_only') {
+      downloadMediaBlobOnly(ready.blob, fileName);
+      setStatusMsg(
+        isAr
+          ? 'تم حفظ الفيديو على جهازك بنجاح ✓ (يمكنك مشاهدته أوفلاين أو مشاركته في أي وقت)'
+          : 'Video saved to your device ✓ (ready offline anytime)'
+      );
+      return;
+    }
 
     try {
-      const res = await exportStoryVideoReel(
-        payload,
-        voiceNote,
-        (pct) => setVideoPct(pct),
-        controller.signal
-      );
-      if (!res) {
-        if (!controller.signal.aborted) {
-          setStatusMsg(
-            isAr
-              ? 'المتصفح الحالي لا يدعم تصدير الفيديو المباشر — يمكنك تصدير القصة ككتاب PDF أو ملف صوتي.'
-              : 'Direct video recording is not supported on this browser — try PDF or Audio export.'
-          );
-        }
-        return;
-      }
-
-      const fileName = `al-zahid-${payload.id}.${res.ext}`;
       const outcome = await shareOrDownloadMediaFile(
-        res.blob,
+        ready.blob,
         fileName,
-        res.mimeType,
+        ready.mimeType,
         payload.title,
         shareText
       );
       setStatusMsg(
         outcome === 'shared'
           ? isAr
-            ? 'تم تجهيز ومشاركة الفيديو بنجاح ✓'
-            : 'Video prepared & shared ✓'
+            ? 'تمت مشاركة الفيديو بنجاح ✓ (ويمكنك حفظ نسخة إضافية على جهازك من زر «حفظ فقط»)'
+            : 'Video shared ✓ (tap "Save Only" anytime to keep an extra copy on device)'
           : isAr
             ? 'تم حفظ الفيديو على جهازك وجاهز للمشاركة على واتساب وفيسبوك ✓'
             : 'Video saved to your device — ready to share on WhatsApp & Facebook ✓'
       );
-    } finally {
-      setVideoBusy(false);
-      abortRef.current = null;
+    } catch {
+      downloadMediaBlobOnly(ready.blob, fileName);
+      setStatusMsg(
+        isAr
+          ? 'تم حفظ الفيديو على جهازك بنجاح ✓'
+          : 'Video saved to your device ✓'
+      );
     }
   };
 
@@ -166,36 +213,55 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
             : 'Print-to-PDF opened (choose "Save as PDF").'
         );
       }
+    } catch {
+      setStatusMsg(
+        isAr
+          ? 'تعذّر فتح الطباعة تلقائياً — جرب من المتصفح الأساسي.'
+          : 'Could not open print dialog automatically.'
+      );
     } finally {
       setPdfBusy(false);
     }
   };
 
-  const handleExportAudioOnly = async () => {
+  const handleExportAudioOnly = async (mode: 'save_only' | 'save_and_share') => {
     if (!voiceNote) return;
-    const mime = voiceNote.mimeType || 'audio/webm';
-    const ext = mime.includes('mp4') || mime.includes('aac')
-      ? 'm4a'
-      : mime.includes('ogg')
-        ? 'ogg'
-        : 'webm';
-    const fileName = `al-zahid-voice-${payload.id}.${ext}`;
-    const outcome = await shareOrDownloadMediaFile(
-      voiceNote.blob,
-      fileName,
-      mime,
-      `${payload.title} (${voiceNote.narratorLabel})`,
-      shareText
-    );
-    setStatusMsg(
-      outcome === 'shared'
-        ? isAr
-          ? 'تمت مشاركة الملف الصوتي بنجاح ✓'
-          : 'Audio gift shared ✓'
-        : isAr
-          ? 'تم حفظ الملف الصوتي على جهازك ✓'
-          : 'Audio file saved ✓'
-    );
+    try {
+      const mime = voiceNote.mimeType || 'audio/webm';
+      const ext = mime.includes('mp4') || mime.includes('aac')
+        ? 'm4a'
+        : mime.includes('ogg')
+          ? 'ogg'
+          : 'webm';
+      const fileName = `al-zahid-voice-${payload.id}.${ext}`;
+      if (mode === 'save_only') {
+        downloadMediaBlobOnly(voiceNote.blob, fileName);
+        setStatusMsg(
+          isAr ? 'تم حفظ الملف الصوتي على جهازك بنجاح ✓' : 'Audio file saved to your device ✓'
+        );
+        return;
+      }
+      const outcome = await shareOrDownloadMediaFile(
+        voiceNote.blob,
+        fileName,
+        mime,
+        `${payload.title} (${voiceNote.narratorLabel})`,
+        shareText
+      );
+      setStatusMsg(
+        outcome === 'shared'
+          ? isAr
+            ? 'تمت مشاركة الملف الصوتي بنجاح ✓'
+            : 'Audio gift shared ✓'
+          : isAr
+            ? 'تم حفظ الملف الصوتي على جهازك ✓'
+            : 'Audio file saved ✓'
+      );
+    } catch {
+      setStatusMsg(
+        isAr ? 'تعذّر حفظ الملف الصوتي حالياً.' : 'Could not export the audio file right now.'
+      );
+    }
   };
 
   return (
@@ -289,27 +355,46 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={!videoSupported}
-                  onClick={handleExportVideo}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 transition-opacity"
-                >
-                  <Film className="w-4 h-4 shrink-0" />
-                  <span>
-                    {voiceNote
-                      ? isAr
-                        ? 'تجهيز ومشاركة الفيديو بصوتك'
-                        : 'Create & Share Video with Your Voice'
-                      : isAr
-                        ? 'تجهيز ومشاركة الفيديو المصوّر'
-                        : 'Create & Share Story Video'}
-                  </span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!videoSupported}
+                    onClick={() => handleExportVideo('save_only')}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 transition-colors"
+                  >
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span>
+                      {voiceNote
+                        ? isAr
+                          ? 'حفظ الفيديو بصوتك على الجهاز'
+                          : 'Save Video to Device Only'
+                        : isAr
+                          ? 'حفظ الفيديو على الجهاز فقط'
+                          : 'Save Video to Device Only'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!videoSupported}
+                    onClick={() => handleExportVideo('save_and_share')}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 transition-opacity"
+                  >
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span>
+                      {voiceNote
+                        ? isAr
+                          ? 'حفظ ومشاركة الفيديو بصوتك'
+                          : 'Save & Share Video'
+                        : isAr
+                          ? 'حفظ ومشاركة الفيديو'
+                          : 'Save & Share Video'}
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
 
-            {/* Option B & C: PDF Booklet + Audio Gift Only */}
+            {/* Option B & C: PDF Booklet + Audio Gift (Save Only / Share) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -318,19 +403,30 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
                 className="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <FileText className="w-4 h-4 text-[#2D5A27] dark:text-[var(--zahed-gold)] shrink-0" />
-                <span>{isAr ? 'كتاب PDF مصوّر' : 'Printable PDF Book'}</span>
+                <span>{isAr ? 'حفظ كتاب PDF مصوّر' : 'Printable PDF Book'}</span>
               </button>
 
               {voiceNote ? (
-                <button
-                  type="button"
-                  disabled={videoBusy}
-                  onClick={handleExportAudioOnly}
-                  className="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <Gift className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
-                  <span>{isAr ? 'ملف صوتي فقط' : 'Audio File Only'}</span>
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={videoBusy}
+                    onClick={() => handleExportAudioOnly('save_only')}
+                    className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#2D5A27] dark:text-[var(--zahed-gold)] shrink-0" />
+                    <span>{isAr ? 'حفظ الصوت' : 'Save Audio'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={videoBusy}
+                    onClick={() => handleExportAudioOnly('save_and_share')}
+                    className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-extrabold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Gift className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                    <span>{isAr ? 'مشاركة الصوت' : 'Share Audio'}</span>
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
