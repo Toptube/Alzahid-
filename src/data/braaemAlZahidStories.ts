@@ -1,4 +1,5 @@
 import type { AppLocale } from '../i18n/languages';
+import { BRAAEM_GRANDPA_STORIES_VOL2 } from './braaemAlZahidStoriesVol2';
 
 export type BraaemSpeakerId =
   | 'narrator'
@@ -10,7 +11,12 @@ export type BraaemSpeakerId =
   | 'mimo'
   | 'mira'
   | 'toto'
-  | 'namoula';
+  | 'namoula'
+  | 'ifrit'
+  | 'bilqis'
+  | 'yunus'
+  | 'abraha'
+  | 'abdulmuttalib';
 
 export interface BraaemCharacterStyle {
   id: BraaemSpeakerId;
@@ -91,6 +97,41 @@ export const BRAAEM_CHARACTERS: Record<BraaemSpeakerId, BraaemCharacterStyle> = 
     colorLight: '#8B5E3C',
     colorDark: '#E0A87A',
   },
+  ifrit: {
+    id: 'ifrit',
+    nameAr: 'عفريت الجن',
+    nameEn: 'The Ifrit',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  bilqis: {
+    id: 'bilqis',
+    nameAr: 'الملكة بلقيس',
+    nameEn: 'Queen Bilqis',
+    colorLight: '#9A6B16',
+    colorDark: '#FDE68A',
+  },
+  yunus: {
+    id: 'yunus',
+    nameAr: 'سيدنا يونس',
+    nameEn: 'Prophet Yunus',
+    colorLight: '#155E75',
+    colorDark: '#67E8F9',
+  },
+  abraha: {
+    id: 'abraha',
+    nameAr: 'أبرهة',
+    nameEn: 'Abraha',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
+  abdulmuttalib: {
+    id: 'abdulmuttalib',
+    nameAr: 'عبد المطلب',
+    nameEn: 'Abdul-Muttalib',
+    colorLight: '#6B4F2B',
+    colorDark: '#E5C69A',
+  },
 };
 
 export interface BraaemDialogueLine {
@@ -120,7 +161,15 @@ export interface BraaemStoryPage {
 }
 
 export interface BraaemStoryBook {
-  id: 'namoula-toto' | 'bee-asoula' | 'brave-hudhud' | 'queen-throne-bilqis' | 'whale-yunus';
+  id:
+    | 'namoula-toto'
+    | 'bee-asoula'
+    | 'brave-hudhud'
+    | 'jinn-throne-bilqis'
+    | 'whale-yunus-book'
+    | 'elephant-mahmoud'
+    | 'queen-throne-bilqis'
+    | 'whale-yunus';
   order: number;
   seriesAr: string;
   seriesEn: string;
@@ -1445,9 +1494,9 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
       'فَمَكَثَ غَيْرَ بَعِيدٍ فَقَالَ أَحَطتُ بِمَا لَمْ تُحِطْ بِهِ وَجِئْتُكَ مِن سَبَإٍ بِنَبَإٍ يَقِينٍ',
     verseEn:
       'But the hoopoe stayed not long and said, "I have encompassed in knowledge that which you have not encompassed, and I have come to you from Sheba with certain news."',
-    nextStoryId: 'queen-throne-bilqis',
-    nextTeaserLabelAr: 'الحدوتة الجاية: عرش ملكة سبأ وسرّ العلم',
-    nextTeaserLabelEn: 'Next Tale: The Throne of Queen Bilqis & the Secret of Knowledge',
+    nextStoryId: 'jinn-throne-bilqis',
+    nextTeaserLabelAr: 'الحدوتة الجاية: حدوتة الجن وعرش بلقيس',
+    nextTeaserLabelEn: 'Next Tale: The Jinn & the Throne of Bilqis',
     keywords: [
       'الهدهد',
       'هدهد',
@@ -1890,26 +1939,30 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
         ],
         drawingMissionAr: 'ارسم الهدهد بتاجه البرتقالي واكتب جنبه: أنا صادق وشجاع',
         drawingMissionEn: 'Draw the hoopoe with his orange crown and write beside him: "I am honest and brave."',
-        closingNoteAr: 'استنونا في الحدوتة الجاية: عرش ملكة سبأ وسرّ العلم',
-        closingNoteEn: 'Stay tuned for our next tale: The Throne of Queen Bilqis!',
+        closingNoteAr: 'استنونا في الحدوتة الجاية: حدوتة الجن وعرش بلقيس',
+        closingNoteEn: 'Stay tuned for our next tale: The Jinn & the Throne of Bilqis!',
       },
     ],
   },
   // =========================================================================
-  // 4. حدوتة عرش ملكة سبأ وسرّ العلم (FOURTH IN SERIES)
+  // 4, 5, 6: Authentic Grandpa Hussam Volume 2 (Jinn & Bilqis, Whale & Yunus, Elephant Mahmoud)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL2,
+  // =========================================================================
+  // 7. حدوتة عرش ملكة سبأ وسرّ العلم (النسخة الإضافية)
   // =========================================================================
   {
     id: 'queen-throne-bilqis',
-    order: 4,
-    seriesAr: 'من مجموعة حكايات القرآن مع جدو حسام',
-    seriesEn: 'From the Quranic Tales with Grandpa Hussam Series',
+    order: 7,
+    seriesAr: 'نسخة إضافية · حكايات القرآن مع جدو حسام',
+    seriesEn: 'Bonus Edition · Quranic Tales with Grandpa Hussam',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',
     mottoEn: 'Growing with Knowledge, Shining with Good Character',
     coverImage: '/assets/braaem/bilqis_01.jpg',
     durationMin: 6,
     title: {
-      ar: 'حدوتة عرش ملكة سبأ وسرّ العلم',
-      en: 'The Throne of Queen Bilqis & the Secret of Knowledge',
+      ar: 'حدوتة عرش ملكة سبأ وسرّ العلم (نسخة إضافية)',
+      en: 'The Throne of Queen Bilqis & the Secret of Knowledge (Bonus)',
       fr: 'Le Trône de la Reine de Saba et le Secret du Savoir',
       es: 'El Trono de la Reina de Saba y el Secreto del Saber',
       de: 'Der Thron der Königin von Saba und das Geheimnis des Wissens',
@@ -2155,20 +2208,20 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
     ],
   },
   // =========================================================================
-  // 5. حدوتة الحوت الطيب وسيدنا يونس عليه السلام (FIFTH IN SERIES)
+  // 8. حدوتة الحوت الطيب وسيدنا يونس (النسخة الإضافية)
   // =========================================================================
   {
     id: 'whale-yunus',
-    order: 5,
-    seriesAr: 'من مجموعة عالم الحيوان في القرآن',
-    seriesEn: 'From the Animals in the Quran Series',
+    order: 8,
+    seriesAr: 'نسخة إضافية · عالم الحيوان في القرآن',
+    seriesEn: 'Bonus Edition · Animals in the Quran Series',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',
     mottoEn: 'Growing with Knowledge, Shining with Good Character',
     coverImage: '/assets/braaem/yunus_01.jpg',
     durationMin: 6,
     title: {
-      ar: 'حدوتة الحوت الطيب وسيدنا يونس',
-      en: 'The Gentle Whale & Prophet Yunus',
+      ar: 'حدوتة الحوت الطيب وسيدنا يونس (نسخة إضافية)',
+      en: 'The Gentle Whale & Prophet Yunus (Bonus)',
       fr: 'La Baleine Bienveillante et le Prophète Younous',
       es: 'La Ballena Bondadosa y el Profeta Yunus',
       de: 'Der Sanfte Wal und Prophet Yunus',

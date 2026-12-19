@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Download, Edit3, Printer } from 'lucide-react';
+import { Check, Download, Edit3, Printer, Share2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import {
@@ -200,6 +200,8 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
   const [showEditor, setShowEditor] = useState(false);
   const [showDetails, setShowDetails] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   // Organize family members naturally across the 4 anatomical zones of the Heritage Tree
   const treeLayers = useMemo(() => {
@@ -342,37 +344,38 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
     return allLeaves;
   }, [treeLayers]);
 
-  const handleDownloadPng = async () => {
-    if (!svgRef.current || downloading) return;
-    setDownloading(true);
-    try {
-      const svgEl = svgRef.current;
-      const serializer = new XMLSerializer();
-      const svgString = serializer.serializeToString(svgEl);
-      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
+  const renderTreeToPngBlob = async (): Promise<Blob | null> => {
+    if (!svgRef.current) return null;
+    const svgEl = svgRef.current;
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svgEl);
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
 
-      await new Promise<void>((resolve, reject) => {
+    try {
+      return await new Promise<Blob | null>((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
           canvas.width = 2000;
           canvas.height = 2580;
           const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.fillStyle = '#FAF6EC';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            const pngUrl = canvas.toDataURL('image/png', 1.0);
-            const link = document.createElement('a');
-            link.href = pngUrl;
-            link.download = `al-zahid-family-tree.png`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+          if (!ctx) {
+            URL.revokeObjectURL(url);
+            resolve(null);
+            return;
           }
-          URL.revokeObjectURL(url);
-          resolve();
+          ctx.fillStyle = '#FAF6EC';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (pngBlob) => {
+              URL.revokeObjectURL(url);
+              resolve(pngBlob);
+            },
+            'image/png',
+            1.0
+          );
         };
         img.onerror = (err) => {
           URL.revokeObjectURL(url);
@@ -381,21 +384,88 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
         img.src = url;
       });
     } catch {
-      // Fallback: download crisp SVG directly if browser restricts canvas export
-      if (svgRef.current) {
-        const svgStr = new XMLSerializer().serializeToString(svgRef.current);
-        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'al-zahid-family-tree.svg';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      URL.revokeObjectURL(url);
+      return null;
+    }
+  };
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const dlUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = dlUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1200);
+  };
+
+  const handleDownloadPng = async () => {
+    if (!svgRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      const pngBlob = await renderTreeToPngBlob();
+      if (pngBlob) {
+        triggerBlobDownload(pngBlob, 'al-zahid-family-tree.png');
+        return;
       }
+      // Fallback: download crisp SVG directly if browser restricts canvas export
+      const svgStr = new XMLSerializer().serializeToString(svgRef.current);
+      triggerBlobDownload(
+        new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }),
+        'al-zahid-family-tree.svg'
+      );
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleShareWhatsAppPng = async () => {
+    if (!svgRef.current || sharing) return;
+    setSharing(true);
+    setShareFeedback(null);
+    const isAr = locale === 'ar';
+    const caption = isAr
+      ? `🌿 ${state.familyTitle}\n${state.treeDedication}\n— صُمِّمت عبر «عالم الزاهد»`
+      : `🌿 ${state.familyTitle}\n${state.treeDedication}\n— Created with Al-Zahid`;
+
+    try {
+      const pngBlob = await renderTreeToPngBlob();
+      if (pngBlob) {
+        const pngFile = new File([pngBlob], 'al-zahid-family-tree.png', { type: 'image/png' });
+        if (
+          typeof navigator !== 'undefined' &&
+          typeof navigator.share === 'function' &&
+          typeof navigator.canShare === 'function' &&
+          navigator.canShare({ files: [pngFile] })
+        ) {
+          await navigator.share({
+            title: state.familyTitle,
+            text: caption,
+            files: [pngFile],
+          });
+          setShareFeedback(isAr ? 'تمت المشاركة بنجاح ✓' : 'Shared ✓');
+          window.setTimeout(() => setShareFeedback(null), 2600);
+          return;
+        }
+        // Fallback when direct file-share isn't supported: save HD PNG + copy WhatsApp caption cleanly
+        triggerBlobDownload(pngBlob, 'al-zahid-family-tree.png');
+      }
+      try {
+        await navigator.clipboard.writeText(caption);
+      } catch {
+        // ignore clipboard failure
+      }
+      setShareFeedback(
+        isAr
+          ? 'تم حفظ الصورة عالية الجودة — أرفقها مباشرة في واتساب ✓'
+          : 'HD image saved — ready to attach on WhatsApp ✓'
+      );
+      window.setTimeout(() => setShareFeedback(null), 4200);
+    } catch {
+      // User dismissed native share sheet
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -538,6 +608,28 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={sharing}
+            onClick={handleShareWhatsAppPng}
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+          >
+            {shareFeedback ? (
+              <Check className="w-4 h-4 shrink-0" />
+            ) : (
+              <Share2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {sharing
+                ? locale === 'ar'
+                  ? 'جاري تجهيز الصورة...'
+                  : 'Preparing...'
+                : locale === 'ar'
+                  ? 'مشاركة صورة على واتساب'
+                  : 'Share HD Image'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             disabled={downloading}
             onClick={handleDownloadPng}
             className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
@@ -556,6 +648,15 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
           </button>
         </div>
       </div>
+
+      {shareFeedback && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-[#2D5A27] dark:text-emerald-300"
+        >
+          {shareFeedback}
+        </div>
+      )}
 
       {/* Collapsible Edit-Before-Print Controls */}
       {showEditor && (

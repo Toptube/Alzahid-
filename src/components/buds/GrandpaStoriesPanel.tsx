@@ -44,6 +44,7 @@ import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
+import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
 const RESUME_KEY = 'zahed_braaem_grandpa_resume_v1';
@@ -781,6 +782,9 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             <BedtimeSleepTimerControl />
           </div>
         </div>
+
+        {/* Optional Grandpa / Parent Personal Voice Recording Studio (100% Offline) */}
+        <StoryVoiceRecorderBar storyId={activeStory.id} />
 
         {/* Storybook Content Stage (Single / 3D Book Flip / Continuous Scroll) */}
         {viewMode === 'scroll' ? (

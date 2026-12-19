@@ -31,6 +31,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import { ENCYCLOPEDIA_MAP } from '../../data/encyclopedias';
 import type { AppLocale } from '../../i18n/languages';
+import { FamilyWeeklyChallengeCard } from './FamilyWeeklyChallengeCard';
 import {
   activateChildMode,
   addFamilyMemberToState,
@@ -1848,6 +1849,9 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Weekly Family Challenge & Member Progress */}
+        <FamilyWeeklyChallengeCard treeState={treeState} />
 
         {/* Incoming Bidirectional Family Link Invitations Inbox */}
         {incomingInvites.length > 0 && (

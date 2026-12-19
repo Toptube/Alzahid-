@@ -4,6 +4,11 @@ import {
   getKidsLevelInfo,
   loadKidsGameProgress,
 } from './kidsGameProgressService';
+import {
+  getActiveWeeklyChallenge,
+  loadFamilyChallengeProgress,
+} from './familyChallengeService';
+import { FAMILY_TREE_STORAGE_KEY, type FamilyTreeState } from './familyTreeService';
 import type { AppRoute, ChatbotUnansweredRecord } from '../types/zahed';
 
 /**
@@ -30,7 +35,8 @@ export type NotificationKind =
   | 'adhkar_tasbih'
   | 'hijri_occasion'
   | 'hifz_review'
-  | 'kids_games';
+  | 'kids_games'
+  | 'family_challenge';
 
 export interface AdminNotificationContext {
   isStaff: boolean;
@@ -323,6 +329,40 @@ export function buildActiveNotifications(
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' },
       priority: 50,
     });
+  }
+
+  // 8. Smart Weekly Family Challenge Nudge (when family tree has members & challenge pending)
+  try {
+    const rawTree = localStorage.getItem(FAMILY_TREE_STORAGE_KEY);
+    if (rawTree) {
+      const parsedTree = JSON.parse(rawTree) as Partial<FamilyTreeState>;
+      const livingMembers = Array.isArray(parsedTree.members)
+        ? parsedTree.members.filter((m) => m && !m.isDeceased)
+        : [];
+      if (livingMembers.length > 0) {
+        const { weekKey, challenge } = getActiveWeeklyChallenge(now);
+        const famProg = loadFamilyChallengeProgress(now);
+        const famNotifId = `family_challenge_${weekKey}`;
+        const ownerDone = famProg.completedParticipantIds.includes('owner');
+        if (!ownerDone && !clearedToday.has(famNotifId)) {
+          list.push({
+            id: famNotifId,
+            kind: 'family_challenge',
+            emoji: challenge.emoji,
+            titleAr: `تحدي الأسرة الأسبوعي: ${challenge.titleAr}`,
+            titleEn: `Weekly Family Challenge: ${challenge.titleEn}`,
+            bodyAr: `${challenge.descAr} (${famProg.completedParticipantIds.length}/${livingMembers.length + 1} أتمّوه حتى الآن)`,
+            bodyEn: `${challenge.descEn} (${famProg.completedParticipantIds.length}/${livingMembers.length + 1} completed)`,
+            ctaAr: 'افتح تحدي العيلة',
+            ctaEn: 'Open Family Challenge',
+            route: { view: 'account' },
+            priority: 68,
+          });
+        }
+      }
+    }
+  } catch {
+    // ignore malformed storage
   }
 
   return list.sort((a, b) => b.priority - a.priority);
