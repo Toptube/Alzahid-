@@ -474,4 +474,83 @@ html[data-reading-scale="large"] {
   padding: 0.04em 0.22em;
 }
 
+/* Smooth Calligraphic Write-In Reveal Animation for Al-Zahid Bilingual Logo Loader */
+@keyframes zahedLogoWriteRtl {
+  0% {
+    clip-path: inset(0 0 0 100%);
+    opacity: 0.7;
+    transform: translateY(3px) scale(0.97);
+  }
+  58% {
+    clip-path: inset(0 0 0 0%);
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  84% {
+    clip-path: inset(0 0 0 0%);
+    opacity: 1;
+    transform: translateY(-1px) scale(1.02);
+  }
+  100% {
+    clip-path: inset(0 100% 0 0%);
+    opacity: 0.25;
+    transform: translateY(0px) scale(0.99);
+  }
+}
+
+@keyframes zahedLogoWriteLtr {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.7;
+    transform: translateY(3px) scale(0.97);
+  }
+  58% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  84% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+    transform: translateY(-1px) scale(1.02);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+    opacity: 0.25;
+    transform: translateY(0px) scale(0.99);
+  }
+}
+
+@keyframes zahedInkLineSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+.zahed-logo-write-rtl {
+  animation: zahedLogoWriteRtl 2.4s cubic-bezier(0.37, 0, 0.25, 1) infinite;
+  will-change: clip-path, transform, opacity;
+}
+
+.zahed-logo-write-ltr {
+  animation: zahedLogoWriteLtr 2.4s cubic-bezier(0.37, 0, 0.25, 1) infinite;
+  will-change: clip-path, transform, opacity;
+}
+
+.zahed-ink-sweep {
+  animation: zahedInkLineSweep 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zahed-logo-write-rtl,
+  .zahed-logo-write-ltr,
+  .zahed-ink-sweep {
+    animation: none;
+    clip-path: none;
+  }
+}
+
 

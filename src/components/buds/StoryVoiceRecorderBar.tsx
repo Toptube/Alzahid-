@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Pause, Play, Square, Trash2, Volume2 } from 'lucide-react';
+import { Gift, Mic, Pause, Play, Square, Trash2, Volume2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
@@ -13,6 +13,7 @@ import {
 
 interface StoryVoiceRecorderBarProps {
   storyId: string;
+  storyTitle?: string;
 }
 
 const NARRATOR_PRESETS_AR = ['بصوت جدو', 'بصوت بابا', 'بصوت ماما', 'بصوت تيتة'];
@@ -26,7 +27,10 @@ function formatSec(totalSec: number, isAr: boolean): string {
   return formatDigits(raw, isAr);
 }
 
-export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({ storyId }) => {
+export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
+  storyId,
+  storyTitle,
+}) => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
 
@@ -40,6 +44,7 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({ st
     isAr ? NARRATOR_PRESETS_AR[0] : NARRATOR_PRESETS_EN[0]
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [giftSavedNotice, setGiftSavedNotice] = useState(false);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -201,6 +206,60 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({ st
     });
   };
 
+  const handleShareVoiceGift = async () => {
+    if (!savedNote) return;
+    const mime = savedNote.mimeType || 'audio/webm';
+    const ext = mime.includes('mp4') || mime.includes('aac')
+      ? 'm4a'
+      : mime.includes('ogg')
+        ? 'ogg'
+        : mime.includes('wav')
+          ? 'wav'
+          : 'webm';
+    const fileName = `al-zahid-voice-gift-${storyId}.${ext}`;
+    const file = new File([savedNote.blob], fileName, { type: mime });
+    const giftTitle = storyTitle
+      ? isAr
+        ? `هدية صوتية (${savedNote.narratorLabel}) — ${storyTitle}`
+        : `Voice Gift (${savedNote.narratorLabel}) — ${storyTitle}`
+      : isAr
+        ? `هدية صوتية من براعم الزاهد (${savedNote.narratorLabel})`
+        : `Alzahed Buds Voice Gift (${savedNote.narratorLabel})`;
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: giftTitle,
+          text: isAr
+            ? `حدوتة مسجلة ${savedNote.narratorLabel} من عالم الزاهد`
+            : `Story recorded by ${savedNote.narratorLabel} on Alzahed`,
+        });
+        setGiftSavedNotice(true);
+        window.setTimeout(() => setGiftSavedNotice(false), 2600);
+        return;
+      } catch {
+        // Fall back to direct offline download
+      }
+    }
+
+    const dlUrl = URL.createObjectURL(savedNote.blob);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+    setGiftSavedNotice(true);
+    window.setTimeout(() => setGiftSavedNotice(false), 2600);
+  };
+
   const presets = isAr ? NARRATOR_PRESETS_AR : NARRATOR_PRESETS_EN;
 
   return (
@@ -286,14 +345,37 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({ st
                 </span>
               </button>
               {savedNote && (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  aria-label={isAr ? 'حذف التسجيل الصوتي' : 'Delete voice recording'}
-                  className="min-h-[34px] w-[34px] rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 inline-flex items-center justify-center cursor-pointer hover:bg-rose-500/20"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleShareVoiceGift}
+                    title={
+                      isAr
+                        ? 'مشاركة أو حفظ التسجيل الصوتي كهدية أوفلاين للأولاد والأحفاد'
+                        : 'Share or save this voice recording as an offline audio gift'
+                    }
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-opacity"
+                  >
+                    <Gift className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {giftSavedNotice
+                        ? isAr
+                          ? 'تم حفظ الهدية ✓'
+                          : 'Gift Saved ✓'
+                        : isAr
+                          ? 'إهداء صوتي'
+                          : 'Voice Gift'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    aria-label={isAr ? 'حذف التسجيل الصوتي' : 'Delete voice recording'}
+                    className="min-h-[34px] w-[34px] rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 inline-flex items-center justify-center cursor-pointer hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </>
               )}
             </>
           )}

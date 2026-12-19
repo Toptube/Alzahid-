@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Scale,
   ScrollText,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -46,6 +47,7 @@ import {
   loadSavedPrayerLocation,
   resolveActivePrayerContext,
 } from '../lib/prayerTimesService';
+import { renderDailyGreetingCardPng } from '../lib/dailyCardExporter';
 import { queueStudioCardAndNavigate } from '../lib/studioBridge';
 import {
   loadWorshipPrefs,
@@ -161,6 +163,8 @@ export const HomePage: React.FC = () => {
   const [activeChildMode, setActiveChildMode] = useState<ActiveChildModeState | null>(() =>
     loadActiveChildMode()
   );
+  const [dailyShareBusy, setDailyShareBusy] = useState(false);
+  const [dailyShareDone, setDailyShareDone] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(new Date()), 30000);
@@ -191,6 +195,80 @@ export const HomePage: React.FC = () => {
   const hijri = useMemo(() => getHijriDateInfo(nowTick), [nowTick]);
   const todayHadith = useMemo(() => getHadithOfTheDay(nowTick), [nowTick]);
   const todayAsma = useMemo(() => getAsmaOfTheDay(nowTick), [nowTick]);
+
+  const handleShareDailyBrandedCard = async () => {
+    if (dailyShareBusy) return;
+    setDailyShareBusy(true);
+    try {
+      const gregStr = new Intl.DateTimeFormat(isAr ? 'ar-EG' : 'en-US', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(nowTick);
+      const hijriStr = isAr ? hijri.formattedAr : hijri.formattedEn;
+      const dateRibbon = `${hijriStr}  ·  ${gregStr}`;
+
+      const blob = await renderDailyGreetingCardPng(
+        dailyCardTab === 'hadith'
+          ? {
+              isAr,
+              dateRibbon,
+              kicker: isAr ? 'حديث اليوم' : 'Hadith of the Day',
+              headline: isAr ? todayHadith.titleAr : todayHadith.titleEn,
+              mainText: isAr ? `«${todayHadith.textAr}»` : `"${todayHadith.textEn}"`,
+              source: isAr ? todayHadith.sourceAr : todayHadith.sourceEn,
+            }
+          : {
+              isAr,
+              dateRibbon,
+              kicker: isAr ? 'من أسماء الله الحسنى للتدبّر' : 'Name of Allah to Reflect Upon',
+              headline: isAr
+                ? todayAsma.arabic
+                : `${todayAsma.arabic} — ${todayAsma.transliteration}`,
+              mainText: isAr ? todayAsma.meaningAr : todayAsma.meaningEn,
+              subText: isAr ? todayAsma.duaAr : todayAsma.duaEn,
+              source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names of Allah · Alzahed',
+            }
+      );
+      if (!blob) return;
+
+      const fileName = 'al-zahid-daily-card.png';
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: isAr ? 'بطاقة اليوم من عالم الزاهد' : 'Daily Card from Alzahed',
+          });
+          setDailyShareDone(true);
+          window.setTimeout(() => setDailyShareDone(false), 2600);
+          return;
+        } catch {
+          // Fall back to direct PNG download
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setDailyShareDone(true);
+      window.setTimeout(() => setDailyShareDone(false), 2600);
+    } finally {
+      setDailyShareBusy(false);
+    }
+  };
 
   // Live Next Prayer Pulse
   const livePrayer = useMemo(() => {
@@ -523,8 +601,29 @@ export const HomePage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={dailyShareBusy}
+                  onClick={handleShareDailyBrandedCard}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60 transition-opacity"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {dailyShareDone
+                      ? isAr
+                        ? 'تم حفظ البطاقة ✓'
+                        : 'Card Saved ✓'
+                      : dailyShareBusy
+                        ? isAr
+                          ? 'جارٍ التجهيز...'
+                          : 'Preparing...'
+                        : isAr
+                          ? 'شارك بطاقة اليوم'
+                          : 'Share Daily Card'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'studio' })}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-emerald-700 dark:text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <Smartphone className="w-3.5 h-3.5 shrink-0" />
                   <span>{isAr ? 'حالة واتساب 9:16' : '9:16 Status'}</span>

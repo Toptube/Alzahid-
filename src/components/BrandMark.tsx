@@ -4,8 +4,6 @@ import { useCms } from '../context/CmsContext';
 
 export const OFFICIAL_LOGO_AR_SRC = '/assets/brand/logo-ar.webp';
 export const OFFICIAL_LOGO_EN_SRC = '/assets/brand/logo-en.webp';
-export const OFFICIAL_LOADER_AR_SRC = '/assets/brand/loader-ar.webp';
-export const OFFICIAL_LOADER_EN_SRC = '/assets/brand/loader-en.webp';
 export const OFFICIAL_LOGO_SRC = OFFICIAL_LOGO_AR_SRC;
 
 const LEGACY_DELETED_LOGO_FRAGMENTS = ['9c871539.png', 'alzahed_Arabic_logo', 'alzahed_English_logo'];

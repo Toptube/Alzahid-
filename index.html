@@ -107,17 +107,47 @@
   </head>
   <body>
     <div id="root">
+      <style>
+        @keyframes zbWriteRtl {
+          0% { clip-path: inset(0 0 0 100%); opacity: 0.7; transform: translateY(3px) scale(0.97); }
+          58% { clip-path: inset(0 0 0 0%); opacity: 1; transform: translateY(0) scale(1); }
+          84% { clip-path: inset(0 0 0 0%); opacity: 1; transform: translateY(-1px) scale(1.02); }
+          100% { clip-path: inset(0 100% 0 0%); opacity: 0.25; transform: translateY(0) scale(0.99); }
+        }
+        @keyframes zbWriteLtr {
+          0% { clip-path: inset(0 100% 0 0); opacity: 0.7; transform: translateY(3px) scale(0.97); }
+          58% { clip-path: inset(0 0% 0 0); opacity: 1; transform: translateY(0) scale(1); }
+          84% { clip-path: inset(0 0% 0 0); opacity: 1; transform: translateY(-1px) scale(1.02); }
+          100% { clip-path: inset(0 0 0 100%); opacity: 0.25; transform: translateY(0) scale(0.99); }
+        }
+        @keyframes zbInkBar {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(240%); }
+        }
+      </style>
       <div
         id="zahed-boot-splash"
-        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#faf7f1;color:#133a2c;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#faf7f1;color:#133a2c;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;"
       >
-        <img
-          id="zahed-boot-loader-img"
-          src="/assets/brand/loader-ar.webp"
-          alt="الزاهد | Alzahed"
-          style="width:min(72vw,280px);height:min(72vw,280px);object-fit:contain;filter:drop-shadow(0 8px 22px rgba(19,58,44,0.16));"
-        />
-        <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.8;">
+        <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;">
+          <img
+            id="zahed-boot-ghost-img"
+            src="/assets/brand/logo-ar.webp"
+            alt=""
+            aria-hidden="true"
+            style="height:108px;width:auto;max-width:72vw;object-fit:contain;opacity:0.15;filter:grayscale(30%);"
+          />
+          <img
+            id="zahed-boot-loader-img"
+            src="/assets/brand/logo-ar.webp"
+            alt="الزاهد | Alzahed"
+            style="position:absolute;inset:0;margin:auto;height:108px;width:auto;max-width:72vw;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(19,58,44,0.22));animation:zbWriteRtl 2.4s cubic-bezier(0.37,0,0.25,1) infinite;"
+          />
+        </div>
+        <div style="width:140px;height:4px;border-radius:999px;background:rgba(19,58,44,0.14);overflow:hidden;">
+          <div style="width:50%;height:100%;border-radius:999px;background:linear-gradient(90deg,#2D5A27,#C9A24B,#2D5A27);animation:zbInkBar 1.6s ease-in-out infinite;"></div>
+        </div>
+        <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.82;">
           جارٍ التحميل...
         </div>
       </div>
@@ -126,6 +156,7 @@
           try {
             var isDark = document.documentElement.classList.contains('dark');
             var splash = document.getElementById('zahed-boot-splash');
+            var ghost = document.getElementById('zahed-boot-ghost-img');
             var img = document.getElementById('zahed-boot-loader-img');
             var lbl = document.getElementById('zahed-boot-label');
             if (isDark && splash) {
@@ -133,7 +164,12 @@
               splash.style.color = '#e7cf98';
             }
             var isAr = document.documentElement.lang === 'ar';
-            if (img) img.src = isAr ? '/assets/brand/loader-ar.webp' : '/assets/brand/loader-en.webp';
+            var logoUrl = isAr ? '/assets/brand/logo-ar.webp' : '/assets/brand/logo-en.webp';
+            if (ghost) ghost.src = logoUrl;
+            if (img) {
+              img.src = logoUrl;
+              img.style.animation = (isAr ? 'zbWriteRtl' : 'zbWriteLtr') + ' 2.4s cubic-bezier(0.37,0,0.25,1) infinite';
+            }
             if (lbl) lbl.textContent = isAr ? 'جارٍ التحميل...' : 'Loading...';
           } catch (e) {}
         })();

@@ -53,6 +53,7 @@ import {
   type BedtimeLightingPref,
 } from '../../lib/budsBedtimeModeService';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
+import { LittleTravelerJourneyMap } from './LittleTravelerJourneyMap';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
@@ -878,7 +879,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         </div>
 
         {/* Optional Grandpa / Parent Personal Voice Recording Studio (100% Offline) */}
-        <StoryVoiceRecorderBar storyId={activeStory.id} />
+        <StoryVoiceRecorderBar storyId={activeStory.id} storyTitle={localizedStory.title} />
 
         {/* Storybook Content Stage (Single / 3D Book Flip / Continuous Scroll) */}
         {viewMode === 'scroll' ? (
@@ -1121,6 +1122,13 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Interactive Little Traveler Journey Map (مسار المسافر الصغير) */}
+      <LittleTravelerJourneyMap
+        stories={BRAAEM_GRANDPA_STORIES}
+        doneIds={doneIds}
+        onSelectStory={(st) => openStory(st, 0)}
+      />
 
       {/* Ordered 3-Book Illustrated Shelf (1. Namoula -> 2. Bee Asoula -> 3. Brave Hudhud) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
