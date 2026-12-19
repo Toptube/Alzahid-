@@ -1359,9 +1359,9 @@ export const BRAAEM_GRANDPA_STORIES_VOL2: BraaemStoryBook[] = [
       'أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَابِ الْفِيلِ ۝ أَلَمْ يَجْعَلْ كَيْدَهُمْ فِي تَضْلِيلٍ ۝ وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ',
     verseEn:
       'Have you not considered how your Lord dealt with the companions of the elephant? Did He not make their plan into misguidance? And He sent against them birds in flocks.',
-    nextStoryId: 'queen-throne-bilqis',
-    nextTeaserLabelAr: 'الحدوتة الجاية: عرش ملكة سبأ وسرّ العلم',
-    nextTeaserLabelEn: 'Next Tale: The Throne of Queen Bilqis (Bonus Edition)',
+    nextStoryId: 'crow-teacher',
+    nextTeaserLabelAr: 'الحدوتة الجاية: الغراب المعلم',
+    nextTeaserLabelEn: 'Next Tale: The Teacher Crow',
     keywords: [
       'الفيل',
       'الفيل محمود',
@@ -1942,8 +1942,8 @@ export const BRAAEM_GRANDPA_STORIES_VOL2: BraaemStoryBook[] = [
             speaker: 'grandpa',
             prefixAr: 'جدو حسام الزاهد ابتسم وقال،',
             prefixEn: 'Grandpa Hussam Al-Zahid smiled and said,',
-            textAr: 'استعدوا للنسخ الإضافية وحكايات جديدة ممتعة في عالم الحكايات!',
-            textEn: 'Get ready for bonus editions and brand-new tales in the World of Tales!',
+            textAr: 'عن غراب أسود نزل وبيحفر في الأرض وعلم الإنسان حاجة مهمة أوي!',
+            textEn: 'About a black crow that landed, started digging in the earth, and taught humankind something very important!',
             isTeaser: true,
           },
         ],

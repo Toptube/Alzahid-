@@ -1,5 +1,6 @@
 import type { AppLocale } from '../i18n/languages';
 import { BRAAEM_GRANDPA_STORIES_VOL2 } from './braaemAlZahidStoriesVol2';
+import { BRAAEM_GRANDPA_STORIES_VOL3 } from './braaemAlZahidStoriesVol3';
 
 export type BraaemSpeakerId =
   | 'narrator'
@@ -16,7 +17,11 @@ export type BraaemSpeakerId =
   | 'bilqis'
   | 'yunus'
   | 'abraha'
-  | 'abdulmuttalib';
+  | 'abdulmuttalib'
+  | 'qabil'
+  | 'habil'
+  | 'people'
+  | 'salih';
 
 export interface BraaemCharacterStyle {
   id: BraaemSpeakerId;
@@ -132,6 +137,34 @@ export const BRAAEM_CHARACTERS: Record<BraaemSpeakerId, BraaemCharacterStyle> = 
     colorLight: '#6B4F2B',
     colorDark: '#E5C69A',
   },
+  qabil: {
+    id: 'qabil',
+    nameAr: 'قابيل',
+    nameEn: 'Qabil',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
+  habil: {
+    id: 'habil',
+    nameAr: 'هابيل',
+    nameEn: 'Habil',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  people: {
+    id: 'people',
+    nameAr: 'الناس',
+    nameEn: 'The People',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
+  salih: {
+    id: 'salih',
+    nameAr: 'سيدنا صالح',
+    nameEn: 'Prophet Salih',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
 };
 
 export interface BraaemDialogueLine {
@@ -168,6 +201,9 @@ export interface BraaemStoryBook {
     | 'jinn-throne-bilqis'
     | 'whale-yunus-book'
     | 'elephant-mahmoud'
+    | 'crow-teacher'
+    | 'yellow-cow'
+    | 'salih-camel'
     | 'queen-throne-bilqis'
     | 'whale-yunus';
   order: number;
@@ -1949,11 +1985,15 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
   // =========================================================================
   ...BRAAEM_GRANDPA_STORIES_VOL2,
   // =========================================================================
-  // 7. حدوتة عرش ملكة سبأ وسرّ العلم (النسخة الإضافية)
+  // 7, 8, 9: Authentic Grandpa Hussam Volume 3 (Crow Teacher, Yellow Cow, Salih Camel)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL3,
+  // =========================================================================
+  // 10. حدوتة عرش ملكة سبأ وسرّ العلم (النسخة الإضافية)
   // =========================================================================
   {
     id: 'queen-throne-bilqis',
-    order: 7,
+    order: 10,
     seriesAr: 'نسخة إضافية · حكايات القرآن مع جدو حسام',
     seriesEn: 'Bonus Edition · Quranic Tales with Grandpa Hussam',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',
@@ -2208,11 +2248,11 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
     ],
   },
   // =========================================================================
-  // 8. حدوتة الحوت الطيب وسيدنا يونس (النسخة الإضافية)
+  // 11. حدوتة الحوت الطيب وسيدنا يونس (النسخة الإضافية)
   // =========================================================================
   {
     id: 'whale-yunus',
-    order: 8,
+    order: 11,
     seriesAr: 'نسخة إضافية · عالم الحيوان في القرآن',
     seriesEn: 'Bonus Edition · Animals in the Quran Series',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',
