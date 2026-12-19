@@ -1,6 +1,7 @@
 import type { AppLocale } from '../i18n/languages';
 import { BRAAEM_GRANDPA_STORIES_VOL2 } from './braaemAlZahidStoriesVol2';
 import { BRAAEM_GRANDPA_STORIES_VOL3 } from './braaemAlZahidStoriesVol3';
+import { BRAAEM_GRANDPA_STORIES_VOL4 } from './braaemAlZahidStoriesVol4';
 
 export type BraaemSpeakerId =
   | 'narrator'
@@ -21,7 +22,14 @@ export type BraaemSpeakerId =
   | 'qabil'
   | 'habil'
   | 'people'
-  | 'salih';
+  | 'salih'
+  | 'youths'
+  | 'yusuf'
+  | 'yaqub'
+  | 'yusuf_brothers'
+  | 'abubakr'
+  | 'prophet'
+  | 'mushrik';
 
 export interface BraaemCharacterStyle {
   id: BraaemSpeakerId;
@@ -165,6 +173,55 @@ export const BRAAEM_CHARACTERS: Record<BraaemSpeakerId, BraaemCharacterStyle> = 
     colorLight: '#0F766E',
     colorDark: '#5EEAD4',
   },
+  youths: {
+    id: 'youths',
+    nameAr: 'الفتية',
+    nameEn: 'The Youths',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  yusuf: {
+    id: 'yusuf',
+    nameAr: 'سيدنا يوسف',
+    nameEn: 'Prophet Yusuf',
+    colorLight: '#1D6FA5',
+    colorDark: '#60A5FA',
+  },
+  yaqub: {
+    id: 'yaqub',
+    nameAr: 'سيدنا يعقوب',
+    nameEn: 'Prophet Ya’qub',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  yusuf_brothers: {
+    id: 'yusuf_brothers',
+    nameAr: 'إخوات يوسف',
+    nameEn: 'Yusuf’s Brothers',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
+  abubakr: {
+    id: 'abubakr',
+    nameAr: 'سيدنا أبو بكر',
+    nameEn: 'Abu Bakr (RA)',
+    colorLight: '#9A6B16',
+    colorDark: '#FDE68A',
+  },
+  prophet: {
+    id: 'prophet',
+    nameAr: 'النبي صلى الله عليه وسلم',
+    nameEn: 'The Prophet ﷺ',
+    colorLight: '#15803D',
+    colorDark: '#6EE7B7',
+  },
+  mushrik: {
+    id: 'mushrik',
+    nameAr: 'واحد من المشركين',
+    nameEn: 'One of the Pursuers',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
 };
 
 export interface BraaemDialogueLine {
@@ -204,6 +261,9 @@ export interface BraaemStoryBook {
     | 'crow-teacher'
     | 'yellow-cow'
     | 'salih-camel'
+    | 'qitmir-cave'
+    | 'innocent-wolf'
+    | 'spider-cave'
     | 'queen-throne-bilqis'
     | 'whale-yunus';
   order: number;
@@ -1989,11 +2049,15 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
   // =========================================================================
   ...BRAAEM_GRANDPA_STORIES_VOL3,
   // =========================================================================
-  // 10. حدوتة عرش ملكة سبأ وسرّ العلم (النسخة الإضافية)
+  // 10, 11, 12: Authentic Grandpa Hussam Volume 4 (Qitmir, Innocent Wolf, Spider & Cave)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL4,
+  // =========================================================================
+  // 13. حدوتة عرش ملكة سبأ وسرّ العلم (النسخة الإضافية)
   // =========================================================================
   {
     id: 'queen-throne-bilqis',
-    order: 10,
+    order: 13,
     seriesAr: 'نسخة إضافية · حكايات القرآن مع جدو حسام',
     seriesEn: 'Bonus Edition · Quranic Tales with Grandpa Hussam',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',
@@ -2248,11 +2312,11 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
     ],
   },
   // =========================================================================
-  // 11. حدوتة الحوت الطيب وسيدنا يونس (النسخة الإضافية)
+  // 14. حدوتة الحوت الطيب وسيدنا يونس (النسخة الإضافية)
   // =========================================================================
   {
     id: 'whale-yunus',
-    order: 11,
+    order: 14,
     seriesAr: 'نسخة إضافية · عالم الحيوان في القرآن',
     seriesEn: 'Bonus Edition · Animals in the Quran Series',
     mottoAr: 'نكبر بالعلم ونحلو بالأخلاق',

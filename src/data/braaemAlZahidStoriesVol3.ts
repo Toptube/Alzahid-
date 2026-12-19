@@ -1396,9 +1396,9 @@ export const BRAAEM_GRANDPA_STORIES_VOL3: BraaemStoryBook[] = [
       'هَٰذِهِ نَاقَةُ اللَّهِ لَكُمْ آيَةً ۖ فَذَرُوهَا تَأْكُلْ فِي أَرْضِ اللَّهِ وَلَا تَمَسُّوهَا بِسُوءٍ',
     verseEn:
       'This is the she-camel of Allah—a clear sign for you. So leave her to graze in Allah’s earth and do not touch her with harm.',
-    nextStoryId: 'queen-throne-bilqis',
-    nextTeaserLabelAr: 'قريباً: حدوتة كلب أهل الكهف (قطمير)',
-    nextTeaserLabelEn: 'Coming Soon: Qitmir, the Loyal Dog of the Cave',
+    nextStoryId: 'qitmir-cave',
+    nextTeaserLabelAr: 'الحدوتة الجاية: قطمير وأصحاب الكهف',
+    nextTeaserLabelEn: 'Next Tale: Qitmir & the Companions of the Cave',
     keywords: [
       'الناقة',
       'ناقة سيدنا صالح',
@@ -2026,8 +2026,8 @@ export const BRAAEM_GRANDPA_STORIES_VOL3: BraaemStoryBook[] = [
         drawingMissionAr: 'ارسم الناقة طالعة من الصخرة واكتب جنبها: أنا رحيم بالحيوان',
         drawingMissionEn:
           'Draw the camel stepping out of the rock and write beside her: "I am kind and merciful to animals."',
-        closingNoteAr: 'استنونا في الحدوتة الجاية من براعم الزاهد: قطمير كلب أهل الكهف',
-        closingNoteEn: 'Coming soon in Al-Zahid Buds: Qitmir, the Loyal Dog of the Cave!',
+        closingNoteAr: 'استنونا في الحدوتة الجاية من براعم الزاهد: قطمير وأصحاب الكهف',
+        closingNoteEn: 'Up next in Al-Zahid Buds: Qitmir & the Companions of the Cave!',
       },
     ],
   },
