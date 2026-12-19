@@ -643,19 +643,19 @@ export const FOUNDATIONAL_ENTRY_SEEDS: FoundationalEntrySeed[] = [
     titleAr: 'دليل ولي الأمر في براعم الزاهد: غرس حب الله والقيم في الطفل بلا تخويف',
     titleEn: 'Guardian Guide in Al-Zahid Buds: Nurturing Faith & Values Without Fear',
     summaryAr:
-      'كيف نُعرّف أطفالنا (من ٤ إلى ١٥ سنة) على الله والقيم الجميلة بالقصص والقدوة والحب، وفق ٤ مسارات عمرية آمنة.',
+      'كيف نُعرّف أطفالنا (من ٣ إلى ١٢ سنة) على الله والقيم الجميلة بالقصص والقدوة والحب، وفق ٤ مسارات عمرية آمنة، مع جسر سلس لشباب الزاهد (+١٣).',
     summaryEn:
-      'How parents can introduce God, gratitude, and noble character to children ages 4–15 through stories and warmth—never fear.',
+      'How parents can introduce God, gratitude, and noble character to children ages 3–12 through stories and warmth—never fear—with a smooth bridge to Al-Zahid Youth (13+).',
     bodyAr:
       'أجمل هدية نقدمها لأطفالنا هي أن يرتبط ذكر الله في قلوبهم بالأمان والحب والجمال والامتنان، لا بالتخويف أو التهديد.\n\n' +
       'المسارات العمرية الأربعة في «براعم الزاهد»:\n' +
-      '• ٤–٦ سنوات (بذور المحبة): حكايات قصيرة عن شكر النعم، والرفق بالحيوان، وحب الأسرة.\n' +
-      '• ٧–٩ سنوات (خطوات النور): قصص أخلاق الصدق والأمانة وبر الوالدين والوضوء والصلاة بيسر.\n' +
-      '• ١٠–١٢ سنة (اكتشاف المعنى): قصص الأنبياء وسيرة الصحابة وبناء الثقة بالنفس.\n' +
-      '• ١٣–١٥ سنة (بدايات الوعي): الصداقة، والوعي الرقمي، وحوارات تحترم عقل الناشئ.\n\n' +
+      '• ٣–٥ سنوات (بذور المحبة): حواديت مصوّرة قصيرة قبل النوم عن شكر النعم، والرفق بالحيوان، وحب الأسرة.\n' +
+      '• ٦–٨ سنوات (خطوات النور): قصص أخلاق الصدق والأمانة وبر الوالدين والوضوء والصلاة بيسر.\n' +
+      '• ٩–١٠ سنوات (أبطال القيم): قصص الأنبياء المصوّرة وسيرة الصحابة وبناء الشجاعة والاعتماد على النفس.\n' +
+      '• ١١–١٢ سنة (نضج البراعم): ألعاب ذكاء وتحديات إيمانية وبداية الوعي الرقمي تمهيداً للانتقال إلى «شباب الزاهد» لمن هم ١٣ سنة فأكثر.\n\n' +
       'التزام الأمان في براعم الزاهد: خصوصية عالية، لا رسائل خاصة مع غرباء، ولا ألعاب إدمانية.',
     bodyEn:
-      'Children flourish when faith is linked to warmth, wonder, and gratitude rather than fear. Al-Zahid Buds tailors stories and activities across four safe age tracks (4–6, 7–9, 10–12, and 13–15) with strict privacy and zero addictive mechanics.',
+      'Children flourish when faith is linked to warmth, wonder, and gratitude rather than fear. Al-Zahid Buds tailors stories and activities across four safe childhood tracks (3–5, 6–8, 9–10, and 11–12), with a seamless bridge to Al-Zahid Youth for ages 13+, strict privacy, and zero addictive mechanics.',
     tags: ['براعم الزاهد', 'تربية الأطفال', 'ولي الأمر', 'قصص الأطفال', 'الأمان الرقمي'],
     sourceName: 'الميثاق التربوي لحماية الطفل وبناء القيم — براعم الزاهد',
     sourceAuthor: 'هيئة التحرير التربوية بموسوعة الزاهد',

@@ -841,6 +841,120 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidUserFamilyTree(data, userId, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'familyTitle',
+          'ownerName',
+          'ownerRoleKey',
+          'stateJson',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'familyTitle',
+          'treeDedication',
+          'ownerName',
+          'ownerRoleKey',
+          'stateJson',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == 'main'
+        && data.id == docId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.familyTitle is string
+        && data.familyTitle.size() >= 1
+        && data.familyTitle.size() <= 100
+        && (!('treeDedication' in data) || (data.treeDedication is string && data.treeDedication.size() <= 160))
+        && data.ownerName is string
+        && data.ownerName.size() >= 1
+        && data.ownerName.size() <= 80
+        && data.ownerRoleKey is string
+        && data.ownerRoleKey.size() >= 1
+        && data.ownerRoleKey.size() <= 32
+        && data.stateJson is string
+        && data.stateJson.size() >= 2
+        && data.stateJson.size() <= 120000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyLinkInvite(data, inviteId) {
+      return data.keys().hasAll([
+          'id',
+          'senderUid',
+          'senderName',
+          'senderGender',
+          'senderRoleKey',
+          'recipientName',
+          'recipientEmailLower',
+          'relationFromSender',
+          'reciprocalRelation',
+          'memberCardId',
+          'familyTitle',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'senderUid',
+          'senderName',
+          'senderGender',
+          'senderRoleKey',
+          'recipientName',
+          'recipientEmailLower',
+          'relationFromSender',
+          'reciprocalRelation',
+          'memberCardId',
+          'familyTitle',
+          'status',
+          'acceptedByUid',
+          'acceptedByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id.size() >= 14
+        && data.id.size() <= 64
+        && data.id == inviteId
+        && data.senderUid is string
+        && isValidId(data.senderUid)
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 80
+        && data.senderGender in ['male', 'female']
+        && data.senderRoleKey is string
+        && data.senderRoleKey.size() >= 1
+        && data.senderRoleKey.size() <= 32
+        && data.recipientName is string
+        && data.recipientName.size() >= 1
+        && data.recipientName.size() <= 80
+        && data.recipientEmailLower is string
+        && data.recipientEmailLower.size() <= 254
+        && data.relationFromSender is string
+        && data.relationFromSender.size() >= 1
+        && data.relationFromSender.size() <= 32
+        && data.reciprocalRelation is string
+        && data.reciprocalRelation.size() >= 1
+        && data.reciprocalRelation.size() <= 32
+        && data.memberCardId is string
+        && data.memberCardId.size() >= 1
+        && data.memberCardId.size() <= 80
+        && data.familyTitle is string
+        && data.familyTitle.size() <= 100
+        && data.status in ['pending', 'accepted', 'declined']
+        && (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128))
+        && (!('acceptedByName' in data) || (data.acceptedByName is string && data.acceptedByName.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // CONNECTIVITY HEALTH CHECK (READ-ONLY SINGLE DOC)
     // =========================================================================
@@ -971,6 +1085,36 @@ service cloud.firestore {
           ]);
 
         allow delete: if isValidId(userId) && isValidId(sectionId) && isOwner(userId);
+      }
+
+      // Cloud-synced Private Family Tree Workspace (strictly owner-isolated)
+      match /family_tree/{docId} {
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserFamilyTree(incoming(), userId, docId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserFamilyTree(incoming(), userId, docId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'familyTitle',
+            'treeDedication',
+            'ownerName',
+            'ownerRoleKey',
+            'stateJson',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
       }
     }
 
@@ -1415,6 +1559,81 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(code) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // BIDIRECTIONAL FAMILY LINK INVITATIONS (STRICT SENDER / RECIPIENT SCOPING)
+    // =========================================================================
+
+    match /family_link_invites/{inviteId} {
+      allow get: if isValidId(inviteId)
+        && isVerified()
+        && (
+          existing().senderUid == request.auth.uid
+          || (
+            'acceptedByUid' in existing()
+            && existing().acceptedByUid == request.auth.uid
+          )
+          || (
+            existing().recipientEmailLower != ''
+            && existing().recipientEmailLower == request.auth.token.email.lower()
+          )
+          || (
+            existing().recipientEmailLower == ''
+            && existing().status == 'pending'
+            && inviteId.size() >= 14
+          )
+        );
+
+      allow list: if isVerified()
+        && (
+          existing().senderUid == request.auth.uid
+          || (
+            'acceptedByUid' in existing()
+            && existing().acceptedByUid == request.auth.uid
+          )
+          || (
+            existing().recipientEmailLower != ''
+            && existing().recipientEmailLower == request.auth.token.email.lower()
+          )
+        );
+
+      allow create: if isValidId(inviteId)
+        && inviteId.size() >= 14
+        && inviteId.size() <= 64
+        && isVerified()
+        && isValidFamilyLinkInvite(incoming(), inviteId)
+        && incoming().senderUid == request.auth.uid
+        && incoming().status == 'pending'
+        && (!('acceptedByUid' in incoming()) || incoming().acceptedByUid == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(inviteId)
+        && isVerified()
+        && isValidFamilyLinkInvite(incoming(), inviteId)
+        && existing().status == 'pending'
+        && existing().senderUid != request.auth.uid
+        && (
+          existing().recipientEmailLower == ''
+          || existing().recipientEmailLower == request.auth.token.email.lower()
+        )
+        && incoming().id == existing().id
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status in ['accepted', 'declined']
+        && incoming().acceptedByUid == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'acceptedByUid',
+          'acceptedByName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(inviteId)
+        && isVerified()
+        && (existing().senderUid == request.auth.uid || isSuperAdmin());
     }
   }
 }

@@ -26,7 +26,7 @@ import {
   type BraaemStoryBook,
   type BraaemStoryPage,
 } from '../../data/braaemAlZahidStories';
-import { BEDTIME_TALES } from '../../data/budsBedtimeTalesData';
+import { BEDTIME_TALES, GRANDPA_HEAD_ICON_URL } from '../../data/budsBedtimeTalesData';
 import {
   HANDSFREE_PAGE_CONTROL_EVENT,
   type HandsFreePageControlDetail,
@@ -34,7 +34,6 @@ import {
 import { formatDigits } from '../../lib/arabicDigits';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import {
-  prefetchHumanTtsSegment,
   speakStructuredSegments,
   subscribeOfflineSpeech,
   type SpeechSegment,
@@ -44,6 +43,7 @@ import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEng
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
 const RESUME_KEY = 'zahed_braaem_grandpa_resume_v1';
@@ -377,18 +377,8 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
       .join('. ');
   };
 
-  // Pre-warm audio for active page for instant zero-lag playback
-  useEffect(() => {
-    if (!activeStory || !localizedStory) return;
-    const pg = localizedStory.pages[Math.min(pageIdx, localizedStory.pages.length - 1)];
-    if (!pg) return;
-    const sample = buildPageSpokenText(pg);
-    if (!sample) return;
-    const timer = window.setTimeout(() => {
-      prefetchHumanTtsSegment(sample, locale, 'kids');
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [activeStory, localizedStory, pageIdx, locale]);
+  // Zero-waste mobile data: audio is fetched on-demand only when user taps Listen,
+  // and permanently cached in Cache Storage (zahed-tts-audio-v1) for 0-byte offline replay.
 
   // Hands-Free Voice Control Listener ("اقلب الصفحة" / "الصفحة اللي قبلها" / "اقرأ الصفحة")
   useEffect(() => {
@@ -780,13 +770,16 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             </h2>
           </div>
 
-          <SpeakArabicButton
-            id={`braaem_full_${activeStory.id}_${locale}`}
-            textAr={fullTextAr}
-            segments={fullStorySegments}
-            speechLang={locale}
-            voiceStyle="kids"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SpeakArabicButton
+              id={`braaem_full_${activeStory.id}_${locale}`}
+              textAr={fullTextAr}
+              segments={fullStorySegments}
+              speechLang={locale}
+              voiceStyle="kids"
+            />
+            <BedtimeSleepTimerControl />
+          </div>
         </div>
 
         {/* Storybook Content Stage (Single / 3D Book Flip / Continuous Scroll) */}
@@ -970,12 +963,19 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
       {/* Series Flagship Header */}
       <div className="rounded-2xl border border-[#2D5A27]/35 dark:border-[var(--accent-gold-line)] bg-gradient-to-br from-[#1B3D1A] via-[#244E21] to-[#173317] text-white overflow-hidden shadow-sm">
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="text-xs font-bold text-[var(--zahed-gold)]">{ui.kicker}</div>
-            <h3 className="font-editorial text-xl sm:text-2xl font-extrabold leading-snug">
-              {ui.heading}
-            </h3>
-            <p className="text-xs sm:text-sm text-white/85 leading-relaxed">{ui.subtitle}</p>
+          <div className="flex items-start gap-3.5 max-w-2xl">
+            <img
+              src={GRANDPA_HEAD_ICON_URL}
+              alt={isAr ? 'جدو حسام الزاهد' : 'Grandpa Hussam Al-Zahid'}
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-[var(--zahed-gold)]/75 bg-[#faf6ec] shadow-sm shrink-0 mt-0.5"
+            />
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-xs font-bold text-[var(--zahed-gold)]">{ui.kicker}</div>
+              <h3 className="font-editorial text-xl sm:text-2xl font-extrabold leading-snug">
+                {ui.heading}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/85 leading-relaxed">{ui.subtitle}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">

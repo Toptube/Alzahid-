@@ -23,9 +23,11 @@ import {
   type QuranVerseRef,
 } from './humanAdhkarAudioService';
 import { playBeadTick, unlockAudioContext } from './worshipAudioEngine';
+import { isDataSaverEnabled } from './dataSaverService';
 
 export type SpeechSpeedPreset = 'slow' | 'normal';
 export type HumanVoiceStyle = 'dua' | 'hadith' | 'scholar' | 'kids';
+export type SpeechSleepTimerMode = 'off' | 'end_of_story' | '10' | '20' | '30';
 
 export type SpeechSegment =
   | { kind: 'tts'; text: string; lang?: string; style?: HumanVoiceStyle; pageIndex?: number }
@@ -48,6 +50,8 @@ export interface OfflineSpeechSnapshot {
   currentSegmentIndex?: number;
   totalSegments?: number;
   activePageIndex?: number | null;
+  sleepTimerMode: SpeechSleepTimerMode;
+  sleepRemainingSec: number | null;
 }
 
 export interface SpeakArabicOptions {
@@ -116,10 +120,16 @@ let activePageIndex: number | null = null;
 let currentSpeed: SpeechSpeedPreset = loadSavedSpeechSpeed();
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeWebAudioSource: AudioBufferSourceNode | null = null;
+let activeWebAudioGain: GainNode | null = null;
 let speechAudioCtx: AudioContext | null = null;
 let activeAbortCtrl: AbortController | null = null;
 let playbackToken = 0;
 let globalPlayListenerInstalled = false;
+
+let sleepTimerMode: SpeechSleepTimerMode = 'off';
+let sleepRemainingSec: number | null = null;
+let sleepIntervalId: number | null = null;
+let currentOutputVolume = 1;
 
 interface CachedClientAudio {
   blobUrl: string;
@@ -127,9 +137,130 @@ interface CachedClientAudio {
   voiceName?: string;
 }
 
-// Client-side Audio LRU cache so replaying any Dua/Dhikr/Hadith/Tafsir is 0ms instant
+// Client-side Audio LRU cache (RAM) backed by persistent Cache Storage (Disk)
+// so replaying any story/Dua/Dhikr/Hadith/Tafsir is 0ms instant & uses 0 bytes even offline!
 const CLIENT_TTS_CACHE = new Map<string, CachedClientAudio>();
 const CLIENT_TTS_CACHE_MAX = 80;
+const PERSISTENT_TTS_CACHE_NAME = 'zahed-tts-audio-v1';
+
+function hashTtsCacheKey(raw: string): string {
+  // Fast deterministic 64-bit FNV-1a pair hash for synthetic cache URL
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `https://zahed.local/tts-cache/${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}-${raw.length}`;
+}
+
+async function readPersistentTtsAudio(key: string): Promise<CachedClientAudio | null> {
+  if (typeof window === 'undefined' || !('caches' in window)) return null;
+  try {
+    const cache = await window.caches.open(PERSISTENT_TTS_CACHE_NAME);
+    const match = await cache.match(hashTtsCacheKey(key));
+    if (!match) return null;
+    const arrayBuffer = await match.arrayBuffer();
+    if (!arrayBuffer || arrayBuffer.byteLength < 256) return null;
+    const contentType = match.headers.get('content-type') || 'audio/mpeg';
+    const voiceName = match.headers.get('x-tts-voice') || undefined;
+    const blobUrl = URL.createObjectURL(new Blob([arrayBuffer], { type: contentType }));
+    return { blobUrl, arrayBuffer, voiceName };
+  } catch {
+    return null;
+  }
+}
+
+async function writePersistentTtsAudio(
+  key: string,
+  arrayBuffer: ArrayBuffer,
+  contentType: string,
+  voiceName?: string
+): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const cache = await window.caches.open(PERSISTENT_TTS_CACHE_NAME);
+    const headers: Record<string, string> = {
+      'Content-Type': contentType || 'audio/mpeg',
+    };
+    if (voiceName) headers['x-tts-voice'] = voiceName;
+    await cache.put(hashTtsCacheKey(key), new Response(arrayBuffer.slice(0), { headers }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function isDataSaverActive(): boolean {
+  return isDataSaverEnabled();
+}
+
+function applySpeechVolume(vol: number): void {
+  const clamped = Math.max(0.05, Math.min(1, vol));
+  currentOutputVolume = clamped;
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.volume = clamped;
+    } catch {
+      // ignore iOS read-only volume quirk
+    }
+  }
+  if (activeWebAudioGain && speechAudioCtx) {
+    try {
+      activeWebAudioGain.gain.setValueAtTime(clamped, speechAudioCtx.currentTime);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function clearSleepInterval(): void {
+  if (sleepIntervalId !== null) {
+    window.clearInterval(sleepIntervalId);
+    sleepIntervalId = null;
+  }
+}
+
+export function setSpeechSleepTimer(mode: SpeechSleepTimerMode): void {
+  clearSleepInterval();
+  sleepTimerMode = mode;
+  applySpeechVolume(1);
+
+  if (mode === 'off' || mode === 'end_of_story') {
+    sleepRemainingSec = null;
+    notifyListeners();
+    return;
+  }
+
+  sleepRemainingSec = Number(mode) * 60;
+  notifyListeners();
+
+  if (typeof window !== 'undefined') {
+    sleepIntervalId = window.setInterval(() => {
+      if (sleepRemainingSec === null) {
+        clearSleepInterval();
+        return;
+      }
+      const next = Math.max(0, sleepRemainingSec - 1);
+      sleepRemainingSec = next;
+      // Gentle 8-second linear fade-out so children drift off peacefully without an abrupt cut
+      if (next <= 8 && next > 0) {
+        applySpeechVolume(Math.max(0.06, next / 8));
+      }
+      if (next <= 0) {
+        clearSleepInterval();
+        sleepTimerMode = 'off';
+        sleepRemainingSec = null;
+        stopOfflineSpeech();
+        applySpeechVolume(1);
+        return;
+      }
+      notifyListeners();
+    }, 1000);
+  }
+}
 
 const listeners = new Set<(snap: OfflineSpeechSnapshot) => void>();
 
@@ -208,6 +339,8 @@ function getSnapshot(): OfflineSpeechSnapshot {
     currentSegmentIndex: activeSegmentIndex,
     totalSegments: activeTotalSegments,
     activePageIndex,
+    sleepTimerMode,
+    sleepRemainingSec,
   };
 }
 
@@ -312,6 +445,14 @@ function stopActiveWebAudio(): void {
       // ignore
     }
     activeWebAudioSource = null;
+  }
+  if (activeWebAudioGain) {
+    try {
+      activeWebAudioGain.disconnect();
+    } catch {
+      // ignore
+    }
+    activeWebAudioGain = null;
   }
 }
 
@@ -472,9 +613,22 @@ async function fetchHumanTtsAudio(
   const cached = getCachedClientAudio(key);
   if (cached) return cached;
 
+  // Check persistent disk cache (zahed-tts-audio-v1) — 0 bytes on mobile data & 100% offline!
+  const diskCached = await readPersistentTtsAudio(key);
+  if (diskCached) {
+    setCachedClientAudio(key, diskCached);
+    return diskCached;
+  }
+
+  // If offline, stop immediately instead of waiting on doomed network retries
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return null;
+  }
+
   // Retry up to 3 attempts automatically on transient mobile network hiccups with generous 18s timeout
   for (let attempt = 0; attempt < 3; attempt++) {
     if (signal?.aborted) return null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
     const reqCtrl = new AbortController();
     const timer = window.setTimeout(() => reqCtrl.abort(), 18000);
     const onParentAbort = () => reqCtrl.abort();
@@ -501,8 +655,11 @@ async function fetchHumanTtsAudio(
       const blobUrl = URL.createObjectURL(blob);
       const entry: CachedClientAudio = { blobUrl, arrayBuffer, voiceName };
       setCachedClientAudio(key, entry);
+      void writePersistentTtsAudio(key, arrayBuffer, contentType, voiceName);
       if (voiceName) {
-        setCachedClientAudio(`${lang}|${voiceName}|${speed}|${text}`, entry);
+        const voiceKey = `${lang}|${voiceName}|${speed}|${text}`;
+        setCachedClientAudio(voiceKey, entry);
+        void writePersistentTtsAudio(voiceKey, arrayBuffer, contentType, voiceName);
       }
       return entry;
     } catch {
@@ -729,8 +886,12 @@ function playFlatQueue(
       const src = ctx.createBufferSource();
       src.buffer = decoded;
       src.playbackRate.value = currentSpeed === 'slow' ? 0.9 : 1.0;
-      src.connect(ctx.destination);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(currentOutputVolume, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(ctx.destination);
       activeWebAudioSource = src;
+      activeWebAudioGain = gain;
 
       hasPlayedAnySegment = true;
       activeLoading = false;
@@ -778,6 +939,11 @@ function playFlatQueue(
 
     const candidateUrl = track.candidates[candIdx];
     sharedAudio.playbackRate = currentSpeed === 'slow' ? 0.9 : 1.0;
+    try {
+      sharedAudio.volume = currentOutputVolume;
+    } catch {
+      // ignore
+    }
 
     sharedAudio.onplaying = () => {
       if (myToken !== playbackToken) return;
@@ -843,6 +1009,11 @@ function playFlatQueue(
 
     if (idx >= items.length) {
       clearSavedSpeechCheckpoint(id);
+      if (sleepTimerMode === 'end_of_story') {
+        clearSleepInterval();
+        sleepTimerMode = 'off';
+        sleepRemainingSec = null;
+      }
       if (activeSpeakingId === id) {
         stopOfflineSpeech();
       }
@@ -885,6 +1056,11 @@ function playFlatQueue(
     resetAudioHandlers();
     activeAudioEl = sharedAudio;
     sharedAudio.playbackRate = currentSpeed === 'slow' ? 0.9 : 1.0;
+    try {
+      sharedAudio.volume = currentOutputVolume;
+    } catch {
+      // ignore
+    }
 
     sharedAudio.onplaying = () => {
       if (myToken !== playbackToken) return;
@@ -1035,6 +1211,8 @@ export function prefetchHumanTtsSegment(
   style: HumanVoiceStyle = 'kids'
 ): void {
   if (typeof window === 'undefined') return;
+  // Never burn cellular data when offline or when browser Save-Data is active
+  if (!navigator.onLine || isDataSaverActive()) return;
   const chunks = chunkSpeechText(text);
   if (chunks.length === 0) return;
   void fetchHumanTtsAudio(chunks[0], lang, style, currentSpeed, undefined, null).catch(() => {});

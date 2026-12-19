@@ -28,6 +28,7 @@ import {
 import { useAuth } from './AuthContext';
 import { requireSignedInForFeature } from '../lib/guestAuthGate';
 import { stopOfflineSpeech } from '../lib/offlineSpeechService';
+import { resetLockedScrollToTop } from '../hooks/useBodyScrollLock';
 import type {
   AppRoute,
   Language,
@@ -429,6 +430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     const targetPath = buildCleanPath(nextRoute);
+    resetLockedScrollToTop();
     pushCleanHistoryPath(isEmbedMode ? `${targetPath}?embed=1` : targetPath, false);
     setRoute(nextRoute);
     setNavHistory((prev) => {
@@ -438,7 +440,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updated = [...sliced, nextRoute].slice(-40);
       return { stack: updated, index: updated.length - 1 };
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    });
   }, [isEmbedMode]);
 
   const navigateByHref = useCallback(
@@ -460,10 +465,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index > 0) {
       const targetIndex = navHistory.index - 1;
       const targetRoute = navHistory.stack[targetIndex];
+      resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
       pushCleanHistoryPath(buildCleanPath(targetRoute), false);
       setRoute(targetRoute);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      });
       return;
     }
     if (route.view !== 'home') {
@@ -475,10 +484,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index < navHistory.stack.length - 1) {
       const targetIndex = navHistory.index + 1;
       const targetRoute = navHistory.stack[targetIndex];
+      resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
       pushCleanHistoryPath(buildCleanPath(targetRoute), false);
       setRoute(targetRoute);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      });
     }
   }, [navHistory]);
 

@@ -206,10 +206,17 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
     const toNode = (m: FamilyTreeMember): TreeNodeView => {
       const rel = getGenderedRelationLabel(m.relation, m.gender, locale);
       const age = getMemberAge(m);
+      const deceasedSuffix = m.isDeceased
+        ? locale === 'ar'
+          ? m.gender === 'female'
+            ? ' · رحمها الله'
+            : ' · رحمه الله'
+          : ' · (RIP)'
+        : '';
       return {
         id: m.id,
         name: m.name,
-        sub: age !== null ? `${rel} · ${age}` : rel,
+        sub: `${age !== null ? `${rel} · ${age}` : rel}${deceasedSuffix}`,
       };
     };
 
@@ -233,7 +240,22 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
       sub: OWNER_ROLE_LABELS[state.ownerRoleKey][locale] || OWNER_ROLE_LABELS[state.ownerRoleKey].en,
     };
 
-    const spouses = state.members.filter((m) => m.relation === 'spouse').map(toNode);
+    const ownerSpousesNodes: TreeNodeView[] = (state.ownerSpouses || []).map((sp) => ({
+      id: sp.id,
+      name: sp.name,
+      sub:
+        locale === 'ar'
+          ? sp.gender === 'male'
+            ? 'زوجي'
+            : 'زوجتي'
+          : 'Spouse',
+    }));
+
+    const spouses = [
+      ...ownerSpousesNodes,
+      ...state.members.filter((m) => m.relation === 'spouse').map(toNode),
+    ];
+
     const siblings = state.members
       .filter((m) => m.relation === 'brother' || m.relation === 'sister' || m.relation === 'sibling_spouse')
       .map(toNode);
@@ -242,9 +264,25 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
       .filter((m) => m.relation === 'son' || m.relation === 'daughter' || m.relation === 'grandchild')
       .map(toNode);
 
-    const extendedChildren = state.members
-      .filter((m) => m.relation === 'nephew_niece')
-      .map(toNode);
+    // Include nested sub-children created inside any sibling/son/daughter card!
+    const nestedSubChildren: TreeNodeView[] = [];
+    for (const m of state.members) {
+      for (const ch of m.subChildren || []) {
+        nestedSubChildren.push({
+          id: ch.id,
+          name: ch.name,
+          sub:
+            locale === 'ar'
+              ? `${ch.gender === 'female' ? 'ابنة' : 'ابن'} ${m.name}`
+              : `${m.name}'s ${ch.gender === 'female' ? 'daughter' : 'son'}`,
+        });
+      }
+    }
+
+    const extendedChildren = [
+      ...state.members.filter((m) => m.relation === 'nephew_niece').map(toNode),
+      ...nestedSubChildren,
+    ];
 
     // If user is a child/grandchild and didn't add grandparents separately, parents anchor the golden roots cleanly
     const rootNodes = grandparents.length > 0 ? grandparents : parents.slice(0, 4);
@@ -253,7 +291,7 @@ export const PrintableFamilyTreeCanvas: React.FC<PrintableFamilyTreeCanvasProps>
     return {
       rootNodes: rootNodes.slice(0, 6),
       trunkParentNodes: trunkParentNodes.slice(0, 4),
-      primaryLimbNodes: [ownerNode, ...spouses].slice(0, 3),
+      primaryLimbNodes: [ownerNode, ...spouses].slice(0, 4),
       siblingLimbNodes: siblings.slice(0, 4),
       ownChildren: ownChildren.slice(0, 12),
       extendedChildren: extendedChildren.slice(0, 8),

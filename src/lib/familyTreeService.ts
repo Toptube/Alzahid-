@@ -38,6 +38,30 @@ export type OwnerRoleKey =
   | 'daughter'
   | 'relative';
 
+export interface FamilySpouseEntry {
+  id: string;
+  name: string;
+  gender: FamilyMemberGender;
+  isDeceased?: boolean;
+  inviteCode?: string;
+  linkedUid?: string;
+  linkedDisplayName?: string;
+}
+
+export interface FamilySubChild {
+  id: string;
+  name: string;
+  gender: FamilyMemberGender;
+  birthDate?: string;
+  manualAge?: number;
+  spouseId?: string;
+  inviteCode: string;
+  joined?: boolean;
+  linkedUid?: string;
+  linkedDisplayName?: string;
+  linkedInviteId?: string;
+}
+
 export interface FamilyTreeMember {
   id: string;
   name: string;
@@ -45,9 +69,17 @@ export interface FamilyTreeMember {
   gender?: FamilyMemberGender;
   birthDate?: string; // ISO YYYY-MM-DD
   manualAge?: number;
+  isDeceased?: boolean;
+  maritalStatus?: 'single' | 'married';
+  spouses?: FamilySpouseEntry[];
+  subChildren?: FamilySubChild[];
   allowedSlugs: string[];
   inviteCode: string;
   joined: boolean;
+  linkedUid?: string;
+  linkedDisplayName?: string;
+  linkedInviteId?: string;
+  inviteEmail?: string;
   cheersCount: number;
   createdAt: number;
 }
@@ -65,6 +97,8 @@ export interface FamilyTreeState {
   ownerName: string;
   ownerGender: FamilyMemberGender;
   ownerRoleKey: OwnerRoleKey;
+  ownerMaritalStatus?: 'single' | 'married';
+  ownerSpouses?: FamilySpouseEntry[];
   familyTitle: string;
   treeDedication: string;
   members: FamilyTreeMember[];
@@ -92,6 +126,7 @@ export interface FamilyInvitePayload {
   tier: FamilyAccessTier;
   slugs: string[];
   code: string;
+  cloudInviteId?: string;
 }
 
 export interface KidsProgressSnapshot {
@@ -310,10 +345,10 @@ export function getGenderedRelationLabel(
   return RELATION_LABELS[relation]?.[locale] || RELATION_LABELS[relation]?.en || String(relation);
 }
 
-// Dignified, respectful owner role labels (NO colloquial "بابا/ماما")
+// Dignified, non-possessive self-role labels ("أب", "أم", "ابن", "ابنة", "أخ", "أخت"...)
 export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> = {
   dad: {
-    ar: 'أبي',
+    ar: 'أب',
     en: 'Father',
     es: 'Padre',
     fr: 'Père',
@@ -324,7 +359,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
     it: 'Padre',
   },
   mom: {
-    ar: 'أمي',
+    ar: 'أم',
     en: 'Mother',
     es: 'Madre',
     fr: 'Mère',
@@ -334,74 +369,8 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
     id: 'Ibu',
     it: 'Madre',
   },
-  grandpa: {
-    ar: 'جدي',
-    en: 'Grandfather',
-    es: 'Abuelo',
-    fr: 'Grand-père',
-    nl: 'Grootvader',
-    de: 'Großvater',
-    tr: 'Dede',
-    id: 'Kakek',
-    it: 'Nonno',
-  },
-  grandma: {
-    ar: 'جدتي',
-    en: 'Grandmother',
-    es: 'Abuela',
-    fr: 'Grand-mère',
-    nl: 'Grootmoeder',
-    de: 'Großmutter',
-    tr: 'Nine',
-    id: 'Nenek',
-    it: 'Nonna',
-  },
-  husband: {
-    ar: 'زوجي',
-    en: 'Husband',
-    es: 'Esposo',
-    fr: 'Époux',
-    nl: 'Echtgenoot',
-    de: 'Ehemann',
-    tr: 'Eş',
-    id: 'Suami',
-    it: 'Marito',
-  },
-  wife: {
-    ar: 'زوجتي',
-    en: 'Wife',
-    es: 'Esposa',
-    fr: 'Épouse',
-    nl: 'Echtgenote',
-    de: 'Ehefrau',
-    tr: 'Eş',
-    id: 'Istri',
-    it: 'Moglie',
-  },
-  brother: {
-    ar: 'أخي',
-    en: 'Brother',
-    es: 'Hermano',
-    fr: 'Frère',
-    nl: 'Broer',
-    de: 'Bruder',
-    tr: 'Ağabey / Kardeş',
-    id: 'Saudara',
-    it: 'Fratello',
-  },
-  sister: {
-    ar: 'أختي',
-    en: 'Sister',
-    es: 'Hermana',
-    fr: 'Sœur',
-    nl: 'Zus',
-    de: 'Schwester',
-    tr: 'Abla / Kardeş',
-    id: 'Saudari',
-    it: 'Sorella',
-  },
   son: {
-    ar: 'ابني',
+    ar: 'ابن',
     en: 'Son',
     es: 'Hijo',
     fr: 'Fils',
@@ -412,7 +381,7 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
     it: 'Figlio',
   },
   daughter: {
-    ar: 'ابنتي',
+    ar: 'ابنة',
     en: 'Daughter',
     es: 'Hija',
     fr: 'Fille',
@@ -422,18 +391,130 @@ export const OWNER_ROLE_LABELS: Record<OwnerRoleKey, Record<AppLocale, string>> 
     id: 'Putri',
     it: 'Figlia',
   },
+  brother: {
+    ar: 'أخ',
+    en: 'Brother',
+    es: 'Hermano',
+    fr: 'Frère',
+    nl: 'Broer',
+    de: 'Bruder',
+    tr: 'Erkek Kardeş',
+    id: 'Saudara',
+    it: 'Fratello',
+  },
+  sister: {
+    ar: 'أخت',
+    en: 'Sister',
+    es: 'Hermana',
+    fr: 'Sœur',
+    nl: 'Zus',
+    de: 'Schwester',
+    tr: 'Kız Kardeş',
+    id: 'Saudari',
+    it: 'Sorella',
+  },
+  husband: {
+    ar: 'زوج',
+    en: 'Husband',
+    es: 'Esposo',
+    fr: 'Époux',
+    nl: 'Echtgenoot',
+    de: 'Ehemann',
+    tr: 'Eş (Erkek)',
+    id: 'Suami',
+    it: 'Marito',
+  },
+  wife: {
+    ar: 'زوجة',
+    en: 'Wife',
+    es: 'Esposa',
+    fr: 'Épouse',
+    nl: 'Echtgenote',
+    de: 'Ehefrau',
+    tr: 'Eş (Kadın)',
+    id: 'Istri',
+    it: 'Moglie',
+  },
+  grandpa: {
+    ar: 'جد',
+    en: 'Grandfather',
+    es: 'Abuelo',
+    fr: 'Grand-père',
+    nl: 'Grootvader',
+    de: 'Großvater',
+    tr: 'Dede',
+    id: 'Kakek',
+    it: 'Nonno',
+  },
+  grandma: {
+    ar: 'جدة',
+    en: 'Grandmother',
+    es: 'Abuela',
+    fr: 'Grand-mère',
+    nl: 'Grootmoeder',
+    de: 'Großmutter',
+    tr: 'Nine',
+    id: 'Nenek',
+    it: 'Nonna',
+  },
   relative: {
-    ar: 'أفراد عائلتك',
-    en: 'Your Family',
-    es: 'Tu Familia',
-    fr: 'Votre Famille',
-    nl: 'Uw Familie',
-    de: 'Ihre Familie',
-    tr: 'Aileniz',
-    id: 'Keluarga Anda',
-    it: 'La tua Famiglia',
+    ar: 'فرد من العائلة',
+    en: 'Family Member',
+    es: 'Miembro Familiar',
+    fr: 'Membre de la famille',
+    nl: 'Familielid',
+    de: 'Familienmitglied',
+    tr: 'Aile Üyesi',
+    id: 'Anggota Keluarga',
+    it: 'Membro della Famiglia',
   },
 };
+
+export function inferOwnerGenderFromRole(roleKey: OwnerRoleKey): FamilyMemberGender {
+  if (
+    roleKey === 'mom' ||
+    roleKey === 'daughter' ||
+    roleKey === 'sister' ||
+    roleKey === 'wife' ||
+    roleKey === 'grandma'
+  ) {
+    return 'female';
+  }
+  return 'male';
+}
+
+export function getReciprocalRelation(
+  relationFromSender: FamilyRelation,
+  senderGender: FamilyMemberGender
+): FamilyRelation {
+  switch (relationFromSender) {
+    case 'brother':
+    case 'sister':
+      return senderGender === 'female' ? 'sister' : 'brother';
+    case 'son':
+    case 'daughter':
+      return senderGender === 'female' ? 'mother' : 'father';
+    case 'father':
+    case 'mother':
+      return senderGender === 'female' ? 'daughter' : 'son';
+    case 'spouse':
+      return 'spouse';
+    case 'grandfather':
+    case 'grandmother':
+      return 'grandchild';
+    case 'grandchild':
+      return senderGender === 'female' ? 'grandmother' : 'grandfather';
+    case 'uncle':
+    case 'aunt':
+      return 'nephew_niece';
+    case 'nephew_niece':
+      return senderGender === 'female' ? 'aunt' : 'uncle';
+    case 'sibling_spouse':
+      return 'sibling_spouse';
+    default:
+      return 'brother';
+  }
+}
 
 export function inferDefaultGenderForRelation(relation: FamilyRelation): FamilyMemberGender {
   if (
@@ -562,6 +643,9 @@ export function loadFamilyTreeState(
         parsed.ownerRoleKey && parsed.ownerRoleKey in OWNER_ROLE_LABELS
           ? parsed.ownerRoleKey
           : 'dad',
+      ownerMaritalStatus:
+        parsed.ownerMaritalStatus === 'married' ? 'married' : parsed.ownerMaritalStatus === 'single' ? 'single' : undefined,
+      ownerSpouses: Array.isArray(parsed.ownerSpouses) ? parsed.ownerSpouses : [],
       familyTitle:
         typeof parsed.familyTitle === 'string' && parsed.familyTitle.trim()
           ? parsed.familyTitle
@@ -606,7 +690,13 @@ export function addFamilyMemberToState(
     gender?: FamilyMemberGender;
     birthDate?: string;
     manualAge?: number;
+    isDeceased?: boolean;
+    maritalStatus?: 'single' | 'married';
     customAllowedSlugs?: string[];
+    linkedUid?: string;
+    linkedDisplayName?: string;
+    linkedInviteId?: string;
+    joined?: boolean;
   }
 ): { state: FamilyTreeState; member: FamilyTreeMember } {
   const age = getMemberAge({ birthDate: input.birthDate, manualAge: input.manualAge });
@@ -623,9 +713,16 @@ export function addFamilyMemberToState(
     gender: input.gender || inferDefaultGenderForRelation(input.relation),
     birthDate: input.birthDate || undefined,
     manualAge: typeof input.manualAge === 'number' ? input.manualAge : undefined,
+    isDeceased: Boolean(input.isDeceased),
+    maritalStatus: input.maritalStatus || 'single',
+    spouses: [],
+    subChildren: [],
     allowedSlugs,
     inviteCode: generateShortInviteCode(),
-    joined: false,
+    joined: Boolean(input.joined),
+    linkedUid: input.linkedUid,
+    linkedDisplayName: input.linkedDisplayName,
+    linkedInviteId: input.linkedInviteId,
     cheersCount: 0,
     createdAt: Date.now(),
   };
@@ -635,6 +732,162 @@ export function addFamilyMemberToState(
     members: [...state.members, member],
   });
   return { state: next, member };
+}
+
+export function updateFamilyMemberCard(
+  state: FamilyTreeState,
+  memberId: string,
+  patch: Partial<
+    Pick<
+      FamilyTreeMember,
+      | 'name'
+      | 'isDeceased'
+      | 'maritalStatus'
+      | 'spouses'
+      | 'subChildren'
+      | 'joined'
+      | 'linkedUid'
+      | 'linkedDisplayName'
+      | 'linkedInviteId'
+      | 'inviteEmail'
+    >
+  >
+): FamilyTreeState {
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) => (m.id === memberId ? { ...m, ...patch } : m)),
+  });
+}
+
+export function addSpouseToMember(
+  state: FamilyTreeState,
+  memberId: string,
+  input: { name: string; gender: FamilyMemberGender; isDeceased?: boolean }
+): FamilyTreeState {
+  const cleanName = input.name.trim();
+  if (!cleanName) return state;
+  const entry: FamilySpouseEntry = {
+    id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    gender: input.gender,
+    isDeceased: Boolean(input.isDeceased),
+    inviteCode: generateShortInviteCode(),
+  };
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) =>
+      m.id === memberId
+        ? {
+            ...m,
+            maritalStatus: 'married',
+            spouses: [...(m.spouses || []), entry],
+          }
+        : m
+    ),
+  });
+}
+
+export function removeSpouseFromMember(
+  state: FamilyTreeState,
+  memberId: string,
+  spouseId: string
+): FamilyTreeState {
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) =>
+      m.id === memberId
+        ? {
+            ...m,
+            spouses: (m.spouses || []).filter((s) => s.id !== spouseId),
+          }
+        : m
+    ),
+  });
+}
+
+export function addSubChildToMember(
+  state: FamilyTreeState,
+  memberId: string,
+  input: {
+    name: string;
+    gender: FamilyMemberGender;
+    manualAge?: number;
+    birthDate?: string;
+    spouseId?: string;
+  }
+): FamilyTreeState {
+  const cleanName = input.name.trim();
+  if (!cleanName) return state;
+  const child: FamilySubChild = {
+    id: `sc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    gender: input.gender,
+    manualAge: typeof input.manualAge === 'number' ? input.manualAge : undefined,
+    birthDate: input.birthDate || undefined,
+    spouseId: input.spouseId || undefined,
+    inviteCode: generateShortInviteCode(),
+    joined: false,
+  };
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) =>
+      m.id === memberId
+        ? {
+            ...m,
+            maritalStatus: 'married',
+            subChildren: [...(m.subChildren || []), child],
+          }
+        : m
+    ),
+  });
+}
+
+export function removeSubChildFromMember(
+  state: FamilyTreeState,
+  memberId: string,
+  childId: string
+): FamilyTreeState {
+  return saveFamilyTreeState({
+    ...state,
+    members: state.members.map((m) =>
+      m.id === memberId
+        ? {
+            ...m,
+            subChildren: (m.subChildren || []).filter((c) => c.id !== childId),
+          }
+        : m
+    ),
+  });
+}
+
+export function addSpouseToOwner(
+  state: FamilyTreeState,
+  input: { name: string; gender: FamilyMemberGender; isDeceased?: boolean }
+): FamilyTreeState {
+  const cleanName = input.name.trim();
+  if (!cleanName) return state;
+  const entry: FamilySpouseEntry = {
+    id: `osp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    gender: input.gender,
+    isDeceased: Boolean(input.isDeceased),
+    inviteCode: generateShortInviteCode(),
+  };
+  return saveFamilyTreeState({
+    ...state,
+    ownerMaritalStatus: 'married',
+    ownerSpouses: [...(state.ownerSpouses || []), entry],
+  });
+}
+
+export function removeSpouseFromOwner(
+  state: FamilyTreeState,
+  spouseId: string
+): FamilyTreeState {
+  return saveFamilyTreeState({
+    ...state,
+    ownerSpouses: (state.ownerSpouses || []).filter((s) => s.id !== spouseId),
+  });
 }
 
 export function updateMemberAllowedSlugs(
@@ -839,6 +1092,10 @@ export function decodeFamilyInvitePayload(token: string): FamilyInvitePayload | 
       tier,
       slugs: slugs.length > 0 ? slugs : getDefaultSlugsForTier(tier),
       code: typeof parsed.code === 'string' ? parsed.code.slice(0, 20) : 'ZHD-FAM',
+      cloudInviteId:
+        typeof parsed.cloudInviteId === 'string' && parsed.cloudInviteId.length >= 14
+          ? parsed.cloudInviteId.slice(0, 64)
+          : undefined,
     };
   } catch {
     return null;
@@ -848,7 +1105,8 @@ export function decodeFamilyInvitePayload(token: string): FamilyInvitePayload | 
 export function buildFamilyInviteLink(
   state: FamilyTreeState,
   member: FamilyTreeMember,
-  originOverride?: string
+  originOverride?: string,
+  cloudInviteId?: string
 ): string {
   const age = getMemberAge(member);
   const tier = getAccessTierForAge(age);
@@ -862,6 +1120,39 @@ export function buildFamilyInviteLink(
     tier,
     slugs: member.allowedSlugs.length > 0 ? member.allowedSlugs : getDefaultSlugsForTier(tier),
     code: member.inviteCode,
+    cloudInviteId: cloudInviteId || member.linkedInviteId,
+  };
+  const encoded = encodeFamilyInvitePayload(payload);
+  const base = originOverride || `${getPublicSiteOrigin()}/`;
+  return `${base}?familyInvite=${encoded}`;
+}
+
+export function buildSubChildInviteLink(
+  state: FamilyTreeState,
+  parentMember: FamilyTreeMember,
+  subChild: FamilySubChild,
+  originOverride?: string
+): string {
+  const age = getMemberAge({ birthDate: subChild.birthDate, manualAge: subChild.manualAge });
+  const tier = getAccessTierForAge(age);
+  const rel: FamilyRelation =
+    parentMember.relation === 'brother' || parentMember.relation === 'sister'
+      ? 'nephew_niece'
+      : parentMember.relation === 'son' || parentMember.relation === 'daughter'
+        ? 'grandchild'
+        : subChild.gender === 'female'
+          ? 'daughter'
+          : 'son';
+  const payload: FamilyInvitePayload = {
+    v: 1,
+    inviter: state.ownerName,
+    inviterRoleKey: state.ownerRoleKey,
+    name: subChild.name,
+    rel,
+    age: age ?? undefined,
+    tier,
+    slugs: getDefaultSlugsForTier(tier),
+    code: subChild.inviteCode,
   };
   const encoded = encodeFamilyInvitePayload(payload);
   const base = originOverride || `${getPublicSiteOrigin()}/`;

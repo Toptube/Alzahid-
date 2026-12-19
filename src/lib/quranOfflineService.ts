@@ -14,6 +14,7 @@ import { fetchShaarawyWrittenTafsir } from './shaarawyService';
 
 const DATA_CACHE_NAME = 'zahed-quran-data-v1';
 import { isAutoCacheAudioEnabled } from './audioAutoCacheService';
+import { isDataSaverEnabled } from './dataSaverService';
 
 const AUDIO_CACHE_NAME = 'zahed-quran-audio-v1';
 
@@ -581,6 +582,12 @@ export async function putCachedJson(
 // ============================================================================
 // 6. AUDIO OFFLINE AUTO-CACHING (Every Played Verse / Surah Saved Locally!)
 // ============================================================================
+const SHARED_AUDIO_BUCKETS = [
+  AUDIO_CACHE_NAME,
+  'zahed-auto-audio-v1',
+  'zahid-mushaf-audio-v1',
+];
+
 export async function getCachedAudioObjectUrl(audioUrl: string): Promise<string | null> {
   if (!audioUrl) return null;
   const existingBlobUrl = activeBlobUrls.get(audioUrl);
@@ -588,14 +595,17 @@ export async function getCachedAudioObjectUrl(audioUrl: string): Promise<string 
 
   if (!hasCacheStorage()) return null;
   try {
-    const cache = await window.caches.open(AUDIO_CACHE_NAME);
-    const match = await cache.match(audioUrl);
-    if (!match) return null;
-    const blob = await match.blob();
-    if (!blob || blob.size < 256) return null;
-    const objUrl = URL.createObjectURL(blob);
-    activeBlobUrls.set(audioUrl, objUrl);
-    return objUrl;
+    for (const bucket of SHARED_AUDIO_BUCKETS) {
+      const cache = await window.caches.open(bucket);
+      const match = await cache.match(audioUrl);
+      if (!match) continue;
+      const blob = await match.blob();
+      if (!blob || blob.size < 256) continue;
+      const objUrl = URL.createObjectURL(blob);
+      activeBlobUrls.set(audioUrl, objUrl);
+      return objUrl;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -607,15 +617,20 @@ export async function cacheAudioUrlInBackground(
   forceDownload = false
 ): Promise<{ ok: boolean; bytes: number }> {
   if (!audioUrl || !hasCacheStorage()) return { ok: false, bytes: 0 };
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, bytes: 0 };
   if (!forceDownload && !isAutoCacheAudioEnabled()) return { ok: false, bytes: 0 };
+  if (!forceDownload && isDataSaverEnabled()) return { ok: false, bytes: 0 };
   try {
-    const cache = await window.caches.open(AUDIO_CACHE_NAME);
-    const already = await cache.match(audioUrl);
-    if (already) {
-      const len = Number(already.headers.get('content-length') || 0);
-      return { ok: true, bytes: len || 42000 };
+    for (const bucket of SHARED_AUDIO_BUCKETS) {
+      const existingCache = await window.caches.open(bucket);
+      const already = await existingCache.match(audioUrl);
+      if (already) {
+        const len = Number(already.headers.get('content-length') || 0);
+        return { ok: true, bytes: len || 42000 };
+      }
     }
 
+    const cache = await window.caches.open(AUDIO_CACHE_NAME);
     const res = await fetch(audioUrl, { mode: 'cors', signal });
     if (!res.ok) return { ok: false, bytes: 0 };
     const blob = await res.blob();

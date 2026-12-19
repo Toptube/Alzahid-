@@ -59,6 +59,7 @@ export default defineConfig(({command}) => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           globPatterns: [
             'index.html',
@@ -71,13 +72,14 @@ export default defineConfig(({command}) => {
           ],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/.*\.js$/i,
-              handler: 'StaleWhileRevalidate',
+              // Vite hashed JS & CSS chunks are immutable — CacheFirst ensures 0 bytes re-downloaded!
+              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
+              handler: 'CacheFirst',
               options: {
-                cacheName: 'zahed-route-chunks-v1',
+                cacheName: 'zahed-route-chunks-v2',
                 expiration: {
-                  maxEntries: 80,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 180,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -85,13 +87,13 @@ export default defineConfig(({command}) => {
               },
             },
             {
-              urlPattern: /\/(?:assets|src\/assets|og)\/.*\.(?:jpg|jpeg|png|webp|svg)$/i,
+              urlPattern: /\/(?:assets|src\/assets|og|fonts)\/.*\.(?:jpg|jpeg|png|webp|svg|woff2?|ttf)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'zahed-media-cache-v1',
                 expiration: {
-                  maxEntries: 120,
-                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -104,7 +106,7 @@ export default defineConfig(({command}) => {
               options: {
                 cacheName: 'google-fonts-cache',
                 expiration: {
-                  maxEntries: 12,
+                  maxEntries: 24,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
@@ -118,8 +120,36 @@ export default defineConfig(({command}) => {
               options: {
                 cacheName: 'gstatic-fonts-cache',
                 expiration: {
-                  maxEntries: 12,
+                  maxEntries: 120,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(?:api\.alquran\.cloud|api\.quran\.com)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'zahed-quran-api-v1',
+                expiration: {
+                  maxEntries: 300,
+                  maxAgeSeconds: 60 * 60 * 24 * 180,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(?:everyayah\.com|verses\.quran\.foundation|cdn\.islamic\.network)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'zahed-quran-audio-v1',
+                expiration: {
+                  maxEntries: 400,
+                  maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

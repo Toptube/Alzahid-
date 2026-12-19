@@ -27,7 +27,6 @@ import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import {
-  prefetchHumanTtsSegment,
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
@@ -302,17 +301,8 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
     return () => window.removeEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
   }, [activeStory]);
 
-  // Silent audio pre-warm when opening a picture book or flipping a spread
-  useEffect(() => {
-    if (!activeStory) return;
-    const sp = activeStory.spreads[Math.min(spreadIdx, activeStory.spreads.length - 1)];
-    if (!sp) return;
-    const text = isAr ? `${sp.headingAr}. ${sp.textAr}` : `${sp.headingEn}. ${sp.textEn}`;
-    const timer = window.setTimeout(() => {
-      prefetchHumanTtsSegment(text, locale, 'kids');
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [activeStory, spreadIdx, isAr, locale]);
+  // Zero-waste mobile data: audio is fetched on-demand only when user taps Listen,
+  // and permanently cached in Cache Storage (zahed-tts-audio-v1) for 0-byte offline replay.
 
   // Synchronized auto-page-turn: automatically flip spreads as the narrator reads the full picture book (all 9 languages!)
   useEffect(() => {

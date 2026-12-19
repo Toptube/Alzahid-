@@ -39,6 +39,69 @@ const TOTAL_BOOKS_COUNT = CATALOG_STATS.totalBooks;
 const TOTAL_COUNT_AR = TOTAL_ENCYCLOPEDIAS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 const TOTAL_BOOKS_AR = TOTAL_BOOKS_COUNT.toString().replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
+/** Playful, kid-friendly illustrated icon for "عالم الحواديت" in Al-Zahid green, warm beige & gold */
+const StoriesWorldKidsIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Soft warm cream-beige glow behind storybook */}
+    <circle cx="20" cy="18" r="16" fill="#F5EEDB" fillOpacity="0.8" />
+    {/* Smiling Golden Crescent Moon peeking above the book */}
+    <path
+      d="M22.2 5.2C17.8 5.8 14.8 9.6 15.3 13.8C15.8 18 19.6 20.9 23.8 20.4C25.9 20.1 27.7 19 28.9 17.4C26.4 17.6 24.1 16 23.6 13.4C23.1 10.8 24.5 8.1 26.8 7C25.5 5.6 23.9 5 22.2 5.2Z"
+      fill="#EAB308"
+      stroke="#B47B1B"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    {/* Friendly eye & gentle warm smile on the crescent */}
+    <circle cx="19.5" cy="12.2" r="0.9" fill="#0D3B38" />
+    <path d="M19.8 14.4C20.5 15 21.4 15 22 14.4" stroke="#92400E" strokeWidth="1" strokeLinecap="round" />
+    {/* Twinkling Gold & Emerald Stars */}
+    <path
+      d="M9.5 8.5L10.3 10.4L12.2 11.2L10.3 12L9.5 13.9L8.7 12L6.8 11.2L8.7 10.4L9.5 8.5Z"
+      fill="#D99B26"
+    />
+    <path
+      d="M32 9.2L32.6 10.6L34 11.2L32.6 11.8L32 13.2L31.4 11.8L30 11.2L31.4 10.6L32 9.2Z"
+      fill="#10B981"
+    />
+    <circle cx="13.8" cy="7.5" r="1.1" fill="#15803D" />
+    {/* Open Warm Beige Kids Storybook */}
+    <path
+      d="M5.5 22.2C5.5 21.1 6.4 20.2 7.5 20.3C11.8 20.7 15.8 21.8 19.5 24.1V34.6C15.7 32.5 11.7 31.6 7.3 31.3C6.3 31.2 5.5 30.4 5.5 29.4V22.2Z"
+      fill="#FFFDF5"
+      stroke="#0F5146"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M34.5 22.2C34.5 21.1 33.6 20.2 32.5 20.3C28.2 20.7 24.2 21.8 20.5 24.1V34.6C24.3 32.5 28.3 31.6 32.7 31.3C33.7 31.2 34.5 30.4 34.5 29.4V22.2Z"
+      fill="#F7F1DF"
+      stroke="#0F5146"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+    {/* Rich Forest-Green Book Cover Rim & Spine */}
+    <path
+      d="M4.2 24.4V31.4C4.2 32.5 5 33.3 6.1 33.4C10.9 33.8 15.3 34.8 19.5 36.8C20 37 20 37 20.5 36.8C24.7 34.8 29.1 33.8 33.9 33.4C35 33.3 35.8 32.5 35.8 31.4V24.4"
+      stroke="#2D5A27"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Story Page Lines */}
+    <path d="M9.2 24.4H15.5M9.2 27.5H15.2" stroke="#15803D" strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M24.5 24.4H30.8M24.8 27.5H30.8" stroke="#C9962B" strokeWidth="1.4" strokeLinecap="round" />
+    {/* Warm Golden Spark in Book Center */}
+    <circle cx="20" cy="22.3" r="1.6" fill="#D99B26" />
+  </svg>
+);
+
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
   ar: 'رسالتي — رسالة من قلب أب',
   en: 'My Letter — A Father’s Message',
@@ -780,6 +843,17 @@ export const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Tunas Al-Zahid',
     it: 'Bambini Al-Zahid',
   },
+  'stories-world': {
+    ar: 'عالم الحواديت',
+    en: 'World of Tales',
+    es: 'Mundo de Cuentos',
+    fr: 'Monde des Contes',
+    nl: 'Verhalenwereld',
+    de: 'Geschichtenwelt',
+    tr: 'Masallar Dünyası',
+    id: 'Dunia Dongeng',
+    it: 'Mondo delle Storie',
+  },
   'yalla-nalab': {
     ar: 'يلا نلعب',
     en: "Let's Play",
@@ -1057,6 +1131,17 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     tr: 'Çocuk Dünyasını Aç',
     id: 'Buka Dunia Anak',
     it: 'Apri Mondo Bambini',
+  },
+  'stories-world': {
+    ar: 'ادخل عالم الحواديت المصوّرة',
+    en: 'Open World of Illustrated Tales',
+    es: 'Abrir Mundo de Cuentos',
+    fr: 'Ouvrir le Monde des Contes',
+    nl: 'Open Verhalenwereld',
+    de: 'Geschichtenwelt öffnen',
+    tr: 'Resimli Masalları Aç',
+    id: 'Buka Dunia Dongeng Bergambar',
+    it: 'Apri il Mondo delle Storie',
   },
   'yalla-nalab': {
     ar: 'افتح عالم يلا نلعب الآن',
@@ -1399,6 +1484,18 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['buds'],
   },
   {
+    id: 'stories-world',
+    emoji: '📖',
+    titleAr: 'عالم الحواديت — حواديت جدّو حسام الزاهد وقصص قبل النوم المصوّرة!',
+    titleEn: 'World of Tales — Grandpa Hussam’s Stories & Illustrated Bedtime Tales!',
+    storyAr: 'مكتبة حواديت دافئة وممتعة للأطفال تجمع حواديت جدّو حسام المصوّرة و٣٦ حدوتة تربوية قبل النوم مع تقليب الصفحات التفاعلي، والراوي الصوتي الدافئ، والحفظ أوفلاين بدون إنترنت.',
+    storyEn: 'A cozy illustrated storybook library uniting Grandpa Hussam’s tales and 36 bedtime moral stories with interactive page flipping, warm human narration, and offline reading.',
+    highlightsAr: ['حواديت جدّو حسام و٣٦ حدوتة مصوّرة', 'تقليب صفحات تفاعلي وصوت راوٍ دافئ', 'تعمل أوفلاين بدون استهلاك باقة'],
+    highlightsEn: ['Grandpa Hussam + 36 illustrated tales', 'Interactive pages & warm narration', 'Works offline with zero repeat data'],
+    route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
+    slugs: ['buds'],
+  },
+  {
     id: 'yalla-nalab',
     emoji: '🎮',
     titleAr: '«يلا نلعب» — ألعاب إسلامية تفاعلية بالمستويات والمراحل والأوسمة!',
@@ -1593,6 +1690,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       { id: 'seerah', after: 'prophets' },
       { id: 'fatwas', before: 'fiqh' },
       { id: 'duas-mustajab', before: 'adhkar' },
+      { id: 'stories-world', after: 'kids', before: 'yalla-nalab' },
     ];
     for (const anchor of canonicalAnchors) {
       if (baseOrder.length > 0 && !baseOrder.includes(anchor.id)) {
@@ -1624,6 +1722,17 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       cleaned.splice(newHadithPos + 1, 0, 'prophets', 'seerah');
       baseOrder.length = 0;
       baseOrder.push(...cleaned);
+    }
+
+    // Guarantee Buds Trio always sit together in exact order:
+    // براعم الزاهد (kids) -> عالم الحواديت (stories-world) -> يلا نلعب (yalla-nalab)
+    const kidsPos = baseOrder.indexOf('kids');
+    if (kidsPos >= 0) {
+      const cleanedKids = baseOrder.filter((id) => id !== 'stories-world' && id !== 'yalla-nalab');
+      const newKidsPos = cleanedKids.indexOf('kids');
+      cleanedKids.splice(newKidsPos + 1, 0, 'stories-world', 'yalla-nalab');
+      baseOrder.length = 0;
+      baseOrder.push(...cleanedKids);
     }
 
     const rankMap = new Map<string, number>();
@@ -1735,6 +1844,51 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 {row}
               </div>
             ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (stationId === 'stories-world') {
+      return (
+        <div className="rounded-2xl bg-gradient-to-br from-[#0d3b38] via-[#13534a] to-[#1d6b5b] text-[#faf6ec] p-4 sm:p-5 border border-[var(--zahed-gold)]/55 space-y-3">
+          <div className="flex items-center justify-between text-[11px] font-bold text-[#f4d78b]">
+            <span className="inline-flex items-center gap-1.5">
+              <StoriesWorldKidsIcon className="w-5 h-5" />
+              <span>{getShortLabel('stories-world')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Star className="w-3.5 h-3.5 fill-[#f4d78b] text-[#f4d78b]" />
+              <span>{isAr ? '٣٦+ حدوتة' : '36+ Tales'}</span>
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-[#faf6ec]/12 border border-[#f4d78b]/30 p-2.5 flex flex-col items-center justify-center gap-1.5">
+              <img
+                src="/assets/buds/grandpa_hussam_icon.webp"
+                alt={isAr ? 'جدّو حسام الزاهد' : 'Grandpa Hussam Al-Zahid'}
+                className="w-11 h-11 rounded-full object-cover border-2 border-[#f4d78b] bg-[#f6f1e3] shadow-sm"
+              />
+              <div className="text-[11px] font-bold leading-snug">
+                {isAr ? 'حواديت جدّو حسام' : 'Grandpa Tales'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#faf6ec]/12 border border-[#f4d78b]/25 p-2.5 flex flex-col items-center justify-center gap-1.5">
+              <span className="w-11 h-11 rounded-full bg-[#faf6ec]/15 border border-[#f4d78b]/35 inline-flex items-center justify-center text-[#f4d78b]">
+                <Moon className="w-5 h-5 fill-[#f4d78b]/30" />
+              </span>
+              <div className="text-[11px] font-bold leading-snug">
+                {isAr ? 'حواديت قبل النوم' : 'Bedtime Tales'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#faf6ec]/12 border border-[#f4d78b]/25 p-2.5 flex flex-col items-center justify-center gap-1.5">
+              <span className="w-11 h-11 rounded-full bg-[#faf6ec]/15 border border-[#f4d78b]/35 inline-flex items-center justify-center text-[#f4d78b]">
+                <Headphones className="w-5 h-5" />
+              </span>
+              <div className="text-[11px] font-bold leading-snug">
+                {isAr ? 'راوي صوتي دافئ' : 'Warm Narrator'}
+              </div>
+            </div>
           </div>
         </div>
       );
@@ -1968,6 +2122,19 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
         {/* 2 columns side-by-side on mobile, 3 on tablet, 4 on desktop — full complete labels, zero truncation */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
           {orderedStations.map((st, idx) => {
+            if (st.id === 'stories-world') {
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setFocusedStationIdx(idx)}
+                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold border border-[#c9a34e]/75 bg-gradient-to-r from-[#f7f2e4] via-[#edf5ee] to-[#e2f0e6] dark:from-[#0f3834] dark:via-[#144a42] dark:to-[#1a5c50] text-[#0d3b38] dark:text-[#f5dfa3] shadow-xs hover:shadow-md hover:border-[#2D5A27] dark:hover:border-[var(--zahed-gold)] hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                >
+                  <StoriesWorldKidsIcon className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 group-hover:rotate-[-6deg] group-hover:scale-110 transition-transform" />
+                  <span className="min-w-0">{getShortLabel(st.id)}</span>
+                </button>
+              );
+            }
             if (st.id === 'yalla-nalab') {
               return (
                 <button
@@ -2271,9 +2438,13 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-bold text-[var(--accent-secondary)]">
-                <span className="text-xl" aria-hidden="true">
-                  {station.emoji}
-                </span>
+                {station.id === 'stories-world' ? (
+                  <StoriesWorldKidsIcon className="w-7 h-7 shrink-0" />
+                ) : (
+                  <span className="text-xl" aria-hidden="true">
+                    {station.emoji}
+                  </span>
+                )}
                 <span>{getShortLabel(station.id)}</span>
               </div>
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)] leading-snug">

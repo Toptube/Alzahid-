@@ -1,4 +1,6 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { SilentWidgetBoundary, lazyWithRetry } from '../lib/lazyWithRetry';
+import { useOnlineStatus } from '../hooks/usePWAInstall';
 import {
   Award,
   BookOpen,
@@ -17,7 +19,9 @@ import {
   GraduationCap,
   Home,
   LayoutDashboard,
+  Leaf,
   ListOrdered,
+  Lock,
   Menu,
   Mic,
   Moon,
@@ -36,6 +40,11 @@ import {
   getAppUpdateAvailable,
   subscribeAppUpdateAvailable,
 } from '../lib/appUpdateManager';
+import {
+  getUserDataSaverPref,
+  setDataSaverEnabled,
+  subscribeDataSaver,
+} from '../lib/dataSaverService';
 import { buildAbsoluteShareUrl } from '../lib/cleanRoutes';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -47,8 +56,9 @@ import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
-const ZahedChatbotWidget = lazy(() =>
-  import('./ZahedChatbotWidget').then((m) => ({ default: m.ZahedChatbotWidget }))
+const ZahedChatbotWidget = lazyWithRetry(
+  () => import('./ZahedChatbotWidget').then((m) => ({ default: m.ZahedChatbotWidget })),
+  { retries: 2, retryDelayMs: 650, silentFallback: true, label: 'Rafiqi' }
 );
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
@@ -66,6 +76,12 @@ import { QuickShareSheetModal } from './common/QuickShareControls';
 import { GuestAuthGateModal } from './common/GuestAuthGateModal';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import {
+  loadParentLockState,
+  subscribeParentLock,
+  type ParentLockState,
+} from '../lib/parentLockService';
+import { ParentPinLockModal } from './buds/ParentPinLockModal';
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -99,39 +115,88 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [rafiqiReady, setRafiqiReady] = useState(false);
+  const isOnline = useOnlineStatus();
   const [isRefreshingApp, setIsRefreshingApp] = useState(false);
+  const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
   const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(() => getAppUpdateAvailable());
+  const [dataSaverOn, setDataSaverOn] = useState<boolean>(() => getUserDataSaverPref());
   useBodyScrollLock(mobileDrawerOpen || offlineModalOpen);
 
   useEffect(() => {
-    return subscribeAppUpdateAvailable(() => {
+    const unsubUpdate = subscribeAppUpdateAvailable(() => {
       setHasAppUpdate(getAppUpdateAvailable());
     });
+    const unsubSaver = subscribeDataSaver((enabled) => {
+      setDataSaverOn(enabled);
+    });
+    return () => {
+      unsubUpdate();
+      unsubSaver();
+    };
   }, []);
 
-  const refreshTooltip =
-    locale === 'ar'
-      ? 'تحديث التطبيق ومسح الكاش القديم'
+  const [parentLock, setParentLock] = useState<ParentLockState>(() => loadParentLockState());
+  const [parentUnlockOpen, setParentUnlockOpen] = useState(false);
+
+  useEffect(() => {
+    return subscribeParentLock(setParentLock);
+  }, []);
+
+  // Enforce Parent PIN Lock: keep child safely inside Al-Zahid Buds until unlocked
+  useEffect(() => {
+    if (!parentLock.locked) return;
+    const isInsideBuds = route.view === 'encyclopedia' && route.slug === 'buds';
+    if (!isInsideBuds) {
+      navigate({ view: 'encyclopedia', slug: 'buds' });
+      setParentUnlockOpen(true);
+    }
+  }, [parentLock.locked, route, navigate]);
+
+  useEffect(() => {
+    if (!refreshNotice) return;
+    const tmr = window.setTimeout(() => setRefreshNotice(null), 4200);
+    return () => window.clearTimeout(tmr);
+  }, [refreshNotice]);
+
+  const refreshTooltip = !isOnline
+    ? locale === 'ar'
+      ? 'وضع أوفلاين — التحديث معطّل لحماية الصفحة الحالية'
+      : 'Offline mode — refresh disabled to protect your open page'
+    : locale === 'ar'
+      ? 'تحديث التطبيق (متصل بالإنترنت)'
       : locale === 'es'
-        ? 'Actualizar la aplicación y limpiar caché antigua'
+        ? 'Actualizar la aplicación (en línea)'
         : locale === 'fr'
-          ? 'Actualiser l’application et vider l’ancien cache'
+          ? 'Actualiser l’application (en ligne)'
           : locale === 'nl'
-            ? 'App vernieuwen en oude cache wissen'
+            ? 'App vernieuwen (online)'
             : locale === 'de'
-              ? 'App aktualisieren und alten Cache leeren'
+              ? 'App aktualisieren (online)'
               : locale === 'tr'
-                ? 'Uygulamayı yenile ve eski önbelleği temizle'
+                ? 'Uygulamayı yenile (çevrimiçi)'
                 : locale === 'id'
-                  ? 'Perbarui aplikasi & hapus cache lama'
+                  ? 'Perbarui aplikasi (online)'
                   : locale === 'it'
-                    ? 'Aggiorna l’app e svuota la cache vecchia'
-                    : 'Refresh app & clear old cache';
+                    ? 'Aggiorna l’app (online)'
+                    : 'Refresh app (Online)';
 
   const handleForceRefreshApp = async () => {
-    if (isRefreshingApp) return;
+    if (!isOnline || isRefreshingApp) return;
     setIsRefreshingApp(true);
-    await forceRefreshAndClearAppCache();
+    setRefreshNotice(null);
+    const result = await forceRefreshAndClearAppCache();
+    if (result !== 'reloading') {
+      setIsRefreshingApp(false);
+      setRefreshNotice(
+        locale === 'ar'
+          ? result === 'offline'
+            ? 'أنت الآن بدون إنترنت — تم الحفاظ على الصفحة الحالية'
+            : 'الإنترنت ضعيف حالياً — تم الحفاظ على الصفحة الحالية بدون فقدانها'
+          : result === 'offline'
+            ? 'You are offline — keeping current page intact.'
+            : 'Weak connection — kept current page safely without clearing cache.'
+      );
+    }
   };
 
   // Mount Rafiqi asynchronously right after initial paint so its encyclopedia brain never blocks page load
@@ -1373,8 +1438,39 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </div>
         )}
 
-        {/* Permissions Setup, Promo Cards & PWA App Install at Bottom of Sidebar */}
+        {/* Data Saver, Permissions Setup, Promo Cards & PWA App Install at Bottom of Sidebar */}
         <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={dataSaverOn}
+            onClick={() => {
+              const next = !dataSaverOn;
+              setDataSaverOn(next);
+              setDataSaverEnabled(next);
+            }}
+            className={`w-full flex items-center justify-between gap-2 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold border transition-colors cursor-pointer ${
+              dataSaverOn
+                ? 'border-emerald-700/40 bg-emerald-700/10 text-emerald-900 dark:text-emerald-200'
+                : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Leaf className={`w-4 h-4 shrink-0 ${dataSaverOn ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--accent-secondary)]'}`} />
+              <span className="truncate">
+                {lang === 'ar' ? 'وضع توفير الباقة' : 'Data Saver Mode'}
+              </span>
+            </span>
+            <span
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                dataSaverOn
+                  ? 'bg-[#1d6b5b] text-[#faf6ec]'
+                  : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-hairline)]'
+              }`}
+            >
+              {dataSaverOn ? (lang === 'ar' ? 'مُفعّل' : 'ON') : lang === 'ar' ? 'إيقاف' : 'OFF'}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1536,15 +1632,31 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={handleForceRefreshApp}
-              disabled={isRefreshingApp}
+              disabled={!isOnline || isRefreshingApp}
+              aria-disabled={!isOnline || isRefreshingApp}
               aria-label={refreshTooltip}
               title={refreshTooltip}
-              className="relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 transition-all shrink-0 cursor-pointer disabled:opacity-70"
+              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex flex-col items-center justify-center rounded-lg border transition-all shrink-0 ${
+                isOnline
+                  ? 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 cursor-pointer disabled:opacity-70'
+                  : 'border-[var(--border-hairline)]/70 bg-[var(--bg-canvas)]/70 text-[var(--text-muted)] opacity-65 cursor-not-allowed'
+              }`}
             >
               <RefreshCw
-                className={`w-4 h-4 shrink-0 ${isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''}`}
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 -mt-0.5 ${
+                  isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''
+                }`}
               />
-              {hasAppUpdate && !isRefreshingApp && (
+              {/* Subtle pulsing connectivity light under the refresh icon: soft emerald when online, soft gray when offline */}
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 h-[3px] w-3.5 sm:w-4 rounded-full transition-colors duration-300 animate-pulse ${
+                  isOnline
+                    ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
+                    : 'bg-slate-400 dark:bg-slate-500 shadow-[0_0_5px_rgba(148,163,184,0.45)]'
+                }`}
+              />
+              {isOnline && hasAppUpdate && !isRefreshingApp && (
                 <span
                   aria-hidden="true"
                   className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[var(--zahed-gold)] ring-2 ring-[var(--bg-canvas)]"
@@ -1790,6 +1902,31 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
       <FamilyInviteWelcomeBanner />
 
+      {parentLock.locked && (
+        <div
+          role="status"
+          className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-b border-[var(--zahed-gold)]/50 px-3 sm:px-6 py-2"
+        >
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="inline-flex items-center gap-2 font-bold">
+              <Lock className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+              <span>
+                {lang === 'ar'
+                  ? 'قفل الوالدين مُفعّل لحماية الطفل داخل «براعم الزاهد»'
+                  : 'Parent PIN Lock is active — browsing safely inside Al-Zahid Buds'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setParentUnlockOpen(true)}
+              className="min-h-[30px] px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-bold hover:opacity-95 cursor-pointer"
+            >
+              {lang === 'ar' ? 'فك القفل برقم سري' : 'Unlock with PIN'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Workspace: Persistent Desktop Sidebar + Content Column */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
         <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
@@ -1947,10 +2084,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       </div>
 
       <BackgroundQuranBar />
+      {refreshNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[calc(var(--header-height,60px)+0.5rem)] inset-x-3 sm:inset-x-auto sm:end-4 z-50 max-w-md rounded-xl border border-amber-500/35 bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] shadow-lg backdrop-blur-md"
+        >
+          {refreshNotice}
+        </div>
+      )}
       {rafiqiReady && (
-        <Suspense fallback={null}>
-          <ZahedChatbotWidget />
-        </Suspense>
+        <SilentWidgetBoundary widgetName="Rafiqi">
+          <Suspense fallback={null}>
+            <ZahedChatbotWidget />
+          </Suspense>
+        </SilentWidgetBoundary>
       )}
       <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
@@ -1966,6 +2114,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           lang={lang}
           onClose={() => setOfflineModalOpen(false)}
           onOpenQuran={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+        />
+      )}
+
+      {parentUnlockOpen && (
+        <ParentPinLockModal
+          mode="unlock"
+          onClose={() => setParentUnlockOpen(false)}
+          onUnlocked={() => {
+            setParentLock(loadParentLockState());
+            setParentUnlockOpen(false);
+          }}
         />
       )}
     </div>

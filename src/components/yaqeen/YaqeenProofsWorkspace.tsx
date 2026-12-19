@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import {
   ArrowLeft,
   ArrowRight,
@@ -85,7 +86,7 @@ import { CATEGORIES_BY_LANG } from '../../yaqeen-atlas/data/locales';
 import { VISUAL_DEBATE_EPISODES } from '../../yaqeen-atlas/data/visualDebates';
 import type { CategoryId, DoubtEntry } from '../../yaqeen-atlas/types/encyclopedia';
 
-const YaqeenAtlasShell = lazy(() =>
+const YaqeenAtlasShell = lazyWithRetry(() =>
   import('./YaqeenAtlasShell').then((m) => ({ default: m.YaqeenAtlasShell }))
 );
 

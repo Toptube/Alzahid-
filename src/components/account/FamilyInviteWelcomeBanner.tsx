@@ -8,11 +8,13 @@ import {
   clearActiveChildMode,
   getWarmInviteGreeting,
   loadActiveChildMode,
+  loadFamilyTreeState,
   OWNER_ROLE_LABELS,
   parseFamilyInviteFromUrl,
   type ActiveChildModeState,
   type FamilyInvitePayload,
 } from '../../lib/familyTreeService';
+import { respondToCloudFamilyInvite } from '../../lib/familyTreeCloudService';
 
 const BANNER_COPY: Record<
   AppLocale,
@@ -138,6 +140,15 @@ export const FamilyInviteWelcomeBanner: React.FC = () => {
     const roleLabel =
       OWNER_ROLE_LABELS[pendingInvite.inviterRoleKey][locale] ||
       OWNER_ROLE_LABELS[pendingInvite.inviterRoleKey].en;
+
+    if (pendingInvite.cloudInviteId) {
+      const currentTree = loadFamilyTreeState(undefined, locale);
+      void respondToCloudFamilyInvite({
+        inviteId: pendingInvite.cloudInviteId,
+        decision: 'accepted',
+        currentTreeState: currentTree,
+      });
+    }
 
     if (pendingInvite.tier !== 'adult') {
       const mode = activateChildMode({

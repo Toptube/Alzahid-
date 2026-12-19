@@ -12,11 +12,13 @@ import {
   GitBranch,
   HeartHandshake,
   Home,
+  Lock,
   MoonStar,
   Palette,
   ShieldCheck,
   Star,
   Tv,
+  Unlock,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -36,6 +38,12 @@ import { KidsProphetVideosPanel } from './KidsProphetVideosPanel';
 import { KidsQuranCinemaPanel } from './KidsQuranCinemaPanel';
 import { KidsQuranIllustratedPanel } from './KidsQuranIllustratedPanel';
 import { YallaNalabArcade, loadKidsArcadeState } from './YallaNalabArcade';
+import {
+  loadParentLockState,
+  subscribeParentLock,
+  type ParentLockState,
+} from '../../lib/parentLockService';
+import { ParentPinLockModal } from './ParentPinLockModal';
 
 const BUDS_PROGRESS_KEY = 'zahed_buds_stars_v1';
 
@@ -496,6 +504,13 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     }
   }, [progress]);
 
+  const [parentLock, setParentLock] = useState<ParentLockState>(() => loadParentLockState());
+  const [parentLockModalMode, setParentLockModalMode] = useState<'setup-or-lock' | 'unlock' | null>(null);
+
+  useEffect(() => {
+    return subscribeParentLock(setParentLock);
+  }, []);
+
   const visibleStories = PROPHET_STORIES;
 
   const activeStoryIdx = useMemo(
@@ -585,11 +600,46 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div className="min-h-[34px] px-2.5 rounded-lg bg-white/10 border border-[var(--zahed-gold)]/50 text-[11px] font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1 tabular-nums">
               <Star className="w-3.5 h-3.5 fill-current" />
               <span>{copy.starsLabel(totalStars)}</span>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                setParentLockModalMode(parentLock.locked ? 'unlock' : 'setup-or-lock')
+              }
+              title={
+                isAr
+                  ? parentLock.locked
+                    ? 'قفل الوالدين مُفعّل — اضغط لفك القفل برقمك السري'
+                    : 'تفعيل قفل الوالدين (٤ أرقام) لإبقاء الطفل داخل براعم الزاهد فقط'
+                  : parentLock.locked
+                    ? 'Parent Lock active — tap to unlock with PIN'
+                    : 'Enable 4-digit Parent Lock to keep child inside Al-Zahid Buds'
+              }
+              className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                parentLock.locked
+                  ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] border-[var(--zahed-gold)]'
+                  : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+              }`}
+            >
+              {parentLock.locked ? (
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Unlock className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>
+                {isAr
+                  ? parentLock.locked
+                    ? 'مقفول للطفل'
+                    : 'قفل الوالدين'
+                  : parentLock.locked
+                    ? 'Locked'
+                    : 'Parent Lock'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setShowParentsCorner((v) => !v)}
@@ -1129,6 +1179,15 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
           </div>
         )}
       </div>
+
+      {parentLockModalMode && (
+        <ParentPinLockModal
+          mode={parentLockModalMode}
+          onClose={() => setParentLockModalMode(null)}
+          onLocked={() => setParentLock(loadParentLockState())}
+          onUnlocked={() => setParentLock(loadParentLockState())}
+        />
+      )}
     </section>
   );
 };

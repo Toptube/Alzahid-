@@ -10,6 +10,7 @@ import { BEDTIME_TALES_PART4_HERITAGE } from './budsBedtimeTalesPart4';
  */
 export const ALZAHID_BUDS_HERO_URL = '/assets/buds/alzahid_buds_hero.webp';
 export const GRANDPA_PORTRAIT_URL = '/assets/buds/grandpa_alzahid_avatar.webp';
+export const GRANDPA_HEAD_ICON_URL = '/assets/buds/grandpa_hussam_icon.webp';
 
 export type BedtimeIllustrationKey =
   | 'lantern_circle'

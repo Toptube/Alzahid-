@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Baby,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -10,47 +11,72 @@ import {
   GitBranch,
   Heart,
   Image as ImageIcon,
+  Link2,
+  Mail,
   MessageCircle,
+  Plus,
   Send,
   ShieldCheck,
   Sliders,
   Star,
   Trash2,
   Tv,
+  UserCheck,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import { ENCYCLOPEDIA_MAP } from '../../data/encyclopedias';
 import type { AppLocale } from '../../i18n/languages';
 import {
   activateChildMode,
   addFamilyMemberToState,
+  addSpouseToMember,
+  addSpouseToOwner,
+  addSubChildToMember,
   appendFamilyChatMessage,
   buildFamilyInviteLink,
+  buildSubChildInviteLink,
   getAccessTierForAge,
   getDefaultSlugsForTier,
   getGenderedRelationLabel,
   getMemberAge,
   getRelationGeneration,
   inferDefaultGenderForRelation,
+  inferOwnerGenderFromRole,
   loadFamilyTreeState,
   OWNER_ROLE_LABELS,
   PARENT_TOGGLEABLE_SLUGS,
   readLocalKidsProgressSnapshot,
   RELATION_LABELS,
   removeFamilyMemberFromState,
+  removeSpouseFromMember,
+  removeSpouseFromOwner,
+  removeSubChildFromMember,
   saveFamilyTreeState,
   sendChildCheerInState,
+  updateFamilyMemberCard,
   updateMemberAllowedSlugs,
   type FamilyAccessTier,
   type FamilyMemberGender,
   type FamilyRelation,
+  type FamilySubChild,
   type FamilyTreeMember,
   type FamilyTreeState,
   type OwnerRoleKey,
 } from '../../lib/familyTreeService';
+import {
+  createCloudFamilyLinkInvite,
+  fetchIncomingFamilyInvites,
+  fetchSentFamilyInvites,
+  loadFamilyTreeFromCloud,
+  respondToCloudFamilyInvite,
+  syncFamilyTreeToCloud,
+  type CloudFamilyLinkInvite,
+} from '../../lib/familyTreeCloudService';
 import { PrintableFamilyTreeCanvas } from './PrintableFamilyTreeCanvas';
 
 interface FamilyUiCopy {
@@ -687,12 +713,16 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   );
   const [kidsProgress, setKidsProgress] = useState(() => readLocalKidsProgressSnapshot());
 
+  const { user, isVerified } = useAuth();
+
   // Add relative form
   const [newName, setNewName] = useState('');
   const [newRelation, setNewRelation] = useState<FamilyRelation>('son');
   const [newGender, setNewGender] = useState<FamilyMemberGender>('male');
   const [newBirthDate, setNewBirthDate] = useState('');
   const [newManualAge, setNewManualAge] = useState('');
+  const [newIsDeceased, setNewIsDeceased] = useState(false);
+  const [newMaritalStatus, setNewMaritalStatus] = useState<'single' | 'married'>('single');
   const [customSlugs, setCustomSlugs] = useState<string[]>(() =>
     getDefaultSlugsForTier('kids')
   );
@@ -701,12 +731,40 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
   // Tree interactive state
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedControlsId, setExpandedControlsId] = useState<string | null>(null);
+  const [expandedBranchId, setExpandedBranchId] = useState<string | null>(null);
+  const [expandedLinkId, setExpandedLinkId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Inline sub-household draft inputs (inside any member card or owner card)
+  const [spouseDraftName, setSpouseDraftName] = useState('');
+  const [spouseDraftDeceased, setSpouseDraftDeceased] = useState(false);
+  const [ownerSpouseOpen, setOwnerSpouseOpen] = useState(false);
+  const [ownerSpouseDraft, setOwnerSpouseDraft] = useState('');
+  const [childDraftName, setChildDraftName] = useState('');
+  const [childDraftGender, setChildDraftGender] = useState<FamilyMemberGender>('male');
+  const [childDraftAge, setChildDraftAge] = useState('');
+  const [childDraftSpouseId, setChildDraftSpouseId] = useState('');
+
+  // Bidirectional Cloud Account Linking state
+  const [linkEmailDraft, setLinkEmailDraft] = useState('');
+  const [sendingLinkId, setSendingLinkId] = useState<string | null>(null);
+  const [incomingInvites, setIncomingInvites] = useState<CloudFamilyLinkInvite[]>([]);
+  const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
 
   // Private Family Chat state
   const [chatText, setChatText] = useState('');
   const [chatSenderId, setChatSenderId] = useState<string>('owner');
+
+  const commitTreeState = useCallback(
+    (next: FamilyTreeState) => {
+      setTreeState(next);
+      if (user && isVerified) {
+        void syncFamilyTreeToCloud(next);
+      }
+    },
+    [user, isVerified]
+  );
 
   useEffect(() => {
     const refreshKids = () => setKidsProgress(readLocalKidsProgressSnapshot());
@@ -718,6 +776,60 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
       window.removeEventListener('zahed:backup-restored', onTreeUpdated);
     };
   }, [defaultOwnerName, locale]);
+
+  // Hydrate cloud tree + sync accepted outgoing links + fetch incoming requests when signed in
+  useEffect(() => {
+    if (!user || !isVerified) {
+      setIncomingInvites([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const [cloudTree, incoming, sent] = await Promise.all([
+        loadFamilyTreeFromCloud(),
+        fetchIncomingFamilyInvites(),
+        fetchSentFamilyInvites(),
+      ]);
+      if (cancelled) return;
+      setIncomingInvites(incoming);
+
+      setTreeState((prev) => {
+        let base = prev;
+        if (cloudTree && (cloudTree.updatedAt || 0) > (prev.updatedAt || 0)) {
+          base = saveFamilyTreeState(cloudTree);
+        }
+        const acceptedByCard = new Map<string, CloudFamilyLinkInvite>();
+        for (const s of sent) {
+          if (s.status === 'accepted' && s.memberCardId) {
+            acceptedByCard.set(s.memberCardId, s);
+          }
+        }
+        if (acceptedByCard.size === 0) return base;
+        let changed = false;
+        const nextMembers = base.members.map((m) => {
+          const match = acceptedByCard.get(m.id);
+          if (match && (!m.joined || m.linkedUid !== match.acceptedByUid)) {
+            changed = true;
+            return {
+              ...m,
+              joined: true,
+              linkedUid: match.acceptedByUid,
+              linkedDisplayName: match.acceptedByName || m.name,
+              linkedInviteId: match.id,
+            };
+          }
+          return m;
+        });
+        if (!changed) return base;
+        const synced = saveFamilyTreeState({ ...base, members: nextMembers });
+        void syncFamilyTreeToCloud(synced);
+        return synced;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isVerified]);
 
   useEffect(() => {
     if (defaultOwnerName && defaultOwnerName.trim() && treeState.ownerName === 'ولي الأمر') {
@@ -751,16 +863,15 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200);
+    window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3600);
   };
 
-  const handleCopyInvite = async (member: FamilyTreeMember) => {
-    const url = buildFamilyInviteLink(treeState, member);
+  const copyTextSafe = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = url;
+      ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
@@ -772,8 +883,108 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
       }
       document.body.removeChild(ta);
     }
+  };
+
+  const handleCopyInvite = async (member: FamilyTreeMember) => {
+    let cloudInviteId = member.linkedInviteId;
+    if (!cloudInviteId && user && isVerified && !member.isDeceased) {
+      const res = await createCloudFamilyLinkInvite({ treeState, member });
+      if ('inviteId' in res) {
+        cloudInviteId = res.inviteId;
+        commitTreeState(
+          updateFamilyMemberCard(treeState, member.id, { linkedInviteId: cloudInviteId })
+        );
+      }
+    }
+    const url = buildFamilyInviteLink(treeState, member, undefined, cloudInviteId);
+    await copyTextSafe(url);
     setCopiedId(member.id);
     window.setTimeout(() => setCopiedId((prev) => (prev === member.id ? null : prev)), 2500);
+  };
+
+  const handleCopySubChildInvite = async (parent: FamilyTreeMember, child: FamilySubChild) => {
+    const url = buildSubChildInviteLink(treeState, parent, child);
+    await copyTextSafe(url);
+    setCopiedId(child.id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === child.id ? null : prev)), 2500);
+  };
+
+  const handleSendAccountLinkInvite = async (member: FamilyTreeMember) => {
+    const email = linkEmailDraft.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      showToast(
+        isAr
+          ? 'يرجى كتابة البريد الإلكتروني الصحيح لحساب قريبك على الزاهد.'
+          : 'Please enter a valid Al-Zahid account email.'
+      );
+      return;
+    }
+    if (!user || !isVerified) {
+      showToast(
+        isAr
+          ? 'سجّل الدخول وأكّد بريدك أولاً لإرسال طلب ربط مباشر بين الحسابات.'
+          : 'Sign in with a verified email to send a direct account link.'
+      );
+      return;
+    }
+    setSendingLinkId(member.id);
+    const res = await createCloudFamilyLinkInvite({
+      treeState,
+      member,
+      recipientEmail: email,
+    });
+    setSendingLinkId(null);
+
+    if ('inviteId' in res) {
+      const next = updateFamilyMemberCard(treeState, member.id, {
+        linkedInviteId: res.inviteId,
+        inviteEmail: email,
+      });
+      commitTreeState(next);
+      setLinkEmailDraft('');
+      setExpandedLinkId(null);
+      showToast(
+        isAr
+          ? `تم إرسال طلب الربط إلى «${member.name}» — بمجرد قبوله سيظهر الربط المتبادل في شجرتيكما تلقائياً.`
+          : `Link invitation sent to ${member.name} — once accepted, both trees will link automatically.`
+      );
+    } else if (res.error === 'self_invite') {
+      showToast(isAr ? 'لا يمكنك إرسال دعوة ربط لنفس بريدك الإلكتروني.' : 'You cannot invite your own email.');
+    } else {
+      showToast(
+        isAr
+          ? 'تعذّر إرسال الطلب الآن — يمكنك نسخ رابط الدعوة ومشاركته مباشرة.'
+          : 'Could not send invite right now — you can copy and share the smart invite link.'
+      );
+    }
+  };
+
+  const handleRespondIncoming = async (
+    inv: CloudFamilyLinkInvite,
+    decision: 'accepted' | 'declined'
+  ) => {
+    setRespondingInviteId(inv.id);
+    const res = await respondToCloudFamilyInvite({
+      inviteId: inv.id,
+      decision,
+      currentTreeState: treeState,
+    });
+    setRespondingInviteId(null);
+    if (res.ok) {
+      setIncomingInvites((prev) => prev.filter((item) => item.id !== inv.id));
+      if (res.updatedTree) {
+        setTreeState(res.updatedTree);
+      }
+      showToast(
+        decision === 'accepted'
+          ? isAr
+            ? `تم قبول الربط العائلي مع «${inv.senderName}» وإضافته تلقائياً إلى شجرتك!`
+            : `Linked with ${inv.senderName} and added them to your tree!`
+          : isAr
+            ? 'تم تجاهل طلب الربط.'
+            : 'Invitation declined.'
+      );
+    }
   };
 
   const handleAddMember = (e: React.FormEvent) => {
@@ -786,14 +997,18 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
       gender: newGender,
       birthDate: newBirthDate || undefined,
       manualAge: Number.isFinite(parsedManual) ? parsedManual : undefined,
+      isDeceased: newIsDeceased,
+      maritalStatus: newMaritalStatus,
       customAllowedSlugs: draftTier === 'adult' ? undefined : customSlugs,
     });
-    setTreeState(next);
+    commitTreeState(next);
     setNewName('');
     setNewBirthDate('');
     setNewManualAge('');
+    setNewIsDeceased(false);
+    setNewMaritalStatus('single');
     setFormFeedback(copy.memberAddedMsg);
-    setSubTab('art');
+    setSubTab('members');
     showToast(copy.memberAddedMsg);
   };
 
@@ -895,7 +1110,28 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
       member.relation === 'daughter' ||
       member.relation === 'grandchild';
     const controlsOpen = expandedControlsId === member.id;
+    const branchOpen = expandedBranchId === member.id;
+    const linkOpen = expandedLinkId === member.id;
     const isCopied = copiedId === member.id;
+    const spouses = member.spouses || [];
+    const subChildren = member.subChildren || [];
+    const isMarried = member.maritalStatus === 'married' || spouses.length > 0 || subChildren.length > 0;
+    const spouseWord =
+      member.gender === 'female'
+        ? isAr
+          ? 'زوج'
+          : 'Husband'
+        : isAr
+          ? 'زوجة'
+          : 'Wife';
+    const deceasedLabel =
+      member.gender === 'female'
+        ? isAr
+          ? 'رحمها الله'
+          : 'May Allah have mercy on her'
+        : isAr
+          ? 'رحمه الله'
+          : 'May Allah have mercy on him';
 
     return (
       <article
@@ -906,11 +1142,13 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`w-11 h-11 rounded-full flex items-center justify-center font-editorial text-lg font-bold shrink-0 border ${
-                tier === 'kids'
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                  : tier === 'youth'
-                    ? 'bg-[var(--zahed-petrol)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] border-[var(--accent-gold-line)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)]'
+                member.isDeceased
+                  ? 'bg-stone-200/70 dark:bg-stone-800 text-[var(--text-secondary)] border-[var(--border-strong)]'
+                  : tier === 'kids'
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40'
+                    : tier === 'youth'
+                      ? 'bg-[var(--zahed-petrol)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] border-[var(--accent-gold-line)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)]'
               }`}
             >
               {member.name.charAt(0).toUpperCase()}
@@ -923,23 +1161,50 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
                   {relLabel}
                 </span>
+                {member.isDeceased && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-600/10 border border-amber-600/25 text-amber-800 dark:text-amber-300">
+                    {deceasedLabel}
+                  </span>
+                )}
+                {(member.joined || member.linkedUid) && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600/12 border border-emerald-600/30 text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1">
+                    <UserCheck className="w-3 h-3" />
+                    <span>{isAr ? 'مرتبط بحساب الزاهد' : 'Linked Account'}</span>
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-[var(--text-muted)]">
                 <span className="tabular-nums font-medium">
                   {age !== null ? `${age} ${copy.ageYears}` : copy.ageNotSet}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span
-                  className={`font-semibold ${
-                    tier === 'kids'
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : tier === 'youth'
-                        ? 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
-                        : 'text-[var(--status-approved)]'
-                  }`}
-                >
-                  {tierLabel(tier)}
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  {isMarried
+                    ? member.gender === 'female'
+                      ? isAr
+                        ? 'متزوجة'
+                        : 'Married'
+                      : isAr
+                        ? 'متزوج'
+                        : 'Married'
+                    : member.gender === 'female'
+                      ? isAr
+                        ? 'عزباء'
+                        : 'Single'
+                      : isAr
+                        ? 'أعزب'
+                        : 'Single'}
                 </span>
+                {(spouses.length > 0 || subChildren.length > 0) && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums">
+                      {isAr
+                        ? `${spouses.length > 0 ? `${formatDigits(spouses.length, true)} ${member.gender === 'female' ? 'زوج' : spouses.length === 1 ? 'زوجة' : 'زوجات'}` : ''}${spouses.length > 0 && subChildren.length > 0 ? ' · ' : ''}${subChildren.length > 0 ? `${formatDigits(subChildren.length, true)} أبناء` : ''}`
+                        : `${spouses.length} spouse · ${subChildren.length} children`}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -948,7 +1213,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             type="button"
             onClick={() => {
               if (confirmRemoveId === member.id) {
-                setTreeState(removeFamilyMemberFromState(treeState, member.id));
+                commitTreeState(removeFamilyMemberFromState(treeState, member.id));
                 setConfirmRemoveId(null);
               } else {
                 setConfirmRemoveId(member.id);
@@ -966,8 +1231,54 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
           </button>
         </div>
 
+        {/* Compact Summary of Spouses & Sub-Children belonging strictly to this member card */}
+        {(spouses.length > 0 || subChildren.length > 0) && !branchOpen && (
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 space-y-1.5 text-xs">
+            {spouses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-[var(--text-muted)]">
+                  {member.gender === 'female'
+                    ? isAr
+                      ? 'الزوج:'
+                      : 'Husband:'
+                    : isAr
+                      ? spouses.length > 1
+                        ? 'الزوجات:'
+                        : 'الزوجة:'
+                      : 'Spouse(s):'}
+                </span>
+                {spouses.map((sp) => (
+                  <span
+                    key={sp.id}
+                    className="px-2 py-0.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--accent-gold-line)]/60 font-semibold text-[var(--text-primary)]"
+                  >
+                    {sp.name}
+                    {sp.isDeceased ? (sp.gender === 'female' ? ' (رحمها الله)' : ' (رحمه الله)') : ''}
+                  </span>
+                ))}
+              </div>
+            )}
+            {subChildren.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-[var(--text-muted)]">
+                  {isAr ? `أبناء ${member.name}:` : `${member.name}'s children:`}
+                </span>
+                {subChildren.map((ch) => (
+                  <span
+                    key={ch.id}
+                    className="px-2 py-0.5 rounded-md bg-emerald-700/10 border border-emerald-700/20 font-semibold text-emerald-900 dark:text-emerald-200"
+                  >
+                    {ch.name}
+                    {typeof ch.manualAge === 'number' ? ` (${formatDigits(ch.manualAge, isAr)})` : ''}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Live Kids Stars & Prophet Videos Progress for Children */}
-        {isChildCard && (
+        {isChildCard && !member.isDeceased && (
           <div className="rounded-xl border border-[var(--accent-gold-line)]/70 bg-[var(--bg-surface)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-300 tabular-nums">
@@ -983,7 +1294,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                 </span>
               </span>
               {member.cheersCount > 0 && (
-                <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
                   <Heart className="w-3.5 h-3.5 fill-current" />
                   <span>{member.cheersCount}</span>
                 </span>
@@ -1000,22 +1311,63 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
           </div>
         )}
 
-        {/* Action buttons: Copy Smart Invite Link + Preview + Parent Controls */}
+        {/* Action buttons: Household Branch (Spouses & Children) + Link Account + Smart Invite + Controls */}
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button
             type="button"
-            onClick={() => handleCopyInvite(member)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              isCopied
-                ? 'bg-[var(--status-approved)] text-white'
-                : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] hover:opacity-90'
+            onClick={() => {
+              setExpandedBranchId(branchOpen ? null : member.id);
+              setSpouseDraftName('');
+              setSpouseDraftDeceased(false);
+              setChildDraftName('');
+              setChildDraftAge('');
+              setChildDraftSpouseId('');
+            }}
+            className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              branchOpen
+                ? 'border-[var(--accent-gold)] bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-gold)]'
             }`}
           >
-            {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{isCopied ? copy.inviteCopied : copy.copyInvite}</span>
+            <Users className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+            <span>
+              {isAr ? `أسرة ${member.name} (زواج وأبناء)` : `${member.name}'s Family`}
+            </span>
+            {branchOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
-          {tier !== 'adult' && (
+          {!member.isDeceased && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleCopyInvite(member)}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  isCopied
+                    ? 'bg-[var(--status-approved)] text-white'
+                    : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] hover:opacity-90'
+                }`}
+              >
+                {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{isCopied ? copy.inviteCopied : copy.copyInvite}</span>
+              </button>
+
+              {!member.linkedUid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpandedLinkId(linkOpen ? null : member.id);
+                    setLinkEmailDraft(member.inviteEmail || '');
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-emerald-700/35 bg-emerald-700/10 text-emerald-900 dark:text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-emerald-700/15"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'ربط بحساب موجود' : 'Link Account'}</span>
+                </button>
+              )}
+            </>
+          )}
+
+          {tier !== 'adult' && !member.isDeceased && (
             <>
               <button
                 type="button"
@@ -1024,11 +1376,6 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
               >
                 <Sliders className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
                 <span>{copy.customizeSections}</span>
-                {controlsOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
               </button>
 
               <button
@@ -1042,6 +1389,336 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             </>
           )}
         </div>
+
+        {/* Expandable: Direct Account-to-Account Bidirectional Linking */}
+        {linkOpen && !member.isDeceased && (
+          <div className="rounded-xl border border-emerald-700/30 bg-[var(--bg-surface)] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>
+                  {isAr
+                    ? `ربط بطاقة «${member.name}» بحسابه الفعلي على الزاهد`
+                    : `Link ${member.name}'s card to their Al-Zahid account`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpandedLinkId(null)}
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+              {isAr
+                ? 'أدخل البريد الإلكتروني المسجّل به قريبك على الزاهد، وسيصله طلب ربط فوري في شجرة عائلته — وبمجرد موافقته يظهر الربط تلقائياً عندكما معاً.'
+                : 'Enter their Al-Zahid email. They will receive a live link request in their Family Tree and both trees will sync reciprocally.'}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="email"
+                dir="ltr"
+                value={linkEmailDraft}
+                onChange={(e) => setLinkEmailDraft(e.target.value)}
+                placeholder="name@example.com"
+                className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)]"
+              />
+              <button
+                type="button"
+                disabled={sendingLinkId === member.id}
+                onClick={() => void handleSendAccountLinkInvite(member)}
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {sendingLinkId === member.id
+                    ? isAr
+                      ? 'جارٍ الإرسال...'
+                      : 'Sending...'
+                    : isAr
+                      ? 'إرسال طلب الربط'
+                      : 'Send Link Invite'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Expandable: Nested Household Card (Marital Status + Unlimited Spouses + Sub-Children + Deceased Toggle) */}
+        {branchOpen && (
+          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3.5 sm:p-4 space-y-4">
+            {/* Marital Status & Deceased Quick Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
+              <div className="inline-flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[var(--text-secondary)]">
+                  {isAr ? 'الحالة الاجتماعية:' : 'Status:'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    commitTreeState(
+                      updateFamilyMemberCard(treeState, member.id, { maritalStatus: 'single' })
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${
+                    !isMarried
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {member.gender === 'female' ? (isAr ? 'عزباء' : 'Single') : isAr ? 'أعزب' : 'Single'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    commitTreeState(
+                      updateFamilyMemberCard(treeState, member.id, { maritalStatus: 'married' })
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${
+                    isMarried
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {member.gender === 'female' ? (isAr ? 'متزوجة' : 'Married') : isAr ? 'متزوج' : 'Married'}
+                </button>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(member.isDeceased)}
+                  onChange={(e) =>
+                    commitTreeState(
+                      updateFamilyMemberCard(treeState, member.id, { isDeceased: e.target.checked })
+                    )
+                  }
+                  className="w-4 h-4 accent-[var(--zahed-petrol)]"
+                />
+                <span>{deceasedLabel}</span>
+              </label>
+            </div>
+
+            {/* Spouses Section — Supports 1, 2, 3+ wives freely! */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                {member.gender === 'female'
+                  ? isAr
+                    ? `زوج ${member.name}`
+                    : `${member.name}'s Husband`
+                  : isAr
+                    ? `زوجة / زوجات ${member.name} (يمكنك إضافة زوجة أو أكثر)`
+                    : `${member.name}'s Spouse(s)`}
+              </div>
+
+              {spouses.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {spouses.map((sp, idx) => (
+                    <div
+                      key={sp.id}
+                      className="px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-2"
+                    >
+                      <span>
+                        {spouses.length > 1 && member.gender !== 'female' && isAr
+                          ? `الزوجة ${formatDigits(idx + 1, true)}: `
+                          : ''}
+                        {sp.name}
+                        {sp.isDeceased
+                          ? sp.gender === 'female'
+                            ? ' (رحمها الله)'
+                            : ' (رحمه الله)'
+                          : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commitTreeState(removeSpouseFromMember(treeState, member.id, sp.id))
+                        }
+                        aria-label={isAr ? 'حذف' : 'Remove'}
+                        className="text-[var(--text-muted)] hover:text-[var(--status-alert)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={spouseDraftName}
+                  onChange={(e) => setSpouseDraftName(e.target.value)}
+                  placeholder={isAr ? `اكتب اسم ال${spouseWord}...` : `Enter ${spouseWord} name...`}
+                  className="flex-1 min-w-[160px] min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)]"
+                />
+                <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={spouseDraftDeceased}
+                    onChange={(e) => setSpouseDraftDeceased(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[var(--zahed-petrol)]"
+                  />
+                  <span>{member.gender === 'female' ? (isAr ? 'رحمه الله' : 'Deceased') : isAr ? 'رحمها الله' : 'Deceased'}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!spouseDraftName.trim()) return;
+                    const next = addSpouseToMember(treeState, member.id, {
+                      name: spouseDraftName.trim(),
+                      gender: member.gender === 'female' ? 'male' : 'female',
+                      isDeceased: spouseDraftDeceased,
+                    });
+                    commitTreeState(next);
+                    setSpouseDraftName('');
+                    setSpouseDraftDeceased(false);
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAr ? `إضافة ${spouseWord}` : `Add ${spouseWord}`}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-Children Section belonging strictly to this member card */}
+            <div className="space-y-2.5 pt-3 border-t border-[var(--border-hairline)]">
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                {isAr
+                  ? `أبناء وبنات «${member.name}» (${formatDigits(subChildren.length, true)})`
+                  : `${member.name}'s Children (${subChildren.length})`}
+              </div>
+
+              {subChildren.length > 0 && (
+                <div className="space-y-1.5">
+                  {subChildren.map((ch) => {
+                    const motherObj = ch.spouseId ? spouses.find((s) => s.id === ch.spouseId) : undefined;
+                    const childCopied = copiedId === ch.id;
+                    return (
+                      <div
+                        key={ch.id}
+                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-[var(--text-primary)]">{ch.name}</span>
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                            {ch.gender === 'female' ? (isAr ? 'ابنة' : 'Daughter') : isAr ? 'ابن' : 'Son'}
+                          </span>
+                          {typeof ch.manualAge === 'number' && (
+                            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                              {formatDigits(ch.manualAge, isAr)} {copy.ageYears}
+                            </span>
+                          )}
+                          {motherObj && (
+                            <span className="text-[11px] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                              ({isAr ? `من ${motherObj.name}` : `of ${motherObj.name}`})
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopySubChildInvite(member, ch)}
+                            className={`min-h-[28px] px-2.5 py-0.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              childCopied
+                                ? 'bg-[var(--status-approved)] text-white'
+                                : 'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {childCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            <span>{childCopied ? (isAr ? 'نُسخ' : 'Copied') : isAr ? 'رابط دعوة' : 'Invite'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              commitTreeState(removeSubChildFromMember(treeState, member.id, ch.id))
+                            }
+                            aria-label={isAr ? 'حذف' : 'Remove'}
+                            className="p-1 text-[var(--text-muted)] hover:text-[var(--status-alert)] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={childDraftName}
+                  onChange={(e) => setChildDraftName(e.target.value)}
+                  placeholder={isAr ? 'اسم الابن أو الابنة...' : 'Child name...'}
+                  className="sm:col-span-5 min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)]"
+                />
+                <select
+                  value={childDraftGender}
+                  onChange={(e) => setChildDraftGender(e.target.value as FamilyMemberGender)}
+                  className="sm:col-span-2 min-h-[38px] px-2 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  <option value="male">{isAr ? 'ابن (ذكر)' : 'Son'}</option>
+                  <option value="female">{isAr ? 'ابنة (أنثى)' : 'Daughter'}</option>
+                </select>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={childDraftAge}
+                  onChange={(e) => setChildDraftAge(e.target.value)}
+                  placeholder={isAr ? 'السن' : 'Age'}
+                  className="sm:col-span-2 min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)] tabular-nums"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!childDraftName.trim()) return;
+                    const parsedAge = childDraftAge.trim() ? Number(childDraftAge) : undefined;
+                    const next = addSubChildToMember(treeState, member.id, {
+                      name: childDraftName.trim(),
+                      gender: childDraftGender,
+                      manualAge: Number.isFinite(parsedAge) ? parsedAge : undefined,
+                      spouseId: childDraftSpouseId || undefined,
+                    });
+                    commitTreeState(next);
+                    setChildDraftName('');
+                    setChildDraftAge('');
+                  }}
+                  className="sm:col-span-3 min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'إضافة ابن/ابنة' : 'Add Child'}</span>
+                </button>
+              </div>
+
+              {spouses.length > 1 && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[var(--text-muted)] font-semibold">
+                    {isAr ? 'يتبع للزوجة (اختياري):' : 'Mother (optional):'}
+                  </span>
+                  <select
+                    value={childDraftSpouseId}
+                    onChange={(e) => setChildDraftSpouseId(e.target.value)}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="">{isAr ? 'بدون تحديد' : 'Unspecified'}</option>
+                    {spouses.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Expandable Parent Section Controls */}
         {controlsOpen && tier !== 'adult' && (
@@ -1133,7 +1810,7 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
               maxLength={80}
               value={treeState.familyTitle}
               onChange={(e) =>
-                setTreeState(
+                commitTreeState(
                   saveFamilyTreeState({ ...treeState, familyTitle: e.target.value })
                 )
               }
@@ -1146,19 +1823,21 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
               htmlFor="zahed-owner-role"
               className="block text-xs font-semibold text-[var(--text-muted)]"
             >
-              {copy.myRoleInTree}
+              {isAr ? 'مكاني أنا في الشجرة (أب / ابن / أخ / أخت...)' : copy.myRoleInTree}
             </label>
             <select
               id="zahed-owner-role"
               value={treeState.ownerRoleKey}
-              onChange={(e) =>
-                setTreeState(
+              onChange={(e) => {
+                const nextRole = e.target.value as OwnerRoleKey;
+                commitTreeState(
                   saveFamilyTreeState({
                     ...treeState,
-                    ownerRoleKey: e.target.value as OwnerRoleKey,
+                    ownerRoleKey: nextRole,
+                    ownerGender: inferOwnerGenderFromRole(nextRole),
                   })
-                )
-              }
+                );
+              }}
               className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             >
               {OWNER_ROLE_KEYS.map((rk) => (
@@ -1169,6 +1848,55 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Incoming Bidirectional Family Link Invitations Inbox */}
+        {incomingInvites.length > 0 && (
+          <div className="rounded-2xl border-2 border-[var(--accent-gold)] bg-emerald-700/8 dark:bg-emerald-500/12 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? `طلبات ربط العائلة الواردة (${formatDigits(incomingInvites.length, true)})`
+                  : `Incoming Family Link Requests (${incomingInvites.length})`}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {incomingInvites.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="text-xs sm:text-sm text-[var(--text-primary)]">
+                    <span className="font-bold">{inv.senderName}</span>{' '}
+                    <span className="text-[var(--text-secondary)]">
+                      {isAr
+                        ? `يدعوك لربط حسابيكما في شجرة «${inv.familyTitle || 'العائلة'}»`
+                        : `invited you to link your accounts in "${inv.familyTitle || 'Family Tree'}"`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={respondingInviteId === inv.id}
+                      onClick={() => void handleRespondIncoming(inv, 'accepted')}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {isAr ? 'قبول والربط المتبادل' : 'Accept & Link'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={respondingInviteId === inv.id}
+                      onClick={() => void handleRespondIncoming(inv, 'declined')}
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
+                    >
+                      {isAr ? 'تجاهل' : 'Decline'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Clean 2x2 Mobile / 4-Column Desktop Tabs — ZERO Truncation! */}
         <div
@@ -1340,30 +2068,106 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                   <span>{copy.peersRow}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-2xl border-2 border-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)] bg-[var(--zahed-petrol)]/5 dark:bg-[var(--zahed-gold)]/10 p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-full bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center font-editorial text-xl font-bold shrink-0">
-                        {treeState.ownerName.charAt(0).toUpperCase()}
+                  <div className="rounded-2xl border-2 border-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)] bg-[var(--zahed-petrol)]/5 dark:bg-[var(--zahed-gold)]/10 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center font-editorial text-xl font-bold shrink-0">
+                          {treeState.ownerName.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                            {treeState.ownerName}
+                          </h4>
+                          <p className="text-xs font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                            {copy.selfBadge} ·{' '}
+                            {OWNER_ROLE_LABELS[treeState.ownerRoleKey][locale] ||
+                              OWNER_ROLE_LABELS[treeState.ownerRoleKey].en}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
-                          {treeState.ownerName}
-                        </h4>
-                        <p className="text-xs font-semibold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                          {copy.selfBadge} ·{' '}
-                          {OWNER_ROLE_LABELS[treeState.ownerRoleKey][locale] ||
-                            OWNER_ROLE_LABELS[treeState.ownerRoleKey].en}
-                        </p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOwnerSpouseOpen((v) => !v)}
+                        className="min-h-[34px] px-2.5 py-1 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                        <span>
+                          {treeState.ownerGender === 'female'
+                            ? isAr
+                              ? 'الزوج'
+                              : 'Spouse'
+                            : isAr
+                              ? 'زوجة / زوجات'
+                              : 'Spouse(s)'}
+                        </span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSubTab('add')}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                    >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>{copy.tabAdd}</span>
-                    </button>
+
+                    {(treeState.ownerSpouses || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(treeState.ownerSpouses || []).map((sp, i) => (
+                          <span
+                            key={sp.id}
+                            className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                          >
+                            <span>
+                              {(treeState.ownerSpouses || []).length > 1 &&
+                              treeState.ownerGender !== 'female' &&
+                              isAr
+                                ? `الزوجة ${formatDigits(i + 1, true)}: `
+                                : ''}
+                              {sp.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                commitTreeState(removeSpouseFromOwner(treeState, sp.id))
+                              }
+                              className="text-[var(--text-muted)] hover:text-[var(--status-alert)] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {ownerSpouseOpen && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={ownerSpouseDraft}
+                          onChange={(e) => setOwnerSpouseDraft(e.target.value)}
+                          placeholder={
+                            treeState.ownerGender === 'female'
+                              ? isAr
+                                ? 'اسم الزوج...'
+                                : 'Husband name...'
+                              : isAr
+                                ? 'اسم الزوجة (يمكن إضافة أكثر من زوجة)...'
+                                : 'Wife name...'
+                          }
+                          className="flex-1 min-h-[36px] px-3 py-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!ownerSpouseDraft.trim()) return;
+                            commitTreeState(
+                              addSpouseToOwner(treeState, {
+                                name: ownerSpouseDraft.trim(),
+                                gender: treeState.ownerGender === 'female' ? 'male' : 'female',
+                              })
+                            );
+                            setOwnerSpouseDraft('');
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer"
+                        >
+                          {isAr ? 'إضافة' : 'Add'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                   {peers.map(renderMemberCard)}
                 </div>
@@ -1525,6 +2329,55 @@ export const FamilyTreeWorkspace: React.FC<FamilyTreeWorkspaceProps> = ({
                 placeholder="8"
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none tabular-nums"
               />
+            </div>
+
+            {/* Marital Status & Deceased (رحمه الله / رحمها الله) options on creation */}
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  {isAr ? 'الحالة الاجتماعية:' : 'Marital status:'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNewMaritalStatus('single')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                    newMaritalStatus === 'single'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {newGender === 'female' ? (isAr ? 'عزباء' : 'Single') : isAr ? 'أعزب' : 'Single'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewMaritalStatus('married')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                    newMaritalStatus === 'married'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {newGender === 'female' ? (isAr ? 'متزوجة' : 'Married') : isAr ? 'متزوج' : 'Married'}
+                </button>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newIsDeceased}
+                  onChange={(e) => setNewIsDeceased(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--zahed-petrol)]"
+                />
+                <span>
+                  {newGender === 'female'
+                    ? isAr
+                      ? 'متوفاة (رحمها الله)'
+                      : 'Deceased (May Allah have mercy on her)'
+                    : isAr
+                      ? 'متوفى (رحمه الله)'
+                      : 'Deceased (May Allah have mercy on him)'}
+                </span>
+              </label>
             </div>
           </div>
 

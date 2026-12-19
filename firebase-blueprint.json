@@ -990,6 +990,149 @@
         }
       },
       "required": ["code", "title", "dedication", "creatorName", "targetDays", "completedCount", "juzClaims", "createdAt", "updatedAt"]
+    },
+    "UserFamilyTree": {
+      "title": "UserFamilyTree",
+      "description": "Private cloud-synced family tree workspace isolated strictly to the signed-in owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["main"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "familyTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "treeDedication": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerRoleKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "stateJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "familyTitle", "ownerName", "ownerRoleKey", "stateJson", "updatedAt"]
+    },
+    "FamilyLinkInvite": {
+      "title": "FamilyLinkInvite",
+      "description": "Bidirectional account-to-account family link invitation with strict sender/recipient scoping and zero sender email exposure.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderGender": {
+          "type": "string",
+          "enum": ["male", "female"]
+        },
+        "senderRoleKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "recipientEmailLower": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "relationFromSender": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "reciprocalRelation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "memberCardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "familyTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "acceptedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "acceptedByName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "senderUid",
+        "senderName",
+        "senderGender",
+        "senderRoleKey",
+        "recipientName",
+        "recipientEmailLower",
+        "relationFromSender",
+        "reciprocalRelation",
+        "memberCardId",
+        "familyTitle",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1008,6 +1151,10 @@
     "/users/{userId}/reading_progress/{sectionId}": {
       "schema": { "$ref": "#/entities/UserReadingProgress" },
       "description": "Personal cloud-synced Continue Where You Left Off reading checkpoints owned by userId."
+    },
+    "/users/{userId}/family_tree/{docId}": {
+      "schema": { "$ref": "#/entities/UserFamilyTree" },
+      "description": "Private cloud-synced Family Tree workspace owned strictly by userId."
     },
     "/roles/{userId}": {
       "schema": { "$ref": "#/entities/RoleAssignment" },
@@ -1056,6 +1203,10 @@
     "/group_khatmahs/{code}": {
       "schema": { "$ref": "#/entities/GroupKhatmah" },
       "description": "Shareable 30-Juz Group Quran Khatmah rooms synced in real time via secret link code."
+    },
+    "/family_link_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/FamilyLinkInvite" },
+      "description": "Bidirectional family link invitations scoped strictly to sender and invited recipient."
     }
   }
 }

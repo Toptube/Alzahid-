@@ -10,6 +10,8 @@
  * and stream online-only, or clear cached audio files in one click.
  */
 
+import { isDataSaverEnabled } from './dataSaverService';
+
 export const AUTO_CACHE_PREF_KEY = 'zahed_auto_cache_audio_v1';
 const AUTO_AUDIO_CACHE_NAME = 'zahed-auto-audio-v1';
 const ALL_AUDIO_CACHE_BUCKETS = [
@@ -97,22 +99,24 @@ export async function resolvePlayableAudioUrl(url: string): Promise<{ src: strin
   }
 
   try {
-    const cache = await caches.open(AUTO_AUDIO_CACHE_NAME);
-    const cachedRes = await cache.match(url);
-    if (cachedRes) {
-      const blob = await cachedRes.blob();
-      if (blob.size > 0) {
-        const blobUrl = URL.createObjectURL(blob);
-        activeBlobUrls.set(url, blobUrl);
-        return { src: blobUrl, fromCache: true };
+    for (const bucket of ALL_AUDIO_CACHE_BUCKETS) {
+      const cache = await caches.open(bucket);
+      const cachedRes = await cache.match(url);
+      if (cachedRes) {
+        const blob = await cachedRes.blob();
+        if (blob.size > 0) {
+          const blobUrl = URL.createObjectURL(blob);
+          activeBlobUrls.set(url, blobUrl);
+          return { src: blobUrl, fromCache: true };
+        }
       }
     }
   } catch {
     // fallback to online URL
   }
 
-  // Trigger silent background caching if user opted into Auto-Cache on Listen
-  if (isAutoCacheAudioEnabled()) {
+  // Trigger silent background caching only when online, auto-cache is ON, and Data Saver is OFF
+  if (navigator.onLine && isAutoCacheAudioEnabled() && !isDataSaverEnabled()) {
     void cacheAudioUrlInBackground(url);
   }
 
@@ -121,15 +125,18 @@ export async function resolvePlayableAudioUrl(url: string): Promise<{ src: strin
 
 export async function cacheAudioUrlInBackground(url: string): Promise<boolean> {
   if (!url || !isAutoCacheAudioEnabled()) return false;
-  if (typeof window === 'undefined' || !('caches' in window)) return false;
+  if (typeof window === 'undefined' || !('caches' in window) || !navigator.onLine) return false;
+  if (isDataSaverEnabled()) return false;
   if (inFlightUrls.has(url)) return false;
   inFlightUrls.add(url);
 
   try {
-    const cache = await caches.open(AUTO_AUDIO_CACHE_NAME);
-    const already = await cache.match(url);
-    if (already) return true;
+    for (const bucket of ALL_AUDIO_CACHE_BUCKETS) {
+      const existingCache = await caches.open(bucket);
+      if (await existingCache.match(url)) return true;
+    }
 
+    const cache = await caches.open(AUTO_AUDIO_CACHE_NAME);
     const res = await fetch(url, { mode: 'cors' });
     if (res.ok) {
       await cache.put(url, res.clone());

@@ -1260,11 +1260,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
       label: isAr ? 'ملفي الشخصي' : 'My Profile',
       icon: <UserIcon className="w-4 h-4" />,
     },
-    {
-      id: 'family',
-      label: familyTabLabel,
-      icon: <GitBranch className="w-4 h-4" />,
-    },
     ...(isSuperAdmin
       ? [
           {
@@ -1283,6 +1278,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
       id: 'security',
       label: isAr ? 'اختبار الأمان' : 'Security Check',
       icon: <ShieldCheck className="w-4 h-4" />,
+    },
+    {
+      id: 'family',
+      label: familyTabLabel,
+      icon: <GitBranch className="w-4 h-4" />,
     },
   ];
 
@@ -1630,33 +1630,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           </form>
 
           <div className="lg:col-span-5 space-y-5">
-          {familyMembersCount === 0 && (
-            <div className="rounded-2xl border border-[var(--accent-gold)] bg-[var(--bg-surface)] p-5 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
-                  <GitBranch className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
-                    {isAr ? 'ابدأ شجرة عائلتك على الزاهد' : 'Start Your Family Tree on Al-Zahid'}
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {isAr
-                      ? 'أضف أبناءك وأقاربك وأرسل لكل واحد رابط دعوة ذكي يناسب عمره، مع دردشة عائلية خاصة ١٠٠٪ ومتابعة نجوم البراعم.'
-                      : 'Add children and relatives, send age-smart invite links, track Kids Stars, and enjoy a 100% private family chat.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('family')}
-                className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <GitBranch className="w-4 h-4" />
-                <span>{isAr ? 'افتح شجرة العائلة الآن' : 'Open Family Tree Now'}</span>
-              </button>
-            </div>
-          )}
           <AutoCacheAudioSettingCard />
 
           {/* Optional Hands-Free Accessible Voice Mode Setting Card (Synced with Rafiqi) */}
@@ -1780,6 +1753,41 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
               </div>
             </dl>
           </div>
+          </div>
+
+          {/* Family Tree Card — Positioned cleanly at the VERY BOTTOM of Account Settings */}
+          <div className="lg:col-span-12 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+                <GitBranch className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                  {isAr ? 'إعداد شجرة العائلة وربط الحسابات' : 'Family Tree & Account Linking'}
+                </h3>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {isAr
+                    ? 'حدّد موقعك في العائلة وأنشئ بطاقة مستقلة لكل فرد بزوجاته وأبنائه، مع إمكانية الربط المتبادل بحساباتهم الفعلية على الزاهد.'
+                    : 'Set your place in the family, create cards for each relative with their spouses and children, and link accounts bidirectionally.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('family')}
+              className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer hover:opacity-90"
+            >
+              <GitBranch className="w-4 h-4" />
+              <span>
+                {familyMembersCount > 0
+                  ? isAr
+                    ? `فتح شجرة العائلة (${familyMembersCount})`
+                    : `Open Family Tree (${familyMembersCount})`
+                  : isAr
+                    ? 'افتح شجرة العائلة الآن'
+                    : 'Open Family Tree Now'}
+              </span>
+            </button>
           </div>
         </section>
       )}

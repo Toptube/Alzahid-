@@ -107,6 +107,7 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'family-community',
   'yaqeen-tracks',
   'kids',
+  'stories-world',
   'yalla-nalab',
   'school-radio',
   'library-studio',
@@ -217,15 +218,66 @@ interface CmsContextValue {
 
 const CmsContext = createContext<CmsContextValue | null>(null);
 
+const CMS_OFFLINE_SNAPSHOT_KEY = 'zahed_cms_snapshot_v1';
+
+function loadCachedCmsSnapshot(): {
+  settings: CmsSiteSettings;
+  publishedPages: CmsPageRecord[];
+} | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CMS_OFFLINE_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      settings?: CmsSiteSettings;
+      publishedPages?: CmsPageRecord[];
+    };
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      settings: parsed.settings
+        ? {
+            ...DEFAULT_CMS_SETTINGS,
+            ...parsed.settings,
+            theme: { ...DEFAULT_CMS_THEME, ...(parsed.settings.theme || {}) },
+            menu: { ...DEFAULT_CMS_MENU, ...(parsed.settings.menu || {}) },
+            globalButtons: Array.isArray(parsed.settings.globalButtons)
+              ? parsed.settings.globalButtons
+              : [],
+          }
+        : DEFAULT_CMS_SETTINGS,
+      publishedPages: Array.isArray(parsed.publishedPages) ? parsed.publishedPages : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedCmsSnapshot(settings: CmsSiteSettings, publishedPages: CmsPageRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(
+      CMS_OFFLINE_SNAPSHOT_KEY,
+      JSON.stringify({ settings, publishedPages, savedAt: Date.now() })
+    );
+  } catch {
+    // ignore quota errors
+  }
+}
+
 export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { authReady, user, profile, role, isVerified, isSuperAdmin, writeAuditLog } = useAuth();
   const isStaffEditor = isVerified && (role === 'super_admin' || role === 'editor');
   const isStaffReviewer = isVerified && (role === 'super_admin' || role === 'reviewer');
   const canReadAllCms = isStaffEditor || isStaffReviewer;
 
-  const [cmsLoading, setCmsLoading] = useState(true);
-  const [settings, setSettings] = useState<CmsSiteSettings>(DEFAULT_CMS_SETTINGS);
-  const [publishedPages, setPublishedPages] = useState<CmsPageRecord[]>([]);
+  const initialSnap = useMemo(() => loadCachedCmsSnapshot(), []);
+  const [cmsLoading, setCmsLoading] = useState(!initialSnap);
+  const [settings, setSettings] = useState<CmsSiteSettings>(
+    initialSnap?.settings || DEFAULT_CMS_SETTINGS
+  );
+  const [publishedPages, setPublishedPages] = useState<CmsPageRecord[]>(
+    initialSnap?.publishedPages || []
+  );
   const [allPages, setAllPages] = useState<CmsPageRecord[]>([]);
   const [mediaLibrary, setMediaLibrary] = useState<CmsMediaRecord[]>([]);
   const [revisions, setRevisions] = useState<CmsRevisionRecord[]>([]);
@@ -340,7 +392,13 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [settings.theme]);
 
   const refreshPublicCms = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setCmsLoading(false);
+      return;
+    }
     setCmsLoading(true);
+    let latestSettings: CmsSiteSettings | null = null;
+    let latestPages: CmsPageRecord[] | null = null;
     try {
       // 1. Site settings
       try {
@@ -392,13 +450,14 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             parsedMenu.encyclopediaOrder = filtered;
           }
           const parsedButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
-          setSettings({
+          latestSettings = {
             theme: parsedTheme,
             menu: parsedMenu,
             globalButtons: parsedButtons,
             updatedBy: data.updatedBy ? String(data.updatedBy) : undefined,
             updatedAt: formatTs(data.updatedAt),
-          });
+          };
+          setSettings(latestSettings);
         }
       } catch (err) {
         console.warn('CMS settings load fallback to defaults:', err);
@@ -416,9 +475,18 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .map((d) => parseCmsPageDoc(d.id, d.data() as Record<string, unknown>))
           .filter((p) => p.rightsStatus !== 'needs_permission')
           .sort((a, b) => a.order - b.order);
+        latestPages = list;
         setPublishedPages(list);
       } catch (err) {
         console.warn('CMS published pages load skipped:', err);
+      }
+
+      if (latestSettings || latestPages) {
+        const prevSnap = loadCachedCmsSnapshot();
+        saveCachedCmsSnapshot(
+          latestSettings || prevSnap?.settings || DEFAULT_CMS_SETTINGS,
+          latestPages || prevSnap?.publishedPages || []
+        );
       }
     } finally {
       setCmsLoading(false);
@@ -427,6 +495,11 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     refreshPublicCms();
+    const onOnline = () => {
+      void refreshPublicCms();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, [refreshPublicCms]);
 
   const loadStaffCmsData = useCallback(async () => {

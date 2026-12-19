@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Heart,
   Layers,
   MoonStar,
@@ -16,6 +17,7 @@ import {
   ScrollText,
   Search,
   Star,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +33,7 @@ import {
   BEDTIME_ILLUSTRATIONS,
   BEDTIME_TALES,
   BEDTIME_UI_9,
+  GRANDPA_HEAD_ICON_URL,
   GRANDPA_PORTRAIT_URL,
   type BedtimeCategory,
   type BedtimeTaleItem,
@@ -43,7 +46,6 @@ import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import {
-  prefetchHumanTtsSegment,
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
@@ -51,7 +53,16 @@ import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
 import { GrandpaStoriesPanel } from './GrandpaStoriesPanel';
+import {
+  downloadKidsOfflinePack,
+  formatStorageSize,
+  getKidsOfflinePackStatus,
+  STORAGE_UPDATED_EVENT,
+  type KidsOfflinePackProgress,
+  type KidsOfflinePackStatus,
+} from '../../lib/dataSaverService';
 
 const FINISHED_TALES_KEY = 'zahed_kids_bedtime_finished_v1';
 const BRAAEM_DONE_KEY = 'zahed_braaem_grandpa_done_v1';
@@ -115,10 +126,10 @@ const UNIFIED_WORLD_TALES: UnifiedCatalogEntry[] = [
     })
   ),
   ...BEDTIME_TALES.map(
-    (tale): UnifiedCatalogEntry => ({
+    (tale, idx): UnifiedCatalogEntry => ({
       kind: 'bedtime',
       id: tale.id,
-      order: tale.order,
+      order: BRAAEM_GRANDPA_STORIES.length + idx + 1,
       category: tale.category,
       durationMin: tale.durationMin,
       coverImage: BEDTIME_ILLUSTRATIONS[tale.illustrationKey] || ALZAHID_BUDS_HERO_URL,
@@ -272,6 +283,47 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
   const [resumeCp, setResumeCp] = useState<BedtimeResumeCheckpoint | null>(() =>
     loadResumeCheckpoint()
   );
+  const [offlinePack, setOfflinePack] = useState<KidsOfflinePackStatus | null>(null);
+  const [packProgress, setPackProgress] = useState<KidsOfflinePackProgress | null>(null);
+  const [downloadingPack, setDownloadingPack] = useState(false);
+  const packAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const refreshPack = async () => {
+      const status = await getKidsOfflinePackStatus();
+      if (mounted) setOfflinePack(status);
+    };
+    void refreshPack();
+    const onStorageUpdated = () => void refreshPack();
+    window.addEventListener(STORAGE_UPDATED_EVENT, onStorageUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener(STORAGE_UPDATED_EVENT, onStorageUpdated);
+      packAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handleDownloadKidsPack = async () => {
+    if (downloadingPack) return;
+    const ctrl = new AbortController();
+    packAbortRef.current = ctrl;
+    setDownloadingPack(true);
+    try {
+      const result = await downloadKidsOfflinePack(
+        (prog) => setPackProgress(prog),
+        ctrl.signal
+      );
+      setOfflinePack(result);
+    } finally {
+      setDownloadingPack(false);
+      packAbortRef.current = null;
+    }
+  };
+
+  const handleCancelKidsPack = () => {
+    packAbortRef.current?.abort();
+  };
 
   useEffect(() => {
     if (initialTaleId) {
@@ -360,20 +412,8 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
     return () => window.removeEventListener(HANDSFREE_PAGE_CONTROL_EVENT, onPageControl);
   }, [activeTale]);
 
-  // Silent background audio pre-warming for INSTANT playback when clicking Listen!
-  useEffect(() => {
-    if (!activeTale) return;
-    const safeIdx = Math.min(chapterIdx, Math.max(0, activeTale.chapters.length - 1));
-    const ch = activeTale.chapters[safeIdx];
-    if (!ch) return;
-    const sampleText = isAr
-      ? `${ch.chapterTitleAr}. ${ch.textAr}`
-      : `${ch.chapterTitleEn}. ${ch.textEn}`;
-    const timer = window.setTimeout(() => {
-      prefetchHumanTtsSegment(sampleText, locale, 'kids');
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [activeTale, chapterIdx, isAr, locale]);
+  // Zero-waste mobile data: audio is fetched on-demand only when user taps Listen,
+  // and permanently cached in Cache Storage (zahed-tts-audio-v1) for 0-byte offline replay.
 
   // Synchronized auto-page-turn: automatically flip to the active chapter as the narrator moves forward (all 9 languages!)
   useEffect(() => {
@@ -787,13 +827,16 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                 </span>
               )}
 
-              <SpeakArabicButton
-                id={`bedtime_full_${activeTale.id}_${locale}`}
-                textAr={`${activeTale.title.ar}. ${activeTale.chapters.map((c) => `${c.chapterTitleAr}. ${c.textAr}`).join(' ')}`}
-                segments={fullTaleSegments}
-                speechLang={locale}
-                voiceStyle="kids"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <SpeakArabicButton
+                  id={`bedtime_full_${activeTale.id}_${locale}`}
+                  textAr={`${activeTale.title.ar}. ${activeTale.chapters.map((c) => `${c.chapterTitleAr}. ${c.textAr}`).join(' ')}`}
+                  segments={fullTaleSegments}
+                  speechLang={locale}
+                  voiceStyle="kids"
+                />
+                <BedtimeSleepTimerControl />
+              </div>
             </div>
 
             {viewMode === 'scroll' ? (
@@ -992,26 +1035,32 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
   return (
     <div ref={topRef} className="space-y-6">
       {/* Sleek, Playful World of Tales Header (All 36 Illustrated Grandpa Hussam Stories) */}
-      <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[#0c2235] text-white overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[#0d3532] text-white overflow-hidden shadow-sm">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-4 relative h-[155px] sm:h-[190px] lg:h-auto lg:min-h-[185px] bg-[#081726]">
+          <div className="lg:col-span-4 relative h-[155px] sm:h-[190px] lg:h-auto lg:min-h-[185px] bg-[#0a2926]">
             <img
               src={BEDTIME_ILLUSTRATIONS.lantern_circle}
               alt={ui.heading}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover lg:absolute lg:inset-0"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0c2235]/85 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:to-[#0c2235]/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0d3532]/85 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:to-[#0d3532]/35" />
           </div>
 
           <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="font-editorial text-lg sm:text-xl font-bold leading-snug inline-flex items-center gap-2">
-                  <MoonStar className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
-                  <span>{ui.heading}</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-white/80 mt-0.5">{ui.subtitle}</p>
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={GRANDPA_HEAD_ICON_URL}
+                  alt={isAr ? 'جدو حسام الزاهد' : 'Grandpa Hussam Al-Zahid'}
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-[var(--zahed-gold)]/75 bg-[#faf6ec] shadow-sm shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="font-editorial text-lg sm:text-xl font-bold leading-snug inline-flex items-center gap-2">
+                    <span>{ui.heading}</span>
+                  </h3>
+                  <p className="text-xs sm:text-sm text-white/80 mt-0.5">{ui.subtitle}</p>
+                </div>
               </div>
 
               <div className="rounded-xl bg-white/10 px-3 py-1.5 text-center shrink-0">
@@ -1095,6 +1144,67 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                   className="w-full min-h-[38px] ps-9 pe-3 rounded-xl bg-white/12 border border-white/15 text-xs sm:text-sm text-white placeholder:text-white/60 focus:outline-none focus:border-[var(--zahed-gold)]"
                 />
               </div>
+
+              {/* 1-Tap Kids Stories Offline Pack Strip */}
+              {offlinePack?.supported && (
+                <div className="rounded-xl border border-white/15 bg-white/8 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {offlinePack.isComplete && !downloadingPack ? (
+                      <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#f4d78b]">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {isAr
+                            ? `كل الحواديت والرسومات جاهزة أوفلاين بدون نت (${formatStorageSize(offlinePack.bytes, true)})`
+                            : `All stories & illustrations saved offline (${formatStorageSize(offlinePack.bytes, false)})`}
+                        </span>
+                      </div>
+                    ) : downloadingPack && packProgress ? (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-white/90 tabular-nums">
+                          <span>
+                            {isAr ? 'جارٍ تجهيز حزمة حواديت الأطفال أوفلاين...' : 'Saving Kids Stories offline...'}
+                          </span>
+                          <span>
+                            {formatDigits(packProgress.completed, isAr)} / {formatDigits(packProgress.total, isAr)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                          <div
+                            className="h-full bg-[var(--zahed-gold)] transition-all duration-200"
+                            style={{ width: `${packProgress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] sm:text-xs text-white/85 font-medium">
+                        {isAr
+                          ? 'حزمة حواديت الأطفال أوفلاين: احفظ كل الرسومات بضغطة واحدة (~٢.٧ م.ب) للعمل بدون إنترنت.'
+                          : 'Kids Offline Pack: Save all story artwork in one tap (~2.7 MB) for offline reading.'}
+                      </div>
+                    )}
+                  </div>
+
+                  {downloadingPack ? (
+                    <button
+                      type="button"
+                      onClick={handleCancelKidsPack}
+                      className="min-h-[32px] px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إيقاف' : 'Cancel'}</span>
+                    </button>
+                  ) : !offlinePack.isComplete ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadKidsPack()}
+                      className="min-h-[32px] px-3 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] hover:opacity-95 text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-opacity"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'تحميل للحفظ أوفلاين' : 'Save Offline'}</span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
             </div>
           </div>
         </div>

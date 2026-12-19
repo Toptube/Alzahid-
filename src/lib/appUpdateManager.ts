@@ -1,23 +1,31 @@
 /**
- * PWA & Browser Cache Auto-Update + One-Tap Hard Refresh Manager
+ * PWA & Browser Cache Auto-Update + Safe Connectivity-Verified Refresh Manager
  *
- * - Automatically checks for new Service Worker builds on app launch,
- *   when returning from background (visibilitychange / focus), and on reconnect.
- * - Seamlessly reloads once when a new Service Worker takes control so installed
- *   PWAs pick up updates immediately without closing and reopening 4-5 times.
- * - Provides `forceRefreshAndClearAppCache()` for the top-bar refresh icon:
- *   clears stale app-shell / Workbox caches & unregisters old SWs while
- *   PRESERVING user data (localStorage, IndexedDB) and downloaded Quran/Adhan audio.
+ * - Automatically checks for new Service Worker builds when online (launch, resume, reconnect).
+ * - Preserves ALL user offline caches (Quran text/tafsir/audio, Mushaf, Adhan, Ibtihalat,
+ *   Rare Concerts, Story TTS narration, Media, Fonts) so users NEVER re-download on mobile data.
+ * - `forceRefreshAndClearAppCache()` ALWAYS verifies real server connectivity FIRST before
+ *   clearing any app-shell cache, so weak or dropped internet NEVER wipes the open page!
  */
 
 const RELOAD_GUARD_KEY = 'zahed_sw_auto_reloaded_at';
 const REFRESH_PARAM = '_refresh';
-const MIN_CHECK_INTERVAL_MS = 45_000;
+const MIN_CHECK_INTERVAL_MS = 60_000;
 
-// Caches that store user-downloaded audio media and must NOT be wiped on app refresh
+// Caches that store user/content offline assets and must NEVER be wiped on app refresh
 const PRESERVED_CACHE_NAMES = new Set<string>([
   'zahid-mushaf-audio-v1',
   'zahed-adhan-audio-v1',
+  'zahed-quran-data-v1',
+  'zahed-quran-api-v1',
+  'zahed-quran-audio-v1',
+  'zahed-auto-audio-v1',
+  'zahed-ibtihalat-audio-v1',
+  'zahed-rare-concerts-v1',
+  'zahed-tts-audio-v1',
+  'zahed-media-cache-v1',
+  'google-fonts-cache',
+  'gstatic-fonts-cache',
 ]);
 
 let updaterInitialized = false;
@@ -60,6 +68,7 @@ function cleanRefreshQueryParam() {
 }
 
 function safeReloadOnce() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   try {
     const now = Date.now();
     const lastStr = sessionStorage.getItem(RELOAD_GUARD_KEY);
@@ -163,20 +172,16 @@ export function initAutoAppUpdater(): void {
     })
     .catch(() => {});
 
-  // Check on startup shortly after first paint
+  // Check once on startup shortly after first paint (only when online)
   window.setTimeout(() => {
     void checkForServiceWorkerUpdate(true);
-  }, 1500);
+  }, 2000);
 
   // Check whenever user resumes the installed PWA from background or regains connectivity
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
       void checkForServiceWorkerUpdate(false);
     }
-  });
-
-  window.addEventListener('focus', () => {
-    void checkForServiceWorkerUpdate(false);
   });
 
   window.addEventListener('online', () => {
@@ -185,49 +190,89 @@ export function initAutoAppUpdater(): void {
 }
 
 /**
- * Clears stale app-shell / Workbox caches and unregisters outdated Service Workers
- * while keeping user settings, bookmarks, Khatmah progress, and downloaded Quran audio intact,
- * then performs a cache-busting reload to fetch the latest version immediately.
+ * Verifies real live server reachability before risking a cache clear or reload.
+ * Only called on explicit user Refresh tap — zero background data polling.
  */
-export async function forceRefreshAndClearAppCache(): Promise<void> {
-  if (typeof window === 'undefined') return;
-
+async function verifyLiveServerConnectivity(timeoutMs = 4500): Promise<boolean> {
+  if (typeof window === 'undefined' || !navigator.onLine) return false;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    // 1. Delete stale Cache Storage buckets (app shell, Workbox precache, old JS/CSS/HTML)
-    //    while preserving downloaded offline Quran & Adhan audio caches
+    const probeUrl = `/?_ping=${Date.now()}`;
+    const res = await fetch(probeUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return false;
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('text/html')) {
+      const sample = await res.text();
+      return sample.includes('<div id="root"') || sample.includes('<!doctype') || sample.includes('<html');
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export type SafeRefreshResult = 'reloading' | 'offline' | 'weak_network';
+
+/**
+ * Connectivity-verified safe refresh:
+ * 1. Immediately aborts if offline so the user's open offline page is NEVER lost.
+ * 2. Verifies a live server HTML response BEFORE deleting any cache or unregistering SWs.
+ * 3. Preserves all offline Quran, Mushaf, Adhan, Story TTS, Media & Font caches so mobile
+ *    data is never wasted re-downloading content.
+ */
+export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult> {
+  if (typeof window === 'undefined') return 'offline';
+  if (!navigator.onLine) return 'offline';
+
+  // Step 1: Confirm real server connectivity BEFORE clearing anything!
+  const reachable = await verifyLiveServerConnectivity(4500);
+  if (!reachable) {
+    return 'weak_network';
+  }
+
+  // Step 2: Clear ONLY stale app-shell / Workbox precache / route-chunk caches,
+  //         preserving all downloaded offline audio, TTS narration, Quran data, media, and fonts.
+  try {
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(
         keys
           .filter((key) => !PRESERVED_CACHE_NAMES.has(key))
-          .map((key) => caches.delete(key).catch(() => false)),
+          .map((key) => caches.delete(key).catch(() => false))
       );
     }
   } catch {
     // ignore cache deletion errors
   }
 
+  // Step 3: Trigger Service Worker update cleanly (prefer updating over blindly unregistering)
   try {
-    // 2. Unregister existing Service Workers so the browser fetches fresh HTML & SW on reload
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((reg) => reg.unregister().catch(() => false)));
+      for (const reg of regs) {
+        try {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch {
+          // ignore
+        }
+      }
     }
   } catch {
-    // ignore SW unregister errors
+    // ignore SW update errors
   }
 
-  try {
-    // 3. Prime the browser HTTP cache with a forced network revalidation of the document root
-    await fetch(window.location.pathname || '/', {
-      cache: 'reload',
-      credentials: 'same-origin',
-    }).catch(() => {});
-  } catch {
-    // ignore network errors (e.g. if offline)
-  }
-
-  // 4. Reload cleanly with a one-time cache-busting query param (auto-cleaned on startup)
+  // Step 4: Reload cleanly with a one-time cache-busting query param (auto-cleaned on startup)
   try {
     const url = new URL(window.location.href);
     url.searchParams.set(REFRESH_PARAM, String(Date.now()));
@@ -235,4 +280,5 @@ export async function forceRefreshAndClearAppCache(): Promise<void> {
   } catch {
     window.location.reload();
   }
+  return 'reloading';
 }

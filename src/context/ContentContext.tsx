@@ -229,14 +229,30 @@ interface ContentContextValue {
 
 const ContentContext = createContext<ContentContextValue | null>(null);
 
+const CONTENT_SNAPSHOT_KEY = 'zahed_content_snapshot_v1';
+
+function loadCachedPublishedEntries(): ContentEntryRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(CONTENT_SNAPSHOT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ContentEntryRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { authReady, user, profile, role, isVerified, isSuperAdmin, writeAuditLog } = useAuth();
   const isStaffEditor = isVerified && (role === 'super_admin' || role === 'editor');
   const isStaffReviewer = isVerified && (role === 'super_admin' || role === 'reviewer');
   const canReadAll = isStaffEditor || isStaffReviewer;
 
-  const [contentLoading, setContentLoading] = useState(true);
-  const [firestorePublished, setFirestorePublished] = useState<ContentEntryRecord[]>([]);
+  const initialCachedEntries = useMemo(() => loadCachedPublishedEntries(), []);
+  const [contentLoading, setContentLoading] = useState(initialCachedEntries.length === 0);
+  const [firestorePublished, setFirestorePublished] =
+    useState<ContentEntryRecord[]>(initialCachedEntries);
   const [staffFirestoreEntries, setStaffFirestoreEntries] = useState<ContentEntryRecord[]>([]);
 
   // Combine Firestore published entries with the verified foundational catalog
@@ -272,6 +288,10 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [canReadAll, firestorePublished, staffFirestoreEntries]);
 
   const refreshPublishedEntries = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setContentLoading(false);
+      return;
+    }
     try {
       const snap = await getDocs(
         query(
@@ -284,6 +304,11 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .map((d) => parseEntryDoc(d.id, d.data() as Record<string, unknown>))
         .filter((item) => item.rightsStatus !== 'needs_permission');
       setFirestorePublished(parsed);
+      try {
+        localStorage.setItem(CONTENT_SNAPSHOT_KEY, JSON.stringify(parsed));
+      } catch {
+        // ignore storage quota errors
+      }
     } catch {
       // keep current state cleanly if offline
     } finally {
@@ -293,6 +318,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const loadStaffEntries = useCallback(async () => {
     if (!canReadAll) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     try {
       const snap = await getDocs(query(collection(db, 'content_entries'), limit(400)));
       const list = snap.docs
@@ -306,6 +332,11 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     refreshPublishedEntries();
+    const onOnline = () => {
+      void refreshPublishedEntries();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, [refreshPublishedEntries]);
 
   useEffect(() => {

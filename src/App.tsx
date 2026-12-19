@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { RouteChunkBoundary, lazyWithRetry } from './lib/lazyWithRetry';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CmsProvider, useCms } from './context/CmsContext';
 import { ContentProvider } from './context/ContentContext';
@@ -24,49 +25,49 @@ import {
 } from './lib/readingProgressService';
 import { HomePage } from './pages/HomePage';
 
-const EncyclopediaLandingPage = lazy(() =>
+const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
 );
-const EntryDetailPage = lazy(() =>
+const EntryDetailPage = lazyWithRetry(() =>
   import('./pages/EntryDetailPage').then((m) => ({ default: m.EntryDetailPage }))
 );
-const MethodologyPage = lazy(() =>
+const MethodologyPage = lazyWithRetry(() =>
   import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
 );
-const SearchPage = lazy(() =>
+const SearchPage = lazyWithRetry(() =>
   import('./pages/SearchPage').then((m) => ({ default: m.SearchPage }))
 );
-const AccountPage = lazy(() =>
+const AccountPage = lazyWithRetry(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
 );
-const AdminCmsPage = lazy(() =>
+const AdminCmsPage = lazyWithRetry(() =>
   import('./pages/AdminCmsPage').then((m) => ({ default: m.AdminCmsPage }))
 );
-const CustomCmsPage = lazy(() =>
+const CustomCmsPage = lazyWithRetry(() =>
   import('./pages/CustomCmsPage').then((m) => ({ default: m.CustomCmsPage }))
 );
-const ScholarEncyclopediaPage = lazy(() =>
+const ScholarEncyclopediaPage = lazyWithRetry(() =>
   import('./pages/ScholarEncyclopediaPage').then((m) => ({ default: m.ScholarEncyclopediaPage }))
 );
-const IslamicRadioPage = lazy(() =>
+const IslamicRadioPage = lazyWithRetry(() =>
   import('./pages/IslamicRadioPage').then((m) => ({ default: m.IslamicRadioPage }))
 );
-const StandaloneCalculatorPage = lazy(() =>
+const StandaloneCalculatorPage = lazyWithRetry(() =>
   import('./pages/StandaloneCalculatorPage').then((m) => ({ default: m.StandaloneCalculatorPage }))
 );
-const ZahidMushafExperience = lazy(() =>
+const ZahidMushafExperience = lazyWithRetry(() =>
   import('./mushaf/mushafModule').then((m) => ({ default: m.ZahidMushafExperience }))
 );
-const CompanionModePage = lazy(() =>
+const CompanionModePage = lazyWithRetry(() =>
   import('./pages/CompanionModePage').then((m) => ({ default: m.CompanionModePage }))
 );
-const FamilyChallengePage = lazy(() =>
+const FamilyChallengePage = lazyWithRetry(() =>
   import('./pages/FamilyChallengePage').then((m) => ({ default: m.FamilyChallengePage }))
 );
-const PromoCardsPage = lazy(() =>
+const PromoCardsPage = lazyWithRetry(() =>
   import('./pages/PromoCardsPage').then((m) => ({ default: m.PromoCardsPage }))
 );
-const GroupKhatmahPage = lazy(() =>
+const GroupKhatmahPage = lazyWithRetry(() =>
   import('./pages/GroupKhatmahPage').then((m) => ({ default: m.GroupKhatmahPage }))
 );
 
@@ -234,7 +235,11 @@ const AppRouter: React.FC = () => {
     }
   };
 
-  return <Suspense fallback={<RouteLoadingFallback />}>{renderRoute()}</Suspense>;
+  return (
+    <RouteChunkBoundary resetKey={routePathKey}>
+      <Suspense fallback={<RouteLoadingFallback />}>{renderRoute()}</Suspense>
+    </RouteChunkBoundary>
+  );
 };
 
 export default function App() {

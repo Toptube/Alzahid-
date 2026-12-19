@@ -2675,8 +2675,24 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
 
   let frontendReadyPromise: Promise<void> = Promise.resolve();
 
+  const staticMiddleware = express.static(distDir, {
+    index: false,
+    setHeaders(res, filePath) {
+      const norm = filePath.replace(/\\/g, '/');
+      if (norm.endsWith('/sw.js') || norm.endsWith('/manifest.webmanifest') || norm.endsWith('/index.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/\/assets\/.+-[a-zA-Z0-9_-]{6,}\.(?:js|css)$/i.test(norm)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (/\.(?:webp|png|jpg|jpeg|svg|woff2?|ttf|ico)$/i.test(norm)) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      }
+    },
+  });
+
   if (serveStaticDist) {
-    app.use(express.static(distDir, { index: false, maxAge: '7d' }));
+    app.use(staticMiddleware);
   } else {
     // Initialize Vite asynchronously while Express is ALREADY listening on PORT
     frontendReadyPromise = (async () => {
@@ -2710,7 +2726,7 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
         return;
       }
       if (serveStaticDist) {
-        express.static(distDir, { index: false, maxAge: '7d' })(req, res, next);
+        staticMiddleware(req, res, next);
         return;
       }
       next();

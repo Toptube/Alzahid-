@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { RouteChunkBoundary, lazyWithRetry } from '../lib/lazyWithRetry';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,64 +23,64 @@ import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
 
-const QuranEncyclopediaWorkspace = lazy(() =>
+const QuranEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/quran/QuranEncyclopediaWorkspace').then((m) => ({ default: m.QuranEncyclopediaWorkspace }))
 );
-const TafsirEncyclopediaWorkspace = lazy(() =>
+const TafsirEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/tafsir/TafsirEncyclopediaWorkspace').then((m) => ({ default: m.TafsirEncyclopediaWorkspace }))
 );
-const HadithEncyclopediaWorkspace = lazy(() =>
+const HadithEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/hadith/HadithEncyclopediaWorkspace').then((m) => ({ default: m.HadithEncyclopediaWorkspace }))
 );
-const AdhkarEncyclopediaWorkspace = lazy(() =>
+const AdhkarEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/adhkar/AdhkarEncyclopediaWorkspace').then((m) => ({ default: m.AdhkarEncyclopediaWorkspace }))
 );
-const AlZahidStudioWorkspace = lazy(() =>
+const AlZahidStudioWorkspace = lazyWithRetry(() =>
   import('../components/studio/AlZahidStudioWorkspace').then((m) => ({ default: m.AlZahidStudioWorkspace }))
 );
-const AlZahidCommunityWorkspace = lazy(() =>
+const AlZahidCommunityWorkspace = lazyWithRetry(() =>
   import('../components/community/AlZahidCommunityWorkspace').then((m) => ({ default: m.AlZahidCommunityWorkspace }))
 );
-const IbtihalatTawashihStudio = lazy(() =>
+const IbtihalatTawashihStudio = lazyWithRetry(() =>
   import('../components/audio/IbtihalatTawashihStudio').then((m) => ({ default: m.IbtihalatTawashihStudio }))
 );
-const RareConcertsWorkspace = lazy(() =>
+const RareConcertsWorkspace = lazyWithRetry(() =>
   import('../components/audio/RareConcertsWorkspace').then((m) => ({ default: m.RareConcertsWorkspace }))
 );
-const FiqhEncyclopediaWorkspace = lazy(() =>
+const FiqhEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/fiqh/FiqhEncyclopediaWorkspace').then((m) => ({ default: m.FiqhEncyclopediaWorkspace }))
 );
-const ProphetsEncyclopediaWorkspace = lazy(() =>
+const ProphetsEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/prophets/ProphetsEncyclopediaWorkspace').then((m) => ({ default: m.ProphetsEncyclopediaWorkspace }))
 );
-const SeerahTimelineWorkspace = lazy(() =>
+const SeerahTimelineWorkspace = lazyWithRetry(() =>
   import('../components/seerah/SeerahTimelineWorkspace').then((m) => ({ default: m.SeerahTimelineWorkspace }))
 );
-const AlZahidBudsWorkspace = lazy(() =>
+const AlZahidBudsWorkspace = lazyWithRetry(() =>
   import('../components/buds/AlZahidBudsWorkspace').then((m) => ({ default: m.AlZahidBudsWorkspace }))
 );
-const TazkiyahTracksWorkspace = lazy(() =>
+const TazkiyahTracksWorkspace = lazyWithRetry(() =>
   import('../components/tazkiyah/TazkiyahTracksWorkspace').then((m) => ({ default: m.TazkiyahTracksWorkspace }))
 );
-const AqidahEncyclopediaWorkspace = lazy(() =>
+const AqidahEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/aqidah/AqidahEncyclopediaWorkspace').then((m) => ({ default: m.AqidahEncyclopediaWorkspace }))
 );
-const YaqeenProofsWorkspace = lazy(() =>
+const YaqeenProofsWorkspace = lazyWithRetry(() =>
   import('../components/yaqeen/YaqeenProofsWorkspace').then((m) => ({ default: m.YaqeenProofsWorkspace }))
 );
-const MiraclesEncyclopediaWorkspace = lazy(() =>
+const MiraclesEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/miracles/MiraclesEncyclopediaWorkspace').then((m) => ({ default: m.MiraclesEncyclopediaWorkspace }))
 );
-const ScholarsDirectoryWorkspace = lazy(() =>
+const ScholarsDirectoryWorkspace = lazyWithRetry(() =>
   import('../components/scholars/ScholarsDirectoryWorkspace').then((m) => ({ default: m.ScholarsDirectoryWorkspace }))
 );
-const HumanSocialSuiteWorkspace = lazy(() =>
+const HumanSocialSuiteWorkspace = lazyWithRetry(() =>
   import('../components/human/HumanSocialSuiteWorkspace').then((m) => ({ default: m.HumanSocialSuiteWorkspace }))
 );
-const MyLibraryPage = lazy(() =>
+const MyLibraryPage = lazyWithRetry(() =>
   import('./MyLibraryPage').then((m) => ({ default: m.MyLibraryPage }))
 );
-const SearchPage = lazy(() =>
+const SearchPage = lazyWithRetry(() =>
   import('./SearchPage').then((m) => ({ default: m.SearchPage }))
 );
 
@@ -343,6 +344,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {/* =====================================================================
           1. LIVE INTERACTIVE CORE WORKSPACES (IMMEDIATELY ABOVE THE FOLD!)
           ===================================================================== */}
+      <RouteChunkBoundary resetKey={`${effectiveSlug}_${hubResetKey}`}>
       <Suspense fallback={<WorkspaceLoadingFallback />}>
       {effectiveSlug === 'quran' && (
         <QuranEncyclopediaWorkspace
@@ -536,6 +538,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         />
       )}
       </Suspense>
+      </RouteChunkBoundary>
 
       {/* =====================================================================
           2. INTERACTIVE BRANCH BAR + DIRECT PUBLISHED ENTRIES
@@ -770,7 +773,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           </div>
 
           {selectedAgeTrack && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-1.5">
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3">
               <div className="text-xs font-semibold text-[var(--accent-secondary)]">
                 {selectedAgeTrack.range[lang]} · {selectedAgeTrack.approach[lang]}
               </div>
@@ -780,6 +783,56 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 {selectedAgeTrack.description[lang]}
               </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const branchMap: Record<string, string> = {
+                      'buds-3-5': 'bedtime',
+                      'buds-6-8': 'quran-stories',
+                      'buds-9-10': 'academy',
+                      'buds-11-12': 'yalla-nalab',
+                    };
+                    navigate({
+                      view: 'encyclopedia',
+                      slug: 'buds',
+                      branchId: branchMap[selectedAgeTrack.id] || 'bedtime',
+                    });
+                  }}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
+                >
+                  <span>
+                    {selectedAgeTrack.id === 'buds-3-5'
+                      ? isAr
+                        ? 'ابدأ بعالم الحواديت المصوّرة'
+                        : 'Start with World of Tales'
+                      : selectedAgeTrack.id === 'buds-6-8'
+                        ? isAr
+                          ? 'افتح قصص القرآن المصوّرة'
+                          : 'Open Illustrated Quran'
+                        : selectedAgeTrack.id === 'buds-9-10'
+                          ? isAr
+                            ? 'افتح قواعد ديني والمهام'
+                            : 'Open Faith & Missions'
+                          : isAr
+                            ? 'افتح تحدّيات يلا نلعب'
+                            : 'Open Let’s Play Challenges'}
+                  </span>
+                  <ForwardArrow className="w-3.5 h-3.5" />
+                </button>
+                {selectedAgeTrack.id === 'buds-11-12' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate({ view: 'encyclopedia', slug: 'youth' })}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer hover:border-[var(--zahed-gold)]"
+                  >
+                    <span>
+                      {isAr ? 'لعمر ١٣+ سنة: شباب الزاهد' : 'Ages 13+: Al-Zahid Youth'}
+                    </span>
+                    <ForwardArrow className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </section>

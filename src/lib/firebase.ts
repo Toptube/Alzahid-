@@ -5,7 +5,15 @@ import {
   GoogleAuthProvider,
   setPersistence,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -19,7 +27,24 @@ export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 
 const app = initializeApp(firebaseConfig);
 // CRITICAL: Pass firestoreDatabaseId for AI Studio Firestore Enterprise Edition
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Enable IndexedDB offline persistence so revisiting pages uses cached Firestore data with minimal mobile bandwidth
+function createPersistentFirestore(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createPersistentFirestore();
 export const auth = getAuth(app);
 setPersistence(auth, browserLocalPersistence).catch(() => {
   // Fallback safely if browser storage is restricted
