@@ -1561,12 +1561,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               onClick={() => navigate({ view: 'home' })}
               aria-label={t.brand.name}
               title={t.brand.name}
-              className="flex items-center gap-2 text-start cursor-pointer whitespace-nowrap shrink-0 rounded-lg py-0.5"
+              className="flex items-center gap-1.5 text-start cursor-pointer whitespace-nowrap shrink-0 rounded-lg py-0.5 px-0.5"
             >
               <BrandMark variant="icon" size="sm" />
-              <span className="hidden sm:inline font-editorial text-lg sm:text-xl font-bold tracking-tight text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] whitespace-nowrap shrink-0">
-                {t.brand.name}
-              </span>
             </button>
           </div>
 
@@ -1845,11 +1842,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           />
           <aside className="relative z-10 w-[86vw] max-w-xs h-full bg-[var(--bg-sidebar)] border-e border-[var(--border-hairline)] flex flex-col shadow-xl">
             <div className="h-16 px-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <BrandMark variant="icon" size="sm" />
-                <span className="font-editorial text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-                  {t.brand.name}
-                </span>
               </div>
               <button
                 type="button"

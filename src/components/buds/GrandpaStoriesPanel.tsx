@@ -9,12 +9,14 @@ import {
   ChevronRight,
   Clock,
   Layers,
+  Moon,
   Palette,
   Pencil,
   Play,
   RotateCcw,
   ScrollText,
   Star,
+  Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -43,6 +45,13 @@ import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEng
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import {
+  isWarmBedtimeModeActive,
+  loadBedtimeLightingPref,
+  saveBedtimeLightingPref,
+  subscribeBedtimeLighting,
+  type BedtimeLightingPref,
+} from '../../lib/budsBedtimeModeService';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
 
@@ -138,6 +147,20 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   const [doneIds, setDoneIds] = useState<string[]>(() => loadDoneIds());
   const [resumeCp, setResumeCp] = useState<ResumeCheckpoint | null>(() => loadResume());
   const [checkedPrompts, setCheckedPrompts] = useState<Record<string, boolean>>({});
+  const [bedtimePref, setBedtimePref] = useState<BedtimeLightingPref>(() =>
+    loadBedtimeLightingPref()
+  );
+  const warmNightMode = isWarmBedtimeModeActive(bedtimePref);
+
+  useEffect(() => {
+    return subscribeBedtimeLighting(setBedtimePref);
+  }, []);
+
+  const handleToggleWarmBedtime = () => {
+    const next: BedtimeLightingPref = warmNightMode ? 'off' : 'on';
+    setBedtimePref(next);
+    saveBedtimeLightingPref(next);
+  };
 
   useEffect(() => {
     if (!initialStoryId) return;
@@ -468,14 +491,16 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     idx: number
   ) => {
     const charMeta = BRAAEM_CHARACTERS[line.speaker] || BRAAEM_CHARACTERS.narrator;
-    const speakerColor = isDark ? charMeta.colorDark : charMeta.colorLight;
+    const speakerColor = warmNightMode || isDark ? charMeta.colorDark : charMeta.colorLight;
 
     return (
       <p
         key={idx}
         className={`text-[16px] sm:text-[18.5px] leading-[1.95] ${
           line.isTeaser
-            ? 'rounded-xl px-3.5 py-2 bg-[#2D5A27]/8 dark:bg-emerald-400/10 border border-[#2D5A27]/25 dark:border-emerald-400/25'
+            ? warmNightMode
+              ? 'rounded-xl px-3.5 py-2 bg-[#C9A24B]/12 border border-[#C9A24B]/35'
+              : 'rounded-xl px-3.5 py-2 bg-[#2D5A27]/8 dark:bg-emerald-400/10 border border-[#2D5A27]/25 dark:border-emerald-400/25'
             : ''
         }`}
       >
@@ -484,7 +509,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             {line.displayPrefix}
           </span>
         )}
-        <span className="text-[var(--text-primary)] font-semibold">{line.displayText}</span>
+        <span
+          className={
+            warmNightMode
+              ? 'text-[#F3E5C8] font-semibold'
+              : 'text-[var(--text-primary)] font-semibold'
+          }
+        >
+          {line.displayText}
+        </span>
       </p>
     );
   };
@@ -506,7 +539,11 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     return (
       <article
         key={pg.pageNumber}
-        className={`rounded-2xl overflow-hidden border-2 border-[#2D5A27]/35 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#111E19] shadow-sm transition-transform duration-300 ${
+        className={`rounded-2xl overflow-hidden border-2 shadow-sm transition-all duration-300 ${
+          warmNightMode
+            ? 'border-[#C9A24B]/50 bg-[#231B13] text-[#F3E5C8]'
+            : 'border-[#2D5A27]/35 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#111E19]'
+        } ${
           !isScrollMode && viewMode === 'book3d'
             ? flipDirection === 'next'
               ? 'scale-[0.985] -rotate-[0.6deg]'
@@ -518,15 +555,22 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         style={
           !isScrollMode && viewMode === 'book3d'
             ? {
-                boxShadow: isDark
-                  ? 'inset 10px 0 24px -14px rgba(0,0,0,0.85), 0 12px 28px -12px rgba(0,0,0,0.55)'
-                  : 'inset 12px 0 22px -14px rgba(45,90,39,0.22), 0 14px 28px -14px rgba(32,52,28,0.24)',
+                boxShadow:
+                  warmNightMode || isDark
+                    ? 'inset 10px 0 24px -14px rgba(0,0,0,0.85), 0 12px 28px -12px rgba(0,0,0,0.55)'
+                    : 'inset 12px 0 22px -14px rgba(45,90,39,0.22), 0 14px 28px -14px rgba(32,52,28,0.24)',
               }
             : undefined
         }
       >
-        {/* Top Forest-Green Storybook Header Band (Matches Printed Book) */}
-        <div className="px-4 py-2 bg-[#2D5A27] text-[#FFFDF5] flex items-center justify-between gap-2 text-xs font-bold">
+        {/* Top Forest-Green / Warm-Sepia Storybook Header Band */}
+        <div
+          className={`px-4 py-2 flex items-center justify-between gap-2 text-xs font-bold transition-colors ${
+            warmNightMode
+              ? 'bg-[#362819] text-[#F5DFAA]'
+              : 'bg-[#2D5A27] text-[#FFFDF5]'
+          }`}
+        >
           <span>{isAr ? 'براعم الزاهد' : 'Al-Zahid Buds'}</span>
           <div className="flex items-center gap-2">
             <span className="tabular-nums opacity-95">
@@ -551,14 +595,22 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
               src={pg.image}
               alt={`${localizedStory?.title || story.title.ar} — ${pg.pageNumber}`}
               loading={idx <= 1 ? 'eager' : 'lazy'}
-              className="w-full h-full object-cover block"
+              className={`w-full h-full object-cover block transition-all duration-300 ${
+                warmNightMode ? 'brightness-[0.86] sepia-[0.14]' : ''
+              }`}
             />
           </div>
         </div>
 
         {/* Framed Dialogue / Activity Card */}
         <div className="p-3 sm:p-4">
-          <div className="rounded-xl border border-[#2D5A27]/35 dark:border-emerald-500/25 bg-white dark:bg-[#0D1713] p-4 sm:p-6 space-y-3.5">
+          <div
+            className={`rounded-xl border p-4 sm:p-6 space-y-3.5 transition-colors ${
+              warmNightMode
+                ? 'border-[#C9A24B]/30 bg-[#1B140E] text-[#F3E5C8]'
+                : 'border-[#2D5A27]/35 dark:border-emerald-500/25 bg-white dark:bg-[#0D1713]'
+            }`}
+          >
             {pg.kind === 'story' ? (
               <>
                 <div className="space-y-3">
@@ -567,7 +619,13 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
 
                 {teaserLines.length > 0 && (
                   <div className="pt-3 mt-3 border-t border-dashed border-[#C9A24B]/60 space-y-2.5">
-                    <div className="text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
+                    <div
+                      className={`text-xs font-extrabold ${
+                        warmNightMode
+                          ? 'text-[#E8C87A]'
+                          : 'text-[#2D5A27] dark:text-[var(--zahed-gold)]'
+                      }`}
+                    >
                       {isAr ? 'وقبل ما نختم الحكاية...' : 'And right before we wrap up...'}
                     </div>
                     {teaserLines.map((line, lIdx) =>
@@ -656,8 +714,14 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         </div>
 
-        {/* Bottom Forest-Green Motto Footer Band */}
-        <div className="px-4 py-2 bg-[#2D5A27]/10 dark:bg-emerald-950/50 border-t border-[#2D5A27]/20 text-center text-xs font-extrabold text-[#2D5A27] dark:text-emerald-300">
+        {/* Bottom Forest-Green / Warm-Sepia Motto Footer Band */}
+        <div
+          className={`px-4 py-2 border-t text-center text-xs font-extrabold transition-colors ${
+            warmNightMode
+              ? 'bg-[#2C2115] border-[#C9A24B]/30 text-[#E8C87A]'
+              : 'bg-[#2D5A27]/10 dark:bg-emerald-950/50 border-[#2D5A27]/20 text-[#2D5A27] dark:text-emerald-300'
+          }`}
+        >
           {ui.motto}
         </div>
       </article>
@@ -780,6 +844,36 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
               voiceStyle="kids"
             />
             <BedtimeSleepTimerControl />
+            <button
+              type="button"
+              onClick={handleToggleWarmBedtime}
+              aria-pressed={warmNightMode}
+              title={
+                isAr
+                  ? 'وضع القراءة الدافئة قبل النوم (مريح لعيون الأطفال، يشتغل تلقائياً بعد ٨ مساءً)'
+                  : 'Warm low-blue-light bedtime reading mode (auto after 8:00 PM)'
+              }
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                warmNightMode
+                  ? 'border-[#C9A24B] bg-[#362819] text-[#F5DFAA]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#C9A24B] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {warmNightMode ? (
+                <Moon className="w-3.5 h-3.5 text-[#E8C87A] shrink-0" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>
+                {warmNightMode
+                  ? isAr
+                    ? 'وضع النوم الدافئ ✓'
+                    : 'Warm Bedtime ✓'
+                  : isAr
+                    ? 'وضع النوم الهادئ'
+                    : 'Bedtime Mode'}
+              </span>
+            </button>
           </div>
         </div>
 

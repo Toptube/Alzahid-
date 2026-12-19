@@ -22,6 +22,7 @@ import type { HadithGrade } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { ShareDirectLinkButton } from '../components/common/ShareDirectLinkButton';
+import { ZahidLoadingLogo } from '../components/common/ZahidLoadingLogo';
 
 const QuranEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/quran/QuranEncyclopediaWorkspace').then((m) => ({ default: m.QuranEncyclopediaWorkspace }))
@@ -85,10 +86,11 @@ const SearchPage = lazyWithRetry(() =>
 );
 
 const WorkspaceLoadingFallback: React.FC = () => (
-  <div className="min-h-[40vh] flex flex-col items-center justify-center gap-3 py-14 text-center">
-    <div className="w-9 h-9 rounded-full border-3 border-[var(--zahed-petrol)]/20 border-t-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)]/20 dark:border-t-[var(--zahed-gold)] animate-spin" />
-    <p className="text-sm text-[var(--text-secondary)]">جارٍ تحميل المحتوى...</p>
-  </div>
+  <ZahidLoadingLogo
+    compact
+    labelAr="جارٍ فتح الموسوعة..."
+    labelEn="Opening encyclopedia..."
+  />
 );
 
 const HADITH_GRADE_LABELS: Record<HadithGrade, { ar: string; en: string }> = {

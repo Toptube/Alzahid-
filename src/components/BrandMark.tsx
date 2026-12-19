@@ -2,8 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useCms } from '../context/CmsContext';
 
-export const OFFICIAL_LOGO_SRC =
-  '/assets/aistudio/____________________________________9c871539.png';
+export const OFFICIAL_LOGO_AR_SRC = '/assets/brand/logo-ar.webp';
+export const OFFICIAL_LOGO_EN_SRC = '/assets/brand/logo-en.webp';
+export const OFFICIAL_LOADER_AR_SRC = '/assets/brand/loader-ar.webp';
+export const OFFICIAL_LOADER_EN_SRC = '/assets/brand/loader-en.webp';
+export const OFFICIAL_LOGO_SRC = OFFICIAL_LOGO_AR_SRC;
+
+const LEGACY_DELETED_LOGO_FRAGMENTS = ['9c871539.png', 'alzahed_Arabic_logo', 'alzahed_English_logo'];
+
+function isCustomNonLegacyLogo(url: string | undefined): boolean {
+  if (!url || !url.trim()) return false;
+  const clean = url.trim();
+  if (clean === OFFICIAL_LOGO_AR_SRC || clean === OFFICIAL_LOGO_EN_SRC) return false;
+  return !LEGACY_DELETED_LOGO_FRAGMENTS.some((frag) => clean.includes(frag));
+}
 
 interface BrandMarkProps {
   variant?: 'icon' | 'full';
@@ -16,73 +28,84 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
   size = 'md',
   className = '',
 }) => {
-  const { lang } = useApp();
+  const { locale, lang } = useApp();
   const { settings, resolvedLogoUrl } = useCms();
-  const logoSrc = resolvedLogoUrl?.trim() || settings.theme.logoUrl?.trim() || OFFICIAL_LOGO_SRC;
+
+  const isAr = locale === 'ar' || lang === 'ar';
+  const defaultLocalizedLogo = isAr ? OFFICIAL_LOGO_AR_SRC : OFFICIAL_LOGO_EN_SRC;
+
+  // Respect custom admin override ONLY if it isn't one of the retired legacy assets
+  const customOverride = isCustomNonLegacyLogo(resolvedLogoUrl)
+    ? resolvedLogoUrl!.trim()
+    : isCustomNonLegacyLogo(settings.theme.logoUrl)
+      ? settings.theme.logoUrl!.trim()
+      : null;
+
+  const logoSrc = customOverride || defaultLocalizedLogo;
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
   }, [logoSrc]);
 
-  const altText =
-    lang === 'ar'
-      ? 'الشعار الرسمي لمنصة الزاهد — موسوعة المعرفة الإسلامية'
-      : 'Official emblem of Al-Zahid — The Islamic Knowledge Encyclopedia';
+  const altText = isAr
+    ? 'الزاهد — موسوعة المعرفة الإسلامية'
+    : 'Alzahed — The Islamic Knowledge Encyclopedia';
 
   if (variant === 'full') {
     const sizeClasses =
       size === 'hero'
-        ? 'w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72'
+        ? 'h-32 sm:h-40 md:h-44 w-auto max-w-[300px]'
         : size === 'lg'
-          ? 'w-40 h-40'
-          : 'w-28 h-28';
+          ? 'h-24 sm:h-28 w-auto max-w-[230px]'
+          : 'h-16 sm:h-20 w-auto max-w-[180px]';
 
     return (
-      <div
-        className={`relative rounded-[2rem] p-1.5 border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-sm ${sizeClasses} ${className}`}
-      >
+      <div className={`relative inline-flex items-center justify-center ${className}`}>
         {!imgError ? (
           <img
             src={logoSrc}
             alt={altText}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-full h-full object-contain rounded-[1.65rem]"
+            className={`${sizeClasses} object-contain select-none drop-shadow-[0_2px_6px_rgba(19,58,44,0.18)]`}
           />
         ) : (
-          <div className="w-full h-full rounded-[1.65rem] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex flex-col items-center justify-center p-4 text-center">
-            <span className="font-editorial text-3xl font-bold text-[var(--zahed-gold)]">
-              {lang === 'ar' ? 'الزاهد' : 'Al-Zahid'}
-            </span>
-            <span className="text-xs mt-1 opacity-85">
-              {lang === 'ar' ? 'موسوعة المعرفة الإسلامية' : 'Islamic Knowledge Encyclopedia'}
-            </span>
-          </div>
+          <span className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+            {isAr ? 'الزاهد' : 'Alzahed'}
+          </span>
         )}
       </div>
     );
   }
 
-  // Derived Icon Variant: preserves the exact official portrait & golden medallion in compact sizes
-  const iconDims =
-    size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-12 h-12' : 'w-10 h-10';
+  // Compact Header / Sidebar / Footer Transparent Calligraphy Wordmark (adapts cleanly to AR & EN aspect ratios)
+  const heightClass =
+    size === 'sm'
+      ? isAr
+        ? 'h-8 sm:h-9'
+        : 'h-7 sm:h-8'
+      : size === 'lg'
+        ? isAr
+          ? 'h-12 sm:h-14'
+          : 'h-11 sm:h-12'
+        : isAr
+          ? 'h-10 sm:h-11'
+          : 'h-9 sm:h-10';
 
   return (
-    <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full p-[2px] border border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] overflow-hidden ${iconDims} ${className}`}
-    >
+    <span className={`relative inline-flex shrink-0 items-center justify-center ${className}`}>
       {!imgError ? (
         <img
           src={logoSrc}
           alt={altText}
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
-          className="w-full h-full rounded-full object-cover object-[50%_18%] scale-[1.22]"
+          className={`${heightClass} w-auto max-w-[138px] object-contain select-none drop-shadow-[0_1px_3px_rgba(19,58,44,0.16)]`}
         />
       ) : (
-        <span className="font-editorial text-sm font-bold text-[var(--zahed-gold)]">
-          {lang === 'ar' ? 'ز' : 'Z'}
+        <span className="font-editorial text-base font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+          {isAr ? 'الزاهد' : 'Alzahed'}
         </span>
       )}
     </span>

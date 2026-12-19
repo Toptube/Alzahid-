@@ -14,6 +14,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
 import { ArabicDigitsGuard } from './components/common/ArabicDigitsGuard';
+import { ZahidLoadingLogo } from './components/common/ZahidLoadingLogo';
 import { FounderMessageModal } from './components/home/FounderMessageModal';
 import { WelcomeAuthModal } from './components/account/WelcomeAuthModal';
 import { ENCYCLOPEDIA_MAP } from './data/encyclopedias';
@@ -72,10 +73,7 @@ const GroupKhatmahPage = lazyWithRetry(() =>
 );
 
 const RouteLoadingFallback: React.FC = () => (
-  <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 py-16 text-center">
-    <div className="w-10 h-10 rounded-full border-3 border-[var(--zahed-petrol)]/20 border-t-[var(--zahed-petrol)] dark:border-[var(--zahed-gold)]/20 dark:border-t-[var(--zahed-gold)] animate-spin" />
-    <p className="text-sm font-medium text-[var(--text-secondary)]">جارٍ فتح القسم...</p>
-  </div>
+  <ZahidLoadingLogo labelAr="جارٍ فتح القسم..." labelEn="Opening section..." />
 );
 
 const AppRouter: React.FC = () => {

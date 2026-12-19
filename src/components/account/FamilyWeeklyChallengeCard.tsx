@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Copy, Share2, Sparkles, Users } from 'lucide-react';
+import { Award, Check, Copy, Share2, Sparkles, Trophy, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatDigits } from '../../lib/arabicDigits';
+import { renderFamilyStarsCertificatePng } from '../../lib/familyCertificateExporter';
 import {
   buildWeeklyChallengeWhatsAppText,
   getActiveWeeklyChallenge,
@@ -28,6 +29,8 @@ export const FamilyWeeklyChallengeCard: React.FC<FamilyWeeklyChallengeCardProps>
     loadFamilyChallengeProgress()
   );
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [certBusy, setCertBusy] = useState(false);
+  const [certNotice, setCertNotice] = useState(false);
 
   useEffect(() => {
     return subscribeFamilyChallenge(setProgress);
@@ -99,6 +102,61 @@ export const FamilyWeeklyChallengeCard: React.FC<FamilyWeeklyChallengeCardProps>
     }
   };
 
+  const handleExportCertificate = async () => {
+    if (certBusy) return;
+    setCertBusy(true);
+    try {
+      const doneNames = participants
+        .filter((p) => completedSet.has(p.id))
+        .map((p) => p.name);
+      const blob = await renderFamilyStarsCertificatePng({
+        familyTitle:
+          treeState.familyTitle ||
+          (isAr ? `عائلة ${treeState.ownerName || 'الزاهد'}` : `${treeState.ownerName || 'Our'} Family`),
+        challenge,
+        completedNames: doneNames.length > 0 ? doneNames : participants.map((p) => p.name),
+        totalWeeks: progress.totalCompletedWeeks,
+        isAr,
+      });
+      if (!blob) return;
+
+      const fileName = 'al-zahid-family-stars-certificate.png';
+      const file = new File([blob], fileName, { type: 'image/png' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: isAr ? 'شهادة نجوم العيلة — الزاهد' : 'Alzahed Family Stars Certificate',
+          });
+          setCertNotice(true);
+          window.setTimeout(() => setCertNotice(false), 2600);
+          return;
+        } catch {
+          // fall back to direct PNG download
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setCertNotice(true);
+      window.setTimeout(() => setCertNotice(false), 2600);
+    } finally {
+      setCertBusy(false);
+    }
+  };
+
   return (
     <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-gradient-to-br from-[#1B4332]/8 via-[var(--bg-surface)] to-[#C9A24B]/10 p-4 sm:p-5 space-y-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -127,23 +185,47 @@ export const FamilyWeeklyChallengeCard: React.FC<FamilyWeeklyChallengeCardProps>
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleShareChallenge}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-        >
-          {copiedNotice ? (
-            <>
-              <Copy className="w-3.5 h-3.5 shrink-0" />
-              <span>{isAr ? 'تم نسخ دعوة التحدي ✓' : 'Copied ✓'}</span>
-            </>
-          ) : (
-            <>
-              <Share2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{isAr ? 'شارك التحدي للعيلة' : 'Share Challenge'}</span>
-            </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={certBusy}
+            onClick={handleExportCertificate}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-opacity disabled:opacity-60"
+          >
+            <Trophy className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {certNotice
+                ? isAr
+                  ? 'تم حفظ الشهادة ✓'
+                  : 'Certificate Saved ✓'
+                : certBusy
+                  ? isAr
+                    ? 'جارٍ التجهيز...'
+                    : 'Generating...'
+                  : isAr
+                    ? 'شهادة نجوم العيلة'
+                    : 'Family Stars Certificate'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareChallenge}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+          >
+            {copiedNotice ? (
+              <>
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'تم نسخ دعوة التحدي ✓' : 'Copied ✓'}</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'شارك التحدي للعيلة' : 'Share Challenge'}</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Family Progress Bar */}

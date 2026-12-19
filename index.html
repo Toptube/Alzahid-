@@ -107,11 +107,37 @@
   </head>
   <body>
     <div id="root">
-      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#faf7f1;color:#0d2f3b;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;">
-        <div style="width:52px;height:52px;border-radius:16px;background:#0d2f3b;color:#e7cf98;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;box-shadow:0 8px 24px rgba(13,47,59,0.16);">ز</div>
-        <div style="font-size:18px;font-weight:700;">موسوعة الزاهد</div>
-        <div style="font-size:13px;opacity:0.7;">جارٍ التحميل...</div>
+      <div
+        id="zahed-boot-splash"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#faf7f1;color:#133a2c;font-family:Cairo,system-ui,sans-serif;text-align:center;padding:24px;"
+      >
+        <img
+          id="zahed-boot-loader-img"
+          src="/assets/brand/loader-ar.webp"
+          alt="الزاهد | Alzahed"
+          style="width:min(72vw,280px);height:min(72vw,280px);object-fit:contain;filter:drop-shadow(0 8px 22px rgba(19,58,44,0.16));"
+        />
+        <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.8;">
+          جارٍ التحميل...
+        </div>
       </div>
+      <script>
+        (function () {
+          try {
+            var isDark = document.documentElement.classList.contains('dark');
+            var splash = document.getElementById('zahed-boot-splash');
+            var img = document.getElementById('zahed-boot-loader-img');
+            var lbl = document.getElementById('zahed-boot-label');
+            if (isDark && splash) {
+              splash.style.background = '#0d1915';
+              splash.style.color = '#e7cf98';
+            }
+            var isAr = document.documentElement.lang === 'ar';
+            if (img) img.src = isAr ? '/assets/brand/loader-ar.webp' : '/assets/brand/loader-en.webp';
+            if (lbl) lbl.textContent = isAr ? 'جارٍ التحميل...' : 'Loading...';
+          } catch (e) {}
+        })();
+      </script>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
