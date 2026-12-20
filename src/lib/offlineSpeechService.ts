@@ -78,9 +78,28 @@ export interface SpeechResumeCheckpoint {
 export const AUDIO_CONFLICT_EVENT = 'zahed:audio-source-started';
 
 export type PreferredVoiceEngine = 'charon' | 'edge';
+export type ArabicNarratorVoiceId =
+  | 'ar-EG-ShakirNeural'
+  | 'ar-EG-SalmaNeural'
+  | 'ar-SY-LaithNeural'
+  | 'ar-LB-RamiNeural'
+  | 'ar-SA-HamedNeural';
+
+export const ARABIC_NARRATOR_VOICE_OPTIONS: Array<{
+  id: ArabicNarratorVoiceId;
+  labelAr: string;
+  labelEn: string;
+}> = [
+  { id: 'ar-EG-ShakirNeural', labelAr: 'شاكر (مصري)', labelEn: 'Shakir (Egyptian)' },
+  { id: 'ar-EG-SalmaNeural', labelAr: 'سلمى (مصري هادئ)', labelEn: 'Salma (Egyptian Soft)' },
+  { id: 'ar-SY-LaithNeural', labelAr: 'ليث (دافئ)', labelEn: 'Laith (Warm)' },
+  { id: 'ar-LB-RamiNeural', labelAr: 'رامي (هادئ)', labelEn: 'Rami (Gentle)' },
+  { id: 'ar-SA-HamedNeural', labelAr: 'حامد (فصيح)', labelEn: 'Hamed (Classic)' },
+];
 
 const SPEED_KEY = 'zahed_speech_speed_v1';
 const VOICE_PREF_KEY = 'zahed_speech_voice_engine_v1';
+const AR_NARRATOR_VOICE_KEY = 'zahed_ar_narrator_voice_v1';
 const RESUME_KEY = 'zahed_tts_resume_v1';
 const MAX_RESUME_ENTRIES = 60;
 
@@ -94,7 +113,20 @@ function loadPreferredVoiceEngine(): PreferredVoiceEngine {
   return 'charon';
 }
 
+function loadPreferredArabicVoice(): ArabicNarratorVoiceId {
+  try {
+    const raw = localStorage.getItem(AR_NARRATOR_VOICE_KEY);
+    if (ARABIC_NARRATOR_VOICE_OPTIONS.some((v) => v.id === raw)) {
+      return raw as ArabicNarratorVoiceId;
+    }
+  } catch {
+    // ignore
+  }
+  return 'ar-EG-ShakirNeural';
+}
+
 let currentPreferredVoiceEngine: PreferredVoiceEngine = loadPreferredVoiceEngine();
+let currentPreferredArabicVoice: ArabicNarratorVoiceId = loadPreferredArabicVoice();
 
 export function getPreferredVoiceEngine(): PreferredVoiceEngine {
   return currentPreferredVoiceEngine;
@@ -108,6 +140,25 @@ export function setPreferredVoiceEngine(engine: PreferredVoiceEngine): void {
     // ignore
   }
   notifyListeners();
+}
+
+export function getPreferredArabicVoice(): ArabicNarratorVoiceId {
+  return currentPreferredArabicVoice;
+}
+
+export function setPreferredArabicVoice(voiceId: ArabicNarratorVoiceId): void {
+  currentPreferredArabicVoice = voiceId;
+  try {
+    localStorage.setItem(AR_NARRATOR_VOICE_KEY, voiceId);
+  } catch {
+    // ignore
+  }
+  // Stop active TTS so switching narrator voice takes effect immediately on next tap
+  if (activeSpeakingId) {
+    stopOfflineSpeech();
+  } else {
+    notifyListeners();
+  }
 }
 
 let activeSpeakingId: string | null = null;
@@ -141,7 +192,7 @@ interface CachedClientAudio {
 // so replaying any story/Dua/Dhikr/Hadith/Tafsir is 0ms instant & uses 0 bytes even offline!
 const CLIENT_TTS_CACHE = new Map<string, CachedClientAudio>();
 const CLIENT_TTS_CACHE_MAX = 80;
-const PERSISTENT_TTS_CACHE_NAME = 'zahed-tts-audio-v1';
+const PERSISTENT_TTS_CACHE_NAME = 'zahed-tts-audio-v3';
 
 function hashTtsCacheKey(raw: string): string {
   // Fast deterministic 64-bit FNV-1a pair hash for synthetic cache URL
@@ -815,7 +866,9 @@ function playFlatQueue(
     if (!item || item.kind !== 'tts') return Promise.resolve(null);
     const existing = prefetchedTts.get(idx);
     if (existing) return existing;
-    const pinnedForLang = lockedVoiceByLang.get(item.lang) || null;
+    const pinnedForLang =
+      lockedVoiceByLang.get(item.lang) ||
+      (item.lang === 'ar' ? currentPreferredArabicVoice : null);
     const p = fetchHumanTtsAudio(
       item.text,
       item.lang,

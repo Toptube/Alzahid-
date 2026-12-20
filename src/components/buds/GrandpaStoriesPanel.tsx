@@ -12,23 +12,22 @@ import {
   Layers,
   Moon,
   Palette,
-  Pencil,
   Play,
   RotateCcw,
   ScrollText,
   Share2,
   Star,
   Sun,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { useAuth } from '../../context/AuthContext';
 import {
   BRAAEM_CHARACTERS,
   BRAAEM_GRANDPA_STORIES,
   BRAAEM_STORY_UI_9,
   type BraaemDialogueLine,
   type BraaemStoryBook,
-  type BraaemStoryPage,
 } from '../../data/braaemAlZahidStories';
 import { BEDTIME_TALES, GRANDPA_HEAD_ICON_URL } from '../../data/budsBedtimeTalesData';
 import {
@@ -42,7 +41,6 @@ import {
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
-import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
@@ -62,10 +60,12 @@ import { StoryAmbienceToggleBar } from './StoryAmbienceToggleBar';
 import { StoryMemoryQuizCard } from './StoryMemoryQuizCard';
 import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
+import { StoryVoiceSelectControl } from './StoryVoiceSelectControl';
+import { useBudsChildProfiles } from '../../lib/budsProfileService';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
 const RESUME_KEY = 'zahed_braaem_grandpa_resume_v1';
-const MODE_KEY = 'zahed_braaem_grandpa_viewmode_v1';
+const MODE_KEY = 'zahed_braaem_grandpa_viewmode_v2';
 
 type ReaderViewMode = 'single' | 'book3d' | 'scroll';
 
@@ -109,7 +109,7 @@ function loadViewMode(): ReaderViewMode {
   } catch {
     // ignore
   }
-  return 'single';
+  return 'scroll';
 }
 
 export interface GrandpaStoriesPanelProps {
@@ -131,8 +131,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   onMarkStoryCompleted,
   totalSeriesCount,
 }) => {
-  const { lang, locale, theme, navigate } = useApp();
-  const { profile, user } = useAuth();
+  const { lang, locale, theme } = useApp();
   const isAr = lang === 'ar';
   const isDark = theme === 'dark';
   const ui = BRAAEM_STORY_UI_9[locale] || BRAAEM_STORY_UI_9.en;
@@ -152,11 +151,11 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   const [pageIdx, setPageIdx] = useState(initialPageIdx);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
   const [viewMode, setViewMode] = useState<ReaderViewMode>(() => loadViewMode());
+  const [textZoom, setTextZoom] = useState<number>(1);
   const [doneIds, setDoneIds] = useState<string[]>(() => loadDoneIds());
   const [resumeCp, setResumeCp] = useState<ResumeCheckpoint | null>(() => loadResume());
-  const [checkedPrompts, setCheckedPrompts] = useState<Record<string, boolean>>({});
   const [showExportModal, setShowExportModal] = useState(false);
-  const [showCertModal, setShowCertModal] = useState(false);
+  const [certModalMode, setCertModalMode] = useState<'quick' | 'designer' | null>(null);
   const [bedtimePref, setBedtimePref] = useState<BedtimeLightingPref>(() =>
     loadBedtimeLightingPref()
   );
@@ -492,9 +491,8 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     }
   };
 
-  const childName =
-    (profile?.displayName || user?.displayName || '').split(/\s+/)[0] ||
-    (isAr ? 'بطل الزاهد' : 'Al-Zahid Hero');
+  const { activeChild } = useBudsChildProfiles();
+  const childName = activeChild?.name || (isAr ? 'بطل الزاهد' : 'Al-Zahid Hero');
 
   const renderDialogueLine = (
     line: BraaemDialogueLine & { displayPrefix: string; displayText: string },
@@ -503,10 +501,13 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     const charMeta = BRAAEM_CHARACTERS[line.speaker] || BRAAEM_CHARACTERS.narrator;
     const speakerColor = warmNightMode || isDark ? charMeta.colorDark : charMeta.colorLight;
 
+    const basePx = Math.round(18 * textZoom);
+
     return (
       <p
         key={idx}
-        className={`text-[16px] sm:text-[18.5px] leading-[1.95] ${
+        style={{ fontSize: `${basePx}px` }}
+        className={`leading-[1.95] ${
           line.isTeaser
             ? warmNightMode
               ? 'rounded-xl px-3.5 py-2 bg-[#C9A24B]/12 border border-[#C9A24B]/35'
@@ -660,65 +661,21 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
                 )}
               </>
             ) : (
-              /* Interactive End-of-Story Activity Page */
-              <div className="space-y-4">
+              /* Friendly Finale Bridge inside Page-by-Page Mode (Replaces passive checkboxes!) */
+              <div className="space-y-3 text-center py-2">
                 <h3 className="font-editorial text-xl sm:text-2xl font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
-                  {pg.locHeading}
+                  {pg.locHeading || (isAr ? 'أحسنت يا بطل! وصلت لنهاية الحدوتة' : 'Well done! You finished the story!')}
                 </h3>
-
-                <div className="space-y-2.5">
-                  {pg.locPrompts.map((prompt, pIdx) => {
-                    const key = `${story.id}:${pIdx}`;
-                    const checked = Boolean(checkedPrompts[key]);
-                    return (
-                      <button
-                        key={pIdx}
-                        type="button"
-                        onClick={() => {
-                          setCheckedPrompts((prev) => ({ ...prev, [key]: !prev[key] }));
-                          if (!checked && loadWorshipPrefs().soundEnabled) {
-                            playCompletionChime();
-                          }
-                        }}
-                        className={`w-full text-start p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
-                          checked
-                            ? 'border-emerald-500/60 bg-emerald-500/10'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[#2D5A27]/50'
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                            checked
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-[#2D5A27]/45 text-transparent'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-sm sm:text-base font-bold text-[var(--text-primary)] leading-relaxed">
-                          {prompt}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Drawing & Writing Mission */}
-                <div className="rounded-xl border border-[#C9A24B]/55 bg-amber-50/70 dark:bg-amber-500/10 p-4 flex items-start gap-3">
-                  <Pencil className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <div className="text-xs font-extrabold text-amber-800 dark:text-amber-300">
-                      {ui.drawingMissionLabel}
-                    </div>
-                    <p className="text-sm sm:text-base font-bold text-[var(--text-primary)] leading-relaxed">
-                      {pg.locDrawing}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-center font-editorial text-sm sm:text-base font-bold text-[#2D5A27] dark:text-[var(--zahed-gold)] pt-1">
-                  {pg.locClosing}
+                <p className="text-sm sm:text-base font-bold text-[var(--text-secondary)] leading-relaxed">
+                  {isAr
+                    ? 'انزل لتحت مباشرة عشان تلعب تحدي الأسئلة وتكسب النجوم وتسمع الآية الكريمة وتطبع شهادة البطل!'
+                    : 'Scroll down right below to play the fun visual quiz, earn stars, listen to the Quranic verse, and create your Hero Certificate!'}
                 </p>
+                {pg.locClosing && (
+                  <p className="font-editorial text-sm sm:text-base font-bold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
+                    {pg.locClosing}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -779,109 +736,126 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
       )
       .join(' ');
 
+    const storyContentPages = localizedStory.pages.filter((p) => p.kind === 'story');
+
     return (
-      <div ref={topRef} className="space-y-5 animate-fadeIn">
-        {/* Top Bar: Back + 3 Reading Modes + Share */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
-          <button
-            type="button"
-            onClick={() => {
-              if (onBackToWorld) onBackToWorld();
-              else setSelectedId(null);
-            }}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <PrevIcon className="w-4 h-4 shrink-0" />
-            <span>{ui.backToShelf}</span>
-          </button>
-
-          {/* 3 Reading Modes Switcher (Matches Mushaf System!) */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-            {(
-              [
-                { id: 'single', label: ui.modeSingle, icon: BookOpen },
-                { id: 'book3d', label: ui.modeBook3d, icon: Layers },
-                { id: 'scroll', label: ui.modeScroll, icon: ScrollText },
-              ] as const
-            ).map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setViewMode(id)}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  viewMode === id
-                    ? 'bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowExportModal(true)}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-opacity shrink-0"
-          >
-            <Share2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{isAr ? 'مشاركة وتصدير (فيديو / PDF)' : 'Share & Export (Video / PDF)'}</span>
-          </button>
-        </div>
-
-        {/* Story Title & Full-Book Synchronized Narration Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-4 py-3">
-          <div className="min-w-0">
-            <div className="text-[11px] font-bold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
-              {isAr ? activeStory.seriesAr : activeStory.seriesEn} ·{' '}
-              {formatDigits(activeStory.order, isAr)} /{' '}
-              {formatDigits(displaySeriesTotal, isAr)}
-            </div>
-            <h2 className="font-editorial text-lg sm:text-2xl font-extrabold text-[var(--text-primary)] leading-snug">
-              {localizedStory.title}
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <SpeakArabicButton
-              id={`braaem_full_${activeStory.id}_${locale}`}
-              textAr={fullTextAr}
-              segments={fullStorySegments}
-              speechLang={locale}
-              voiceStyle="kids"
-            />
-            <BedtimeSleepTimerControl />
+      <div ref={topRef} className="space-y-4 animate-fadeIn">
+        {/* MOBILE-SAFE CLEAN STORY HEADER: Row 1 (Back + Listen + Garden Sound) -> Row 2 (Full-Width Title) -> Row 3 (Utilities) */}
+        <div className="rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-3.5 py-3 space-y-3 shadow-xs">
+          {/* Row 1: Navigation + Audio Controls — never squeezes title on mobile */}
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={handleToggleWarmBedtime}
-              aria-pressed={warmNightMode}
-              title={
-                isAr
-                  ? 'وضع القراءة الدافئة قبل النوم (مريح لعيون الأطفال، يشتغل تلقائياً بعد ٨ مساءً)'
-                  : 'Warm low-blue-light bedtime reading mode (auto after 8:00 PM)'
-              }
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                warmNightMode
-                  ? 'border-[#C9A24B] bg-[#362819] text-[#F5DFAA]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#C9A24B] hover:text-[var(--text-primary)]'
-              }`}
+              onClick={() => {
+                if (onBackToWorld) onBackToWorld();
+                else setSelectedId(null);
+              }}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
             >
-              {warmNightMode ? (
-                <Moon className="w-3.5 h-3.5 text-[#E8C87A] shrink-0" />
-              ) : (
-                <Sun className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>
-                {warmNightMode
-                  ? isAr
-                    ? 'وضع النوم الدافئ ✓'
-                    : 'Warm Bedtime ✓'
-                  : isAr
-                    ? 'وضع النوم الهادئ'
-                    : 'Bedtime Mode'}
-              </span>
+              <PrevIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'الفهرس' : 'Index'}</span>
             </button>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <SpeakArabicButton
+                id={`braaem_full_${activeStory.id}_${locale}`}
+                textAr={fullTextAr}
+                segments={fullStorySegments}
+                speechLang={locale}
+                voiceStyle="kids"
+                compact
+              />
+              <StoryAmbienceToggleBar compact />
+            </div>
+          </div>
+
+          {/* Row 2: Full-Width Story Title — always crisp, legible, zero vertical squeezing */}
+          <h2 className="font-editorial text-lg sm:text-xl font-extrabold text-[var(--text-primary)] leading-snug">
+            {localizedStory.title}
+          </h2>
+
+          {/* Row 3: Compact Single-Line Reading Utility Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--border-hairline)]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Reading Mode Toggle */}
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                {(
+                  [
+                    { id: 'scroll', label: isAr ? 'متواصلة' : ui.modeScroll, icon: ScrollText },
+                    { id: 'single', label: isAr ? 'صفحة' : ui.modeSingle, icon: BookOpen },
+                    { id: 'book3d', label: isAr ? 'كتاب' : ui.modeBook3d, icon: Layers },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setViewMode(id)}
+                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      viewMode === id
+                        ? 'bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Zoom Out / Zoom In for Comfortable Reading */}
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTextZoom((z) => Math.max(0.85, Number((z - 0.1).toFixed(2))))}
+                  aria-label={isAr ? 'تصغير الخط' : 'Zoom out'}
+                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                  {formatDigits(Math.round(textZoom * 100), isAr)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTextZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
+                  aria-label={isAr ? 'تكبير الخط' : 'Zoom in'}
+                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StoryVoiceSelectControl />
+              <BedtimeSleepTimerControl />
+              <button
+                type="button"
+                onClick={handleToggleWarmBedtime}
+                aria-pressed={warmNightMode}
+                title={isAr ? 'إضاءة دافئة قبل النوم' : 'Warm bedtime lighting'}
+                className={`min-h-[32px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  warmNightMode
+                    ? 'border-[#C9A24B] bg-[#362819] text-[#F5DFAA]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {warmNightMode ? (
+                  <Moon className="w-3.5 h-3.5 text-[#E8C87A] shrink-0" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="hidden sm:inline">{isAr ? 'إضاءة النوم' : 'Warm'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="min-h-[32px] px-3 py-1 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'مشاركة / فيديو' : 'Share / Video'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -891,9 +865,6 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           storyTitle={localizedStory.title}
           onOpenExportHub={() => setShowExportModal(true)}
         />
-
-        {/* Soft Nature Soundscape Toggle (No Music, 100% Offline) */}
-        <StoryAmbienceToggleBar />
 
         {/* Universal Story Share & Export Hub (Video + PDF + Audio + Social) */}
         <StoryShareExportModal
@@ -936,11 +907,94 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           }
         />
 
-        {/* Storybook Content Stage (Single / 3D Book Flip / Continuous Scroll) */}
+        {/* Storybook Content Stage: Seamless Continuous Flowing Storybook (Default) OR Page-by-Page */}
         {viewMode === 'scroll' ? (
-          <div className="space-y-6">
-            {localizedStory.pages.map((pg, idx) => renderPageCard(pg, idx, activeStory, true))}
-          </div>
+          <article
+            className={`rounded-3xl border-2 overflow-hidden shadow-sm transition-colors ${
+              warmNightMode
+                ? 'border-[#C9A24B]/50 bg-[#211911] text-[#F3E5C8]'
+                : 'border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#101D18]'
+            }`}
+          >
+            {/* Opening Storybook Cover Ribbon */}
+            <div
+              className={`px-5 py-3 text-center text-xs font-extrabold tracking-wide ${
+                warmNightMode
+                  ? 'bg-[#342617] text-[#F5DFAA]'
+                  : 'bg-[#1D4428] text-[#FAF3DC]'
+              }`}
+            >
+              {isAr ? activeStory.seriesAr : activeStory.seriesEn} ·{' '}
+              {formatDigits(activeStory.order, isAr)} / {formatDigits(displaySeriesTotal, isAr)}
+            </div>
+
+            {/* Seamless Flowing Scenes (Illustration -> Dialogue -> Illustration -> Dialogue — Zero Box Clutter!) */}
+            <div className="px-4 sm:px-8 py-5 sm:py-7 space-y-6 max-w-3xl mx-auto">
+              {storyContentPages.map((pg, idx) => {
+                const prevImg = idx > 0 ? storyContentPages[idx - 1].image : null;
+                const showSceneImage = idx === 0 || pg.image !== prevImg;
+                const normalLines = pg.locLines.filter((l) => !l.isTeaser);
+                const teaserLines = pg.locLines.filter((l) => l.isTeaser);
+
+                return (
+                  <div key={pg.pageNumber} className="space-y-4">
+                    {showSceneImage && (
+                      <div className="relative aspect-[960/448] w-full rounded-2xl overflow-hidden border border-[#C9A24B]/50 bg-[#12261E] shadow-xs">
+                        <img
+                          src={pg.image}
+                          alt={`${localizedStory.title} — ${pg.pageNumber}`}
+                          loading={idx <= 1 ? 'eager' : 'lazy'}
+                          className={`w-full h-full object-cover block transition-all duration-300 ${
+                            warmNightMode ? 'brightness-[0.86] sepia-[0.14]' : ''
+                          }`}
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-3 px-0.5 sm:px-2">
+                      {normalLines.map((line, lIdx) => renderDialogueLine(line, lIdx))}
+                    </div>
+
+                    {teaserLines.length > 0 && (
+                      <div className="pt-3 border-t border-dashed border-[#C9A24B]/55 space-y-2.5 px-0.5 sm:px-2">
+                        <div
+                          className={`text-xs font-extrabold ${
+                            warmNightMode
+                              ? 'text-[#E8C87A]'
+                              : 'text-[#2D5A27] dark:text-[var(--zahed-gold)]'
+                          }`}
+                        >
+                          {isAr ? 'وقبل ما نختم الحكاية...' : 'And right before we wrap up...'}
+                        </div>
+                        {teaserLines.map((line, lIdx) =>
+                          renderDialogueLine(line, normalLines.length + lIdx)
+                        )}
+                      </div>
+                    )}
+
+                    {idx < storyContentPages.length - 1 &&
+                      storyContentPages[idx + 1].image !== pg.image && (
+                        <div className="flex items-center justify-center gap-3 pt-1 opacity-45">
+                          <span className="h-px w-14 bg-[#C9A24B]" />
+                          <Star className="w-3 h-3 text-[#C9A24B] fill-current" />
+                          <span className="h-px w-14 bg-[#C9A24B]" />
+                        </div>
+                      )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div
+              className={`px-4 py-2.5 border-t text-center text-xs font-extrabold ${
+                warmNightMode
+                  ? 'bg-[#2C2115] border-[#C9A24B]/30 text-[#E8C87A]'
+                  : 'bg-[#2D5A27]/10 dark:bg-emerald-950/50 border-[#2D5A27]/20 text-[#2D5A27] dark:text-emerald-300'
+              }`}
+            >
+              {ui.motto}
+            </div>
+          </article>
         ) : (
           <div
             className="space-y-4"
@@ -1004,7 +1058,17 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         )}
 
-        {/* Linked Quranic Verse Card with Direct Tafsir Access */}
+        {/* UNIFIED INTERACTIVE STORY FINALE: Auto-Started Visual Quiz -> Recitable Quran Verse -> Dual Kid-Safe Certificates */}
+        <StoryMemoryQuizCard
+          storyId={activeStory.id}
+          storyTitle={localizedStory.title}
+          moral={localizedStory.moral}
+          coverImage={activeStory.coverImage}
+          onEarnStars={onEarnStars}
+          autoStart
+        />
+
+        {/* Linked Quranic Verse Card with Direct 1-Tap Recitation (Sheikh Jibril) + Tafsir */}
         <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-5 sm:p-6 space-y-3 text-center">
           <div className="text-xs font-bold text-[var(--accent-secondary)]">
             {ui.quranVerseHeading} · {isAr ? activeStory.surahNameAr : activeStory.surahNameEn} (
@@ -1021,7 +1085,13 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
               {localizedStory.verseTranslation}
             </p>
           )}
-          <div className="pt-1 flex justify-center">
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+            <SpeakArabicButton
+              id={`braaem_ayah_${activeStory.id}`}
+              textAr={activeStory.verseAr}
+              quranRef={{ surah: activeStory.surah, fromAyah: activeStory.ayah }}
+              compact
+            />
             <QuranVerseTafsirButton
               surah={activeStory.surah}
               ayah={activeStory.ayah}
@@ -1033,16 +1103,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         </section>
 
-        {/* Grandpa's 3-Question Visual Memory Quiz (+3 Bonus Stars) */}
-        <StoryMemoryQuizCard
-          storyId={activeStory.id}
-          storyTitle={localizedStory.title}
-          moral={localizedStory.moral}
-          coverImage={activeStory.coverImage}
-          onEarnStars={onEarnStars}
-        />
-
-        {/* Bottom Moral + Completion + Next Story in Series */}
+        {/* Bottom Moral + Completion + Side-by-Side Kid-Safe Certificates + Next Story */}
         <div className="rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-5 space-y-4">
           <div className="space-y-1">
             <div className="text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
@@ -1069,36 +1130,23 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
               <span>{isDone ? ui.completedLabel : ui.markCompleted}</span>
             </button>
 
+            {/* Two side-by-side kid-safe Certificate Studio buttons (NEVER redirects to adult studio!) */}
             <button
               type="button"
-              onClick={() => setShowCertModal(true)}
+              onClick={() => setCertModalMode('quick')}
               className="min-h-[42px] px-4 py-2 rounded-xl border border-[#C9A24B]/65 bg-[#C9A24B]/12 hover:bg-[#C9A24B]/20 text-xs sm:text-sm font-extrabold text-[#183C2B] dark:text-[#F5DFAA] inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Award className="w-4 h-4 text-[#C9A24B] shrink-0" />
-              <span>{isAr ? 'شهادة البطل بصورة الطفل' : 'Hero Certificate (with Photo)'}</span>
+              <span>{isAr ? 'شهادة البطل' : 'Hero Certificate'}</span>
             </button>
 
             <button
               type="button"
-              onClick={() =>
-                queueStudioCardAndNavigate(
-                  {
-                    kicker: isAr
-                      ? 'شهادة براعم الزاهد — مع جدو حسام الزاهد'
-                      : 'Al-Zahid Buds — With Grandpa Hussam Al-Zahid',
-                    mainText: isAr
-                      ? `أحسنت يا ${childName}! أتممت «${localizedStory.title}» وتعلّمت: ${localizedStory.moral}`
-                      : `Well done, ${childName}! Finished "${localizedStory.title}" — ${localizedStory.moral}`,
-                    source: ui.motto,
-                    isQuranText: false,
-                  },
-                  navigate
-                )
-              }
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+              onClick={() => setCertModalMode('designer')}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-xs sm:text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
             >
               <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-              <span>{ui.certificateBtn}</span>
+              <span>{isAr ? 'تخصيص وتصميم الشهادة' : 'Customize Certificate'}</span>
             </button>
 
             {nextTarget ? (
@@ -1121,12 +1169,12 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         </div>
 
         <BudsHeroCertificateModal
-          open={showCertModal}
-          onClose={() => setShowCertModal(false)}
-          defaultChildName={childName}
-          completedCount={doneIds.length}
-          totalStories={BRAAEM_GRANDPA_STORIES.length}
-          latestStoryTitle={localizedStory.title}
+          isOpen={certModalMode !== null}
+          onClose={() => setCertModalMode(null)}
+          storyTitle={localizedStory.title}
+          storyMoral={localizedStory.moral}
+          starsCount={doneIds.length * 3}
+          initialMode={certModalMode || 'quick'}
         />
       </div>
     );
@@ -1210,19 +1258,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         stories={BRAAEM_GRANDPA_STORIES}
         doneIds={doneIds}
         onSelectStory={(st) => openStory(st, 0)}
-        onOpenCertificate={() => setShowCertModal(true)}
+        onOpenCertificate={() => setCertModalMode('quick')}
       />
 
       <BudsHeroCertificateModal
-        open={showCertModal}
-        onClose={() => setShowCertModal(false)}
-        defaultChildName={
-          profile?.displayName?.trim() ||
-          user?.displayName?.trim() ||
-          (isAr ? 'بطل براعم الزاهد' : 'Al-Zahid Buds Hero')
-        }
-        completedCount={doneIds.length}
-        totalStories={BRAAEM_GRANDPA_STORIES.length}
+        isOpen={certModalMode !== null}
+        onClose={() => setCertModalMode(null)}
+        storyTitle={isAr ? 'سلسلة حواديت جدّو حسام الزاهد' : "Grandpa Hussam's Storybook Series"}
+        starsCount={doneIds.length * 3}
+        initialMode={certModalMode || 'quick'}
       />
 
       {/* Ordered 3-Book Illustrated Shelf (1. Namoula -> 2. Bee Asoula -> 3. Brave Hudhud) */}

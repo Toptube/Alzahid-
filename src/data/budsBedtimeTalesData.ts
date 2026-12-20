@@ -107,7 +107,7 @@ export const BEDTIME_UI_9: Record<AppLocale, BedtimeUiCopy> = {
   ar: {
     kicker: 'عالم الحكايات · براعم الزاهد',
     heading: 'عالم الحكايات',
-    subtitle: '٣٦ حدوتة مصوّرة مع جدو حسام الزاهد وأحفاده الستة — اقرأ واستمع وقلّب الصفحات!',
+    subtitle: 'حواديت مصوّرة دافئة مع جدو حسام الزاهد وأحفاده الستة — اقرأ واستمع وقلّب الصفحات!',
     resumeTitle: 'أكمل حكايتك من حيث توقفت',
     resumeBtn: 'استكمل القراءة والاستماع',
     resumeChapterPrefix: 'ص',

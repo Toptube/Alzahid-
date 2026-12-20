@@ -30,12 +30,12 @@ import {
 import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import type { SpeechSegment } from '../../lib/offlineSpeechService';
-import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { BudsHeroCertificateModal } from './BudsHeroCertificateModal';
 
 const STEPS_STORAGE_KEY = 'zahed_kids_academy_steps_v1';
 const MISSIONS_STORAGE_KEY = 'zahed_kids_hadith_missions_v1';
@@ -74,7 +74,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
   onEarnStars,
   onOpenAdabQuiz,
 }) => {
-  const { locale, navigate } = useApp();
+  const { locale } = useApp();
   const isAr = locale === 'ar';
   const ui = BUDS_ACADEMY_UI_9[locale] ?? BUDS_ACADEMY_UI_9.ar;
 
@@ -84,6 +84,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
   const [missionQuery, setMissionQuery] = useState('');
   const [missionPage, setMissionPage] = useState(1);
   const [mannersPage, setMannersPage] = useState(1);
+  const [certModalOpen, setCertModalOpen] = useState(false);
 
   const [doneSteps, setDoneSteps] = useState<string[]>(() => loadStringArray(STEPS_STORAGE_KEY));
   const [doneMissions, setDoneMissions] = useState<string[]>(() =>
@@ -218,18 +219,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
   };
 
   const openHeroCertificate = () => {
-    const titleAr = 'شهادة بطل أكاديمية براعم الزاهد';
-    const bodyAr = `أتمّ البطل الصغير ${formatDigits(doneMissions.length, true)} مهمة من مهام الأحاديث النبوية الصغيرة، وتدرّب على ${formatDigits(doneSteps.length, true)} خطوة في الوضوء والصلاة، وحصل على ${formatDigits(unlockedMedalsCount, true)} وساماً ذهبياً.`;
-    const bodyEn = `Completed ${doneMissions.length} Prophetic Hadith Hero Missions, practiced ${doneSteps.length} Wudu & Prayer steps, and unlocked ${unlockedMedalsCount} Golden Hero Medals.`;
-    queueStudioCardAndNavigate(
-      {
-        kicker: isAr ? titleAr : 'Al-Zahid Little Hero Certificate',
-        mainText: isAr ? bodyAr : bodyEn,
-        source: isAr ? 'أكاديمية براعم الزاهد' : 'Al-Zahid Buds Academy',
-        isQuranText: false,
-      },
-      navigate
-    );
+    setCertModalOpen(true);
   };
 
   const activePillars = foundationTab === 'islam' ? KIDS_ISLAM_PILLARS : KIDS_IMAN_PILLARS;
@@ -926,6 +916,19 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
           )}
         </div>
       )}
+
+      <BudsHeroCertificateModal
+        isOpen={certModalOpen}
+        onClose={() => setCertModalOpen(false)}
+        storyTitle={isAr ? 'أكاديمية قواعد ديني — براعم الزاهد' : 'Al-Zahid Buds Deen Academy'}
+        storyMoral={
+          isAr
+            ? `أتمّ ${formatDigits(doneMissions.length, true)} مهمة نبوية وتدرّب على ${formatDigits(doneSteps.length, true)} خطوة في الوضوء والصلاة، وحصد ${formatDigits(unlockedMedalsCount, true)} أوسمة ذهبية.`
+            : `Completed ${doneMissions.length} Prophetic Missions, practiced ${doneSteps.length} Wudu & Prayer steps, and unlocked ${unlockedMedalsCount} Golden Medals.`
+        }
+        starsCount={doneSteps.length + doneMissions.length * 2}
+        initialMode="designer"
+      />
     </div>
   );
 };

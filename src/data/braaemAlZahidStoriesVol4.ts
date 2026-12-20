@@ -1401,7 +1401,7 @@ export const BRAAEM_GRANDPA_STORIES_VOL4: BraaemStoryBook[] = [
       'إِذْ يَقُولُ لِصَاحِبِهِ لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا',
     verseEn:
       'When he said to his companion, "Do not grieve; indeed Allah is with us."',
-    nextStoryId: 'queen-throne-bilqis',
+    nextStoryId: undefined,
     nextTeaserLabelAr: 'قريباً: حدوتة عصا سيدنا موسى',
     nextTeaserLabelEn: 'Coming Soon: The Staff of Prophet Musa',
     keywords: [

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  Bell,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -16,12 +17,13 @@ import {
   MoonStar,
   Palette,
   ShieldCheck,
+  Sparkles,
   Star,
   Tv,
   Unlock,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { useAuth } from '../../context/AuthContext';
 import type { AppLocale } from '../../i18n/languages';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
@@ -29,7 +31,6 @@ import {
   type ProphetStoryItem,
 } from '../../data/budsProphetStories';
 import { getLocalizedProphetStory } from '../../data/budsProphetStoriesI18n';
-import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { ALZAHID_BUDS_HERO_URL } from '../../data/budsBedtimeTalesData';
 import { KidsBedtimeTalesPanel } from './KidsBedtimeTalesPanel';
@@ -37,7 +38,22 @@ import { KidsDeenAcademyPanel, type BudsAcademySectionId } from './KidsDeenAcade
 import { KidsProphetVideosPanel } from './KidsProphetVideosPanel';
 import { KidsQuranCinemaPanel } from './KidsQuranCinemaPanel';
 import { KidsQuranIllustratedPanel } from './KidsQuranIllustratedPanel';
+import { KidsIllustratedAdhkarPanel } from './KidsIllustratedAdhkarPanel';
 import { YallaNalabArcade, loadKidsArcadeState } from './YallaNalabArcade';
+import { BudsHeroCertificateModal } from './BudsHeroCertificateModal';
+import { HeroCertificatesAlbumModal } from './HeroCertificatesAlbumModal';
+import { ChildProfileSwitcherBar } from './ChildProfileSwitcherBar';
+import { BedtimeReminderSettingsCard } from './BedtimeReminderSettingsCard';
+import { ParentsQuickFamilyCard } from './ParentsQuickFamilyCard';
+import { scopedBudsKey, useBudsChildProfiles } from '../../lib/budsProfileService';
+import {
+  BEDTIME_REMINDER_UPDATED_EVENT,
+  dismissBedtimeReminderForToday,
+  formatBedtimeTime,
+  isBedtimeReminderDueNow,
+  loadBedtimeReminderSettings,
+  type BedtimeReminderSettings,
+} from '../../lib/budsBedtimeReminderService';
 import {
   loadParentLockState,
   subscribeParentLock,
@@ -58,6 +74,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: string;
     videos: string;
     stories: string;
+    kidsAdhkar: string;
     backToStories: string;
     home: string;
     prevStory: string;
@@ -84,6 +101,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'حلقات الزمن الجميل',
     videos: 'حلقات قصص الأنبياء',
     stories: 'قصص الأنبياء',
+    kidsAdhkar: 'أذكار الصغار المصوّرة',
     backToStories: 'رجوع لقائمة القصص',
     home: 'الرئيسية',
     prevStory: 'القصة السابقة',
@@ -110,6 +128,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Ramadan Classics',
     videos: 'Prophet Story Episodes',
     stories: 'Prophet Stories',
+    kidsAdhkar: 'Kids Illustrated Adhkar',
     backToStories: 'Back to Stories',
     home: 'Home',
     prevStory: 'Previous Story',
@@ -136,6 +155,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Clásicos Ramadán',
     videos: 'Episodios Profetas',
     stories: 'Historias Profetas',
+    kidsAdhkar: 'Adhkar Ilustrados',
     backToStories: 'Volver a las historias',
     home: 'Inicio',
     prevStory: 'Historia anterior',
@@ -162,6 +182,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Classiques Ramadan',
     videos: 'Épisodes Prophètes',
     stories: 'Histoires Prophètes',
+    kidsAdhkar: 'Invocations Illustrées',
     backToStories: 'Retour aux histoires',
     home: 'Accueil',
     prevStory: 'Histoire précédente',
@@ -188,6 +209,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Ramadan Klassiekers',
     videos: 'Profeten-series',
     stories: 'Profetenverhalen',
+    kidsAdhkar: 'Smeekbeden voor Kinderen',
     backToStories: 'Terug naar verhalen',
     home: 'Start',
     prevStory: 'Vorig verhaal',
@@ -214,6 +236,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Ramadan-Klassiker',
     videos: 'Propheten-Folgen',
     stories: 'Propheten-Geschichten',
+    kidsAdhkar: 'Kinder-Adhkar',
     backToStories: 'Zurück zu Geschichten',
     home: 'Startseite',
     prevStory: 'Vorherige Geschichte',
@@ -240,6 +263,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Ramazan Klasikleri',
     videos: 'Peygamber Bölümleri',
     stories: 'Peygamber Kıssaları',
+    kidsAdhkar: 'Resimli Çocuk Zikirleri',
     backToStories: 'Hikayelere Dön',
     home: 'Ana Sayfa',
     prevStory: 'Önceki Hikaye',
@@ -266,6 +290,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Klasik Ramadan',
     videos: 'Episode Kisah Nabi',
     stories: 'Kisah Para Nabi',
+    kidsAdhkar: 'Zikir Bergambar Anak',
     backToStories: 'Kembali ke Cerita',
     home: 'Beranda',
     prevStory: 'Cerita Sebelumnya',
@@ -292,6 +317,7 @@ const BUDS_TAB_LABELS: Record<
     quranCinema: 'Classici Ramadan',
     videos: 'Episodi Profeti',
     stories: 'Storie dei Profeti',
+    kidsAdhkar: 'Adhkar Illustrati',
     backToStories: 'Torna alle Storie',
     home: 'Home',
     prevStory: 'Storia Precedente',
@@ -316,9 +342,11 @@ interface BudsProgress {
   stars: number;
 }
 
-function loadBudsProgress(): BudsProgress {
+function loadBudsProgress(childId?: string | null): BudsProgress {
   try {
-    const raw = localStorage.getItem(BUDS_PROGRESS_KEY);
+    const raw =
+      localStorage.getItem(scopedBudsKey(BUDS_PROGRESS_KEY, childId)) ||
+      (!childId ? localStorage.getItem(BUDS_PROGRESS_KEY) : null);
     if (!raw) return { completedStoryIds: [], stars: 0 };
     const parsed = JSON.parse(raw) as Partial<BudsProgress>;
     return {
@@ -338,7 +366,8 @@ export type BudsTabId =
   | 'quran-stories'
   | 'quran-cinema'
   | 'videos'
-  | 'stories';
+  | 'stories'
+  | 'kids-adhkar';
 
 function parseAcademySection(branchId?: string): BudsAcademySectionId {
   if (branchId === 'academy:missions') return 'missions';
@@ -356,24 +385,25 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   initialBranchId,
 }) => {
   const { lang, locale, navigate } = useApp();
-  const { profile, user } = useAuth();
   const isAr = lang === 'ar';
   const copy = WORKSPACE_LOCALES[locale].buds;
   const tabLabels = BUDS_TAB_LABELS[locale] || BUDS_TAB_LABELS.en;
+  const { activeChild, activeChildId } = useBudsChildProfiles();
 
-  const [activeTab, setActiveTab] = useState<BudsTabId>(() => {
+  const [activeTab, setActiveTab] = useState<BudsTabId | null>(() => {
     if (initialBranchId?.startsWith('grandpa-stories')) return 'bedtime';
     if (initialBranchId === 'yalla-nalab') return 'play';
     if (initialBranchId?.startsWith('academy')) return 'academy';
     if (initialBranchId?.startsWith('bedtime')) return 'bedtime';
     if (initialBranchId?.startsWith('quran-stories')) return 'quran-stories';
+    if (initialBranchId === 'kids-adhkar') return 'kids-adhkar';
     if (initialBranchId?.startsWith('quran-cinema') || initialBranchId === 'videos') {
       return 'quran-cinema';
     }
     if (initialBranchId === 'stories' || initialBranchId === 'buds-stories') return 'stories';
     if (initialTab === 'videos') return 'quran-cinema';
     if (initialTab === 'grandpa-stories') return 'bedtime';
-    return initialTab || 'bedtime';
+    return initialTab || null;
   });
   const [classicsSubTab, setClassicsSubTab] = useState<'ramadan' | 'prophets'>(() =>
     initialBranchId === 'videos' || initialTab === 'videos' ? 'prophets' : 'ramadan'
@@ -400,14 +430,23 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       ? initialBranchId.slice('quran-cinema:'.length)
       : null
   );
-  const [arcadeStars, setArcadeStars] = useState<number>(() => loadKidsArcadeState('').stars);
+  const [arcadeStars, setArcadeStars] = useState<number>(
+    () => loadKidsArcadeState(activeChildId || '').stars
+  );
   // null = Story Catalog Grid; string = Full-Page Focused Story Reader View!
   const [readingStoryId, setReadingStoryId] = useState<string | null>(null);
-  const [progress, setProgress] = useState<BudsProgress>(() => loadBudsProgress());
+  const [progress, setProgress] = useState<BudsProgress>(() => loadBudsProgress(activeChildId));
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showParentTip, setShowParentTip] = useState<boolean>(false);
   const [showParentsCorner, setShowParentsCorner] = useState<boolean>(
     () => initialBranchId === 'buds-guardian'
+  );
+  const [albumOpen, setAlbumOpen] = useState<boolean>(false);
+  const [reminderSettings, setReminderSettings] = useState<BedtimeReminderSettings>(() =>
+    loadBedtimeReminderSettings()
+  );
+  const [bedtimeDue, setBedtimeDue] = useState<boolean>(() =>
+    isBedtimeReminderDueNow(loadBedtimeReminderSettings())
   );
   const [watchedVideosCount] = useState<number>(() => {
     try {
@@ -420,6 +459,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     }
   });
   const readerTopRef = useRef<HTMLDivElement | null>(null);
+  const hydratedChildRef = useRef<string | null>(activeChildId);
 
   const totalStars = progress.stars + arcadeStars;
   const PrevIcon = isAr ? ChevronRight : ChevronLeft;
@@ -428,7 +468,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   useEffect(() => {
     if (initialBranchId === 'buds-guardian') {
       setShowParentsCorner(true);
-      setActiveTab('bedtime');
+      setActiveTab(null);
       return;
     }
     if (initialBranchId?.startsWith('grandpa-stories')) {
@@ -480,6 +520,10 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       setClassicsSubTab('prophets');
       return;
     }
+    if (initialBranchId === 'kids-adhkar') {
+      setActiveTab('kids-adhkar');
+      return;
+    }
     if (initialBranchId === 'stories' || initialBranchId === 'buds-stories') {
       setActiveTab('stories');
       return;
@@ -497,12 +541,37 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   }, [initialTab, initialBranchId]);
 
   useEffect(() => {
+    hydratedChildRef.current = activeChildId;
+    setProgress(loadBudsProgress(activeChildId));
+    setArcadeStars(loadKidsArcadeState(activeChildId || '').stars);
+  }, [activeChildId]);
+
+  useEffect(() => {
+    if (hydratedChildRef.current !== activeChildId) return;
     try {
-      localStorage.setItem(BUDS_PROGRESS_KEY, JSON.stringify(progress));
+      localStorage.setItem(
+        scopedBudsKey(BUDS_PROGRESS_KEY, activeChildId),
+        JSON.stringify(progress)
+      );
     } catch {
       // ignore
     }
-  }, [progress]);
+  }, [progress, activeChildId]);
+
+  useEffect(() => {
+    const syncReminder = () => {
+      const next = loadBedtimeReminderSettings();
+      setReminderSettings(next);
+      setBedtimeDue(isBedtimeReminderDueNow(next));
+    };
+    syncReminder();
+    const timer = window.setInterval(syncReminder, 60_000);
+    window.addEventListener(BEDTIME_REMINDER_UPDATED_EVENT, syncReminder);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(BEDTIME_REMINDER_UPDATED_EVENT, syncReminder);
+    };
+  }, []);
 
   const [parentLock, setParentLock] = useState<ParentLockState>(() => loadParentLockState());
   const [parentLockModalMode, setParentLockModalMode] = useState<'setup-or-lock' | 'unlock' | null>(null);
@@ -551,25 +620,114 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
     }
   };
 
-  const childName =
-    (profile?.displayName || user?.displayName || '').split(/\s+/)[0] ||
-    (isAr ? 'بطل الزاهد' : 'Al-Zahid Star');
+  const [certModalState, setCertModalState] = useState<{
+    open: boolean;
+    mode: 'quick' | 'designer';
+    storyTitle: string;
+    storyMoral?: string;
+  }>({ open: false, mode: 'quick', storyTitle: '' });
 
-  const handleDesignCertificate = (story: ProphetStoryItem) => {
+  const openSectionStandalone = (tab: BudsTabId) => {
+    setActiveTab(tab);
+    setReadingStoryId(null);
+    setShowParentsCorner(false);
+    requestAnimationFrame(() => {
+      readerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const activeSectionTitle = useMemo(() => {
+    if (!activeTab) return copy.title;
+    if (activeTab === 'bedtime' || activeTab === 'grandpa-stories') return tabLabels.bedtime;
+    if (activeTab === 'quran-stories') return tabLabels.quranStories;
+    if (activeTab === 'stories') return tabLabels.stories;
+    if (activeTab === 'quran-cinema' || activeTab === 'videos') return tabLabels.quranCinema;
+    if (activeTab === 'academy') return tabLabels.academy;
+    if (activeTab === 'kids-adhkar') return tabLabels.kidsAdhkar;
+    if (activeTab === 'play') return tabLabels.play;
+    return copy.title;
+  }, [activeTab, copy.title, tabLabels]);
+
+  const hubSections: Array<{
+    id: BudsTabId;
+    title: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    accentClass: string;
+  }> = [
+    {
+      id: 'bedtime',
+      title: tabLabels.bedtime,
+      subtitle: isAr
+        ? 'حواديت جدّو حسام المصوّرة وحكايات قبل النوم بالصوت والصور'
+        : "Grandpa Hussam's illustrated stories & bedtime tales",
+      icon: <MoonStar className="w-6 h-6" />,
+      accentClass: 'from-[#1B4A37] to-[#133A2C]',
+    },
+    {
+      id: 'quran-stories',
+      title: tabLabels.quranStories,
+      subtitle: isAr
+        ? 'قصص مصوّرة ممتعة من آيات القرآن الكريم'
+        : 'Illustrated stories inspired by the Holy Quran',
+      icon: <Star className="w-6 h-6" />,
+      accentClass: 'from-[#2D5A27] to-[#1D3E1A]',
+    },
+    {
+      id: 'stories',
+      title: tabLabels.stories,
+      subtitle: isAr
+        ? 'حكايات الأنبياء المبسّطة مع أسئلة ونجوم تشجيعية'
+        : 'Gentle stories of the Prophets with fun quizzes',
+      icon: <BookOpen className="w-6 h-6" />,
+      accentClass: 'from-[#1F4E46] to-[#143530]',
+    },
+    {
+      id: 'quran-cinema',
+      title: tabLabels.quranCinema,
+      subtitle: isAr
+        ? 'كلاسيكيات رمضان وحلقات قصص الأنبياء الآمنة'
+        : 'Safe classic Ramadan & Prophet story episodes',
+      icon: <Tv className="w-6 h-6" />,
+      accentClass: 'from-[#284E36] to-[#173322]',
+    },
+    {
+      id: 'academy',
+      title: tabLabels.academy,
+      subtitle: isAr
+        ? 'أركان الإسلام والإيمان والوضوء والآداب الجميلة'
+        : 'Pillars of Islam, wudu steps & noble manners',
+      icon: <Award className="w-6 h-6" />,
+      accentClass: 'from-[#2A5330] to-[#1A3820]',
+    },
+    {
+      id: 'kids-adhkar',
+      title: tabLabels.kidsAdhkar,
+      subtitle: isAr
+        ? 'بطاقات مصوّرة بصوت هادئ لأذكار النوم والاستيقاظ والأكل والخروج'
+        : 'Illustrated cards with calm audio for daily kids remembrances',
+      icon: <Sparkles className="w-6 h-6" />,
+      accentClass: 'from-[#1F5140] to-[#133529]',
+    },
+    {
+      id: 'play',
+      title: tabLabels.play,
+      subtitle: isAr
+        ? 'ألعاب ممتعة وتحديات ذكاء لكسب النجوم والأوسمة'
+        : 'Playful quizzes and mini-games to collect stars',
+      icon: <Gamepad2 className="w-6 h-6" />,
+      accentClass: 'from-[#1B493B] to-[#102F26]',
+    },
+  ];
+
+  const handleOpenProphetCertificate = (story: ProphetStoryItem, mode: 'quick' | 'designer') => {
     const loc = getLocalizedProphetStory(story, locale);
-    queueStudioCardAndNavigate(
-      {
-        kicker: isAr ? 'شهادة تشجيع — براعم الزاهد' : 'Al-Zahid Buds Achievement',
-        mainText: isAr
-          ? `أحسنت يا ${childName}! أتممت قراءة قصة «${loc.title}» وتعلّمت: ${loc.moral}`
-          : `Well done, ${childName}! Completed "${loc.title}" — ${loc.moral}`,
-        source: isAr
-          ? `رصيد النجوم: ${totalStars} نجمة · ${loc.quranRef}`
-          : `Stars Earned: ${totalStars} · ${loc.quranRef}`,
-        isQuranText: false,
-      },
-      navigate
-    );
+    setCertModalState({
+      open: true,
+      mode,
+      storyTitle: loc.title,
+      storyMoral: loc.moral,
+    });
   };
 
   return (
@@ -577,26 +735,42 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       ref={readerTopRef}
       className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden"
     >
-      {/* Welcoming Al-Zahid Buds Illustrated Brand Banner (Compressed WebP, 100% uncropped) */}
-      {!readingStoryId && (
+      {/* Welcoming Al-Zahid Buds Banner — ONLY on Buds Hub Home (hidden when inside any standalone section!) */}
+      {activeTab === null && (
         <div className="w-full bg-gradient-to-b from-[#17362a] via-[#1b3f30] to-[var(--zahed-petrol)] border-b border-[var(--accent-gold-line)] px-3 pt-3 sm:px-5 sm:pt-4">
           <div className="max-w-3xl mx-auto rounded-t-2xl overflow-hidden shadow-md border-x border-t border-[var(--zahed-gold)]/45 bg-[#132d23]">
             <img
               src={ALZAHID_BUDS_HERO_URL}
               alt={isAr ? 'براعم الزاهد — عالم الحكايات والقيم والاكتشاف' : 'Al-Zahid Buds — World of Stories, Values & Discovery'}
               referrerPolicy="no-referrer"
-              className="w-full h-auto max-h-[360px] object-contain block mx-auto"
+              className="w-full h-auto max-h-[340px] object-contain block mx-auto"
             />
           </div>
         </div>
       )}
 
-      {/* Compact Inviting Header */}
+      {/* Compact Inviting Top Bar (Shows Back-to-Buds-Hub button when inside a standalone section) */}
       <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug">
-              {copy.title}
+          <div className="flex items-center gap-2 min-w-0">
+            {activeTab !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab(null);
+                  setReadingStoryId(null);
+                  requestAnimationFrame(() => {
+                    readerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  });
+                }}
+                className="min-h-[34px] px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-[11px] sm:text-xs font-extrabold text-white inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              >
+                <PrevIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'براعم الزاهد' : 'Buds Home'}</span>
+              </button>
+            )}
+            <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug truncate">
+              {activeSectionTitle}
             </h2>
           </div>
 
@@ -699,6 +873,12 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
               </div>
             </div>
 
+            {/* Quick Family & Children Registration synced directly to Family Tree */}
+            <ParentsQuickFamilyCard />
+
+            {/* Gentle Evening Bedtime Story Reminder Settings */}
+            <BedtimeReminderSettingsCard />
+
             <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/5 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>{tabLabels.parentsPrivacyNote}</span>
@@ -714,104 +894,93 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
             </button>
           </div>
         )}
-
-        {/* Main 6-Tab Section Switcher (World of Tales -> Illustrated Quran -> Prophet Stories -> Ramadan Classics -> Faith -> Play) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('bedtime');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'bedtime' || activeTab === 'grandpa-stories'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <MoonStar className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.bedtime}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('quran-stories');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'quran-stories'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <Star className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.quranStories}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('stories');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'stories'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.stories}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('quran-cinema');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'quran-cinema' || activeTab === 'videos'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <Tv className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.quranCinema}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('academy');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'academy'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.academy}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('play');
-              setReadingStoryId(null);
-            }}
-            className={`min-h-[42px] min-w-0 px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              activeTab === 'play'
-                ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] shadow-sm'
-                : 'bg-white/12 text-white/90 hover:bg-white/20'
-            }`}
-          >
-            <Gamepad2 className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-            <span>{tabLabels.play}</span>
-          </button>
-        </div>
       </div>
 
-      <div className="p-4 sm:p-6 space-y-6">
-        {activeTab === 'play' ? (
+      <div className="p-3.5 sm:p-6 space-y-5">
+        {/* Multi-Child Quick Switcher + Hero Certificates Album Bar */}
+        <ChildProfileSwitcherBar
+          starsCount={totalStars}
+          onOpenAlbum={() => setAlbumOpen(true)}
+          onOpenParentsSetup={() => setShowParentsCorner(true)}
+        />
+
+        {/* Peaceful Evening Bedtime Story Reminder Banner */}
+        {bedtimeDue && activeTab !== 'bedtime' && activeTab !== 'grandpa-stories' && (
+          <div className="rounded-2xl border border-[#C9A24B]/60 bg-[#0F2C23] text-[#FAF4E6] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-[#C9A24B]/20 text-[#F2D58B] flex items-center justify-center shrink-0">
+                <Bell className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="font-editorial text-sm sm:text-base font-extrabold text-[#F5DFAA]">
+                  {isAr
+                    ? `حان وقت حدوتة قبل النوم (${formatBedtimeTime(reminderSettings.hour, reminderSettings.minute, true)})`
+                    : `Bedtime Story Time (${formatBedtimeTime(reminderSettings.hour, reminderSettings.minute, false)})`}
+                </div>
+                <p className="text-xs text-white/80">
+                  {isAr
+                    ? activeChild
+                      ? `هيا يا ${activeChild.name} نسمع حدوتة جميلة مع جدّو قبل النوم`
+                      : 'هيا نسمع حدوتة هادئة مع جدّو حسام بالوضع الليلي الدافئ'
+                    : 'Time for a peaceful story together in warm bedtime lighting'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openSectionStandalone('bedtime')}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#C9A24B] text-[#0D211B] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:opacity-95"
+              >
+                <MoonStar className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'افتح الحدوتة الآن' : 'Open Bedtime Story'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dismissBedtimeReminderForToday();
+                  setBedtimeDue(false);
+                }}
+                aria-label={isAr ? 'تأجيل للغد' : 'Dismiss for tonight'}
+                className="min-h-[36px] w-9 rounded-xl border border-white/25 bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeTab === null ? (
+          /* BUDS HUB HOME: Clear Inviting Standalone Section Cards (Tapping opens full standalone section at top!) */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {hubSections.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => openSectionStandalone(sec.id)}
+                className="group text-start rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/85 hover:border-[var(--zahed-gold)] hover:bg-[var(--bg-canvas)] p-4 sm:p-5 flex items-start gap-3.5 transition-all cursor-pointer shadow-xs hover:shadow-md"
+              >
+                <span
+                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${sec.accentClass} text-[#F2D58B] border border-[#C9A24B]/45 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform`}
+                >
+                  {sec.icon}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-editorial text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-snug">
+                      {sec.title}
+                    </h3>
+                    <NextIcon className="w-4 h-4 text-[var(--accent-secondary)] shrink-0 opacity-70 group-hover:opacity-100" />
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {sec.subtitle}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : activeTab === 'play' ? (
           <YallaNalabArcade onStarsChange={setArcadeStars} />
         ) : activeTab === 'academy' ? (
           <KidsDeenAcademyPanel
@@ -828,6 +997,15 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                 slug: 'tazkiyah',
                 branchId: 'prophetic-adab:quiz',
               })
+            }
+          />
+        ) : activeTab === 'kids-adhkar' ? (
+          <KidsIllustratedAdhkarPanel
+            onEarnStars={(delta) =>
+              setProgress((prev) => ({
+                ...prev,
+                stars: prev.stars + delta,
+              }))
             }
           />
         ) : activeTab === 'bedtime' || activeTab === 'grandpa-stories' ? (
@@ -996,11 +1174,19 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                       <div className="pt-2 border-t border-[var(--zahed-gold)]/25 flex flex-wrap items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => handleDesignCertificate(activeStory)}
-                          className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 transition-opacity"
+                          onClick={() => handleOpenProphetCertificate(activeStory, 'quick')}
+                          className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 transition-opacity"
                         >
-                          <Palette className="w-4 h-4 shrink-0" />
-                          <span>{copy.certificateBtn}</span>
+                          <Award className="w-4 h-4 shrink-0" />
+                          <span>{isAr ? 'شهادة البطل' : 'Hero Certificate'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenProphetCertificate(activeStory, 'designer')}
+                          className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl border border-[var(--zahed-gold)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--zahed-gold)]/12 transition-colors"
+                        >
+                          <Palette className="w-4 h-4 shrink-0 text-[#9A6F1C] dark:text-[#F0CB75]" />
+                          <span>{isAr ? 'تخصيص وتصميم الشهادة' : 'Customize Certificate'}</span>
                         </button>
                       </div>
                     </div>
@@ -1179,6 +1365,30 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
           </div>
         )}
       </div>
+
+      <BudsHeroCertificateModal
+        isOpen={certModalState.open}
+        onClose={() => setCertModalState((prev) => ({ ...prev, open: false }))}
+        storyTitle={certModalState.storyTitle}
+        storyMoral={certModalState.storyMoral}
+        defaultChildName={activeChild?.name}
+        starsCount={totalStars}
+        initialMode={certModalState.mode}
+      />
+
+      <HeroCertificatesAlbumModal
+        isOpen={albumOpen}
+        onClose={() => setAlbumOpen(false)}
+        onCreateNew={() => {
+          setAlbumOpen(false);
+          setCertModalState({
+            open: true,
+            mode: 'designer',
+            storyTitle: isAr ? 'بطل براعم الزاهد' : 'Al-Zahid Buds Hero',
+            storyMoral: isAr ? 'نكبر بالعلم ونحلو بالأخلاق' : 'Growing in knowledge & noble character',
+          });
+        }}
+      />
 
       {parentLockModalMode && (
         <ParentPinLockModal

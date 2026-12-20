@@ -81,18 +81,20 @@ function setCachedTts(key: string, entry: TtsCacheEntry): void {
 }
 
 // 100% Free, Unlimited, Verified Male Human Neural Voices for ALL 9 Languages (ZERO daily quota, ZERO robotic/female fallback!)
+// Egyptian colloquial stories & warm Arabic narration prioritize native Egyptian ar-EG-ShakirNeural FIRST!
 const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
   ar: [
-    'ar-SA-HamedNeural',
-    'ar-QA-MoazNeural',
-    'ar-BH-AliNeural',
-    'ar-SY-LaithNeural',
-    'ar-JO-TaimNeural',
-    'ar-AE-HamdanNeural',
-    'ar-KW-FahedNeural',
     'ar-EG-ShakirNeural',
+    'ar-SY-LaithNeural',
+    'ar-LB-RamiNeural',
+    'ar-SA-HamedNeural',
+    'ar-JO-TaimNeural',
+    'ar-QA-MoazNeural',
+    'ar-AE-HamdanNeural',
+    'ar-BH-AliNeural',
+    'ar-KW-FahedNeural',
   ],
-  en: ['en-US-GuyNeural', 'en-US-ChristopherNeural', 'en-GB-RyanNeural', 'en-US-BrianNeural'],
+  en: ['en-US-AndrewNeural', 'en-US-GuyNeural', 'en-US-ChristopherNeural', 'en-GB-RyanNeural', 'en-US-BrianNeural'],
   fr: ['fr-FR-HenriNeural', 'fr-CA-AntoineNeural', 'fr-BE-GerardNeural'],
   es: ['es-ES-AlvaroNeural', 'es-MX-JorgeNeural', 'es-AR-TomasNeural'],
   de: ['de-DE-ConradNeural', 'de-DE-KillianNeural', 'de-AT-JonasNeural'],
@@ -101,6 +103,12 @@ const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
   it: ['it-IT-DiegoNeural', 'it-IT-GiuseppeNeural'],
   nl: ['nl-NL-MaartenNeural', 'nl-BE-ArnaudNeural'],
 };
+
+const ALLOWED_AR_SELECTABLE_VOICES = new Set<string>([
+  ...EDGE_MALE_VOICE_CHAINS.ar,
+  'ar-EG-SalmaNeural',
+  'ar-SY-AmanyNeural',
+]);
 
 const EDGE_MALE_VOICES: Record<string, string> = Object.fromEntries(
   Object.entries(EDGE_MALE_VOICE_CHAINS).map(([k, list]) => [k, list[0]])
@@ -466,17 +474,17 @@ function synthesizeEdgeOnce(
         }
         activeTts = tts;
 
-        // Warm, unhurried grandfather storytelling cadence for bedtime/kids stories
+        // Warm, clear, unhurried grandfather storytelling cadence — zero artificial pitch distortion!
         const isWarmStory = style === 'kids' || style === 'story' || style === 'bedtime';
         const rate =
           speed === 'slow'
             ? isWarmStory
-              ? '-14%'
-              : '-12%'
+              ? '-12%'
+              : '-10%'
             : isWarmStory
-              ? '-6%'
+              ? '-4%'
               : '+0%';
-        const pitch = isWarmStory ? '-3Hz' : '+0Hz';
+        const pitch = '+0Hz';
 
         const { audioStream } = tts.toStream(edgeSafeText, { rate, pitch });
         const chunks: Buffer[] = [];
@@ -528,6 +536,7 @@ async function synthesizeViaEdgeNeuralTts(
     .replace(/ﷺ/g, lang === 'ar' ? ' صلى الله عليه وسلم ' : ' peace be upon him ')
     .replace(/[\u06D6-\u06ED\u0670]/g, '')
     .replace(/[﴿﴾«»<>•·]/g, ' ')
+    .replace(/\s*:\s*/g, lang === 'ar' ? '، ' : ': ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -548,7 +557,10 @@ async function synthesizeViaEdgeNeuralTts(
   if (!edgeSafeText) return null;
 
   const ordered: string[] = [];
-  if (preferredVoice && chain.includes(preferredVoice) && !isEdgeVoiceCooledDown(preferredVoice)) {
+  const isAllowedPreferred =
+    Boolean(preferredVoice) &&
+    (chain.includes(preferredVoice!) || (lang === 'ar' && ALLOWED_AR_SELECTABLE_VOICES.has(preferredVoice!)));
+  if (isAllowedPreferred && preferredVoice && !isEdgeVoiceCooledDown(preferredVoice)) {
     ordered.push(preferredVoice);
   }
   for (const v of chain) {
@@ -2146,13 +2158,17 @@ async function startServer() {
 
     const activeChain = EDGE_MALE_VOICE_CHAINS[lang] || EDGE_MALE_VOICE_CHAINS.ar;
     const pinnedVoice =
-      preferredVoice && activeChain.includes(preferredVoice) ? preferredVoice : undefined;
+      preferredVoice &&
+      (activeChain.includes(preferredVoice) ||
+        (lang === 'ar' && ALLOWED_AR_SELECTABLE_VOICES.has(preferredVoice)))
+        ? preferredVoice
+        : undefined;
     const primaryVoiceTag =
       pinnedVoice || activeChain.find((v) => !isEdgeVoiceCooledDown(v)) || activeChain[0];
 
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${lang}|${primaryVoiceTag}|${style}|${speed}|${spokenText}`)
+      .update(`v3|${lang}|${primaryVoiceTag}|${style}|${speed}|${spokenText}`)
       .digest('hex');
 
     const cached = getCachedTts(cacheKey);
@@ -2164,8 +2180,7 @@ async function startServer() {
       return;
     }
 
-    // #1 Primary: 100% Free Unlimited Male Neural Human Voice across all 9 languages
-    // (ZERO robotic or female fallback ever!)
+    // #1 Primary: 100% Free Unlimited Neural Human Voice across all 9 languages
     let result: (TtsCacheEntry & { voiceName: string }) | null =
       await synthesizeViaEdgeNeuralTts(spokenText, lang, speed, pinnedVoice, style);
 
@@ -2183,7 +2198,7 @@ async function startServer() {
 
     const actualCacheKey = crypto
       .createHash('sha256')
-      .update(`${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${style}|${speed}|${spokenText}`)
+      .update(`v3|${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${style}|${speed}|${spokenText}`)
       .digest('hex');
     setCachedTts(actualCacheKey, result);
     if (!usedArabicFallback && actualCacheKey !== cacheKey) {

@@ -30,11 +30,11 @@ import {
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
-import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { ShareDirectLinkButton } from '../common/ShareDirectLinkButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
+import { BudsHeroCertificateModal } from './BudsHeroCertificateModal';
 
 const DONE_ILLUSTRATED_KEY = 'zahed_kids_illustrated_quran_done_v1';
 const PAGE_SIZE = 6;
@@ -239,7 +239,7 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
   onEarnStars,
   onOpenCinemaEpisode,
 }) => {
-  const { lang, locale, navigate } = useApp();
+  const { lang, locale } = useApp();
   const { profile, user } = useAuth();
   const isAr = lang === 'ar';
   const ui = KIDS_ILLUSTRATED_UI_9[locale] || KIDS_ILLUSTRATED_UI_9.en;
@@ -256,6 +256,8 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
   const [page, setPage] = useState(1);
   const [doneIds, setDoneIds] = useState<string[]>(() => loadDoneIds());
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [certModalOpen, setCertModalOpen] = useState(false);
+  const [certInitialMode, setCertInitialMode] = useState<'quick' | 'designer'>('quick');
   const topRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -746,27 +748,37 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
           )}
           <button
             type="button"
-            onClick={() =>
-              queueStudioCardAndNavigate(
-                {
-                  kicker: isAr ? 'شهادة بطل قصص القرآن — براعم الزاهد' : 'Quran Story Hero — Al-Zahid Buds',
-                  mainText: isAr
-                    ? `أحسنت يا ${childName}! أتممت القصة المصوّرة «${title}» وتعلّمت: ${moral}`
-                    : `Well done, ${childName}! Completed "${title}" — ${moral}`,
-                  source: isAr
-                    ? `قصص القرآن المصوّرة · ${activeStory.surahNameAr}`
-                    : `Illustrated Quran Stories · ${activeStory.surahNameEn}`,
-                  isQuranText: false,
-                },
-                navigate
-              )
-            }
+            onClick={() => {
+              setCertInitialMode('quick');
+              setCertModalOpen(true);
+            }}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Award className="w-4 h-4 shrink-0" />
+            <span>{isAr ? 'شهادة البطل' : 'Hero Certificate'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCertInitialMode('designer');
+              setCertModalOpen(true);
+            }}
             className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
           >
             <Palette className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-            <span>{ui.certificateBtn}</span>
+            <span>{isAr ? 'تخصيص وتصميم الشهادة' : 'Customize & Design'}</span>
           </button>
         </div>
+
+        <BudsHeroCertificateModal
+          isOpen={certModalOpen}
+          onClose={() => setCertModalOpen(false)}
+          storyTitle={title}
+          storyMoral={moral}
+          defaultChildName={childName}
+          starsCount={doneIds.length * 3}
+          initialMode={certInitialMode}
+        />
       </div>
     );
   }

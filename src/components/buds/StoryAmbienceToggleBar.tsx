@@ -1,108 +1,85 @@
 import React, { useEffect, useState } from 'react';
-import { Bird, MoonStar, Volume2, VolumeX, Waves } from 'lucide-react';
+import { Bird, Volume2, VolumeX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
-  getStoryAmbienceState,
+  getStoryAmbienceSnapshot,
   setStoryAmbienceVolume,
-  startStoryAmbience,
   stopStoryAmbience,
   subscribeStoryAmbience,
-  type StoryAmbienceMode,
+  toggleGardenAmbience,
+  type StoryAmbienceSnapshot,
 } from '../../lib/storyAmbienceEngine';
 
-/**
- * Compact, zero-music natural soundscape selector for Al-Zahid Buds stories.
- * Automatically stops when the reader unmounts so audio never lingers.
- */
-export const StoryAmbienceToggleBar: React.FC = () => {
+interface StoryAmbienceToggleBarProps {
+  /** Compact inline pill designed to sit right beside the Listen button on a single row */
+  compact?: boolean;
+  /** Optional className override */
+  className?: string;
+}
+
+export const StoryAmbienceToggleBar: React.FC<StoryAmbienceToggleBarProps> = ({
+  compact = true,
+  className = '',
+}) => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
-  const [ambience, setAmbience] = useState(() => getStoryAmbienceState());
+  const [snap, setSnap] = useState<StoryAmbienceSnapshot>(() => getStoryAmbienceSnapshot());
 
   useEffect(() => {
-    const unsub = subscribeStoryAmbience(setAmbience);
+    const unsub = subscribeStoryAmbience(setSnap);
     return () => {
       unsub();
       stopStoryAmbience();
     };
   }, []);
 
-  const presets: Array<{
-    id: Exclude<StoryAmbienceMode, 'off'>;
-    labelAr: string;
-    labelEn: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: 'birds', labelAr: 'عصافير الحديقة', labelEn: 'Garden Birds', icon: Bird },
-    { id: 'waves', labelAr: 'موج البحر', labelEn: 'Calm Waves', icon: Waves },
-    { id: 'night', labelAr: 'سكون الليل', labelEn: 'Night Breeze', icon: MoonStar },
-  ];
-
-  const handleToggle = (id: Exclude<StoryAmbienceMode, 'off'>) => {
-    if (ambience.mode === id) {
-      stopStoryAmbience();
-    } else {
-      startStoryAmbience(id);
-    }
-  };
+  const isOn = snap.mode === 'garden';
 
   return (
-    <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-          {ambience.mode === 'off' ? (
-            <VolumeX className="w-3.5 h-3.5 opacity-75 shrink-0" />
-          ) : (
-            <Volume2 className="w-3.5 h-3.5 shrink-0 animate-pulse" />
-          )}
-          <span>{isAr ? 'همس الطبيعة الهادئ (بدون موسيقى):' : 'Soft Nature Ambience (No Music):'}</span>
-        </span>
+    <div
+      className={`inline-flex items-center gap-1.5 ${className}`}
+      aria-label={isAr ? 'صوت خلفية الحديقة' : 'Garden background sound'}
+    >
+      <button
+        type="button"
+        onClick={toggleGardenAmbience}
+        aria-pressed={isOn}
+        title={
+          isAr
+            ? 'صوت خلفية هادئ: بلابل وعصافير وحفيف أوراق الشجر'
+            : 'Peaceful garden soundscape: nightingales, sparrows & rustling leaves'
+        }
+        className={`${
+          compact ? 'min-h-[36px] px-3 py-1.5 text-xs' : 'min-h-[40px] px-3.5 py-2 text-xs sm:text-sm'
+        } rounded-xl border font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+          isOn
+            ? 'bg-[#2D5A27] border-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:border-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
+            : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+        }`}
+      >
+        <Bird className={`w-3.5 h-3.5 shrink-0 ${isOn ? 'animate-pulse' : ''}`} />
+        <span>{isAr ? 'صوت خلفية' : 'Garden Sound'}</span>
+        {isOn ? (
+          <Volume2 className="w-3.5 h-3.5 shrink-0 opacity-90" />
+        ) : (
+          <VolumeX className="w-3.5 h-3.5 shrink-0 opacity-55" />
+        )}
+      </button>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {presets.map(({ id, labelAr, labelEn, icon: Icon }) => {
-            const active = ambience.mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleToggle(id)}
-                className={`min-h-[32px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'border-[#2D5A27] bg-[#2D5A27] text-white dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAr ? labelAr : labelEn}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {ambience.mode !== 'off' && (
-        <div className="flex items-center gap-2">
-          <label className="sr-only" htmlFor="zahed-ambience-vol">
-            {isAr ? 'مستوى صوت الطبيعة' : 'Nature ambience volume'}
-          </label>
+      {isOn && (
+        <label className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90">
+          <span className="sr-only">{isAr ? 'مستوى صوت الخلفية' : 'Background volume'}</span>
           <input
-            id="zahed-ambience-vol"
             type="range"
-            min={0.08}
-            max={0.55}
-            step={0.03}
-            value={ambience.volume}
+            min={0.1}
+            max={0.9}
+            step={0.05}
+            value={snap.volume}
             onChange={(e) => setStoryAmbienceVolume(Number(e.target.value))}
-            className="w-20 sm:w-24 accent-[#2D5A27] dark:accent-[#C9A24B] cursor-pointer"
+            aria-label={isAr ? 'مستوى صوت الخلفية' : 'Background sound volume'}
+            className="w-16 accent-[#2D5A27] dark:accent-[#C9A24B] cursor-pointer"
           />
-          <button
-            type="button"
-            onClick={() => stopStoryAmbience()}
-            className="min-h-[28px] px-2 py-0.5 rounded-lg border border-[var(--border-hairline)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            {isAr ? 'إيقاف' : 'Off'}
-          </button>
-        </div>
+        </label>
       )}
     </div>
   );

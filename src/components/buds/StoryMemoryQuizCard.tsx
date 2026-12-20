@@ -496,70 +496,6 @@ const GRANDPA_STORY_QUIZZES: Record<string, StoryQuizQuestion[]> = {
       praiseEn: 'Well done, Al-Zahid Buds champion! Growing with knowledge and shining with character.',
     },
   ],
-  'queen-throne-bilqis': [
-    {
-      qAr: 'مين اللي تفوّق في إحضار عرش بلقيس قبل ارتداد الطرف؟',
-      qEn: 'Who brought Queen Bilqis’s throne faster than a blink?',
-      optionsAr: ['صاحب العلم النافع من الكتاب', 'القوة البدنية وحدها', 'الرياح فقط'],
-      optionsEn: ['The one with beneficial knowledge of the Book', 'Muscle alone', 'The wind alone'],
-      correctIndex: 0,
-      image: '/assets/braaem/bilqis_02.jpg',
-      praiseAr: 'ممتاز! العلم والإيمان يرفعان صاحبهما دائماً.',
-      praiseEn: 'Excellent! Faith and knowledge always elevate a person.',
-    },
-    {
-      qAr: 'الملكة بلقيس عملت إيه لما شافت حكمة وعدل سيدنا سليمان؟',
-      qEn: 'What did Queen Bilqis do when she witnessed Prophet Sulayman’s wisdom?',
-      optionsAr: ['عاندت وتكبرت', 'آمنت وأسلمت لله رب العالمين', 'هربت من القصر'],
-      optionsEn: ['Remained stubborn', 'Believed and submitted to Allah, Lord of all worlds', 'Ran away'],
-      correctIndex: 1,
-      image: '/assets/braaem/bilqis_03.jpg',
-      praiseAr: 'برافو! الحكمة واللين والعدل تفتح القلوب للحق.',
-      praiseEn: 'Bravo! Wisdom and fairness open hearts to truth.',
-    },
-    {
-      qAr: 'إيه أول كلمة يقولها المسلم لما ينجح أو ربنا ينعم عليه؟',
-      qEn: 'What should a Muslim say first when blessed with success?',
-      optionsAr: ['هذا من فضل ربي والحمد لله', 'ده بمجهودي لوحدي', 'ما أقولش حاجة'],
-      optionsEn: ['This is from the favor of my Lord — Alhamdulillah', 'It was all me alone', 'Nothing'],
-      correctIndex: 0,
-      image: '/assets/braaem/bilqis_01.jpg',
-      praiseAr: 'أحسنت يا بطل! بالشكر تدوم النعم وتزيد.',
-      praiseEn: 'Well done! Gratitude makes blessings grow.',
-    },
-  ],
-  'whale-yunus': [
-    {
-      qAr: 'إيه التسبيح اللي نجّى سيدنا يونس في ظلمات البحر؟',
-      qEn: 'Which remembrance saved Prophet Yunus in the depths of the sea?',
-      optionsAr: ['لا إله إلا أنت سبحانك إني كنت من الظالمين', 'التذمر واليأس', 'الصمت التام'],
-      optionsEn: ['La ilaha illa Anta, Subhanaka, inni kuntu minaz-zalimin', 'Complaining', 'Despair'],
-      correctIndex: 0,
-      image: '/assets/braaem/yunus_02.jpg',
-      praiseAr: 'ما شاء الله عليك! الذكر والتسبيح نور في كل شدة.',
-      praiseEn: 'MashaAllah! Remembering Allah brings light to every hardship.',
-    },
-    {
-      qAr: 'ربنا أنبت إيه لسيدنا يونس على الشاطئ رحمةً به؟',
-      qEn: 'What did Allah grow for Prophet Yunus on the shore out of mercy?',
-      optionsAr: ['شجرة من يقطين تظلله وتقوّيه', 'صخرة كبيرة', 'نخلة عالية جداً'],
-      optionsEn: ['A gourd vine to shade and nourish him', 'A large boulder', 'A tall palm'],
-      correctIndex: 0,
-      image: '/assets/braaem/yunus_03.jpg',
-      praiseAr: 'ممتاز يا بطل! رحمة ربنا واسعة وحنونة بعباده.',
-      praiseEn: 'Wonderful! Allah’s mercy is gentle and all-encompassing.',
-    },
-    {
-      qAr: 'إيه أجمل درس نتعلمه من قصة سيدنا يونس؟',
-      qEn: 'What is the greatest lesson from Prophet Yunus’s story?',
-      optionsAr: ['الأمل في الله واللجوء إليه بالدعاء وعدم اليأس', 'الاستسلام بسرعة', 'الغضب عند التعب'],
-      optionsEn: ['Never losing hope in Allah and turning to Him in prayer', 'Giving up quickly', 'Getting angry'],
-      correctIndex: 0,
-      image: '/assets/braaem/yunus_01.jpg',
-      praiseAr: 'رائع يا بطل براعم الزاهد!',
-      praiseEn: 'Awesome, Buds hero!',
-    },
-  ],
 };
 
 function buildFallbackQuestions(
@@ -607,7 +543,11 @@ interface StoryMemoryQuizCardProps {
   moral: string;
   coverImage?: string;
   onEarnStars?: (delta: number) => void;
+  /** Open the interactive questions right away (no extra click needed at story end!) */
+  autoStart?: boolean;
 }
+
+const STORY_NOTE_PREFIX = 'zahed_buds_story_note_v1:';
 
 export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
   storyId,
@@ -615,6 +555,7 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
   moral,
   coverImage,
   onEarnStars,
+  autoStart = false,
 }) => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
@@ -624,7 +565,7 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
     [storyId, storyTitle, moral, coverImage]
   );
 
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(autoStart);
   const [stepIdx, setStepIdx] = useState(0);
   const [pickedIdx, setPickedIdx] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -633,17 +574,31 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
     loadCompletedQuizIds().includes(storyId)
   );
   const [justAwarded, setJustAwarded] = useState(false);
+  const [childNote, setChildNote] = useState(() => {
+    try {
+      return localStorage.getItem(`${STORY_NOTE_PREFIX}${storyId}`) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [noteSaved, setNoteSaved] = useState(false);
 
   // Reset quiz neatly when story changes
   React.useEffect(() => {
-    setStarted(false);
+    setStarted(autoStart);
     setStepIdx(0);
     setPickedIdx(null);
     setScore(0);
     setFinished(false);
     setJustAwarded(false);
     setAlreadyRewarded(loadCompletedQuizIds().includes(storyId));
-  }, [storyId]);
+    setNoteSaved(false);
+    try {
+      setChildNote(localStorage.getItem(`${STORY_NOTE_PREFIX}${storyId}`) || '');
+    } catch {
+      setChildNote('');
+    }
+  }, [storyId, autoStart]);
 
   const currentQ = questions[stepIdx];
 
@@ -849,6 +804,52 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
           </div>
         )
       )}
+
+      {/* Optional playful mini-reflection box where child/parent can type a short takeaway */}
+      <div className="pt-2 border-t border-[#C9A24B]/30 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-[#183C2B] dark:text-[#F5E8CC]">
+            {isAr
+              ? 'اكتب فكرة حلوة اتعلمتها من الحدوتة (اختياري):'
+              : 'Write one nice thing you learned (optional):'}
+          </span>
+          {noteSaved && (
+            <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+              {isAr ? 'تم الحفظ ★' : 'Saved ★'}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={childNote}
+            onChange={(e) => {
+              setChildNote(e.target.value);
+              setNoteSaved(false);
+            }}
+            maxLength={140}
+            placeholder={
+              isAr ? 'مثلاً: هساعد أصحابي وهقول الصدق دايماً...' : 'e.g., I will always be kind and truthful...'
+            }
+            className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-[#C9A24B]/45 bg-white/90 dark:bg-[#0D1A15] text-xs sm:text-sm font-bold text-[var(--text-primary)] focus:outline-none focus:border-[#2D5A27]"
+          />
+          <button
+            type="button"
+            disabled={!childNote.trim()}
+            onClick={() => {
+              try {
+                localStorage.setItem(`${STORY_NOTE_PREFIX}${storyId}`, childNote.trim());
+                setNoteSaved(true);
+              } catch {
+                // ignore
+              }
+            }}
+            className="min-h-[38px] px-3.5 rounded-xl bg-[#2D5A27] dark:bg-[var(--zahed-gold)] text-white dark:text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer disabled:opacity-45 shrink-0"
+          >
+            {isAr ? 'حفظ' : 'Save'}
+          </button>
+        </div>
+      </div>
     </section>
   );
 };
