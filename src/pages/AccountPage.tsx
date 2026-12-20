@@ -272,7 +272,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           country: data.country ? String(data.country) : undefined,
           bio: data.bio ? String(data.bio) : undefined,
           preferredLang: data.preferredLang === 'en' ? 'en' : 'ar',
-          preferredTheme: data.preferredTheme === 'dark' ? 'dark' : 'light',
+          preferredTheme: data.preferredTheme === 'light' ? 'light' : 'dark',
           readingScale:
             data.readingScale === 'senior'
               ? 'senior'
@@ -675,7 +675,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           email: 'spoof@example.com',
           role: 'super_admin',
           preferredLang: 'ar',
-          preferredTheme: 'light',
+          preferredTheme: 'dark',
           readingScale: 'normal',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),

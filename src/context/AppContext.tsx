@@ -42,7 +42,7 @@ import type {
 const STORAGE_KEYS = {
   lang: 'zahed_lang',
   locale: 'zahed_locale_v1',
-  theme: 'zahed_theme_v2',
+  theme: 'zahed_theme_v3',
   readingScale: 'zahed_reading_scale',
   bookmarks: 'zahed_local_bookmarks',
   reminders: 'zahed_local_reminders',
@@ -295,7 +295,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [locale, route]);
 
-  // Sync HTML dark class
+  // Sync HTML dark class & native PWA theme-color
   useEffect(() => {
     const html = document.documentElement;
     if (theme === 'dark') {
@@ -304,6 +304,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       html.classList.remove('dark');
     }
     try {
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', theme === 'dark' ? '#0d2331' : '#f4efe4');
+      }
       localStorage.setItem(STORAGE_KEYS.theme, theme);
     } catch {
       // ignore

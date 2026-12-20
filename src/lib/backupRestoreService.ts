@@ -53,7 +53,7 @@ export const BACKUP_ALLOWED_KEYS = [
   'zahed_local_reminders',
   'zahed_locale_v1',
   'zahed_lang',
-  'zahed_theme',
+  'zahed_theme_v3',
   'zahed_reading_scale',
   'zahed_auto_cache_audio_v1',
   'zahed_audio_playlist_v1',

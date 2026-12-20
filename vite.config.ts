@@ -10,9 +10,7 @@ export default defineConfig(({command}) => {
     plugins: [
       react(),
       tailwindcss(),
-      ...(command === 'build'
-        ? [
-            VitePWA({
+      VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -26,8 +24,8 @@ export default defineConfig(({command}) => {
           name: 'الزاهد — موسوعة المعرفة الإسلامية',
           short_name: 'الزاهد',
           description: 'القرآن الكريم والتفاسير والسنة النبوية والأذكار ومواقيت الصلاة أوفلاين.',
-          theme_color: '#0d2f3b',
-          background_color: '#0d2f3b',
+          theme_color: '#0d2331',
+          background_color: '#102a3a',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -58,19 +56,54 @@ export default defineConfig(({command}) => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          navigateFallback: command === 'build' ? '/index.html' : undefined,
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//, /[?&]_ping=/],
+          ignoreURLParametersMatching: [/^_refresh$/, /^_ping$/, /^utm_/, /^fbclid$/],
           globPatterns: [
             'index.html',
             'manifest.webmanifest',
             '*.{ico,png,svg}',
-            'assets/index-*.{js,css}',
-            'assets/vendor-react-*.js',
-            'assets/vendor-icons-*.js',
+            'assets/*.{js,css}',
+            'assets/brand/*.{webp,png,svg}',
             'fonts/*.{woff,woff2}',
           ],
+          globIgnores: ['**/vendor-xlsx-*.js'],
           runtimeCaching: [
+            ...(command !== 'build'
+              ? [
+                  {
+                    urlPattern: ({request}: {request: Request}) => request.mode === 'navigate',
+                    handler: 'NetworkFirst' as const,
+                    options: {
+                      cacheName: 'zahed-dev-pages-v1',
+                      networkTimeoutSeconds: 3,
+                      expiration: {
+                        maxEntries: 30,
+                        maxAgeSeconds: 60 * 60 * 24 * 7,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                  {
+                    urlPattern: /\/(?:src|node_modules\/\.vite|@id|@react-refresh)\/.*/i,
+                    handler: 'NetworkFirst' as const,
+                    options: {
+                      cacheName: 'zahed-dev-modules-v1',
+                      networkTimeoutSeconds: 3,
+                      expiration: {
+                        maxEntries: 400,
+                        maxAgeSeconds: 60 * 60 * 24 * 7,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                ]
+              : []),
             {
               // Vite hashed JS & CSS chunks are immutable — CacheFirst ensures 0 bytes re-downloaded!
               urlPattern: /\/assets\/.*\.(?:js|css)$/i,
@@ -78,7 +111,7 @@ export default defineConfig(({command}) => {
               options: {
                 cacheName: 'zahed-route-chunks-v2',
                 expiration: {
-                  maxEntries: 180,
+                  maxEntries: 250,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
@@ -92,7 +125,7 @@ export default defineConfig(({command}) => {
               options: {
                 cacheName: 'zahed-media-cache-v1',
                 expiration: {
-                  maxEntries: 250,
+                  maxEntries: 500,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
@@ -173,11 +206,11 @@ export default defineConfig(({command}) => {
           ],
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
+          navigateFallback: 'index.html',
         },
       }),
-          ]
-        : []),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

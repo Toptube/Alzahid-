@@ -62,7 +62,7 @@ const ZahedChatbotWidget = lazyWithRetry(
 );
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
-import { OfflineStatusBanner, PWAInstallButton } from './PWAInstallButton';
+import { PWAInstallButton } from './PWAInstallButton';
 import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
 import { WorshipOnboardingModal, openPermissionsSetupWizard } from './WorshipOnboardingModal';
 import { BackgroundQuranBar } from './BackgroundQuranBar';
@@ -1633,30 +1633,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               aria-disabled={!isOnline || isRefreshingApp}
               aria-label={refreshTooltip}
               title={refreshTooltip}
-              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex flex-col items-center justify-center rounded-lg border transition-all shrink-0 ${
+              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border transition-all shrink-0 overflow-hidden ${
                 isOnline
-                  ? 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 cursor-pointer disabled:opacity-70'
-                  : 'border-[var(--border-hairline)]/70 bg-[var(--bg-canvas)]/70 text-[var(--text-muted)] opacity-65 cursor-not-allowed'
+                  ? 'zahed-refresh-online border-emerald-500/50 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400 active:scale-95 cursor-pointer disabled:opacity-70'
+                  : 'zahed-refresh-offline border-slate-400/45 dark:border-slate-500/45 text-slate-500 dark:text-slate-400 cursor-not-allowed'
               }`}
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 -mt-0.5 ${
+                className={`w-4 h-4 shrink-0 relative z-10 ${
                   isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''
-                }`}
-              />
-              {/* Subtle pulsing connectivity light under the refresh icon: soft emerald when online, soft gray when offline */}
-              <span
-                aria-hidden="true"
-                className={`mt-0.5 h-[3px] w-3.5 sm:w-4 rounded-full transition-colors duration-300 animate-pulse ${
-                  isOnline
-                    ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
-                    : 'bg-slate-400 dark:bg-slate-500 shadow-[0_0_5px_rgba(148,163,184,0.45)]'
                 }`}
               />
               {isOnline && hasAppUpdate && !isRefreshingApp && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[var(--zahed-gold)] ring-2 ring-[var(--bg-canvas)]"
+                  className="absolute top-1 end-1 z-10 w-2 h-2 rounded-full bg-[var(--zahed-gold)] ring-2 ring-[var(--bg-canvas)]"
                 />
               )}
             </button>
@@ -2094,7 +2085,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </Suspense>
         </SilentWidgetBoundary>
       )}
-      <OfflineStatusBanner lang={lang} />
       <WorshipGlobalScheduler />
       <WorshipOnboardingModal />
       <QuickShareSheetModal

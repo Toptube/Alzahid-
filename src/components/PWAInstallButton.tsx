@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Smartphone, Share, WifiOff, X } from 'lucide-react';
+import { Smartphone, Share, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
-import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
   lang: 'ar' | 'en';
@@ -156,21 +156,5 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           document.body
         )}
     </>
-  );
-};
-
-export const OfflineStatusBanner: React.FC<{ lang: 'ar' | 'en' }> = () => {
-  const { locale } = useApp();
-  const isOnline = useOnlineStatus();
-  if (isOnline) return null;
-
-  return (
-    <div
-      role="status"
-      className="fixed bottom-4 start-4 z-[80] flex items-center gap-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border border-[var(--zahed-gold)]/50 px-3.5 py-2 text-xs font-semibold shadow-lg"
-    >
-      <WifiOff className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
-      <span>{WORKSPACE_LOCALES[locale].pwa.offlineBanner}</span>
-    </div>
   );
 };

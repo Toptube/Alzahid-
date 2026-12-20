@@ -2694,8 +2694,16 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
     index: false,
     setHeaders(res, filePath) {
       const norm = filePath.replace(/\\/g, '/');
-      if (norm.endsWith('/sw.js') || norm.endsWith('/manifest.webmanifest') || norm.endsWith('/index.html')) {
+      if (
+        norm.endsWith('/sw.js') ||
+        norm.endsWith('/manifest.webmanifest') ||
+        norm.endsWith('/index.html') ||
+        /\/workbox-[^/]+\.js$/i.test(norm)
+      ) {
         res.setHeader('Cache-Control', 'no-cache');
+        if (norm.endsWith('/sw.js')) {
+          res.setHeader('Service-Worker-Allowed', '/');
+        }
       } else if (/\/assets\/.+-[a-zA-Z0-9_-]{6,}\.(?:js|css)$/i.test(norm)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else if (/\.(?:webp|png|jpg|jpeg|svg|woff2?|ttf|ico)$/i.test(norm)) {

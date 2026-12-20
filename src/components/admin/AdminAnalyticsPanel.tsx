@@ -117,7 +117,7 @@ export const AdminAnalyticsPanel: React.FC<AdminAnalyticsPanelProps> = ({ mode }
             country: data.country ? String(data.country) : undefined,
             bio: data.bio ? String(data.bio) : undefined,
             preferredLang: data.preferredLang === 'en' ? 'en' : 'ar',
-            preferredTheme: data.preferredTheme === 'dark' ? 'dark' : 'light',
+            preferredTheme: data.preferredTheme === 'light' ? 'light' : 'dark',
             readingScale:
               data.readingScale === 'senior'
                 ? 'senior'

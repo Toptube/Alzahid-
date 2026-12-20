@@ -6,7 +6,6 @@ import {
   Heart,
   HelpCircle,
   Layers,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { HANDSFREE_PAGE_CONTROL_EVENT } from '../lib/accessibleVoiceMode';
@@ -2794,22 +2793,6 @@ export default function App({
           >
             <X className="w-3.5 h-3.5" />
           </button>
-        </div>
-      )}
-
-      {/* Discreet Offline Indicator Pill when Network is Offline */}
-      {!isOnline && (
-        <div
-          dir={dir}
-          className="px-3 py-1 text-[11px] font-bold flex items-center justify-center gap-1.5 border-b shrink-0"
-          style={{
-            backgroundColor: theme.surfaceBg,
-            borderColor: theme.goldAccent,
-            color: theme.accent,
-          }}
-        >
-          <WifiOff className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.offlineBanner}</span>
         </div>
       )}
 
