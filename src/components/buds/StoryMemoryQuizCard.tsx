@@ -888,6 +888,118 @@ const GRANDPA_STORY_QUIZZES: Record<string, StoryQuizQuestion[]> = {
       praiseEn: 'Well done, Al-Zahid Buds hero! Growing with knowledge and shining with generosity.',
     },
   ],
+  'locusts-pharaoh': [
+    {
+      qAr: 'ليه ربنا أرسل الجراد على أرض فرعون وقومه؟',
+      qEn: 'Why did Allah send swarms of locusts over Pharaoh’s land?',
+      optionsAr: [
+        'آية من ربنا عشان فرعون تكبّر ورفض يسيب بني إسرائيل يمشوا',
+        'عشان الجراد كان تايه وبس',
+        'عشان يزرعوا شجر جديد',
+      ],
+      optionsEn: [
+        'As a clear sign from Allah because Pharaoh stayed arrogant and refused to free the Children of Israel',
+        'Because the locusts just got lost',
+        'To plant new trees',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/locusts_06.webp',
+      praiseAr: 'ممتاز يا بطل! الجراد كان آية عظيمة من ربنا، والكبر دايماً بيوقع صاحبه.',
+      praiseEn: 'Bravo! The locusts were a mighty sign from Allah, and arrogance always leads to downfall.',
+    },
+    {
+      qAr: 'إيه اللي حصل لبيوت بني إسرائيل وقت ما الجراد ملا أرض فرعون؟',
+      qEn: 'What happened to the homes of the Children of Israel during the swarm of locusts?',
+      optionsAr: [
+        'ربنا حفظهم والجراد ما قربش من بيوتهم عشان فرعون يعرف إنها آية من الله',
+        'الجراد أكل بيوتهم كلها',
+        'هربوا فوق السطوح',
+      ],
+      optionsEn: [
+        'Allah protected them and the locusts stayed away so Pharaoh knew it was a true sign',
+        'The locusts ate their homes too',
+        'They climbed onto the rooftops',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/locusts_09.webp',
+      praiseAr: 'شاطر جداً! ربنا دايماً بيحفظ المؤمنين الصادقين.',
+      praiseEn: 'Spot on! Allah always protects those who sincerely believe in Him.',
+    },
+    {
+      qAr: 'إيه الفرق اللي اتعلمناه من فرعون بعد ما ربنا شال الجراد بالهوا الغربي؟',
+      qEn: 'What important lesson did we learn when Pharaoh broke his promise after the wind swept the locusts away?',
+      optionsAr: [
+        'لازم نوفي بوعدنا، والتوبة الحقيقية إن القلب يتغير بجد مش الخوف وقت الشدة وبس',
+        'عادي نخلف وعدنا لما الخطر يروح',
+        'ننسى كلامنا بسرعة',
+      ],
+      optionsEn: [
+        'We must keep our promises, and true repentance means genuinely changing our heart—not just fearing hardship',
+        'It is fine to break promises once trouble ends',
+        'Forget our promises quickly',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/locusts_11.webp',
+      praiseAr: 'رائع يا بطل براعم الزاهد! الوعد أمانة والقلب الصادق يوفي بكلامه.',
+      praiseEn: 'Wonderful! A promise is a trust, and a sincere heart always keeps its word.',
+    },
+  ],
+  'manna-and-quails': [
+    {
+      qAr: 'إيه الرزقين اللي ربنا أنزلهم من السما لبني إسرائيل في قلب الصحرا؟',
+      qEn: 'Which two wondrous foods did Allah send down for the Children of Israel in the desert?',
+      optionsAr: [
+        'المن الحلو زي العسل الصبح، وطيور السلوى على المغرب مع سحابة تظللهم',
+        'بصل وثوم وعدس وبس',
+        'كيك وشوكولاتة',
+      ],
+      optionsEn: [
+        'Honey-sweet Manna in the morning and flocks of gentle quails at sunset, plus a shading cloud',
+        'Only onions, garlic, and lentils',
+        'Cake and chocolate',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/manna_06.webp',
+      praiseAr: 'ما شاء الله عليك! ربنا الرزاق رزقهم المن والسلوى وظللهم بالغمام في قلب الصحرا.',
+      praiseEn: 'MashaAllah! Allah Ar-Razzaq provided Manna, quails, and a shading cloud right in the desert.',
+    },
+    {
+      qAr: 'إيه اللي حصل للمن اللي الراجل الخايف خزّنه في الجرة لبكرة؟',
+      qEn: 'What happened to the extra Manna the fearful man hoarded overnight in his jar?',
+      optionsAr: [
+        'المن باظ وريحته بقت وحشة ودخل فيه الدود، واللي وثقوا في ربنا لقوا رزقهم جديد ونضيف',
+        'اتحول لذهب وفضة',
+        'فضل طازة سنة كاملة',
+      ],
+      optionsEn: [
+        'It spoiled and filled with worms, while those who trusted Allah found fresh clean Manna in the morning',
+        'It turned into gold and silver',
+        'It stayed fresh for a whole year',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/manna_11.webp',
+      praiseAr: 'ممتاز يا بطل! الطمع بيبوظ النعمة، والثقة في ربنا بتحفظها وتزود البركة.',
+      praiseEn: 'Brilliant! Greed spoils blessings, while trusting Allah preserves them with barakah.',
+    },
+    {
+      qAr: 'إيه أجمل حاجة اتعلمناها من جدو حسام في حدوتة المن والسلوى؟',
+      qEn: 'What is the sweetest lesson we learned from Grandpa Hussam in Manna & Quails?',
+      optionsAr: [
+        'ناخد على قدنا، ونشكر ربنا على كل لقمة، ونثق إن رزق بكرة جاي من الله',
+        'نخبي الأكل تحت المخدة',
+        'نشتكي وما نقولش الحمد لله',
+      ],
+      optionsEn: [
+        'Take just enough without waste, thank Allah for every bite, and trust Him for tomorrow',
+        'Hide cake under the pillow',
+        'Complain and forget to say Alhamdulillah',
+      ],
+      correctIndex: 0,
+      image: '/assets/braaem/manna_08.webp',
+      praiseAr: 'أحسنت يا بطل براعم الزاهد! القلب الشاكر القنوع دايماً مليان طمأنينة وبركة.',
+      praiseEn: 'Well done, Al-Zahid Buds hero! A grateful, content heart is always filled with peace.',
+    },
+  ],
 };
 
 function buildFallbackQuestions(

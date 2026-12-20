@@ -99,7 +99,7 @@ const STORAGE_CATEGORIES_META: Array<Omit<StorageCategoryInfo, 'count' | 'bytes'
 export const KIDS_MEDIA_CACHE_NAME = 'zahed-media-cache-v1';
 
 export const KIDS_OFFLINE_ASSET_URLS: string[] = [
-  '/assets/buds/alzahid_buds_hero.webp',
+  '/assets/buds/alzahid_buds_hero_6kids.webp',
   '/assets/buds/grandpa_alzahid_avatar.webp',
   '/assets/buds/grandpa_hussam_icon.webp',
   '/assets/buds/bedtime_ant_valley.webp',
@@ -245,6 +245,30 @@ export const KIDS_OFFLINE_ASSET_URLS: string[] = [
   '/assets/braaem/ram_06.webp',
   '/assets/braaem/ram_07.webp',
   '/assets/braaem/ram_08.webp',
+  '/assets/braaem/locusts_01.webp',
+  '/assets/braaem/locusts_02.webp',
+  '/assets/braaem/locusts_03.webp',
+  '/assets/braaem/locusts_04.webp',
+  '/assets/braaem/locusts_05.webp',
+  '/assets/braaem/locusts_06.webp',
+  '/assets/braaem/locusts_07.webp',
+  '/assets/braaem/locusts_08.webp',
+  '/assets/braaem/locusts_09.webp',
+  '/assets/braaem/locusts_10.webp',
+  '/assets/braaem/locusts_11.webp',
+  '/assets/braaem/locusts_12.webp',
+  '/assets/braaem/manna_01.webp',
+  '/assets/braaem/manna_02.webp',
+  '/assets/braaem/manna_03.webp',
+  '/assets/braaem/manna_04.webp',
+  '/assets/braaem/manna_05.webp',
+  '/assets/braaem/manna_06.webp',
+  '/assets/braaem/manna_07.webp',
+  '/assets/braaem/manna_08.webp',
+  '/assets/braaem/manna_09.webp',
+  '/assets/braaem/manna_10.webp',
+  '/assets/braaem/manna_11.webp',
+  '/assets/braaem/manna_12.webp',
 ];
 
 function isBrowserSaveDataActive(): boolean {

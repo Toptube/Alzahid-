@@ -4,6 +4,7 @@ import { BRAAEM_GRANDPA_STORIES_VOL3 } from './braaemAlZahidStoriesVol3';
 import { BRAAEM_GRANDPA_STORIES_VOL4 } from './braaemAlZahidStoriesVol4';
 import { BRAAEM_GRANDPA_STORIES_VOL5 } from './braaemAlZahidStoriesVol5';
 import { BRAAEM_GRANDPA_STORIES_VOL6 } from './braaemAlZahidStoriesVol6';
+import { BRAAEM_GRANDPA_STORIES_VOL7 } from './braaemAlZahidStoriesVol7';
 
 export type BraaemSpeakerId =
   | 'narrator'
@@ -328,7 +329,9 @@ export interface BraaemStoryBook {
     | 'little-mosquito'
     | 'little-fly'
     | 'camel-desert-ship'
-    | 'great-ram';
+    | 'great-ram'
+    | 'locusts-pharaoh'
+    | 'manna-and-quails';
   order: number;
   seriesAr: string;
   seriesEn: string;
@@ -2123,6 +2126,10 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
   // 17, 18, 19: Authentic Grandpa Hussam Volume 6 (Little Fly, Camel Desert Ship, Great Ram)
   // =========================================================================
   ...BRAAEM_GRANDPA_STORIES_VOL6,
+  // =========================================================================
+  // 20, 21: Authentic Grandpa Hussam Volume 7 (Locusts of Pharaoh, Manna & Quails)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL7,
 ];
 
 export const BRAAEM_STORY_UI_9: Record<

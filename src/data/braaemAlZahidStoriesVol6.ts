@@ -1431,9 +1431,9 @@ export const BRAAEM_GRANDPA_STORIES_VOL6: BraaemStoryBook[] = [
     surahNameEn: 'Surah As-Saffat',
     verseAr: 'وَفَدَيْنَاهُ بِذِبْحٍ عَظِيمٍ',
     verseEn: 'And We ransomed him with a great sacrifice.',
-    nextStoryId: undefined,
-    nextTeaserLabelAr: 'قريباً: حدوتة الجراد عند فرعون',
-    nextTeaserLabelEn: 'Coming Soon: The Locusts of Pharaoh',
+    nextStoryId: 'locusts-pharaoh',
+    nextTeaserLabelAr: 'الحدوتة الجاية: الجراد — حين أظلمت السماء في عز الضهر',
+    nextTeaserLabelEn: 'Next Tale: The Locusts — When the Sky Darkened at Noon',
     keywords: [
       'الكبش',
       'الكبش العظيم',

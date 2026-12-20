@@ -8,7 +8,7 @@ import { BEDTIME_TALES_PART4_HERITAGE } from './budsBedtimeTalesPart4';
  * Compressed WebP brand artwork & Pixar-style storybook illustrations (stored in /public/assets/buds/)
  * Total size kept ultra-light (~25KB–131KB each) for instant mobile loading!
  */
-export const ALZAHID_BUDS_HERO_URL = '/assets/buds/alzahid_buds_hero.webp';
+export const ALZAHID_BUDS_HERO_URL = '/assets/buds/alzahid_buds_hero_6kids.webp';
 export const GRANDPA_PORTRAIT_URL = '/assets/buds/grandpa_alzahid_avatar.webp';
 export const GRANDPA_HEAD_ICON_URL = '/assets/buds/grandpa_hussam_icon.webp';
 
