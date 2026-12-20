@@ -11,11 +11,14 @@ export interface StudioCardTransferPayload {
   lockedContent?: boolean;
 }
 
+let lastQueuedCard: { payload: StudioCardTransferPayload; queuedAt: number } | null = null;
+
 export function queueStudioCardAndNavigate(
   payload: StudioCardTransferPayload,
   navigate: (route: { view: 'encyclopedia'; slug: string }) => void
 ): void {
   if (!requireSignedInForFeature('studio')) return;
+  lastQueuedCard = { payload, queuedAt: Date.now() };
   try {
     sessionStorage.setItem(PENDING_STUDIO_CARD_KEY, JSON.stringify(payload));
   } catch {
@@ -30,11 +33,13 @@ export function queueStudioCardAndNavigate(
   }
 }
 
-export function consumePendingStudioCard(): StudioCardTransferPayload | null {
+export function peekPendingStudioCard(): StudioCardTransferPayload | null {
+  if (lastQueuedCard && Date.now() - lastQueuedCard.queuedAt < 15000) {
+    return lastQueuedCard.payload;
+  }
   try {
     const raw = sessionStorage.getItem(PENDING_STUDIO_CARD_KEY);
     if (!raw) return null;
-    sessionStorage.removeItem(PENDING_STUDIO_CARD_KEY);
     const parsed = JSON.parse(raw) as StudioCardTransferPayload;
     if (parsed && typeof parsed.mainText === 'string' && parsed.mainText.trim()) {
       return parsed;
@@ -44,3 +49,26 @@ export function consumePendingStudioCard(): StudioCardTransferPayload | null {
   }
   return null;
 }
+
+export function consumePendingStudioCard(): StudioCardTransferPayload | null {
+  const found = peekPendingStudioCard();
+  if (found) {
+    try {
+      sessionStorage.removeItem(PENDING_STUDIO_CARD_KEY);
+    } catch {
+      // ignore
+    }
+    return found;
+  }
+  return null;
+}
+
+export function clearLastQueuedStudioCard(): void {
+  lastQueuedCard = null;
+  try {
+    sessionStorage.removeItem(PENDING_STUDIO_CARD_KEY);
+  } catch {
+    // ignore
+  }
+}
+

@@ -36,6 +36,11 @@ import { COMPREHENSIVE_VERIFIED_DUAS } from '../data/comprehensiveDuasData';
 import { TAZKIYAH_DOSSIERS } from '../data/tazkiyahEncyclopediaData';
 import { PATH_TO_ALLAH_STATIONS } from '../data/pathToAllahData';
 import { PROPHETIC_ADAB_CHAPTERS } from '../data/propheticAdabData';
+import {
+  getWisdomChapterById,
+  WISDOM_CHAPTERS,
+  WISDOM_SAYINGS,
+} from '../data/wisdomSayingsData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
 import { MIRACLES_ARTICLES } from '../data/scientificMiraclesData';
 import { ALL_HUMAN_SUITE_CHAPTERS } from '../data/womanYouthRelationsSuiteData';
@@ -992,6 +997,77 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                 195
               ),
               score: scored.score + 8,
+              matchKind: scored.matchKind,
+            });
+          }
+        }
+
+        for (const wch of WISDOM_CHAPTERS) {
+          const wchTitle = wch.title[locale] || wch.title.ar;
+          const scored = scoreDocumentAgainstQuery(trimmed, {
+            title: `${wch.title.ar} ${wchTitle} حكم واقوال ماثورة`,
+            subtitle: `${wch.subtitleAr} ${wch.subtitleEn}`,
+            body: `${wch.subtitleAr} ${wch.subtitleEn}`,
+            tags: [...wch.keywords, 'حكمة', 'حكم', 'أقوال مأثورة', 'wisdom', 'quotes'],
+          });
+          if (scored && scored.score >= 16) {
+            items.push({
+              key: `wisdom-ch-${wch.id}`,
+              kind: 'entry',
+              route: {
+                view: 'encyclopedia',
+                slug: 'tazkiyah',
+                branchId: `wisdom-sayings:${wch.id}`,
+              },
+              group: 'islamic',
+              title: isAr ? `حِكَم وأقوال مأثورة: ${wch.title.ar}` : `Wisdom: ${wchTitle}`,
+              parentTitle: isAr ? 'حِكَم وأقوال مأثورة · التزكية' : 'Wisdom & Sayings · Tazkiyah',
+              snippet: buildExcerptSnippet(
+                isAr ? wch.subtitleAr : wch.subtitleEn,
+                trimmed,
+                195
+              ),
+              score: scored.score + 10,
+              matchKind: scored.matchKind,
+            });
+          }
+        }
+
+        let wisdomHitsAdded = 0;
+        for (const ws of WISDOM_SAYINGS) {
+          if (wisdomHitsAdded >= 12) break;
+          const wch = getWisdomChapterById(ws.chapterId);
+          const scored = scoreDocumentAgainstQuery(trimmed, {
+            title: `${ws.textAr} ${ws.authorAr} ${ws.authorEn}`,
+            subtitle: `${wch.title.ar} ${ws.sourceAr}`,
+            body: `${ws.textEn} ${ws.reflectionAr} ${ws.reflectionEn}`,
+            tags: ws.keywords,
+          });
+          if (scored && scored.score >= 18) {
+            wisdomHitsAdded += 1;
+            items.push({
+              key: `wisdom-quote-${ws.id}`,
+              kind: 'entry',
+              route: {
+                view: 'encyclopedia',
+                slug: 'tazkiyah',
+                branchId: `wisdom-sayings:quote:${ws.id}`,
+              },
+              group: 'islamic',
+              title: isAr
+                ? `«${ws.textAr.slice(0, 72)}${ws.textAr.length > 72 ? '…' : ''}»`
+                : `“${ws.textEn.slice(0, 72)}${ws.textEn.length > 72 ? '…' : ''}”`,
+              parentTitle: isAr
+                ? `حِكَم وأقوال مأثورة · ${ws.authorAr}`
+                : `Wisdom & Sayings · ${ws.authorEn}`,
+              snippet: buildExcerptSnippet(
+                isAr
+                  ? `${ws.textAr} — ${ws.authorAr} (${ws.sourceAr})`
+                  : `${ws.textEn} — ${ws.authorEn} (${ws.sourceEn})`,
+                trimmed,
+                210
+              ),
+              score: scored.score + 9,
               matchKind: scored.matchKind,
             });
           }

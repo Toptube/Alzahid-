@@ -104,6 +104,7 @@ export const DEFAULT_TOUR_ORDER: string[] = [
   'duas-mustajab',
   'adhkar',
   'tazkiyah',
+  'wisdom-sayings',
   'family-community',
   'yaqeen-tracks',
   'kids',

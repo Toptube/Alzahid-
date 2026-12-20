@@ -28,6 +28,7 @@ import {
 import { useAuth } from './AuthContext';
 import { requireSignedInForFeature } from '../lib/guestAuthGate';
 import { stopOfflineSpeech } from '../lib/offlineSpeechService';
+import { stopStoryAmbience } from '../lib/storyAmbienceEngine';
 import { resetLockedScrollToTop } from '../hooks/useBodyScrollLock';
 import type {
   AppRoute,
@@ -41,11 +42,19 @@ import type {
 const STORAGE_KEYS = {
   lang: 'zahed_lang',
   locale: 'zahed_locale_v1',
-  theme: 'zahed_theme',
+  theme: 'zahed_theme_v2',
   readingScale: 'zahed_reading_scale',
   bookmarks: 'zahed_local_bookmarks',
   reminders: 'zahed_local_reminders',
 } as const;
+
+function stopAllPageAudio(): void {
+  stopOfflineSpeech();
+  stopStoryAmbience();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('zahed:stop-page-audio'));
+  }
+}
 
 export function makeSafeBookmarkId(encyclopediaId: string, branchId?: string): string {
   return branchId
@@ -411,6 +420,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (wasLegacyHash) {
         pushCleanHistoryPath(nextPath, true);
       }
+      stopAllPageAudio();
       setRoute(next);
       setNavHistory((prev) => {
         const current = prev.stack[prev.index];
@@ -430,6 +440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     const targetPath = buildCleanPath(nextRoute);
+    stopAllPageAudio();
     resetLockedScrollToTop();
     pushCleanHistoryPath(isEmbedMode ? `${targetPath}?embed=1` : targetPath, false);
     setRoute(nextRoute);
@@ -465,6 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index > 0) {
       const targetIndex = navHistory.index - 1;
       const targetRoute = navHistory.stack[targetIndex];
+      stopAllPageAudio();
       resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
       pushCleanHistoryPath(buildCleanPath(targetRoute), false);
@@ -484,6 +496,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (navHistory.index < navHistory.stack.length - 1) {
       const targetIndex = navHistory.index + 1;
       const targetRoute = navHistory.stack[targetIndex];
+      stopAllPageAudio();
       resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
       pushCleanHistoryPath(buildCleanPath(targetRoute), false);

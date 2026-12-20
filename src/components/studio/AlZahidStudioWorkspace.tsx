@@ -36,7 +36,9 @@ import {
 import { exportStudioCardBlob, renderStudioCardToCanvas } from '../../lib/studioCardRenderer';
 import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import {
+  clearLastQueuedStudioCard,
   consumePendingStudioCard,
+  peekPendingStudioCard,
   type StudioCardTransferPayload,
 } from '../../lib/studioBridge';
 import { DailyStatusCardPanel } from './DailyStatusCardPanel';
@@ -67,8 +69,11 @@ export const AlZahidStudioWorkspace: React.FC = () => {
   const { lang } = useApp();
   const isAr = lang === 'ar';
 
-  const [config, setConfig] = useState<StudioCardConfig>(() =>
-    isAr
+  const initialPending = useMemo(() => peekPendingStudioCard(), []);
+  const [hasIncomingCard, setHasIncomingCard] = useState<boolean>(() => Boolean(initialPending));
+
+  const [config, setConfig] = useState<StudioCardConfig>(() => {
+    const base: StudioCardConfig = isAr
       ? DEFAULT_CONFIG
       : {
           ...DEFAULT_CONFIG,
@@ -77,11 +82,34 @@ export const AlZahidStudioWorkspace: React.FC = () => {
           source: VERIFIED_STUDIO_QUOTES[0].sourceEn,
           isQuranText: false,
           fontId: 'plex',
-        }
+        };
+    if (initialPending && initialPending.mainText) {
+      return {
+        ...base,
+        kicker: initialPending.kicker || base.kicker,
+        mainText: initialPending.mainText,
+        source: initialPending.source || base.source,
+        isQuranText: Boolean(initialPending.isQuranText),
+        fontId: initialPending.isQuranText ? 'scheherazade' : base.fontId,
+      };
+    }
+    return base;
+  });
+  const [activeTab, setActiveTab] = useState<EditorTab>(() =>
+    initialPending ? 'design' : 'content'
   );
-  const [activeTab, setActiveTab] = useState<EditorTab>('content');
   const [quoteCategory, setQuoteCategory] = useState<StudioQuoteCategory>('quran');
-  const [isContentLocked, setIsContentLocked] = useState<boolean>(true);
+  const [isContentLocked, setIsContentLocked] = useState<boolean>(() => {
+    if (!initialPending) return true;
+    return (
+      initialPending.lockedContent !== false &&
+      (Boolean(initialPending.lockedContent) ||
+        Boolean(initialPending.isQuranText) ||
+        /قرآن|سورة|حديث|البخاري|مسلم|نبي|رسول|الأنبياء|السيرة|Quran|Hadith|Prophet/i.test(
+          `${initialPending.kicker} ${initialPending.source}`
+        ))
+    );
+  });
 
   // Live Quran Ayah Importer (114 Surahs)
   const [pickSurah, setPickSurah] = useState<number>(2);
@@ -149,21 +177,23 @@ export const AlZahidStudioWorkspace: React.FC = () => {
             `${payload.kicker} ${payload.source}`
           ));
       setIsContentLocked(shouldLock);
+      setHasIncomingCard(true);
       setActiveTab('design');
       showToast(
         isAr
           ? shouldLock
             ? 'تم تجهيز النص الموثّق في الاستوديو (محمي من التعديل) — اختر التصميم وحمّل بطاقتك ✓'
-            : 'تم تجهيز النص في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
+            : 'تم تجهيز النص المطلوب في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
           : shouldLock
           ? 'Verified text loaded (protected from editing) — choose your design & download ✓'
-          : 'Loaded into Studio — pick a theme & download your HD card ✓'
+          : 'Your selected text is loaded in Studio — pick a theme & download ✓'
       );
     };
 
     const pending = consumePendingStudioCard();
     if (pending) {
       applyPayload(pending);
+      window.setTimeout(() => clearLastQueuedStudioCard(), 1500);
     }
 
     const onTransfer = (ev: Event) => {
@@ -171,6 +201,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       if (detail && detail.mainText) {
         consumePendingStudioCard();
         applyPayload(detail);
+        window.setTimeout(() => clearLastQueuedStudioCard(), 1500);
       }
     };
     window.addEventListener('zahed:studio-load-card', onTransfer);
@@ -387,8 +418,8 @@ export const AlZahidStudioWorkspace: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Proposal #2: Instant 9:16 Daily WhatsApp Status Card Generator */}
-      <DailyStatusCardPanel />
+      {/* When arriving from an encyclopedia quote/verse/saying, show the exact Studio Designer FIRST so the requested card appears immediately on top! */}
+      {!hasIncomingCard && <DailyStatusCardPanel />}
 
       <section
         aria-label={isAr ? 'استوديو الزاهد لتصميم البطاقات المعرفية' : 'Al-Zahid Knowledge Card Studio'}

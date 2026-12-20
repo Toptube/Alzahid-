@@ -2331,31 +2331,44 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     title: { ar: 'التزكية والأخلاق وبناء النفس', en: 'Tazkiyah, Ethics & Heart Purification' },
     shortTitle: { ar: 'التزكية والأخلاق', en: 'Tazkiyah & Ethics' },
     subtitle: {
-      ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب)، الزهد الحقيقي والتوكل مقابل التواكل، أخلاق النبي والفرسان والصحابة، مراتب النفس السبع، ١٠ بطاقات علاج قلبي، مسارات ٧ أيام، واختبار الوعي',
-      en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters), True Zuhd, Tawakkul vs. Tawakul, Prophetic & Chivalry Ethics, 7 Soul Levels, 10 Heart Healing Cards, 7-Day Tracks & Quiz',
+      ar: 'حِكَم وأقوال مأثورة، موسوعة الطريق إلى الله، موسوعة الآداب والأخلاق النبوية، الزهد الحقيقي والتوكل، أخلاق النبي والصحابة، مراتب النفس، بطاقات علاج القلوب، ومسارات عملية',
+      en: 'Wisdom & Memorable Sayings, Path to Allah, Prophetic Etiquette, True Zuhd & Tawakkul, Levels of the Soul, Heart Healing Cards, Practical Tracks & Quiz',
     },
     mission: {
-      ar: 'تقديم منهج تزكيةٍ وأخلاقٍ متوازنٍ يقوم على روح «الزاهد» (الزهد ليس فراغ اليد من الدنيا بل فراغ القلب منها)، والجمع بين التوكل الصادق وعمارة الأرض، والآداب النبوية اليومية، وبناء النفس عبر مراتبها السبع بالقرآن والسنّة الصحيحة.',
-      en: 'Deliver a balanced Quran-and-Sunnah curriculum of everyday Prophetic etiquette, Zuhd, active Tawakkul, Prophetic and Sahabah ethics, the 7 levels of the soul, heart-healing cards, and practical daily transformation.',
+      ar: 'تقديم منهج تزكيةٍ وأخلاقٍ متوازنٍ يقوم على روح «الزاهد» (الزهد ليس فراغ اليد من الدنيا بل فراغ القلب منها)، والجمع بين التوكل الصادق وعمارة الأرض، والحِكم والأقوال المأثورة، والآداب النبوية اليومية، وبناء النفس عبر مراتبها السبع بالقرآن والسنّة الصحيحة.',
+      en: 'Deliver a balanced Quran-and-Sunnah curriculum of Wisdom & Memorable Sayings, everyday Prophetic etiquette, Zuhd, active Tawakkul, Prophetic and Sahabah ethics, the 7 levels of the soul, heart-healing cards, and practical daily transformation.',
     },
     whatYouWillFind: {
       ar: [
-        'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب: الطعام والمائدة، السلام والاستئذان، المجالس وحفظ اللسان، الجوار والضيافة، الطريق والقيادة، العمل والإتقان، البيت والرحمة، عيادة المريض والتعزية، الرحمة بالحيوان والبيئة، والتواصل الرقمي).',
-        'الزهد في منظور «الزاهد» والفرق بين التوكل والتواكل وقصة الأخوين في الجمع بين العبادة والعمل.',
-        'أخلاق النبي ﷺ والفرسان والصحابة كواجهةٍ حيّةٍ للإسلام في المعاملة والرحمة والعدل.',
-        'خريطة مراتب النفس السبع، و١٠ بطاقات موثّقة لعلاج أمراض القلوب (قابلة للتنزيل HD وPDF)، و٥ مسارات عملية (٧ أيام)، واختبار الوعي القلبي.',
+        'قسم «حِكَم وأقوال مأثورة» — جواهر موثّقة للخلفاء الراشدين والصحابة والأئمة والشيخ محمد متولي الشعراوي بالصوت وحفظ البطاقة والمشاركة والربط المباشر بالاستوديو.',
+        'موسوعة الطريق إلى الله — عبادة المحبّة لذاته، التوبة والإنابة، الأنس والشوق والرضا، الإخلاص والمراقبة، والتوكل والافتقار.',
+        'موسوعة الآداب والأخلاق النبوية — هدي النبي ﷺ في الطعام والسلام والمجالس والجوار والعمل والبيت والتواصل الرقمي مع اختبار تفاعلي.',
+        'الزهد في منظور «الزاهد»، الفرق بين التوكل والتواكل، خريطة مراتب النفس، بطاقات علاج أمراض القلوب، ومسارات التزكية العملية.',
       ],
       en: [
-        'Encyclopedia of Prophetic Etiquette & Everyday Ethics (10 chapters covering food, greeting & permission, speech & gatherings, neighbors & hospitality, road ethics, work mastery, family mercy, visiting the sick, animals & environment, and digital etiquette).',
-        'Al-Zahid’s true philosophy of Zuhd, Tawakkul vs. Tawakul, and uniting worship with building the earth.',
-        'Prophetic ethics, Islamic chivalry (Muru’ah), and how the Companions embodied Islam in character.',
-        '7 Levels of the Soul map, 10 Heart Healing Cards (exportable as HD PNG & PDF), 5 practical 7-day tracks, and a 12-question awareness quiz.',
+        'Wisdom & Memorable Sayings — verified sayings from the Caliphs, Companions, Classical Imams & Sheikh Al-Shaarawi with audio, HD card saving, instant share, and direct Studio handoff.',
+        'Path to Allah Encyclopedia — loving Allah, repentance, intimacy, longing, contentment, sincerity, and heart deeds anchored in Quran & Sunnah.',
+        'Prophetic Etiquette & Ethics — guidance for dining, greetings, speech, neighbors, road ethics, work mastery, family mercy, and digital conduct with an interactive quiz.',
+        'Al-Zahid’s true philosophy of Zuhd, Tawakkul vs. Tawakul, Levels of the Soul map, Heart Healing Cards, and practical tracks.',
       ],
     },
     branches: [
       {
+        id: 'wisdom-sayings',
+        title: { ar: 'حِكَم وأقوال مأثورة', en: 'Wisdom & Memorable Sayings' },
+        summary: {
+          ar: 'جواهر موثّقة في الزهد والرقائق، الرضا واليقين، الرزق والبركة، الدنيا والآخرة، حسن الخلق والصحبة، الصبر والفرج وجبر الخواطر، العلم والهمة، وجواهر الشيخ محمد متولي الشعراوي — مع حكمة اليوم والاستماع وحفظ البطاقة والمشاركة.',
+          en: 'Verified gems on Zuhd, contentment & Yaqeen, sustenance & Barakah, time & eternity, character & companionship, patience & relief, knowledge & action, and gems of Sheikh Al-Shaarawi—with Daily Wisdom, audio, HD card saving & Studio.',
+        },
+        focusTopics: {
+          ar: ['حكمة اليوم والمفضلة', 'الزهد والرضا والرزق والصبر وجبر الخواطر', 'أقوال الخلفاء والصحابة والأئمة', 'جواهر الشيخ محمد متولي الشعراوي'],
+          en: ['Daily Wisdom & Bookmarks', 'Zuhd, Contentment, Sustenance & Patience', 'Caliphs, Companions & Imams', 'Gems of Sheikh Al-Shaarawi'],
+        },
+        requiredLayers: ['editorial_summary'],
+      },
+      {
         id: 'path-to-allah',
-        title: { ar: 'موسوعة «الطريق إلى الله وحبّ الله» (١٠ منازل)', en: 'Path to Allah & Love of Allah Encyclopedia (10 Stations)' },
+        title: { ar: 'موسوعة الطريق إلى الله', en: 'Path to Allah Encyclopedia' },
         summary: {
           ar: 'عبادة المحبّة لذاته، التوبة والإنابة، الأنس والشوق والرضا، الإخلاص والمراقبة، التوكّل والافتقار، الشكر والصبر، الحياء والخشوع، وأعمال القلوب المنجية بضوابط الكتاب والسنّة.',
           en: 'Loving Allah for Himself, repentance & turning back, intimacy, longing, contentment, sincerity, Tawakkul, gratitude, modesty, and saving heart deeds anchored in Quran & Sahih Sunnah.',
@@ -2368,14 +2381,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'prophetic-adab',
-        title: { ar: 'موسوعة الآداب والأخلاق النبوية اليومية (١٠ أبواب + اختبار تفاعلي)', en: 'Prophetic Etiquette & Everyday Ethics (10 Chapters + Quiz)' },
+        title: { ar: 'موسوعة الآداب والأخلاق النبوية', en: 'Prophetic Etiquette & Ethics' },
         summary: {
-          ar: 'هدي النبي ﷺ في الطعام والشراب، السلام والاستئذان، المجالس واللسان، الجوار والضيافة، الطريق، العمل والإتقان، البيت والرحمة، عيادة المريض، الرفق بالحيوان والبيئة، والتواصل الرقمي — مع اختبار الآداب النبوية التفاعلي (٢٠ موقفاً عملياً وشهادة تقدير).',
-          en: 'Prophetic guidance for dining, greetings & permission, speech & gatherings, neighbors & hospitality, road etiquette, work mastery, family mercy, visiting the sick, animals & nature, and digital conduct — plus an interactive 20-scenario quiz with certificate.',
+          ar: 'هدي النبي ﷺ في الطعام والشراب، السلام والاستئذان، المجالس واللسان، الجوار والضيافة، الطريق، العمل والإتقان، البيت والرحمة، عيادة المريض، الرفق بالحيوان والبيئة، والتواصل الرقمي — مع اختبار الآداب النبوية التفاعلي وشهادة تقدير.',
+          en: 'Prophetic guidance for dining, greetings & permission, speech & gatherings, neighbors & hospitality, road etiquette, work mastery, family mercy, visiting the sick, animals & nature, and digital conduct — plus an interactive quiz with certificate.',
         },
         focusTopics: {
-          ar: ['آداب الطعام والسلام والاستئذان', 'آداب المجالس والجوار والضيافة', 'آداب الطريق والعمل والتواصل الرقمي', 'اختبار الآداب والأخلاق النبوية التفاعلي (٢٠ موقفاً)'],
-          en: ['Dining, Greeting & Permission', 'Gatherings, Neighbors & Hospitality', 'Road, Work & Digital Adab', 'Interactive Prophetic Etiquette Quiz (20 Scenarios)'],
+          ar: ['آداب الطعام والسلام والاستئذان', 'آداب المجالس والجوار والضيافة', 'آداب الطريق والعمل والتواصل الرقمي', 'اختبار الآداب والأخلاق النبوية التفاعلي'],
+          en: ['Dining, Greeting & Permission', 'Gatherings, Neighbors & Hospitality', 'Road, Work & Digital Adab', 'Interactive Prophetic Etiquette Quiz'],
         },
         requiredLayers: ['scripture', 'editorial_summary'],
       },

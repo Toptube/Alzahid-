@@ -22,6 +22,7 @@ import { KIDS_ILLUSTRATED_QURAN_STORIES } from '../data/budsQuranIllustratedStor
 import { QURAN_CINEMA_EPISODES } from '../data/budsQuranCinemaData';
 import { BEDTIME_TALES } from '../data/budsBedtimeTalesData';
 import { BRAAEM_GRANDPA_STORIES } from '../data/braaemAlZahidStories';
+import { KIDS_ILLUSTRATED_ADHKAR } from '../data/budsKidsAdhkarData';
 import {
   KIDS_HADITH_MISSIONS,
   KIDS_HERO_MANNERS,
@@ -47,6 +48,13 @@ import {
 import { FIQH_DAILY_CHAPTERS } from '../data/fiqhDailyEncyclopediaData';
 import { PATH_TO_ALLAH_STATIONS } from '../data/pathToAllahData';
 import { PROPHETIC_ADAB_CHAPTERS } from '../data/propheticAdabData';
+import {
+  getDailyWisdomSaying,
+  getWisdomChapterById,
+  searchWisdomSayings,
+  WISDOM_CHAPTERS,
+  WISDOM_SAYINGS,
+} from '../data/wisdomSayingsData';
 import { pickLoc8 } from '../data/scholarsHelpers';
 import { SCHOLARS_ENCYCLOPEDIAS } from '../data/scholarsRegistry';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
@@ -1274,6 +1282,27 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'عسولة') ||
     fuzzyContainsPhrase(normRaw, 'النحلة عسولة') ||
     fuzzyContainsPhrase(normRaw, 'الهدهد الشجاع') ||
+    fuzzyContainsPhrase(normRaw, 'الجن') ||
+    fuzzyContainsPhrase(normRaw, 'سليمان') ||
+    fuzzyContainsPhrase(normRaw, 'الحوت') ||
+    fuzzyContainsPhrase(normRaw, 'الفيل محمود') ||
+    fuzzyContainsPhrase(normRaw, 'البقرة الصفراء') ||
+    fuzzyContainsPhrase(normRaw, 'ناقة صالح') ||
+    fuzzyContainsPhrase(normRaw, 'الغراب المعلم') ||
+    fuzzyContainsPhrase(normRaw, 'قطمير') ||
+    fuzzyContainsPhrase(normRaw, 'الذئب البريء') ||
+    fuzzyContainsPhrase(normRaw, 'عنكبوت الغار') ||
+    fuzzyContainsPhrase(normRaw, 'عصا موسى') ||
+    fuzzyContainsPhrase(normRaw, 'موسى والحية') ||
+    fuzzyContainsPhrase(normRaw, 'الحمار اللي نام') ||
+    fuzzyContainsPhrase(normRaw, 'نام مية سنة') ||
+    fuzzyContainsPhrase(normRaw, 'البعوضة الصغيرة') ||
+    fuzzyContainsPhrase(normRaw, 'البعوضة') ||
+    fuzzyContainsPhrase(normRaw, 'الذبابة الصغيرة') ||
+    fuzzyContainsPhrase(normRaw, 'الذبابة') ||
+    fuzzyContainsPhrase(normRaw, 'الجمل سفينة الصحرا') ||
+    fuzzyContainsPhrase(normRaw, 'سفينة الصحراء') ||
+    fuzzyContainsPhrase(normRaw, 'الكبش العظيم') ||
     fuzzyContainsPhrase(normRaw, 'عالم الحيوان في القران') ||
     fuzzyContainsPhrase(normRaw, 'نكبر بالعلم ونحلو بالاخلاق') ||
     fuzzyContainsPhrase(normRaw, 'ديدو') ||
@@ -1285,6 +1314,16 @@ export function searchRafiqiEncyclopediaBrain(params: {
     rawLower.includes('namoula') ||
     rawLower.includes('asoula') ||
     rawLower.includes('hudhud') ||
+    rawLower.includes('qitmir') ||
+    rawLower.includes('yellow cow') ||
+    rawLower.includes('innocent wolf') ||
+    rawLower.includes('cave spider') ||
+    rawLower.includes('moses staff') ||
+    rawLower.includes('donkey 100 years') ||
+    rawLower.includes('little mosquito') ||
+    rawLower.includes('little fly') ||
+    rawLower.includes('ship of the desert') ||
+    rawLower.includes('great ram') ||
     rawLower.includes('grandpa hussam');
 
   if (asksGrandpaStoriesIntent) {
@@ -1293,15 +1332,45 @@ export function searchRafiqiEncyclopediaBrain(params: {
       kind: 'encyclopedia',
       sectionLabel: isAr ? 'براعم الزاهد · عالم الحكايات' : 'Al-Zahid Buds · World of Tales',
       reference: isAr
-        ? 'عالم الحكايات — ٣٦ حدوتة مصوّرة مع جدو حسام الزاهد (تبدأ بنمولة وتوتو · النحلة عسولة · الهدهد الشجاع)'
-        : 'World of Tales — 36 Illustrated Stories with Grandpa Hussam Al-Zahid (Starting with Namoula & Toto, Asoula the Bee, Brave Hoopoe)',
+        ? 'عالم الحكايات مع جدو حسام الزاهد (سلسلة عالم الحيوان في القرآن وحواديت قبل النوم)'
+        : 'World of Tales with Grandpa Hussam Al-Zahid (Animals in the Quran & Bedtime Tales)',
       snippet: isAr
-        ? 'عالم الحكايات المصوّر في براعم الزاهد: ٣٦ حدوتة دافئة مع جدو حسام الزاهد وأحفاده الستة (ديدو، لولو، إيمي، نانا، ميمو، ميرا) تحت شعار «نكبر بالعلم ونحلو بالأخلاق»، تبدأ بـ ١) حدوتة نمولة وتوتو، ٢) حدوتة النحلة عسولة، ٣) حدوتة الهدهد الشجاع وتستمر بـ ٣٣ حدوتة مصوّرة متصلة.'
-        : 'Al-Zahid Buds World of Tales: 36 illustrated stories with Grandpa Hussam Al-Zahid and his 6 grandkids (Dido, Lolo, Emy, Nana, Mimo, Mira) starting with Namoula & Toto, Asoula the Bee, and The Brave Hoopoe.',
+        ? 'عالم الحكايات المصوّر في براعم الزاهد مع جدو حسام الزاهد وأحفاده الستة (ديدو، لولو، إيمي، نانا، ميمو، ميرا) تحت شعار «نكبر بالعلم ونحلو بالأخلاق»، يضم نمولة وتوتو، النحلة عسولة، الهدهد الشجاع، الجن وسليمان، الحوت، الفيل محمود، البقرة الصفراء، ناقة صالح، الغراب المعلم، قطمير، الذئب البريء، عنكبوت الغار، عصا سيدنا موسى والحية، الحمار اللي نام مية سنة، البعوضة الصغيرة، الذبابة الصغيرة، الجمل سفينة الصحرا، والكبش العظيم.'
+        : 'Al-Zahid Buds World of Tales with Grandpa Hussam Al-Zahid and his 6 grandkids (Dido, Lolo, Emy, Nana, Mimo, Mira): Namoula & Toto, Asoula the Bee, Brave Hoopoe, Jinn & Sulayman, The Whale, Elephant Mahmoud, The Yellow Cow, Salih’s Camel, The Crow Teacher, Qitmir, The Innocent Wolf, The Cave Spider, Prophet Musa’s Staff & the Serpent, The Donkey That Slept 100 Years, The Little Mosquito, The Little Fly, The Camel Ship of the Desert, and The Great Ram.',
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
       score: 315,
       introAr: 'إليك «عالم الحكايات» المصوّر في براعم الزاهد مع جدو حسام الزاهد (نكبر بالعلم ونحلو بالأخلاق):',
       introEn: 'Here is the illustrated World of Tales in Al-Zahid Buds with Grandpa Hussam Al-Zahid:',
+    });
+  }
+
+  // 0d2e-bis. Kids Illustrated Adhkar inside Al-Zahid Buds
+  const asksKidsAdhkarIntent =
+    fuzzyContainsPhrase(normRaw, 'اذكار الصغار') ||
+    fuzzyContainsPhrase(normRaw, 'اذكار الاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'ادعية الاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'ادعيه الاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء النوم للاطفال') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الاكل للاطفال') ||
+    rawLower.includes('kids adhkar') ||
+    rawLower.includes('children dua') ||
+    rawLower.includes('kids dua');
+
+  if (asksKidsAdhkarIntent) {
+    newEncHits.push({
+      id: 'tool:buds:kids-adhkar:hub',
+      kind: 'encyclopedia',
+      sectionLabel: isAr ? 'براعم الزاهد · أذكار الصغار المصوّرة' : 'Al-Zahid Buds · Kids Illustrated Adhkar',
+      reference: isAr
+        ? 'أذكار الصغار المصوّرة (النوم · الاستيقاظ · الطعام · الخروج · السيارة · المذاكرة · دعاء الوالدين)'
+        : 'Kids Illustrated Daily Adhkar (Sleep, Waking, Meals, Leaving Home, Travel, Study & Parents)',
+      snippet: isAr
+        ? KIDS_ILLUSTRATED_ADHKAR.map((d) => `${d.titleAr}: ${d.arabicText}`).slice(0, 4).join(' — ')
+        : KIDS_ILLUSTRATED_ADHKAR.map((d) => `${d.titleEn}: ${d.englishText}`).slice(0, 4).join(' — '),
+      route: { view: 'encyclopedia', slug: 'buds', branchId: 'kids-adhkar' },
+      score: 310,
+      introAr: 'إليك قسم «أذكار الصغار المصوّرة» في براعم الزاهد بالصوت الهادئ والنجوم التشجيعية:',
+      introEn: 'Here is the Illustrated Daily Adhkar for Kids section in Al-Zahid Buds:',
     });
   }
 
@@ -1380,17 +1449,17 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ? 'براعم الزاهد · عالم الحكايات المصوّرة للأطفال'
         : 'Al-Zahid Buds · World of Tales',
       reference: isAr
-        ? 'عالم الحكايات (٣٦ حكاية كاملة × ٥ صفحات مصوّرة مع تقليب تلقائي)'
-        : 'World of Tales (36 Complete 5-Page Illustrated Stories)',
+        ? 'عالم الحكايات وحواديت قبل النوم المصوّرة'
+        : 'World of Tales & Illustrated Bedtime Stories',
       snippet: isAr
-        ? '٣٦ حكاية مصوّرة مكتملة الأركان في ٤ مجموعات محبّبة (بيت الشجرة، أصدقاء الغابة، ليالي الفانوس، وكنوز الحكايات) بصوت راوٍ رجالي دافئ وتقليب تلقائي للصفحات بلا أغانٍ.'
-        : '36 complete 5-page illustrated stories across 4 joyful shelves (Treehouse, Forest Friends, Lantern Nights, Story Treasures) with synchronized auto-page-turning and warm male narration.',
+        ? 'حكايات مصوّرة مكتملة الأركان مع جدو حسام الزاهد وحواديت قبل النوم بالصوت الدافئ والتقليب التلقائي للصفحات وبلا أغانٍ.'
+        : 'Complete illustrated stories with Grandpa Hussam Al-Zahid and peaceful bedtime tales with warm narration and auto-page-turning.',
       route: { view: 'encyclopedia', slug: 'buds', branchId: 'bedtime' },
       score: 285,
       introAr:
-        'إليك «عالم الحكايات» في براعم الزاهد (٣٦ حكاية مصوّرة كاملة في ٥ صفحات مع تقليب تلقائي أثناء الاستماع وبلا أغانٍ):',
+        'إليك «عالم الحكايات» وحواديت قبل النوم في براعم الزاهد:',
       introEn:
-        'Here is World of Tales inside Al-Zahid Buds (36 complete 5-page illustrated stories with synchronized auto-page-turning and warm male narration):',
+        'Here is World of Tales & Bedtime Stories inside Al-Zahid Buds:',
     });
 
     for (const tale of BEDTIME_TALES) {
@@ -1571,6 +1640,183 @@ export function searchRafiqiEncyclopediaBrain(params: {
       introAr: 'إليك «اختبار الآداب والأخلاق النبوية التفاعلي» (٢٠ موقفاً يومياً موثّقاً بالحديث الصحيح):',
       introEn: 'Here is the Interactive Prophetic Etiquette & Character Quiz (20 real-life scenarios):',
     });
+  }
+
+  // 0d2f. Wisdom & Memorable Sayings (8 Chapters · 165 Verified Sayings + Daily Wisdom)
+  const asksDailyWisdomIntent =
+    fuzzyContainsPhrase(normRaw, 'حكمة اليوم') ||
+    fuzzyContainsPhrase(normRaw, 'قول اليوم') ||
+    fuzzyContainsPhrase(normRaw, 'مقولة اليوم') ||
+    rawLower.includes('wisdom of the day') ||
+    rawLower.includes('daily wisdom') ||
+    rawLower.includes('quote of the day');
+
+  const wisdomTokens = normRaw.split(/\s+/).filter(Boolean);
+  const asksWisdomIntent =
+    asksDailyWisdomIntent ||
+    wisdomTokens.some((tk) =>
+      [
+        'حكمه',
+        'حكمة',
+        'حكم',
+        'الحكم',
+        'مقوله',
+        'مقولة',
+        'مقولات',
+        'اقوال',
+        'الاقوال',
+        'ماثور',
+        'ماثورة',
+        'ماثوره',
+        'مأثور',
+        'مأثورة',
+      ].includes(tk)
+    ) ||
+    fuzzyContainsPhrase(normRaw, 'قول ماثور') ||
+    fuzzyContainsPhrase(normRaw, 'اقوال ماثورة') ||
+    fuzzyContainsPhrase(normRaw, 'حكم واقوال') ||
+    fuzzyContainsPhrase(normRaw, 'جواهر الشعراوي') ||
+    rawLower.includes('wisdom') ||
+    rawLower.includes('saying') ||
+    rawLower.includes('aphorism') ||
+    rawLower.includes('proverb') ||
+    rawLower.includes('quote');
+
+  if (asksWisdomIntent) {
+    const dailyW = getDailyWisdomSaying();
+    const dailyCh = getWisdomChapterById(dailyW.chapterId);
+
+    if (asksDailyWisdomIntent) {
+      newEncHits.push({
+        id: `tool:wisdom:daily:${dailyW.id}`,
+        kind: 'entry',
+        sectionLabel: isAr
+          ? `حِكَم وأقوال مأثورة · حكمة اليوم (${dailyCh.title.ar})`
+          : `Wisdom & Sayings · Daily Wisdom (${dailyCh.title.en})`,
+        reference: isAr ? dailyW.authorAr : dailyW.authorEn,
+        snippet: isAr
+          ? `«${dailyW.textAr}» — ${dailyW.authorAr} (${dailyW.sourceAr}). إضاءة عملية: ${dailyW.reflectionAr}`
+          : `“${dailyW.textEn}” — ${dailyW.authorEn} (${dailyW.sourceEn}). Insight: ${dailyW.reflectionEn}`,
+        route: {
+          view: 'encyclopedia',
+          slug: 'tazkiyah',
+          branchId: `wisdom-sayings:quote:${dailyW.id}`,
+        },
+        score: 345,
+        introAr: 'إليك «حكمة اليوم» من قسم حِكَم وأقوال مأثورة:',
+        introEn: 'Here is today’s Wisdom of the Day from our curated collection:',
+      });
+    } else {
+      // Strip generic request words (Unicode/Arabic safe token filter) to isolate the topic or scholar requested
+      const WISDOM_STOP_WORDS = new Set([
+        'قول', 'قلي', 'قولي', 'لي', 'هات', 'اعطني', 'اعطيني', 'اديني', 'ابحث', 'عن', 'في', 'من', 'على',
+        'افتح', 'قسم', 'باب', 'حكمه', 'حكمة', 'حكم', 'الحكم', 'الحكمه', 'مقوله', 'مقولة', 'مقولات',
+        'اقوال', 'الاقوال', 'ماثور', 'ماثورة', 'ماثوره', 'مأثور', 'مأثورة', 'جميله', 'جميلة', 'قصيرة',
+        'قصيره', 'مؤثرة', 'مؤثره', 'حلوه', 'حلوة', 'ممكن', 'عايز', 'اريد', 'لو', 'سمحت',
+        'give', 'me', 'tell', 'show', 'open', 'a', 'an', 'the', 'wisdom', 'quote', 'quotes',
+        'saying', 'sayings', 'aphorism', 'proverb', 'about', 'on', 'by', 'from', 'of', 'for',
+      ]);
+      const cleanedTopic = wisdomTokens
+        .filter((w) => w.length >= 2 && !WISDOM_STOP_WORDS.has(w))
+        .join(' ')
+        .trim();
+
+      const matchedSayings = cleanedTopic.length >= 2 ? searchWisdomSayings(cleanedTopic, 4) : [];
+
+      if (matchedSayings.length > 0) {
+        matchedSayings.slice(0, 3).forEach((ws, idx) => {
+          const ch = getWisdomChapterById(ws.chapterId);
+          newEncHits.push({
+            id: `tool:wisdom:match:${ws.id}`,
+            kind: 'entry',
+            sectionLabel: isAr
+              ? `حِكَم وأقوال مأثورة · ${ch.title.ar}`
+              : `Wisdom & Sayings · ${ch.title.en}`,
+            reference: isAr ? ws.authorAr : ws.authorEn,
+            snippet: isAr
+              ? `«${ws.textAr}» — ${ws.authorAr} (${ws.sourceAr}). إضاءة: ${ws.reflectionAr}`
+              : `“${ws.textEn}” — ${ws.authorEn} (${ws.sourceEn}). Insight: ${ws.reflectionEn}`,
+            route: {
+              view: 'encyclopedia',
+              slug: 'tazkiyah',
+              branchId: `wisdom-sayings:quote:${ws.id}`,
+            },
+            score: 340 - idx * 4,
+            introAr:
+              'إليك باقة مختارة من قسم «حِكَم وأقوال مأثورة» تطابق سؤالك تماماً (يمكنك فتحها للاستماع أو حفظ البطاقة أو التصميم في الاستوديو):',
+            introEn:
+              'Here are verified sayings from Wisdom & Memorable Sayings matching your request:',
+          });
+        });
+      } else {
+        // Broad request ("قول لي حكمة", "أقوال مأثورة", "افتح قسم الحكم")
+        const shaarawiPick =
+          WISDOM_SAYINGS.find((s) => s.id === 'w-shaarawi-01') || WISDOM_SAYINGS[0];
+        const zuhdPick =
+          WISDOM_SAYINGS.find((s) => s.id === 'w-zuhd-01') || WISDOM_SAYINGS[0];
+
+        const broadIntroAr =
+          'إليك قسم «حِكَم وأقوال مأثورة» الكامل ومعه حكمة اليوم ومختارات:';
+        const broadIntroEn =
+          'Here is the Wisdom & Memorable Sayings section with today’s wisdom:';
+
+        newEncHits.push(
+          {
+            id: 'tool:wisdom:hub',
+            kind: 'encyclopedia',
+            sectionLabel: isAr
+              ? 'موسوعة التزكية · حِكَم وأقوال مأثورة'
+              : 'Tazkiyah · Wisdom & Memorable Sayings',
+            reference: isAr
+              ? 'حِكَم وأقوال مأثورة — الزهد، الرضا، الرزق، الدنيا، الأخلاق، الصبر، العلم، وجواهر الشيخ الشعراوي'
+              : 'Wisdom & Memorable Sayings — Curated Verified Aphorisms',
+            snippet: isAr
+              ? `حكمة اليوم: «${dailyW.textAr}» — ${dailyW.authorAr}. تصفّح أبواب الحكم والمقولات الموثّقة بالاستماع الهادئ وحفظ البطاقة والمشاركة والربط المباشر بالاستوديو.`
+              : `Daily Wisdom: “${dailyW.textEn}” — ${dailyW.authorEn}. Explore verified sayings with audio, HD card saving, sharing, and Studio.`,
+            route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'wisdom-sayings' },
+            score: 342,
+            introAr: broadIntroAr,
+            introEn: broadIntroEn,
+          },
+          {
+            id: `tool:wisdom:pick:${zuhdPick.id}`,
+            kind: 'entry',
+            sectionLabel: isAr ? 'حِكَم وأقوال مأثورة · الزهد والرقائق' : 'Wisdom · Zuhd & Heart Softeners',
+            reference: isAr ? zuhdPick.authorAr : zuhdPick.authorEn,
+            snippet: isAr
+              ? `«${zuhdPick.textAr}» — ${zuhdPick.authorAr} (${zuhdPick.sourceAr}).`
+              : `“${zuhdPick.textEn}” — ${zuhdPick.authorEn} (${zuhdPick.sourceEn}).`,
+            route: {
+              view: 'encyclopedia',
+              slug: 'tazkiyah',
+              branchId: `wisdom-sayings:quote:${zuhdPick.id}`,
+            },
+            score: 332,
+            introAr: broadIntroAr,
+            introEn: broadIntroEn,
+          },
+          {
+            id: `tool:wisdom:pick:${shaarawiPick.id}`,
+            kind: 'entry',
+            sectionLabel: isAr
+              ? 'حِكَم وأقوال مأثورة · جواهر الشيخ الشعراوي'
+              : 'Wisdom · Gems of Sheikh Al-Shaarawi',
+            reference: isAr ? shaarawiPick.authorAr : shaarawiPick.authorEn,
+            snippet: isAr
+              ? `«${shaarawiPick.textAr}» — ${shaarawiPick.authorAr} (${shaarawiPick.sourceAr}).`
+              : `“${shaarawiPick.textEn}” — ${shaarawiPick.authorEn} (${shaarawiPick.sourceEn}).`,
+            route: {
+              view: 'encyclopedia',
+              slug: 'tazkiyah',
+              branchId: `wisdom-sayings:quote:${shaarawiPick.id}`,
+            },
+            score: 328,
+            introAr: broadIntroAr,
+            introEn: broadIntroEn,
+          }
+        );
+      }
+    }
   }
 
   // 0d3. Scientific & Cosmic Miracles Encyclopedia in Quran & Sunnah (Disciplined Al-Azhar Standard)
@@ -3151,6 +3397,61 @@ export function searchRafiqiEncyclopediaBrain(params: {
           route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: `prophetic-adab:${adab.id}` },
           sourceTitle: isAr ? 'موسوعة الآداب والأخلاق النبوية' : 'Prophetic Adab Encyclopedia',
           score: sc + 4,
+        });
+      }
+    }
+
+    // 5c2. Wisdom & Memorable Sayings (8 chapters · 165 sayings)
+    for (const wch of WISDOM_CHAPTERS) {
+      const wchTitle = wch.title[replyLocale] || wch.title.en;
+      const sc = scoreBest({
+        title: `${wch.title.ar} ${wch.title.en} ${wchTitle} حكم واقوال ماثورة`,
+        subtitle: `${wch.subtitleAr} ${wch.subtitleEn}`,
+        tags: [...wch.keywords, 'حكمة', 'حكم', 'أقوال مأثورة', 'wisdom'],
+      });
+      if (sc >= 16) {
+        combinedHits.push({
+          id: `tool:wisdom-ch-rescue:${wch.id}`,
+          kind: 'entry',
+          sectionLabel: isAr ? 'التزكية · حِكَم وأقوال مأثورة' : 'Tazkiyah · Wisdom & Sayings',
+          reference: isAr ? wch.title.ar : wchTitle,
+          snippet: trimClean(isAr ? wch.subtitleAr : wch.subtitleEn, 230),
+          route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: `wisdom-sayings:${wch.id}` },
+          sourceTitle: isAr ? 'حِكَم وأقوال مأثورة' : 'Wisdom & Memorable Sayings',
+          score: sc + 5,
+        });
+      }
+    }
+
+    for (const ws of WISDOM_SAYINGS) {
+      const wch = getWisdomChapterById(ws.chapterId);
+      const sc = scoreBest({
+        title: `${ws.textAr} ${ws.authorAr} ${ws.authorEn}`,
+        subtitle: `${wch.title.ar} ${ws.sourceAr}`,
+        body: `${ws.textEn} ${ws.reflectionAr} ${ws.reflectionEn}`,
+        tags: ws.keywords,
+      });
+      if (sc >= 18) {
+        combinedHits.push({
+          id: `tool:wisdom-quote-rescue:${ws.id}`,
+          kind: 'entry',
+          sectionLabel: isAr
+            ? `حِكَم وأقوال مأثورة · ${wch.title.ar}`
+            : `Wisdom & Sayings · ${wch.title.en}`,
+          reference: isAr ? ws.authorAr : ws.authorEn,
+          snippet: trimClean(
+            isAr
+              ? `«${ws.textAr}» — ${ws.authorAr} (${ws.sourceAr})`
+              : `“${ws.textEn}” — ${ws.authorEn} (${ws.sourceEn})`,
+            240
+          ),
+          route: {
+            view: 'encyclopedia',
+            slug: 'tazkiyah',
+            branchId: `wisdom-sayings:quote:${ws.id}`,
+          },
+          sourceTitle: isAr ? 'حِكَم وأقوال مأثورة' : 'Wisdom & Memorable Sayings',
+          score: sc + 5,
         });
       }
     }

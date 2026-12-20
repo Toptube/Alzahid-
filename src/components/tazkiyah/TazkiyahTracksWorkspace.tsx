@@ -16,6 +16,7 @@ import {
   Layers,
   Lightbulb,
   Palette,
+  Quote,
   RotateCcw,
   ScrollText,
   Search,
@@ -52,6 +53,12 @@ import {
   type PathToAllahStation,
 } from '../../data/pathToAllahData';
 import { PathToAllahWorkspace } from './PathToAllahWorkspace';
+import {
+  WISDOM_SAYINGS,
+  WISDOM_UI_9,
+  type WisdomSaying,
+} from '../../data/wisdomSayingsData';
+import { WisdomSayingsWorkspace } from './WisdomSayingsWorkspace';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { formatDigits } from '../../lib/arabicDigits';
 import { parseQuranRefFromSource } from '../../lib/humanAdhkarAudioService';
@@ -90,6 +97,7 @@ function saveTrackProgress(map: ProgressMap): void {
 
 type TazkiyahSectionKey =
   | 'hub'
+  | 'wisdom-sayings'
   | 'path-to-allah'
   | 'prophetic-adab'
   | 'zahid-tawakkul'
@@ -621,6 +629,8 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   const [selectedHeartCardId, setSelectedHeartCardId] = useState<string | null>(null);
   const [selectedAdabChapterId, setSelectedAdabChapterId] = useState<string | null>(null);
   const [selectedPathStationId, setSelectedPathStationId] = useState<string | null>(null);
+  const [selectedWisdomChapterId, setSelectedWisdomChapterId] = useState<string | null>(null);
+  const [selectedWisdomQuoteId, setSelectedWisdomQuoteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Search states
@@ -653,6 +663,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   useEffect(() => {
     if (!initialBranchId) return;
     if (
+      initialBranchId === 'wisdom-sayings' ||
       initialBranchId === 'path-to-allah' ||
       initialBranchId === 'prophetic-adab' ||
       initialBranchId === 'zahid-tawakkul' ||
@@ -667,6 +678,26 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       setSelectedHeartCardId(null);
       setSelectedAdabChapterId(null);
       setSelectedPathStationId(null);
+      setSelectedWisdomChapterId(null);
+      setSelectedWisdomQuoteId(null);
+      scrollToTop();
+      return;
+    }
+
+    if (initialBranchId.startsWith('wisdom-sayings:')) {
+      const rest = initialBranchId.replace(/^wisdom-sayings:/, '');
+      setActiveSection('wisdom-sayings');
+      setSelectedDossierId(null);
+      setSelectedHeartCardId(null);
+      setSelectedAdabChapterId(null);
+      setSelectedPathStationId(null);
+      if (rest.startsWith('quote:')) {
+        setSelectedWisdomQuoteId(rest.replace(/^quote:/, ''));
+        setSelectedWisdomChapterId(null);
+      } else {
+        setSelectedWisdomChapterId(rest);
+        setSelectedWisdomQuoteId(null);
+      }
       scrollToTop();
       return;
     }
@@ -743,6 +774,8 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
     setSelectedHeartCardId(null);
     setSelectedAdabChapterId(null);
     setSelectedPathStationId(null);
+    setSelectedWisdomChapterId(null);
+    setSelectedWisdomQuoteId(null);
     scrollToTop();
   };
 
@@ -752,12 +785,25 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
     setSelectedHeartCardId(null);
     setSelectedAdabChapterId(null);
     setSelectedPathStationId(null);
+    setSelectedWisdomChapterId(null);
+    setSelectedWisdomQuoteId(null);
     if (sec === 'tazkiyah-quiz') {
       setQuizIndex(0);
       setSelectedOption(null);
       setQuizScore(0);
       setQuizFinished(false);
     }
+    scrollToTop();
+  };
+
+  const openWisdomQuote = (saying: WisdomSaying) => {
+    setSelectedDossierId(null);
+    setSelectedHeartCardId(null);
+    setSelectedAdabChapterId(null);
+    setSelectedPathStationId(null);
+    setSelectedWisdomChapterId(saying.chapterId);
+    setSelectedWisdomQuoteId(saying.id);
+    setActiveSection('wisdom-sayings');
     scrollToTop();
   };
 
@@ -830,6 +876,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
         cards: [] as HeartHealingCard[],
         adabChapters: [] as PropheticAdabChapter[],
         pathStations: [] as PathToAllahStation[],
+        wisdomSayings: [] as WisdomSaying[],
       };
     }
 
@@ -861,7 +908,14 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
       return hay.includes(q);
     });
 
-    return { dossiers, cards, adabChapters, pathStations };
+    const wisdomSayings = WISDOM_SAYINGS.filter((w) => {
+      const hay = normalizeArabicText(
+        `${w.textAr} ${w.textEn} ${w.authorAr} ${w.authorEn} ${w.reflectionAr} ${w.keywords.join(' ')}`
+      ).toLowerCase();
+      return hay.includes(q);
+    }).slice(0, 6);
+
+    return { dossiers, cards, adabChapters, pathStations, wisdomSayings };
   }, [hubSearch, locale]);
 
   const filteredHeartCards = useMemo(() => {
@@ -2065,10 +2119,26 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
   }
 
   // =========================================================================
+  // LEVEL 2H — WISDOM & MEMORABLE SAYINGS (8 CHAPTERS · 165 SAYINGS)
+  // =========================================================================
+  if (activeSection === 'wisdom-sayings') {
+    return (
+      <div ref={topRef}>
+        <WisdomSayingsWorkspace
+          initialChapterId={selectedWisdomChapterId || undefined}
+          initialQuoteId={selectedWisdomQuoteId || undefined}
+          onBackToTazkiyah={openHub}
+        />
+      </div>
+    );
+  }
+
+  // =========================================================================
   // LEVEL 1 — TAZKIYAH & ETHICS STANDALONE HUB
   // =========================================================================
   const adabUi = PROPHETIC_ADAB_UI[locale] || PROPHETIC_ADAB_UI.en;
   const pathUi = PATH_TO_ALLAH_UI_9[locale] || PATH_TO_ALLAH_UI_9.en;
+  const wisdomUi = WISDOM_UI_9[locale] || WISDOM_UI_9.en;
   const axisCount = (axis: TazkiyahAxisKey) =>
     TAZKIYAH_DOSSIERS.filter((d) => d.axis === axis).length;
 
@@ -2155,14 +2225,33 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
           {hubSearchResults.dossiers.length === 0 &&
           hubSearchResults.cards.length === 0 &&
           hubSearchResults.adabChapters.length === 0 &&
-          hubSearchResults.pathStations.length === 0 ? (
+          hubSearchResults.pathStations.length === 0 &&
+          hubSearchResults.wisdomSayings.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center text-sm text-[var(--text-secondary)]">
               {isAr
-                ? 'لم نعثر على نتائج مطابقة — جرّب كلمات مثل: حب الله، الأنس، الرضا، الشوق، التوبة، آداب الطعام، الجار، الزهد، التوكل، مراتب النفس، القلق، الحسد.'
-                : 'No matching results—try: love of Allah, intimacy, contentment, repentance, table manners, neighbors, Zuhd, Tawakkul, anxiety.'}
+                ? 'لم نعثر على نتائج مطابقة — جرّب كلمات مثل: حكمة، الشعراوي، الرزق، الصبر، حب الله، الأنس، الرضا، آداب الطعام، الزهد، التوكل.'
+                : 'No matching results—try: wisdom, Shaarawi, patience, love of Allah, contentment, Zuhd, Tawakkul.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {hubSearchResults.wisdomSayings.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => openWisdomQuote(w)}
+                  className="text-start rounded-2xl border border-[var(--zahed-gold)]/45 bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-4 space-y-1.5 cursor-pointer"
+                >
+                  <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                    {wisdomUi.heading} · {isAr ? w.authorAr : w.authorEn}
+                  </div>
+                  <div className="font-editorial text-base font-bold text-[var(--text-primary)] line-clamp-2">
+                    «{isAr ? w.textAr : w.textEn}»
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                    {isAr ? w.reflectionAr : w.reflectionEn}
+                  </p>
+                </button>
+              ))}
               {hubSearchResults.pathStations.map((st) => (
                 <button
                   key={st.id}
@@ -2240,7 +2329,35 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
         </section>
       )}
 
-      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — PATH TO ALLAH & LOVE OF ALLAH (10 STATIONS) */}
+      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — WISDOM & MEMORABLE SAYINGS */}
+      <button
+        type="button"
+        onClick={() => openSection('wisdom-sayings')}
+        className="group w-full text-start rounded-3xl border border-[var(--zahed-gold)]/55 bg-gradient-to-br from-[#0F2F2C] via-[#133C38] to-[#0A201E] text-white hover:border-[var(--zahed-gold)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-colors"
+      >
+        <div className="flex items-start gap-4 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--zahed-gold)]/15 text-[var(--zahed-gold-soft)] flex items-center justify-center shrink-0">
+            <Quote className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-semibold text-[var(--zahed-gold-soft)]">
+              {wisdomUi.kicker}
+            </div>
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold text-white leading-snug">
+              {wisdomUi.heading}
+            </h2>
+            <p className="text-sm text-white/85 leading-relaxed max-w-3xl">
+              {wisdomUi.subheading}
+            </p>
+          </div>
+        </div>
+        <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--zahed-gold)] text-[#0E2422] text-xs sm:text-sm font-bold shrink-0 self-start sm:self-center whitespace-nowrap">
+          <span>{ui.openSection}</span>
+          <DirArrow className="w-4 h-4 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition-transform" />
+        </div>
+      </button>
+
+      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — PATH TO ALLAH */}
       <button
         type="button"
         onClick={() => openSection('path-to-allah')}
@@ -2251,13 +2368,11 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
             <Heart className="w-6 h-6" />
           </div>
           <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--zahed-gold-soft)]">
-              <span>{pathUi.kicker}</span>
-              <span aria-hidden="true">·</span>
-              <span>{pathUi.stationsCount}</span>
+            <div className="text-xs font-semibold text-[var(--zahed-gold-soft)]">
+              {pathUi.kicker}
             </div>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold text-white leading-snug">
-              {pathUi.title}
+              {isAr ? 'موسوعة الطريق إلى الله' : pathUi.title}
             </h2>
             <p className="text-sm text-white/85 leading-relaxed max-w-3xl">
               {pathUi.subtitle}
@@ -2270,7 +2385,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
         </div>
       </button>
 
-      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — PROPHETIC ADAB & EVERYDAY ETHICS (10 CHAPTERS) */}
+      {/* FEATURED FULL-WIDTH EDITORIAL BANNER — PROPHETIC ADAB */}
       <button
         type="button"
         onClick={() => openSection('prophetic-adab')}
@@ -2281,15 +2396,11 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
             <Lightbulb className="w-6 h-6" />
           </div>
           <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-              <span>{adabUi.kicker}</span>
-              <span>·</span>
-              <span>
-                {formatDigits(PROPHETIC_ADAB_CHAPTERS.length, isAr)} {adabUi.chaptersWord}
-              </span>
+            <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              {adabUi.kicker}
             </div>
             <h2 className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
-              {adabUi.heading}
+              {isAr ? 'موسوعة الآداب والأخلاق النبوية' : adabUi.heading}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-3xl">
               {adabUi.subheading}

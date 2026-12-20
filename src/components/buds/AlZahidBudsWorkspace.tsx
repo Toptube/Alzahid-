@@ -32,6 +32,8 @@ import {
 } from '../../data/budsProphetStories';
 import { getLocalizedProphetStory } from '../../data/budsProphetStoriesI18n';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
+import { stopOfflineSpeech } from '../../lib/offlineSpeechService';
+import { stopStoryAmbience } from '../../lib/storyAmbienceEngine';
 import { ALZAHID_BUDS_HERO_URL } from '../../data/budsBedtimeTalesData';
 import { KidsBedtimeTalesPanel } from './KidsBedtimeTalesPanel';
 import { KidsDeenAcademyPanel, type BudsAcademySectionId } from './KidsDeenAcademyPanel';
@@ -559,6 +561,21 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
   }, [progress, activeChildId]);
 
   useEffect(() => {
+    stopOfflineSpeech();
+    stopStoryAmbience();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('zahed:stop-page-audio'));
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      stopOfflineSpeech();
+      stopStoryAmbience();
+    };
+  }, []);
+
+  useEffect(() => {
     const syncReminder = () => {
       const next = loadBedtimeReminderSettings();
       setReminderSettings(next);
@@ -896,10 +913,9 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
         )}
       </div>
 
-      <div className="p-3.5 sm:p-6 space-y-5">
+      <div className="p-2.5 sm:p-5 space-y-4">
         {/* Multi-Child Quick Switcher + Hero Certificates Album Bar */}
         <ChildProfileSwitcherBar
-          starsCount={totalStars}
           onOpenAlbum={() => setAlbumOpen(true)}
           onOpenParentsSetup={() => setShowParentsCorner(true)}
         />

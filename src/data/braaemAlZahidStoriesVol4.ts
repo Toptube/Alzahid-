@@ -1401,9 +1401,9 @@ export const BRAAEM_GRANDPA_STORIES_VOL4: BraaemStoryBook[] = [
       'إِذْ يَقُولُ لِصَاحِبِهِ لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا',
     verseEn:
       'When he said to his companion, "Do not grieve; indeed Allah is with us."',
-    nextStoryId: undefined,
-    nextTeaserLabelAr: 'قريباً: حدوتة عصا سيدنا موسى',
-    nextTeaserLabelEn: 'Coming Soon: The Staff of Prophet Musa',
+    nextStoryId: 'moses-staff',
+    nextTeaserLabelAr: 'الحدوتة الجاية: عصا سيدنا موسى والحية',
+    nextTeaserLabelEn: 'Next Tale: Prophet Musa’s Staff & the Serpent',
     keywords: [
       'العنكبوت',
       'العنكبوتة',
@@ -2053,8 +2053,8 @@ export const BRAAEM_GRANDPA_STORIES_VOL4: BraaemStoryBook[] = [
         drawingMissionAr: 'ارسم العنكبوتة وخيوطها واكتب جنبها: لا تحزن إن الله معنا',
         drawingMissionEn:
           'Draw the little spider and her glistening web, and write beside her: "Do not grieve; indeed Allah is with us."',
-        closingNoteAr: 'استنونا في الحدوتة الجاية من براعم الزاهد: عصا سيدنا موسى',
-        closingNoteEn: 'Coming soon in Al-Zahid Buds: The Staff of Prophet Musa!',
+        closingNoteAr: 'استنونا في الحدوتة الجاية من براعم الزاهد: عصا سيدنا موسى والحية',
+        closingNoteEn: 'Up next in Al-Zahid Buds: Prophet Musa’s Staff & the Serpent!',
       },
     ],
   },

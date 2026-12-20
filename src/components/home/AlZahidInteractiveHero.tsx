@@ -102,6 +102,47 @@ const StoriesWorldKidsIcon: React.FC<{ className?: string }> = ({ className = 'w
   </svg>
 );
 
+/** Chic illuminated parchment & golden quill icon for "حِكَم وأقوال مأثورة" */
+const WisdomQuillScrollIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Soft warm gold glow */}
+    <circle cx="20" cy="20" r="16" fill="#F5EEDB" fillOpacity="0.85" />
+    {/* Royal Parchment Scroll */}
+    <path
+      d="M11 9.5C11 7.8 12.3 6.5 14 6.5H26.5C28.2 6.5 29.5 7.8 29.5 9.5V28.5C29.5 30.2 28.2 31.5 26.5 31.5H12.5C10.8 31.5 9.5 30.2 9.5 28.5V11C9.5 10.2 10.2 9.5 11 9.5Z"
+      fill="#FFFDF5"
+      stroke="#0F5146"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    {/* Top & Bottom Scroll Gold Accents */}
+    <rect x="9" y="6" width="21" height="3.2" rx="1.6" fill="#D9A441" stroke="#8C6214" strokeWidth="1" />
+    <rect x="8" y="30" width="20" height="3.2" rx="1.6" fill="#D9A441" stroke="#8C6214" strokeWidth="1" />
+    {/* Delicate Arabic Calligraphy Lines */}
+    <path d="M14 14.5H24.5M14 18.5H23M14 22.5H20" stroke="#0F5146" strokeWidth="1.4" strokeLinecap="round" />
+    {/* Golden Calligraphy Feather Quill */}
+    <path
+      d="M32.5 8.5C28 10 24.2 14.2 22.2 19.6L20.5 24.4L25.3 22.7C30.4 20.6 33.8 15.8 34.4 10.6C34.5 9.4 33.6 8.1 32.5 8.5Z"
+      fill="#EAB308"
+      stroke="#0D3B38"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+    />
+    <path d="M21 24L31.5 11.5" stroke="#8C6214" strokeWidth="1.1" strokeLinecap="round" />
+    {/* Subtle Emerald Sparkle */}
+    <path
+      d="M32 25.5L32.7 27.1L34.3 27.8L32.7 28.5L32 30.1L31.3 28.5L29.7 27.8L31.3 27.1L32 25.5Z"
+      fill="#0F766E"
+    />
+  </svg>
+);
+
 const FOUNDER_LETTER_TRIGGER_LABELS: Record<AppLocale, string> = {
   ar: 'رسالتي — رسالة من قلب أب',
   en: 'My Letter — A Father’s Message',
@@ -832,6 +873,17 @@ export const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Tazkiyah & Akhlak',
     it: 'Tazkiyah & Etica',
   },
+  'wisdom-sayings': {
+    ar: 'حِكَم وأقوال مأثورة',
+    en: 'Wisdom & Sayings',
+    es: 'Sabiduría y Dichos',
+    fr: 'Sagesses & Paroles',
+    nl: 'Wijsheid & Uitspraken',
+    de: 'Weisheit & Sprüche',
+    tr: 'Hikmet ve Özdeyişler',
+    id: 'Hikmah & Kata Bijak',
+    it: 'Saggezza e Detti',
+  },
   kids: {
     ar: 'براعم الزاهد',
     en: 'Al-Zahid Buds',
@@ -1121,6 +1173,17 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Mulai Jalur Tazkiyah',
     it: 'Inizia Percorso Tazkiyah',
   },
+  'wisdom-sayings': {
+    ar: 'تصفّح حِكَم وأقوال مأثورة',
+    en: 'Open Wisdom & Memorable Sayings',
+    es: 'Abrir Sabiduría y Dichos',
+    fr: 'Ouvrir Sagesses & Paroles',
+    nl: 'Open Wijsheid & Uitspraken',
+    de: 'Weisheit & Sprüche öffnen',
+    tr: 'Hikmet ve Özdeyişleri Aç',
+    id: 'Buka Hikmah & Kata Bijak',
+    it: 'Apri Saggezza e Detti',
+  },
   kids: {
     ar: 'افتح عالم براعم الزاهد',
     en: 'Launch Al-Zahid Buds',
@@ -1290,12 +1353,12 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
   {
     id: 'scholars-compare',
     emoji: '📚',
-    titleAr: 'مقارنة الآراء والمنهج بين ١٣ من كبار العلماء الأزهريين',
-    titleEn: 'Side-by-Side Comparison Across 13 Al-Azhar Grand Scholars',
+    titleAr: `مقارنة الآراء والمنهج بين ${formatDigits(CATALOG_STATS.scholarEncyclopedias, true)} من كبار العلماء الأزهريين`,
+    titleEn: `Side-by-Side Comparison Across ${CATALOG_STATS.scholarEncyclopedias} Al-Azhar Grand Scholars`,
     storyAr: 'اختر ٢ أو ٣ من كبار العلماء (الشعراوي، الغزالي، متولي، القرضاوي، زغلول النجار، حسنين مخلوف، علي جمعة وغيرهم) وقارن آراءهم وأدلتهم جنباً إلى جنب في ٦ محاور علمية.',
-    storyEn: 'Compare 2–3 of our 13 Al-Azhar Grand Scholars side by side across 6 scholarly themes with Quran/Hadith proofs and direct links to full volumes.',
-    highlightsAr: ['١٣ موسوعة كاملة لكبار العلماء', 'مقارنة ٢–٣ علماء جنباً إلى جنب', 'توثيق أزهري معتمد بـ ٩ لغات'],
-    highlightsEn: ['13 complete Grand Scholar volumes', 'Compare 2–3 scholars side by side', 'Al-Azhar verified in 9 languages'],
+    storyEn: `Compare 2–3 of our ${CATALOG_STATS.scholarEncyclopedias} Al-Azhar Grand Scholars side by side across 6 scholarly themes with Quran/Hadith proofs and direct links to full volumes.`,
+    highlightsAr: [`${formatDigits(CATALOG_STATS.scholarEncyclopedias, true)} موسوعة كاملة لكبار العلماء`, 'مقارنة ٢–٣ علماء جنباً إلى جنب', 'توثيق أزهري معتمد بـ ٩ لغات'],
+    highlightsEn: [`${CATALOG_STATS.scholarEncyclopedias} complete Grand Scholar volumes`, 'Compare 2–3 scholars side by side', 'Al-Azhar verified in 9 languages'],
     route: { view: 'encyclopedia', slug: 'library', branchId: 'compare' },
     slugs: ['library'],
   },
@@ -1442,10 +1505,22 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     titleEn: 'Tazkiyah & Ethics — True Zuhd, Active Tawakkul, 7 Soul Levels & Heart Cards',
     storyAr: 'موسوعة مستقلة من ٣ مستويات تجسّد روح «الزاهد» (فراغ القلب لا فراغ اليد)، وتجمع الفرق بين التوكل والتواكل، وأخلاق النبي ﷺ والفرسان والصحابة، وخريطة مراتب النفس السبع، و١٠ بطاقات علاج قلبي (PNG/PDF)، و٥ مسارات ٧ أيام، واختباراً تفاعلياً.',
     storyEn: 'A 3-level standalone encyclopedia embodying Al-Zahid’s philosophy of true Zuhd, Tawakkul vs. Tawakul, Prophetic & Chivalry ethics, the 7 Levels of the Soul, 10 downloadable Heart Healing Cards, 7-day practical tracks, and an interactive quiz.',
-    highlightsAr: ['الزهد الحقيقي والتوكّل مقابل التواكل', 'مراتب النفس السبع وأخلاق الفرسان', '١٠ بطاقات علاج قلبي + اختبار ١٢ سؤالاً'],
-    highlightsEn: ['True Zuhd & Active Tawakkul', '7 Soul Levels & Chivalry Ethics', '10 Heart Healing Cards + 12-Q Quiz'],
+    highlightsAr: ['الزهد الحقيقي والتوكّل مقابل التواكل', 'مراتب النفس السبع وأخلاق الفرسان', 'بطاقات علاج قلبي + اختبار تفاعلي'],
+    highlightsEn: ['True Zuhd & Active Tawakkul', '7 Soul Levels & Chivalry Ethics', 'Heart Healing Cards + Mastery Quiz'],
     route: { view: 'encyclopedia', slug: 'tazkiyah' },
     slugs: ['tazkiyah', 'ethics'],
+  },
+  {
+    id: 'wisdom-sayings',
+    emoji: '🪶',
+    titleAr: 'حِكَم وأقوال مأثورة — جواهر الخلفاء والصحابة والأئمة والشيخ الشعراوي',
+    titleEn: 'Wisdom & Memorable Sayings — Caliphs, Companions, Imams & Sheikh Al-Shaarawi',
+    storyAr: 'باقة مختارة وموثّقة من روائع الحِكم والأقوال المأثورة في الزهد والرضا والرزق والصبر وجبر الخواطر وحسن الخلق، مع حكمة اليوم المتجددة، والاستماع الهادئ، وحفظ البطاقة بجودة عالية، والمشاركة والربط المباشر بالاستوديو.',
+    storyEn: 'A curated anthology of timeless Islamic wisdom on Zuhd, contentment, sustenance, patience, and noble character—with Daily Wisdom, calm audio, HD card saving, instant sharing, and direct Studio design.',
+    highlightsAr: ['حكمة اليوم المتجددة والمفضلة الخاصة بك', 'أبواب موضوعية موثّقة بالصوت والشرح', 'حفظ البطاقة والمشاركة والربط المباشر بالاستوديو'],
+    highlightsEn: ['Daily Wisdom & personal favorites', 'Thematic verified chapters with audio', 'HD Card save, share & direct Studio'],
+    route: { view: 'encyclopedia', slug: 'tazkiyah', branchId: 'wisdom-sayings' },
+    slugs: ['tazkiyah'],
   },
   {
     id: 'family-community',
@@ -1690,6 +1765,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       { id: 'seerah', after: 'prophets' },
       { id: 'fatwas', before: 'fiqh' },
       { id: 'duas-mustajab', before: 'adhkar' },
+      { id: 'wisdom-sayings', after: 'tazkiyah' },
       { id: 'stories-world', after: 'kids', before: 'yalla-nalab' },
     ];
     for (const anchor of canonicalAnchors) {
@@ -1722,6 +1798,16 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       cleaned.splice(newHadithPos + 1, 0, 'prophets', 'seerah');
       baseOrder.length = 0;
       baseOrder.push(...cleaned);
+    }
+
+    // Guarantee Wisdom & Memorable Sayings sits immediately after Tazkiyah & Ethics
+    const tazkiyahPos = baseOrder.indexOf('tazkiyah');
+    if (tazkiyahPos >= 0) {
+      const cleanedTazkiyah = baseOrder.filter((id) => id !== 'wisdom-sayings');
+      const newTazkiyahPos = cleanedTazkiyah.indexOf('tazkiyah');
+      cleanedTazkiyah.splice(newTazkiyahPos + 1, 0, 'wisdom-sayings');
+      baseOrder.length = 0;
+      baseOrder.push(...cleanedTazkiyah);
     }
 
     // Guarantee Buds Trio always sit together in exact order:
@@ -2122,6 +2208,19 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
         {/* 2 columns side-by-side on mobile, 3 on tablet, 4 on desktop — full complete labels, zero truncation */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
           {orderedStations.map((st, idx) => {
+            if (st.id === 'wisdom-sayings') {
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'tazkiyah', branchId: 'wisdom-sayings' })}
+                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold border border-[var(--zahed-gold)]/80 bg-gradient-to-r from-[#fcf8ec] via-[#f5ecd4] to-[#eef5f0] dark:from-[#0e322e] dark:via-[#143f3a] dark:to-[#1a4942] text-[#0d3b38] dark:text-[#f6e2ab] shadow-xs hover:shadow-md hover:border-[var(--zahed-gold)] hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                >
+                  <WisdomQuillScrollIcon className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 group-hover:rotate-[-4deg] group-hover:scale-110 transition-transform" />
+                  <span className="min-w-0">{getShortLabel(st.id)}</span>
+                </button>
+              );
+            }
             if (st.id === 'stories-world') {
               return (
                 <button

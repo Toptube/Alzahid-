@@ -2,6 +2,8 @@ import type { AppLocale } from '../i18n/languages';
 import { BRAAEM_GRANDPA_STORIES_VOL2 } from './braaemAlZahidStoriesVol2';
 import { BRAAEM_GRANDPA_STORIES_VOL3 } from './braaemAlZahidStoriesVol3';
 import { BRAAEM_GRANDPA_STORIES_VOL4 } from './braaemAlZahidStoriesVol4';
+import { BRAAEM_GRANDPA_STORIES_VOL5 } from './braaemAlZahidStoriesVol5';
+import { BRAAEM_GRANDPA_STORIES_VOL6 } from './braaemAlZahidStoriesVol6';
 
 export type BraaemSpeakerId =
   | 'narrator'
@@ -29,7 +31,14 @@ export type BraaemSpeakerId =
   | 'yusuf_brothers'
   | 'abubakr'
   | 'prophet'
-  | 'mushrik';
+  | 'mushrik'
+  | 'musa'
+  | 'pharaoh'
+  | 'magicians'
+  | 'righteous_man'
+  | 'sulaiman'
+  | 'ibrahim'
+  | 'ismail';
 
 export interface BraaemCharacterStyle {
   id: BraaemSpeakerId;
@@ -222,6 +231,55 @@ export const BRAAEM_CHARACTERS: Record<BraaemSpeakerId, BraaemCharacterStyle> = 
     colorLight: '#B91C1C',
     colorDark: '#FCA5A5',
   },
+  musa: {
+    id: 'musa',
+    nameAr: 'سيدنا موسى',
+    nameEn: 'Prophet Musa',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  pharaoh: {
+    id: 'pharaoh',
+    nameAr: 'فرعون',
+    nameEn: 'Pharaoh',
+    colorLight: '#B91C1C',
+    colorDark: '#FCA5A5',
+  },
+  magicians: {
+    id: 'magicians',
+    nameAr: 'السحرة',
+    nameEn: 'The Magicians',
+    colorLight: '#7E22CE',
+    colorDark: '#D8B4FE',
+  },
+  righteous_man: {
+    id: 'righteous_man',
+    nameAr: 'الرجل الصالح',
+    nameEn: 'The Righteous Man',
+    colorLight: '#0E7490',
+    colorDark: '#67E8F9',
+  },
+  sulaiman: {
+    id: 'sulaiman',
+    nameAr: 'سيدنا سليمان',
+    nameEn: 'Prophet Sulaiman',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  ibrahim: {
+    id: 'ibrahim',
+    nameAr: 'سيدنا إبراهيم',
+    nameEn: 'Prophet Ibrahim',
+    colorLight: '#0F766E',
+    colorDark: '#5EEAD4',
+  },
+  ismail: {
+    id: 'ismail',
+    nameAr: 'سيدنا إسماعيل',
+    nameEn: 'Prophet Ismail',
+    colorLight: '#1D6FA5',
+    colorDark: '#60A5FA',
+  },
 };
 
 export interface BraaemDialogueLine {
@@ -263,7 +321,14 @@ export interface BraaemStoryBook {
     | 'salih-camel'
     | 'qitmir-cave'
     | 'innocent-wolf'
-    | 'spider-cave';
+    | 'spider-cave'
+    | 'moses-staff'
+    | 'donkey-100-years'
+    | 'solomon-horses'
+    | 'little-mosquito'
+    | 'little-fly'
+    | 'camel-desert-ship'
+    | 'great-ram';
   order: number;
   seriesAr: string;
   seriesEn: string;
@@ -2050,6 +2115,14 @@ export const BRAAEM_GRANDPA_STORIES: BraaemStoryBook[] = [
   // 10, 11, 12: Authentic Grandpa Hussam Volume 4 (Qitmir, Innocent Wolf, Spider & Cave)
   // =========================================================================
   ...BRAAEM_GRANDPA_STORIES_VOL4,
+  // =========================================================================
+  // 13, 14, 16: Authentic Grandpa Hussam Volume 5 (Moses' Staff, Donkey 100 Years, Little Mosquito)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL5,
+  // =========================================================================
+  // 17, 18, 19: Authentic Grandpa Hussam Volume 6 (Little Fly, Camel Desert Ship, Great Ram)
+  // =========================================================================
+  ...BRAAEM_GRANDPA_STORIES_VOL6,
 ];
 
 export const BRAAEM_STORY_UI_9: Record<

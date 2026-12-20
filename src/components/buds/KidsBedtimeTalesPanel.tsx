@@ -50,9 +50,11 @@ import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import {
+  stopOfflineSpeech,
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
+import { stopStoryAmbience } from '../../lib/storyAmbienceEngine';
 import { buildCleanPath, getPublicSiteOrigin } from '../../lib/cleanRoutes';
 import type { ExportableStoryPayload } from '../../lib/storyMediaExporter';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
@@ -64,7 +66,6 @@ import { StoryAmbienceToggleBar } from './StoryAmbienceToggleBar';
 import { StoryMemoryQuizCard } from './StoryMemoryQuizCard';
 import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
-import { StoryVoiceSelectControl } from './StoryVoiceSelectControl';
 import { scopedBudsKey, useBudsChildProfiles } from '../../lib/budsProfileService';
 import {
   downloadKidsOfflinePack,
@@ -319,6 +320,22 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
     setFavoriteIds(loadFavoriteTales(activeChildId));
     setFinishedIds(loadFinishedTales(activeChildId));
   }, [activeChildId]);
+
+  // Always silence all audio when switching story, returning to index, or unmounting
+  useEffect(() => {
+    stopOfflineSpeech();
+    stopStoryAmbience();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('zahed:stop-page-audio'));
+    }
+  }, [selectedId]);
+
+  useEffect(() => {
+    return () => {
+      stopOfflineSpeech();
+      stopStoryAmbience();
+    };
+  }, []);
   const [taleCertMode, setTaleCertMode] = useState<'quick' | 'designer' | null>(null);
   const [packProgress, setPackProgress] = useState<KidsOfflinePackProgress | null>(null);
   const [downloadingPack, setDownloadingPack] = useState(false);
@@ -703,20 +720,24 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
 
     return (
       <div ref={topRef} className="space-y-4 animate-fadeIn">
-        {/* MOBILE-SAFE CLEAN STORY HEADER: Row 1 (Back + Listen + Garden Sound) -> Row 2 (Full-Width Title) -> Row 3 (Utilities) */}
-        <div className="rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-3.5 py-3 space-y-3 shadow-xs">
-          {/* Row 1: Navigation + Audio Controls — never squeezes title on mobile */}
-          <div className="flex items-center justify-between gap-2">
+        {/* FLAT ZERO-OVERFLOW STORY HEADER: Row 1 (Back + Listen + Garden) -> Row 2 (Full Title) -> Row 3 (Compact Modes + Zoom + Sleep + Share) */}
+        <div className="pb-3 border-b border-[var(--border-hairline)] space-y-2.5">
+          {/* Row 1: Compact Navigation + Audio Controls — wraps cleanly on 340px screens */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <button
               type="button"
-              onClick={() => setSelectedId(null)}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+              onClick={() => {
+                stopOfflineSpeech();
+                stopStoryAmbience();
+                setSelectedId(null);
+              }}
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <PrevIcon className="w-3.5 h-3.5 shrink-0" />
               <span>{isAr ? 'الفهرس' : 'Index'}</span>
             </button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               <SpeakArabicButton
                 id={`bedtime_full_${activeTale.id}_${locale}`}
                 textAr={`${activeTale.title.ar}. ${activeTale.chapters.map((c) => `${c.chapterTitleAr}. ${c.textAr}`).join(' ')}`}
@@ -729,15 +750,15 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Full-Width Story Title — always crisp, legible, zero vertical squeezing */}
-          <h2 className="font-editorial text-lg sm:text-xl font-extrabold text-[var(--text-primary)] leading-snug">
+          {/* Row 2: Full-Width Story Title */}
+          <h2 className="font-editorial text-base sm:text-xl font-extrabold text-[var(--text-primary)] leading-snug">
             {title}
           </h2>
 
-          {/* Row 3: Compact Single-Line Reading Utilities */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--border-hairline)]">
+          {/* Row 3: Compact Mode Switcher + Compact Zoom + Sleep Timer + Share/Video */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                 {(
                   [
                     { id: 'scroll', label: isAr ? 'متواصلة' : braaemUi.modeScroll, icon: ScrollText },
@@ -749,48 +770,47 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setViewMode(id)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[28px] px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       viewMode === id
                         ? 'bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <Icon className="w-3 h-3 shrink-0" />
                     <span>{label}</span>
                   </button>
                 ))}
               </div>
 
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] shrink-0">
                 <button
                   type="button"
                   onClick={() => setTextZoom((z) => Math.max(0.85, Number((z - 0.1).toFixed(2))))}
                   aria-label={isAr ? 'تصغير الخط' : 'Zoom out'}
-                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <ZoomOut className="w-3.5 h-3.5" />
+                  <ZoomOut className="w-3 h-3" />
                 </button>
-                <span className="px-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                <span className="px-1 text-[10px] font-extrabold text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
                   {formatDigits(Math.round(textZoom * 100), isAr)}%
                 </span>
                 <button
                   type="button"
                   onClick={() => setTextZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
                   aria-label={isAr ? 'تكبير الخط' : 'Zoom in'}
-                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
+                  <ZoomIn className="w-3 h-3" />
                 </button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <StoryVoiceSelectControl />
               <BedtimeSleepTimerControl />
               <button
                 type="button"
                 onClick={() => setShowTaleExportModal(true)}
-                className="min-h-[32px] px-3 py-1 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAr ? 'مشاركة / فيديو' : 'Share / Video'}</span>
@@ -849,9 +869,9 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
           }
         />
 
-        {/* Seamless Flowing Storybook Stage (Continuous Default OR Page-by-Page) */}
+        {/* Seamless Flowing Storybook Stage matching exact page cream/dark theme */}
         <article
-          className={`rounded-3xl border-2 border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#101D18] overflow-hidden shadow-sm transition-transform duration-300 ${
+          className={`rounded-2xl bg-[var(--bg-canvas)] overflow-hidden transition-transform duration-300 ${
             viewMode === 'book3d'
               ? flipDirection === 'next'
                 ? 'scale-[0.985] -rotate-[0.6deg]'

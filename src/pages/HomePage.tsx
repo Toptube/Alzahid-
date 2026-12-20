@@ -49,6 +49,7 @@ import {
 } from '../lib/prayerTimesService';
 import { renderDailyGreetingCardPng } from '../lib/dailyCardExporter';
 import { queueStudioCardAndNavigate } from '../lib/studioBridge';
+import { getDailyWisdomSaying, getWisdomChapterById } from '../data/wisdomSayingsData';
 import {
   loadWorshipPrefs,
   playBeadTick,
@@ -155,7 +156,8 @@ export const HomePage: React.FC = () => {
 
   const [searchInput, setSearchInput] = useState('');
   const [activeGroup, setActiveGroup] = useState<'all' | EncyclopediaGroupId>('all');
-  const [dailyCardTab, setDailyCardTab] = useState<'hadith' | 'asma'>('hadith');
+  const [dailyCardTab, setDailyCardTab] = useState<'hadith' | 'asma' | 'wisdom'>('hadith');
+  const todayWisdom = useMemo(() => getDailyWisdomSaying(), []);
   const [tasbihIdx, setTasbihIdx] = useState<number>(0);
   const [miniCount, setMiniCount] = useState<number>(0);
   const [progress, setProgress] = useState(() => readQuickProgress());
@@ -219,17 +221,31 @@ export const HomePage: React.FC = () => {
               mainText: isAr ? `«${todayHadith.textAr}»` : `"${todayHadith.textEn}"`,
               source: isAr ? todayHadith.sourceAr : todayHadith.sourceEn,
             }
-          : {
-              isAr,
-              dateRibbon,
-              kicker: isAr ? 'من أسماء الله الحسنى للتدبّر' : 'Name of Allah to Reflect Upon',
-              headline: isAr
-                ? todayAsma.arabic
-                : `${todayAsma.arabic} — ${todayAsma.transliteration}`,
-              mainText: isAr ? todayAsma.meaningAr : todayAsma.meaningEn,
-              subText: isAr ? todayAsma.duaAr : todayAsma.duaEn,
-              source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names of Allah · Alzahed',
-            }
+          : dailyCardTab === 'wisdom'
+            ? {
+                isAr,
+                dateRibbon,
+                kicker: isAr
+                  ? `حكمة اليوم · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
+                  : `Wisdom of the Day · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`,
+                headline: isAr ? todayWisdom.authorAr : todayWisdom.authorEn,
+                mainText: isAr ? `«${todayWisdom.textAr}»` : `"${todayWisdom.textEn}"`,
+                subText: isAr ? todayWisdom.reflectionAr : todayWisdom.reflectionEn,
+                source: isAr
+                  ? `${todayWisdom.sourceAr} · موسوعة الزاهد`
+                  : `${todayWisdom.sourceEn} · Alzahed`,
+              }
+            : {
+                isAr,
+                dateRibbon,
+                kicker: isAr ? 'من أسماء الله الحسنى للتدبّر' : 'Name of Allah to Reflect Upon',
+                headline: isAr
+                  ? todayAsma.arabic
+                  : `${todayAsma.arabic} — ${todayAsma.transliteration}`,
+                mainText: isAr ? todayAsma.meaningAr : todayAsma.meaningEn,
+                subText: isAr ? todayAsma.duaAr : todayAsma.duaEn,
+                source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names of Allah · Alzahed',
+              }
       );
       if (!blob) return;
 
@@ -500,28 +516,39 @@ export const HomePage: React.FC = () => {
           {/* Interactive Card B: Hadith of the Day / Name of Allah Switcher with Offline Voice & Studio Card */}
           <div className="lg:col-span-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
                 <button
                   type="button"
                   onClick={() => setDailyCardTab('hadith')}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
                     dailyCardTab === 'hadith'
                       ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {isAr ? 'حديث اليوم' : 'Hadith of the Day'}
+                  {isAr ? 'حديث اليوم' : 'Hadith'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDailyCardTab('wisdom')}
+                  className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
+                    dailyCardTab === 'wisdom'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isAr ? 'حكمة اليوم' : 'Daily Wisdom'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDailyCardTab('asma')}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
                     dailyCardTab === 'asma'
                       ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {isAr ? 'اسم الله للتدبّر' : 'Name of Allah Today'}
+                  {isAr ? 'اسم الله' : 'Allah Name'}
                 </button>
               </div>
 
@@ -540,6 +567,23 @@ export const HomePage: React.FC = () => {
                   )}
                   <p className="text-[11px] text-[var(--text-muted)]">
                     {isAr ? todayHadith.sourceAr : todayHadith.sourceEn}
+                  </p>
+                </div>
+              ) : dailyCardTab === 'wisdom' ? (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[var(--accent-secondary)]">
+                    {isAr
+                      ? `حِكَم وأقوال مأثورة · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
+                      : `Wisdom & Sayings · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`}
+                  </div>
+                  <p className="font-editorial text-lg font-bold text-[var(--text-primary)] leading-relaxed" dir={isAr ? 'rtl' : 'ltr'}>
+                    «{isAr ? todayWisdom.textAr : todayWisdom.textEn}»
+                  </p>
+                  <p className="text-xs font-semibold text-[var(--accent-secondary)]">
+                    — {isAr ? todayWisdom.authorAr : todayWisdom.authorEn}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    {isAr ? todayWisdom.reflectionAr : todayWisdom.reflectionEn}
                   </p>
                 </div>
               ) : (
@@ -565,11 +609,19 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-hairline)]">
               <div className="flex items-center gap-2">
                 <SpeakArabicButton
-                  id={dailyCardTab === 'hadith' ? 'home_daily_hadith' : 'home_daily_asma'}
+                  id={
+                    dailyCardTab === 'hadith'
+                      ? 'home_daily_hadith'
+                      : dailyCardTab === 'wisdom'
+                        ? `home_daily_wisdom_${todayWisdom.id}`
+                        : 'home_daily_asma'
+                  }
                   textAr={
                     dailyCardTab === 'hadith'
                       ? todayHadith.textAr
-                      : `${todayAsma.arabic}. ${todayAsma.meaningAr}. ${todayAsma.duaAr}`
+                      : dailyCardTab === 'wisdom'
+                        ? `${todayWisdom.textAr} . ${todayWisdom.authorAr}`
+                        : `${todayAsma.arabic}. ${todayAsma.meaningAr}. ${todayAsma.duaAr}`
                   }
                 />
                 <button
@@ -583,14 +635,26 @@ export const HomePage: React.FC = () => {
                             source: isAr ? todayHadith.sourceAr : todayHadith.sourceEn,
                             isQuranText: false,
                           }
-                        : {
-                            kicker: isAr ? 'من أسماء الله الحسنى' : 'Names of Allah',
-                            mainText: isAr
-                              ? `${todayAsma.arabic}\n${todayAsma.meaningAr}\n${todayAsma.duaAr}`
-                              : `${todayAsma.arabic} (${todayAsma.transliteration})\n${todayAsma.meaningEn}`,
-                            source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names · Al-Zahid',
-                            isQuranText: false,
-                          },
+                        : dailyCardTab === 'wisdom'
+                          ? {
+                              kicker: isAr
+                                ? `حِكَم وأقوال مأثورة · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
+                                : `Wisdom & Sayings · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`,
+                              mainText: isAr ? todayWisdom.textAr : todayWisdom.textEn,
+                              source: isAr
+                                ? `${todayWisdom.authorAr} · ${todayWisdom.sourceAr}`
+                                : `${todayWisdom.authorEn} · ${todayWisdom.sourceEn}`,
+                              isQuranText: false,
+                              lockedContent: false,
+                            }
+                          : {
+                              kicker: isAr ? 'من أسماء الله الحسنى' : 'Names of Allah',
+                              mainText: isAr
+                                ? `${todayAsma.arabic}\n${todayAsma.meaningAr}\n${todayAsma.duaAr}`
+                                : `${todayAsma.arabic} (${todayAsma.transliteration})\n${todayAsma.meaningEn}`,
+                              source: isAr ? 'موسوعة أسماء الله الحسنى · الزاهد' : '99 Names · Al-Zahid',
+                              isQuranText: false,
+                            },
                       navigate
                     )
                   }
@@ -633,14 +697,28 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() =>
-                  navigate({
-                    view: 'encyclopedia',
-                    slug: dailyCardTab === 'hadith' ? 'hadith' : 'aqidah',
-                  })
+                  dailyCardTab === 'wisdom'
+                    ? navigate({
+                        view: 'encyclopedia',
+                        slug: 'tazkiyah',
+                        branchId: 'wisdom-sayings',
+                      })
+                    : navigate({
+                        view: 'encyclopedia',
+                        slug: dailyCardTab === 'hadith' ? 'hadith' : 'aqidah',
+                      })
                 }
                 className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>{isAr ? 'استكشف المزيد' : 'Explore More'}</span>
+                <span>
+                  {dailyCardTab === 'wisdom'
+                    ? isAr
+                      ? 'كل الحِكم والأقوال المأثورة'
+                      : 'All Wisdom & Sayings'
+                    : isAr
+                      ? 'استكشف المزيد'
+                      : 'Explore More'}
+                </span>
                 <DirArrow className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -743,18 +821,18 @@ export const HomePage: React.FC = () => {
                 slug: 'fiqh',
                 icon: <Scale className="w-5 h-5" />,
                 ar: 'فقه السنّة والحاسبات',
-                arSub: '١٢ كتاباً والزكاة والمواريث',
+                arSub: `${formatDigits(CATALOG_STATS.fiqhBooks, true)} كتاباً والزكاة والمواريث`,
                 en: 'Fiqh al-Sunnah & Tools',
-                enSub: '12 books, Zakah & Inheritance',
+                enSub: `${CATALOG_STATS.fiqhBooks} books, Zakah & Inheritance`,
               },
               {
                 key: 'library',
                 slug: 'library',
                 icon: <Library className="w-5 h-5" />,
                 ar: 'مكتبة كبار العلماء',
-                arSub: '١٣ موسوعة أزهرية كاملة',
+                arSub: `${formatDigits(CATALOG_STATS.scholarEncyclopedias, true)} موسوعة أزهرية كاملة`,
                 en: 'Grand Scholars Library',
-                enSub: '13 complete Al-Azhar encyclopedias',
+                enSub: `${CATALOG_STATS.scholarEncyclopedias} complete Al-Azhar encyclopedias`,
               },
               {
                 key: 'audio',

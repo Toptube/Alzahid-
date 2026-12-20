@@ -1,4 +1,17 @@
 import type { Language } from '../types/zahed';
+import { CATALOG_STATS, toArabicDigits } from '../data/catalogStats';
+
+const LIVE_ENC_EN = CATALOG_STATS.totalEncyclopedias;
+const LIVE_BOOKS_EN = CATALOG_STATS.totalBooks;
+const LIVE_CORE_EN = CATALOG_STATS.coreEncyclopedias;
+const LIVE_SCHOLARS_EN = CATALOG_STATS.scholarEncyclopedias;
+const LIVE_AZHAR_EN = CATALOG_STATS.azharYaqeenEncyclopedias;
+
+const LIVE_ENC_AR = toArabicDigits(LIVE_ENC_EN);
+const LIVE_BOOKS_AR = toArabicDigits(LIVE_BOOKS_EN);
+const LIVE_CORE_AR = toArabicDigits(LIVE_CORE_EN);
+const LIVE_SCHOLARS_AR = toArabicDigits(LIVE_SCHOLARS_EN);
+const LIVE_AZHAR_AR = toArabicDigits(LIVE_AZHAR_EN);
 
 export interface UITranslations {
   brand: {
@@ -234,14 +247,14 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       heroHeadline: 'معرفة إسلامية موثّقة، وخطاب إنساني رحيم يلامس الحياة',
       heroLead:
         'الزاهد عالم معرفي هادئ يساعدك على القرب من الله بالمحبة والرجاء والفهم، وربط العلم الشرعي الأصيل بالنفس والعلاقات والأسرة والعمل، بأمانة علمية تفصل النص عن الشرح والرأي.',
-      searchPlaceholder: 'ابحث في ٣٧ موسوعة والأقسام والفروع (مثل: التفسير، الأنبياء، فقه السنة، براعم)...',
+      searchPlaceholder: `ابحث في ${LIVE_ENC_AR} موسوعة و${LIVE_BOOKS_AR}+ كتاب وفروعها (مثل: التفسير، الأنبياء، فقه السنة، براعم)...`,
       searchButton: 'بحث',
       exploreEncyclopedias: 'تصفّح الموسوعات',
       readMethodology: 'منهج التوثيق والمراجعة',
       gatewaysTitle: 'بوابات الزاهد المعرفية',
       gatewaysSubtitle:
         'لكل موسوعة صفحة هبوط مستقلة تعرّف برسالتها وأقسامها وضوابطها العلمية قبل الانتقال إلى قوائم المواد الموثّقة.',
-      viewAll21: '٣٧ موسوعة متكاملة (٢٤ قسماً رئيسياً + ١٣ لكبار العلماء)',
+      viewAll21: `${LIVE_ENC_AR} موسوعة و${LIVE_BOOKS_AR}+ كتاب (${LIVE_CORE_AR} رئيسية + ${LIVE_SCHOLARS_AR} لكبار العلماء + ${LIVE_AZHAR_AR} أزهرية ويقينية)`,
       branchesCount: 'أقسام فرعية',
       enterEncyclopedia: 'استكشاف الموسوعة',
       integrityTitle: 'الأمانة العلمية والفصل المنهجي',
@@ -330,7 +343,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
     },
     search: {
       title: 'البحث الشامل',
-      subtitle: 'ابحث بالعربية أو الإنجليزية في فهرس ٣٧ موسوعة وأقسامها وفروعها ومحاورها، مع معالجة تلقائية لهمزات العربية وتاء التأنيث.',
+      subtitle: `ابحث بالعربية أو الإنجليزية في فهرس ${LIVE_ENC_AR} موسوعة و${LIVE_BOOKS_AR}+ كتاب وأقسامها وفروعها ومحاورها، مع معالجة تلقائية لهمزات العربية وتاء التأنيث.`,
       inputPlaceholder: 'اكتب كلمة البحث (مثلاً: القرآن، القوامة، المرأة، القلق، الاستوديو)...',
       allGroups: 'جميع المجموعات',
       resultsSummary: 'نتيجة مطابقة',
@@ -341,7 +354,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       encyclopediaMatch: 'موسوعة',
       branchMatch: 'قسم فرعي',
       openPage: 'فتح الصفحة',
-      stageNote: 'ابحث في جميع الموسوعات الـ ٣٧ وفروعها والمواد الموثّقة المنشورة مع مراعاة الهمزات والتشكيل والأخطاء الإملائية.',
+      stageNote: `ابحث في جميع الموسوعات الـ ${LIVE_ENC_AR} و${LIVE_BOOKS_AR}+ كتاباً وفروعها والمواد الموثّقة المنشورة مع مراعاة الهمزات والتشكيل والأخطاء الإملائية.`,
     },
     myLibrary: {
       title: 'مكتبتي ومساحتي الشخصية',
@@ -480,14 +493,14 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       heroHeadline: 'Verified Islamic scholarship paired with calm, compassionate human guidance',
       heroLead:
         'Al-Zahid is a thoughtful sanctuary of learning built to draw hearts closer to God through mercy, hope, and understanding—connecting authentic Islamic knowledge with inner life, relationships, family, and character.',
-      searchPlaceholder: 'Search across all 37 encyclopedias and branches (e.g., Tafsir, Prophets, Fiqh, Buds)...',
+      searchPlaceholder: `Search across ${LIVE_ENC_EN} encyclopedias & ${LIVE_BOOKS_EN}+ books (e.g., Tafsir, Prophets, Fiqh, Buds)...`,
       searchButton: 'Search',
       exploreEncyclopedias: 'Explore Encyclopedias',
       readMethodology: 'Verification Methodology',
       gatewaysTitle: 'Knowledge Gateways',
       gatewaysSubtitle:
         'Every encyclopedia opens with an independent landing page introducing its mission, sections, and scholarly standards before listing verified entries.',
-      viewAll21: '37 Verified Encyclopedias (24 Core + 13 Grand Scholars)',
+      viewAll21: `${LIVE_ENC_EN} Verified Encyclopedias & ${LIVE_BOOKS_EN}+ Books (${LIVE_CORE_EN} Core + ${LIVE_SCHOLARS_EN} Grand Scholars + ${LIVE_AZHAR_EN} Al-Azhar & Yaqeen)`,
       branchesCount: 'sections',
       enterEncyclopedia: 'Explore Encyclopedia',
       integrityTitle: 'Scholarly Integrity & Five-Layer Separation',
@@ -576,7 +589,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
     },
     search: {
       title: 'Comprehensive Search',
-      subtitle: 'Search in English or Arabic across all 37 encyclopedias, their 100+ structured sections, and thematic focus areas.',
+      subtitle: `Search in English or Arabic across all ${LIVE_ENC_EN} encyclopedias, ${LIVE_BOOKS_EN}+ books, structured sections, and thematic focus areas.`,
       inputPlaceholder: 'Search encyclopedias, branches, or topics (e.g., Quran, Qiwamah, Woman, Youth, Studio)...',
       allGroups: 'All Groups',
       resultsSummary: 'matching results',
@@ -587,7 +600,7 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
       encyclopediaMatch: 'Encyclopedia',
       branchMatch: 'Section',
       openPage: 'Open',
-      stageNote: 'Search across all 37 encyclopedias, their branches, and published verified entries with Arabic normalization and typo tolerance.',
+      stageNote: `Search across all ${LIVE_ENC_EN} encyclopedias, ${LIVE_BOOKS_EN}+ books, branches, and published verified entries with Arabic normalization and typo tolerance.`,
     },
     myLibrary: {
       title: 'My Library & Personal Space',

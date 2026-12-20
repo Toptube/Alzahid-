@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bird, Volume2, VolumeX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import type { AppLocale } from '../../i18n/languages';
 import {
   getStoryAmbienceSnapshot,
   setStoryAmbienceVolume,
@@ -11,18 +12,73 @@ import {
 } from '../../lib/storyAmbienceEngine';
 
 interface StoryAmbienceToggleBarProps {
-  /** Compact inline pill designed to sit right beside the Listen button on a single row */
   compact?: boolean;
-  /** Optional className override */
   className?: string;
 }
+
+const AMBIENCE_LABELS: Record<AppLocale, { short: string; full: string; title: string; volume: string }> = {
+  ar: {
+    short: 'خلفية',
+    full: 'صوت خلفية',
+    title: 'صوت خلفية هادئ: بلابل وعصافير وحفيف أوراق الشجر',
+    volume: 'مستوى صوت الخلفية',
+  },
+  en: {
+    short: 'Garden',
+    full: 'Garden Sound',
+    title: 'Peaceful garden soundscape: birds & rustling leaves',
+    volume: 'Background volume',
+  },
+  es: {
+    short: 'Jardín',
+    full: 'Sonido de jardín',
+    title: 'Sonido suave de pájaros y hojas',
+    volume: 'Volumen de fondo',
+  },
+  fr: {
+    short: 'Jardin',
+    full: 'Son du jardin',
+    title: 'Ambiance douce d’oiseaux et de feuilles',
+    volume: 'Volume ambiant',
+  },
+  nl: {
+    short: 'Tuin',
+    full: 'Tuingeluid',
+    title: 'Rustig vogelgezang en bladeren',
+    volume: 'Achtergrondvolume',
+  },
+  de: {
+    short: 'Garten',
+    full: 'Gartenklang',
+    title: 'Sanftes Vogelzwitschern und Blätterrascheln',
+    volume: 'Hintergrundlautstärke',
+  },
+  tr: {
+    short: 'Bahçe',
+    full: 'Bahçe Sesi',
+    title: 'Sakin kuş cıvıltısı ve yaprak hışırtısı',
+    volume: 'Arka plan sesi',
+  },
+  id: {
+    short: 'Taman',
+    full: 'Suara Taman',
+    title: 'Suara burung dan dedaunan yang tenang',
+    volume: 'Volume latar',
+  },
+  it: {
+    short: 'Giardino',
+    full: 'Suono giardino',
+    title: 'Suono rilassante di uccellini e foglie',
+    volume: 'Volume di sottofondo',
+  },
+};
 
 export const StoryAmbienceToggleBar: React.FC<StoryAmbienceToggleBarProps> = ({
   compact = true,
   className = '',
 }) => {
-  const { lang } = useApp();
-  const isAr = lang === 'ar';
+  const { locale } = useApp();
+  const labels = AMBIENCE_LABELS[locale] || AMBIENCE_LABELS.en;
   const [snap, setSnap] = useState<StoryAmbienceSnapshot>(() => getStoryAmbienceSnapshot());
 
   useEffect(() => {
@@ -37,38 +93,35 @@ export const StoryAmbienceToggleBar: React.FC<StoryAmbienceToggleBarProps> = ({
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 ${className}`}
-      aria-label={isAr ? 'صوت خلفية الحديقة' : 'Garden background sound'}
+      className={`inline-flex items-center gap-1 ${className}`}
+      aria-label={labels.full}
     >
       <button
         type="button"
         onClick={toggleGardenAmbience}
         aria-pressed={isOn}
-        title={
-          isAr
-            ? 'صوت خلفية هادئ: بلابل وعصافير وحفيف أوراق الشجر'
-            : 'Peaceful garden soundscape: nightingales, sparrows & rustling leaves'
-        }
+        title={labels.title}
         className={`${
-          compact ? 'min-h-[36px] px-3 py-1.5 text-xs' : 'min-h-[40px] px-3.5 py-2 text-xs sm:text-sm'
-        } rounded-xl border font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+          compact ? 'min-h-[32px] px-2 py-1 text-[11px]' : 'min-h-[38px] px-3 py-1.5 text-xs'
+        } rounded-lg border font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap ${
           isOn
-            ? 'bg-[#2D5A27] border-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:border-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] shadow-xs'
-            : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+            ? 'bg-[#2D5A27] border-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:border-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
         }`}
       >
         <Bird className={`w-3.5 h-3.5 shrink-0 ${isOn ? 'animate-pulse' : ''}`} />
-        <span>{isAr ? 'صوت خلفية' : 'Garden Sound'}</span>
+        <span className="sm:hidden">{labels.short}</span>
+        <span className="hidden sm:inline">{labels.full}</span>
         {isOn ? (
-          <Volume2 className="w-3.5 h-3.5 shrink-0 opacity-90" />
+          <Volume2 className="w-3 h-3 shrink-0 opacity-90" />
         ) : (
-          <VolumeX className="w-3.5 h-3.5 shrink-0 opacity-55" />
+          <VolumeX className="w-3 h-3 shrink-0 opacity-55" />
         )}
       </button>
 
       {isOn && (
-        <label className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90">
-          <span className="sr-only">{isAr ? 'مستوى صوت الخلفية' : 'Background volume'}</span>
+        <label className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90">
+          <span className="sr-only">{labels.volume}</span>
           <input
             type="range"
             min={0.1}
@@ -76,8 +129,8 @@ export const StoryAmbienceToggleBar: React.FC<StoryAmbienceToggleBarProps> = ({
             step={0.05}
             value={snap.volume}
             onChange={(e) => setStoryAmbienceVolume(Number(e.target.value))}
-            aria-label={isAr ? 'مستوى صوت الخلفية' : 'Background sound volume'}
-            className="w-16 accent-[#2D5A27] dark:accent-[#C9A24B] cursor-pointer"
+            aria-label={labels.volume}
+            className="w-14 accent-[#2D5A27] dark:accent-[#C9A24B] cursor-pointer"
           />
         </label>
       )}

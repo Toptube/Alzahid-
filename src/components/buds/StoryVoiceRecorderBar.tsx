@@ -82,9 +82,22 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
     };
   }, [storyId]);
 
-  // Cleanup object URL & active recording on unmount
+  // Cleanup object URL, active audio playback, & active recording on unmount or route change
   useEffect(() => {
+    const onStopPageAudio = () => {
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
+      }
+      setIsPlaying(false);
+    };
+    window.addEventListener('zahed:stop-page-audio', onStopPageAudio);
     return () => {
+      window.removeEventListener('zahed:stop-page-audio', onStopPageAudio);
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current.currentTime = 0;
+      }
       if (timerRef.current) window.clearInterval(timerRef.current);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());

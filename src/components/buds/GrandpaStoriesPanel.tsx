@@ -10,14 +10,12 @@ import {
   ChevronRight,
   Clock,
   Layers,
-  Moon,
   Palette,
   Play,
   RotateCcw,
   ScrollText,
   Share2,
   Star,
-  Sun,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -38,19 +36,14 @@ import { formatDigits } from '../../lib/arabicDigits';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
 import {
   speakStructuredSegments,
+  stopOfflineSpeech,
   subscribeOfflineSpeech,
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
+import { stopStoryAmbience } from '../../lib/storyAmbienceEngine';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
-import {
-  isWarmBedtimeModeActive,
-  loadBedtimeLightingPref,
-  saveBedtimeLightingPref,
-  subscribeBedtimeLighting,
-  type BedtimeLightingPref,
-} from '../../lib/budsBedtimeModeService';
 import { buildCleanPath, getPublicSiteOrigin } from '../../lib/cleanRoutes';
 import type { ExportableStoryPayload } from '../../lib/storyMediaExporter';
 import { BedtimeSleepTimerControl } from './BedtimeSleepTimerControl';
@@ -60,7 +53,6 @@ import { StoryAmbienceToggleBar } from './StoryAmbienceToggleBar';
 import { StoryMemoryQuizCard } from './StoryMemoryQuizCard';
 import { StoryShareExportModal } from './StoryShareExportModal';
 import { StoryVoiceRecorderBar } from './StoryVoiceRecorderBar';
-import { StoryVoiceSelectControl } from './StoryVoiceSelectControl';
 import { useBudsChildProfiles } from '../../lib/budsProfileService';
 
 const DONE_KEY = 'zahed_braaem_grandpa_done_v1';
@@ -156,20 +148,22 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
   const [resumeCp, setResumeCp] = useState<ResumeCheckpoint | null>(() => loadResume());
   const [showExportModal, setShowExportModal] = useState(false);
   const [certModalMode, setCertModalMode] = useState<'quick' | 'designer' | null>(null);
-  const [bedtimePref, setBedtimePref] = useState<BedtimeLightingPref>(() =>
-    loadBedtimeLightingPref()
-  );
-  const warmNightMode = isWarmBedtimeModeActive(bedtimePref);
+
+  // Always silence all audio when switching story or leaving this reader
+  useEffect(() => {
+    stopOfflineSpeech();
+    stopStoryAmbience();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('zahed:stop-page-audio'));
+    }
+  }, [selectedId]);
 
   useEffect(() => {
-    return subscribeBedtimeLighting(setBedtimePref);
+    return () => {
+      stopOfflineSpeech();
+      stopStoryAmbience();
+    };
   }, []);
-
-  const handleToggleWarmBedtime = () => {
-    const next: BedtimeLightingPref = warmNightMode ? 'off' : 'on';
-    setBedtimePref(next);
-    saveBedtimeLightingPref(next);
-  };
 
   useEffect(() => {
     if (!initialStoryId) return;
@@ -499,7 +493,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     idx: number
   ) => {
     const charMeta = BRAAEM_CHARACTERS[line.speaker] || BRAAEM_CHARACTERS.narrator;
-    const speakerColor = warmNightMode || isDark ? charMeta.colorDark : charMeta.colorLight;
+    const speakerColor = isDark ? charMeta.colorDark : charMeta.colorLight;
 
     const basePx = Math.round(18 * textZoom);
 
@@ -509,9 +503,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         style={{ fontSize: `${basePx}px` }}
         className={`leading-[1.95] ${
           line.isTeaser
-            ? warmNightMode
-              ? 'rounded-xl px-3.5 py-2 bg-[#C9A24B]/12 border border-[#C9A24B]/35'
-              : 'rounded-xl px-3.5 py-2 bg-[#2D5A27]/8 dark:bg-emerald-400/10 border border-[#2D5A27]/25 dark:border-emerald-400/25'
+            ? 'rounded-xl px-3.5 py-2 bg-[#2D5A27]/8 dark:bg-emerald-400/10 border border-[#2D5A27]/25 dark:border-emerald-400/25'
             : ''
         }`}
       >
@@ -520,15 +512,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             {line.displayPrefix}
           </span>
         )}
-        <span
-          className={
-            warmNightMode
-              ? 'text-[#F3E5C8] font-semibold'
-              : 'text-[var(--text-primary)] font-semibold'
-          }
-        >
-          {line.displayText}
-        </span>
+        <span className="text-[var(--text-primary)] font-semibold">{line.displayText}</span>
       </p>
     );
   };
@@ -550,11 +534,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
     return (
       <article
         key={pg.pageNumber}
-        className={`rounded-2xl overflow-hidden border-2 shadow-sm transition-all duration-300 ${
-          warmNightMode
-            ? 'border-[#C9A24B]/50 bg-[#231B13] text-[#F3E5C8]'
-            : 'border-[#2D5A27]/35 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#111E19]'
-        } ${
+        className={`rounded-2xl overflow-hidden bg-[var(--bg-canvas)] transition-all duration-300 ${
           !isScrollMode && viewMode === 'book3d'
             ? flipDirection === 'next'
               ? 'scale-[0.985] -rotate-[0.6deg]'
@@ -566,22 +546,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
         style={
           !isScrollMode && viewMode === 'book3d'
             ? {
-                boxShadow:
-                  warmNightMode || isDark
-                    ? 'inset 10px 0 24px -14px rgba(0,0,0,0.85), 0 12px 28px -12px rgba(0,0,0,0.55)'
-                    : 'inset 12px 0 22px -14px rgba(45,90,39,0.22), 0 14px 28px -14px rgba(32,52,28,0.24)',
+                boxShadow: isDark
+                  ? 'inset 10px 0 24px -14px rgba(0,0,0,0.85), 0 12px 28px -12px rgba(0,0,0,0.55)'
+                  : 'inset 12px 0 22px -14px rgba(45,90,39,0.18), 0 14px 28px -14px rgba(32,52,28,0.18)',
               }
             : undefined
         }
       >
-        {/* Top Forest-Green / Warm-Sepia Storybook Header Band */}
-        <div
-          className={`px-4 py-2 flex items-center justify-between gap-2 text-xs font-bold transition-colors ${
-            warmNightMode
-              ? 'bg-[#362819] text-[#F5DFAA]'
-              : 'bg-[#2D5A27] text-[#FFFDF5]'
-          }`}
-        >
+        {/* Top Storybook Header Band */}
+        <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-bold bg-[#2D5A27] text-[#FAF4E6]">
           <span>{isAr ? 'براعم الزاهد' : 'Al-Zahid Buds'}</span>
           <div className="flex items-center gap-2">
             <span className="tabular-nums opacity-95">
@@ -599,96 +572,73 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           </div>
         </div>
 
-        {/* Full-Bleed Crisp Pixar Storybook Scene */}
-        <div className="p-3 sm:p-4 pb-0">
-          <div className="relative aspect-[960/448] w-full rounded-xl overflow-hidden border border-[#C9A24B]/55 bg-[#12261E] shadow-xs">
+        {/* Full-Bleed Crisp Storybook Scene */}
+        <div className="pt-3 px-2 sm:px-4">
+          <div className="relative aspect-[960/448] w-full rounded-xl overflow-hidden bg-[#12261E]">
             <img
               src={pg.image}
               alt={`${localizedStory?.title || story.title.ar} — ${pg.pageNumber}`}
               loading={idx <= 1 ? 'eager' : 'lazy'}
-              className={`w-full h-full object-cover block transition-all duration-300 ${
-                warmNightMode ? 'brightness-[0.86] sepia-[0.14]' : ''
-              }`}
+              className="w-full h-full object-cover block"
             />
           </div>
         </div>
 
-        {/* Framed Dialogue / Activity Card */}
-        <div className="p-3 sm:p-4">
-          <div
-            className={`rounded-xl border p-4 sm:p-6 space-y-3.5 transition-colors ${
-              warmNightMode
-                ? 'border-[#C9A24B]/30 bg-[#1B140E] text-[#F3E5C8]'
-                : 'border-[#2D5A27]/35 dark:border-emerald-500/25 bg-white dark:bg-[#0D1713]'
-            }`}
-          >
-            {pg.kind === 'story' ? (
-              <>
-                <div className="space-y-3">
-                  {normalLines.map((line, lIdx) => renderDialogueLine(line, lIdx))}
-                </div>
-
-                {teaserLines.length > 0 && (
-                  <div className="pt-3 mt-3 border-t border-dashed border-[#C9A24B]/60 space-y-2.5">
-                    <div
-                      className={`text-xs font-extrabold ${
-                        warmNightMode
-                          ? 'text-[#E8C87A]'
-                          : 'text-[#2D5A27] dark:text-[var(--zahed-gold)]'
-                      }`}
-                    >
-                      {isAr ? 'وقبل ما نختم الحكاية...' : 'And right before we wrap up...'}
-                    </div>
-                    {teaserLines.map((line, lIdx) =>
-                      renderDialogueLine(line, normalLines.length + lIdx)
-                    )}
-                    {nextTarget && (
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenNextStory(nextTarget.id)}
-                          className="min-h-[42px] px-4 py-2 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-sm"
-                        >
-                          <BookOpen className="w-4 h-4 shrink-0" />
-                          <span>
-                            {ui.nextStoryBtn}: {nextTarget.title}
-                          </span>
-                          <NextArrow className="w-4 h-4 shrink-0" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              /* Friendly Finale Bridge inside Page-by-Page Mode (Replaces passive checkboxes!) */
-              <div className="space-y-3 text-center py-2">
-                <h3 className="font-editorial text-xl sm:text-2xl font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
-                  {pg.locHeading || (isAr ? 'أحسنت يا بطل! وصلت لنهاية الحدوتة' : 'Well done! You finished the story!')}
-                </h3>
-                <p className="text-sm sm:text-base font-bold text-[var(--text-secondary)] leading-relaxed">
-                  {isAr
-                    ? 'انزل لتحت مباشرة عشان تلعب تحدي الأسئلة وتكسب النجوم وتسمع الآية الكريمة وتطبع شهادة البطل!'
-                    : 'Scroll down right below to play the fun visual quiz, earn stars, listen to the Quranic verse, and create your Hero Certificate!'}
-                </p>
-                {pg.locClosing && (
-                  <p className="font-editorial text-sm sm:text-base font-bold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
-                    {pg.locClosing}
-                  </p>
-                )}
+        {/* Flat Dialogue / Activity Area (Zero Nested Boxes) */}
+        <div className="px-3 sm:px-6 py-4 sm:py-5 space-y-3.5">
+          {pg.kind === 'story' ? (
+            <>
+              <div className="space-y-3">
+                {normalLines.map((line, lIdx) => renderDialogueLine(line, lIdx))}
               </div>
-            )}
-          </div>
+
+              {teaserLines.length > 0 && (
+                <div className="pt-3 mt-3 border-t border-dashed border-[#C9A24B]/60 space-y-2.5">
+                  <div className="text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
+                    {isAr ? 'وقبل ما نختم الحكاية...' : 'And right before we wrap up...'}
+                  </div>
+                  {teaserLines.map((line, lIdx) =>
+                    renderDialogueLine(line, normalLines.length + lIdx)
+                  )}
+                  {nextTarget && (
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenNextStory(nextTarget.id)}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <BookOpen className="w-4 h-4 shrink-0" />
+                        <span>
+                          {ui.nextStoryBtn}: {nextTarget.title}
+                        </span>
+                        <NextArrow className="w-4 h-4 shrink-0" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="space-y-3 text-center py-2">
+              <h3 className="font-editorial text-xl sm:text-2xl font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
+                {pg.locHeading || (isAr ? 'أحسنت يا بطل! وصلت لنهاية الحدوتة' : 'Well done! You finished the story!')}
+              </h3>
+              <p className="text-sm sm:text-base font-bold text-[var(--text-secondary)] leading-relaxed">
+                {isAr
+                  ? 'انزل لتحت مباشرة عشان تلعب تحدي الأسئلة وتكسب النجوم وتسمع الآية الكريمة وتطبع شهادة البطل!'
+                  : 'Scroll down right below to play the fun visual quiz, earn stars, listen to the Quranic verse, and create your Hero Certificate!'}
+              </p>
+              {pg.locClosing && (
+                <p className="font-editorial text-sm sm:text-base font-bold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
+                  {pg.locClosing}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Bottom Forest-Green / Warm-Sepia Motto Footer Band */}
-        <div
-          className={`px-4 py-2 border-t text-center text-xs font-extrabold transition-colors ${
-            warmNightMode
-              ? 'bg-[#2C2115] border-[#C9A24B]/30 text-[#E8C87A]'
-              : 'bg-[#2D5A27]/10 dark:bg-emerald-950/50 border-[#2D5A27]/20 text-[#2D5A27] dark:text-emerald-300'
-          }`}
-        >
+        {/* Bottom Motto Footer Band */}
+        <div className="px-4 py-2 border-t border-[var(--border-hairline)] text-center text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
           {ui.motto}
         </div>
       </article>
@@ -740,23 +690,25 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
 
     return (
       <div ref={topRef} className="space-y-4 animate-fadeIn">
-        {/* MOBILE-SAFE CLEAN STORY HEADER: Row 1 (Back + Listen + Garden Sound) -> Row 2 (Full-Width Title) -> Row 3 (Utilities) */}
-        <div className="rounded-2xl border border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] px-3.5 py-3 space-y-3 shadow-xs">
-          {/* Row 1: Navigation + Audio Controls — never squeezes title on mobile */}
-          <div className="flex items-center justify-between gap-2">
+        {/* FLAT ZERO-OVERFLOW STORY HEADER: Row 1 (Back + Listen + Garden) -> Row 2 (Full Title) -> Row 3 (Compact Modes + Zoom + Sleep + Share) */}
+        <div className="pb-3 border-b border-[var(--border-hairline)] space-y-2.5">
+          {/* Row 1: Compact Navigation + Audio Controls — wraps cleanly on 340px screens */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <button
               type="button"
               onClick={() => {
+                stopOfflineSpeech();
+                stopStoryAmbience();
                 if (onBackToWorld) onBackToWorld();
                 else setSelectedId(null);
               }}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <PrevIcon className="w-3.5 h-3.5 shrink-0" />
               <span>{isAr ? 'الفهرس' : 'Index'}</span>
             </button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               <SpeakArabicButton
                 id={`braaem_full_${activeStory.id}_${locale}`}
                 textAr={fullTextAr}
@@ -769,16 +721,15 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Full-Width Story Title — always crisp, legible, zero vertical squeezing */}
-          <h2 className="font-editorial text-lg sm:text-xl font-extrabold text-[var(--text-primary)] leading-snug">
+          {/* Row 2: Full-Width Story Title */}
+          <h2 className="font-editorial text-base sm:text-xl font-extrabold text-[var(--text-primary)] leading-snug">
             {localizedStory.title}
           </h2>
 
-          {/* Row 3: Compact Single-Line Reading Utility Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--border-hairline)]">
+          {/* Row 3: Compact Mode Switcher + Compact Zoom + Sleep Timer + Share/Video */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Reading Mode Toggle */}
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                 {(
                   [
                     { id: 'scroll', label: isAr ? 'متواصلة' : ui.modeScroll, icon: ScrollText },
@@ -790,67 +741,47 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
                     key={id}
                     type="button"
                     onClick={() => setViewMode(id)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[28px] px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       viewMode === id
                         ? 'bg-[#2D5A27] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <Icon className="w-3 h-3 shrink-0" />
                     <span>{label}</span>
                   </button>
                 ))}
               </div>
 
-              {/* Zoom Out / Zoom In for Comfortable Reading */}
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] shrink-0">
                 <button
                   type="button"
                   onClick={() => setTextZoom((z) => Math.max(0.85, Number((z - 0.1).toFixed(2))))}
                   aria-label={isAr ? 'تصغير الخط' : 'Zoom out'}
-                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <ZoomOut className="w-3.5 h-3.5" />
+                  <ZoomOut className="w-3 h-3" />
                 </button>
-                <span className="px-1.5 text-[11px] font-extrabold text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                <span className="px-1 text-[10px] font-extrabold text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
                   {formatDigits(Math.round(textZoom * 100), isAr)}%
                 </span>
                 <button
                   type="button"
                   onClick={() => setTextZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
                   aria-label={isAr ? 'تكبير الخط' : 'Zoom in'}
-                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
+                  <ZoomIn className="w-3 h-3" />
                 </button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <StoryVoiceSelectControl />
               <BedtimeSleepTimerControl />
               <button
                 type="button"
-                onClick={handleToggleWarmBedtime}
-                aria-pressed={warmNightMode}
-                title={isAr ? 'إضاءة دافئة قبل النوم' : 'Warm bedtime lighting'}
-                className={`min-h-[32px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  warmNightMode
-                    ? 'border-[#C9A24B] bg-[#362819] text-[#F5DFAA]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                {warmNightMode ? (
-                  <Moon className="w-3.5 h-3.5 text-[#E8C87A] shrink-0" />
-                ) : (
-                  <Sun className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span className="hidden sm:inline">{isAr ? 'إضاءة النوم' : 'Warm'}</span>
-              </button>
-              <button
-                type="button"
                 onClick={() => setShowExportModal(true)}
-                className="min-h-[32px] px-3 py-1 rounded-xl bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--zahed-gold)] hover:opacity-95 text-[var(--zahed-midnight)] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAr ? 'مشاركة / فيديو' : 'Share / Video'}</span>
@@ -907,29 +838,16 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
           }
         />
 
-        {/* Storybook Content Stage: Seamless Continuous Flowing Storybook (Default) OR Page-by-Page */}
+        {/* Storybook Content Stage: Seamless Continuous Flowing Storybook matching exact page cream/dark theme */}
         {viewMode === 'scroll' ? (
-          <article
-            className={`rounded-3xl border-2 overflow-hidden shadow-sm transition-colors ${
-              warmNightMode
-                ? 'border-[#C9A24B]/50 bg-[#211911] text-[#F3E5C8]'
-                : 'border-[#2D5A27]/30 dark:border-[var(--accent-gold-line)] bg-[#FFFDF5] dark:bg-[#101D18]'
-            }`}
-          >
+          <article className="rounded-2xl overflow-hidden bg-[var(--bg-canvas)] transition-colors">
             {/* Opening Storybook Cover Ribbon */}
-            <div
-              className={`px-5 py-3 text-center text-xs font-extrabold tracking-wide ${
-                warmNightMode
-                  ? 'bg-[#342617] text-[#F5DFAA]'
-                  : 'bg-[#1D4428] text-[#FAF3DC]'
-              }`}
-            >
-              {isAr ? activeStory.seriesAr : activeStory.seriesEn} ·{' '}
-              {formatDigits(activeStory.order, isAr)} / {formatDigits(displaySeriesTotal, isAr)}
+            <div className="px-4 py-2.5 text-center text-xs font-extrabold tracking-wide bg-[#1D4428] text-[#FAF3DC]">
+              {isAr ? activeStory.seriesAr : activeStory.seriesEn}
             </div>
 
-            {/* Seamless Flowing Scenes (Illustration -> Dialogue -> Illustration -> Dialogue — Zero Box Clutter!) */}
-            <div className="px-4 sm:px-8 py-5 sm:py-7 space-y-6 max-w-3xl mx-auto">
+            {/* Seamless Flowing Scenes */}
+            <div className="px-3 sm:px-7 py-4 sm:py-6 space-y-6 max-w-3xl mx-auto">
               {storyContentPages.map((pg, idx) => {
                 const prevImg = idx > 0 ? storyContentPages[idx - 1].image : null;
                 const showSceneImage = idx === 0 || pg.image !== prevImg;
@@ -939,14 +857,12 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
                 return (
                   <div key={pg.pageNumber} className="space-y-4">
                     {showSceneImage && (
-                      <div className="relative aspect-[960/448] w-full rounded-2xl overflow-hidden border border-[#C9A24B]/50 bg-[#12261E] shadow-xs">
+                      <div className="relative aspect-[960/448] w-full rounded-xl overflow-hidden bg-[#12261E]">
                         <img
                           src={pg.image}
                           alt={`${localizedStory.title} — ${pg.pageNumber}`}
                           loading={idx <= 1 ? 'eager' : 'lazy'}
-                          className={`w-full h-full object-cover block transition-all duration-300 ${
-                            warmNightMode ? 'brightness-[0.86] sepia-[0.14]' : ''
-                          }`}
+                          className="w-full h-full object-cover block"
                         />
                       </div>
                     )}
@@ -957,13 +873,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
 
                     {teaserLines.length > 0 && (
                       <div className="pt-3 border-t border-dashed border-[#C9A24B]/55 space-y-2.5 px-0.5 sm:px-2">
-                        <div
-                          className={`text-xs font-extrabold ${
-                            warmNightMode
-                              ? 'text-[#E8C87A]'
-                              : 'text-[#2D5A27] dark:text-[var(--zahed-gold)]'
-                          }`}
-                        >
+                        <div className="text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
                           {isAr ? 'وقبل ما نختم الحكاية...' : 'And right before we wrap up...'}
                         </div>
                         {teaserLines.map((line, lIdx) =>
@@ -985,13 +895,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
               })}
             </div>
 
-            <div
-              className={`px-4 py-2.5 border-t text-center text-xs font-extrabold ${
-                warmNightMode
-                  ? 'bg-[#2C2115] border-[#C9A24B]/30 text-[#E8C87A]'
-                  : 'bg-[#2D5A27]/10 dark:bg-emerald-950/50 border-[#2D5A27]/20 text-[#2D5A27] dark:text-emerald-300'
-              }`}
-            >
+            <div className="px-4 py-2.5 border-t border-[var(--border-hairline)] text-center text-xs font-extrabold text-[#2D5A27] dark:text-[var(--zahed-gold)]">
               {ui.motto}
             </div>
           </article>

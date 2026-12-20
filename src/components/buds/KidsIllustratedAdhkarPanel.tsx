@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, RotateCcw, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -7,6 +7,8 @@ import {
 } from '../../data/budsKidsAdhkarData';
 import { formatDigits } from '../../lib/arabicDigits';
 import { scopedBudsKey, useBudsChildProfiles } from '../../lib/budsProfileService';
+import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
+import { stopOfflineSpeech } from '../../lib/offlineSpeechService';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
 import { SpeakArabicButton } from '../common/SpeakArabicButton';
 
@@ -146,6 +148,49 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
     setDoneIds(loadTodayDone(activeChildId));
   }, [activeChildId]);
 
+  useEffect(() => {
+    return () => {
+      stopOfflineSpeech();
+    };
+  }, []);
+
+  const translatableBatch = useMemo(() => {
+    if (locale === 'ar' || locale === 'en') return [];
+    return [
+      'Illustrated Daily Adhkar for Kids',
+      'Gentle daily remembrances with calm audio to memorize sleep, meal, and morning duas',
+      'Reset Today',
+      'Great job! Said today',
+      'I said it (+1 Star)',
+      ...KIDS_ILLUSTRATED_ADHKAR.flatMap((d) => [d.titleEn, d.whenEn, d.englishText, d.kidMeaningEn]),
+    ];
+  }, [locale]);
+
+  const translated = useLiveTranslatedBatch(
+    translatableBatch,
+    locale,
+    locale !== 'ar' && locale !== 'en'
+  );
+  const locHeaderTitle = isAr
+    ? 'أذكار الصغار المصوّرة'
+    : locale === 'en'
+      ? 'Illustrated Daily Adhkar for Kids'
+      : translated[0] || 'Illustrated Daily Adhkar for Kids';
+  const locHeaderSub = isAr
+    ? activeChild
+      ? `ردّد أذكار اليوم مع جدّو يا ${activeChild.name} واجمع نجومك!`
+      : 'بطاقات لطيفة بصوت هادئ لحفظ أذكار النوم والاستيقاظ والأكل والخروج من البيت'
+    : locale === 'en'
+      ? 'Gentle daily remembrances with calm audio to memorize sleep, meal, and morning duas'
+      : translated[1] || 'Gentle daily remembrances with calm audio to memorize sleep, meal, and morning duas';
+  const locResetLabel = isAr ? 'إعادة لليوم' : locale === 'en' ? 'Reset Today' : translated[2] || 'Reset Today';
+  const locDoneLabel = isAr ? 'أحسنت يا بطل! قلته اليوم' : locale === 'en' ? 'Great job! Said today' : translated[3] || 'Great job! Said today';
+  const locSayCta = isAr
+    ? `قلته اليوم (+${formatDigits(1, true)} نجمة)`
+    : locale === 'en'
+      ? 'I said it (+1 Star)'
+      : translated[4] || 'I said it (+1 Star)';
+
   const persistDone = (next: string[]) => {
     setDoneIds(next);
     try {
@@ -176,14 +221,10 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
       <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[#0f3528] text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <h3 className="font-editorial text-lg sm:text-xl font-extrabold leading-snug">
-            {isAr ? 'أذكار الصغار المصوّرة' : 'Illustrated Daily Adhkar for Kids'}
+            {locHeaderTitle}
           </h3>
           <p className="text-xs sm:text-sm text-white/80">
-            {isAr
-              ? activeChild
-                ? `ردّد أذكار اليوم مع جدّو يا ${activeChild.name} واجمع نجومك!`
-                : 'بطاقات لطيفة بصوت هادئ لحفظ أذكار النوم والاستيقاظ والأكل والخروج من البيت'
-              : 'Gentle daily remembrances with calm audio to memorize sleep, meal, and morning duas'}
+            {locHeaderSub}
           </p>
         </div>
 
@@ -194,15 +235,21 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
             className="min-h-[36px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>{isAr ? 'إعادة لليوم' : 'Reset Today'}</span>
+            <span>{locResetLabel}</span>
           </button>
         )}
       </div>
 
       {/* Responsive Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {KIDS_ILLUSTRATED_ADHKAR.map((item) => {
+        {KIDS_ILLUSTRATED_ADHKAR.map((item, idx) => {
           const isDone = doneIds.includes(item.id);
+          const baseIdx = 5 + idx * 4;
+          const cardTitle = isAr ? item.titleAr : locale === 'en' ? item.titleEn : translated[baseIdx] || item.titleEn;
+          const cardWhen = isAr ? item.whenAr : locale === 'en' ? item.whenEn : translated[baseIdx + 1] || item.whenEn;
+          const cardTrans = locale === 'en' ? item.englishText : translated[baseIdx + 2] || item.englishText;
+          const cardMeaning = isAr ? item.kidMeaningAr : locale === 'en' ? item.kidMeaningEn : translated[baseIdx + 3] || item.kidMeaningEn;
+
           return (
             <article
               key={item.id}
@@ -218,10 +265,10 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
                 <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent flex items-end justify-between px-3.5 py-2.5">
                   <div className="min-w-0">
                     <h4 className="font-editorial text-sm sm:text-base font-extrabold text-white leading-tight truncate">
-                      {isAr ? item.titleAr : item.titleEn}
+                      {cardTitle}
                     </h4>
                     <p className="text-[11px] text-white/85 truncate">
-                      {isAr ? item.whenAr : item.whenEn}
+                      {cardWhen}
                     </p>
                   </div>
                   <div className="shrink-0 ms-2">
@@ -248,11 +295,11 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
                   </p>
                   {!isAr && (
                     <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
-                      {item.englishText}
+                      {cardTrans}
                     </p>
                   )}
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {isAr ? item.kidMeaningAr : item.kidMeaningEn}
+                    {cardMeaning}
                   </p>
                 </div>
 
@@ -260,7 +307,7 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
                   {isDone ? (
                     <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>{isAr ? 'أحسنت يا بطل! قلته اليوم' : 'Great job! Said today'}</span>
+                      <span>{locDoneLabel}</span>
                     </span>
                   ) : (
                     <button
@@ -269,11 +316,7 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
                       className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#2D5A27] hover:bg-[#23491E] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 fill-current text-[#F2D58B]" />
-                      <span>
-                        {isAr
-                          ? `قلته اليوم (+${formatDigits(1, true)} نجمة)`
-                          : 'I said it (+1 Star)'}
-                      </span>
+                      <span>{locSayCta}</span>
                     </button>
                   )}
                 </div>
