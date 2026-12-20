@@ -11,6 +11,9 @@ export default defineConfig(({command}) => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -52,14 +55,8 @@ export default defineConfig(({command}) => {
             },
           ],
         },
-        workbox: {
-          skipWaiting: true,
-          clientsClaim: true,
-          cleanupOutdatedCaches: true,
+        injectManifest: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
-          navigateFallback: command === 'build' ? '/index.html' : undefined,
-          navigateFallbackDenylist: [/^\/api\//, /^\/__\//, /[?&]_ping=/],
-          ignoreURLParametersMatching: [/^_refresh$/, /^_ping$/, /^utm_/, /^fbclid$/],
           globPatterns: [
             'index.html',
             'manifest.webmanifest',
@@ -69,146 +66,10 @@ export default defineConfig(({command}) => {
             'fonts/*.{woff,woff2}',
           ],
           globIgnores: ['**/vendor-xlsx-*.js'],
-          runtimeCaching: [
-            ...(command !== 'build'
-              ? [
-                  {
-                    urlPattern: ({request}: {request: Request}) => request.mode === 'navigate',
-                    handler: 'NetworkFirst' as const,
-                    options: {
-                      cacheName: 'zahed-dev-pages-v1',
-                      networkTimeoutSeconds: 3,
-                      expiration: {
-                        maxEntries: 30,
-                        maxAgeSeconds: 60 * 60 * 24 * 7,
-                      },
-                      cacheableResponse: {
-                        statuses: [0, 200],
-                      },
-                    },
-                  },
-                  {
-                    urlPattern: /\/(?:src|node_modules\/\.vite|@id|@react-refresh)\/.*/i,
-                    handler: 'NetworkFirst' as const,
-                    options: {
-                      cacheName: 'zahed-dev-modules-v1',
-                      networkTimeoutSeconds: 3,
-                      expiration: {
-                        maxEntries: 400,
-                        maxAgeSeconds: 60 * 60 * 24 * 7,
-                      },
-                      cacheableResponse: {
-                        statuses: [0, 200],
-                      },
-                    },
-                  },
-                ]
-              : []),
-            {
-              // Vite hashed JS & CSS chunks are immutable — CacheFirst ensures 0 bytes re-downloaded!
-              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'zahed-route-chunks-v2',
-                expiration: {
-                  maxEntries: 250,
-                  maxAgeSeconds: 60 * 60 * 24 * 90,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /\/(?:assets|src\/assets|og|fonts)\/.*\.(?:jpg|jpeg|png|webp|svg|woff2?|ttf)$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'zahed-media-cache-v1',
-                expiration: {
-                  maxEntries: 500,
-                  maxAgeSeconds: 60 * 60 * 24 * 90,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 24,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 120,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/(?:api\.alquran\.cloud|api\.quran\.com)\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'zahed-quran-api-v1',
-                expiration: {
-                  maxEntries: 300,
-                  maxAgeSeconds: 60 * 60 * 24 * 180,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/(?:everyayah\.com|verses\.quran\.foundation|cdn\.islamic\.network)\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'zahed-quran-audio-v1',
-                expiration: {
-                  maxEntries: 400,
-                  maxAgeSeconds: 60 * 60 * 24 * 180,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/cdn\.aladhan\.com\/audio\/adhans\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'zahed-adhan-audio-v1',
-                expiration: {
-                  maxEntries: 8,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,
           type: 'module',
-          navigateFallback: 'index.html',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

@@ -12,8 +12,11 @@ const RELOAD_GUARD_KEY = 'zahed_sw_auto_reloaded_at';
 const REFRESH_PARAM = '_refresh';
 const MIN_CHECK_INTERVAL_MS = 60_000;
 
-// Caches that store user/content offline assets and must NEVER be wiped on app refresh
+// Caches that store app-shell, route chunks & user offline assets — NEVER wiped on refresh!
 const PRESERVED_CACHE_NAMES = new Set<string>([
+  'zahed-app-shell-v3',
+  'zahed-route-chunks-v2',
+  'zahed-dev-modules-v2',
   'zahid-mushaf-audio-v1',
   'zahed-adhan-audio-v1',
   'zahed-quran-data-v1',
@@ -27,6 +30,43 @@ const PRESERVED_CACHE_NAMES = new Set<string>([
   'google-fonts-cache',
   'gstatic-fonts-cache',
 ]);
+
+async function sendLoadedResourcesToServiceWorker(): Promise<void> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !navigator.onLine) {
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const worker = reg.active || navigator.serviceWorker.controller;
+    if (!worker) return;
+
+    const origin = window.location.origin;
+    const urls = new Set<string>([
+      `${origin}/`,
+      `${origin}/manifest.webmanifest`,
+      `${origin}/assets/brand/logo-ar.webp`,
+      `${origin}/assets/brand/logo-en.webp`,
+      `${origin}/pwa-192x192.png`,
+      `${origin}/pwa-512x512.png`,
+    ]);
+
+    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+      const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      for (const entry of entries) {
+        if (entry.name && entry.name.startsWith(origin)) {
+          const parsed = new URL(entry.name);
+          if (!parsed.pathname.startsWith('/api/') && !parsed.pathname.startsWith('/__/')) {
+            urls.add(entry.name);
+          }
+        }
+      }
+    }
+
+    worker.postMessage({ type: 'WARM_URLS', urls: Array.from(urls) });
+  } catch {
+    // ignore warming errors
+  }
+}
 
 let updaterInitialized = false;
 let lastUpdateCheckAt = 0;
@@ -172,10 +212,16 @@ export function initAutoAppUpdater(): void {
     })
     .catch(() => {});
 
-  // Check once on startup shortly after first paint (only when online)
+  // Warm the active Service Worker with every resource loaded during boot (essential on first visit)
   window.setTimeout(() => {
+    void sendLoadedResourcesToServiceWorker();
     void checkForServiceWorkerUpdate(true);
-  }, 2000);
+  }, 1500);
+
+  // Second pass once lazy Home chunks finish mounting
+  window.setTimeout(() => {
+    void sendLoadedResourcesToServiceWorker();
+  }, 5000);
 
   // Check whenever user resumes the installed PWA from background or regains connectivity
   document.addEventListener('visibilitychange', () => {
@@ -185,6 +231,7 @@ export function initAutoAppUpdater(): void {
   });
 
   window.addEventListener('online', () => {
+    void sendLoadedResourcesToServiceWorker();
     void checkForServiceWorkerUpdate(true);
   });
 }
@@ -238,14 +285,18 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
     return 'weak_network';
   }
 
-  // Step 2: Clear ONLY stale app-shell / Workbox precache / route-chunk caches,
-  //         preserving all downloaded offline audio, TTS narration, Quran data, media, and fonts.
+  // Step 2: Clean ONLY unknown/obsolete legacy caches — NEVER wipe active app-shell,
+  //         Workbox precache, route chunks, or user offline content caches!
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => !PRESERVED_CACHE_NAMES.has(key))
+          .filter(
+            (key) =>
+              !PRESERVED_CACHE_NAMES.has(key) &&
+              !key.startsWith('workbox-precache-')
+          )
           .map((key) => caches.delete(key).catch(() => false))
       );
     }
@@ -253,7 +304,7 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
     // ignore cache deletion errors
   }
 
-  // Step 3: Trigger Service Worker update cleanly (prefer updating over blindly unregistering)
+  // Step 3: Trigger Service Worker update AND refresh cached app shell while online
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -263,11 +314,15 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
           if (reg.waiting) {
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
+          if (reg.active) {
+            reg.active.postMessage({ type: 'WARM_SHELL' });
+          }
         } catch {
           // ignore
         }
       }
     }
+    await sendLoadedResourcesToServiceWorker();
   } catch {
     // ignore SW update errors
   }

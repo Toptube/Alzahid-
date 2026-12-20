@@ -1,0 +1,441 @@
+/// <reference lib="webworker" />
+
+interface PrecacheManifestItem {
+  url: string;
+  revision?: string | null;
+}
+
+type SwGlobal = ServiceWorkerGlobalScope & {
+  __WB_MANIFEST?: Array<string | PrecacheManifestItem>;
+};
+
+declare const self: SwGlobal;
+
+const sw = self;
+
+const SHELL_CACHE = 'zahed-app-shell-v3';
+const CHUNKS_CACHE = 'zahed-route-chunks-v2';
+const DEV_MODULES_CACHE = 'zahed-dev-modules-v2';
+const MEDIA_CACHE = 'zahed-media-cache-v1';
+const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
+const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
+const QURAN_API_CACHE = 'zahed-quran-api-v1';
+const QURAN_AUDIO_CACHE = 'zahed-quran-audio-v1';
+const ADHAN_AUDIO_CACHE = 'zahed-adhan-audio-v1';
+
+// Injected at build time by vite-plugin-pwa (injectManifest). Empty array in dev mode.
+const RAW_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIFEST || [];
+
+const MANIFEST_URLS: string[] = Array.from(
+  new Set(
+    RAW_MANIFEST.map((entry) => {
+      const raw = typeof entry === 'string' ? entry : entry.url;
+      if (!raw) return '';
+      return raw.startsWith('/') ? raw : `/${raw}`;
+    }).filter(Boolean)
+  )
+);
+
+const CORE_STATIC_URLS = [
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  '/apple-touch-icon.png',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/pwa-maskable-512x512.png',
+  '/assets/brand/logo-ar.webp',
+  '/assets/brand/logo-en.webp',
+];
+
+function isValidAppHtml(res: Response, bodyText: string): boolean {
+  if (!res || !res.ok || res.status !== 200) return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('text/html')) return false;
+  return bodyText.includes('id="root"') || bodyText.includes("id='root'");
+}
+
+/**
+ * Creates a clean, non-redirected 200 OK HTML Response so Chrome NEVER rejects
+ * an offline navigation response with ERR_FAILED due to `response.redirected === true`.
+ */
+function buildCleanHtmlResponse(htmlText: string, sourceRes?: Response): Response {
+  const headers = new Headers();
+  if (sourceRes) {
+    sourceRes.headers.forEach((val, key) => {
+      const lower = key.toLowerCase();
+      if (lower !== 'content-length' && lower !== 'content-encoding' && lower !== 'transfer-encoding') {
+        headers.set(key, val);
+      }
+    });
+  }
+  headers.set('content-type', 'text/html; charset=utf-8');
+  return new Response(htmlText, {
+    status: 200,
+    statusText: 'OK',
+    headers,
+  });
+}
+
+function extractEntryAssetUrlsFromHtml(html: string): string[] {
+  const urls = new Set<string>();
+  const regex = /(?:src|href)=["'](\/(?:assets|fonts|src)\/[^"'?#]+(?:\?[^"']*)?)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(html)) !== null) {
+    if (match[1]) urls.add(match[1]);
+  }
+  return Array.from(urls);
+}
+
+async function fetchWithTimeout(req: Request | string, timeoutMs = 3000): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(req, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function cacheUrlsInBatches(
+  cacheName: string,
+  urls: string[],
+  batchSize = 6,
+  skipExisting = true
+): Promise<void> {
+  if (urls.length === 0) return;
+  const cache = await caches.open(cacheName);
+  const unique = Array.from(new Set(urls.filter(Boolean)));
+  for (let i = 0; i < unique.length; i += batchSize) {
+    const batch = unique.slice(i, i + batchSize);
+    await Promise.allSettled(
+      batch.map(async (rawUrl) => {
+        try {
+          const fullUrl = new URL(rawUrl, sw.location.origin);
+          if (fullUrl.origin !== sw.location.origin) return;
+          if (skipExisting) {
+            const existing = await cache.match(fullUrl.href);
+            if (existing && existing.ok) return;
+          }
+          const res = await fetch(fullUrl.href, { credentials: 'same-origin' });
+          if (res && res.ok && res.status === 200) {
+            await cache.put(fullUrl.href, res.clone());
+          }
+        } catch {
+          // Ignore individual asset failure so install never aborts
+        }
+      })
+    );
+  }
+}
+
+/**
+ * Fetches live `/` HTML, verifies it is real Al-Zahid app HTML (not a proxy error/redirect),
+ * stores clean non-redirected copies under `/` and `/index.html`, and caches all entry boot assets.
+ */
+async function warmAppShellAndBootAssets(): Promise<void> {
+  const shellCache = await caches.open(SHELL_CACHE);
+  let htmlText = '';
+  let sourceRes: Response | undefined;
+
+  for (const candidate of ['/', '/index.html']) {
+    try {
+      const res = await fetch(candidate, { credentials: 'same-origin', cache: 'no-cache' });
+      const text = await res.clone().text();
+      if (isValidAppHtml(res, text)) {
+        htmlText = text;
+        sourceRes = res;
+        break;
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+
+  if (htmlText) {
+    const cleanRootRes = buildCleanHtmlResponse(htmlText, sourceRes);
+    await Promise.allSettled([
+      shellCache.put(`${sw.location.origin}/`, cleanRootRes.clone()),
+      shellCache.put(`${sw.location.origin}/index.html`, cleanRootRes.clone()),
+    ]);
+
+    const entryAssets = extractEntryAssetUrlsFromHtml(htmlText);
+    const prodChunks = entryAssets.filter((u) => u.startsWith('/assets/') && /\.(?:js|css)$/i.test(u));
+    const devAssets = entryAssets.filter((u) => u.startsWith('/src/'));
+    const otherAssets = entryAssets.filter(
+      (u) => !prodChunks.includes(u) && !devAssets.includes(u)
+    );
+
+    await Promise.allSettled([
+      cacheUrlsInBatches(CHUNKS_CACHE, prodChunks, 6, true),
+      cacheUrlsInBatches(DEV_MODULES_CACHE, devAssets, 6, false),
+      cacheUrlsInBatches(MEDIA_CACHE, [...CORE_STATIC_URLS, ...otherAssets], 6, true),
+    ]);
+  } else {
+    await cacheUrlsInBatches(MEDIA_CACHE, CORE_STATIC_URLS, 6, true);
+  }
+}
+
+/**
+ * Phase 2 non-blocking warm-up: caches all remaining built route chunks (Home, Mushaf,
+ * Grandpa's Stories, Adhkar, Tazkiyah, Wisdom, etc.) quietly in the background after activation.
+ */
+async function warmRemainingManifestChunks(): Promise<void> {
+  if (MANIFEST_URLS.length === 0) return;
+  const jsCss = MANIFEST_URLS.filter((u) => u.startsWith('/assets/') && /\.(?:js|css)$/i.test(u));
+  const media = MANIFEST_URLS.filter(
+    (u) => u !== '/index.html' && !jsCss.includes(u)
+  );
+  await cacheUrlsInBatches(CHUNKS_CACHE, jsCss, 4, true);
+  await cacheUrlsInBatches(MEDIA_CACHE, media, 4, true);
+}
+
+sw.addEventListener('install', (event) => {
+  sw.skipWaiting();
+  event.waitUntil(warmAppShellAndBootAssets());
+});
+
+sw.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      await sw.clients.claim();
+      // Gently warm remaining route chunks without blocking activation
+      void warmRemainingManifestChunks();
+    })()
+  );
+});
+
+sw.addEventListener('message', (event) => {
+  const data = event.data as { type?: string; urls?: string[] } | null;
+  if (!data || !data.type) return;
+
+  if (data.type === 'SKIP_WAITING') {
+    sw.skipWaiting();
+    return;
+  }
+
+  if (data.type === 'WARM_SHELL') {
+    event.waitUntil(warmAppShellAndBootAssets());
+    return;
+  }
+
+  if (data.type === 'WARM_URLS' && Array.isArray(data.urls)) {
+    const urlsToWarm = data.urls;
+    event.waitUntil(
+      (async () => {
+        const chunkUrls: string[] = [];
+        const devUrls: string[] = [];
+        const mediaUrls: string[] = [];
+
+        for (const raw of urlsToWarm) {
+          if (typeof raw !== 'string' || !raw) continue;
+          let parsed: URL;
+          try {
+            parsed = new URL(raw, sw.location.origin);
+          } catch {
+            continue;
+          }
+          if (parsed.origin !== sw.location.origin) continue;
+          const p = parsed.pathname;
+          if (p.startsWith('/api/') || p.startsWith('/__/')) continue;
+
+          if (/^\/assets\/.*\.(?:js|css)$/i.test(p)) {
+            chunkUrls.push(parsed.href);
+          } else if (
+            p.startsWith('/src/') ||
+            p.startsWith('/node_modules/') ||
+            p.startsWith('/@')
+          ) {
+            devUrls.push(parsed.href);
+          } else if (p === '/' || p === '/index.html') {
+            await warmAppShellAndBootAssets();
+          } else {
+            mediaUrls.push(parsed.href);
+          }
+        }
+
+        await Promise.allSettled([
+          cacheUrlsInBatches(CHUNKS_CACHE, chunkUrls, 6, true),
+          cacheUrlsInBatches(DEV_MODULES_CACHE, devUrls, 6, true),
+          cacheUrlsInBatches(MEDIA_CACHE, mediaUrls, 6, true),
+        ]);
+      })()
+    );
+  }
+});
+
+async function getCachedShellFallback(): Promise<Response | undefined> {
+  const shellCache = await caches.open(SHELL_CACHE);
+  const fromRoot = await shellCache.match(`${sw.location.origin}/`, { ignoreSearch: true });
+  if (fromRoot) return fromRoot;
+
+  const fromIndex = await shellCache.match(`${sw.location.origin}/index.html`, { ignoreSearch: true });
+  if (fromIndex) return fromIndex;
+
+  // Fallback check across all caches (e.g. legacy Workbox precache if present)
+  const anyIndex = await caches.match('/index.html', { ignoreSearch: true });
+  if (anyIndex) {
+    try {
+      const txt = await anyIndex.clone().text();
+      if (isValidAppHtml(anyIndex, txt)) {
+        return buildCleanHtmlResponse(txt, anyIndex);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const anyRoot = await caches.match('/', { ignoreSearch: true });
+  if (anyRoot) {
+    try {
+      const txt = await anyRoot.clone().text();
+      if (isValidAppHtml(anyRoot, txt)) {
+        return buildCleanHtmlResponse(txt, anyRoot);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return undefined;
+}
+
+async function handleNavigateRequest(request: Request): Promise<Response> {
+  try {
+    const networkRes = await fetchWithTimeout(request, 2800);
+    const bodyText = await networkRes.clone().text();
+    if (isValidAppHtml(networkRes, bodyText)) {
+      const cleanRes = buildCleanHtmlResponse(bodyText, networkRes);
+      const shellCache = await caches.open(SHELL_CACHE);
+      void Promise.allSettled([
+        shellCache.put(`${sw.location.origin}/`, cleanRes.clone()),
+        shellCache.put(`${sw.location.origin}/index.html`, cleanRes.clone()),
+      ]);
+      return cleanRes;
+    }
+    // If server returned a non-app response (e.g. proxy 502/redirect), prefer valid cached shell if available
+    const cached = await getCachedShellFallback();
+    if (cached) return cached;
+    return networkRes;
+  } catch {
+    const cached = await getCachedShellFallback();
+    if (cached) return cached;
+    return new Response(
+      '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الزاهد</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#102a3a;color:#f4efe4;font-family:system-ui,sans-serif;text-align:center;padding:24px}</style></head><body><div><h2>تطبيق الزاهد</h2><p>يرجى فتح التطبيق مرة واحدة مع توفر الإنترنت لحفظ الملفات للعمل أوفلاين.</p></div></body></html>',
+      { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+    );
+  }
+}
+
+async function cacheFirst(request: Request, cacheName: string): Promise<Response> {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const networkRes = await fetch(request);
+  if (networkRes && (networkRes.status === 200 || networkRes.type === 'opaque')) {
+    void cache.put(request, networkRes.clone()).catch(() => {});
+  }
+  return networkRes;
+}
+
+async function networkFirst(
+  request: Request,
+  cacheName: string,
+  timeoutMs = 2500
+): Promise<Response> {
+  const cache = await caches.open(cacheName);
+  try {
+    const networkRes = await fetchWithTimeout(request, timeoutMs);
+    if (networkRes && networkRes.ok && networkRes.status === 200) {
+      void cache.put(request, networkRes.clone()).catch(() => {});
+    }
+    return networkRes;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const withoutSearch = await cache.match(request, { ignoreSearch: true });
+    if (withoutSearch) return withoutSearch;
+    throw new Error('Offline cache miss');
+  }
+}
+
+sw.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  // Never intercept connectivity probes, backend API calls, or Firebase Auth / Firestore traffic
+  if (
+    url.searchParams.has('_ping') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/__/')
+  ) {
+    return;
+  }
+
+  // 1. Navigation requests (opening PWA from home screen, refreshing, deep-linking)
+  if (request.mode === 'navigate') {
+    event.respondWith(handleNavigateRequest(request));
+    return;
+  }
+
+  // 2. Same-origin resources
+  if (url.origin === sw.location.origin) {
+    // Production immutable hashed JS & CSS bundles -> CacheFirst (instant offline)
+    if (/^\/assets\/.*\.(?:js|css)$/i.test(url.pathname)) {
+      event.respondWith(cacheFirst(request, CHUNKS_CACHE));
+      return;
+    }
+
+    // Dev-mode source modules & Vite runtime -> NetworkFirst with offline fallback
+    if (
+      url.pathname.startsWith('/src/') ||
+      url.pathname.startsWith('/node_modules/') ||
+      url.pathname.startsWith('/@')
+    ) {
+      event.respondWith(networkFirst(request, DEV_MODULES_CACHE, 2500));
+      return;
+    }
+
+    // Manifest, icons, brand images, story WebPs, fonts -> CacheFirst
+    if (
+      url.pathname === '/manifest.webmanifest' ||
+      /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf|json)$/i.test(url.pathname)
+    ) {
+      event.respondWith(cacheFirst(request, MEDIA_CACHE));
+      return;
+    }
+
+    return;
+  }
+
+  // 3. External offline-friendly assets (Fonts, Quran API, Quran Audio, Adhan Audio)
+  if (url.hostname === 'fonts.googleapis.com') {
+    event.respondWith(cacheFirst(request, GOOGLE_FONTS_CACHE));
+    return;
+  }
+  if (url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(cacheFirst(request, GSTATIC_FONTS_CACHE));
+    return;
+  }
+  if (url.hostname === 'api.alquran.cloud' || url.hostname === 'api.quran.com') {
+    event.respondWith(cacheFirst(request, QURAN_API_CACHE));
+    return;
+  }
+  if (
+    url.hostname === 'everyayah.com' ||
+    url.hostname === 'verses.quran.foundation' ||
+    url.hostname === 'cdn.islamic.network'
+  ) {
+    event.respondWith(cacheFirst(request, QURAN_AUDIO_CACHE));
+    return;
+  }
+  if (url.hostname === 'cdn.aladhan.com' && url.pathname.startsWith('/audio/adhans/')) {
+    event.respondWith(cacheFirst(request, ADHAN_AUDIO_CACHE));
+    return;
+  }
+});
