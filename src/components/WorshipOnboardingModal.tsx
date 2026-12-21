@@ -37,6 +37,11 @@ import {
   saveWorshipPrefs,
   unlockAudioContext,
 } from '../lib/worshipAudioEngine';
+import {
+  acquireSharedMicStream,
+  getMicrophonePermissionState,
+  muteSharedMicStream,
+} from '../lib/persistentMic';
 import { showSystemNotification } from './WorshipGlobalScheduler';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
@@ -129,24 +134,22 @@ export const WorshipOnboardingModal: React.FC = () => {
       );
     }
 
-    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
-      navigator.permissions
-        .query({ name: 'microphone' as PermissionName })
-        .then((permStatus) => {
-          if (permStatus.state === 'granted') {
-            setMicStatus('done');
-            setMicDetail(
-              isAr ? 'الميكروفون مفعّل للتسميع والتسجيل الصوتي ✓' : 'Microphone ready for recitation ✓'
-            );
-          } else if (permStatus.state === 'denied') {
-            setMicStatus('limited');
-            setMicDetail(
-              isAr ? 'محجوب من المتصفح — فعّله من إعدادات الموقع' : 'Blocked in browser site settings'
-            );
-          }
-        })
-        .catch(() => {});
-    }
+    void getMicrophonePermissionState().then((permState) => {
+      if (permState === 'granted') {
+        setMicStatus('done');
+        setMicDetail(
+          isAr ? 'الميكروفون مفعّل للتسميع والتسجيل الصوتي ✓' : 'Microphone ready for recitation ✓'
+        );
+      } else if (permState === 'denied') {
+        setMicStatus('limited');
+        setMicDetail(
+          isAr ? 'محجوب من المتصفح — فعّله من إعدادات الموقع' : 'Blocked in browser site settings'
+        );
+      } else {
+        setMicStatus('idle');
+        setMicDetail('');
+      }
+    });
     if (isBiometricEnabledOnDevice()) {
       setBioStatus('done');
       setBioDetail(isAr ? 'البصمة مفعّلة للدخول السريع ✓' : 'Biometric quick sign-in active ✓');
@@ -185,17 +188,22 @@ export const WorshipOnboardingModal: React.FC = () => {
     };
     window.addEventListener('zahed:open-permissions-setup', onOpenManual);
 
-    // First-launch auto-prompt (only when Founder dedication modal is not active)
+    // First-launch auto-prompt (only when Founder dedication modal has already been seen and no other modal is open)
     let timer: number | undefined;
     try {
       const done = localStorage.getItem(ONBOARDING_STORAGE_KEY);
       const isHomeRoot = (window.location.pathname || '/') === '/';
-      const founderSeen = sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
+      const founderSeen =
+        localStorage.getItem('zahed_founder_letter_seen_v3') === '1' ||
+        sessionStorage.getItem('zahed_founder_letter_seen_v2') === '1' ||
+        sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
       if (!done && (!isHomeRoot || founderSeen)) {
         timer = window.setTimeout(() => {
+          // Never overlap with another open dialog (e.g., Founder Letter or Sign-In modal)
+          if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
           refreshStatuses();
           setOpen(true);
-        }, 700);
+        }, 900);
       }
     } catch {
       // ignore storage errors
@@ -332,13 +340,14 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
     setMicStatus('working');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
+      // Acquire via the shared session mic manager and mute immediately (keeps permission warm across Hifz, Mushaf & Voice Recording with ZERO second prompt!)
+      await acquireSharedMicStream();
+      muteSharedMicStream();
       setMicStatus('done');
       setMicDetail(
         isAr
-          ? 'تم تفعيل الميكروفون للتسميع الصوتي والتسجيل الداخلي ✓'
-          : 'Microphone enabled for recitation & audio recording ✓'
+          ? 'تم تفعيل الميكروفون للتسميع الصوتي والتسجيل (لن يطلب الإذن مجدداً) ✓'
+          : 'Microphone enabled for recitation & voice recording (no repeat prompt) ✓'
       );
     } catch {
       setMicStatus('limited');
@@ -398,23 +407,30 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   const handleEnableAll = async () => {
     setBusyAll(true);
-    // Run user-gesture-sensitive permissions synchronously first
+    // Step 1: Synchronous audio unlock & offline Adhan preparation (no OS popup collision)
     unlockAudioContext();
-    const audioPromise = activateAudioAndAdhan();
-    const notifPromise = activateNotifications();
-    const micPromise = activateMicrophone();
-    const compassPromise = activateCompass();
-    const locPromise = activateLocation();
-    const bioPromise = activateBiometrics();
+    if (audioStatus !== 'done') {
+      await activateAudioAndAdhan();
+    }
 
-    await Promise.allSettled([
-      audioPromise,
-      notifPromise,
-      micPromise,
-      compassPromise,
-      locPromise,
-      bioPromise,
-    ]);
+    // Step 2: Request browser permissions SEQUENTIALLY one-by-one (skipping already-granted ones)
+    // so browsers NEVER collide, drop, or double-prompt permissions!
+    if (micStatus !== 'done') {
+      await activateMicrophone();
+    }
+    if (locStatus !== 'done') {
+      await activateLocation();
+    }
+    if (notifStatus !== 'done') {
+      await activateNotifications();
+    }
+    if (compassStatus !== 'done' && !inIframe) {
+      await activateCompass();
+    }
+    if (bioStatus !== 'done') {
+      await activateBiometrics();
+    }
+
     playCompletionChime();
     setBusyAll(false);
     try {

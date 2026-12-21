@@ -535,7 +535,6 @@ export const QuranMemorizationTrainer: React.FC<QuranMemorizationTrainerProps> =
   useEffect(() => {
     return () => {
       cleanupVoiceResources();
-      releaseSharedMicStream();
     };
   }, [cleanupVoiceResources]);
 

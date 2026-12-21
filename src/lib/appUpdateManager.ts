@@ -14,9 +14,9 @@ const MIN_CHECK_INTERVAL_MS = 60_000;
 
 // Caches that store app-shell, route chunks & user offline assets — NEVER wiped on refresh!
 const PRESERVED_CACHE_NAMES = new Set<string>([
-  'zahed-app-shell-v3',
-  'zahed-route-chunks-v2',
-  'zahed-dev-modules-v2',
+  'zahed-app-shell-v4',
+  'zahed-route-chunks-v3',
+  'zahed-dev-modules-v3',
   'zahid-mushaf-audio-v1',
   'zahed-adhan-audio-v1',
   'zahed-quran-data-v1',
@@ -97,8 +97,16 @@ export function getAppUpdateAvailable(): boolean {
 function cleanRefreshQueryParam() {
   try {
     const url = new URL(window.location.href);
+    let dirty = false;
     if (url.searchParams.has(REFRESH_PARAM)) {
       url.searchParams.delete(REFRESH_PARAM);
+      dirty = true;
+    }
+    if (url.searchParams.has('_boot')) {
+      url.searchParams.delete('_boot');
+      dirty = true;
+    }
+    if (dirty) {
       const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
       window.history.replaceState(window.history.state, '', cleanUrl || '/');
     }
@@ -168,10 +176,13 @@ export function initAutoAppUpdater(): void {
   if (!('serviceWorker' in navigator)) return;
 
   const hadInitialController = Boolean(navigator.serviceWorker.controller);
+  const bootStartedAt = Date.now();
 
-  // When a newly installed Service Worker activates & claims this client, reload seamlessly once
+  // When a newly installed Service Worker activates & claims this client, only auto-reload
+  // if the user was already running an older session (never mid-boot during the first 10s!)
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadInitialController) return;
+    if (Date.now() - bootStartedAt < 10_000) return;
     safeReloadOnce();
   });
 

@@ -9,6 +9,15 @@
 
 let sharedStream: MediaStream | null = null;
 let pendingRequest: Promise<MediaStream> | null = null;
+let pagehideListenerBound = false;
+
+function bindPagehideCleanup(): void {
+  if (pagehideListenerBound || typeof window === 'undefined') return;
+  pagehideListenerBound = true;
+  window.addEventListener('pagehide', () => {
+    releaseSharedMicStream();
+  });
+}
 
 function isStreamAlive(stream: MediaStream | null): stream is MediaStream {
   if (!stream) return false;
@@ -17,6 +26,8 @@ function isStreamAlive(stream: MediaStream | null): stream is MediaStream {
 }
 
 export async function acquireSharedMicStream(): Promise<MediaStream> {
+  bindPagehideCleanup();
+
   if (isStreamAlive(sharedStream)) {
     sharedStream.getAudioTracks().forEach((t) => {
       t.enabled = true;
@@ -84,4 +95,19 @@ export function releaseSharedMicStream(): void {
 
 export function hasActiveSharedMicStream(): boolean {
   return isStreamAlive(sharedStream);
+}
+
+export async function getMicrophonePermissionState(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+  if (isStreamAlive(sharedStream)) return 'granted';
+  if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+    try {
+      const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      if (status.state === 'granted' || status.state === 'denied' || status.state === 'prompt') {
+        return status.state;
+      }
+    } catch {
+      // Safari / restricted iframe may not support permissions.query('microphone')
+    }
+  }
+  return 'unknown';
 }

@@ -3425,6 +3425,10 @@ export class ErrorOverlay {}
           .send(NO_HMR_VITE_CLIENT);
         return;
       }
+      if (req.path === '/sw.js' || req.path === '/dev-sw.js') {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Service-Worker-Allowed', '/');
+      }
       await frontendReadyPromise;
       if (viteInstance) {
         viteInstance.middlewares(req, res, next);
@@ -3438,9 +3442,16 @@ export class ErrorOverlay {}
     });
   }
 
+  const MISSING_ASSET_PATH_RE =
+    /^\/(?:assets|src|node_modules|@)\b|\.(?:m?js|cjs|tsx?|css|map|json|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|mp3|wav|ogg|mp4|webmanifest)$/i;
+
   app.get('*', async (req, res, next) => {
     if (req.originalUrl.startsWith('/api/')) {
       next();
+      return;
+    }
+    if (MISSING_ASSET_PATH_RE.test(req.path)) {
+      res.status(404).setHeader('Content-Type', 'text/plain; charset=utf-8').send('Asset not found');
       return;
     }
     await frontendReadyPromise;

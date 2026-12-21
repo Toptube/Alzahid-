@@ -13,15 +13,22 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v3';
-const CHUNKS_CACHE = 'zahed-route-chunks-v2';
-const DEV_MODULES_CACHE = 'zahed-dev-modules-v2';
+const SHELL_CACHE = 'zahed-app-shell-v4';
+const CHUNKS_CACHE = 'zahed-route-chunks-v3';
+const DEV_MODULES_CACHE = 'zahed-dev-modules-v3';
 const MEDIA_CACHE = 'zahed-media-cache-v1';
 const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
 const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
 const QURAN_API_CACHE = 'zahed-quran-api-v1';
 const QURAN_AUDIO_CACHE = 'zahed-quran-audio-v1';
 const ADHAN_AUDIO_CACHE = 'zahed-adhan-audio-v1';
+
+const OBSOLETE_SHELL_PREFIXES = [
+  'zahed-app-shell-',
+  'zahed-route-chunks-',
+  'zahed-dev-modules-',
+];
+const CURRENT_SHELL_CACHES = new Set([SHELL_CACHE, CHUNKS_CACHE, DEV_MODULES_CACHE]);
 
 // Injected at build time by vite-plugin-pwa (injectManifest). Empty array in dev mode.
 const RAW_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIFEST || [];
@@ -52,6 +59,12 @@ function isValidAppHtml(res: Response, bodyText: string): boolean {
   const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('text/html')) return false;
   return bodyText.includes('id="root"') || bodyText.includes("id='root'");
+}
+
+function isHtmlResponse(res: Response | undefined): boolean {
+  if (!res) return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('text/html');
 }
 
 /**
@@ -197,6 +210,21 @@ sw.addEventListener('install', (event) => {
 sw.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      // Remove ONLY obsolete app-shell / dev-module cache generations — NEVER touch user offline Quran/Audio/Media caches!
+      try {
+        const keys = await caches.keys();
+        await Promise.allSettled(
+          keys
+            .filter(
+              (key) =>
+                !CURRENT_SHELL_CACHES.has(key) &&
+                OBSOLETE_SHELL_PREFIXES.some((prefix) => key.startsWith(prefix))
+            )
+            .map((key) => caches.delete(key))
+        );
+      } catch {
+        // ignore cleanup errors
+      }
       await sw.clients.claim();
       // Gently warm remaining route chunks without blocking activation
       void warmRemainingManifestChunks();
@@ -298,8 +326,14 @@ async function getCachedShellFallback(): Promise<Response | undefined> {
 }
 
 async function handleNavigateRequest(request: Request): Promise<Response> {
+  // When genuinely offline, serve the cached shell immediately without waiting for network timeout
+  if (typeof sw.navigator !== 'undefined' && sw.navigator.onLine === false) {
+    const cached = await getCachedShellFallback();
+    if (cached) return cached;
+  }
+
   try {
-    const networkRes = await fetchWithTimeout(request, 2800);
+    const networkRes = await fetchWithTimeout(request, 8000);
     const bodyText = await networkRes.clone().text();
     if (isValidAppHtml(networkRes, bodyText)) {
       const cleanRes = buildCleanHtmlResponse(bodyText, networkRes);
@@ -324,13 +358,27 @@ async function handleNavigateRequest(request: Request): Promise<Response> {
   }
 }
 
-async function cacheFirst(request: Request, cacheName: string): Promise<Response> {
+async function cacheFirst(
+  request: Request,
+  cacheName: string,
+  rejectHtml = false
+): Promise<Response> {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
-  if (cached) return cached;
+  if (cached) {
+    if (rejectHtml && isHtmlResponse(cached)) {
+      void cache.delete(request).catch(() => {});
+    } else {
+      return cached;
+    }
+  }
 
   const networkRes = await fetch(request);
-  if (networkRes && (networkRes.status === 200 || networkRes.type === 'opaque')) {
+  if (
+    networkRes &&
+    (networkRes.status === 200 || networkRes.type === 'opaque') &&
+    !(rejectHtml && isHtmlResponse(networkRes))
+  ) {
     void cache.put(request, networkRes.clone()).catch(() => {});
   }
   return networkRes;
@@ -339,20 +387,34 @@ async function cacheFirst(request: Request, cacheName: string): Promise<Response
 async function networkFirst(
   request: Request,
   cacheName: string,
-  timeoutMs = 2500
+  timeoutMs = 12000,
+  allowIgnoreSearchFallback = false
 ): Promise<Response> {
   const cache = await caches.open(cacheName);
+  const isOffline = typeof sw.navigator !== 'undefined' && sw.navigator.onLine === false;
+
+  if (isOffline) {
+    const cached = await cache.match(request);
+    if (cached && !isHtmlResponse(cached)) return cached;
+    if (allowIgnoreSearchFallback) {
+      const withoutSearch = await cache.match(request, { ignoreSearch: true });
+      if (withoutSearch && !isHtmlResponse(withoutSearch)) return withoutSearch;
+    }
+  }
+
   try {
     const networkRes = await fetchWithTimeout(request, timeoutMs);
-    if (networkRes && networkRes.ok && networkRes.status === 200) {
+    if (networkRes && networkRes.ok && networkRes.status === 200 && !isHtmlResponse(networkRes)) {
       void cache.put(request, networkRes.clone()).catch(() => {});
     }
     return networkRes;
   } catch {
     const cached = await cache.match(request);
-    if (cached) return cached;
-    const withoutSearch = await cache.match(request, { ignoreSearch: true });
-    if (withoutSearch) return withoutSearch;
+    if (cached && !isHtmlResponse(cached)) return cached;
+    if (allowIgnoreSearchFallback) {
+      const withoutSearch = await cache.match(request, { ignoreSearch: true });
+      if (withoutSearch && !isHtmlResponse(withoutSearch)) return withoutSearch;
+    }
     throw new Error('Offline cache miss');
   }
 }
@@ -368,9 +430,11 @@ sw.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never intercept connectivity probes, backend API calls, or Firebase Auth / Firestore traffic
+  // Never intercept connectivity probes, backend API calls, SW scripts, or Firebase Auth / Firestore traffic
   if (
     url.searchParams.has('_ping') ||
+    url.pathname === '/sw.js' ||
+    url.pathname === '/dev-sw.js' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/__/')
   ) {
@@ -385,19 +449,21 @@ sw.addEventListener('fetch', (event) => {
 
   // 2. Same-origin resources
   if (url.origin === sw.location.origin) {
-    // Production immutable hashed JS & CSS bundles -> CacheFirst (instant offline)
+    // Production immutable hashed JS & CSS bundles -> CacheFirst (instant offline, rejects HTML poisoning)
     if (/^\/assets\/.*\.(?:js|css)$/i.test(url.pathname)) {
-      event.respondWith(cacheFirst(request, CHUNKS_CACHE));
+      event.respondWith(cacheFirst(request, CHUNKS_CACHE, true));
       return;
     }
 
-    // Dev-mode source modules & Vite runtime -> NetworkFirst with offline fallback
+    // Dev-mode source modules & Vite runtime -> NetworkFirst with generous 12s timeout so 110+ modules never abort prematurely
     if (
       url.pathname.startsWith('/src/') ||
       url.pathname.startsWith('/node_modules/') ||
       url.pathname.startsWith('/@')
     ) {
-      event.respondWith(networkFirst(request, DEV_MODULES_CACHE, 2500));
+      // Only allow ignoreSearch fallback for non-versioned paths when offline (never mix mismatched Vite ?v= dep hashes!)
+      const hasVersionHash = url.searchParams.has('v');
+      event.respondWith(networkFirst(request, DEV_MODULES_CACHE, 12000, !hasVersionHash));
       return;
     }
 

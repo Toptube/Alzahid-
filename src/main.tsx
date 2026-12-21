@@ -19,4 +19,5 @@ try {
 
 initAutoAppUpdater();
 
+(window as unknown as { __ZAHED_BOOTED__?: boolean }).__ZAHED_BOOTED__ = true;
 createRoot(document.getElementById('root')!).render(<App />);

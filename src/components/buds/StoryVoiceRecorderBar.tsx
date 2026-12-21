@@ -10,6 +10,7 @@ import {
   saveStoryVoiceNote,
   type StoredStoryVoiceNote,
 } from '../../lib/storyVoiceRecorderService';
+import { acquireSharedMicStream, muteSharedMicStream } from '../../lib/persistentMic';
 
 interface StoryVoiceRecorderBarProps {
   storyId: string;
@@ -100,7 +101,8 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
       }
       if (timerRef.current) window.clearInterval(timerRef.current);
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+        muteSharedMicStream();
+        streamRef.current = null;
       }
       setAudioUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -124,7 +126,7 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
         audioElRef.current.pause();
         setIsPlaying(false);
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireSharedMicStream();
       streamRef.current = stream;
       const mime = pickBestAudioMimeType();
       const recorder = mime
@@ -140,7 +142,7 @@ export const StoryVoiceRecorderBar: React.FC<StoryVoiceRecorderBarProps> = ({
           window.clearInterval(timerRef.current);
           timerRef.current = null;
         }
-        stream.getTracks().forEach((t) => t.stop());
+        muteSharedMicStream();
         streamRef.current = null;
 
         const durationSec = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));

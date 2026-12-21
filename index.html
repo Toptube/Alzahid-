@@ -175,6 +175,13 @@
         <div id="zahed-boot-label" style="font-size:14px;font-weight:700;opacity:0.86;">
           جارٍ التحميل...
         </div>
+        <button
+          id="zahed-boot-retry"
+          type="button"
+          style="display:none;margin-top:6px;padding:10px 20px;border-radius:12px;border:1px solid rgba(201,162,75,0.6);background:#C9A24B;color:#0d2331;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;"
+        >
+          إعادة التحميل السريع
+        </button>
       </div>
       <script>
         (function () {
@@ -184,6 +191,7 @@
             var ghost = document.getElementById('zahed-boot-ghost-img');
             var img = document.getElementById('zahed-boot-loader-img');
             var lbl = document.getElementById('zahed-boot-label');
+            var retryBtn = document.getElementById('zahed-boot-retry');
             if (!isDark && splash) {
               splash.style.background = '#f4efe4';
               splash.style.color = '#123b46';
@@ -196,6 +204,92 @@
               img.style.animation = (isAr ? 'zbWriteRtl' : 'zbWriteLtr') + ' 2.4s cubic-bezier(0.37,0,0.25,1) infinite';
             }
             if (lbl) lbl.textContent = isAr ? 'جارٍ التحميل...' : 'Loading...';
+            if (retryBtn) retryBtn.textContent = isAr ? 'إعادة التحميل السريع' : 'Quick Reload';
+
+            var clearOnlyStaleShellCaches = function () {
+              var tasks = [];
+              if ('caches' in window) {
+                tasks.push(
+                  caches.keys().then(function (keys) {
+                    return Promise.all(
+                      keys
+                        .filter(function (k) {
+                          return (
+                            k.indexOf('zahed-app-shell-') === 0 ||
+                            k.indexOf('zahed-dev-modules-') === 0 ||
+                            k.indexOf('zahed-route-chunks-') === 0
+                          );
+                        })
+                        .map(function (k) {
+                          return caches.delete(k).catch(function () {});
+                        })
+                    );
+                  }).catch(function () {})
+                );
+              }
+              if ('serviceWorker' in navigator) {
+                tasks.push(
+                  navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    return Promise.all(
+                      regs.map(function (reg) {
+                        try {
+                          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                          return reg.update().catch(function () {});
+                        } catch (e) {
+                          return Promise.resolve();
+                        }
+                      })
+                    );
+                  }).catch(function () {})
+                );
+              }
+              return Promise.all(tasks);
+            };
+
+            var performSafeBootReload = function () {
+              if (lbl) {
+                lbl.textContent = isAr ? 'جارٍ تحديث ملفات التشغيل...' : 'Refreshing app files...';
+              }
+              clearOnlyStaleShellCaches().finally(function () {
+                try {
+                  var u = new URL(window.location.href);
+                  u.searchParams.set('_boot', String(Date.now()));
+                  window.location.replace(u.toString());
+                } catch (e) {
+                  window.location.reload();
+                }
+              });
+            };
+
+            if (retryBtn) {
+              retryBtn.addEventListener('click', function () {
+                retryBtn.disabled = true;
+                performSafeBootReload();
+              });
+            }
+
+            // Self-healing boot watchdog: if React has not mounted after 9.5s, recover cleanly
+            window.setTimeout(function () {
+              if (window.__ZAHED_BOOTED__ || !document.getElementById('zahed-boot-splash')) return;
+              var online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+              var lastRecover = 0;
+              try {
+                lastRecover = Number(sessionStorage.getItem('zahed_boot_recover_ts') || '0');
+              } catch (e) {}
+              if (online && (!lastRecover || Date.now() - lastRecover > 45000)) {
+                try {
+                  sessionStorage.setItem('zahed_boot_recover_ts', String(Date.now()));
+                } catch (e) {}
+                performSafeBootReload();
+                return;
+              }
+              if (lbl) {
+                lbl.textContent = online
+                  ? (isAr ? 'استغرق التحميل وقتاً أطول من المعتاد' : 'Loading took longer than usual')
+                  : (isAr ? 'أنت غير متصل بالإنترنت حالياً' : 'You appear to be offline');
+              }
+              if (retryBtn) retryBtn.style.display = 'inline-block';
+            }, 9500);
           } catch (e) {}
         })();
       </script>
