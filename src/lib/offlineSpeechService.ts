@@ -22,6 +22,10 @@ import {
   type HumanAudioTrack,
   type QuranVerseRef,
 } from './humanAdhkarAudioService';
+import {
+  claimExclusiveAudio,
+  releaseAudioOwner,
+} from './globalAudioCoordinator';
 import { playBeadTick, unlockAudioContext } from './worshipAudioEngine';
 import { isDataSaverEnabled } from './dataSaverService';
 
@@ -732,6 +736,7 @@ export function stopOfflineSpeech(): void {
   }
 
   stopActiveWebAudio();
+  releaseAudioOwner('offline-speech-tts');
   notifyListeners();
 }
 
@@ -769,7 +774,10 @@ function playFlatQueue(
   if (typeof window === 'undefined' || items.length === 0) return false;
   ensureGlobalMediaExclusivityListener();
 
-  // Pause any conflicting Quran/Radio/Video playback before speaking
+  // Pause any conflicting Quran/Radio/Video/Lecture playback before speaking
+  claimExclusiveAudio('offline-speech-tts', () => stopOfflineSpeech(), {
+    keepAcrossRoutes: false,
+  });
   dispatchAudioStarted('tts');
 
   // Synchronously unlock WebAudio AudioContext inside the user's tap gesture

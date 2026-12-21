@@ -2,6 +2,18 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
 import { AUTHENTIC_HADITH_QUDSI } from '../data/hadithQudsiData';
 import { COMPREHENSIVE_VERIFIED_DUAS } from '../data/comprehensiveDuasData';
+import { SHAARAWI_DUAS } from '../data/shaarawiDuasData';
+import {
+  ALL_SIGNS_EPISODES,
+  SIGNS_MYTHS_ENTRIES,
+  SIGNS_TIMELINE_NODES,
+  getSignsScholarById,
+} from '../data/signsOfHourData';
+import {
+  MOTHER_DUAS,
+  MOTHER_STUDIES,
+  getMotherPillarById,
+} from '../data/motherEncyclopediaData';
 import { VERIFIED_FATWAS } from '../data/verifiedFatwasData';
 import {
   PROPHETIC_GHAZAWAT,
@@ -33,6 +45,7 @@ import {
 } from '../data/budsDeenAcademyData';
 import { PROPHETIC_ADAB_QUIZ_QUESTIONS } from '../data/propheticAdabQuizData';
 import { MIRACLES_ARTICLES, MIRACLES_PILLARS } from '../data/scientificMiraclesData';
+import { QURAN_ENGINEERING_TREATISES } from '../data/quranEngineeringData';
 import {
   ALL_HUMAN_SUITE_CHAPTERS,
   WOMAN_PIONEER_PROFILES,
@@ -608,6 +621,48 @@ export function searchRafiqiEncyclopediaBrain(params: {
         score: sc + 6,
         introAr: 'إليك من «موسوعة الأدعية والأذكار الجامعة» الصحيحة من القرآن والسنة النبوية:',
         introEn: 'Here from our Verified Quran & Sunnah Duas Encyclopedia:',
+      });
+    }
+  }
+
+  // 0b2. Sheikh Muhammad Metwalli Al-Shaarawi Authentic Voice & Text Supplications (24 recorded Duas)
+  const asksShaarawiDua =
+    fuzzyContainsPhrase(normRaw, 'ادعية الشعراوي') ||
+    fuzzyContainsPhrase(normRaw, 'ادعية الشيخ الشعراوي') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الشعراوي') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء الشيخ الشعراوي') ||
+    fuzzyContainsPhrase(normRaw, 'مناجاة الشعراوي') ||
+    ((fuzzyContainsPhrase(normRaw, 'الشعراوي') || rawLower.includes('shaarawi') || rawLower.includes('shaarawy')) &&
+      (asksDuaBroad ||
+        fuzzyContainsPhrase(normRaw, 'عرفات') ||
+        fuzzyContainsPhrase(normRaw, 'عاصيك') ||
+        fuzzyContainsPhrase(normRaw, 'نخلو عن نظرك') ||
+        fuzzyContainsPhrase(normRaw, 'سترك لعيوبنا') ||
+        fuzzyContainsPhrase(normRaw, 'تبسط لساني')));
+
+  for (const sd of SHAARAWI_DUAS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${sd.titleAr} ${sd.titleEn} أدعية الشيخ الشعراوي`,
+      subtitle: `${sd.contextAr} ${sd.contextEn}`,
+      body: `${sd.textAr} ${sd.textEn}`,
+    });
+    const sc = (m?.score || 0) + (asksShaarawiDua ? 42 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      newEncHits.push({
+        id: `tool:shaarawi-dua:${sd.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'أدعية الشيخ الشعراوي (صوت ونص)' : 'Sheikh Al-Shaarawi Duas (Voice & Text)',
+        reference: isAr
+          ? `${sd.titleAr} · الإمام محمد متولي الشعراوي`
+          : `${sd.titleEn} · Imam Muhammad Metwalli Al-Shaarawi`,
+        snippet: trimClean(
+          isAr ? `${sd.textAr} — ${sd.contextAr}` : `${sd.textEn} — ${sd.contextEn}`,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'adhkar', branchId: sd.id },
+        score: sc + (asksShaarawiDua ? 18 : 8),
+        introAr: 'إليك من باب «أدعية الشيخ الشعراوي» بصوت فضيلة الإمام محمد متولي الشعراوي ونصها الكامل:',
+        introEn: 'Here from “Sheikh Al-Shaarawi Duas” with authentic voice recording and full text:',
       });
     }
   }
@@ -1861,6 +1916,242 @@ export function searchRafiqiEncyclopediaBrain(params: {
         score: sc + (kwHit ? 18 : 10),
         introAr: 'إليك من «موسوعة الإعجاز العلمي في القرآن الكريم والسنّة النبوية» بالمنهج الأزهري المنضبط:',
         introEn: 'Here from Al-Zahid’s Scientific Miracles in Quran & Sunnah Encyclopedia (Al-Azhar Standard):',
+      });
+    }
+  }
+
+  // Quran Architecture & Precision Monographs (هندسة وإحكام القرآن الكريم — 7 book-anchored volumes inside Miracles)
+  const asksQuranEngineering =
+    fuzzyContainsPhrase(normRaw, 'هندسة القران') ||
+    fuzzyContainsPhrase(normRaw, 'احكام القران') ||
+    fuzzyContainsPhrase(normRaw, 'هندسة واحكام') ||
+    fuzzyContainsPhrase(normRaw, 'الوحدة العضوية') ||
+    fuzzyContainsPhrase(normRaw, 'علم المناسبات') ||
+    fuzzyContainsPhrase(normRaw, 'نظم الدرر') ||
+    fuzzyContainsPhrase(normRaw, 'البقاعي') ||
+    fuzzyContainsPhrase(normRaw, 'دلائل الاعجاز') ||
+    fuzzyContainsPhrase(normRaw, 'الجرجاني') ||
+    fuzzyContainsPhrase(normRaw, 'عبد الله دراز') ||
+    fuzzyContainsPhrase(normRaw, 'النبأ العظيم') ||
+    fuzzyContainsPhrase(normRaw, 'المتشابه اللفظي') ||
+    fuzzyContainsPhrase(normRaw, 'البنية الحلقية') ||
+    fuzzyContainsPhrase(normRaw, 'الاطناب والايجاز') ||
+    fuzzyContainsPhrase(normRaw, 'الاعجاز الصوتي') ||
+    fuzzyContainsPhrase(normRaw, 'الفواصل القرانية') ||
+    rawLower.includes('quran engineering') ||
+    rawLower.includes('architecture of the quran') ||
+    rawLower.includes('ring structure') ||
+    rawLower.includes('munasabat') ||
+    rawLower.includes('al-nazm');
+
+  for (const tr of QURAN_ENGINEERING_TREATISES) {
+    const chapterTitles = tr.chapters.map((c) => `${c.titleAr} ${c.titleEn}`).join(' ');
+    const chapterBody = tr.chapters
+      .map((c) => `${c.paragraphsAr.join(' ')} ${c.paragraphsEn.join(' ')}`)
+      .join(' ');
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${tr.titleAr} ${tr.titleEn} ${tr.bookProvenance.bookTitleAr} ${tr.bookProvenance.authorAr}`,
+      subtitle: `${tr.subtitleAr} ${tr.subtitleEn} ${chapterTitles}`,
+      body: `${tr.executiveSummaryAr} ${tr.executiveSummaryEn} ${tr.establishedLawsAr.join(' ')} ${chapterBody.slice(0, 1800)}`,
+    });
+    const sc = (m?.score || 0) + (asksQuranEngineering ? 38 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const firstVerse = tr.chapters.find((c) => c.verses && c.verses.length > 0)?.verses?.[0];
+      newEncHits.push({
+        id: `tool:quran-engineering:${tr.id}`,
+        kind: 'quran',
+        ...(firstVerse
+          ? { surahNumber: firstVerse.surahNumber, ayahNumber: firstVerse.ayahNumber }
+          : {}),
+        sectionLabel: isAr
+          ? 'هندسة وإحكام القرآن الكريم · الإعجاز العلمي والكوني'
+          : 'Architecture & Precision of the Quran · Scientific & Cosmic Signs',
+        reference: isAr
+          ? `${tr.titleAr} · ${tr.bookProvenance.bookTitleAr} (${tr.bookProvenance.authorAr})`
+          : `${tr.titleEn} · ${tr.bookProvenance.bookTitleEn} (${tr.bookProvenance.authorEn})`,
+        snippet: trimClean(
+          isAr
+            ? `${tr.executiveSummaryAr} — من القواعد: ${tr.establishedLawsAr[0] || ''}`
+            : `${tr.executiveSummaryEn} — Principle: ${tr.establishedLawsEn[0] || ''}`,
+          340
+        ),
+        route: { view: 'encyclopedia', slug: 'miracles', branchId: tr.id },
+        score: sc + (asksQuranEngineering ? 18 : 10),
+        introAr: 'إليك من باب «هندسة وإحكام القرآن الكريم» الموثّق بأمهات كتب النظم والبيان والمناسبات:',
+        introEn: 'Here from “Architecture & Precision of the Holy Quran” anchored to classical & Al-Azhar reference volumes:',
+      });
+    }
+  }
+
+  const asksSignsOfHour =
+    fuzzyContainsPhrase(normRaw, 'علامات الساعة') ||
+    fuzzyContainsPhrase(normRaw, 'علامات يوم القيامة') ||
+    fuzzyContainsPhrase(normRaw, 'اشراط الساعة') ||
+    fuzzyContainsPhrase(normRaw, 'احداث النهاية') ||
+    fuzzyContainsPhrase(normRaw, 'الوعد الحق') ||
+    fuzzyContainsPhrase(normRaw, 'الدار الاخرة') ||
+    fuzzyContainsPhrase(normRaw, 'المسيح الدجال') ||
+    fuzzyContainsPhrase(normRaw, 'يأجوج ومأجوج') ||
+    fuzzyContainsPhrase(normRaw, 'ياجوج وماجوج') ||
+    fuzzyContainsPhrase(normRaw, 'نزول عيسى') ||
+    fuzzyContainsPhrase(normRaw, 'طلوع الشمس من مغربها') ||
+    fuzzyContainsPhrase(normRaw, 'محمد حسان') ||
+    fuzzyContainsPhrase(normRaw, 'عمر عبد الكافي') ||
+    rawLower.includes('signs of the hour') ||
+    rawLower.includes('judgment day') ||
+    rawLower.includes('dajjal') ||
+    rawLower.includes('gog and magog');
+
+  for (const ep of ALL_SIGNS_EPISODES) {
+    const scholar = getSignsScholarById(ep.scholarId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ep.titleAr} ${ep.titleEn} ${scholar?.nameAr || ''} ${scholar?.nameEn || ''}`,
+      subtitle: `${ep.subtitleAr} ${ep.subtitleEn} ${ep.sourceNoteAr}`,
+      body: `${ep.writtenParagraphsAr.join(' ')} ${ep.summaryEn} ${ep.keywords.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksSignsOfHour ? 24 : 0);
+    if (sc >= (mode === 'high_priority' ? 34 : 24)) {
+      const firstVerse = ep.quranRefs[0];
+      newEncHits.push({
+        id: `tool:signs-of-hour:${ep.id}`,
+        kind: 'entry',
+        ...(firstVerse
+          ? { surahNumber: firstVerse.surahNumber, ayahNumber: firstVerse.ayahNumber }
+          : {}),
+        sectionLabel: isAr
+          ? `موسوعة علامات يوم القيامة · ${scholar?.nameAr || ''}`
+          : `Signs of the Hour · ${scholar?.nameEn || ''}`,
+        reference: isAr ? `${ep.titleAr} (${ep.sourceNoteAr})` : `${ep.titleEn} (${scholar?.nameEn || ''})`,
+        snippet: trimClean(
+          isAr ? ep.writtenParagraphsAr[0] || ep.subtitleAr : ep.summaryEn,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'signs-of-hour', branchId: ep.id },
+        score: sc + (asksSignsOfHour ? 16 : 8),
+        introAr: 'إليك من «موسوعة علامات يوم القيامة الكبرى والصغرى» بالصوت الحقيقي والنص الموثّق:',
+        introEn: 'Here from the “Major & Minor Signs of the Hour Encyclopedia” (Verified Voice & Text):',
+      });
+    }
+  }
+
+  for (const node of SIGNS_TIMELINE_NODES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${node.titleAr} ${node.titleEn}`,
+      subtitle: `${node.shortDescAr} ${node.shortDescEn}`,
+      body: `${node.detailedExplanationAr.join(' ')} ${node.detailedExplanationEn} ${node.keywords.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksSignsOfHour ? 22 : 0);
+    if (sc >= (mode === 'high_priority' ? 34 : 24)) {
+      newEncHits.push({
+        id: `tool:signs-timeline:${node.id}`,
+        kind: 'entry',
+        ...(node.quranRef
+          ? { surahNumber: node.quranRef.surahNumber, ayahNumber: node.quranRef.ayahNumber }
+          : {}),
+        sectionLabel: isAr
+          ? 'الخريطة الزمنية لعلامات يوم القيامة'
+          : 'Signs of the Hour · Visual Timeline',
+        reference: isAr ? `${node.titleAr} (${node.hadithRef.sourceAr})` : `${node.titleEn} (${node.hadithRef.sourceEn})`,
+        snippet: trimClean(isAr ? node.detailedExplanationAr[0] || node.shortDescAr : node.detailedExplanationEn, 320),
+        route: { view: 'encyclopedia', slug: 'signs-of-hour', branchId: 'timeline' },
+        score: sc + (asksSignsOfHour ? 15 : 8),
+        introAr: 'إليك من «الخريطة الزمنية التفاعلية لعلامات يوم القيامة»:',
+        introEn: 'Here from the Interactive Visual Timeline of the Signs of the Hour:',
+      });
+    }
+  }
+
+  for (const myth of SIGNS_MYTHS_ENTRIES) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${myth.claimAr} ${myth.claimEn}`,
+      subtitle: `${myth.verdictLabelAr} ${myth.scholarRulingAr}`,
+      body: `${myth.truthAr.join(' ')} ${myth.truthEn} ${myth.keywords.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksSignsOfHour ? 20 : 0);
+    if (sc >= (mode === 'high_priority' ? 34 : 24)) {
+      newEncHits.push({
+        id: `tool:signs-myth:${myth.id}`,
+        kind: 'entry',
+        sectionLabel: isAr
+          ? 'صحيح أم شائعة؟ في علامات الساعة'
+          : 'Authentic or Myth? · Signs of the Hour',
+        reference: isAr ? `${myth.claimAr} — ${myth.verdictLabelAr}` : `${myth.claimEn} — ${myth.verdictLabelEn}`,
+        snippet: trimClean(isAr ? `${myth.scholarRulingAr} ${myth.truthAr[0] || ''}` : `${myth.scholarRulingEn} ${myth.truthEn}`, 320),
+        route: { view: 'encyclopedia', slug: 'signs-of-hour', branchId: 'myths' },
+        score: sc + (asksSignsOfHour ? 16 : 9),
+        introAr: 'إليك التحقيق العلمي من موسوعة «صحيح أم شائعة؟» في علامات الساعة:',
+        introEn: 'Here from the “Authentic or Myth?” fact-check dossier on the Signs of the Hour:',
+      });
+    }
+  }
+
+  // Feed complete «موسوعة الأم» (14 verified studies + 12 Duas) into Rafiqi's memory
+  const asksMotherEnc =
+    fuzzyContainsPhrase(normRaw, 'موسوعه الام') ||
+    fuzzyContainsPhrase(normRaw, 'بر الام') ||
+    fuzzyContainsPhrase(normRaw, 'بر الوالده') ||
+    fuzzyContainsPhrase(normRaw, 'بر الوالدين') ||
+    fuzzyContainsPhrase(normRaw, 'حق الام') ||
+    fuzzyContainsPhrase(normRaw, 'امك ثم امك') ||
+    fuzzyContainsPhrase(normRaw, 'دعاء للام') ||
+    fuzzyContainsPhrase(normRaw, 'ادعيه للام') ||
+    fuzzyContainsPhrase(normRaw, 'الام المتوفاه') ||
+    fuzzyContainsPhrase(normRaw, 'عقوق الامهات') ||
+    fuzzyContainsPhrase(normRaw, 'اويس القرني') ||
+    rawLower.includes('mother encyclopedia') ||
+    rawLower.includes('honoring mother') ||
+    rawLower.includes('dua for mother');
+
+  for (const st of MOTHER_STUDIES) {
+    const pillar = getMotherPillarById(st.pillarId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${st.titleAr} ${st.titleEn} ${pillar?.titleAr || ''}`,
+      subtitle: `${st.subtitleAr} ${st.subtitleEn} ${st.sourceNoteAr}`,
+      body: `${st.sections.map((s) => `${s.headingAr} ${s.bodyAr} ${s.bodyEn}`).join(' ')} ${st.keywords.join(' ')}`,
+    });
+    const sc = (m?.score || 0) + (asksMotherEnc ? 22 : 0);
+    if (sc >= (mode === 'high_priority' ? 34 : 24)) {
+      const firstVerse = st.quranEvidence[0];
+      newEncHits.push({
+        id: `tool:mother-study:${st.id}`,
+        kind: 'entry',
+        ...(firstVerse
+          ? { surahNumber: firstVerse.surahNumber, ayahNumber: firstVerse.ayahNumber }
+          : {}),
+        sectionLabel: isAr
+          ? `موسوعة الأم · ${pillar?.titleAr || ''}`
+          : `Encyclopedia of the Mother · ${pillar?.titleEn || ''}`,
+        reference: isAr ? `${st.titleAr} (${st.sourceNoteAr})` : `${st.titleEn} (${st.sourceNoteEn})`,
+        snippet: trimClean(
+          isAr ? st.sections[0]?.bodyAr || st.subtitleAr : st.sections[0]?.bodyEn || st.subtitleEn,
+          320
+        ),
+        route: { view: 'encyclopedia', slug: 'mother', branchId: st.id },
+        score: sc + (asksMotherEnc ? 16 : 9),
+        introAr: 'إليك من «موسوعة الأم» الموثّقة على المنهج الأزهري الوسطي:',
+        introEn: 'Here from the verified “Encyclopedia of the Mother”:',
+      });
+    }
+  }
+
+  for (const dua of MOTHER_DUAS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${dua.titleAr} ${dua.titleEn}`,
+      subtitle: `${dua.referenceAr} ${dua.referenceEn}`,
+      body: `${dua.textAr} ${dua.textEn}`,
+    });
+    const sc = (m?.score || 0) + (asksMotherEnc ? 18 : 0);
+    if (sc >= (mode === 'high_priority' ? 34 : 24)) {
+      newEncHits.push({
+        id: `tool:mother-dua:${dua.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'موسوعة الأم · أدعية للأم' : 'Encyclopedia of the Mother · Duas',
+        reference: isAr ? `${dua.titleAr} (${dua.referenceAr})` : `${dua.titleEn} (${dua.referenceEn})`,
+        snippet: trimClean(isAr ? dua.textAr : dua.textEn, 300),
+        route: { view: 'encyclopedia', slug: 'mother', branchId: 'mother-duas' },
+        score: sc + (asksMotherEnc ? 15 : 8),
+        introAr: 'إليك هذا الدعاء الجامع للأم من «موسوعة الأم»:',
+        introEn: 'Here is a verified supplication for the mother from the “Encyclopedia of the Mother”:',
       });
     }
   }

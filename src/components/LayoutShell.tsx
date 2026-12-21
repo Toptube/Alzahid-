@@ -293,7 +293,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         ? new Set(activeChildMode.allowedSlugs)
         : null;
     const orderedAll = [...ENCYCLOPEDIAS]
-      .filter((e) => !hiddenSet.has(e.id) && (!childAllowed || childAllowed.has(e.id)))
+      .filter(
+        (e) =>
+          e.id !== 'global-search' &&
+          !hiddenSet.has(e.id) &&
+          (!childAllowed || childAllowed.has(e.id))
+      )
       .sort((a, b) => (orderMap.get(a.id) ?? a.order + 100) - (orderMap.get(b.id) ?? b.order + 100));
 
     return settings.menu.groupOrder
@@ -980,6 +985,72 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   tr: 'Sahih Dualar',
                                   id: 'Kumpulan Doa Shahih',
                                   it: 'Suppliche Autentiche',
+                                },
+                                'shaarawi-duas': {
+                                  ar: 'أدعية الشيخ الشعراوي',
+                                  en: 'Sheikh Al-Shaarawi Duas',
+                                  es: 'Súplicas del Sheij Al-Shaarawi',
+                                  fr: 'Invocations du Cheikh Al-Chaarawi',
+                                  nl: 'Smeekbeden van Sjeik Al-Shaarawi',
+                                  de: 'Bittgebete von Scheich Al-Schaarawi',
+                                  tr: 'Şeyh Şa’râvî Duaları',
+                                  id: 'Doa Syekh Al-Sya’rawi',
+                                  it: 'Suppliche dello Sceicco Al-Shaarawi',
+                                },
+                                'shaarawi-signs': {
+                                  ar: '١. الإمام الشعراوي — علامات الساعة',
+                                  en: '1. Imam Al-Shaarawi — Signs of the Hour',
+                                  es: '1. Imam Al-Shaarawi — Señales de la Hora',
+                                  fr: '1. Imam Al-Chaarawi — Signes de l’Heure',
+                                  nl: '1. Imam Al-Shaarawi — Tekenen van het Uur',
+                                  de: '1. Imam Al-Schaarawi — Zeichen der Stunde',
+                                  tr: '1. İmam Şa’râvî — Kıyamet Alametleri',
+                                  id: '1. Imam Al-Sya’rawi — Tanda Kiamat',
+                                  it: '1. Imam Al-Shaarawi — Segni dell’Ora',
+                                },
+                                'hassan-ahdath': {
+                                  ar: '٢. الشيخ محمد حسان — أحداث النهاية',
+                                  en: '2. Sheikh M. Hassan — Ahdath Al-Nihaya',
+                                  es: '2. Sheij M. Hassan — Eventos del Fin',
+                                  fr: '2. Cheikh M. Hassan — Événements de la Fin',
+                                  nl: '2. Sjeik M. Hassan — Gebeurtenissen van het Einde',
+                                  de: '2. Scheich M. Hassan — Ereignisse des Endes',
+                                  tr: '2. Şeyh M. Hassan — Kıyamet Olayları',
+                                  id: '2. Syekh M. Hassan — Peristiwa Akhir Zaman',
+                                  it: '2. Sheikh M. Hassan — Eventi della Fine',
+                                },
+                                'kafi-akhira': {
+                                  ar: '٣. د. عمر عبد الكافي — الموسوعة الكاملة (٩٥)',
+                                  en: '3. Dr. Omar Abdel-Kafy — Complete (95)',
+                                  es: '3. Dr. Omar Abdel-Kafy — Biblioteca (95)',
+                                  fr: '3. Dr. Omar Abdel-Kafy — Intégrale (95)',
+                                  nl: '3. Dr. Omar Abdel-Kafy — Volledig (95)',
+                                  de: '3. Dr. Omar Abdel-Kafy — Gesamtwerk (95)',
+                                  tr: '3. Dr. Ömer Abdülkafi — Külliyat (95)',
+                                  id: '3. Dr. Umar Abdul Kafi — Lengkap (95)',
+                                  it: '3. Dr. Omar Abdel-Kafy — Completa (95)',
+                                },
+                                timeline: {
+                                  ar: 'الخريطة الزمنية البصرية التفاعلية',
+                                  en: 'Interactive Visual Timeline',
+                                  es: 'Línea de Tiempo Interactiva',
+                                  fr: 'Frise Chronologique Interactive',
+                                  nl: 'Interactieve Tijdlijn',
+                                  de: 'Interaktive Zeitleiste',
+                                  tr: 'İnteraktif Zaman Çizelgesi',
+                                  id: 'Peta Waktu Interaktif',
+                                  it: 'Linea Temporale Interattiva',
+                                },
+                                myths: {
+                                  ar: 'موسوعة «صحيح أم شائعة؟»',
+                                  en: '“Authentic or Myth?” Fact-Check',
+                                  es: '«¿Auténtico o Mito?»',
+                                  fr: '« Authentique ou Mythe ? »',
+                                  nl: '“Authentiek of Mythe?”',
+                                  de: '„Authentisch oder Mythos?“',
+                                  tr: '«Sahih mi, Söylenti mi?»',
+                                  id: '“Shahih atau Mitos?”',
+                                  it: '«Autentico o Mito?»',
                                 },
                                 nawawi: {
                                   ar: 'الأربعون النووية مشروحة (٤٢ حديثاً)',
@@ -2048,17 +2119,31 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-secondary)]">
                 <button
                   type="button"
-                  onClick={() => navigate({ view: 'methodology', tab: 'layers' })}
+                  onClick={() => navigate({ view: 'methodology', tab: 'charter' })}
                   className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
                 >
-                  {t.footer.methodologyLink}
+                  {lang === 'ar' ? 'المنهج والتوثيق' : 'Methodology'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate({ view: 'methodology', tab: 'design' })}
+                  onClick={() => navigate({ view: 'methodology', tab: 'terms' })}
                   className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
                 >
-                  {t.footer.designSystemLink}
+                  {lang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'methodology', tab: 'privacy' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'methodology', tab: 'rights' })}
+                  className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  {lang === 'ar' ? 'حقوق الملكية' : 'Intellectual Property'}
                 </button>
                 <button
                   type="button"

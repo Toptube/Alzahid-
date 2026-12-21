@@ -8,8 +8,10 @@ import {
   GitBranch,
   Globe,
   Headphones,
+  Heart,
   HeartHandshake,
   Home,
+  Hourglass,
   Landmark,
   Library,
   MessageSquareQuote,
@@ -57,6 +59,8 @@ export const EncyclopediaIcon: React.FC<EncyclopediaIconProps> = ({
       return <Headphones className={className} aria-hidden="true" />;
     case 'library':
       return <Library className={className} aria-hidden="true" />;
+    case 'heart':
+      return <Heart className={className} aria-hidden="true" />;
     case 'heart-handshake':
       return <HeartHandshake className={className} aria-hidden="true" />;
     case 'shield':
@@ -69,6 +73,8 @@ export const EncyclopediaIcon: React.FC<EncyclopediaIconProps> = ({
       return <Globe className={className} aria-hidden="true" />;
     case 'flame':
       return <Flame className={className} aria-hidden="true" />;
+    case 'hourglass':
+      return <Hourglass className={className} aria-hidden="true" />;
     case 'sprout':
       return <Sprout className={className} aria-hidden="true" />;
     case 'palette':

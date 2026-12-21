@@ -24,6 +24,11 @@ import {
   recordReadingProgress,
   syncReadingProgressFromCloud,
 } from './lib/readingProgressService';
+import {
+  installGlobalAudioGuard,
+  stopAllPageAudio,
+} from './lib/globalAudioCoordinator';
+import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
@@ -95,6 +100,17 @@ const AppRouter: React.FC = () => {
             : route.view === 'custom_page'
               ? `page/${route.slug}`
               : route.view;
+
+  // Enforce global single-audio exclusivity and stop page-scoped audio on every navigation
+  useEffect(() => {
+    installGlobalAudioGuard();
+  }, []);
+
+  const fullNavigationKey = buildCleanPath(route);
+  useEffect(() => {
+    stopAllPageAudio(false);
+    stopOfflineSpeech();
+  }, [fullNavigationKey]);
 
   // Hydrate cloud-synced "Continue Where You Left Off" checkpoints once verified user signs in
   useEffect(() => {

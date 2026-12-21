@@ -9,6 +9,17 @@ export interface StudioCardTransferPayload {
   isQuranText?: boolean;
   /** Protects verified Quranic verses, Hadiths, and Prophet identity cards from text edits in Studio */
   lockedContent?: boolean;
+  /** Optional authentic audio track (e.g. Sheikh Al-Shaarawi's real voice) for Studio Video export */
+  audioUrl?: string;
+  /** Optional fallback mirror URL for the audio track */
+  fallbackAudioUrl?: string;
+  /** Display label for the attached audio track */
+  audioLabelAr?: string;
+  audioLabelEn?: string;
+  /** Approximate audio duration in seconds */
+  audioDurationSec?: number;
+  /** Hint to Studio that the user clicked Video export directly */
+  preferVideoMode?: boolean;
 }
 
 let lastQueuedCard: { payload: StudioCardTransferPayload; queuedAt: number } | null = null;
@@ -71,4 +82,3 @@ export function clearLastQueuedStudioCard(): void {
     // ignore
   }
 }
-

@@ -26,6 +26,14 @@ import { NAWAWI_FORTY_EXPLAINED } from '../data/nawawiFortyData';
 import { AUTHENTIC_HADITH_QUDSI } from '../data/hadithQudsiData';
 import { RIYAD_SALIHIN_HADITHS } from '../data/riyadSalihinData';
 import { COMPREHENSIVE_VERIFIED_DUAS } from '../data/comprehensiveDuasData';
+import { SHAARAWI_DUAS } from '../data/shaarawiDuasData';
+import { QURAN_ENGINEERING_TREATISES } from '../data/quranEngineeringData';
+import {
+  ALL_SIGNS_EPISODES,
+  SIGNS_MYTHS_ENTRIES,
+  SIGNS_TIMELINE_NODES,
+  getSignsScholarById,
+} from '../data/signsOfHourData';
 import { SCHOLARS_ENCYCLOPEDIAS, getScholarAllChapters } from '../data/scholarsRegistry';
 import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
@@ -899,6 +907,122 @@ export function resolveFullContentFromFinding(
       title,
       displayText: `🤲 ${title}\n\n${text}\n\n• ${isAr ? matchedDua.sourceAr : matchedDua.sourceEn}${note ? `\n• ${note}` : ''}`,
       segments,
+      route,
+    };
+  }
+
+  // 6b. Sheikh Al-Shaarawi Supplications match
+  const matchedShaarawi = SHAARAWI_DUAS.find(
+    (sd) =>
+      finding.id.includes(sd.id) ||
+      hay.includes(normalizeMatch(sd.titleAr)) ||
+      (sd.textAr.length > 22 && hay.includes(normalizeMatch(sd.textAr.slice(0, 32))))
+  );
+  if (matchedShaarawi) {
+    const title = isAr ? matchedShaarawi.titleAr : matchedShaarawi.titleEn;
+    const text = isAr ? matchedShaarawi.textAr : matchedShaarawi.textEn;
+    const ctx = isAr ? matchedShaarawi.contextAr : matchedShaarawi.contextEn;
+    return {
+      title,
+      displayText: `🤲 ${title}\n\n${matchedShaarawi.textAr}${!isAr ? `\n\n${matchedShaarawi.textEn}` : ''}\n\n• ${isAr ? 'فضيلة الإمام الشيخ محمد متولي الشعراوي رحمه الله' : 'Imam Muhammad Metwalli Al-Shaarawi'}\n• ${ctx}`,
+      segments: [
+        { kind: 'tts', text: title, lang: locale, style: 'dua' },
+        ...splitLongNarration(text, locale, 'dua'),
+      ],
+      route,
+    };
+  }
+
+  // 6c. Quran Architecture & Precision (هندسة وإحكام القرآن الكريم) match
+  const matchedEngineering = QURAN_ENGINEERING_TREATISES.find(
+    (tr) =>
+      finding.id.includes(tr.id) ||
+      hay.includes(normalizeMatch(tr.titleAr)) ||
+      hay.includes(normalizeMatch(tr.bookProvenance.bookTitleAr))
+  );
+  if (matchedEngineering) {
+    const title = isAr ? matchedEngineering.titleAr : matchedEngineering.titleEn;
+    const book = isAr
+      ? `${matchedEngineering.bookProvenance.bookTitleAr} — ${matchedEngineering.bookProvenance.authorAr}`
+      : `${matchedEngineering.bookProvenance.bookTitleEn} — ${matchedEngineering.bookProvenance.authorEn}`;
+    const summary = isAr
+      ? matchedEngineering.executiveSummaryAr
+      : matchedEngineering.executiveSummaryEn;
+    const laws = (
+      isAr ? matchedEngineering.establishedLawsAr : matchedEngineering.establishedLawsEn
+    )
+      .map((l) => `• ${l}`)
+      .join('\n');
+    return {
+      title,
+      displayText: `📘 ${title}\n(${book})\n\n${summary}\n\n${laws}`,
+      segments: [
+        { kind: 'tts', text: `${title}. ${book}.`, lang: locale, style: 'scholar' },
+        ...splitLongNarration(summary, locale, 'scholar'),
+      ],
+      route,
+    };
+  }
+
+  // 6d. Major & Minor Signs of the Hour (علامات يوم القيامة الكبرى والصغرى) match
+  const matchedSignEp = ALL_SIGNS_EPISODES.find(
+    (ep) =>
+      finding.id.includes(ep.id) ||
+      hay.includes(normalizeMatch(ep.titleAr)) ||
+      (ep.titleEn.length > 10 && hay.includes(normalizeMatch(ep.titleEn)))
+  );
+  if (matchedSignEp) {
+    const scholar = getSignsScholarById(matchedSignEp.scholarId);
+    const title = isAr ? matchedSignEp.titleAr : matchedSignEp.titleEn;
+    const body = isAr ? matchedSignEp.writtenParagraphsAr.join('\n\n') : matchedSignEp.summaryEn;
+    const scholarLabel = isAr ? scholar?.nameAr || '' : scholar?.nameEn || '';
+    const qVerse = matchedSignEp.quranRefs[0];
+    return {
+      title,
+      displayText: `⏳ ${title}\n(${scholarLabel} — ${isAr ? matchedSignEp.sourceNoteAr : matchedSignEp.seriesPart?.labelEn || ''})\n\n${body}${qVerse ? `\n\n﴿${qVerse.ayahTextAr}﴾ [${qVerse.surahNameAr}: ${qVerse.ayahNumber}]` : ''}`,
+      segments: [
+        { kind: 'tts', text: `${title}. ${scholarLabel}.`, lang: locale, style: 'scholar' },
+        ...splitLongNarration(body, locale, 'scholar'),
+      ],
+      route,
+    };
+  }
+
+  const matchedTimelineNode = SIGNS_TIMELINE_NODES.find(
+    (n) => finding.id.includes(n.id) || hay.includes(normalizeMatch(n.titleAr))
+  );
+  if (matchedTimelineNode) {
+    const title = isAr ? matchedTimelineNode.titleAr : matchedTimelineNode.titleEn;
+    const body = isAr
+      ? matchedTimelineNode.detailedExplanationAr.join('\n\n')
+      : matchedTimelineNode.detailedExplanationEn;
+    return {
+      title,
+      displayText: `${title}\n\n${body}\n\n${matchedTimelineNode.hadithRef.textAr}\n— ${isAr ? matchedTimelineNode.hadithRef.sourceAr : matchedTimelineNode.hadithRef.sourceEn}`,
+      segments: [
+        { kind: 'tts', text: title, lang: locale, style: 'scholar' },
+        ...splitLongNarration(body, locale, 'scholar'),
+      ],
+      route,
+    };
+  }
+
+  const matchedMyth = SIGNS_MYTHS_ENTRIES.find(
+    (m) => finding.id.includes(m.id) || hay.includes(normalizeMatch(m.claimAr))
+  );
+  if (matchedMyth) {
+    const title = isAr ? matchedMyth.claimAr : matchedMyth.claimEn;
+    const verdict = isAr ? matchedMyth.verdictLabelAr : matchedMyth.verdictLabelEn;
+    const body = isAr
+      ? `${matchedMyth.scholarRulingAr}\n\n${matchedMyth.truthAr.join('\n\n')}`
+      : `${matchedMyth.scholarRulingEn}\n\n${matchedMyth.truthEn}`;
+    return {
+      title,
+      displayText: `${title}\n(${verdict})\n\n${body}\n\n${matchedMyth.authenticProofAr}\n— ${matchedMyth.authenticSourceAr}`,
+      segments: [
+        { kind: 'tts', text: `${title}. ${verdict}.`, lang: locale, style: 'scholar' },
+        ...splitLongNarration(body, locale, 'scholar'),
+      ],
       route,
     };
   }

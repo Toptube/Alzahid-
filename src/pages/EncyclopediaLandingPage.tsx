@@ -72,6 +72,14 @@ const YaqeenProofsWorkspace = lazyWithRetry(() =>
 const MiraclesEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/miracles/MiraclesEncyclopediaWorkspace').then((m) => ({ default: m.MiraclesEncyclopediaWorkspace }))
 );
+const SignsOfTheHourWorkspace = lazyWithRetry(() =>
+  import('../components/signs/SignsOfTheHourWorkspace').then((m) => ({ default: m.SignsOfTheHourWorkspace }))
+);
+const MotherEncyclopediaWorkspace = lazyWithRetry(() =>
+  import('../components/mother/MotherEncyclopediaWorkspace').then((m) => ({
+    default: m.MotherEncyclopediaWorkspace,
+  }))
+);
 const ScholarsDirectoryWorkspace = lazyWithRetry(() =>
   import('../components/scholars/ScholarsDirectoryWorkspace').then((m) => ({ default: m.ScholarsDirectoryWorkspace }))
 );
@@ -128,7 +136,10 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
   const [entrySearch, setEntrySearch] = useState('');
   const [showOverviewDrawer, setShowOverviewDrawer] = useState(false);
   const [selectedAgeTrackId, setSelectedAgeTrackId] = useState<string | null>(null);
-  const effectiveSlug = slug === 'scholars' ? 'library' : slug;
+  const effectiveSlug =
+    slug === 'scholars' ? 'library' : slug === 'quran-engineering' ? 'miracles' : slug;
+  const effectiveInitialBranchId =
+    slug === 'quran-engineering' ? initialBranchId || 'miracles-quran-engineering' : initialBranchId;
   const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat'>('rare-concerts');
   const [hubResetKey, setHubResetKey] = useState(0);
   const [justSavedEnc, setJustSavedEnc] = useState(false);
@@ -451,9 +462,21 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
       {slug === 'yaqeen' && (
         <YaqeenProofsWorkspace key={`yaqeen_${hubResetKey}`} initialBranchId={initialBranchId} />
       )}
-      {slug === 'miracles' && (
+      {effectiveSlug === 'miracles' && (
         <MiraclesEncyclopediaWorkspace
           key={`miracles_${hubResetKey}`}
+          initialBranchId={effectiveInitialBranchId}
+        />
+      )}
+      {slug === 'signs-of-hour' && (
+        <SignsOfTheHourWorkspace
+          key={`signs_${hubResetKey}`}
+          initialBranchId={initialBranchId}
+        />
+      )}
+      {slug === 'mother' && (
+        <MotherEncyclopediaWorkspace
+          key={`mother_${hubResetKey}`}
           initialBranchId={initialBranchId}
         />
       )}
@@ -554,7 +577,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
         slug !== 'adhkar' &&
         slug !== 'seerah' &&
         slug !== 'yaqeen' &&
-        slug !== 'miracles' &&
+        effectiveSlug !== 'miracles' &&
+        slug !== 'signs-of-hour' &&
+        slug !== 'mother' &&
         slug !== 'tazkiyah' &&
         slug !== 'family' &&
         slug !== 'woman' &&

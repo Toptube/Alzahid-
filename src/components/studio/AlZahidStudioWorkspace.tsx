@@ -8,15 +8,19 @@ import {
   Check,
   Copy,
   Download,
+  Film,
   ImagePlus,
   Loader2,
   Lock,
   Palette,
+  Pause,
+  Play,
   RefreshCw,
   Share2,
   SlidersHorizontal,
   Trash2,
   Type,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -34,6 +38,10 @@ import {
   type StudioQuoteCategory,
 } from '../../data/studioPresets';
 import { exportStudioCardBlob, renderStudioCardToCanvas } from '../../lib/studioCardRenderer';
+import {
+  exportStudioCardVideo,
+  isStudioVideoExportSupported,
+} from '../../lib/studioVideoExporter';
 import { requireSignedInForFeature } from '../../lib/guestAuthGate';
 import {
   clearLastQueuedStudioCard,
@@ -42,6 +50,14 @@ import {
   type StudioCardTransferPayload,
 } from '../../lib/studioBridge';
 import { DailyStatusCardPanel } from './DailyStatusCardPanel';
+
+interface StudioAttachedAudio {
+  audioUrl: string;
+  fallbackAudioUrl?: string;
+  labelAr: string;
+  labelEn: string;
+  durationSec?: number;
+}
 
 type EditorTab = 'content' | 'design' | 'typography';
 
@@ -127,6 +143,25 @@ export const AlZahidStudioWorkspace: React.FC = () => {
     loadSavedStudioDesigns()
   );
 
+  // Attached Authentic Audio Track (e.g. Sheikh Al-Shaarawi's real voice) for Studio Video export
+  const [attachedAudio, setAttachedAudio] = useState<StudioAttachedAudio | null>(() =>
+    initialPending?.audioUrl
+      ? {
+          audioUrl: initialPending.audioUrl,
+          fallbackAudioUrl: initialPending.fallbackAudioUrl,
+          labelAr: initialPending.audioLabelAr || 'تسجيل صوتي موثّق',
+          labelEn: initialPending.audioLabelEn || 'Verified Audio Track',
+          durationSec: initialPending.audioDurationSec,
+        }
+      : null
+  );
+  const [videoClipCap, setVideoClipCap] = useState<'full' | '30s'>('full');
+  const [exportingVideo, setExportingVideo] = useState<boolean>(false);
+  const [videoProgress, setVideoProgress] = useState<number>(0);
+  const [previewPlayingAudio, setPreviewPlayingAudio] = useState<boolean>(false);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const videoAbortRef = useRef<AbortController | null>(null);
+
   // Export & Feedback States
   const [exporting, setExporting] = useState<boolean>(false);
   const [sharing, setSharing] = useState<boolean>(false);
@@ -167,13 +202,26 @@ export const AlZahidStudioWorkspace: React.FC = () => {
         source: payload.source || prev.source,
         isQuranText: Boolean(payload.isQuranText),
         fontId: payload.isQuranText ? 'scheherazade' : prev.fontId,
+        formatId: payload.preferVideoMode ? 'story' : prev.formatId,
       }));
+      if (payload.audioUrl) {
+        setAttachedAudio({
+          audioUrl: payload.audioUrl,
+          fallbackAudioUrl: payload.fallbackAudioUrl,
+          labelAr: payload.audioLabelAr || 'تسجيل صوتي موثّق',
+          labelEn: payload.audioLabelEn || 'Verified Audio Track',
+          durationSec: payload.audioDurationSec,
+        });
+        setVideoClipCap((payload.audioDurationSec || 0) > 120 ? '30s' : 'full');
+      } else {
+        setAttachedAudio(null);
+      }
       // Automatically lock text whenever Quran, Hadith, or explicitly verified Prophet/Seerah content arrives
       const shouldLock =
         payload.lockedContent !== false &&
         (Boolean(payload.lockedContent) ||
           Boolean(payload.isQuranText) ||
-          /قرآن|سورة|حديث|البخاري|مسلم|نبي|رسول|الأنبياء|السيرة|Quran|Hadith|Prophet/i.test(
+          /قرآن|سورة|حديث|البخاري|مسلم|نبي|رسول|الأنبياء|السيرة|الشعراوي|Quran|Hadith|Prophet|Shaarawi/i.test(
             `${payload.kicker} ${payload.source}`
           ));
       setIsContentLocked(shouldLock);
@@ -181,12 +229,16 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       setActiveTab('design');
       showToast(
         isAr
-          ? shouldLock
-            ? 'تم تجهيز النص الموثّق في الاستوديو (محمي من التعديل) — اختر التصميم وحمّل بطاقتك ✓'
-            : 'تم تجهيز النص المطلوب في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
-          : shouldLock
-          ? 'Verified text loaded (protected from editing) — choose your design & download ✓'
-          : 'Your selected text is loaded in Studio — pick a theme & download ✓'
+          ? payload.audioUrl
+            ? 'تم تجهيز الدعاء والصوت الأصلي في الاستوديو — صدّره كصورة HD أو فيديو بالصوت ✓'
+            : shouldLock
+              ? 'تم تجهيز النص الموثّق في الاستوديو (محمي من التعديل) — اختر التصميم وحمّل بطاقتك ✓'
+              : 'تم تجهيز النص المطلوب في الاستوديو — اختر السمة والمقاس وحمّل بطاقتك ✓'
+          : payload.audioUrl
+            ? 'Supplication & original voice loaded in Studio — export as HD Image or Audio Video ✓'
+            : shouldLock
+              ? 'Verified text loaded (protected from editing) — choose your design & download ✓'
+              : 'Your selected text is loaded in Studio — pick a theme & download ✓'
       );
     };
 
@@ -240,6 +292,117 @@ export const AlZahidStudioWorkspace: React.FC = () => {
       active = false;
     };
   }, [config, customBgImg]);
+
+  // Clean up preview audio & video export abort controller on unmount
+  useEffect(() => {
+    return () => {
+      videoAbortRef.current?.abort();
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current.removeAttribute('src');
+        previewAudioRef.current.load();
+      }
+    };
+  }, []);
+
+  const stopPreviewAudio = () => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+    }
+    setPreviewPlayingAudio(false);
+  };
+
+  const handleTogglePreviewAudio = async () => {
+    if (!attachedAudio) return;
+    if (previewPlayingAudio && previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      setPreviewPlayingAudio(false);
+      return;
+    }
+    if (!previewAudioRef.current) {
+      previewAudioRef.current = new Audio();
+    }
+    const audio = previewAudioRef.current;
+    const targetSrc = `/api/stream-proxy?url=${encodeURIComponent(attachedAudio.audioUrl)}`;
+    if (audio.src !== window.location.origin + targetSrc) {
+      audio.src = targetSrc;
+      audio.onended = () => setPreviewPlayingAudio(false);
+      audio.onerror = () => {
+        if (attachedAudio.fallbackAudioUrl && !audio.src.includes(encodeURIComponent(attachedAudio.fallbackAudioUrl))) {
+          audio.src = `/api/stream-proxy?url=${encodeURIComponent(attachedAudio.fallbackAudioUrl)}`;
+          void audio.play().catch(() => setPreviewPlayingAudio(false));
+        } else {
+          setPreviewPlayingAudio(false);
+        }
+      };
+    }
+    try {
+      await audio.play();
+      setPreviewPlayingAudio(true);
+    } catch {
+      setPreviewPlayingAudio(false);
+    }
+  };
+
+  const handleExportVideo = async () => {
+    if (!attachedAudio) return;
+    if (!requireSignedInForFeature('studio')) return;
+    if (!isStudioVideoExportSupported()) {
+      showToast(
+        isAr
+          ? 'تصدير الفيديو غير مدعوم في هذا المتصفح — يمكنك تنزيل الصورة HD.'
+          : 'Video export is not supported in this browser — you can download HD PNG.'
+      );
+      return;
+    }
+    stopPreviewAudio();
+    const ac = new AbortController();
+    videoAbortRef.current = ac;
+    setExportingVideo(true);
+    setVideoProgress(5);
+    try {
+      const result = await exportStudioCardVideo({
+        config,
+        customBgImage: customBgImg,
+        audioUrl: attachedAudio.audioUrl,
+        fallbackAudioUrl: attachedAudio.fallbackAudioUrl,
+        maxDurationSec: videoClipCap === '30s' ? 30 : 120,
+        onProgress: (pct) => setVideoProgress(pct),
+        signal: ac.signal,
+      });
+      const url = URL.createObjectURL(result.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `al-zahid-video-${config.formatId}-${Date.now()}.${result.ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(
+        isAr
+          ? `تم تنزيل الفيديو بالصوت بنجاح (${result.ext.toUpperCase()}) ✓`
+          : `Audio video downloaded successfully (${result.ext.toUpperCase()}) ✓`
+      );
+    } catch (err) {
+      if ((err as Error)?.message !== 'aborted') {
+        showToast(
+          isAr
+            ? 'تعذّر تصدير الفيديو حالياً — تأكد من الاتصال وحاول مجدداً.'
+            : 'Could not export video right now — please check connection and retry.'
+        );
+      }
+    } finally {
+      setExportingVideo(false);
+      setVideoProgress(0);
+      videoAbortRef.current = null;
+    }
+  };
+
+  const handleCancelVideoExport = () => {
+    videoAbortRef.current?.abort();
+    setExportingVideo(false);
+    setVideoProgress(0);
+  };
 
   const handleFetchVerifiedAyah = async () => {
     const maxAyahs = selectedSurahMeta.ayahCount;
@@ -475,11 +638,113 @@ export const AlZahidStudioWorkspace: React.FC = () => {
           </div>
 
           {/* Primary Export & Share Action Bar */}
-          <div className="space-y-2.5 pt-2 border-t border-[var(--border-hairline)]">
+          <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+            {attachedAudio && (
+              <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePreviewAudio()}
+                      aria-label={previewPlayingAudio ? 'Pause' : 'Play'}
+                      className="w-8 h-8 rounded-full bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90"
+                    >
+                      {previewPlayingAudio ? (
+                        <Pause className="w-3.5 h-3.5" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 ms-0.5" />
+                      )}
+                    </button>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1">
+                        <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isAr ? 'الصوت المرفق للفيديو' : 'Attached Video Audio'}</span>
+                      </div>
+                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {isAr ? attachedAudio.labelAr : attachedAudio.labelEn}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={exportingVideo}
+                      onClick={() => setVideoClipCap('30s')}
+                      className={`h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        videoClipCap === '30s'
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {isAr ? 'حالة ٣٠ ثانية' : '30s Status'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingVideo}
+                      onClick={() => setVideoClipCap('full')}
+                      className={`h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        videoClipCap === 'full'
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {isAr ? 'الدعاء كامل' : 'Full Audio'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopPreviewAudio();
+                        setAttachedAudio(null);
+                      }}
+                      title={isAr ? 'إزالة الصوت' : 'Remove audio'}
+                      className="h-7 w-7 rounded-lg border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {exportingVideo ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--zahed-gold)] transition-all duration-200"
+                        style={{ width: `${videoProgress}%` }}
+                      />
+                    </div>
+                    <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                      {videoProgress}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCancelVideoExport}
+                      className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'إلغاء' : 'Cancel'}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleExportVideo()}
+                    className="w-full h-11 px-4 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 transition-opacity"
+                  >
+                    <Film className="w-4 h-4 shrink-0" />
+                    <span>
+                      {isAr
+                        ? 'تنزيل فيديو بالصوت الأصلي (MP4 / WebM)'
+                        : 'Download Video with Authentic Voice'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
-                disabled={exporting}
+                disabled={exporting || exportingVideo}
                 onClick={handleDownloadPng}
                 className="col-span-2 sm:col-span-2 h-11 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-60 transition-opacity"
               >
@@ -493,7 +758,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
 
               <button
                 type="button"
-                disabled={sharing}
+                disabled={sharing || exportingVideo}
                 onClick={handleShareCard}
                 className="h-11 px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >

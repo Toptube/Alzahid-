@@ -234,13 +234,19 @@ function loadCachedCmsSnapshot(): {
       publishedPages?: CmsPageRecord[];
     };
     if (!parsed || typeof parsed !== 'object') return null;
+    const mergedMenu = { ...DEFAULT_CMS_MENU, ...(parsed.settings?.menu || {}) };
+    if (Array.isArray(mergedMenu.encyclopediaOrder)) {
+      mergedMenu.encyclopediaOrder = mergedMenu.encyclopediaOrder.filter(
+        (id) => id !== 'quran-engineering'
+      );
+    }
     return {
       settings: parsed.settings
         ? {
             ...DEFAULT_CMS_SETTINGS,
             ...parsed.settings,
             theme: { ...DEFAULT_CMS_THEME, ...(parsed.settings.theme || {}) },
-            menu: { ...DEFAULT_CMS_MENU, ...(parsed.settings.menu || {}) },
+            menu: mergedMenu,
             globalButtons: Array.isArray(parsed.settings.globalButtons)
               ? parsed.settings.globalButtons
               : [],
@@ -432,9 +438,31 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 nextOrder.push('miracles');
               }
             }
+            if (!nextOrder.includes('signs-of-hour')) {
+              const miraclesIdx = nextOrder.indexOf('miracles');
+              if (miraclesIdx >= 0) {
+                nextOrder.splice(miraclesIdx + 1, 0, 'signs-of-hour');
+              } else {
+                nextOrder.push('signs-of-hour');
+              }
+            }
+            if (!nextOrder.includes('mother')) {
+              const womanIdx = nextOrder.indexOf('woman');
+              if (womanIdx >= 0) {
+                nextOrder.splice(womanIdx + 1, 0, 'mother');
+              } else {
+                nextOrder.push('mother');
+              }
+            }
             // Enforce canonical placement: Quran -> Tafsir -> Rare Recitations & Ibtihalat (audio) -> Adhkar -> Hadith -> Prophets -> Seerah
+            // Also strip deprecated standalone 'quran-engineering' (now integrated inside 'miracles')
             const filtered = nextOrder.filter(
-              (id) => id !== 'audio' && id !== 'adhkar' && id !== 'prophets' && id !== 'seerah'
+              (id) =>
+                id !== 'audio' &&
+                id !== 'adhkar' &&
+                id !== 'prophets' &&
+                id !== 'seerah' &&
+                id !== 'quran-engineering'
             );
             const tafsirIdx = filtered.indexOf('tafsir');
             if (tafsirIdx >= 0) {

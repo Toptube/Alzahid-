@@ -1,7 +1,7 @@
 import { ENCYCLOPEDIA_MAP } from '../data/encyclopedias';
 import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import type { AppLocale } from '../i18n/languages';
-import type { AccountTab, AdminTab, AppRoute } from '../types/zahed';
+import type { AccountTab, AdminTab, AppRoute, MethodologyTab } from '../types/zahed';
 
 const ENCYCLOPEDIA_SLUG_SET = new Set<string>([
   ...Object.keys(ENCYCLOPEDIA_MAP),
@@ -10,7 +10,16 @@ const ENCYCLOPEDIA_SLUG_SET = new Set<string>([
   'global-search',
 ]);
 
-const VALID_METHODOLOGY_TABS = new Set(['layers', 'review', 'ethics', 'design']);
+const VALID_METHODOLOGY_TABS = new Set<MethodologyTab>([
+  'charter',
+  'ethics',
+  'rights',
+  'terms',
+  'privacy',
+  'layers',
+  'review',
+  'design',
+]);
 const VALID_ACCOUNT_TABS = new Set<AccountTab>([
   'profile',
   'family',
@@ -138,12 +147,26 @@ export function parseHrefToRoute(rawInput: string): AppRoute {
     return { view: 'custom_page', slug: segments[1] };
   }
 
-  if (first === 'methodology') {
-    const rawTab = (segments[1] || params.get('tab') || 'layers').toLowerCase();
-    const tab = VALID_METHODOLOGY_TABS.has(rawTab)
-      ? (rawTab as 'layers' | 'review' | 'ethics' | 'design')
-      : 'layers';
-    return { view: 'methodology', tab };
+  if (first === 'privacy' || first === 'privacy-policy') {
+    return { view: 'methodology', tab: 'privacy' };
+  }
+  if (first === 'terms' || first === 'terms-of-use' || first === 'terms-and-conditions') {
+    return { view: 'methodology', tab: 'terms' };
+  }
+  if (first === 'intellectual-property' || first === 'copyright' || first === 'rights') {
+    return { view: 'methodology', tab: 'rights' };
+  }
+  if (first === 'methodology' || first === 'policies') {
+    const rawTab = (segments[1] || params.get('tab') || 'charter').toLowerCase() as MethodologyTab;
+    const normalized: MethodologyTab =
+      rawTab === 'layers' || rawTab === 'design'
+        ? 'charter'
+        : rawTab === 'review'
+        ? 'rights'
+        : VALID_METHODOLOGY_TABS.has(rawTab)
+        ? rawTab
+        : 'charter';
+    return { view: 'methodology', tab: normalized };
   }
 
   if (first === 'search') {
@@ -301,10 +324,17 @@ export function buildCleanPath(route: AppRoute): string {
       return `/entry/${encodeURIComponent(route.id)}`;
     case 'custom_page':
       return `/page/${encodeURIComponent(route.slug)}`;
-    case 'methodology':
-      return route.tab && route.tab !== 'layers'
-        ? `/methodology/${encodeURIComponent(route.tab)}`
+    case 'methodology': {
+      const normalized =
+        !route.tab || route.tab === 'charter' || route.tab === 'layers' || route.tab === 'design'
+          ? 'charter'
+          : route.tab === 'review'
+          ? 'rights'
+          : route.tab;
+      return normalized !== 'charter'
+        ? `/methodology/${encodeURIComponent(normalized)}`
         : '/methodology';
+    }
     case 'search':
       return route.query?.trim()
         ? `/search/${encodeURIComponent(route.query.trim())}`
@@ -469,8 +499,21 @@ export function getDocumentTitleForRoute(
     }
     case 'search':
       return isAr ? `البحث الشامل | ${brandName}` : `Global Search | ${brandName}`;
-    case 'methodology':
-      return isAr ? `منهجية التوثيق والأمانة | ${brandName}` : `Verification Methodology | ${brandName}`;
+    case 'methodology': {
+      if (route.tab === 'privacy') {
+        return isAr ? `سياسة الخصوصية | ${brandName}` : `Privacy Policy | ${brandName}`;
+      }
+      if (route.tab === 'terms') {
+        return isAr ? `الشروط والأحكام | ${brandName}` : `Terms & Conditions | ${brandName}`;
+      }
+      if (route.tab === 'rights' || route.tab === 'review') {
+        return isAr ? `حقوق الملكية الفكرية | ${brandName}` : `Intellectual Property | ${brandName}`;
+      }
+      if (route.tab === 'ethics') {
+        return isAr ? `ضوابط الخطاب والأخلاقيات | ${brandName}` : `Scholarly Ethics | ${brandName}`;
+      }
+      return isAr ? `المنهج الأزهري والتوثيق والسياسات | ${brandName}` : `Methodology & Legal Policies | ${brandName}`;
+    }
     case 'account':
       return isAr ? `حسابي وشجرة العائلة | ${brandName}` : `My Account | ${brandName}`;
     default:

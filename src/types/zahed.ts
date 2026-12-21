@@ -569,6 +569,16 @@ export interface ChatbotFeedbackRecord {
   createdAt: string;
 }
 
+export type MethodologyTab =
+  | 'charter'
+  | 'ethics'
+  | 'rights'
+  | 'terms'
+  | 'privacy'
+  | 'layers'
+  | 'review'
+  | 'design';
+
 export type AppRoute =
   | { view: 'home' }
   | { view: 'radio'; stationId?: string }
@@ -583,7 +593,7 @@ export type AppRoute =
   | { view: 'scholar'; scholarId: string; volumeId?: string; chapterId?: string }
   | { view: 'entry'; id: string }
   | { view: 'custom_page'; slug: string }
-  | { view: 'methodology'; tab?: 'layers' | 'review' | 'ethics' | 'design' }
+  | { view: 'methodology'; tab?: MethodologyTab }
   | { view: 'search'; query?: string }
   | { view: 'account'; tab?: AccountTab }
   | { view: 'admin'; tab?: AdminTab };

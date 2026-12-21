@@ -24,6 +24,15 @@ import {
   type MiraclesPillar,
   type MiraclesPillarId,
 } from '../../data/scientificMiraclesData';
+import {
+  getTreatiseById,
+  QURAN_ENGINEERING_TREATISES,
+  type QuranEngineeringTreatise,
+} from '../../data/quranEngineeringData';
+import {
+  QuranEngineeringIndex,
+  QuranEngineeringTreatiseReader,
+} from './QuranEngineeringTreatiseView';
 import { formatDigits } from '../../lib/arabicDigits';
 import { normalizeArabicText } from '../../lib/arabicSearch';
 import { useLiveTranslatedBatch } from '../../lib/liveTranslateClient';
@@ -35,12 +44,20 @@ import { SpeakArabicButton } from '../common/SpeakArabicButton';
 type MiraclesViewState =
   | { kind: 'hub' }
   | { kind: 'pillar'; pillar: MiraclesPillar }
-  | { kind: 'article'; pillar: MiraclesPillar; article: MiracleArticle };
+  | { kind: 'article'; pillar: MiraclesPillar; article: MiracleArticle }
+  | { kind: 'treatise'; pillar: MiraclesPillar; treatise: QuranEngineeringTreatise };
 
 function resolveMiraclesView(branchId?: string): MiraclesViewState {
   if (!branchId || branchId === 'all' || branchId === 'hub') return { kind: 'hub' };
   const directPillar = MIRACLES_PILLARS.find((p) => p.id === branchId);
   if (directPillar) return { kind: 'pillar', pillar: directPillar };
+  const directTreatise = getTreatiseById(branchId);
+  if (directTreatise) {
+    const parent =
+      MIRACLES_PILLARS.find((p) => p.id === 'miracles-quran-engineering') ||
+      MIRACLES_PILLARS[MIRACLES_PILLARS.length - 1];
+    return { kind: 'treatise', pillar: parent, treatise: directTreatise };
+  }
   const directArticle = MIRACLES_ARTICLES.find((a) => a.id === branchId);
   if (directArticle) {
     const parent =
@@ -64,6 +81,8 @@ function getPillarIcon(id: MiraclesPillarId) {
       return Scale;
     case 'miracles-sunnah':
       return BookOpenCheck;
+    case 'miracles-quran-engineering':
+      return Compass;
   }
 }
 
@@ -95,13 +114,33 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
     }
   };
 
-  // Search across all articles on Hub
+  // Search across all articles AND book-anchored Quran Engineering treatises on Hub
   const searchResults = useMemo(() => {
     const q = normalizeArabicText(searchQuery);
     if (!q) return [];
     return MIRACLES_ARTICLES.filter((a) => {
       const hay = normalizeArabicText(
         [a.titleAr, a.titleEn, a.subtitleAr, a.subtitleEn, a.scientificFactAr, ...a.keywords].join(' ')
+      );
+      return hay.includes(q);
+    });
+  }, [searchQuery]);
+
+  const treatiseSearchResults = useMemo(() => {
+    const q = normalizeArabicText(searchQuery);
+    if (!q) return [];
+    return QURAN_ENGINEERING_TREATISES.filter((t) => {
+      const hay = normalizeArabicText(
+        [
+          t.titleAr,
+          t.titleEn,
+          t.subtitleAr,
+          t.subtitleEn,
+          t.bookProvenance.bookTitleAr,
+          t.bookProvenance.authorAr,
+          t.executiveSummaryAr,
+          ...t.keywords,
+        ].join(' ')
       );
       return hay.includes(q);
     });
@@ -225,6 +264,30 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
         {/* Live Search Results (when user types a query) */}
         {searchQuery.trim() ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {treatiseSearchResults.map((tr) => (
+              <button
+                key={tr.id}
+                type="button"
+                onClick={() => openRoute(tr.id)}
+                className="text-start rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 transition-colors cursor-pointer flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-[var(--accent-secondary)]">
+                    {isAr ? tr.bookProvenance.bookTitleAr : tr.bookProvenance.bookTitleEn}
+                  </span>
+                  <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                    {isAr ? tr.titleAr : tr.titleEn}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                    {isAr ? tr.executiveSummaryAr : tr.executiveSummaryEn}
+                  </p>
+                </div>
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  <span>{isAr ? 'اقرأ المجلد المرجعي' : 'Read Reference Monograph'}</span>
+                  <ForwardArrow className="w-4 h-4" />
+                </div>
+              </button>
+            ))}
             {searchResults.map((article, idx) => (
               <button
                 key={article.id}
@@ -259,18 +322,25 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
             ))}
           </div>
         ) : (
-          /* 5 Pillars Gateway Grid */
+          /* Pillars Gateway Grid */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {MIRACLES_PILLARS.map((pillar) => {
               const Icon = getPillarIcon(pillar.id);
-              const count = MIRACLES_ARTICLES.filter((a) => a.pillarId === pillar.id).length;
+              const isEngineeringPillar = pillar.id === 'miracles-quran-engineering';
+              const count = isEngineeringPillar
+                ? QURAN_ENGINEERING_TREATISES.length
+                : MIRACLES_ARTICLES.filter((a) => a.pillarId === pillar.id).length;
               const txt = getPillarText(pillar);
               return (
                 <button
                   key={pillar.id}
                   type="button"
                   onClick={() => openRoute(pillar.id)}
-                  className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                  className={`text-start rounded-2xl border bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between gap-4 ${
+                    isEngineeringPillar
+                      ? 'border-[var(--accent-gold-line)] md:col-span-2'
+                      : 'border-[var(--border-hairline)]'
+                  }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--accent-secondary)]">
@@ -279,7 +349,12 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
                         <span>{ui.homeLabel}</span>
                       </span>
                       <span className="text-[var(--text-muted)]">
-                        {formatDigits(count, isAr)} {ui.articlesCount}
+                        {formatDigits(count, isAr)}{' '}
+                        {isEngineeringPillar
+                          ? isAr
+                            ? 'مجلدات مرجعية'
+                            : 'reference monographs'
+                          : ui.articlesCount}
                       </span>
                     </div>
                     <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
@@ -290,7 +365,13 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
                     </p>
                   </div>
                   <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                    <span>{ui.explorePillar}</span>
+                    <span>
+                      {isEngineeringPillar
+                        ? isAr
+                          ? 'تصفح المجلدات المرجعية'
+                          : 'Explore Reference Monographs'
+                        : ui.explorePillar}
+                    </span>
                     <ForwardArrow className="w-4 h-4 shrink-0" />
                   </div>
                 </button>
@@ -309,11 +390,17 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
   const currentTitle =
     view.kind === 'pillar'
       ? pillarTxt.title
-      : isAr
-        ? view.article.titleAr
-        : locale === 'en'
-          ? view.article.titleEn
-          : articleTranslated[0] || view.article.titleEn;
+      : view.kind === 'treatise'
+        ? isAr
+          ? view.treatise.titleAr
+          : view.treatise.titleEn
+        : isAr
+          ? view.article.titleAr
+          : locale === 'en'
+            ? view.article.titleEn
+            : articleTranslated[0] || view.article.titleEn;
+
+  const isLeafView = view.kind === 'article' || view.kind === 'treatise';
 
   return (
     <div className="space-y-5">
@@ -330,7 +417,7 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
             <Home className="w-3.5 h-3.5" />
             <span>{ui.homeLabel}</span>
           </button>
-          {view.kind === 'article' && (
+          {isLeafView && (
             <>
               <span className="text-[var(--text-muted)]">/</span>
               <button
@@ -349,17 +436,21 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
         <button
           type="button"
           onClick={() =>
-            view.kind === 'article' ? openRoute(view.pillar.id) : openRoute(undefined)
+            isLeafView ? openRoute(view.pillar.id) : openRoute(undefined)
           }
           className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-gold)] cursor-pointer shrink-0"
         >
           <BackArrow className="w-3.5 h-3.5" />
-          <span>{view.kind === 'article' ? ui.backToPillar : ui.backToHub}</span>
+          <span>{isLeafView ? ui.backToPillar : ui.backToHub}</span>
         </button>
       </nav>
 
-      {/* LEVEL 2: PILLAR ARTICLES INDEX */}
-      {view.kind === 'pillar' && (
+      {/* LEVEL 2: PILLAR INDEX (Book-Anchored Monographs for Quran Engineering OR Standard Pillar Articles) */}
+      {view.kind === 'pillar' && view.pillar.id === 'miracles-quran-engineering' && (
+        <QuranEngineeringIndex onSelectTreatise={(id) => openRoute(id)} />
+      )}
+
+      {view.kind === 'pillar' && view.pillar.id !== 'miracles-quran-engineering' && (
         <div className="space-y-5">
           <header className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-7 space-y-2">
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold">{pillarTxt.title}</h2>
@@ -403,6 +494,14 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
             ))}
           </div>
         </div>
+      )}
+
+      {/* LEVEL 3A: BOOK-ANCHORED MONOGRAPH READER (QURAN ENGINEERING) */}
+      {view.kind === 'treatise' && (
+        <QuranEngineeringTreatiseReader
+          treatise={view.treatise}
+          onSelectTreatise={(id) => openRoute(id)}
+        />
       )}
 
       {/* LEVEL 3: FULL DOSSIER READER */}

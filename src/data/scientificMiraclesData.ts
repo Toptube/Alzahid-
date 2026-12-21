@@ -8,7 +8,8 @@ export type MiraclesPillarId =
   | 'miracles-earth'
   | 'miracles-history'
   | 'miracles-numbers-ethics'
-  | 'miracles-sunnah';
+  | 'miracles-sunnah'
+  | 'miracles-quran-engineering';
 
 export interface MiraclesPillar {
   id: MiraclesPillarId;
@@ -70,10 +71,10 @@ export const MIRACLES_UI_9: Record<AppLocale, MiraclesUiStrings> = {
     badge: 'موسوعة الإعجاز العلمي في القرآن والسنة · بالمنهج الأزهري المنضبط',
     hubTitle: 'موسوعة الإعجاز العلمي والكوني في القرآن الكريم والسنة النبوية',
     hubSubtitle:
-      'ستة أبواب علمية موثّقة تجمع بين الآيات القرآنية والأحاديث الصحيحة وبين الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ والبيان والسنة النبوية — مع الاستفادة من مراجع د. زغلول النجار ود. موريس بوكاي والشيخ دراز ود. فاضل السامرائي وبضوابط الأزهر الشريف.',
+      'أبواب علمية ومرجعية موثّقة تجمع بين الآيات القرآنية والأحاديث الصحيحة وبين الحقائق العلمية القطعية الثابتة في الإنسان والكون والأرض والتاريخ وهندسة وإحكام القرآن والسنة النبوية — من أمهات الكتب والمجلدات وبضوابط الأزهر الشريف.',
     methodologyBannerTitle: 'ضابط المنهج الأزهري المعتمد في هذه الموسوعة',
     methodologyBannerBody:
-      'القرآن والسنة الصحيحة وحيٌ ثابت للهداية، والنظريات العلمية تتبدّل؛ لذا لا نربط النصوص إلا بالحقائق العلمية القطعية الثابتة تجريبياً وبالأحاديث الصحيحة فقط، ونبتعد تماماً عن التكلّف في الحسابات الرقمية التي تحوم حولها الشبهات.',
+      'القرآن والسنة الصحيحة وحيٌ ثابت للهداية، والنظريات العلمية تتبدّل؛ لذا لا نربط النصوص إلا بالحقائق العلمية القطعية الثابتة وبأمهات كتب النظم والبيان والتفسير الموثّقة، ونبتعد تماماً عن التكلّف في الحسابات الرقمية التي تحوم حولها الشبهات.',
     homeLabel: 'الإعجاز العلمي في القرآن والسنة',
     backToHub: 'بوابة الإعجاز العلمي',
     backToPillar: 'العودة لقائمة الباب',
@@ -85,13 +86,13 @@ export const MIRACLES_UI_9: Record<AppLocale, MiraclesUiStrings> = {
     sourcesHeading: 'المراجع العلمية والتفسيرية',
     openInMushaf: 'افتح الآية في المصحف',
     studioCard: 'بطاقة في الاستوديو',
-    searchPlaceholder: 'ابحث مثل: أطوار الجنين، إنزال الحديد، ٣٦٠ مفصلاً، الحجر الصحي، فرعون، دراز، السامرائي...',
+    searchPlaceholder: 'ابحث مثل: أطوار الجنين، آية الكرسي، النبأ العظيم، الجرجاني، البقاعي، السنة والعام، إنزال الحديد...',
   },
   en: {
     badge: 'Scientific & Cosmic Signs in Quran & Sunnah · Al-Azhar Standard',
     hubTitle: 'Encyclopedia of Scientific & Cosmic Signs in the Quran & Sunnah',
     hubSubtitle:
-      'Six verified scholarly pillars connecting Quranic verses and authentic Sahih Sunnah strictly with established scientific facts across human biology, cosmology, earth sciences, history, rhetorical harmony, and prophetic medicine—drawing on Zaghloul El-Naggar, Maurice Bucaille, Abdullah Draz, and Fadel Al-Samarrai.',
+      'Verified scholarly pillars connecting Quranic verses and authentic Sahih Sunnah with settled scientific facts, Quranic structural architecture, and classical coherence monographs—drawing on authoritative Azhari and classical volumes.',
     methodologyBannerTitle: 'Our Mainstream Scholarly Discipline',
     methodologyBannerBody:
       'Revelation is timeless guidance while scientific theories evolve. We link verses and authentic Hadiths strictly to settled, empirically established facts—rejecting speculative leaps and forced numerology.',
@@ -317,6 +318,16 @@ export const MIRACLES_PILLARS: MiraclesPillar[] = [
       'مباحث موثّقة من الصحيحين فقط: مفاصل الإنسان الـ ٣٦٠، سبق الحجر الصحي، السواك والأراك، عجب الذنب، عودة أرض العرب مروجاً وأنهاراً، والطب الوقائي بضوابط الأزهر.',
     summaryEn:
       'Strictly Sahih Bukhari & Muslim dossiers: the 360 human joints, epidemic quarantine, Miswak oral health, embryonic primitive node, Green Arabia paleoclimate, and preventive nutrition.',
+  },
+  {
+    id: 'miracles-quran-engineering',
+    order: 7,
+    titleAr: '٧. هندسة وإحكام القرآن الكريم',
+    titleEn: '7. Architecture & Precision of the Holy Quran',
+    summaryAr:
+      'مجلدات مرجعية مؤصّلة من أمهات كتب النظم والمناسبات والبيان: «النبأ العظيم» لدراز، «نظم الدرر» للبقاعي، «دلائل الإعجاز» للجرجاني، «درة التنزيل» للإسكافي، «الفروق» و«المفردات»، «الخصائص» و«البرهان»، و«الإتقان» وضوابط الأزهر.',
+    summaryEn:
+      'Book-anchored scholarly monographs from foundational classics of Quranic coherence, rhetoric, ring symmetry, lexical precision, and Al-Azhar verification standards.',
   },
 ];
 

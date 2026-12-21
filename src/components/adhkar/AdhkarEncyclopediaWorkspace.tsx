@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
@@ -23,6 +24,7 @@ import {
   type DuaVolumeId,
   type VerifiedDuaEntry,
 } from '../../data/comprehensiveDuasData';
+import { SHAARAWI_UI } from '../../data/shaarawiDuasData';
 import { formatDigits } from '../../lib/arabicDigits';
 import type { SpeechSegment } from '../../lib/offlineSpeechService';
 import {
@@ -34,6 +36,7 @@ import { ContinueReadingBanner } from '../common/ContinueReadingBanner';
 import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { LiveAdhkarReader } from '../readers/LiveAdhkarReader';
+import { ShaarawiDuasView } from './ShaarawiDuasView';
 
 interface AdhkarEncyclopediaWorkspaceProps {
   initialBranchId?: string;
@@ -41,6 +44,7 @@ interface AdhkarEncyclopediaWorkspaceProps {
 
 type AdhkarViewState =
   | { kind: 'hub' }
+  | { kind: 'shaarawi_duas'; focusDuaId?: string }
   | { kind: 'volume_list'; volumeId: DuaVolumeId }
   | { kind: 'dua_reader'; dua: VerifiedDuaEntry }
   | { kind: 'live_tool'; toolBranch: 'adhkar-daily' | 'tasbih' | 'prayer' | 'hijri' };
@@ -401,6 +405,12 @@ const VALID_VOLUME_IDS: DuaVolumeId[] = [
 function resolveAdhkarView(branchId?: string): AdhkarViewState {
   if (!branchId || branchId === 'all' || branchId === 'duas') {
     return { kind: 'hub' };
+  }
+  if (branchId === 'shaarawi-duas') {
+    return { kind: 'shaarawi_duas' };
+  }
+  if (branchId.startsWith('shaarawi-dua-')) {
+    return { kind: 'shaarawi_duas', focusDuaId: branchId };
   }
   if (branchId === 'ruqyah') {
     return { kind: 'volume_list', volumeId: 'ruqyah_shariyyah' };
@@ -958,6 +968,36 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
             </div>
           </div>
 
+          {/* 1b. Sheikh Al-Shaarawi Supplications (Audio & Text) directly under Flagship Duas */}
+          <div className="pt-2 border-t border-[var(--border-hairline)]">
+            <button
+              type="button"
+              onClick={() =>
+                navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'shaarawi-duas' })
+              }
+              className="w-full group text-start rounded-2xl border border-[var(--zahed-gold)]/70 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] hover:opacity-95 p-5 sm:p-6 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-4 min-w-0">
+                <span className="w-12 h-12 rounded-2xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] flex items-center justify-center shrink-0">
+                  <Volume2 className="w-6 h-6" />
+                </span>
+                <div className="space-y-1 min-w-0">
+                  <h4 className="font-editorial text-xl sm:text-2xl font-bold leading-snug">
+                    {(SHAARAWI_UI[locale] || SHAARAWI_UI.en).sectionTitle}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-[var(--zahed-ivory)]/85 leading-relaxed max-w-2xl">
+                    {(SHAARAWI_UI[locale] || SHAARAWI_UI.en).sectionSubtitle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--zahed-gold)] shrink-0">
+                <span>{ui.openSection}</span>
+                <NextIcon className="w-4 h-4 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+              </div>
+            </button>
+          </div>
+
           {/* 2. Practical Daily Adhkar & Worship Tools */}
           <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
             <h3 className="text-xs sm:text-sm font-bold text-[var(--accent-secondary)]">
@@ -1042,6 +1082,19 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
             </div>
           </div>
         </section>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // SHEIKH AL-SHAARAWI DUAS (AUTHENTIC VOICE + FULL TEXT + STUDIO VIDEO/IMAGE)
+  // =========================================================================
+  if (view.kind === 'shaarawi_duas') {
+    const shaarawiUi = SHAARAWI_UI[locale] || SHAARAWI_UI.en;
+    return (
+      <div className="space-y-4">
+        {renderSecondarySubBar(shaarawiUi.sectionTitle)}
+        <ShaarawiDuasView focusDuaId={view.focusDuaId} />
       </div>
     );
   }

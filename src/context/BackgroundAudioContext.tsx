@@ -10,6 +10,10 @@ import {
   AUDIO_CONFLICT_EVENT,
   notifyExternalAudioStarted,
 } from '../lib/offlineSpeechService';
+import {
+  claimExclusiveAudio,
+  releaseAudioOwner,
+} from '../lib/globalAudioCoordinator';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import {
   cacheAudioUrlInBackground,
@@ -312,13 +316,14 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     });
   }, [track, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
 
-  // Pause background audio automatically if user starts listening to TTS narration (no overlapping voices)
+  // Pause background audio automatically if ANY other audio starts (zero overlapping voices)
   useEffect(() => {
     const onAudioConflict = (ev: Event) => {
       const detail = (ev as CustomEvent<{ source?: string }>).detail;
-      if (detail?.source === 'tts' && audioRef.current && !audioRef.current.paused) {
+      if (detail?.source && detail.source !== 'quran' && audioRef.current && !audioRef.current.paused) {
         audioRef.current.pause();
         setIsPlaying(false);
+        releaseAudioOwner('bg-quran-audio');
       }
     };
     window.addEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
@@ -351,16 +356,28 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       {/* Always-mounted background audio element so navigation & screen lock NEVER kill playback */}
       <audio
         ref={audioRef}
+        data-zahed-bg-audio="true"
         playsInline
         preload="metadata"
         className="sr-only"
         onPlaying={() => {
+          claimExclusiveAudio(
+            'bg-quran-audio',
+            () => {
+              audioRef.current?.pause();
+              setIsPlaying(false);
+            },
+            { keepAcrossRoutes: true, element: audioRef.current }
+          );
           notifyExternalAudioStarted('quran');
           setIsPlaying(true);
           setIsLoading(false);
           setErrorMsg(null);
         }}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setIsPlaying(false);
+          releaseAudioOwner('bg-quran-audio');
+        }}
         onWaiting={() => setIsLoading(true)}
         onTimeUpdate={(e) => {
           const el = e.currentTarget;

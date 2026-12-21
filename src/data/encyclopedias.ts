@@ -861,6 +861,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         },
         requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
       },
+      {
+        id: 'miracles-quran-engineering',
+        title: { ar: '٧. هندسة وإحكام القرآن الكريم', en: '7. Architecture & Precision of the Holy Quran' },
+        summary: {
+          ar: 'مجلدات مرجعية موثّقة من أمهات كتب النظم والمناسبات والبيان: دراز، البقاعي، الجرجاني، الإسكافي، العسكري والراغب والسامرائي، ابن جني والزركشي، والسيوطي وضوابط الأزهر.',
+          en: 'Book-anchored scholarly treatises on Quranic structural unity, ring symmetry, Al-Nazm, lexical precision, and Al-Azhar verification rules.',
+        },
+        focusTopics: {
+          ar: ['النبأ العظيم لدراز', 'نظم الدرر للبقاعي', 'دلائل الإعجاز للجرجاني', 'المتشابه والفروق اللغوية'],
+          en: ['Surah organic unity', 'Ring symmetry', 'Al-Nazm theory', 'Lexical precision'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
     ],
     specialNotice: {
       type: 'scholarly',
@@ -871,6 +884,137 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
     },
     relatedIds: ['yaqeen', 'tafsir', 'quran', 'aqidah'],
+    targetPhase: 3,
+  },
+  {
+    id: 'signs-of-hour',
+    order: 3.15,
+    group: 'islamic',
+    iconKey: 'hourglass',
+    title: {
+      ar: 'علامات يوم القيامة',
+      en: 'Signs of the Hour',
+    },
+    shortTitle: {
+      ar: 'علامات يوم القيامة',
+      en: 'Signs of the Hour',
+    },
+    subtitle: {
+      ar: '١٤٢ محاضرة صوتية ونصية: الإمام الشعراوي (١٨)، والشيخ محمد حسان (٢٩)، والدكتور عمر عبد الكافي (٩٥)، مع الخريطة الزمنية التفاعلية و«صحيح أم شائعة؟»',
+      en: '142 voice & text lectures: Imam Al-Shaarawi (18), Sheikh Muhammad Hassan (29), and Dr. Omar Abdel-Kafy (95), plus Interactive Timeline & Fact-Check',
+    },
+    mission: {
+      ar: 'تقديم موسوعة صوتية ونصية متكاملة في أشراط الساعة الصغرى والكبرى وأحداث القبر والبعث والميزان والصراط والجنة والنار، تجمع بالصوت الحقيقي والنص المطابق مكتبة الإمام الشعراوي (١٨ فصلاً)، وسلسلة أحداث النهاية للشيخ محمد حسان (٢٩ حلقة)، ومكتبة الدكتور عمر عبد الكافي الكاملة (٩٥ محاضرة)، إلى جانب الخريطة الزمنية التفاعلية وموسوعة «صحيح أم شائعة؟».',
+      en: 'A comprehensive voice & text encyclopedia of Islamic eschatology featuring Imam Al-Shaarawi (18 chapters), Sheikh Muhammad Hassan (29 episodes), and Dr. Omar Abdel-Kafy (95 lectures), paired with an Interactive Timeline and Authentic-or-Myth reference.',
+    },
+    whatYouWillFind: {
+      ar: [
+        '١. الإمام الشيخ محمد متولي الشعراوي: ١٨ فصلاً صوتياً ونصياً من خواطره الموثّقة في آيات الساعة والقيامة.',
+        '٢. الشيخ محمد حسان: سلسلة «أحداث النهاية» الكاملة (٢٩ حلقة صوتية ونصية).',
+        '٣. الدكتور عمر عبد الكافي: ٩٥ محاضرة صوتية ونصية كاملة («الوعد الحق» ٤٠ + «الدار الآخرة» ٣٢ + «أشراط الساعة ولقاءات اليوم الآخر» ٢٣).',
+        'الخريطة الزمنية البصرية التفاعلية (٣٠ علامة مرتّبة زمنياً) وموسوعة «صحيح أم شائعة؟» (١٦ تحقيقاً علمياً).',
+      ],
+      en: [
+        '1. Imam Al-Shaarawi: 18 verified audio & text chapters from his Khawatir on the Signs of the Hour and the Hereafter.',
+        '2. Sheikh Muhammad Hassan: Complete 29-episode Ahdath Al-Nihaya voice & text series.',
+        '3. Dr. Omar Abdel-Kafy: Complete 95-lecture library combining Al-Waad Al-Haq (40), Al-Dar Al-Akhira (32), and Signs of the Hour Lectures (23).',
+        'Interactive Visual Timeline (30 chronological signs) and “Authentic or Myth?” fact-check encyclopedia (16 verified dossiers).',
+      ],
+    },
+    branches: [
+      {
+        id: 'shaarawi-signs',
+        title: {
+          ar: '١. الإمام الشعراوي — علامات الساعة (١٨)',
+          en: '1. Imam Al-Shaarawi — Signs of the Hour (18)',
+        },
+        summary: {
+          ar: '١٨ فصلاً صوتياً ونصياً من خواطره الموثّقة في علم الساعة والأشراط والبعث والجنة والنار.',
+          en: '18 verified audio & text chapters from his Tafsir Khawatir on the Hour and the Hereafter.',
+        },
+        focusTopics: {
+          ar: ['علم الساعة', 'أشراط الساعة', 'الواقعة والتكوير والقارعة'],
+          en: ['Knowledge of the Hour', 'Signs', 'Surah Al-Waqiah & At-Takwir'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'hassan-ahdath',
+        title: {
+          ar: '٢. الشيخ محمد حسان — أحداث النهاية (٢٩)',
+          en: '2. Sheikh Muhammad Hassan — Ahdath Al-Nihaya (29)',
+        },
+        summary: {
+          ar: 'السلسلة المرجعية الكاملة من الموت والقبر والعلامات الصغرى والكبرى حتى الميزان والصراط والجنة والنار.',
+          en: 'All 29 verified MP3 episodes & study notes from death and Barzakh through the Major Signs to Eternity.',
+        },
+        focusTopics: {
+          ar: ['أحداث النهاية', 'العلامات الصغرى والكبرى', 'المسيح الدجال والصراط'],
+          en: ['Ahdath Al-Nihaya', 'Minor & Major Signs', 'Dajjal & Sirat'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'kafi-akhira',
+        title: {
+          ar: '٣. د. عمر عبد الكافي — الموسوعة الكاملة (٩٥)',
+          en: '3. Dr. Omar Abdel-Kafy — Complete Library (95)',
+        },
+        summary: {
+          ar: '٩٥ محاضرة صوتية ونصية كاملة: «الوعد الحق» (٤٠) + «الدار الآخرة» (٣٢) + «أشراط الساعة ولقاءات اليوم الآخر» (٢٣).',
+          en: 'Complete 95-lecture library: Al-Waad Al-Haq (40) + Al-Dar Al-Akhira (32) + Signs of the Hour Lectures (23).',
+        },
+        focusTopics: {
+          ar: ['الوعد الحق (٤٠)', 'الدار الآخرة (٣٢)', 'أشراط الساعة ولقاءات اليوم الآخر (٢٣)'],
+          en: ['Al-Waad Al-Haq (40)', 'Al-Dar Al-Akhira (32)', 'Signs & Hereafter Lectures (23)'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'timeline',
+        title: {
+          ar: 'الخريطة الزمنية البصرية التفاعلية (٣٠ علامة)',
+          en: 'Interactive Visual Timeline (30 Signs)',
+        },
+        summary: {
+          ar: 'تتبّع العلامات الصغرى والكبرى العشر مرتّبة زمنياً مع الأدلة الصحيحة والربط المباشر بالمحاضرات.',
+          en: 'Chronological interactive map of Minor & 10 Major Signs linked directly to proofs and lectures.',
+        },
+        focusTopics: {
+          ar: ['العلامات الصغرى', 'العلامات الكبرى العشر', 'التسلسل الزمني'],
+          en: ['Minor Signs', 'Ten Major Signs', 'Chronology'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'myths',
+        title: {
+          ar: 'موسوعة «صحيح أم شائعة؟» في علامات الساعة',
+          en: '“Authentic or Myth?” in the Signs of the Hour',
+        },
+        summary: {
+          ar: '١٦ تحقيقاً علمياً يميّز بين الثابت الصحيح في القرآن والسنة وبين الموضوعات والإسرائيليات والشائعات المعاصرة.',
+          en: '16 verified dossiers separating authentic Islamic teachings from fabricated reports and modern rumors.',
+        },
+        focusTopics: {
+          ar: ['أحاديث موضوعة', 'إسرائيليات', 'ضوابط التثبت'],
+          en: ['Fabricated Reports', 'Isra’iliyyat', 'Verification Rules'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+    ],
+    specialNotice: {
+      type: 'scholarly',
+      title: {
+        ar: 'ضابط المنهج في أشراط الساعة والغيبيات',
+        en: 'Authenticity Standard in Eschatology',
+      },
+      body: {
+        ar: 'نقتصر على ما ثبت في القرآن الكريم وصحيح السنة النبوية دون إسرائيليات أو تحديد لتواريخ غيبية استأثر الله بعلمها.',
+        en: 'Grounded strictly in the Quran and authentic Sunnah—free of fabricated tales or speculative date-setting.',
+      },
+    },
+    relatedIds: ['aqidah', 'miracles', 'yaqeen', 'quran', 'hadith'],
     targetPhase: 3,
   },
   {
@@ -1153,6 +1297,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
           en: ['Quranic Duas', 'Prophetic Duas', 'Provision, healing & relief', 'Parents & children'],
         },
         requiredLayers: ['scripture', 'tafsir_commentary'],
+      },
+      {
+        id: 'shaarawi-duas',
+        title: { ar: 'أدعية الشيخ الشعراوي', en: 'Sheikh Al-Shaarawi Duas' },
+        summary: {
+          ar: 'تسجيلات صوتية أصلية لأدعية الإمام الشيخ محمد متولي الشعراوي مع النص الكامل وإمكانية التصدير للاستوديو كصورة أو فيديو بالصوت.',
+          en: 'Authentic voice recordings and complete written texts of Imam Muhammad Metwalli Al-Shaarawi’s supplications with Studio image and video export.',
+        },
+        focusTopics: {
+          ar: ['أدعية الشيخ الشعراوي', 'مناجاة الشعراوي الصوتية', 'دعاء الشعراوي على عرفات', 'دعاء الستر والمغفرة'],
+          en: ['Sheikh Al-Shaarawi Duas', 'Authentic audio prayers', 'Mount Arafat supplication', 'Mercy & forgiveness'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
       },
       {
         id: 'adhkar-heart',
@@ -1602,8 +1759,121 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['tafsir_commentary', 'editorial_summary'],
       },
     ],
-    relatedIds: ['family', 'human-relations', 'seerah'],
+    relatedIds: ['mother', 'family', 'human-relations', 'seerah'],
     targetPhase: 4,
+  },
+  {
+    id: 'mother',
+    order: 12.5,
+    group: 'human',
+    iconKey: 'heart',
+    title: { ar: 'موسوعة الأم', en: 'Encyclopedia of the Mother' },
+    shortTitle: { ar: 'موسوعة الأم', en: 'The Mother' },
+    subtitle: {
+      ar: 'مكانتها في القرآن والسنّة الصحيحة، فقه برّها حيّةً ومتوفّاة، فقه الأمومة وتربية الأجيال، وسير السلف، والأدعية الجامعة',
+      en: 'Her status in the Quran and authentic Sunnah, jurisprudence of filial devotion, motherhood, verified stories, and supplications',
+    },
+    mission: {
+      ar: 'تقديم مرجع علمي وإنساني موثّق على المنهج الأزهري الوسطي يُبرز مكانة الأم في الوحي والسيرة، ويضبط أحكام برّها في الحياة وبعد الوفاة، ويكرم دورها في تربية الأجيال مع أدعية مأثورة وجامعة.',
+      en: 'Provide an authoritative, compassionate Al-Azhar reference illuminating the mother’s rank in Revelation and Seerah, jurisprudence of honoring her living and deceased, motherhood in raising generations, and curated supplications.',
+    },
+    whatYouWillFind: {
+      ar: [
+        '٦ محاور مستقلة مرتّبة في صفحات نظيفة دون تداخل: مكانة الأم في القرآن، السنّة والسيرة، فقه البر، فقه الأمومة، أدعية الأم، ومواقف السلف.',
+        '١٤ دراسة موثّقة بالشواهد القرآنية والأحاديث الصحيحة من البخاري ومسلم والسنن.',
+        '١٢ دعاءً مأثوراً وجامعاً للأم الحيّة والمريضة والمتوفّاة مع الاستماع والنسخ والتصميم في الاستوديو.',
+        'ترجمة كاملة إلى ٩ لغات وفهرسة كاملة في البحث الشامل وذاكرة رفيقي.',
+      ],
+      en: [
+        '6 independent pillars organized into clean, separated pages covering Quran, Sunnah, Fiqh, Motherhood, Duas, and Pious Stories.',
+        '14 rigorously sourced studies citing verified Quranic verses and authentic Hadiths.',
+        '12 curated supplications for living, ill, and deceased mothers with audio playback and Studio export.',
+        'Full 9-language support plus Global Search and Rafiqi memory integration.',
+      ],
+    },
+    branches: [
+      {
+        id: 'quran-status',
+        title: { ar: 'مكانة الأم في القرآن الكريم', en: 'The Mother in the Holy Quran' },
+        summary: {
+          ar: 'الوصية بالوالدين وتخصيص الأم بالوهن والفصال، وسير الأمهات الصالحات في القرآن.',
+          en: 'Quranic injunctions, honoring maternal sacrifice, and righteous mothers in Revelation.',
+        },
+        focusTopics: {
+          ar: ['وهناً على وهن', 'أم موسى ومريم وهاجر', 'لا تضار والدة بولدها'],
+          en: ['Weakness upon weakness', 'Righteous Quranic mothers', 'Safeguarding maternal rights'],
+        },
+        requiredLayers: ['scripture', 'tafsir_commentary', 'editorial_summary'],
+      },
+      {
+        id: 'sunnah-biography',
+        title: { ar: 'الأم في السنّة النبوية والسيرة الشريفة', en: 'The Mother in Sunnah & Seerah' },
+        summary: {
+          ar: 'حديث أمك ثم أمك ثم أمك، والزم رجلها فثم الجنة، ووفاء النبي ﷺ لآمنة وحليمة وأم أيمن.',
+          en: 'Thrice-repeated precedence, Paradise by her feet, and Prophetic devotion to maternal figures.',
+        },
+        focusTopics: {
+          ar: ['أمك ثم أمك ثم أمك', 'الزم رجلها فثم الجنة', 'بر الأم غير المسلمة'],
+          en: ['Your mother three times', 'Paradise at her feet', 'Honoring a non-Muslim mother'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'fiqh-birr',
+        title: { ar: 'فقه برّ الأم وأحكامها في الحياة وبعد الوفاة', en: 'Fiqh of Honoring the Mother' },
+        summary: {
+          ar: 'ضوابط الطاعة، التوازن بين الأم والزوجة، النفقة والحضانة، والبر بعد الوفاة والتوبة من العقوق.',
+          en: 'Bounds of obedience, balance with spouse, maintenance & custody, and devotion after passing.',
+        },
+        focusTopics: {
+          ar: ['التوازن بين الأم والزوجة', 'نفقة وحضانة الأم', 'بر الأم بعد وفاتها'],
+          en: ['Mother & spouse balance', 'Maintenance & custody', 'Honoring a deceased mother'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'motherhood-upbringing',
+        title: { ar: 'فقه الأمومة وتربية الأجيال وبناء الإنسان', en: 'Motherhood & Raising Generations' },
+        summary: {
+          ar: 'الأم أول مدرسة للأمان النفسي والعقيدة، وأمهات صنعن أئمة الأمة، والرحمة بالأم المعاصرة.',
+          en: 'First school of faith and safety, mothers of great scholars, and care for modern mothers.',
+        },
+        focusTopics: {
+          ar: ['الأمان النفسي في الطفولة', 'أمهات الأئمة', 'دعم الأم المعاصرة'],
+          en: ['Early emotional safety', 'Mothers of Imams', 'Supporting modern mothers'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary', 'human_sciences'],
+      },
+      {
+        id: 'mother-duas',
+        title: { ar: 'أدعية مأثورة وجامعة للأم (حيّةً ومتوفّاة)', en: 'Verified Duas for the Mother' },
+        summary: {
+          ar: '١٢ دعاءً قرآنياً ونبوياً وجامعاً للأم الحية والمريضة والمتوفاة جاهزة للاستماع والنسخ والاستوديو.',
+          en: '12 Quranic, Prophetic, and heartfelt supplications for living, ill, and deceased mothers.',
+        },
+        focusTopics: {
+          ar: ['أدعية للأم الحية', 'أدعية الشفاء للأم', 'أدعية للأم المتوفاة'],
+          en: ['Living mother', 'Healing prayers', 'Deceased mother'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+      {
+        id: 'righteous-stories',
+        title: { ar: 'مواقف وعِبر موثّقة في برّ الأمهات من سِيَر السلف', en: 'Stories of Filial Piety from the Salaf' },
+        summary: {
+          ar: 'أويس القرني، ابن عمر مع اليماني، زين العابدين، محمد بن المنكدر، وأبو هريرة مع أمه.',
+          en: 'Uwais al-Qarani, Ibn Umar, Zayn al-Abidin, Ibn al-Munkadir, and Abu Hurairah.',
+        },
+        focusTopics: {
+          ar: ['أويس القرني', 'ابن عمر واليماني', 'زين العابدين وابن المنكدر'],
+          en: ['Uwais al-Qarani', 'Ibn Umar', 'Zayn al-Abidin & scholars'],
+        },
+        requiredLayers: ['scripture', 'editorial_summary'],
+      },
+    ],
+    relatedIds: ['woman', 'family', 'adhkar', 'seerah'],
+    targetPhase: 1,
+    stage1Interactive: true,
   },
   {
     id: 'family',
@@ -2291,34 +2561,19 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        'بحث فوري يعمل الآن عبر جميع الموسوعات الـ ٢١ وأكثر من ٦٥ قسماً ومحاورها.',
-        'معالجة ذكية لهمزات العربية والتاء المربوطة والألف المقصورة والتشكيل.',
-        'فلاتر حسب المجموعة (المعرفة الإسلامية، الإنسانية والتربوية، الأدوات).',
-        'سيتوسع في المرحلة ٣ ليشمل البحث داخل نصوص القرآن والحديث والتفسير والكتب المعتمدة.',
+        'بحث فوري وشامل في القرآن الكريم والأحاديث النبوية والتفسير وجميع الموسوعات والكتب.',
+        'معالجة ذكية لهمزات العربية والتاء المربوطة والألف المقصورة والتشكيل والجذور.',
+        'أساليب بحث متقدمة: البحث الذكي، العبارة المطابقة، العناوين فقط، والمحاضرات الصوتية.',
+        'فلاتر دقيقة حسب القسم والمصدر مع تمييز كلمات البحث داخل النتائج.',
       ],
       en: [
-        'Live instant search across all 21 encyclopedias, 65+ sections, and core topics right now.',
-        'Smart Arabic normalization (alef variants, diacritics, ta marbuta) and English matching.',
-        'Clean filters by encyclopedia group.',
-        'Expanding in Stage 3 to search approved Quran, Hadith, Tafsir, and library texts.',
+        'Instant comprehensive search across the Holy Quran, Hadith, Tafsir, and all encyclopedias and books.',
+        'Smart Arabic normalization, root analysis, and typo-tolerant matching.',
+        'Advanced search modes: Smart, Exact Phrase, Titles Only, and Audio Lectures.',
+        'Domain filters with live counts and highlighted keyword excerpts.',
       ],
     },
-    branches: [
-      {
-        id: 'search-directory',
-        title: { ar: 'البحث في فهرس الموسوعات والأقسام', en: 'Encyclopedia & Section Index Search' },
-        summary: { ar: 'استكشاف فوري لبوابات الزاهد ومحاورها المتخصصة.', en: 'Instant discovery across all gateways and branches.' },
-        focusTopics: { ar: ['تصفية حسب المجموعة', 'تطبيع الحروف العربية', 'اقتراحات سريعة'], en: ['Group filtering', 'Arabic normalization', 'Quick suggestions'] },
-        requiredLayers: ['editorial_summary'],
-      },
-      {
-        id: 'search-sources',
-        title: { ar: 'البحث الموثّق في النصوص (المرحلة ٣)', en: 'Verified Text & Source Search (Stage 3)' },
-        summary: { ar: 'البحث في الآيات والأحاديث والتفاسير والكتب مع فلاتر المؤلف ودرجة الحديث وحالة الاعتماد.', en: 'Full-text search with source, author, Hadith grade, and review filters.' },
-        focusTopics: { ar: ['فلتر المصدر والمؤلف', 'فلتر درجة الحديث', 'نتائج موثّقة فقط'], en: ['Source & author filter', 'Hadith grade filter', 'Verified results'] },
-        requiredLayers: ['scripture', 'tafsir_commentary', 'fiqh_opinion'],
-      },
-    ],
+    branches: [],
     relatedIds: ['quran', 'hadith', 'companion'],
     targetPhase: 1,
     stage1Interactive: true,
