@@ -43,7 +43,7 @@ interface MushafFlipBook3DProps {
   onOpenSearch?: () => void;
   onOpenJuz?: () => void;
   onOpenMenu?: () => void;
-  onOpenHifzKhatmah?: () => void;
+  onOpenHifz?: () => void;
   onDisableHifz?: () => void;
   onToggleFocus?: () => void;
   isFullScreen?: boolean;
@@ -95,7 +95,7 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
   onOpenSearch,
   onOpenJuz,
   onOpenMenu,
-  onOpenHifzKhatmah,
+  onOpenHifz,
   onDisableHifz,
   onToggleFocus,
   isFullScreen = false,
@@ -518,7 +518,7 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onOpenSearch={onOpenSearch}
                 onOpenJuz={onOpenJuz}
                 onOpenMenu={onOpenMenu}
-                onOpenHifzKhatmah={onOpenHifzKhatmah}
+                onOpenHifz={onOpenHifz}
                 onDisableHifz={onDisableHifz}
                 onPrevPage={triggerPrevTurn}
                 onNextPage={triggerNextTurn}
@@ -602,7 +602,7 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onOpenSearch={onOpenSearch}
                 onOpenJuz={onOpenJuz}
                 onOpenMenu={onOpenMenu}
-                onOpenHifzKhatmah={onOpenHifzKhatmah}
+                onOpenHifz={onOpenHifz}
                 onDisableHifz={onDisableHifz}
                 onPrevPage={triggerPrevTurn}
                 onNextPage={triggerNextTurn}

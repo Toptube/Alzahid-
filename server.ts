@@ -81,18 +81,16 @@ function setCachedTts(key: string, entry: TtsCacheEntry): void {
 }
 
 // 100% Free, Unlimited, Verified Male Human Neural Voices for ALL 9 Languages (ZERO daily quota, ZERO robotic/female fallback!)
-// Egyptian colloquial stories & warm Arabic narration prioritize native Egyptian ar-EG-ShakirNeural FIRST!
+// Crystal-clear dignified classical Arabic male voice (ar-SA-HamedNeural) #1 with fast Gulf/Levantine failover (never broken/stuttering voices!).
 const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
   ar: [
-    'ar-EG-ShakirNeural',
-    'ar-SY-LaithNeural',
-    'ar-LB-RamiNeural',
     'ar-SA-HamedNeural',
-    'ar-JO-TaimNeural',
     'ar-QA-MoazNeural',
     'ar-AE-HamdanNeural',
+    'ar-JO-TaimNeural',
     'ar-BH-AliNeural',
     'ar-KW-FahedNeural',
+    'ar-EG-ShakirNeural',
   ],
   en: ['en-US-AndrewNeural', 'en-US-GuyNeural', 'en-US-ChristopherNeural', 'en-GB-RyanNeural', 'en-US-BrianNeural'],
   fr: ['fr-FR-HenriNeural', 'fr-CA-AntoineNeural', 'fr-BE-GerardNeural'],
@@ -107,7 +105,6 @@ const EDGE_MALE_VOICE_CHAINS: Record<string, string[]> = {
 const ALLOWED_AR_SELECTABLE_VOICES = new Set<string>([
   ...EDGE_MALE_VOICE_CHAINS.ar,
   'ar-EG-SalmaNeural',
-  'ar-SY-AmanyNeural',
 ]);
 
 const EDGE_MALE_VOICES: Record<string, string> = Object.fromEntries(
@@ -2168,7 +2165,7 @@ async function startServer() {
 
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`v3|${lang}|${primaryVoiceTag}|${style}|${speed}|${spokenText}`)
+      .update(`v4|${lang}|${primaryVoiceTag}|${style}|${speed}|${spokenText}`)
       .digest('hex');
 
     const cached = getCachedTts(cacheKey);
@@ -2198,7 +2195,7 @@ async function startServer() {
 
     const actualCacheKey = crypto
       .createHash('sha256')
-      .update(`v3|${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${style}|${speed}|${spokenText}`)
+      .update(`v4|${usedArabicFallback ? 'ar' : lang}|${result.voiceName}|${style}|${speed}|${spokenText}`)
       .digest('hex');
     setCachedTts(actualCacheKey, result);
     if (!usedArabicFallback && actualCacheKey !== cacheKey) {
@@ -2472,6 +2469,591 @@ async function startServer() {
     }
     QURAN_MEANING_CACHE.set(cacheKey, payload);
     res.json({ ok: true, data: payload });
+  });
+
+  // 8. Free Server-Side Acoustic Quran Tashkeel & Tajweed Audit (Gemini Helium — Blind Forensic Pipeline)
+  // Stage 0: Acoustic RMS silence gate (for WAV PCM) so silent/muted mic NEVER passes as green.
+  // Stage 1: BLIND forensic Arabic transcription (ZERO expectedAyah or browser-transcript priming!)
+  //          so the model transcribes the literal spoken words & harakat without auto-correcting.
+  // Stage 2: Deterministic Arabic consonant + harakat alignment & diff against expectedWords:
+  //   green  = letters AND harakat (Fatha/Damma/Kasra/Sukoon/Shadda) match accurately
+  //   yellow = same word letters, but a harakah/tashkeel or close letter differs (exact vowel diff explained)
+  //   red    = wrong/substituted word, missing/skipped word, or silence
+  app.post('/api/quran/recitation-audit', express.json({ limit: '6mb' }), async (req, res) => {
+    if (!nluAi) {
+      res.status(503).json({ ok: false, error: 'Acoustic audit service is unavailable' });
+      return;
+    }
+
+    const body = req.body as {
+      audioBase64?: unknown;
+      mimeType?: unknown;
+      expectedAyah?: unknown;
+      expectedImlaei?: unknown;
+      expectedWords?: unknown;
+      expectedImlaeiWords?: unknown;
+      surahNumber?: unknown;
+      ayahNumber?: unknown;
+    } | null;
+
+    const audioBase64 = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+    const rawMime = typeof body?.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : 'audio/wav';
+    const expectedAyah = typeof body?.expectedAyah === 'string' ? body.expectedAyah.trim() : '';
+    const expectedImlaei = typeof body?.expectedImlaei === 'string' ? body.expectedImlaei.trim() : '';
+
+    const ALLOWED_AUDIO_MIMES = new Set([
+      'audio/webm',
+      'audio/ogg',
+      'audio/mp4',
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/aac',
+    ]);
+    const mimeType = ALLOWED_AUDIO_MIMES.has(rawMime) ? rawMime : 'audio/wav';
+
+    if (!audioBase64 || audioBase64.length < 400 || audioBase64.length > 6_000_000) {
+      res.status(400).json({ ok: false, error: 'Valid recorded ayah audio is required' });
+      return;
+    }
+    if (!expectedAyah || expectedAyah.length > 1500) {
+      res.status(400).json({ ok: false, error: 'Valid expected ayah text is required' });
+      return;
+    }
+
+    const expectedWords = Array.isArray(body?.expectedWords)
+      ? body.expectedWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 140)
+      : expectedAyah.split(/\s+/).filter(Boolean).slice(0, 140);
+
+    const expectedImlaeiWords: string[] = Array.isArray(body?.expectedImlaeiWords)
+      ? body.expectedImlaeiWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 140)
+      : expectedImlaei
+        ? expectedImlaei.split(/\s+/).filter(Boolean).slice(0, 140)
+        : [];
+
+    // Helper: build all-red response for silent/empty audio
+    const buildSilentAudit = () => ({
+      heardTranscript: '',
+      score: 0,
+      summaryAr: 'لم يُسمع صوت تلاوة واضح — تأكد من الميكروفون واقرأ بصوت واضح ثم أعد المحاولة.',
+      summaryEn: 'No clear recitation was heard — check your microphone and recite clearly.',
+      words: expectedWords.map((_, index) => ({
+        index,
+        status: 'red' as const,
+        heardWord: '',
+        issueAr: 'لم يُسمع صوت لهذه الكلمة',
+        issueEn: 'Word was not heard',
+        tajweedRule: '',
+      })),
+    });
+
+    // Stage 0: WAV PCM energy / duration silence gate (prevents silent audio from ever passing!)
+    if (mimeType === 'audio/wav' || mimeType === 'audio/x-wav') {
+      try {
+        const rawBuf = Buffer.from(audioBase64, 'base64');
+        if (rawBuf.length >= 44 && rawBuf.toString('ascii', 0, 4) === 'RIFF') {
+          const sampleRate = rawBuf.readUInt32LE(24) || 16000;
+          const bitsPerSample = rawBuf.readUInt16LE(34) || 16;
+          if (bitsPerSample === 16) {
+            // Find 'data' chunk
+            let dataOffset = 44;
+            let dataSize = rawBuf.length - 44;
+            for (let off = 12; off + 8 <= rawBuf.length; ) {
+              const id = rawBuf.toString('ascii', off, off + 4);
+              const size = rawBuf.readUInt32LE(off + 4);
+              if (id === 'data') {
+                dataOffset = off + 8;
+                dataSize = Math.min(size, rawBuf.length - dataOffset);
+                break;
+              }
+              off += 8 + size + (size % 2);
+            }
+            const sampleCount = Math.floor(dataSize / 2);
+            const durationSec = sampleCount / Math.max(8000, sampleRate);
+            let sumSq = 0;
+            let peak = 0;
+            for (let i = 0; i < sampleCount; i++) {
+              const s = rawBuf.readInt16LE(dataOffset + i * 2) / 32768;
+              const abs = Math.abs(s);
+              if (abs > peak) peak = abs;
+              sumSq += s * s;
+            }
+            const rms = sampleCount > 0 ? Math.sqrt(sumSq / sampleCount) : 0;
+            if (durationSec < 0.18 || (rms < 0.0012 && peak < 0.008)) {
+              res.json({ ok: true, audit: buildSilentAudit() });
+              return;
+            }
+          }
+        }
+      } catch {
+        // Non-fatal; continue to Stage 1
+      }
+    }
+
+    // Deterministic Arabic + Uthmani-to-Imlaei normalization helpers
+    const stripToConsonants = (raw: string): string =>
+      raw
+        .replace(/[او]\u06DF/g, '')
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u06DD\uFD3E\uFD3F\u200C\u200D]/g, '')
+        .replace(/ءا/g, 'ا')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ى/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/[^\u0621-\u064A]/g, '')
+        .trim();
+
+    // Uthmani phonetic skeleton: handles وٰ (الصَّلَوٰةَ -> الصلاة), ىٰ (عَلَىٰ -> علا), dagger alif (مَٰلِكِ -> مالك), zero marks (ا۟ / و۟), ءا (بِٱلْءَاخِرَةِ)
+    const stripToPhoneticConsonants = (raw: string): string =>
+      raw
+        .replace(/[او]\u06DF/g, '')
+        .replace(/و[\u064E\u064B]?\u0670/g, 'ا')
+        .replace(/ى[\u064E\u064B]?\u0670/g, 'ا')
+        .replace(/\u0670/g, 'ا')
+        .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640\u06DD\uFD3E\uFD3F\u200C\u200D]/g, '')
+        .replace(/ءا/g, 'ا')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/اا+/g, 'ا')
+        .replace(/ى/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/[^\u0621-\u064A]/g, '')
+        .trim();
+
+    const stripToCoreSkeleton = (raw: string): string =>
+      stripToPhoneticConsonants(raw)
+        .replace(/ء/g, '')
+        .replace(/ت$/g, 'ه');
+
+    const charSim = (a: string, b: string): number => {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const m = a.length;
+      const n = b.length;
+      const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        let prev = dp[0];
+        dp[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const temp = dp[j];
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+          prev = temp;
+        }
+      }
+      return Math.max(0, 1 - dp[n] / Math.max(m, n));
+    };
+
+    const wordMatchSimilarity = (expRaw: string, hrdRaw: string, expImlaeiRaw?: string): number => {
+      const h1 = stripToConsonants(hrdRaw);
+      const h2 = stripToPhoneticConsonants(hrdRaw);
+      const h3 = stripToCoreSkeleton(hrdRaw);
+      let best = Math.max(
+        charSim(stripToConsonants(expRaw), h1),
+        charSim(stripToPhoneticConsonants(expRaw), h2),
+        charSim(stripToCoreSkeleton(expRaw), h3)
+      );
+      if (expImlaeiRaw) {
+        best = Math.max(
+          best,
+          charSim(stripToConsonants(expImlaeiRaw), h1),
+          charSim(stripToPhoneticConsonants(expImlaeiRaw), h2),
+          charSim(stripToCoreSkeleton(expImlaeiRaw), h3)
+        );
+      }
+      return best;
+    };
+
+    type HarakahKind = 'fatha' | 'damma' | 'kasra' | 'sukoon' | 'none';
+    interface LetterSlot {
+      base: string;
+      vowel: HarakahKind;
+      shadda: boolean;
+    }
+
+    const HARAKAH_NAMES_AR: Record<HarakahKind, string> = {
+      fatha: 'الفتحة',
+      damma: 'الضمة',
+      kasra: 'الكسرة',
+      sukoon: 'السكون',
+      none: 'بدون حركة',
+    };
+    const HARAKAH_NAMES_EN: Record<HarakahKind, string> = {
+      fatha: 'Fatha (a)',
+      damma: 'Damma (u)',
+      kasra: 'Kasra (i)',
+      sukoon: 'Sukoon',
+      none: 'no vowel',
+    };
+
+    // Parse an Arabic word into base letters with their core vowel & shadda
+    const parseLetterSlots = (word: string): LetterSlot[] => {
+      const cleanedWord = word
+        .replace(/[او]\u06DF/g, '')
+        .replace(/و[\u064E\u064B]?\u0670/g, 'ا')
+        .replace(/ى[\u064E\u064B]?\u0670/g, 'ا');
+      const slots: LetterSlot[] = [];
+      for (const ch of cleanedWord) {
+        const code = ch.charCodeAt(0);
+        if (ch === '\u0640' || (code >= 0x06D6 && code <= 0x06ED) || ch === '\u0653' || ch === '\u0654' || ch === '\u0655') {
+          continue;
+        }
+        if (ch === '\u064E' || ch === '\u064B') {
+          if (slots.length > 0 && slots[slots.length - 1].vowel === 'none') {
+            slots[slots.length - 1].vowel = 'fatha';
+          }
+          continue;
+        }
+        if (ch === '\u0670') {
+          if (slots.length > 0 && slots[slots.length - 1].vowel === 'none' && slots[slots.length - 1].base !== 'ا' && slots[slots.length - 1].base !== 'ي') {
+            slots[slots.length - 1].vowel = 'fatha';
+          }
+          continue;
+        }
+        if (ch === '\u064F' || ch === '\u064C') {
+          if (slots.length > 0) slots[slots.length - 1].vowel = 'damma';
+          continue;
+        }
+        if (ch === '\u0650' || ch === '\u064D') {
+          if (slots.length > 0) slots[slots.length - 1].vowel = 'kasra';
+          continue;
+        }
+        if (ch === '\u0652' || ch === '\u06DF' || ch === '\u06E0' || ch === '\u06E1') {
+          if (slots.length > 0 && slots[slots.length - 1].vowel === 'none') {
+            slots[slots.length - 1].vowel = 'sukoon';
+          }
+          continue;
+        }
+        if (ch === '\u0651') {
+          if (slots.length > 0) slots[slots.length - 1].shadda = true;
+          continue;
+        }
+        if ((code >= 0x0621 && code <= 0x064A) || ch === '\u0671') {
+          const norm = ch.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ا').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+          slots.push({ base: norm, vowel: 'none', shadda: false });
+        }
+      }
+      return slots;
+    };
+
+    const compareWordHarakat = (
+      expectedWord: string,
+      heardWord: string
+    ): { mismatch: boolean; issueAr?: string; issueEn?: string } => {
+      const expSlots = parseLetterSlots(expectedWord);
+      const hrdSlots = parseLetterSlots(heardWord);
+      if (expSlots.length === 0 || hrdSlots.length === 0) return { mismatch: false };
+
+      const startOffset =
+        expSlots.length >= 2 &&
+        hrdSlots.length >= 2 &&
+        expSlots[0].base === 'ا' &&
+        expSlots[1].base === 'ل' &&
+        hrdSlots[0].base === 'ا' &&
+        hrdSlots[1].base === 'ل'
+          ? 2
+          : 0;
+
+      let e = startOffset;
+      let h = startOffset;
+      while (e < expSlots.length && h < hrdSlots.length) {
+        if (expSlots[e].base !== hrdSlots[h].base) {
+          if (expSlots[e].base === 'ا' || expSlots[e].base === 'و' || expSlots[e].base === 'ي' || expSlots[e].base === 'ء') {
+            e++;
+            continue;
+          }
+          if (hrdSlots[h].base === 'ا' || hrdSlots[h].base === 'و' || hrdSlots[h].base === 'ي' || hrdSlots[h].base === 'ء') {
+            h++;
+            continue;
+          }
+          e++;
+          h++;
+          continue;
+        }
+
+        const isFinalLetter = e === expSlots.length - 1;
+        const ev = expSlots[e].vowel;
+        const hv = hrdSlots[h].vowel;
+        const base = expSlots[e].base;
+
+        // Flag clear short-vowel disagreement (Fatha vs Damma vs Kasra) on real consonants.
+        // Natural pausal sukoon on the final letter of a word (waqf / breath pause) is valid in Hafs.
+        const isCoreShortVowel = (v: HarakahKind) => v === 'fatha' || v === 'damma' || v === 'kasra';
+        if (isCoreShortVowel(ev) && isCoreShortVowel(hv) && ev !== hv) {
+          if (base === 'ا' || (e === 0 && base === 'ل')) {
+            // carrier / article
+          } else if (isFinalLetter && (base === 'ه' || base === 'و' || base === 'ي')) {
+            // soft pausal / pronoun ending
+          } else {
+            return {
+              mismatch: true,
+              issueAr: `ضبط التشكيل على حرف «${base}»: سُمعت بـ${HARAKAH_NAMES_AR[hv]} والصواب بـ${HARAKAH_NAMES_AR[ev]}`,
+              issueEn: `Tashkeel on «${base}»: heard ${HARAKAH_NAMES_EN[hv]}, expected ${HARAKAH_NAMES_EN[ev]}`,
+            };
+          }
+        }
+        e++;
+        h++;
+      }
+      return { mismatch: false };
+    };
+
+    const blindSchema = {
+      type: 'object',
+      properties: {
+        hasSpeech: { type: 'boolean', description: 'True only if clear human Arabic speech is present; false if silent or only noise.' },
+        heardArabicWithHarakat: {
+          type: 'string',
+          description: 'Literal Arabic transcription of what was ACTUALLY spoken, with exact heard harakat (fatha َ, damma ُ, kasra ِ, sukoon ْ, shadda ّ). NEVER auto-correct mistakes or replace spoken words with canonical Quranic words.',
+        },
+        phoneticSyllables: {
+          type: 'string',
+          description: 'Literal Latin syllable-by-syllable phonetic transcription of the spoken audio (e.g., bis-mu l-laa-hi r-rah-maa-nu).',
+        },
+      },
+      required: ['hasSpeech', 'heardArabicWithHarakat', 'phoneticSyllables'],
+    };
+
+    try {
+      const interaction = await nluAi.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction: [
+          'You are a strict forensic Arabic phonetician auditing spoken recitation.',
+          'Listen ONLY to the literal sounds/phonemes in the attached audio.',
+          'CRITICAL RULE: NEVER auto-correct mistakes to known Quranic verses or familiar Arabic phrases.',
+          'If a speaker substitutes a wrong word (for example saying "الشَّمْسُ" instead of "اللَّهُ", or any different/mispronounced word), you MUST write the exact spoken word literally.',
+          'If a speaker pronounces a wrong short vowel/harakah (for example "بِسْمُ" with Damma instead of "بِسْمِ" with Kasra, or "الرَّحْمَٰنُ" with Damma instead of "الرَّحْمَٰنِ" with Kasra, or Fatha instead of Damma/Kasra), you MUST mark the exact heard vowel (َ ُ ِ ْ ّ) literally on every letter.',
+          'If the audio is silent, noise-only, or contains no intelligible speech, set hasSpeech=false and heardArabicWithHarakat="".',
+        ].join(' '),
+        generation_config: {
+          thinking_level: 'medium',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: blindSchema,
+        },
+        input: [
+          {
+            type: 'audio',
+            mime_type: mimeType,
+            data: audioBase64,
+          },
+          {
+            type: 'text',
+            text: 'Listen carefully syllable-by-syllable to the attached audio and return the literal Arabic words with exact heard harakat and Latin phonetic syllables. Do NOT guess or auto-correct.',
+          },
+        ],
+      });
+
+      const rawText = interaction.output_text?.trim() || '';
+      if (!rawText) {
+        res.status(502).json({ ok: false, error: 'Empty acoustic transcription output' });
+        return;
+      }
+
+      const blind = JSON.parse(rawText) as {
+        hasSpeech?: boolean;
+        heardArabicWithHarakat?: string;
+        phoneticSyllables?: string;
+      };
+
+      const heardText = (blind.heardArabicWithHarakat || '').trim();
+      const heardTokens = heardText
+        .split(/\s+/)
+        .map((t) => t.replace(/[،؛؟.!,?:;"'()[\]{}]/g, '').trim())
+        .filter((t) => stripToConsonants(t).length > 0);
+
+      if (!blind.hasSpeech || heardTokens.length === 0) {
+        res.json({ ok: true, audit: buildSilentAudit() });
+        return;
+      }
+
+      const imlaeiByIdx =
+        expectedImlaeiWords.length === expectedWords.length ? expectedImlaeiWords : [];
+
+      // Stage 2: Dynamic Programming alignment of expectedWords (E) vs heardTokens (H)
+      // Also supports 1-to-2 Uthmani merges like يَٰٓأَيُّهَا <-> يا أيها
+      const E = expectedWords.length;
+      const H = heardTokens.length;
+
+      const dp: number[][] = Array.from({ length: E + 1 }, () => new Array(H + 1).fill(-1e9));
+      const bt: Array<Array<'diag' | 'diag2' | 'up' | 'left'>> = Array.from({ length: E + 1 }, () =>
+        new Array(H + 1).fill('up')
+      );
+      dp[0][0] = 0;
+      for (let i = 1; i <= E; i++) {
+        dp[i][0] = -0.35 * i;
+        bt[i][0] = 'up';
+      }
+      for (let j = 1; j <= H; j++) {
+        dp[0][j] = -0.35 * j;
+        bt[0][j] = 'left';
+      }
+      for (let i = 1; i <= E; i++) {
+        for (let j = 1; j <= H; j++) {
+          const sim1 = wordMatchSimilarity(expectedWords[i - 1], heardTokens[j - 1], imlaeiByIdx[i - 1]);
+          const diagScore = dp[i - 1][j - 1] + (sim1 >= 0.45 ? sim1 : -0.2);
+          let bestScore = diagScore;
+          let bestMove: 'diag' | 'diag2' | 'up' | 'left' = 'diag';
+
+          if (j >= 2) {
+            const combinedHeard = `${heardTokens[j - 2]}${heardTokens[j - 1]}`;
+            const sim2 = wordMatchSimilarity(expectedWords[i - 1], combinedHeard, imlaeiByIdx[i - 1]);
+            if (sim2 >= 0.82) {
+              const diag2Score = dp[i - 1][j - 2] + sim2 + 0.15;
+              if (diag2Score > bestScore) {
+                bestScore = diag2Score;
+                bestMove = 'diag2';
+              }
+            }
+          }
+
+          const upScore = dp[i - 1][j] - 0.35;
+          const leftScore = dp[i][j - 1] - 0.35;
+          if (upScore > bestScore) {
+            bestScore = upScore;
+            bestMove = 'up';
+          }
+          if (leftScore > bestScore) {
+            bestScore = leftScore;
+            bestMove = 'left';
+          }
+          dp[i][j] = bestScore;
+          bt[i][j] = bestMove;
+        }
+      }
+
+      // Backtrack to assign each expected word i its aligned heard token (if any)
+      const alignedHeard: Array<string | null> = new Array(E).fill(null);
+      let ci = E;
+      let cj = H;
+      while (ci > 0 || cj > 0) {
+        const move = bt[ci][cj];
+        if (move === 'diag2' && ci > 0 && cj >= 2) {
+          alignedHeard[ci - 1] = `${heardTokens[cj - 2]} ${heardTokens[cj - 1]}`;
+          ci--;
+          cj -= 2;
+        } else if (move === 'diag' && ci > 0 && cj > 0) {
+          alignedHeard[ci - 1] = heardTokens[cj - 1];
+          ci--;
+          cj--;
+        } else if (move === 'up' && ci > 0) {
+          alignedHeard[ci - 1] = null;
+          ci--;
+        } else if (cj > 0) {
+          cj--;
+        } else {
+          break;
+        }
+      }
+
+      const words = expectedWords.map((expWord, idx) => {
+        const hrdWord = alignedHeard[idx];
+        const imlaeiWord = imlaeiByIdx[idx];
+        const eCons = stripToConsonants(expWord);
+        if (!eCons) {
+          return { index: idx, status: 'green' as const, heardWord: hrdWord || expWord, issueAr: '', issueEn: '', tajweedRule: '' };
+        }
+        if (!hrdWord) {
+          return {
+            index: idx,
+            status: 'red' as const,
+            heardWord: '',
+            issueAr: 'كلمة منسية أو لم تُقرأ',
+            issueEn: 'Missed or skipped word',
+            tajweedRule: '',
+          };
+        }
+
+        const hrdJoined = hrdWord.replace(/\s+/g, '');
+        const sim = wordMatchSimilarity(expWord, hrdJoined, imlaeiWord);
+
+        if (sim < 0.72) {
+          return {
+            index: idx,
+            status: 'red' as const,
+            heardWord: hrdWord,
+            issueAr: `نطقت «${hrdWord}» بدلاً من «${expWord}»`,
+            issueEn: `Recited «${hrdWord}» instead of «${expWord}»`,
+            tajweedRule: '',
+          };
+        }
+
+        if (sim < 0.85) {
+          return {
+            index: idx,
+            status: 'yellow' as const,
+            heardWord: hrdWord,
+            issueAr: `تحقق من مخرج الحروف في «${expWord}» (سُمعت: «${hrdWord}»)`,
+            issueEn: `Check letter pronunciation in «${expWord}» (heard: «${hrdWord}»)`,
+            tajweedRule: '',
+          };
+        }
+
+        const harakatCheck = compareWordHarakat(imlaeiWord || expWord, hrdJoined);
+        if (harakatCheck.mismatch) {
+          return {
+            index: idx,
+            status: 'yellow' as const,
+            heardWord: hrdWord,
+            issueAr: harakatCheck.issueAr || `تحقق من تشكيل «${expWord}»`,
+            issueEn: harakatCheck.issueEn || `Check tashkeel in «${expWord}»`,
+            tajweedRule: '',
+          };
+        }
+
+        return {
+          index: idx,
+          status: 'green' as const,
+          heardWord: hrdWord,
+          issueAr: '',
+          issueEn: '',
+          tajweedRule: '',
+        };
+      });
+
+      const greenCount = words.filter((w) => w.status === 'green').length;
+      const yellowCount = words.filter((w) => w.status === 'yellow').length;
+      const redCount = words.filter((w) => w.status === 'red').length;
+      const score = Math.round(((greenCount + yellowCount * 0.55) / Math.max(1, words.length)) * 100);
+      const allGreen = words.length > 0 && redCount === 0 && yellowCount === 0;
+
+      const summaryAr = allGreen
+        ? 'ما شاء الله! الكلمات والتشكيل سليمة ١٠٠٪.'
+        : redCount > 0 && yellowCount > 0
+          ? `تم رصد ${redCount} كلمة خطأ بالأحمر و${yellowCount} ملاحظة تشكيل بالأصفر — اضغط على الكلمة الملوّنة للتفاصيل.`
+          : redCount > 0
+            ? `تم رصد ${redCount} كلمة مختلفة أو منسية بالأحمر — راجعها وأعد التسميع.`
+            : `الكلمات صحيحة، مع ${yellowCount} ملاحظة في ضبط التشكيل بالأصفر — اضغط على الكلمة للتوضيح.`;
+
+      const summaryEn = allGreen
+        ? 'MashaAllah! Words and tashkeel are 100% accurate.'
+        : redCount > 0 && yellowCount > 0
+          ? `Detected ${redCount} red word error(s) and ${yellowCount} yellow tashkeel note(s) — tap highlighted words for details.`
+          : redCount > 0
+            ? `Detected ${redCount} incorrect or missed word(s) in red — review and try again.`
+            : `Words match, with ${yellowCount} yellow tashkeel note(s) — tap highlighted words to review.`;
+
+      res.json({
+        ok: true,
+        audit: {
+          heardTranscript: heardText,
+          score,
+          summaryAr,
+          summaryEn,
+          words,
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Recitation audit failed';
+      console.error('[Al-Zahid] /api/quran/recitation-audit error:', msg);
+      res.status(502).json({ ok: false, error: 'Acoustic audit temporarily unavailable' });
+    }
   });
 
   // Lightweight Server-Side NLU Intent Router for Rafiqi (Gemini 3.5 Flash Lite)

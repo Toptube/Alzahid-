@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   AudioLines,
-  Award,
   BookOpen,
+  CalendarCheck,
   Check,
   ChevronDown,
   Eye,
@@ -11,6 +11,7 @@ import {
   Film,
   Filter,
   GitCompare,
+  GraduationCap,
   HardDrive,
   Heart,
   Info,
@@ -76,7 +77,7 @@ interface ThemeLabDrawerProps {
   onSelectReadingMode?: (mode: 'normal' | 'tajweed' | 'tahajjud') => void;
   onChangeHifzMode?: (mode: HifzMaskMode) => void;
   onUpdateOfflineConfig: (next: OfflineConfig) => void;
-  onOpenHifzKhatmah: () => void;
+  onOpenHifz: () => void;
   onOpenKhatmah?: () => void;
   onOpenStudio: () => void;
   onOpenMutashabihat: () => void;
@@ -98,7 +99,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
   onToggleTahajjud,
   onSelectReadingMode,
   onUpdateOfflineConfig,
-  onOpenHifzKhatmah,
+  onOpenHifz,
   onOpenKhatmah,
   onOpenStudio,
   onOpenMutashabihat,
@@ -500,12 +501,12 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     </button>
                   ))}
 
-                  {/* Unified Memorization (Hifz) Mode right under Tahajjud — opens all Hifz controls in one place */}
+                  {/* Unified Memorization (Hifz) Mode — opens dedicated HifzModal */}
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
-                      onOpenHifzKhatmah();
+                      onOpenHifz();
                     }}
                     className="w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
                     style={{
@@ -529,17 +530,17 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                               : theme.uiText,
                         }}
                       >
-                        <EyeOff
+                        <GraduationCap
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: theme.goldAccent }}
                         />
-                        <span>وضع التحفيظ والتسميع</span>
+                        <span>التحفيظ والتسميع الصوتي الحي</span>
                       </div>
                       <p
                         className="text-[10px] mt-0.5"
                         style={{ color: theme.mutedText }}
                       >
-                        إخفاء الكلمات (كلي أو جزئي)، التكرار، الفاصل الزمني، وتكرار المقطع
+                        تسميع صوتي حي على صفحة فاضية، تصحيح التشكيل، والتكرار الصوتي
                       </p>
                     </div>
                     <span
@@ -561,7 +562,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 </div>
               </section>
 
-              {/* Quick Launch Cards: Daily Wird / Khatmah + Verse Studio + Mutashabihat */}
+              {/* Quick Launch Cards: Dedicated Khatmah Modal + Verse Studio + Mutashabihat */}
               <div className="space-y-1.5">
                 <button
                   type="button"
@@ -569,8 +570,6 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     onClose();
                     if (onOpenKhatmah) {
                       onOpenKhatmah();
-                    } else {
-                      onOpenHifzKhatmah();
                     }
                   }}
                   className="w-full p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors"
@@ -581,8 +580,8 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                   }}
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Award className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
-                    <span>الختمة والورد اليومي</span>
+                    <CalendarCheck className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
+                    <span>ختمة القرآن (فردية وجماعية)</span>
                   </span>
                   <span className="text-[10px] opacity-80">فتح</span>
                 </button>
@@ -1742,9 +1741,9 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
               currentPage={currentPage}
               offlineConfig={offlineConfig}
               onUpdateOfflineConfig={onUpdateOfflineConfig}
-              onOpenHifzKhatmah={() => {
+              onOpenHifz={() => {
                 onClose();
-                onOpenHifzKhatmah();
+                onOpenHifz();
               }}
             />
           )}

@@ -38,7 +38,7 @@ interface OfflineManagerSectionProps {
   currentPage: number;
   offlineConfig: OfflineConfig;
   onUpdateOfflineConfig: (next: OfflineConfig) => void;
-  onOpenHifzKhatmah: () => void;
+  onOpenHifz: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -52,7 +52,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
   currentPage,
   offlineConfig,
   onUpdateOfflineConfig,
-  onOpenHifzKhatmah,
+  onOpenHifz,
 }) => {
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -232,7 +232,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
           </span>
           <button
             type="button"
-            onClick={onOpenHifzKhatmah}
+            onClick={onOpenHifz}
             className="px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer"
             style={{
               backgroundColor: theme.surfaceBg,
@@ -240,7 +240,7 @@ export const OfflineManagerSection: React.FC<OfflineManagerSectionProps> = ({
               color: theme.accent,
             }}
           >
-            التحفيظ والختمة
+            التحفيظ والتسميع
           </button>
         </div>
 

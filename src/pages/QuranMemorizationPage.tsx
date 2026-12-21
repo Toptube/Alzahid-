@@ -336,10 +336,10 @@ export const QuranMemorizationPage: React.FC<QuranMemorizationPageProps> = ({
 
       <PageBriefTipCard
         pageKey="quran_memorization"
-        titleAr="صفحة مستقلة للحفظ والتسميع الصوتي"
-        titleEn="Dedicated Memorization & Voice Recitation Workspace"
-        bodyAr="اختر السورة والآية والقارئ، ثم اختبر حفظك عبر «التسميع الصوتي المجاني» لقياس دقة الكلمات وأحكام التجويد، أو عبر «إخفاء الكلمات» والتكرار."
-        bodyEn="Pick your Surah, Ayah, and Reciter, then test your memory with free Voice Recitation Checking, Word-Hide drills, or audio loops."
+        titleAr="التسميع الصوتي الحي وتصحيح التلاوة"
+        titleEn="Live Voice Recitation & Tajweed Workspace"
+        bodyAr="اختر السورة والآية والقارئ، وابدأ التسميع الصوتي الحي على صفحة فاضية مع تقييم التشكيل وأحكام التجويد بالألوان (أخضر/أصفر/أحمر) وتشغيل المقرئ تلقائياً عند وجود خطأ."
+        bodyEn="Pick your Surah, Ayah, and Reciter, then recite aloud onto a blank page with live Green/Yellow/Red tashkeel & tajweed checks and automatic reciter modeling."
       />
 
       {/* Clean Focused Surah + Ayah + Reciter Control Strip */}

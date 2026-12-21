@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Film,
+  GraduationCap,
   Loader2,
   Pause,
   Play,
@@ -424,7 +424,7 @@ interface MiniAudioBarProps {
   isSurahModeReciter?: boolean;
   audioLoop?: AudioLoopRange | null;
   onClearLoop?: () => void;
-  onOpenHifzKhatmah?: () => void;
+  onOpenHifz?: () => void;
   onOpenStudio?: () => void;
   onChangeReciter: (id: string) => void;
   onCycleSpeed: () => void;
@@ -452,7 +452,7 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   isSurahModeReciter = false,
   audioLoop,
   onClearLoop,
-  onOpenHifzKhatmah,
+  onOpenHifz,
   onOpenStudio,
   onChangeReciter,
   onCycleSpeed,
@@ -765,19 +765,19 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
                 <Film className="w-3.5 h-3.5" />
               </button>
             )}
-            {onOpenHifzKhatmah && (
+            {onOpenHifz && (
               <button
                 type="button"
-                onClick={onOpenHifzKhatmah}
-                title={t.audioHifzTip}
+                onClick={onOpenHifz}
+                title={isAr ? 'التحفيظ والتسميع' : 'Memorization'}
                 className="w-6 h-6 rounded-full border flex items-center justify-center cursor-pointer"
                 style={{
                   backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                  color: theme.goldAccent,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
                 }}
               >
-                <Award className="w-3.5 h-3.5" />
+                <GraduationCap className="w-3.5 h-3.5" />
               </button>
             )}
             <button

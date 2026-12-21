@@ -62,14 +62,14 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'hifz',
-        title: { ar: 'مدرّب الحفظ والتكرار والمراجعة', en: 'Hifz Memorization & Repetition Trainer' },
+        title: { ar: 'مدرّب الحفظ والتكرار والتسميع', en: 'Hifz Memorization & Voice Recitation Trainer' },
         summary: {
-          ar: 'أدوات عملية للحفظ بالتكرار، وإخفاء الكلمات للاختبار الذاتي، ومراجعة الورد اليومي بتركيز.',
-          en: 'Structured verse repetition, self-testing blur drills, and steady daily memorization review.',
+          ar: 'تسميع صوتي حي على صفحة فاضية مع فحص التشكيل، وتكرار الآيات، ومراجعة الورد اليومي بتركيز.',
+          en: 'Live blank-page voice recitation with tashkeel checking, verse repetition loops, and daily review.',
         },
         focusTopics: {
-          ar: ['تكرار الآيات', 'اختبار الإخفاء الذاتي', 'تثبيت الحفظ'],
-          en: ['Verse repetition loops', 'Self-test word masking', 'Retention drills'],
+          ar: ['التسميع الصوتي الحي', 'فحص التشكيل والحروف', 'تكرار الآيات والتثبيت'],
+          en: ['Live voice recitation', 'Tashkeel & word audit', 'Verse repetition loops'],
         },
         requiredLayers: ['scripture'],
       },

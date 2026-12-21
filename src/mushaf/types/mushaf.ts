@@ -204,7 +204,7 @@ export type AudioQualityMode = 'compact' | 'standard';
 
 export type DownloadScope = 'pages-only' | 'pages-and-audio';
 
-export type HifzMaskMode = 'off' | 'hide-ending' | 'hide-all';
+export type HifzMaskMode = 'off' | 'live-recite';
 
 export interface AudioLoopRange {
   fromVerseKey: string;

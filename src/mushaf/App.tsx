@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
+  CalendarCheck,
   Compass,
   Heart,
-  HelpCircle,
   Layers,
   X,
 } from 'lucide-react';
@@ -15,8 +15,9 @@ import {
   stopOfflineSpeech,
   toggleSpeakArabicOffline,
 } from '../lib/offlineSpeechService';
-import { HifzKhatmahModal } from './components/HifzKhatmahModal';
+import { HifzModal } from './components/HifzModal';
 import { IndexSearchModal } from './components/IndexSearchModal';
+import { KhatmahModal } from './components/KhatmahModal';
 import { MushafFlipBook3D } from './components/MushafFlipBook3D';
 import { MushafGuidedTourModal } from './components/MushafGuidedTourModal';
 import { MushafLocaleWrapper } from './components/MushafLocaleWrapper';
@@ -161,7 +162,7 @@ function loadStoredSettings(): MushafSettings {
         parsed.fontWeight <= 800
           ? parsed.fontWeight
           : DEFAULT_MUSHAF_SETTINGS.fontWeight;
-      const validHifz: HifzMaskMode[] = ['off', 'hide-ending', 'hide-all'];
+      const validHifz: HifzMaskMode[] = ['off', 'live-recite'];
       const hifzMode: HifzMaskMode = validHifz.includes(parsed.hifzMode)
         ? parsed.hifzMode
         : DEFAULT_MUSHAF_SETTINGS.hifzMode;
@@ -381,9 +382,7 @@ export default function App({
     'surahs' | 'juz' | 'search' | 'bookmarks'
   >('surahs');
   const [hifzModalOpen, setHifzModalOpen] = useState(false);
-  const [hifzModalTab, setHifzModalTab] = useState<'hifz' | 'khatmah'>(
-    initialHifzTab,
-  );
+  const [khatmahModalOpen, setKhatmahModalOpen] = useState(false);
   const [pendingTafsirSpeech, setPendingTafsirSpeech] = useState<{
     id: string;
     text: string;
@@ -445,9 +444,7 @@ export default function App({
     voiceStyle?: 'scholar';
   } | null>(null);
 
-  useEffect(() => {
-    setHifzModalTab(initialHifzTab);
-  }, [initialHifzTab]);
+  // Separate Hifz & Khatmah modals — handled directly via initialOpenHifz + initialHifzTab below
 
   const activeReciterMeta = useMemo(
     () => findUnifiedReciter(settings.reciterId),
@@ -836,13 +833,24 @@ export default function App({
 
   const handleChangeHifzMode = useCallback(
     (mode: HifzMaskMode) => {
-      if (mode !== 'off') {
+      if (mode === 'live-recite') {
+        clearEchoPause();
+        clearPendingTafsirSpeech();
+        stopOfflineSpeech();
+        if (audioRef.current) {
+          try {
+            audioRef.current.pause();
+          } catch {
+            // ignore
+          }
+        }
+        setIsPlaying(false);
+        setAudioBarOpen(false);
         ensureHusaryMuallimForHifz();
-        setEchoPauseEnabled(true);
       }
       updateSettings({ hifzMode: mode });
     },
-    [ensureHusaryMuallimForHifz, updateSettings],
+    [clearEchoPause, clearPendingTafsirSpeech, ensureHusaryMuallimForHifz, updateSettings],
   );
 
   // Keep device screen awake while Tahajjud mode is active
@@ -1540,7 +1548,7 @@ export default function App({
       allVisibleVerses[0];
     if (!target) return;
 
-    if (isPlaying || audioBarOpen) {
+    if ((isPlaying || audioBarOpen) && settings.hifzMode !== 'live-recite') {
       setPlayingVerse(target);
       setSelectedVerse(target);
       setIsPlaying(true);
@@ -1549,6 +1557,7 @@ export default function App({
     preloadNextAyahAudio(target.surahId, target.verseNumber, settings.reciterId);
   }, [
     settings.reciterId,
+    settings.hifzMode,
     playingVerse,
     selectedVerse,
     allVisibleVerses,
@@ -2301,21 +2310,23 @@ export default function App({
     };
   }, [onBack, isEmbeddedContainer]);
 
-  // Honor initialOpenHifz prop & auto-select Al-Husary Al-Muallim when entering Memorization
+  // Honor initialOpenHifz prop & open the dedicated Hifz OR Khatmah modal separately
   useEffect(() => {
     if (initialOpenHifz) {
-      setHifzModalOpen(true);
-      if (initialHifzTab === 'hifz') {
+      if (initialHifzTab === 'khatmah') {
+        setKhatmahModalOpen(true);
+      } else {
+        setHifzModalOpen(true);
         ensureHusaryMuallimForHifz();
       }
     }
   }, [initialOpenHifz, initialHifzTab, ensureHusaryMuallimForHifz]);
 
   useEffect(() => {
-    if (hifzModalOpen && initialHifzTab === 'hifz') {
+    if (hifzModalOpen) {
       ensureHusaryMuallimForHifz();
     }
-  }, [hifzModalOpen, initialHifzTab, ensureHusaryMuallimForHifz]);
+  }, [hifzModalOpen, ensureHusaryMuallimForHifz]);
 
   // Honor initialOpenOffline prop (opens unified Mushaf Offline tab directly)
   useEffect(() => {
@@ -2745,17 +2756,19 @@ export default function App({
 
           <button
             type="button"
-            onClick={() => setTourOpen(true)}
-            title={t.showTour}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+            onClick={() => setKhatmahModalOpen(true)}
+            title={isAr ? 'ختمة القرآن الكريم' : 'Quran Khatmah'}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
             style={{
               backgroundColor: theme.pageBg,
-              borderColor: theme.surfaceBorder,
+              borderColor: theme.goldAccent,
               color: theme.accent,
             }}
           >
-            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">{t.showTour}</span>
+            <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">
+              {isAr ? 'ختمة القرآن' : 'Khatmah'}
+            </span>
           </button>
         </div>
       )}
@@ -2792,37 +2805,6 @@ export default function App({
             style={{ color: theme.mutedText }}
           >
             <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Active Tahajjud Mode Quick-Exit Strip */}
-      {settings.tahajjudMode && (
-        <div
-          dir={dir}
-          className="px-3 py-1 text-[11px] font-bold flex items-center justify-between gap-2 border-b shrink-0"
-          style={{
-            backgroundColor: theme.surfaceBg,
-            borderColor: theme.surfaceBorder,
-            color: theme.goldAccent,
-          }}
-        >
-          <span>
-            {isAr
-              ? 'وضع مصحف التهجد (قيام الليل) · خط كبير وإضاءة هادئة'
-              : 'Tahajjud Night Prayer Mode · Large High-Contrast Script'}
-          </span>
-          <button
-            type="button"
-            onClick={handleToggleTahajjud}
-            className="px-2.5 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer shrink-0"
-            style={{
-              backgroundColor: theme.pageBg,
-              borderColor: theme.goldAccent,
-              color: theme.uiText,
-            }}
-          >
-            {isAr ? 'إيقاف التهجد' : 'Exit Tahajjud'}
           </button>
         </div>
       )}
@@ -2912,9 +2894,8 @@ export default function App({
             onOpenSearch={handleOpenSearch}
             onOpenJuz={handleOpenJuz}
             onOpenMenu={handleOpenMenu}
-            onOpenHifzKhatmah={() => {
+            onOpenHifz={() => {
               ensureHusaryMuallimForHifz();
-              setHifzModalTab('hifz');
               setHifzModalOpen(true);
             }}
             onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
@@ -2969,9 +2950,8 @@ export default function App({
                 onOpenSearch={handleOpenSearch}
                 onOpenJuz={handleOpenJuz}
                 onOpenMenu={handleOpenMenu}
-                onOpenHifzKhatmah={() => {
+                onOpenHifz={() => {
                   ensureHusaryMuallimForHifz();
-                  setHifzModalTab('hifz');
                   setHifzModalOpen(true);
                 }}
                 onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
@@ -3017,9 +2997,8 @@ export default function App({
           clearEchoPause();
           setAudioLoop(null);
         }}
-        onOpenHifzKhatmah={() => {
+        onOpenHifz={() => {
           ensureHusaryMuallimForHifz();
-          setHifzModalTab('hifz');
           setHifzModalOpen(true);
         }}
         onOpenStudio={() => {
@@ -3092,14 +3071,12 @@ export default function App({
           onSelectReadingMode={handleSelectReadingMode}
           onChangeHifzMode={handleChangeHifzMode}
           onUpdateOfflineConfig={handleUpdateOfflineConfig}
-          onOpenHifzKhatmah={() => {
+          onOpenHifz={() => {
             ensureHusaryMuallimForHifz();
-            setHifzModalTab('hifz');
             setHifzModalOpen(true);
           }}
           onOpenKhatmah={() => {
-            setHifzModalTab('khatmah');
-            setHifzModalOpen(true);
+            setKhatmahModalOpen(true);
           }}
           onOpenStudio={() => {
             setStudioVerse(selectedVerse || allVisibleVerses[0] || null);
@@ -3113,13 +3090,11 @@ export default function App({
           onOpenAbout={() => setAboutOpen(true)}
         />
 
-        {/* Memorization (Hifz), Audio Range Loop & Daily Wird / Khatmah Modal */}
-        <HifzKhatmahModal
+        {/* Dedicated Memorization & Live Voice Recitation Modal */}
+        <HifzModal
           open={hifzModalOpen}
-          initialTab={hifzModalTab}
           onClose={() => setHifzModalOpen(false)}
           theme={theme}
-          currentPage={currentPage}
           currentSurahId={currentSurahId}
           hifzMode={settings.hifzMode}
           onChangeHifzMode={handleChangeHifzMode}
@@ -3145,6 +3120,14 @@ export default function App({
           }}
           audioLoop={audioLoop}
           onStartAudioLoop={handleStartAudioLoop}
+        />
+
+        {/* Dedicated Personal & Group Quran Khatmah Modal */}
+        <KhatmahModal
+          open={khatmahModalOpen}
+          onClose={() => setKhatmahModalOpen(false)}
+          theme={theme}
+          currentPage={currentPage}
           khatmah={khatmah}
           onMarkCurrentPageRead={() => markPageRead(currentPage)}
           onChangeDailyGoal={(pages) =>

@@ -184,6 +184,14 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         onClick: () => openBranch('thematic'),
       },
       {
+        id: 'memorization',
+        icon: GraduationCap,
+        title: ui.hifzTitle,
+        desc: ui.hifzDesc,
+        cta: ui.hifzCta,
+        onClick: () => openBranch('mushaf', { openHifz: true, hifzTab: 'hifz' }),
+      },
+      {
         id: 'khatmah',
         icon: CalendarCheck,
         title: ui.khatmahTitle,
@@ -198,14 +206,6 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         desc: ui.groupKhatmahDesc,
         cta: ui.groupKhatmahCta,
         onClick: () => navigate({ view: 'group_khatmah' }),
-      },
-      {
-        id: 'memorization',
-        icon: GraduationCap,
-        title: ui.hifzTitle,
-        desc: ui.hifzDesc,
-        cta: ui.hifzCta,
-        onClick: () => openBranch('mushaf', { openHifz: true, hifzTab: 'hifz' }),
       },
       {
         id: 'radio',

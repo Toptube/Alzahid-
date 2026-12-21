@@ -1,13 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
   Bookmark,
   BookOpen,
   Compass,
-  EyeOff,
   FileText,
   Film,
   GitCompare,
+  GraduationCap,
   Play,
   Settings,
   Share2,
@@ -23,7 +22,7 @@ import {
 import { getMutashabihatForVerse } from '../data/mutashabihat';
 import { getSajdahForVerse } from '../data/tajweedAndSajdah';
 import { QURAN_FONTS } from '../data/themes';
-import { isQuranPauseOnlyToken } from '../services/mushafReciterCatalog';
+import { isQuranPauseOnlyToken, resolveMushafReciterAudio } from '../services/mushafReciterCatalog';
 import {
   MushafPageData,
   MushafSettings,
@@ -40,6 +39,27 @@ import {
   TajweedLegendBar,
 } from './MushafOrnament';
 import { VerseByVerseView } from './VerseByVerseView';
+import { MushafLiveRecitationBar } from './MushafLiveRecitationBar';
+import {
+  alignLiveTranscriptToAyah,
+  auditAyahRecitationAudio,
+  extractAyahRecitationWords,
+  type AyahRecitationAuditResult,
+  type LiveRecitationWordState,
+} from '../../lib/liveRecitationService';
+import {
+  acquireSharedMicStream,
+  muteSharedMicStream,
+  releaseSharedMicStream,
+} from '../../lib/persistentMic';
+import { stopOfflineSpeech } from '../../lib/offlineSpeechService';
+import { markAyahReviewed } from '../../components/quran/QuranMemorizationTrainer';
+import {
+  loadWorshipPrefs,
+  playCompletionChime,
+  triggerGentleVibration,
+  unlockAudioContext,
+} from '../../lib/worshipAudioEngine';
 
 interface MushafPage2DProps {
   pageData: MushafPageData;
@@ -69,7 +89,7 @@ interface MushafPage2DProps {
   onOpenSearch?: () => void;
   onOpenJuz?: () => void;
   onOpenMenu?: () => void;
-  onOpenHifzKhatmah?: () => void;
+  onOpenHifz?: () => void;
   onDisableHifz?: () => void;
   onPrevPage?: () => void;
   onNextPage?: () => void;
@@ -393,7 +413,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   onOpenSearch,
   onOpenJuz,
   onOpenMenu,
-  onOpenHifzKhatmah,
+  onOpenHifz,
   onDisableHifz,
   onPrevPage,
   onNextPage,
@@ -419,20 +439,624 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [imlaeiVerse, setImlaeiVerse] = useState<QuranVerse | null>(null);
-  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(() => new Set());
+  // ===== LIVE BLANK-PAGE VOICE RECITATION STATE =====
+  const isLiveRecite = settings.hifzMode === 'live-recite';
+  const [liveVerseIdx, setLiveVerseIdx] = useState<number>(0);
+  const [masteredVerseKeys, setMasteredVerseKeys] = useState<Set<string>>(() => new Set());
+  const [livePhase, setLivePhase] = useState<'idle' | 'listening' | 'auditing' | 'reviewed'>('idle');
+  const [liveWordStates, setLiveWordStates] = useState<LiveRecitationWordState[]>([]);
+  const [liveHeardPreview, setLiveHeardPreview] = useState<string>('');
+  const [liveAuditResult, setLiveAuditResult] = useState<AyahRecitationAuditResult | null>(null);
+  const [selectedLiveWordTip, setSelectedLiveWordTip] = useState<LiveRecitationWordState | null>(null);
+  const [livePeeking, setLivePeeking] = useState<boolean>(false);
+  const [liveErrorMsg, setLiveErrorMsg] = useState<string | null>(null);
+  const [liveNeedsStandaloneTab, setLiveNeedsStandaloneTab] = useState<boolean>(false);
+  const [liveMicLevel, setLiveMicLevel] = useState<number>(0);
+  const [liveRecSec, setLiveRecSec] = useState<number>(0);
+  const [autoPlayReciterOnError, setAutoPlayReciterOnError] = useState<boolean>(false);
+  const [requireAllGreenToAdvance, setRequireAllGreenToAdvance] = useState<boolean>(true);
+  const [singleAyahPlaying, setSingleAyahPlaying] = useState<boolean>(false);
+
+  const liveSpeechRef = useRef<{ stop?: () => void } | null>(null);
+  const liveSpeechActiveRef = useRef<boolean>(false);
+  const liveFinalTranscriptRef = useRef<string>('');
+  const liveRecorderRef = useRef<MediaRecorder | null>(null);
+  const liveChunksRef = useRef<Blob[]>([]);
+  const liveTranscriptRef = useRef<string>('');
+  const liveRecTimerRef = useRef<number | null>(null);
+  const liveRecStartMsRef = useRef<number>(0);
+  const liveAudioCtxRef = useRef<AudioContext | null>(null);
+  const liveMeterRafRef = useRef<number | null>(null);
+  const liveAllWordsReachedRef = useRef<boolean>(false);
+  const liveAutoStopFnRef = useRef<(() => void) | null>(null);
+  const singleAyahAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const activeLiveVerse: QuranVerse | null = useMemo(() => {
+    if (!isLiveRecite || pageData.verses.length === 0) return null;
+    const clamped = Math.max(0, Math.min(liveVerseIdx, pageData.verses.length - 1));
+    return pageData.verses[clamped] || null;
+  }, [isLiveRecite, pageData.verses, liveVerseIdx]);
+
+  const activeLiveExpectedWords = useMemo(() => {
+    if (!activeLiveVerse) return [];
+    const raw =
+      settings.scriptType === 'imlaei'
+        ? stripEndDigits(activeLiveVerse.textImlaei)
+        : stripEndDigits(activeLiveVerse.textUthmani);
+    return extractAyahRecitationWords(raw);
+  }, [activeLiveVerse, settings.scriptType]);
+
+  const stopSingleAyahReciter = useCallback(() => {
+    const el = singleAyahAudioRef.current;
+    if (el) {
+      try {
+        el.onended = null;
+        el.onerror = null;
+        el.pause();
+        el.currentTime = 0;
+        el.removeAttribute('src');
+      } catch {
+        // ignore
+      }
+    }
+    setSingleAyahPlaying(false);
+    if (isAudioPlaying && onQuickToggleAudio) {
+      onQuickToggleAudio();
+    }
+  }, [isAudioPlaying, onQuickToggleAudio]);
+
+  const playSingleAyahReciter = useCallback(
+    (verse: QuranVerse) => {
+      stopOfflineSpeech();
+      if (isAudioPlaying && onQuickToggleAudio) {
+        onQuickToggleAudio();
+      }
+      if (!singleAyahAudioRef.current) {
+        singleAyahAudioRef.current = new Audio();
+      }
+      const el = singleAyahAudioRef.current;
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch {
+        // ignore
+      }
+
+      const resolved = resolveMushafReciterAudio(
+        verse.surahId,
+        verse.verseNumber,
+        settings.reciterId,
+        false,
+        'compact',
+      );
+      const sPad = String(verse.surahId).padStart(3, '0');
+      const aPad = String(verse.verseNumber).padStart(3, '0');
+      const fallbackUrl = `https://everyayah.com/data/Alafasy_128kbps/${sPad}${aPad}.mp3`;
+      // Always play a single-ayah MP3 (never a continuous full-surah file that keeps running!)
+      const primaryUrl = resolved.mode === 'ayah' && resolved.url ? resolved.url : fallbackUrl;
+
+      let triedFallback = primaryUrl === fallbackUrl;
+      el.onended = () => setSingleAyahPlaying(false);
+      el.onerror = () => {
+        if (!triedFallback) {
+          triedFallback = true;
+          el.src = fallbackUrl;
+          el.play().catch(() => setSingleAyahPlaying(false));
+        } else {
+          setSingleAyahPlaying(false);
+        }
+      };
+      el.src = primaryUrl;
+      setSingleAyahPlaying(true);
+      el.play().catch(() => setSingleAyahPlaying(false));
+    },
+    [isAudioPlaying, onQuickToggleAudio, settings.reciterId],
+  );
+
+  const handleToggleSingleAyahReciter = useCallback(() => {
+    if (!activeLiveVerse) return;
+    if (singleAyahPlaying || isAudioPlaying) {
+      stopSingleAyahReciter();
+      return;
+    }
+    playSingleAyahReciter(activeLiveVerse);
+  }, [activeLiveVerse, isAudioPlaying, playSingleAyahReciter, singleAyahPlaying, stopSingleAyahReciter]);
+
+  const cleanupLiveVoice = useCallback((releaseMic = false) => {
+    liveSpeechActiveRef.current = false;
+    if (liveRecTimerRef.current) {
+      window.clearInterval(liveRecTimerRef.current);
+      liveRecTimerRef.current = null;
+    }
+    if (liveMeterRafRef.current) {
+      window.cancelAnimationFrame(liveMeterRafRef.current);
+      liveMeterRafRef.current = null;
+    }
+    try {
+      liveSpeechRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+    liveSpeechRef.current = null;
+    if (liveAudioCtxRef.current) {
+      liveAudioCtxRef.current.close().catch(() => {});
+      liveAudioCtxRef.current = null;
+    }
+    if (liveRecorderRef.current && liveRecorderRef.current.state !== 'inactive') {
+      try {
+        liveRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    liveRecorderRef.current = null;
+    if (releaseMic) {
+      releaseSharedMicStream();
+    } else {
+      muteSharedMicStream();
+    }
+    setLiveMicLevel(0);
+  }, []);
 
   useEffect(() => {
-    setRevealedKeys(new Set());
-  }, [pageData.pageNumber, settings.hifzMode]);
+    return () => {
+      cleanupLiveVoice(true);
+      if (singleAyahAudioRef.current) {
+        try {
+          singleAyahAudioRef.current.pause();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [cleanupLiveVoice]);
 
-  const toggleRevealVerse = (verseKey: string) => {
-    if (settings.hifzMode === 'off') return;
-    setRevealedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(verseKey)) next.delete(verseKey);
-      else next.add(verseKey);
-      return next;
+  // Reset per-page recitation state when page changes or Live Recitation toggles
+  useEffect(() => {
+    cleanupLiveVoice(!isLiveRecite);
+    stopSingleAyahReciter();
+    setLiveVerseIdx(0);
+    setMasteredVerseKeys(new Set());
+    setLivePhase('idle');
+    setLiveWordStates([]);
+    setLiveHeardPreview('');
+    setLiveAuditResult(null);
+    setSelectedLiveWordTip(null);
+    setLivePeeking(false);
+    setLiveErrorMsg(null);
+    liveTranscriptRef.current = '';
+    liveFinalTranscriptRef.current = '';
+  }, [pageData.pageNumber, settings.hifzMode, isLiveRecite, cleanupLiveVoice, stopSingleAyahReciter]);
+
+  // Reset per-ayah recitation state when active ayah changes
+  useEffect(() => {
+    if (!isLiveRecite) return;
+    cleanupLiveVoice(false);
+    stopSingleAyahReciter();
+    setLivePhase('idle');
+    setLiveAuditResult(null);
+    setSelectedLiveWordTip(null);
+    setLivePeeking(false);
+    setLiveErrorMsg(null);
+    setLiveHeardPreview('');
+    liveTranscriptRef.current = '';
+    liveFinalTranscriptRef.current = '';
+    setLiveWordStates(
+      activeLiveExpectedWords.map((w, idx) => ({
+        index: idx,
+        expectedWord: w,
+        color: 'hidden',
+        tajweedRules: [],
+      })),
+    );
+  }, [activeLiveVerse?.verseKey, isLiveRecite, activeLiveExpectedWords, cleanupLiveVoice, stopSingleAyahReciter]);
+
+  const handleStartLiveReciting = useCallback(async () => {
+    if (!activeLiveVerse) return;
+    stopSingleAyahReciter();
+    stopOfflineSpeech();
+    cleanupLiveVoice(false);
+
+    setLiveErrorMsg(null);
+    setLiveNeedsStandaloneTab(false);
+    setLiveAuditResult(null);
+    setSelectedLiveWordTip(null);
+    setLivePeeking(false);
+    setLiveHeardPreview('');
+    liveTranscriptRef.current = '';
+    liveFinalTranscriptRef.current = '';
+    liveChunksRef.current = [];
+    setLiveRecSec(0);
+    setLiveWordStates(
+      activeLiveExpectedWords.map((w, idx) => ({
+        index: idx,
+        expectedWord: w,
+        color: 'hidden',
+        tajweedRules: [],
+      })),
+    );
+
+    const SpeechRecognitionCtor =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+
+    const startSpeechSafe = (): boolean => {
+      if (!SpeechRecognitionCtor) return false;
+      liveSpeechActiveRef.current = true;
+      const launchRecognition = () => {
+        if (!liveSpeechActiveRef.current) return;
+        try {
+          const sr = new SpeechRecognitionCtor() as {
+            lang: string;
+            continuous: boolean;
+            interimResults: boolean;
+            onresult: ((e: {
+              resultIndex?: number;
+              results: ArrayLike<{ isFinal?: boolean; 0: { transcript: string } }>;
+            }) => void) | null;
+            onerror: ((e?: { error?: string }) => void) | null;
+            onend: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+          };
+          sr.lang = 'ar-SA';
+          sr.continuous = true;
+          sr.interimResults = true;
+          sr.onresult = (event) => {
+            if (!liveSpeechActiveRef.current) return;
+            let sessionFinal = '';
+            let sessionInterim = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const resItem = event.results[i];
+              const seg = resItem?.[0]?.transcript?.trim();
+              if (!seg) continue;
+              if (resItem.isFinal) {
+                sessionFinal = `${sessionFinal} ${seg}`.trim();
+              } else {
+                sessionInterim = `${sessionInterim} ${seg}`.trim();
+              }
+            }
+            const combined = `${liveFinalTranscriptRef.current} ${sessionFinal} ${sessionInterim}`
+              .replace(/\s+/g, ' ')
+              .trim();
+            liveTranscriptRef.current = combined;
+            setLiveHeardPreview(combined);
+            const aligned = alignLiveTranscriptToAyah(activeLiveExpectedWords, combined, false);
+            setLiveWordStates(aligned);
+            const touched = aligned.filter((w) => w.color !== 'hidden').length;
+            if (activeLiveExpectedWords.length > 0 && touched >= activeLiveExpectedWords.length) {
+              liveAllWordsReachedRef.current = true;
+            }
+          };
+          sr.onerror = (err) => {
+            const code = err?.error || '';
+            if (code === 'not-allowed' || code === 'service-not-allowed') {
+              liveSpeechActiveRef.current = false;
+            }
+          };
+          sr.onend = () => {
+            // Persist transcript accumulated so far and auto-restart if user is still reciting!
+            if (liveTranscriptRef.current) {
+              liveFinalTranscriptRef.current = liveTranscriptRef.current;
+            }
+            if (liveSpeechActiveRef.current) {
+              window.setTimeout(() => {
+                if (liveSpeechActiveRef.current) launchRecognition();
+              }, 120);
+            }
+          };
+          sr.start();
+          liveSpeechRef.current = sr;
+        } catch {
+          // Recorded audio audit still runs cleanly
+        }
+      };
+      launchRecognition();
+      return true;
+    };
+
+    const inIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    // Step 1: Acquire SINGLE session-persistent MediaStream FIRST (zero repeated permission popups!)
+    let stream: MediaStream | null = null;
+    try {
+      stream = await acquireSharedMicStream();
+    } catch (err) {
+      cleanupLiveVoice(false);
+      const errName = (err as { name?: string; message?: string })?.name || (err as { message?: string })?.message || '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
+        setLiveNeedsStandaloneTab(inIframe);
+        setLiveErrorMsg(
+          inIframe
+            ? 'إطار المعاينة المدمج يمنع الميكروفون — اضغط «فتح في نافذة مستقلة» وسيعمل التسميع فوراً.'
+            : 'اسمح للمتصفح باستخدام الميكروفون مرة واحدة من أيقونة القفل بالأعلى ثم أعد المحاولة.',
+        );
+        return;
+      }
+      if (startSpeechSafe()) {
+        liveRecStartMsRef.current = Date.now();
+        setLivePhase('listening');
+        liveRecTimerRef.current = window.setInterval(() => {
+          setLiveRecSec(Math.floor((Date.now() - liveRecStartMsRef.current) / 1000));
+        }, 300);
+        return;
+      }
+      setLiveErrorMsg('تعذّر تشغيل الميكروفون حالياً. تأكد من توصيله ثم أعد المحاولة.');
+      return;
+    }
+
+    if (stream) {
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          liveAudioCtxRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const dataArr = new Uint8Array(analyser.frequencyBinCount);
+          let voiceStartMs = 0;
+          let heardSpeech = false;
+          let lastVoiceMs = Date.now();
+          let autoStopTriggered = false;
+          liveAllWordsReachedRef.current = false;
+          const tick = () => {
+            if (!liveAudioCtxRef.current) return;
+            analyser.getByteTimeDomainData(dataArr);
+            let sum = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              const v = (dataArr[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / dataArr.length);
+            setLiveMicLevel(Math.min(100, Math.round(rms * 380)));
+
+            const now = Date.now();
+            if (rms > 0.018) {
+              if (!voiceStartMs) voiceStartMs = now;
+              if (now - voiceStartMs >= 260) heardSpeech = true;
+              lastVoiceMs = now;
+            } else if (!heardSpeech && rms < 0.01) {
+              voiceStartMs = 0;
+            }
+
+            // Generous silence grace (3.2s normal / 1.8s after all words reached) so we never cut off mid-breath
+            if (heardSpeech && !autoStopTriggered) {
+              const silentMs = now - lastVoiceMs;
+              const thresholdMs = liveAllWordsReachedRef.current ? 1800 : 3200;
+              if (silentMs >= thresholdMs) {
+                autoStopTriggered = true;
+                liveAutoStopFnRef.current?.();
+                return;
+              }
+            }
+            liveMeterRafRef.current = window.requestAnimationFrame(tick);
+          };
+          liveMeterRafRef.current = window.requestAnimationFrame(tick);
+        }
+      } catch {
+        // non-fatal meter failure
+      }
+
+      if (typeof MediaRecorder !== 'undefined') {
+        try {
+          const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+          const chosen = preferredTypes.find((mt) => MediaRecorder.isTypeSupported?.(mt)) || '';
+          const rec = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) liveChunksRef.current.push(ev.data);
+          };
+          rec.start(250);
+          liveRecorderRef.current = rec;
+        } catch {
+          // SpeechRecognition still active
+        }
+      }
+    }
+
+    // Step 2: Start live Web Speech API AFTER getUserMedia has already succeeded (no double prompt!)
+    startSpeechSafe();
+    liveRecStartMsRef.current = Date.now();
+    setLivePhase('listening');
+    liveRecTimerRef.current = window.setInterval(() => {
+      setLiveRecSec(Math.floor((Date.now() - liveRecStartMsRef.current) / 1000));
+    }, 300);
+  }, [activeLiveVerse, activeLiveExpectedWords, cleanupLiveVoice, stopSingleAyahReciter]);
+
+  const handleStopAndAuditLiveRecitation = useCallback(async () => {
+    if (!activeLiveVerse) return;
+    liveSpeechActiveRef.current = false;
+    setLivePhase('auditing');
+
+    try {
+      liveSpeechRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+    liveSpeechRef.current = null;
+
+    if (liveRecTimerRef.current) {
+      window.clearInterval(liveRecTimerRef.current);
+      liveRecTimerRef.current = null;
+    }
+    if (liveMeterRafRef.current) {
+      window.cancelAnimationFrame(liveMeterRafRef.current);
+      liveMeterRafRef.current = null;
+    }
+    if (liveAudioCtxRef.current) {
+      liveAudioCtxRef.current.close().catch(() => {});
+      liveAudioCtxRef.current = null;
+    }
+    setLiveMicLevel(0);
+
+    // Finalize MediaRecorder cleanly so last audio chunk flushes
+    let recordedBlob: Blob | null = null;
+    const rec = liveRecorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      recordedBlob = await new Promise<Blob | null>((resolve) => {
+        const mime = rec.mimeType || 'audio/webm';
+        const timer = window.setTimeout(() => {
+          resolve(liveChunksRef.current.length > 0 ? new Blob(liveChunksRef.current, { type: mime }) : null);
+        }, 700);
+        rec.onstop = () => {
+          window.clearTimeout(timer);
+          resolve(liveChunksRef.current.length > 0 ? new Blob(liveChunksRef.current, { type: mime }) : null);
+        };
+        try {
+          rec.stop();
+        } catch {
+          window.clearTimeout(timer);
+          resolve(null);
+        }
+      });
+    } else if (liveChunksRef.current.length > 0) {
+      recordedBlob = new Blob(liveChunksRef.current, { type: 'audio/webm' });
+    }
+    liveRecorderRef.current = null;
+
+    // Mute (do NOT destroy!) persistent mic stream so next ayah never re-prompts permission!
+    muteSharedMicStream();
+
+    const expectedAyahText =
+      settings.scriptType === 'imlaei'
+        ? stripEndDigits(activeLiveVerse.textImlaei)
+        : stripEndDigits(activeLiveVerse.textUthmani);
+    const expectedImlaeiText = stripEndDigits(activeLiveVerse.textImlaei);
+
+    const result = await auditAyahRecitationAudio({
+      audioBlob: recordedBlob,
+      expectedAyah: expectedAyahText,
+      expectedImlaei: expectedImlaeiText,
+      surahNumber: activeLiveVerse.surahId,
+      ayahNumber: activeLiveVerse.verseNumber,
+      liveTranscript: liveTranscriptRef.current,
     });
+
+    setLiveWordStates(result.words);
+    setLiveAuditResult(result);
+    setLivePhase('reviewed');
+
+    if (result.allGreen) {
+      setMasteredVerseKeys((prev) => {
+        const next = new Set(prev);
+        next.add(activeLiveVerse.verseKey);
+        return next;
+      });
+      markAyahReviewed(activeLiveVerse.surahId, activeLiveVerse.verseNumber, 'mastered');
+      const prefs = loadWorshipPrefs();
+      unlockAudioContext();
+      if (prefs.soundEnabled) playCompletionChime();
+      triggerGentleVibration(prefs.vibrateEnabled, 25);
+    } else {
+      markAyahReviewed(activeLiveVerse.surahId, activeLiveVerse.verseNumber, 'needs_practice');
+      const firstIssue = result.words.find((w) => w.color === 'red' || w.color === 'yellow') || null;
+      setSelectedLiveWordTip(firstIssue);
+
+      if (autoPlayReciterOnError) {
+        playSingleAyahReciter(activeLiveVerse);
+      }
+    }
+  }, [
+    activeLiveVerse,
+    autoPlayReciterOnError,
+    playSingleAyahReciter,
+    settings.scriptType,
+  ]);
+
+  useEffect(() => {
+    liveAutoStopFnRef.current = () => {
+      void handleStopAndAuditLiveRecitation();
+    };
+  }, [handleStopAndAuditLiveRecitation]);
+
+  const handleResetLiveAyah = useCallback(() => {
+    cleanupLiveVoice(false);
+    stopSingleAyahReciter();
+    setLivePhase('idle');
+    setLiveAuditResult(null);
+    setSelectedLiveWordTip(null);
+    setLivePeeking(false);
+    setLiveErrorMsg(null);
+    setLiveHeardPreview('');
+    liveTranscriptRef.current = '';
+    liveFinalTranscriptRef.current = '';
+    setLiveWordStates(
+      activeLiveExpectedWords.map((w, idx) => ({
+        index: idx,
+        expectedWord: w,
+        color: 'hidden',
+        tajweedRules: [],
+      })),
+    );
+  }, [activeLiveExpectedWords, cleanupLiveVoice, stopSingleAyahReciter]);
+
+  const isActiveLiveVerseMastered = activeLiveVerse
+    ? masteredVerseKeys.has(activeLiveVerse.verseKey)
+    : false;
+  const isNextLiveLocked =
+    requireAllGreenToAdvance && !isActiveLiveVerseMastered;
+
+  const handleNextLiveAyah = useCallback(
+    (force = false) => {
+      if (!force && isNextLiveLocked) return;
+      if (liveVerseIdx < pageData.verses.length - 1) {
+        setLiveVerseIdx((i) => Math.min(pageData.verses.length - 1, i + 1));
+      }
+    },
+    [isNextLiveLocked, liveVerseIdx, pageData.verses.length],
+  );
+
+  const handlePrevLiveAyah = useCallback(() => {
+    if (liveVerseIdx > 0) {
+      setLiveVerseIdx((i) => Math.max(0, i - 1));
+    }
+  }, [liveVerseIdx]);
+
+  const getLiveWordColorStyle = (
+    color: 'hidden' | 'green' | 'yellow' | 'red',
+    isDark: boolean,
+  ): React.CSSProperties => {
+    if (color === 'hidden') {
+      return {
+        color: 'transparent',
+        borderBottom: isDark
+          ? '2px dashed rgba(212, 175, 55, 0.35)'
+          : '2px dashed rgba(15, 76, 58, 0.28)',
+        borderRadius: '4px',
+        userSelect: 'none',
+      };
+    }
+    if (color === 'green') {
+      return {
+        color: isDark ? '#4ade80' : '#15803d',
+        backgroundColor: isDark ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.10)',
+        borderRadius: '6px',
+      };
+    }
+    if (color === 'yellow') {
+      return {
+        color: isDark ? '#fbbf24' : '#b45309',
+        backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : 'rgba(245, 158, 11, 0.14)',
+        borderBottom: isDark ? '2px dotted #fbbf24' : '2px dotted #d97706',
+        borderRadius: '6px',
+      };
+    }
+    return {
+      color: isDark ? '#f87171' : '#dc2626',
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.18)' : 'rgba(220, 38, 38, 0.12)',
+      borderBottom: isDark ? '2px solid #f87171' : '2px solid #dc2626',
+      borderRadius: '6px',
+    };
   };
 
   // Track viewport size so default font fits Phone / Tablet / Desktop smoothly
@@ -715,8 +1339,16 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       lastTapRef.current = { key: verse.verseKey, time: now };
     }
 
-    if (settings.hifzMode !== 'off') {
-      toggleRevealVerse(verse.verseKey);
+    if (isLiveRecite) {
+      const clickedIdx = pageData.verses.findIndex((v) => v.verseKey === verse.verseKey);
+      if (
+        clickedIdx >= 0 &&
+        (!requireAllGreenToAdvance ||
+          clickedIdx <= liveVerseIdx ||
+          masteredVerseKeys.has(verse.verseKey))
+      ) {
+        setLiveVerseIdx(clickedIdx);
+      }
     }
   };
 
@@ -823,40 +1455,85 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   };
 
   const renderVerseText = (verse: QuranVerse) => {
-    const isVerseMasked =
-      settings.hifzMode !== 'off' && !revealedKeys.has(verse.verseKey);
-
-    if (isVerseMasked) {
+    if (isLiveRecite) {
       const rawText = sanitizeQuranText(
         settings.scriptType === 'imlaei'
           ? stripEndDigits(verse.textImlaei)
           : stripEndDigits(verse.textUthmani),
         settings.fontId,
       );
-      const wordsArr = rawText.split(/\s+/).filter(Boolean);
+      const wordsArr = extractAyahRecitationWords(rawText);
+      const isCurrent = activeLiveVerse?.verseKey === verse.verseKey;
+      const isMastered = masteredVerseKeys.has(verse.verseKey);
+
+      if (isMastered && !isCurrent) {
+        return (
+          <span style={{ color: theme.isDark ? '#4ade80' : '#15803d' }}>
+            {rawText}
+          </span>
+        );
+      }
+
+      if (isCurrent) {
+        return (
+          <>
+            {wordsArr.map((w, idx) => {
+              const st = liveWordStates[idx];
+              const color = livePeeking ? 'green' : st?.color || 'hidden';
+              const clickable = st && (st.color === 'yellow' || st.color === 'red');
+              return (
+                <span
+                  key={`${verse.verseKey}-live-${idx}`}
+                  onClick={
+                    clickable
+                      ? (ev) => {
+                          ev.stopPropagation();
+                          setSelectedLiveWordTip(st);
+                        }
+                      : undefined
+                  }
+                  className={`inline-block px-1 mx-[1px] transition-all duration-150 ${
+                    clickable ? 'cursor-pointer' : ''
+                  }`}
+                  style={
+                    livePeeking
+                      ? {
+                          color: theme.inkColor,
+                          opacity: 0.72,
+                        }
+                      : getLiveWordColorStyle(color, theme.isDark)
+                  }
+                  title={
+                    st?.issueAr
+                      ? st.issueAr
+                      : undefined
+                  }
+                >
+                  {w}
+                </span>
+              );
+            })}
+          </>
+        );
+      }
+
+      // Upcoming unrecited verse on the blank Mushaf page (clean blank slots — ZERO blur!)
       return (
         <>
-          {wordsArr.map((w, idx) => {
-            const hide =
-              settings.hifzMode === 'hide-all' ||
-              (settings.hifzMode === 'hide-ending' && idx >= 2);
-            return (
-              <span
-                key={`${verse.verseKey}-mask-${idx}`}
-                className="transition-all duration-200"
-                style={
-                  hide
-                    ? {
-                        filter: 'blur(6px)',
-                        opacity: 0.3,
-                      }
-                    : undefined
-                }
-              >
-                {w}{' '}
-              </span>
-            );
-          })}
+          {wordsArr.map((w, idx) => (
+            <span
+              key={`${verse.verseKey}-blank-${idx}`}
+              className="inline-block px-1 mx-[1px] select-none"
+              style={{
+                color: 'transparent',
+                borderBottom: theme.isDark
+                  ? '1.5px dotted rgba(255,255,255,0.13)'
+                  : '1.5px dotted rgba(15,76,58,0.14)',
+              }}
+            >
+              {w}
+            </span>
+          ))}
         </>
       );
     }
@@ -1246,13 +1923,27 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     word.position === nonEndWords.length &&
                     !verse.words.some((w) => w.charTypeName === 'end');
 
-                  const isVerseMasked =
-                    settings.hifzMode !== 'off' &&
-                    !revealedKeys.has(verse.verseKey);
-                  const isWordHidden =
-                    isVerseMasked &&
-                    (settings.hifzMode === 'hide-all' ||
-                      (settings.hifzMode === 'hide-ending' && word.position >= 3));
+                  const isLiveCurrent =
+                    isLiveRecite && activeLiveVerse?.verseKey === verse.verseKey;
+                  const isLiveMastered =
+                    isLiveRecite && masteredVerseKeys.has(verse.verseKey);
+                  const liveWordIdx = Math.max(0, word.position - 1);
+                  const liveWordSt = isLiveCurrent ? liveWordStates[liveWordIdx] : undefined;
+                  const liveWordStyle: React.CSSProperties = !isLiveRecite
+                    ? {}
+                    : isLiveMastered && !isLiveCurrent
+                      ? { color: theme.isDark ? '#4ade80' : '#15803d' }
+                      : isLiveCurrent
+                        ? livePeeking
+                          ? { color: theme.inkColor, opacity: 0.72 }
+                          : getLiveWordColorStyle(liveWordSt?.color || 'hidden', theme.isDark)
+                        : {
+                            color: 'transparent',
+                            borderBottom: theme.isDark
+                              ? '1.5px dotted rgba(255,255,255,0.13)'
+                              : '1.5px dotted rgba(15,76,58,0.14)',
+                            userSelect: 'none',
+                          };
 
                   return (
                     <React.Fragment
@@ -1260,6 +1951,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                     >
                       <span
                         data-verse-key={attachKey}
+                        onClick={
+                          liveWordSt && (liveWordSt.color === 'yellow' || liveWordSt.color === 'red')
+                            ? (ev) => {
+                                ev.stopPropagation();
+                                setSelectedLiveWordTip(liveWordSt);
+                              }
+                            : undefined
+                        }
                         onPointerDown={(e) => handleVersePointerDown(e, verse)}
                         onPointerMove={handleVersePointerMove}
                         onPointerUp={(e) => handleVersePointerUp(e, verse)}
@@ -1267,16 +1966,17 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                         onDoubleClick={(e) => handleVerseDoubleClick(e, verse)}
                         onContextMenu={(e) => handleVerseContextMenu(e, verse)}
                         onMouseEnter={() =>
+                          !isLiveRecite &&
                           settings.showWordMeaningsOnHover &&
                           setHoveredWord({ word, verse })
                         }
                         onMouseLeave={() =>
-                          settings.showWordMeaningsOnHover && setHoveredWord(null)
+                          !isLiveRecite &&
+                          settings.showWordMeaningsOnHover &&
+                          setHoveredWord(null)
                         }
-                        className="cursor-pointer rounded-md px-[2px] transition-all duration-200 select-none sm:select-text"
+                        className="cursor-pointer rounded-md px-[2px] transition-all duration-150 select-none sm:select-text"
                         style={{
-                          filter: isWordHidden ? 'blur(6px)' : 'none',
-                          opacity: isWordHidden ? 0.3 : 1,
                           backgroundColor: isWordSpoken
                             ? theme.wordHighlight
                             : isHovered
@@ -1292,6 +1992,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                               ? '0 0 10px rgba(255, 240, 195, 0.34)'
                               : '0 0 8px rgba(197, 155, 56, 0.28)'
                             : 'none',
+                          ...liveWordStyle,
                         }}
                       >
                         {renderWordText(word)}
@@ -1511,48 +2212,53 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         onZoomOut={onZoomOut}
         isAudioPlaying={isAudioPlaying}
         onQuickToggleAudio={onQuickToggleAudio}
+        onOpenHifz={onOpenHifz}
         compact={compact}
       >
-        {settings.hifzMode !== 'off' && (
-          <div
-            dir={dir}
-            className="mb-2 px-3 py-1.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold"
-            style={{
-              backgroundColor: theme.ayahHighlight,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
+        {isLiveRecite ? (
+          <MushafLiveRecitationBar
+            theme={theme}
+            isRtl={dir === 'rtl'}
+            fontFamily={fontOption.fontFamily}
+            pageVerses={pageData.verses}
+            activeVerse={activeLiveVerse}
+            activeIndex={liveVerseIdx}
+            totalVersesOnPage={pageData.verses.length}
+            masteredVerseKeys={masteredVerseKeys}
+            wordStates={liveWordStates}
+            liveHeardPreview={liveHeardPreview}
+            phase={livePhase}
+            micLevel={liveMicLevel}
+            recordingSec={liveRecSec}
+            auditResult={liveAuditResult}
+            selectedWordTip={selectedLiveWordTip}
+            onSelectWordTip={setSelectedLiveWordTip}
+            onDismissWordTip={() => setSelectedLiveWordTip(null)}
+            errorMsg={liveErrorMsg}
+            needsStandaloneTab={liveNeedsStandaloneTab}
+            peeking={livePeeking}
+            autoPlayReciterOnError={autoPlayReciterOnError}
+            onToggleAutoPlayReciter={setAutoPlayReciterOnError}
+            requireAllGreenToAdvance={requireAllGreenToAdvance}
+            onToggleRequireAllGreen={setRequireAllGreenToAdvance}
+            canGoNext={liveVerseIdx < pageData.verses.length - 1}
+            isNextLocked={isNextLiveLocked}
+            isReciterPlaying={singleAyahPlaying || isAudioPlaying}
+            onStartListening={() => void handleStartLiveReciting()}
+            onStopAndAudit={() => void handleStopAndAuditLiveRecitation()}
+            onResetAyah={handleResetLiveAyah}
+            onTogglePeek={() => setLivePeeking((p) => !p)}
+            onPlayReciter={handleToggleSingleAyahReciter}
+            onPrevAyah={handlePrevLiveAyah}
+            onNextAyah={handleNextLiveAyah}
+            onJumpToAyahIndex={(idx) => setLiveVerseIdx(idx)}
+            onDisableLiveMode={() => {
+              stopSingleAyahReciter();
+              cleanupLiveVoice(true);
+              onDisableHifz?.();
             }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <EyeOff className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.hifzTabHifz}</span>
-            </span>
-            <div className="flex items-center gap-1.5">
-              {onOpenHifzKhatmah && (
-                <button
-                  type="button"
-                  onClick={onOpenHifzKhatmah}
-                  className="px-2 py-0.5 rounded-lg border cursor-pointer"
-                  style={{ borderColor: theme.accent, backgroundColor: theme.pageBg }}
-                >
-                  {t.settingsTabAppearance}
-                </button>
-              )}
-              {onDisableHifz && (
-                <button
-                  type="button"
-                  onClick={onDisableHifz}
-                  className="px-2 py-0.5 rounded-lg cursor-pointer"
-                  style={{ backgroundColor: theme.accent, color: theme.pageBg }}
-                >
-                  {t.hifzDisableBanner}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {settings.layoutStyle === 'study' || settings.viewMode === '2d-study' ? (
+          />
+        ) : settings.layoutStyle === 'study' || settings.viewMode === '2d-study' ? (
           <VerseByVerseView
             pageData={pageData}
             theme={theme}
@@ -1897,17 +2603,17 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 <Share2 className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
               </button>
 
-              {onOpenHifzKhatmah && (
+              {onOpenHifz && (
                 <button
                   type="button"
                   onClick={() => {
                     onDismissPopover();
-                    onOpenHifzKhatmah();
+                    onOpenHifz();
                   }}
                   className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-start hover:opacity-80 cursor-pointer"
                 >
-                  <span>{t.popoverHifzKhatmah}</span>
-                  <Award className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
+                  <span>{isAr ? 'التحفيظ والتسميع' : 'Memorization'}</span>
+                  <GraduationCap className="w-4 h-4 shrink-0" style={{ color: theme.goldAccent }} />
                 </button>
               )}
 

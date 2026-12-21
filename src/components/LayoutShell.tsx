@@ -1154,26 +1154,59 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   : null;
 
                               return (
-                                <li key={branch.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
-                                    className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
-                                      quranBranchIcon ? 'inline-flex items-center gap-2' : ''
-                                    } ${
-                                      isHighlightedBranch
-                                        ? isBranchActive
-                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
-                                          : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold hover:bg-[var(--bg-surface-subtle)]/70'
-                                        : isBranchActive
-                                          ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
-                                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
-                                    }`}
-                                  >
-                                    {quranBranchIcon}
-                                    <span>{localizedBranchTitle}</span>
-                                  </button>
-                                </li>
+                                <React.Fragment key={branch.id}>
+                                  {enc.id === 'quran' && branch.id === 'khatmah' && (
+                                    <li>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          navigate({ view: 'memorization' });
+                                          setMobileDrawerOpen(false);
+                                        }}
+                                        className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
+                                          route.view === 'memorization'
+                                            ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                            : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
+                                        }`}
+                                      >
+                                        <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                                        <span>
+                                          {({
+                                            ar: 'مدرّب الحفظ والتكرار والتسميع',
+                                            en: 'Memorization & Voice Recitation',
+                                            fr: 'Mémorisation & Récitation',
+                                            es: 'Memorización y Recitación',
+                                            de: 'Auswendiglernen & Rezitation',
+                                            tr: 'Ezber ve Sesli Dinletme',
+                                            id: 'Hafalan & Setoran Suara',
+                                            it: 'Memorizzazione e Recitazione',
+                                            nl: 'Memoriseren & Reciteren',
+                                          }[locale] || 'Memorization & Voice Recitation')}
+                                        </span>
+                                      </button>
+                                    </li>
+                                  )}
+                                  <li>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleGoToEncyclopedia(enc.id, branch.id)}
+                                      className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug ${
+                                        quranBranchIcon ? 'inline-flex items-center gap-2' : ''
+                                      } ${
+                                        isHighlightedBranch
+                                          ? isBranchActive
+                                            ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-bold'
+                                            : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] font-bold hover:bg-[var(--bg-surface-subtle)]/70'
+                                          : isBranchActive
+                                            ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)] font-semibold'
+                                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]/60'
+                                      }`}
+                                    >
+                                      {quranBranchIcon}
+                                      <span>{localizedBranchTitle}</span>
+                                    </button>
+                                  </li>
+                                </React.Fragment>
                               );
                             })
                           )}
@@ -1196,30 +1229,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 >
                                   <Users className="w-3.5 h-3.5 shrink-0" />
                                   <span>
-                                    {lang === 'ar'
-                                      ? 'الختمة الجماعية بالرابط'
-                                      : 'Group Khatmah by Link'}
-                                  </span>
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigate({ view: 'memorization' });
-                                    setMobileDrawerOpen(false);
-                                  }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
-                                    route.view === 'memorization'
-                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
-                                  }`}
-                                >
-                                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                                  <span>
-                                    {lang === 'ar'
-                                      ? 'مدرّب الحفظ والتكرار والتسميع'
-                                      : 'Memorization & Voice Recitation Trainer'}
+                                    {({
+                                      ar: 'الختمة الجماعية بالرابط',
+                                      en: 'Group Khatmah by Link',
+                                      fr: 'Khatmah collective par lien',
+                                      es: 'Jatmah grupal por enlace',
+                                      de: 'Gruppen-Khatmah per Link',
+                                      tr: 'Bağlantı ile Ortak Hatim',
+                                      id: 'Khatam Bersama via Tautan',
+                                      it: 'Khatmah di gruppo via link',
+                                      nl: 'Groeps-Khatmah via link',
+                                    }[locale] || 'Group Khatmah by Link')}
                                   </span>
                                 </button>
                               </li>

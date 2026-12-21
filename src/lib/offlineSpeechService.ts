@@ -140,7 +140,7 @@ interface CachedClientAudio {
 // so replaying any story/Dua/Dhikr/Hadith/Tafsir is 0ms instant & uses 0 bytes even offline!
 const CLIENT_TTS_CACHE = new Map<string, CachedClientAudio>();
 const CLIENT_TTS_CACHE_MAX = 80;
-const PERSISTENT_TTS_CACHE_NAME = 'zahed-tts-audio-v3';
+const PERSISTENT_TTS_CACHE_NAME = 'zahed-tts-audio-v4';
 
 function hashTtsCacheKey(raw: string): string {
   // Fast deterministic 64-bit FNV-1a pair hash for synthetic cache URL
@@ -816,7 +816,7 @@ function playFlatQueue(
     if (existing) return existing;
     const pinnedForLang =
       lockedVoiceByLang.get(item.lang) ||
-      (item.lang === 'ar' ? 'ar-EG-ShakirNeural' : null);
+      (item.lang === 'ar' ? 'ar-SA-HamedNeural' : null);
     const p = fetchHumanTtsAudio(
       item.text,
       item.lang,
@@ -884,6 +884,14 @@ function playFlatQueue(
       const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
       if (myToken !== playbackToken) return;
       stopActiveWebAudio();
+      try {
+        sharedAudio.onended = null;
+        sharedAudio.onerror = null;
+        sharedAudio.onplaying = null;
+        sharedAudio.pause();
+      } catch {
+        // ignore
+      }
       const src = ctx.createBufferSource();
       src.buffer = decoded;
       src.playbackRate.value = currentSpeed === 'slow' ? 0.9 : 1.0;
@@ -1084,15 +1092,28 @@ function playFlatQueue(
       void playIndex(idx + 1);
     };
 
-    sharedAudio.onerror = () => {
-      if (myToken !== playbackToken) return;
-      // Fallback to WebAudio decoding on HTMLAudioElement error
+    let fallbackStarted = false;
+    const triggerWebAudioFallback = (fatalOnFail: boolean) => {
+      if (fallbackStarted || myToken !== playbackToken) return;
+      fallbackStarted = true;
       void playBufferViaWebAudio(
         idx,
         audioData.arrayBuffer,
         () => void playIndex(idx + 1),
-        () => void playIndex(idx + 1)
+        () => {
+          if (myToken !== playbackToken) return;
+          if (fatalOnFail) {
+            if (!hasPlayedAnySegment) clearSavedSpeechCheckpoint(id);
+            stopOfflineSpeech();
+          } else {
+            void playIndex(idx + 1);
+          }
+        }
       );
+    };
+
+    sharedAudio.onerror = () => {
+      triggerWebAudioFallback(false);
     };
 
     sharedAudio.src = audioData.blobUrl;
@@ -1100,18 +1121,7 @@ function playFlatQueue(
     const p = sharedAudio.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
-        if (myToken !== playbackToken) return;
-        // Mobile Chrome / iOS Safari autoplay fallback: play the exact same Egyptian audio via unlocked AudioContext!
-        void playBufferViaWebAudio(
-          idx,
-          audioData.arrayBuffer,
-          () => void playIndex(idx + 1),
-          () => {
-            if (myToken !== playbackToken) return;
-            if (!hasPlayedAnySegment) clearSavedSpeechCheckpoint(id);
-            stopOfflineSpeech();
-          }
-        );
+        triggerWebAudioFallback(true);
       });
     }
   };

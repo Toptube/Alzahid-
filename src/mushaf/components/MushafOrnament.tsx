@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Film,
+  GraduationCap,
   Maximize2,
   Minimize2,
   Pause,
@@ -52,6 +53,7 @@ interface MushafPageFrameProps {
   onZoomOut?: () => void;
   isAudioPlaying?: boolean;
   onQuickToggleAudio?: () => void;
+  onOpenHifz?: () => void;
   children: React.ReactNode;
   compact?: boolean;
 }
@@ -333,6 +335,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   onZoomOut,
   isAudioPlaying = false,
   onQuickToggleAudio,
+  onOpenHifz,
   children,
   compact = false,
 }) => {
@@ -764,6 +767,21 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 }}
               >
                 <Film className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {!pureFocusMode && onOpenHifz && (
+              <button
+                type="button"
+                onClick={onOpenHifz}
+                title={isAr ? 'التحفيظ والتسميع' : 'Memorization'}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                }}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
