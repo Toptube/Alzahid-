@@ -14,7 +14,6 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const SUPER_ADMIN_EMAILS = [
@@ -25,13 +24,13 @@ export const SUPER_ADMIN_EMAILS = [
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 
-const app = initializeApp(firebaseConfig);
+export const firebaseApp = initializeApp(firebaseConfig);
 // CRITICAL: Pass firestoreDatabaseId for AI Studio Firestore Enterprise Edition
 // Enable IndexedDB offline persistence so revisiting pages uses cached Firestore data with minimal mobile bandwidth
 function createPersistentFirestore(): Firestore {
   try {
     return initializeFirestore(
-      app,
+      firebaseApp,
       {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
@@ -40,16 +39,15 @@ function createPersistentFirestore(): Firestore {
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    return getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
   }
 }
 
 export const db = createPersistentFirestore();
-export const auth = getAuth(app);
+export const auth = getAuth(firebaseApp);
 setPersistence(auth, browserLocalPersistence).catch(() => {
   // Fallback safely if browser storage is restricted
 });
-export const storage = getStorage(app);
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

@@ -13,9 +13,9 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v4';
-const CHUNKS_CACHE = 'zahed-route-chunks-v3';
-const DEV_MODULES_CACHE = 'zahed-dev-modules-v3';
+const SHELL_CACHE = 'zahed-app-shell-v7';
+const CHUNKS_CACHE = 'zahed-route-chunks-v6';
+const DEV_MODULES_CACHE = 'zahed-dev-modules-v6';
 const MEDIA_CACHE = 'zahed-media-cache-v1';
 const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
 const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
@@ -333,7 +333,7 @@ async function handleNavigateRequest(request: Request): Promise<Response> {
   }
 
   try {
-    const networkRes = await fetchWithTimeout(request, 8000);
+    const networkRes = await fetchWithTimeout(request, 5000);
     const bodyText = await networkRes.clone().text();
     if (isValidAppHtml(networkRes, bodyText)) {
       const cleanRes = buildCleanHtmlResponse(bodyText, networkRes);
@@ -390,10 +390,10 @@ async function networkFirst(
   timeoutMs = 12000,
   allowIgnoreSearchFallback = false
 ): Promise<Response> {
-  const cache = await caches.open(cacheName);
   const isOffline = typeof sw.navigator !== 'undefined' && sw.navigator.onLine === false;
 
   if (isOffline) {
+    const cache = await caches.open(cacheName);
     const cached = await cache.match(request);
     if (cached && !isHtmlResponse(cached)) return cached;
     if (allowIgnoreSearchFallback) {
@@ -402,13 +402,19 @@ async function networkFirst(
     }
   }
 
+  // Start network request IMMEDIATELY without waiting on caches.open() first
   try {
     const networkRes = await fetchWithTimeout(request, timeoutMs);
     if (networkRes && networkRes.ok && networkRes.status === 200 && !isHtmlResponse(networkRes)) {
-      void cache.put(request, networkRes.clone()).catch(() => {});
+      const cloned = networkRes.clone();
+      void caches
+        .open(cacheName)
+        .then((cache) => cache.put(request, cloned))
+        .catch(() => {});
     }
     return networkRes;
   } catch {
+    const cache = await caches.open(cacheName);
     const cached = await cache.match(request);
     if (cached && !isHtmlResponse(cached)) return cached;
     if (allowIgnoreSearchFallback) {

@@ -48,6 +48,11 @@ const IbtihalatTawashihStudio = lazyWithRetry(() =>
 const RareConcertsWorkspace = lazyWithRetry(() =>
   import('../components/audio/RareConcertsWorkspace').then((m) => ({ default: m.RareConcertsWorkspace }))
 );
+const UnifiedAudioLibraryWorkspace = lazyWithRetry(() =>
+  import('../components/audio/UnifiedAudioLibraryWorkspace').then((m) => ({
+    default: m.UnifiedAudioLibraryWorkspace,
+  }))
+);
 const FiqhEncyclopediaWorkspace = lazyWithRetry(() =>
   import('../components/fiqh/FiqhEncyclopediaWorkspace').then((m) => ({ default: m.FiqhEncyclopediaWorkspace }))
 );
@@ -140,7 +145,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     slug === 'scholars' ? 'library' : slug === 'quran-engineering' ? 'miracles' : slug;
   const effectiveInitialBranchId =
     slug === 'quran-engineering' ? initialBranchId || 'miracles-quran-engineering' : initialBranchId;
-  const [audioSubTab, setAudioSubTab] = useState<'rare-concerts' | 'ibtihalat'>('rare-concerts');
+  const [audioSubTab, setAudioSubTab] = useState<'unified-library' | 'rare-concerts' | 'ibtihalat'>(
+    'unified-library'
+  );
   const [hubResetKey, setHubResetKey] = useState(0);
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
@@ -152,13 +159,21 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setEntrySearch('');
     setShowOverviewDrawer(false);
     if (effectiveSlug === 'audio') {
-      setAudioSubTab(
+      if (
         initialBranchId === 'ibtihalat' ||
-          initialBranchId === 'audio-tawashih' ||
-          initialBranchId?.startsWith('munshid:')
-          ? 'ibtihalat'
-          : 'rare-concerts'
-      );
+        initialBranchId === 'audio-tawashih' ||
+        initialBranchId?.startsWith('munshid:')
+      ) {
+        setAudioSubTab('ibtihalat');
+      } else if (
+        initialBranchId === 'rare-concerts' ||
+        initialBranchId === 'audio-rare' ||
+        initialBranchId?.startsWith('rare:')
+      ) {
+        setAudioSubTab('rare-concerts');
+      } else {
+        setAudioSubTab('unified-library');
+      }
     }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
       setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
@@ -375,7 +390,34 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
 
       {slug === 'audio' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAudioSubTab('unified-library')}
+              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
+                audioSubTab === 'unified-library'
+                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {locale === 'ar'
+                ? 'المكتبة الصوتية الموحّدة'
+                : locale === 'es'
+                  ? 'Biblioteca de Audio'
+                  : locale === 'fr'
+                    ? 'Bibliothèque Audio'
+                    : locale === 'nl'
+                      ? 'Audiobibliotheek'
+                      : locale === 'de'
+                        ? 'Audiobibliothek'
+                        : locale === 'tr'
+                          ? 'Birleşik Sesli Kütüphane'
+                          : locale === 'id'
+                            ? 'Perpustakaan Audio'
+                            : locale === 'it'
+                              ? 'Biblioteca Audio'
+                              : 'Unified Audio Library'}
+            </button>
             <button
               type="button"
               onClick={() => setAudioSubTab('rare-concerts')}
@@ -432,7 +474,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             </button>
           </div>
 
-          {audioSubTab === 'rare-concerts' ? (
+          {audioSubTab === 'unified-library' ? (
+            <UnifiedAudioLibraryWorkspace />
+          ) : audioSubTab === 'rare-concerts' ? (
             <RareConcertsWorkspace
               initialMasterId={
                 initialBranchId?.startsWith('rare:')

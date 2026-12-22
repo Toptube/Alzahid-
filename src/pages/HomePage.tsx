@@ -49,11 +49,11 @@ import {
 } from '../lib/prayerTimesService';
 import { renderDailyGreetingCardPng } from '../lib/dailyCardExporter';
 import { queueStudioCardAndNavigate } from '../lib/studioBridge';
-import { getDailyWisdomSaying, getWisdomChapterById } from '../data/wisdomSayingsData';
+import type { WisdomSaying } from '../data/wisdomSayingsData';
 import {
   loadWorshipPrefs,
-  playBeadTick,
   playCompletionChime,
+  playMisbahaBeadClack,
   triggerGentleVibration,
   unlockAudioContext,
 } from '../lib/worshipAudioEngine';
@@ -157,7 +157,56 @@ export const HomePage: React.FC = () => {
   const [searchInput, setSearchInput] = useState('');
   const [activeGroup, setActiveGroup] = useState<'all' | EncyclopediaGroupId>('all');
   const [dailyCardTab, setDailyCardTab] = useState<'hadith' | 'asma' | 'wisdom'>('hadith');
-  const todayWisdom = useMemo(() => getDailyWisdomSaying(), []);
+  const [todayWisdomState, setTodayWisdomState] = useState<{
+    saying: WisdomSaying;
+    chapterAr: string;
+    chapterEn: string;
+  }>(() => ({
+    saying: {
+      id: 'default_daily_wisdom',
+      chapterId: 'zuhd-raqaiq',
+      textAr: 'مَن أصلح ما بينه وبين الله أصلح الله ما بينه وبين الناس، ومن أصلح سريرته أصلح الله علانيته.',
+      textEn: 'Whoever rectifies what is between himself and Allah, Allah will rectify what is between him and people; and whoever purifies his inner life, Allah will refine his outer life.',
+      authorAr: 'الإمام سفيان الثوري رحمه الله',
+      authorEn: 'Imam Sufyan al-Thawri',
+      authorGroup: 'imams',
+      sourceAr: 'حلية الأولياء لأبي نعيم',
+      sourceEn: 'Hilyat al-Awliya',
+      reflectionAr: 'صلاح القلب وإخلاص النية هما مفتاح البركة والتوفيق في كل شؤون الحياة.',
+      reflectionEn: 'Sincerity of heart is the foundation of blessing and harmony in all affairs of life.',
+      keywords: ['إصلاح القلب', 'السريرة', 'الإخلاص', 'التزكية'],
+    },
+    chapterAr: 'التزكية وإصلاح القلوب',
+    chapterEn: 'Purification of the Heart',
+  }));
+
+  useEffect(() => {
+    if (dailyCardTab !== 'wisdom') return;
+    let active = true;
+    import('../data/wisdomSayingsData')
+      .then((mod) => {
+        if (!active) return;
+        const saying = mod.getDailyWisdomSaying();
+        const ch = mod.getWisdomChapterById(saying.chapterId);
+        setTodayWisdomState({
+          saying,
+          chapterAr: ch.title.ar,
+          chapterEn: ch.title.en,
+        });
+      })
+      .catch(() => {
+        // Keep clean instant fallback offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [dailyCardTab]);
+
+  const todayWisdom = todayWisdomState.saying;
+  const todayWisdomChapter = {
+    ar: todayWisdomState.chapterAr,
+    en: todayWisdomState.chapterEn,
+  };
   const [tasbihIdx, setTasbihIdx] = useState<number>(0);
   const [miniCount, setMiniCount] = useState<number>(0);
   const [progress, setProgress] = useState(() => readQuickProgress());
@@ -226,8 +275,8 @@ export const HomePage: React.FC = () => {
                 isAr,
                 dateRibbon,
                 kicker: isAr
-                  ? `حكمة اليوم · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
-                  : `Wisdom of the Day · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`,
+                  ? `حكمة اليوم · ${todayWisdomChapter.ar}`
+                  : `Wisdom of the Day · ${todayWisdomChapter.en}`,
                 headline: isAr ? todayWisdom.authorAr : todayWisdom.authorEn,
                 mainText: isAr ? `«${todayWisdom.textAr}»` : `"${todayWisdom.textEn}"`,
                 subText: isAr ? todayWisdom.reflectionAr : todayWisdom.reflectionEn,
@@ -379,8 +428,8 @@ export const HomePage: React.FC = () => {
       if (prefs.soundEnabled) playCompletionChime();
       triggerGentleVibration(prefs.vibrateEnabled, [25, 45, 25]);
     } else {
-      if (prefs.soundEnabled) playBeadTick('bead');
-      triggerGentleVibration(prefs.vibrateEnabled, 14);
+      if (prefs.soundEnabled) playMisbahaBeadClack(nextMini);
+      triggerGentleVibration(prefs.vibrateEnabled, 10);
     }
   };
 
@@ -443,36 +492,74 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* Interactive Card A: Live Mini Tasbih Counter right on Home */}
-          <div className="lg:col-span-4 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 flex flex-col justify-between gap-4">
+          {/* Interactive Card A: Upgraded Emerald-Gold 33-Bead Misbaha & Worship Sanctuary Card */}
+          <div className="lg:col-span-4 rounded-2xl border-2 border-[#cfa958]/55 bg-[radial-gradient(ellipse_at_top,_#164b3a_0%,_#0a2b22_62%,_#061a14_100%)] text-[#f5ecd6] p-5 flex flex-col justify-between gap-3.5 shadow-[0_14px_32px_rgba(0,0,0,0.28)]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
+              <span className="text-xs font-extrabold text-[#f3d485] inline-flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5" />
-                <span>{isAr ? 'سبحة سريعة فورية' : 'Instant Mini Tasbih'}</span>
+                <span>{isAr ? 'ورد التسابيح والسبحة' : 'Daily Tasbih & Misbaha'}</span>
               </span>
-              <span className="text-xs text-white/80 tabular-nums">
+              <span className="text-[11px] font-bold text-[#e5d8b8]/85 tabular-nums">
                 {isAr
                   ? `اليوم: ${formatDigits(progress.tasbihToday, true)}`
                   : `Today: ${progress.tasbihToday}`}
               </span>
             </div>
 
-            <div className="flex flex-col items-center text-center gap-3">
+            {/* Miniature 33-Bead Emerald & Pearl Ring */}
+            <div className="flex flex-col items-center text-center gap-2.5">
               <button
                 type="button"
                 data-no-global-tick="true"
                 onClick={handleMiniTasbihTap}
-                className="w-32 h-32 rounded-full border-4 border-[var(--zahed-gold)] bg-white/10 hover:bg-white/15 active:scale-95 flex flex-col items-center justify-center gap-1 cursor-pointer select-none transition-all shadow-md"
+                className="relative w-36 h-36 flex items-center justify-center cursor-pointer select-none active:scale-[0.97] transition-transform focus:outline-none"
+                aria-label={isAr ? activeTasbih.ar : activeTasbih.en}
               >
-                <span className="font-editorial text-3xl font-bold tabular-nums text-white">
-                  {formatDigits(miniCount, isAr)}
-                </span>
-                <span className="text-xs font-bold text-[var(--zahed-gold)] px-2 leading-tight">
-                  {isAr ? activeTasbih.ar : activeTasbih.en}
-                </span>
+                <svg viewBox="0 0 160 160" className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]">
+                  <defs>
+                    <radialGradient id="home-bead-em" cx="35%" cy="30%" r="68%">
+                      <stop offset="0%" stopColor="#56c78d" />
+                      <stop offset="55%" stopColor="#176e4b" />
+                      <stop offset="100%" stopColor="#082d20" />
+                    </radialGradient>
+                    <radialGradient id="home-bead-pearl" cx="35%" cy="30%" r="68%">
+                      <stop offset="0%" stopColor="#fffef8" />
+                      <stop offset="65%" stopColor="#eddcb7" />
+                      <stop offset="100%" stopColor="#b89347" />
+                    </radialGradient>
+                  </defs>
+                  <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(229,193,106,0.35)" strokeWidth="1.2" />
+                  <circle cx="80" cy="80" r="48" fill="#08261e" stroke="#d8b464" strokeWidth="2" />
+                  {Array.from({ length: 33 }).map((_, idx) => {
+                    const ang = ((idx / 33) * 360 - 90) * (Math.PI / 180);
+                    const cx = 80 + 66 * Math.cos(ang);
+                    const cy = 80 + 66 * Math.sin(ang);
+                    const activeBeads = miniCount % 33 === 0 && miniCount > 0 ? 33 : miniCount % 33;
+                    const isLit = idx < activeBeads;
+                    return (
+                      <circle
+                        key={idx}
+                        cx={cx}
+                        cy={cy}
+                        r={isLit ? 5.1 : 4.4}
+                        fill={isLit ? 'url(#home-bead-pearl)' : 'url(#home-bead-em)'}
+                        stroke={isLit ? '#fff7d6' : 'rgba(218,185,107,0.45)'}
+                        strokeWidth="0.7"
+                      />
+                    );
+                  })}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4">
+                  <span className="font-editorial text-3xl font-extrabold tabular-nums text-[#f7e1a0] leading-none">
+                    {formatDigits(miniCount, isAr)}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#e9dec2] mt-1 leading-tight line-clamp-1">
+                    {isAr ? activeTasbih.ar : activeTasbih.en}
+                  </span>
+                </div>
               </button>
 
-              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+              <div className="flex items-center gap-1 flex-wrap justify-center">
                 {QUICK_TASBIH_PHRASES.map((phrase, idx) => (
                   <button
                     key={phrase.id}
@@ -481,10 +568,10 @@ export const HomePage: React.FC = () => {
                       setTasbihIdx(idx);
                       setMiniCount(0);
                     }}
-                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`min-h-[28px] px-2 rounded-lg text-[10.5px] font-bold cursor-pointer transition-colors ${
                       tasbihIdx === idx
-                        ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                        : 'bg-white/10 text-white/85 hover:bg-white/20'
+                        ? 'bg-gradient-to-b from-[#eed186] to-[#be9238] text-[#0c2b21]'
+                        : 'bg-[#0f392d] border border-[#cfa958]/25 text-[#e6dcc4] hover:border-[#cfa958]/60'
                     }`}
                   >
                     {isAr ? phrase.ar : phrase.en}
@@ -493,11 +580,34 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/15 text-xs">
+            {/* 6 One-Word Quick Links to the Complete Emerald-Gold Worship Sanctuary */}
+            <div className="grid grid-cols-3 gap-1 pt-1">
+              {(
+                [
+                  { branch: 'prayer', ar: 'المواقيت', en: 'Prayers' },
+                  { branch: 'tasbih', ar: 'السبحة', en: 'Tasbih' },
+                  { branch: 'adhkar-daily', ar: 'الأذكار', en: 'Adhkar' },
+                  { branch: 'monthly-schedule', ar: 'الشهر', en: 'Month' },
+                  { branch: 'qibla', ar: 'القبلة', en: 'Qibla' },
+                  { branch: 'saved-worship', ar: 'المحفوظات', en: 'Saved' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.branch}
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: item.branch })}
+                  className="py-1.5 px-1.5 rounded-xl border border-[#cfa958]/35 bg-[#0f392d]/90 hover:bg-[#17503e] text-[#f5dfa0] text-[11px] font-extrabold text-center cursor-pointer transition-colors"
+                >
+                  {isAr ? item.ar : item.en}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-[#cfa958]/25 text-xs">
               <button
                 type="button"
                 onClick={() => setMiniCount(0)}
-                className="inline-flex items-center gap-1 text-white/75 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 text-[#dfd4b8]/80 hover:text-[#f7e1a0] cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{isAr ? 'تصفير' : 'Reset'}</span>
@@ -505,9 +615,9 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })}
-                className="inline-flex items-center gap-1 font-bold text-[var(--zahed-gold)] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 font-extrabold text-[#f3d485] hover:underline cursor-pointer"
               >
-                <span>{isAr ? 'الأذكار والسبحة الكاملة' : 'Full Adhkar & Tasbih'}</span>
+                <span>{isAr ? 'افتح السبحة الكاملة' : 'Open Full Misbaha'}</span>
                 <DirArrow className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -573,8 +683,8 @@ export const HomePage: React.FC = () => {
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-[var(--accent-secondary)]">
                     {isAr
-                      ? `حِكَم وأقوال مأثورة · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
-                      : `Wisdom & Sayings · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`}
+                      ? `حِكَم وأقوال مأثورة · ${todayWisdomChapter.ar}`
+                      : `Wisdom & Sayings · ${todayWisdomChapter.en}`}
                   </div>
                   <p className="font-editorial text-lg font-bold text-[var(--text-primary)] leading-relaxed" dir={isAr ? 'rtl' : 'ltr'}>
                     «{isAr ? todayWisdom.textAr : todayWisdom.textEn}»
@@ -638,8 +748,8 @@ export const HomePage: React.FC = () => {
                         : dailyCardTab === 'wisdom'
                           ? {
                               kicker: isAr
-                                ? `حِكَم وأقوال مأثورة · ${getWisdomChapterById(todayWisdom.chapterId).title.ar}`
-                                : `Wisdom & Sayings · ${getWisdomChapterById(todayWisdom.chapterId).title.en}`,
+                                ? `حِكَم وأقوال مأثورة · ${todayWisdomChapter.ar}`
+                                : `Wisdom & Sayings · ${todayWisdomChapter.en}`,
                               mainText: isAr ? todayWisdom.textAr : todayWisdom.textEn,
                               source: isAr
                                 ? `${todayWisdom.authorAr} · ${todayWisdom.sourceAr}`
@@ -756,7 +866,7 @@ export const HomePage: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'monthly-schedule' })}
                   className="w-full py-2.5 hover:text-[var(--zahed-petrol)] dark:hover:text-[var(--zahed-gold)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <span className="font-bold text-[var(--text-primary)]">{isAr ? 'سجل الصيام' : 'Fasting Log'}</span>

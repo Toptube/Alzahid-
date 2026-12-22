@@ -96,6 +96,8 @@ interface MushafPage2DProps {
   onToggleFocus?: () => void;
   isFullScreen?: boolean;
   onToggleFullScreen?: () => void;
+  activeUnifiedMode?: 'page' | 'verse-by-verse' | 'tajweed' | 'tahajjud';
+  onSelectUnifiedMode?: (mode: 'page' | 'verse-by-verse' | 'tajweed' | 'tahajjud' | 'fullscreen') => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   isAudioPlaying?: boolean;
@@ -420,6 +422,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   onToggleFocus,
   isFullScreen = false,
   onToggleFullScreen,
+  activeUnifiedMode,
+  onSelectUnifiedMode,
   onZoomIn,
   onZoomOut,
   isAudioPlaying = false,
@@ -443,7 +447,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   const isLiveRecite = settings.hifzMode === 'live-recite';
   const [liveVerseIdx, setLiveVerseIdx] = useState<number>(0);
   const [masteredVerseKeys, setMasteredVerseKeys] = useState<Set<string>>(() => new Set());
-  const [livePhase, setLivePhase] = useState<'idle' | 'listening' | 'auditing' | 'reviewed'>('idle');
+  const [livePhase, setLivePhase] = useState<'idle' | 'prompting' | 'listening' | 'auditing' | 'reviewed'>('idle');
   const [liveWordStates, setLiveWordStates] = useState<LiveRecitationWordState[]>([]);
   const [liveHeardPreview, setLiveHeardPreview] = useState<string>('');
   const [liveAuditResult, setLiveAuditResult] = useState<AyahRecitationAuditResult | null>(null);
@@ -453,7 +457,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
   const [liveNeedsStandaloneTab, setLiveNeedsStandaloneTab] = useState<boolean>(false);
   const [liveMicLevel, setLiveMicLevel] = useState<number>(0);
   const [liveRecSec, setLiveRecSec] = useState<number>(0);
-  const [autoPlayReciterOnError, setAutoPlayReciterOnError] = useState<boolean>(false);
+  const [autoPlayReciterOnError, setAutoPlayReciterOnError] = useState<boolean>(true);
   const [requireAllGreenToAdvance, setRequireAllGreenToAdvance] = useState<boolean>(true);
   const [singleAyahPlaying, setSingleAyahPlaying] = useState<boolean>(false);
 
@@ -486,7 +490,12 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     return extractAyahRecitationWords(raw);
   }, [activeLiveVerse, settings.scriptType]);
 
-  const stopSingleAyahReciter = useCallback(() => {
+  const isAudioPlayingRef = useRef<boolean>(isAudioPlaying);
+  isAudioPlayingRef.current = isAudioPlaying;
+  const onQuickToggleAudioRef = useRef<(() => void) | undefined>(onQuickToggleAudio);
+  onQuickToggleAudioRef.current = onQuickToggleAudio;
+
+  const stopSingleAyahReciter = useCallback((alsoPauseMainAudio = false) => {
     const el = singleAyahAudioRef.current;
     if (el) {
       try {
@@ -500,22 +509,24 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       }
     }
     setSingleAyahPlaying(false);
-    if (isAudioPlaying && onQuickToggleAudio) {
-      onQuickToggleAudio();
+    if (alsoPauseMainAudio && isAudioPlayingRef.current && onQuickToggleAudioRef.current) {
+      onQuickToggleAudioRef.current();
     }
-  }, [isAudioPlaying, onQuickToggleAudio]);
+  }, []);
 
   const playSingleAyahReciter = useCallback(
-    (verse: QuranVerse) => {
+    (verse: QuranVerse, onComplete?: () => void) => {
       stopOfflineSpeech();
-      if (isAudioPlaying && onQuickToggleAudio) {
-        onQuickToggleAudio();
+      if (isAudioPlayingRef.current && onQuickToggleAudioRef.current) {
+        onQuickToggleAudioRef.current();
       }
       if (!singleAyahAudioRef.current) {
         singleAyahAudioRef.current = new Audio();
       }
       const el = singleAyahAudioRef.current;
       try {
+        el.onended = null;
+        el.onerror = null;
         el.pause();
         el.currentTime = 0;
       } catch {
@@ -536,31 +547,38 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       const primaryUrl = resolved.mode === 'ayah' && resolved.url ? resolved.url : fallbackUrl;
 
       let triedFallback = primaryUrl === fallbackUrl;
-      el.onended = () => setSingleAyahPlaying(false);
+      let finished = false;
+      const handleDone = () => {
+        if (finished) return;
+        finished = true;
+        setSingleAyahPlaying(false);
+        onComplete?.();
+      };
+      el.onended = handleDone;
       el.onerror = () => {
         if (!triedFallback) {
           triedFallback = true;
           el.src = fallbackUrl;
-          el.play().catch(() => setSingleAyahPlaying(false));
+          el.play().catch(handleDone);
         } else {
-          setSingleAyahPlaying(false);
+          handleDone();
         }
       };
       el.src = primaryUrl;
       setSingleAyahPlaying(true);
-      el.play().catch(() => setSingleAyahPlaying(false));
+      el.play().catch(handleDone);
     },
-    [isAudioPlaying, onQuickToggleAudio, settings.reciterId],
+    [settings.reciterId],
   );
 
   const handleToggleSingleAyahReciter = useCallback(() => {
     if (!activeLiveVerse) return;
-    if (singleAyahPlaying || isAudioPlaying) {
-      stopSingleAyahReciter();
+    if (singleAyahPlaying || isAudioPlayingRef.current) {
+      stopSingleAyahReciter(true);
       return;
     }
     playSingleAyahReciter(activeLiveVerse);
-  }, [activeLiveVerse, isAudioPlaying, playSingleAyahReciter, singleAyahPlaying, stopSingleAyahReciter]);
+  }, [activeLiveVerse, playSingleAyahReciter, singleAyahPlaying, stopSingleAyahReciter]);
 
   const cleanupLiveVoice = useCallback((releaseMic = false) => {
     liveSpeechActiveRef.current = false;
@@ -872,6 +890,40 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       setLiveRecSec(Math.floor((Date.now() - liveRecStartMsRef.current) / 1000));
     }, 300);
   }, [activeLiveVerse, activeLiveExpectedWords, cleanupLiveVoice, stopSingleAyahReciter]);
+
+  // Automatic 2-Stage Guided Flow:
+  // Stage 0 (Reciter Prompt with visible verse) -> onended auto-hides verse & starts Stage 1 (Live Reciting) -> auto-runs Stage 2 (Audio Audit & Correction)
+  const handleStartGuidedTwoStage = useCallback(() => {
+    if (!activeLiveVerse) return;
+    cleanupLiveVoice(false);
+    stopOfflineSpeech();
+    setLiveErrorMsg(null);
+    setLiveNeedsStandaloneTab(false);
+    setLiveAuditResult(null);
+    setSelectedLiveWordTip(null);
+    setLivePeeking(false);
+    setLiveHeardPreview('');
+    liveTranscriptRef.current = '';
+    liveFinalTranscriptRef.current = '';
+    setLiveWordStates(
+      activeLiveExpectedWords.map((w, idx) => ({
+        index: idx,
+        expectedWord: w,
+        color: 'hidden',
+        tajweedRules: [],
+      })),
+    );
+    setLivePhase('prompting');
+    playSingleAyahReciter(activeLiveVerse, () => {
+      void handleStartLiveReciting();
+    });
+  }, [
+    activeLiveVerse,
+    activeLiveExpectedWords,
+    cleanupLiveVoice,
+    playSingleAyahReciter,
+    handleStartLiveReciting,
+  ]);
 
   const handleStopAndAuditLiveRecitation = useCallback(async () => {
     if (!activeLiveVerse) return;
@@ -1597,6 +1649,11 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         }
       }
 
+      const activeWordGreen = theme.isDark ? '#34D399' : '#047857';
+      const activeWordBg = theme.isDark
+        ? 'rgba(52, 211, 153, 0.14)'
+        : 'rgba(5, 150, 105, 0.12)';
+
       return (
         <>
           {spokenEntries.map((entry, idx) => {
@@ -1608,18 +1665,16 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 <span
                   className="inline rounded px-[2px] transition-colors duration-150"
                   style={{
-                    backgroundColor: isWordSpoken
-                      ? theme.wordHighlight
-                      : 'transparent',
-                    textDecorationLine: isWordSpoken ? 'underline' : 'none',
-                    textDecorationColor: theme.goldAccent,
-                    textUnderlineOffset: '6px',
+                    color: isWordSpoken ? activeWordGreen : undefined,
+                    backgroundColor: isWordSpoken ? activeWordBg : undefined,
                   }}
                 >
                   {entry.segments.map((seg, segIdx) => {
-                    const color = seg.rule
-                      ? getTajweedRuleColor(seg.rule, theme.isDark)
-                      : undefined;
+                    const color = isWordSpoken
+                      ? activeWordGreen
+                      : seg.rule
+                        ? getTajweedRuleColor(seg.rule, theme.isDark)
+                        : undefined;
                     return (
                       <span key={segIdx} style={color ? { color } : undefined}>
                         {seg.text}
@@ -1637,6 +1692,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
 
     const renderPlainTextWithWordHighlight = (text: string) => {
       if (!wordSyncActive) return text;
+      const activeWordGreen = theme.isDark ? '#34D399' : '#047857';
+      const activeWordBg = theme.isDark
+        ? 'rgba(52, 211, 153, 0.14)'
+        : 'rgba(5, 150, 105, 0.12)';
       const wordsArr = text.split(/\s+/).filter(Boolean);
       let spokenCounter = 0;
       return (
@@ -1652,12 +1711,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                 <span
                   className="inline rounded px-[2px] transition-colors duration-150"
                   style={{
-                    backgroundColor: isWordSpoken
-                      ? theme.wordHighlight
-                      : 'transparent',
-                    textDecorationLine: isWordSpoken ? 'underline' : 'none',
-                    textDecorationColor: theme.goldAccent,
-                    textUnderlineOffset: '6px',
+                    color: isWordSpoken ? activeWordGreen : undefined,
+                    backgroundColor: isWordSpoken ? activeWordBg : undefined,
                   }}
                 >
                   {w}
@@ -1694,6 +1749,10 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
       (settings.showWordMeaningsOnHover || wordSyncActive);
 
     if (shouldRenderWords) {
+      const activeWordGreen = theme.isDark ? '#34D399' : '#047857';
+      const activeWordBg = theme.isDark
+        ? 'rgba(52, 211, 153, 0.14)'
+        : 'rgba(5, 150, 105, 0.12)';
       let spokenCounter = 0;
       return (
         <>
@@ -1730,14 +1789,12 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   }}
                   className="inline rounded px-[2px] transition-colors duration-150 cursor-pointer"
                   style={{
+                    color: isWordSpoken ? activeWordGreen : undefined,
                     backgroundColor: isWordSpoken
-                      ? theme.wordHighlight
+                      ? activeWordBg
                       : isWordHovered
                         ? theme.wordHighlight
                         : 'transparent',
-                    textDecorationLine: isWordSpoken ? 'underline' : 'none',
-                    textDecorationColor: theme.goldAccent,
-                    textUnderlineOffset: '6px',
                   }}
                 >
                   {renderedText}{' '}
@@ -1822,6 +1879,20 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
     const sortedLineNumbers = Array.from(linesMap.keys()).sort((a, b) => a - b);
     const isFatihah = pageData.pageNumber === 1;
 
+    // Precompute 1-based spoken-word index per verse (skipping end/pause marks)
+    // so Madinah 15-line word highlighting matches App.tsx activeWordPosition 1-to-1!
+    const spokenIndexByWordKey = new Map<string, number>();
+    for (const v of pageData.verses) {
+      let sc = 0;
+      for (const w of v.words) {
+        if (w.charTypeName === 'end' || w.charTypeName === 'pause') continue;
+        const txt = (w.textUthmani || w.textImlaei || '').trim();
+        if (!txt || isQuranPauseOnlyToken(txt)) continue;
+        sc += 1;
+        spokenIndexByWordKey.set(`${v.verseKey}:${w.position}`, sc);
+      }
+    }
+
     return (
       <div className="w-full max-w-full overflow-hidden space-y-1">
         {banners}
@@ -1854,10 +1925,14 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   const isActive =
                     activeVerseKey === verse.verseKey ||
                     playingVerseKey === verse.verseKey;
+                  const spokenIdx = spokenIndexByWordKey.get(
+                    `${verse.verseKey}:${word.position}`,
+                  );
                   const isWordSpoken =
                     playingVerseKey === verse.verseKey &&
                     settings.wordSyncEnabled &&
-                    activeWordPosition === word.position;
+                    spokenIdx !== undefined &&
+                    activeWordPosition === spokenIdx;
                   const isHovered =
                     hoveredWord?.word.id === word.id &&
                     hoveredWord?.word.verseKey === word.verseKey;
@@ -1975,30 +2050,31 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                           settings.showWordMeaningsOnHover &&
                           setHoveredWord(null)
                         }
-                        className="cursor-pointer rounded-md px-[2px] transition-all duration-150 select-none sm:select-text"
+                        className="cursor-pointer rounded transition-colors duration-150 select-none sm:select-text"
                         style={{
-                          backgroundColor: isWordSpoken
-                            ? theme.wordHighlight
-                            : isHovered
-                              ? theme.wordHighlight
-                              : isActive
-                                ? theme.ayahHighlight
-                                : 'transparent',
-                          textDecorationLine: isWordSpoken ? 'underline' : 'none',
-                          textDecorationColor: theme.goldAccent,
-                          textUnderlineOffset: '6px',
-                          textShadow: isActive
+                          color: isWordSpoken
                             ? theme.isDark
-                              ? '0 0 10px rgba(255, 240, 195, 0.34)'
-                              : '0 0 8px rgba(197, 155, 56, 0.28)'
-                            : 'none',
+                              ? '#34D399'
+                              : '#047857'
+                            : undefined,
+                          backgroundColor: isWordSpoken
+                            ? theme.isDark
+                              ? 'rgba(52, 211, 153, 0.14)'
+                              : 'rgba(5, 150, 105, 0.12)'
+                            : playingVerseKey === verse.verseKey && settings.wordSyncEnabled
+                              ? 'transparent'
+                              : isHovered
+                                ? theme.wordHighlight
+                                : isActive
+                                  ? theme.ayahHighlight
+                                  : 'transparent',
                           ...liveWordStyle,
                         }}
                       >
                         {renderWordText(word)}
                       </span>{' '}
                       {isLastWordOfVerse && (
-                        <span className="inline-flex items-center whitespace-nowrap align-middle gap-1 mx-[2px]">
+                        <span className="inline-flex items-center whitespace-nowrap align-middle gap-0.5 mx-[1px]">
                           <button
                             type="button"
                             onPointerDown={(e) => handleVersePointerDown(e, verse)}
@@ -2080,6 +2156,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   const isActive =
                     activeVerseKey === verse.verseKey ||
                     playingVerseKey === verse.verseKey;
+                  const suppressWholeAyahBg =
+                    playingVerseKey === verse.verseKey && settings.wordSyncEnabled;
                   const hasMutashabih =
                     settings.showMutashabihat &&
                     getMutashabihatForVerse(verse.verseKey).length > 0;
@@ -2099,20 +2177,25 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                         onContextMenu={(e) => handleVerseContextMenu(e, verse)}
                         className="cursor-pointer ayah-highlight-glow transition-all duration-300 select-none sm:select-text"
                         style={{
-                          backgroundColor: isActive
-                            ? theme.ayahHighlight
-                            : 'transparent',
-                          boxShadow: isActive ? theme.ayahGlow : 'none',
-                          textShadow: isActive
-                            ? theme.isDark
-                              ? '0 0 10px rgba(255, 240, 195, 0.34)'
-                              : '0 0 8px rgba(197, 155, 56, 0.28)'
-                            : 'none',
+                          backgroundColor:
+                            isActive && !suppressWholeAyahBg
+                              ? theme.ayahHighlight
+                              : 'transparent',
+                          boxShadow:
+                            isActive && !suppressWholeAyahBg
+                              ? theme.ayahGlow
+                              : 'none',
+                          textShadow:
+                            isActive && !suppressWholeAyahBg
+                              ? theme.isDark
+                                ? '0 0 10px rgba(255, 240, 195, 0.34)'
+                                : '0 0 8px rgba(197, 155, 56, 0.28)'
+                              : 'none',
                         }}
                       >
                         {renderVerseText(verse)}
                       </span>
-                      <span className="inline-flex items-center whitespace-nowrap align-middle gap-1 mx-[2px]">
+                      <span className="inline-flex items-center whitespace-nowrap align-middle gap-0.5 mx-[1px]">
                         <button
                           type="button"
                           onPointerDown={(e) => handleVersePointerDown(e, verse)}
@@ -2207,6 +2290,8 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         onToggleFocus={onToggleFocus}
         isFullScreen={isFullScreen}
         onToggleFullScreen={onToggleFullScreen}
+        activeUnifiedMode={activeUnifiedMode}
+        onSelectUnifiedMode={onSelectUnifiedMode}
         onCycleAutoScroll={onCycleAutoScroll}
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
@@ -2244,6 +2329,7 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
             canGoNext={liveVerseIdx < pageData.verses.length - 1}
             isNextLocked={isNextLiveLocked}
             isReciterPlaying={singleAyahPlaying || isAudioPlaying}
+            onStartGuidedTwoStage={handleStartGuidedTwoStage}
             onStartListening={() => void handleStartLiveReciting()}
             onStopAndAudit={() => void handleStopAndAuditLiveRecitation()}
             onResetAyah={handleResetLiveAyah}

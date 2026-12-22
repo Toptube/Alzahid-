@@ -40,6 +40,8 @@ import {
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import { parseQuranRefFromSource } from '../lib/humanAdhkarAudioService';
 import { requireSignedInForFeature } from '../lib/guestAuthGate';
+import { useLiveTranslatedBatch } from '../lib/liveTranslateClient';
+import { stopOfflineSpeech } from '../lib/offlineSpeechService';
 import { queueStudioCardAndNavigate } from '../lib/studioBridge';
 import type { ScholarCategoryId } from '../types/scholars';
 
@@ -97,6 +99,17 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
   const [bookmarkedChapters, setBookmarkedChapters] = useState<string[]>(() =>
     loadScholarBookmarkedChapters()
   );
+
+  // Strict Stop-On-Leave: stop speech immediately on unmount or when switching scholar/chapter
+  useEffect(() => {
+    return () => {
+      stopOfflineSpeech();
+    };
+  }, []);
+
+  useEffect(() => {
+    stopOfflineSpeech();
+  }, [scholar.id, selectedChapterId]);
 
   // Sync state when switching between scholars (Prev/Next navigation)
   useEffect(() => {
@@ -193,6 +206,42 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
     activeChapterIndex >= 0 && activeChapterIndex < allChapters.length - 1
       ? allChapters[activeChapterIndex + 1]
       : null;
+
+  // Live 9-language translation for chapter exposition & rulings when locale is outside ar/en
+  const needsLiveChapterTr = Boolean(activeEntry) && locale !== 'ar' && locale !== 'en';
+  const activeChapterTrInputs = useMemo(() => {
+    if (!needsLiveChapterTr || !activeEntry) return [];
+    const ch = activeEntry.chapter;
+    return [
+      ...ch.bodyEn.split('\n\n'),
+      ...ch.keyRulingsEn,
+      ch.proof.translationEn,
+      ch.sourceCitationEn,
+      ch.azharVerificationNoteEn,
+    ];
+  }, [needsLiveChapterTr, activeEntry]);
+  const activeChapterTrOutputs = useLiveTranslatedBatch(
+    activeChapterTrInputs,
+    locale,
+    !needsLiveChapterTr
+  );
+
+  const activeTranslatedParas = useMemo(() => {
+    if (!activeEntry) return [];
+    if (isRtl) return activeEntry.chapter.bodyAr.split('\n\n');
+    const enParas = activeEntry.chapter.bodyEn.split('\n\n');
+    if (!needsLiveChapterTr) return enParas;
+    return enParas.map((p, i) => activeChapterTrOutputs[i] || p);
+  }, [activeEntry, isRtl, needsLiveChapterTr, activeChapterTrOutputs]);
+
+  const activeTranslatedRulings = useMemo(() => {
+    if (!activeEntry) return [];
+    if (isRtl) return activeEntry.chapter.keyRulingsAr;
+    const enRulings = activeEntry.chapter.keyRulingsEn;
+    if (!needsLiveChapterTr) return enRulings;
+    const offset = activeEntry.chapter.bodyEn.split('\n\n').length;
+    return enRulings.map((r, i) => activeChapterTrOutputs[offset + i] || r);
+  }, [activeEntry, isRtl, needsLiveChapterTr, activeChapterTrOutputs]);
 
   const filteredVolumes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -349,6 +398,30 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
             <div className="text-xs font-bold text-[var(--zahed-gold-soft)] whitespace-nowrap">
               {scholar.volumes.length} {ui.volumesLabel} · {allChapters.length} {ui.chaptersLabel}
             </div>
+            {(scholar.id === 'imam-shafii' || scholar.id === 'abu-hamid-ghazali') && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    view: 'encyclopedia',
+                    slug: 'fiqh',
+                    branchId: scholar.id === 'imam-shafii' ? 'kitab-al-umm' : 'ghazali-ihya-fiqh',
+                  })
+                }
+                className="min-h-[30px] px-2.5 rounded-lg bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:opacity-95"
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {scholar.id === 'imam-shafii'
+                    ? isRtl
+                      ? 'افتح موسوعة «كتاب الأم»'
+                      : 'Open Kitab al-Umm'
+                    : isRtl
+                      ? 'افتح موسوعة الإحياء والبسيط والوسيط والوجيز'
+                      : 'Open Ihya’ & Fiqh Trilogy'}
+                </span>
+              </button>
+            )}
             <div className="w-full sm:w-44">
               <div className="flex items-center justify-between text-[11px] text-white/80 mb-1">
                 <span>{ui.readingProgressLabel}</span>
@@ -631,11 +704,9 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
               </div>
 
               <div className="space-y-3 text-sm sm:text-base text-[var(--text-primary)] leading-loose">
-                {(isRtl ? activeEntry.chapter.bodyAr : activeEntry.chapter.bodyEn)
-                  .split('\n\n')
-                  .map((para, idx) => (
-                    <p key={idx}>{para}</p>
-                  ))}
+                {activeTranslatedParas.map((para, idx) => (
+                  <p key={idx}>{para}</p>
+                ))}
               </div>
 
               {!isRtl && showArabicOriginal && (
@@ -656,19 +727,17 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                 {ui.rulingsHeading}
               </h3>
               <ol className="space-y-2">
-                {(isRtl ? activeEntry.chapter.keyRulingsAr : activeEntry.chapter.keyRulingsEn).map(
-                  (item, i) => (
-                    <li
-                      key={i}
-                      className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed flex items-start gap-2.5"
-                    >
-                      <span className="w-5 h-5 rounded-md bg-[var(--zahed-petrol)] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  )
-                )}
+                {activeTranslatedRulings.map((item, i) => (
+                  <li
+                    key={i}
+                    className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed flex items-start gap-2.5"
+                  >
+                    <span className="w-5 h-5 rounded-md bg-[var(--zahed-petrol)] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      {i + 1}
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ol>
             </div>
 

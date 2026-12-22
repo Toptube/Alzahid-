@@ -323,6 +323,34 @@ export const SCHOLARS_SUMMARIES: ScholarSummaryItem[] = [
     "chaptersCount": 6
   },
   {
+    "id": "imam-shafii",
+    "order": 10.5,
+    "name": {
+      "ar": "الإمام محمد بن إدريس الشافعي",
+      "en": "Imam Muhammad ibn Idris al-Shafi‘i"
+    },
+    "shortName": {
+      "ar": "الإمام الشافعي",
+      "en": "Imam al-Shafi‘i",
+      "es": "Imam al-Shafi‘i",
+      "fr": "Imam al-Châfi‘î",
+      "nl": "Imam al-Shafi‘i",
+      "de": "Imam al-Schafi‘i",
+      "tr": "İmam Şâfiî",
+      "id": "Imam Asy-Syafi‘i",
+      "it": "Imam al-Shafi‘i"
+    },
+    "epithet": {
+      "ar": "ناصر الحديث ومؤسّس علم أصول الفقه · صاحب موسوعة «كتاب الأم» و«الرسالة»",
+      "en": "Defender of Hadith & Founder of Usul al-Fiqh · Author of “Kitab al-Umm” & “Al-Risalah”"
+    },
+    "monogramAr": "ش",
+    "monogramLatin": "IS",
+    "primaryCategory": "fiqh",
+    "volumesCount": 8,
+    "chaptersCount": 24
+  },
+  {
     "id": "abu-hamid-ghazali",
     "order": 11,
     "name": {
@@ -341,14 +369,14 @@ export const SCHOLARS_SUMMARIES: ScholarSummaryItem[] = [
       "it": "Imam al-Ghazali"
     },
     "epithet": {
-      "ar": "مجدّد القرن الخامس الهجري · صاحب «إحياء علوم الدين» و«المستصفى في أصول الفقه»",
-      "en": "Reviver of the 5th Century AH · Author of “Ihya’ Ulum al-Din” & “Al-Mustasfa”"
+      "ar": "مجدّد القرن الخامس الهجري · صاحب «إحياء علوم الدين» و«البسيط والوسيط والوجيز» و«المستصفى»",
+      "en": "Reviver of the 5th Century AH · Author of “Ihya’ Ulum al-Din”, “Al-Basit, Al-Wasit, Al-Wajiz” & “Al-Mustasfa”"
     },
     "monogramAr": "ح",
     "monogramLatin": "AG",
     "primaryCategory": "tazkiyah",
-    "volumesCount": 7,
-    "chaptersCount": 10
+    "volumesCount": 11,
+    "chaptersCount": 22
   },
   {
     "id": "zaghloul-naggar",

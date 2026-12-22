@@ -106,8 +106,8 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
       itemId: st.id,
       titleAr: st.titleAr,
       titleEn: st.titleEn,
-      subtitleAr: pillar?.titleAr || 'موسوعة الأم',
-      subtitleEn: pillar?.titleEn || 'Encyclopedia of the Mother',
+      subtitleAr: pillar?.titleAr || 'مكانة الأم وبرّ الوالدين',
+      subtitleEn: pillar?.titleEn || 'Status of Mothers & Filial Piety',
       routePath: `/encyclopedia/mother/${st.id}`,
     });
   }, [viewMode.kind === 'study' ? viewMode.study.id : null]);
@@ -359,7 +359,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
               onClick={() =>
                 queueStudioCardAndNavigate(
                   {
-                    kicker: isAr ? `موسوعة الأم · ${pillar.titleAr}` : `Encyclopedia of the Mother`,
+                    kicker: isAr ? `مكانة الأم وبرّ الوالدين · ${pillar.titleAr}` : `Status of Mothers & Filial Piety`,
                     mainText: `${studyTitle}\n\n${
                       st.hadithEvidence[0]?.textAr || st.quranEvidence[0]?.verseAr || studySubtitle
                     }`,
@@ -669,7 +669,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                       onClick={() =>
                         queueStudioCardAndNavigate(
                           {
-                            kicker: isAr ? 'موسوعة الأم · دعاء للأم' : 'Encyclopedia of the Mother · Dua',
+                            kicker: isAr ? 'مكانة الأم وبرّ الوالدين · دعاء للأم' : 'Status of Mothers & Filial Piety · Dua',
                             mainText: body,
                             source: refText,
                           },
@@ -762,10 +762,28 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
     );
   }
 
-  // ==================== LEVEL 1: MAIN HUB OF «موسوعة الأم» ====================
+  // ==================== LEVEL 1: MAIN HUB OF «مكانة الأم وبرّ الوالدين» ====================
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
       <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              stopOfflineSpeech();
+              navigate({ view: 'encyclopedia', slug: 'woman' });
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+          >
+            {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
+            <span>
+              {isAr
+                ? 'من رحاب: مكانة المرأة في الإسلام'
+                : 'Companion to: Status of Women in Islam'}
+            </span>
+          </button>
+        </div>
+
         <div className="flex items-start gap-4">
           <div className="w-12 h-12 rounded-xl bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
             <Heart className="w-6 h-6" />

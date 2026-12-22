@@ -7,7 +7,7 @@
 
 import { getTodayKey, loadDailyTasksState } from './dailyTasksService';
 import { isFastingTodayLogged, loadFastingTrackerState } from './fastingTrackerService';
-import { loadHifzProgress } from '../components/quran/QuranMemorizationTrainer';
+import { loadHifzProgress } from './hifzReviewHelper';
 import type { AppLocale } from '../i18n/languages';
 
 export const WEEKLY_ACTIVITY_STORAGE_KEY = 'zahed_weekly_activity_v1';

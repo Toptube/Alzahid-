@@ -94,10 +94,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'دليل شرعي وتربوي متكامل من الاختيار والزواج إلى التربية الواعية وحل الخلافات وصلة الرحم، مع رفض قاطع لكل أشكال الأذى أو الإهانة.',
       },
       woman: {
-        kicker: 'موسوعة المرأة · الكرامة والعلم والروحانية والحقوق والريادة',
-        title: 'موسوعة المرأة',
+        kicker: 'مكانة المرأة في الإسلام · الكرامة والعلم والستر والحقوق وصناعة الأجيال',
+        title: 'مكانة المرأة في الإسلام',
         subtitle:
-          'موسوعة مستقلة تحترم عقل المرأة وتجربتها، توثّق كرامتها وحقوقها الشرعية وتميّز الدين عن العادات المقيدة، وتحتفي برائدات العلم والعمل.',
+          'مرجع أزهري وسطّي موثّق يبرز كيف كرّم القرآن والسنّة المرأة وجعلها أساس المجتمع وصانعة الأجيال، ويكشف حكمة الستر والحجاب وحقوقها الأصيلة ورائدات الحضارة الإسلامية.',
       },
       manhood: {
         kicker: 'الرجل والمروءة · القوة الحقيقية في المسؤولية والرحمة وضبط النفس',
@@ -164,10 +164,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'From wise partner selection and marital partnership to conscious parenting, fair conflict resolution, and kinship—with zero tolerance for abuse.',
       },
       woman: {
-        kicker: 'Woman’s Encyclopedia · Dignity, Scholarship, Spirituality & Rights',
-        title: 'Woman’s Encyclopedia',
+        kicker: 'Status of Women in Islam · Dignity, Modesty, Rights & Civilization',
+        title: 'Status of Women in Islam',
         subtitle:
-          'An independent encyclopedia honoring women’s intellect, documented Islamic rights distinct from restrictive customs, vocation, and historic pioneers.',
+          'An authoritative Al-Azhar reference illuminating how Quran and Sunnah elevated women as the cornerstone of society, the wisdom of modesty and Hijab, verified rights, and pioneers.',
       },
       manhood: {
         kicker: 'Manhood & Chivalry · True Strength in Responsibility, Mercy & Restraint',
@@ -234,10 +234,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Desde la elección consciente y la armonía conyugal hasta la crianza sabia, la resolución justa de conflictos y el cuidado familiar.',
       },
       woman: {
-        kicker: 'Enciclopedia de la Mujer · Dignidad, Saber, Espiritualidad y Derechos',
-        title: 'Enciclopedia de la Mujer',
+        kicker: 'El Estatus de la Mujer en el Islam · Dignidad, Recato, Derechos y Saber',
+        title: 'El Estatus de la Mujer en el Islam',
         subtitle:
-          'Una obra independiente que honra la inteligencia, los derechos islámicos documentados frente a costumbres restrictivas y a las grandes pioneras.',
+          'Referencia moderada de Al-Azhar sobre cómo el Corán y la Sunna honraron a la mujer como pilar social, la sabiduría del hiyab, derechos documentados y pioneras.',
       },
       manhood: {
         kicker: 'Hombría y Caballerosidad · Fuerza real en responsabilidad y autocontrol',
@@ -304,10 +304,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Du choix réfléchi et de l’harmonie conjugale à l’éducation bienveillante, la gestion juste des conflits et les liens de parenté.',
       },
       woman: {
-        kicker: 'Encyclopédie de la Femme · Dignité, Savoir, Spiritualité & Droits',
-        title: 'Encyclopédie de la Femme',
+        kicker: 'Le Statut de la Femme en Islam · Dignité, Pudeur, Droits & Savoir',
+        title: 'Le Statut de la Femme en Islam',
         subtitle:
-          'Une encyclopédie indépendante qui honore l’intelligence des femmes, leurs droits authentiques distincts des coutumes restrictives et leurs pionnières.',
+          'Une référence modérée d’Al-Azhar montrant comment le Coran et la Sunna ont élevé la femme en pilier social, la sagesse du hijab, ses droits et ses pionnières.',
       },
       manhood: {
         kicker: 'Virilité & Chevalerie · Vraie force dans la responsabilité et la retenue',
@@ -374,10 +374,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Van bewuste partnerkeuze en huwelijksharmonie tot liefdevol opvoeden, eerlijke conflictoplossing en familiebanden.',
       },
       woman: {
-        kicker: 'Vrouwenencyclopedie · Waardigheid, Kennis, Spiritualiteit & Rechten',
-        title: 'Vrouwenencyclopedie',
+        kicker: 'De Positie van de Vrouw in de Islam · Waardigheid, Kennis & Rechten',
+        title: 'De Positie van de Vrouw in de Islam',
         subtitle:
-          'Een onafhankelijke encyclopedie die de waardigheid, gedocumenteerde rechten, roeping en historische pioniers van vrouwen eert.',
+          'Een gezaghebbende Al-Azhar-gids over hoe Koran en Soenna de vrouw verhieven als fundament van de samenleving, de wijsheid van de hijab en historische pioniers.',
       },
       manhood: {
         kicker: 'Mannelijkheid & Ridderlijkheid · Echte kracht in verantwoordelijkheid',
@@ -444,10 +444,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Von bewusster Partnerwahl und ehelicher Partnerschaft bis zu achtsamer Erziehung, fairer Konfliktlösung und Familienbanden.',
       },
       woman: {
-        kicker: 'Enzyklopädie der Frau · Würde, Wissen, Spiritualität & Rechte',
-        title: 'Enzyklopädie der Frau',
+        kicker: 'Die Stellung der Frau im Islam · Würde, Sittsamkeit, Wissen & Rechte',
+        title: 'Die Stellung der Frau im Islam',
         subtitle:
-          'Eine eigenständige Enzyklopädie für Würde, verbriefte islamische Rechte abseits einschränkender Bräuche, Berufung und Pionierinnen.',
+          'Eine fundierte Al-Azhar-Referenz darüber, wie Koran und Sunna die Frau als Fundament der Gesellschaft ehrten, über die Weisheit des Hijab, verbriefte Rechte und Pionierinnen.',
       },
       manhood: {
         kicker: 'Männlichkeit & Ritterlichkeit · Wahre Stärke in Verantwortung',
@@ -514,10 +514,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Bilinçli eş seçiminden evlilik merhametine, çağdaş çocuk eğitiminden adil kriz yönetimine ve sıla-i rahime kapsamlı rehber.',
       },
       woman: {
-        kicker: 'Kadın Ansiklopedisi · Onur, İlim, Maneviyat ve Haklar',
-        title: 'Kadın Ansiklopedisi',
+        kicker: 'İslam’da Kadının Yeri ve Değeri · Onur, Tesettür, İlim ve Haklar',
+        title: 'İslam’da Kadının Yeri ve Değeri',
         subtitle:
-          'Kadının aklına ve onuruna saygı duyan, şer’î hakları kısıtlayıcı örften ayıran ve tarihî öncü kadınları tanıtan müstakil ansiklopedi.',
+          'Kur’an ve Sünnet’in kadını toplumun temeli olarak nasıl yücelttiğini, tesettür ve hicabın hikmetini, şer’î haklarını ve öncü kadınları anlatan mutedil Ezher kaynağı.',
       },
       manhood: {
         kicker: 'Erkeklik ve Mürüvvet · Gerçek Güç Sorumluluk ve Öfke Kontrolündedir',
@@ -584,10 +584,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Dari memilih pasangan secara bijak dan kemitraan pernikahan hingga pengasuhan sadar, penyelesaian konflik adil, dan silaturahmi.',
       },
       woman: {
-        kicker: 'Ensiklopedia Perempuan · Martabat, Ilmu, Spiritualitas & Hak',
-        title: 'Ensiklopedia Perempuan',
+        kicker: 'Kedudukan Perempuan dalam Islam · Martabat, Hijab, Ilmu & Hak',
+        title: 'Kedudukan Perempuan dalam Islam',
         subtitle:
-          'Ensiklopedia mandiri yang memuliakan akal perempuan, hak-hak syar’i yang dibedakan dari adat mengekang, karya, dan tokoh pelopor.',
+          'Rujukan moderat Al-Azhar tentang bagaimana Al-Qur’an dan Sunnah memuliakan perempuan sebagai fondasi peradaban, hikmah hijab, hak syar’i, dan tokoh pelopor.',
       },
       manhood: {
         kicker: 'Laki-Laki & Muru’ah · Kekuatan Sejati dalam Tanggung Jawab & Kasih',
@@ -654,10 +654,10 @@ export const HUMAN_SUITE_UI_9: Record<AppLocale, HumanSuiteUiStrings> = {
           'Dalla scelta consapevole e armonia coniugale alla genitorialità attenta, gestione giusta dei conflitti e legami familiari.',
       },
       woman: {
-        kicker: 'Enciclopedia della Donna · Dignità, Sapere, Spiritualità e Diritti',
-        title: 'Enciclopedia della Donna',
+        kicker: 'Lo Status della Donna nell’Islam · Dignità, Modestia, Sapere e Diritti',
+        title: 'Lo Status della Donna nell’Islam',
         subtitle:
-          'Un’opera autonoma che onora l’intelletto femminile, i diritti islamici documentati distinti dalle usanze restrittive e le grandi pioniere.',
+          'Una guida moderata di Al-Azhar su come Corano e Sunna abbiano elevato la donna a pilastro sociale, la saggezza dell’hijab, i diritti documentati e le pioniere.',
       },
       manhood: {
         kicker: 'Uomo e Cavalleria · Vera forza nella responsabilità e nell’autocontrollo',

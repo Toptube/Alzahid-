@@ -36,6 +36,12 @@ import { ContinueReadingBanner } from '../common/ContinueReadingBanner';
 import { EditorialActionToolbar } from '../common/EditorialActionToolbar';
 import { QuranVerseTafsirButton } from '../common/QuranVerseTafsirButton';
 import { LiveAdhkarReader } from '../readers/LiveAdhkarReader';
+import { DailyTasbihWorkspace } from '../worship/DailyTasbihWorkspace';
+import { PrayerTimesWorkspace } from '../worship/PrayerTimesWorkspace';
+import { DailyAdhkarWorkspace } from '../worship/DailyAdhkarWorkspace';
+import { QiblaCompassWorkspace } from '../worship/QiblaCompassWorkspace';
+import { MonthlyScheduleWorkspace } from '../worship/MonthlyScheduleWorkspace';
+import { WorshipSavedWorkspace } from '../worship/WorshipSavedWorkspace';
 import { ShaarawiDuasView } from './ShaarawiDuasView';
 
 interface AdhkarEncyclopediaWorkspaceProps {
@@ -47,7 +53,17 @@ type AdhkarViewState =
   | { kind: 'shaarawi_duas'; focusDuaId?: string }
   | { kind: 'volume_list'; volumeId: DuaVolumeId }
   | { kind: 'dua_reader'; dua: VerifiedDuaEntry }
-  | { kind: 'live_tool'; toolBranch: 'adhkar-daily' | 'tasbih' | 'prayer' | 'hijri' };
+  | {
+      kind: 'live_tool';
+      toolBranch:
+        | 'adhkar-daily'
+        | 'tasbih'
+        | 'prayer'
+        | 'qibla'
+        | 'monthly-schedule'
+        | 'saved-worship'
+        | 'hijri';
+    };
 
 interface AdhkarUiCopy {
   hubHeading: string;
@@ -422,7 +438,15 @@ function resolveAdhkarView(branchId?: string): AdhkarViewState {
   if (branchId === 'prayer' || branchId === 'prayer-times') {
     return { kind: 'live_tool', toolBranch: 'prayer' };
   }
-  if (branchId === 'hijri') return { kind: 'live_tool', toolBranch: 'hijri' };
+  if (branchId === 'qibla') {
+    return { kind: 'live_tool', toolBranch: 'qibla' };
+  }
+  if (branchId === 'monthly-schedule' || branchId === 'hijri' || branchId === 'fasting') {
+    return { kind: 'live_tool', toolBranch: 'monthly-schedule' };
+  }
+  if (branchId === 'saved-worship' || branchId === 'saved') {
+    return { kind: 'live_tool', toolBranch: 'saved-worship' };
+  }
 
   if (VALID_VOLUME_IDS.includes(branchId as DuaVolumeId)) {
     return { kind: 'volume_list', volumeId: branchId as DuaVolumeId };
@@ -749,10 +773,13 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
       });
     } else if (view.kind === 'live_tool') {
       const toolTitles: Record<typeof view.toolBranch, { ar: string; en: string }> = {
-        'adhkar-daily': { ar: 'أذكار الصباح والمساء والنوم والرقية الشرعية', en: 'Morning, Evening, Sleep Adhkar & Ruqyah' },
-        tasbih: { ar: 'المسبحة الإلكترونية وأوراد التسبيح', en: 'Interactive Tasbih & Daily Dhikr' },
-        prayer: { ar: 'مواقيت الصلاة وبوصلة القبلة', en: 'Prayer Times & Qibla Compass' },
-        hijri: { ar: 'التقويم الهجري والمناسبات الإسلامية', en: 'Hijri Calendar & Sacred Seasons' },
+        'adhkar-daily': { ar: 'أذكار المسلم اليومية (الصباح والمساء والنوم والاستيقاظ)', en: 'Daily Muslim Adhkar (Morning, Evening, Sleep & Wake-Up)' },
+        tasbih: { ar: 'ورد التسابيح اليومي والسبحة التفاعلية (٣٣ خرزة)', en: 'Daily Tasbih Wird & Interactive 33-Bead Misbaha' },
+        prayer: { ar: 'مواقيت الصلاة اليومية', en: 'Daily Prayer Times' },
+        qibla: { ar: 'بوصلة اتجاه القبلة الدقيق', en: 'Accurate Qibla Compass' },
+        'monthly-schedule': { ar: 'جدول مواقيت الصلاة الشهري والتقويم الهجري', en: 'Monthly Prayer Timetable & Hijri Seasons' },
+        'saved-worship': { ar: 'المحفوظات (الأذكار والأدعية والتسابيح)', en: 'Saved Worship Bookmarks' },
+        hijri: { ar: 'جدول الشهر والتقويم الهجري والمناسبات', en: 'Monthly Schedule & Hijri Seasons' },
       };
       const t = toolTitles[view.toolBranch];
       recordReadingProgress({
@@ -867,7 +894,13 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
     ];
 
     const dailyTools: Array<{
-      branch: 'adhkar-daily' | 'tasbih' | 'prayer' | 'hijri';
+      branch:
+        | 'prayer'
+        | 'tasbih'
+        | 'adhkar-daily'
+        | 'monthly-schedule'
+        | 'qibla'
+        | 'saved-worship';
       titleAr: string;
       titleEn: string;
       descAr: string;
@@ -875,36 +908,54 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
       icon: React.ComponentType<{ className?: string }>;
     }> = [
       {
-        branch: 'adhkar-daily',
-        titleAr: 'أذكار الصباح والمساء والنوم والرقية الشرعية',
-        titleEn: 'Morning, Evening, Sleep Adhkar & Authentic Ruqyah',
-        descAr: 'العدّاد التفاعلي الصوتي لأذكار الصباح والمساء وبعد الصلاة والنوم والرقية الشرعية الصحيحة.',
-        descEn: 'Interactive daily Adhkar counter with voice playback for morning, evening, sleep, and authentic Ruqyah.',
-        icon: Sun,
+        branch: 'prayer',
+        titleAr: 'مواقيت الصلاة التفاعلية',
+        titleEn: 'Interactive Prayer Times',
+        descAr: 'قرص مواقيت الصلاة الدائري المذهّب، العد التنازلي للصلاة القادمة، وإعدادات المدينة والأذان.',
+        descEn: 'Golden 6-segment radial prayer dial, live countdown, city search, and Adhan voices.',
+        icon: Clock,
       },
       {
         branch: 'tasbih',
-        titleAr: 'المسبحة التفاعلية وأوراد الذكر',
-        titleEn: 'Interactive Tasbih & Daily Dhikr',
-        descAr: 'تسبيح مريح مع حفظ العدد اليومي وتنبيه إتمام الأوراد.',
-        descEn: 'Calm interactive Tasbih counter saving your daily remembrance.',
+        titleAr: 'ورد التسابيح اليومي والسبحة التفاعلية',
+        titleEn: 'Daily Tasbih Wird & 33-Bead Misbaha',
+        descAr:
+          'سبحة دائرية بـ ٣٣ خرزة بصوت خرز واقعي، وورد ما بعد الصلوات الخمس الموثّق مع متابعة الصلوات بالأخضر والأصفر وإضافة تسابيح خاصة.',
+        descEn:
+          'Interactive 33-bead Misbaha with authentic bead-clack audio, verified 5-section post-prayer wird, prayer completion tracker, and custom tasbihs.',
         icon: ShieldCheck,
       },
       {
-        branch: 'prayer',
-        titleAr: 'مواقيت الصلاة وبوصلة القبلة',
-        titleEn: 'Prayer Times & Qibla Compass',
-        descAr: 'حساب دقيق لمواقيت الصلاة حسب مدينتك مع بوصلة القبلة.',
-        descEn: 'Accurate local prayer times and live Qibla direction.',
+        branch: 'adhkar-daily',
+        titleAr: 'أذكار المسلم اليومية',
+        titleEn: 'Daily Muslim Adhkar',
+        descAr: 'أذكار الصباح والمساء والنوم والاستيقاظ والمسجد والسفر بعدّاد تفاعلي وصوت وحفظ فوري.',
+        descEn: 'Morning, evening, sleep, wake-up, mosque & travel Adhkar with counter, audio, and bookmarks.',
+        icon: Sun,
+      },
+      {
+        branch: 'monthly-schedule',
+        titleAr: 'جدول الشهر والمواسم الهجرية',
+        titleEn: 'Monthly Timetable & Hijri Seasons',
+        descAr: 'جدول مواقيت الشهر الكامل مع إبراز اليوم الحالي وتصدير الجدول ومواسم الطاعات والأيام البيض.',
+        descEn: 'Full 30-day offline prayer timetable with today highlighted, CSV export, and Hijri seasons.',
+        icon: Calendar,
+      },
+      {
+        branch: 'qibla',
+        titleAr: 'بوصلة اتجاه القبلة الدقيق',
+        titleEn: 'Accurate Qibla Compass',
+        descAr: 'بوصلة قبلة تفاعلية مذهّبة مع المسافة إلى الكعبة المشرفة والعمل بالمستشعر أو السحب اليدوي أو الشمس.',
+        descEn: 'Interactive golden Qibla compass with distance to Kaaba, live sensor, manual dial, and sun mode.',
         icon: Compass,
       },
       {
-        branch: 'hijri',
-        titleAr: 'التقويم الهجري والمناسبات الفاضلة',
-        titleEn: 'Hijri Calendar & Sacred Seasons',
-        descAr: 'الأيام البيض ومواسم الطاعات ورمضان وعشر ذي الحجة.',
-        descEn: 'Track White Days, Ramadan, Dhul-Hijjah, and blessed occasions.',
-        icon: Calendar,
+        branch: 'saved-worship',
+        titleAr: 'المحفوظات (الأذكار والأدعية والتسابيح)',
+        titleEn: 'Saved Adhkar, Duas & Tasbih',
+        descAr: 'مجموعتك الشخصية المحفوظة من الأذكار والأدعية والتسابيح مع النسخ والمشاركة والاستماع الفوري.',
+        descEn: 'Your personal bookmarked Adhkar, Duas, and Tasbih with instant audio, copy, and share.',
+        icon: Heart,
       },
     ];
 
@@ -1100,24 +1151,24 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
   }
 
   // =========================================================================
-  // STANDALONE LIVE ADHKAR / TASBIH / PRAYER / HIJRI TOOL
+  // STANDALONE EMERALD-GOLD WORSHIP SANCTUARY SUITE (FULL REPLACEMENT)
   // =========================================================================
   if (view.kind === 'live_tool') {
-    const labelMap: Record<typeof view.toolBranch, string> = {
-      'adhkar-daily': isAr
-        ? 'أذكار الصباح والمساء والنوم والرقية الشرعية'
-        : 'Morning, Evening, Sleep Adhkar & Ruqyah',
-      tasbih: isAr ? 'المسبحة التفاعلية وأوراد الذكر' : 'Interactive Tasbih',
-      prayer: isAr ? 'مواقيت الصلاة وبوصلة القبلة' : 'Prayer Times & Qibla',
-      hijri: isAr ? 'التقويم الهجري والمناسبات الفاضلة' : 'Hijri Calendar',
-    };
-
-    return (
-      <div className="space-y-4">
-        {renderSecondarySubBar(labelMap[view.toolBranch])}
-        <LiveAdhkarReader initialBranchId={view.toolBranch} />
-      </div>
-    );
+    switch (view.toolBranch) {
+      case 'tasbih':
+        return <DailyTasbihWorkspace />;
+      case 'prayer':
+        return <PrayerTimesWorkspace />;
+      case 'adhkar-daily':
+        return <DailyAdhkarWorkspace />;
+      case 'qibla':
+        return <QiblaCompassWorkspace />;
+      case 'monthly-schedule':
+      case 'hijri':
+        return <MonthlyScheduleWorkspace />;
+      case 'saved-worship':
+        return <WorshipSavedWorkspace />;
+    }
   }
 
   // =========================================================================

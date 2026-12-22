@@ -1,5 +1,15 @@
-import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { storage } from './firebase';
+import { firebaseApp } from './firebase';
+
+async function loadStorageApi() {
+  const mod = await import('firebase/storage');
+  return {
+    storage: mod.getStorage(firebaseApp),
+    ref: mod.ref,
+    uploadBytes: mod.uploadBytes,
+    getDownloadURL: mod.getDownloadURL,
+    deleteObject: mod.deleteObject,
+  };
+}
 
 export interface CompressedImageResult {
   blob: Blob;
@@ -162,6 +172,7 @@ export async function compressAndUploadAvatar(
   });
 
   try {
+    const { storage, ref, uploadBytes, getDownloadURL } = await loadStorageApi();
     const ext = stats.mimeType.includes('webp') ? 'webp' : 'jpg';
     const fileRef = ref(storage, `avatars/${uid}/avatar_${Date.now()}.${ext}`);
     await uploadBytes(fileRef, stats.blob, {
@@ -200,6 +211,7 @@ export async function compressAndUploadCmsMedia(
   });
 
   try {
+    const { storage, ref, uploadBytes, getDownloadURL } = await loadStorageApi();
     const ext = stats.mimeType.includes('webp') ? 'webp' : 'jpg';
     const safeName = file.name.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 40);
     const fileRef = ref(storage, `${folder}/${Date.now()}_${safeName}.${ext}`);
@@ -224,6 +236,7 @@ export async function compressAndUploadCmsMedia(
 export async function deleteFirebaseStorageUrlIfPossible(url?: string): Promise<void> {
   if (!url || !url.startsWith('https://firebasestorage.googleapis.com/')) return;
   try {
+    const { storage, ref, deleteObject } = await loadStorageApi();
     const fileRef = ref(storage, url);
     await deleteObject(fileRef);
   } catch {

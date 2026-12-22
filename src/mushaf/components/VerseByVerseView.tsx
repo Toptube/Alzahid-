@@ -317,15 +317,10 @@ export const VerseByVerseView: React.FC<VerseByVerseViewProps> = ({
           />
         )}
 
-        {/* Open Typography Stage Directly on the Mushaf Paper */}
+        {/* Open Typography Stage Directly on the Mushaf Paper (Zero whole-ayah box; active spoken word lights up in emerald green) */}
         <div
           dir="rtl"
           className="relative px-8 py-4 sm:px-11 sm:py-5 text-center transition-colors duration-300"
-          style={{
-            backgroundImage: isThisPlaying
-              ? `radial-gradient(ellipse 80% 70% at 50% 45%, ${theme.goldAccent}18 0%, transparent 74%)`
-              : undefined,
-          }}
         >
           {/* Discreet Edge Navigation Chevrons (RTL: Right = Prev, Left = Next) */}
           <button
@@ -361,8 +356,8 @@ export const VerseByVerseView: React.FC<VerseByVerseViewProps> = ({
               ...weightVars,
             }}
           >
-            {renderVerseText(activeVerse)}{' '}
-            <span className="inline-flex items-center align-middle gap-1">
+            {renderVerseText(activeVerse)}
+            <span className="inline-flex items-center align-middle gap-0.5">
               <AyahRosette
                 verseNumber={activeVerse.verseNumber}
                 theme={theme}

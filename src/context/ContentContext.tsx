@@ -32,10 +32,7 @@ import type {
   QuranRevelationType,
   RightsStatus,
 } from '../types/zahed';
-import {
-  FOUNDATIONAL_CONTENT_RECORDS,
-  FOUNDATIONAL_ENTRY_SEEDS,
-} from '../data/foundationalEntries';
+// Loaded asynchronously after initial mount so boot bundle stays lean and opens < 3s
 
 function formatTs(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -255,11 +252,31 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     useState<ContentEntryRecord[]>(initialCachedEntries);
   const [staffFirestoreEntries, setStaffFirestoreEntries] = useState<ContentEntryRecord[]>([]);
 
+  const [foundationalRecords, setFoundationalRecords] = useState<ContentEntryRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadBase = () => {
+      import('../data/foundationalEntries')
+        .then((mod) => {
+          if (active) setFoundationalRecords(mod.FOUNDATIONAL_CONTENT_RECORDS);
+        })
+        .catch(() => {
+          // ignore if offline and not yet cached
+        });
+    };
+    const timer = window.setTimeout(loadBase, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   // Combine Firestore published entries with the verified foundational catalog
   // (Firestore documents take priority by ID so any Super Admin edit overrides seamlessly).
   const publishedEntries = useMemo(() => {
     const byId = new Map<string, ContentEntryRecord>();
-    FOUNDATIONAL_CONTENT_RECORDS.forEach((item) => byId.set(item.id, item));
+    foundationalRecords.forEach((item) => byId.set(item.id, item));
     firestorePublished.forEach((item) => byId.set(item.id, item));
     return Array.from(byId.values()).sort((a, b) => {
       if (
@@ -273,19 +290,19 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       return (b.updatedAt || '').localeCompare(a.updatedAt || '');
     });
-  }, [firestorePublished]);
+  }, [foundationalRecords, firestorePublished]);
 
   // Unified staff catalog (merges built-in foundational records + all Firestore docs so counts ALWAYS stay synchronized)
   const allEntries = useMemo(() => {
     if (!canReadAll) return [];
     const byId = new Map<string, ContentEntryRecord>();
-    FOUNDATIONAL_CONTENT_RECORDS.forEach((item) => byId.set(item.id, item));
+    foundationalRecords.forEach((item) => byId.set(item.id, item));
     firestorePublished.forEach((item) => byId.set(item.id, item));
     staffFirestoreEntries.forEach((item) => byId.set(item.id, item));
     return Array.from(byId.values()).sort((a, b) =>
       (b.updatedAt || '').localeCompare(a.updatedAt || '')
     );
-  }, [canReadAll, firestorePublished, staffFirestoreEntries]);
+  }, [canReadAll, foundationalRecords, firestorePublished, staffFirestoreEntries]);
 
   const refreshPublishedEntries = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -535,6 +552,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       throw new Error('صلاحية المسؤول الأعلى مطلوبة لاعتماد الأساس المعرفي في قاعدة البيانات.');
     }
 
+    const { FOUNDATIONAL_ENTRY_SEEDS } = await import('../data/foundationalEntries');
     const batchId = `foundation_seed_${Date.now()}`;
     const existingIds = new Set(allEntries.map((e) => e.id));
     const batch = writeBatch(db);

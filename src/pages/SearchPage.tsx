@@ -59,6 +59,15 @@ import {
   MOTHER_STUDIES,
   getMotherPillarById,
 } from '../data/motherEncyclopediaData';
+import { WOMAN_STATUS_MANIFESTO_CHAPTERS } from '../data/womanStatusManifestoData';
+import {
+  KITAB_AL_UMM_CHAPTERS,
+  KITAB_AL_UMM_VOLUMES,
+} from '../data/kitabAlUmmData';
+import {
+  GHAZALI_COMPLETE_CHAPTERS,
+  GHAZALI_COMPLETE_VOLUMES,
+} from '../data/ghazaliCompleteEncyclopediaData';
 import { TAZKIYAH_DOSSIERS } from '../data/tazkiyahEncyclopediaData';
 import { PATH_TO_ALLAH_STATIONS } from '../data/pathToAllahData';
 import { PROPHETIC_ADAB_CHAPTERS } from '../data/propheticAdabData';
@@ -1496,7 +1505,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
           iconKey: 'heart',
           group: 'human',
           title: isAr ? pillar.titleAr : pillar.titleEn,
-          parentTitle: isAr ? 'موسوعة الأم' : 'Encyclopedia of the Mother',
+          parentTitle: isAr ? 'مكانة الأم وبرّ الوالدين' : 'Status of Mothers & Filial Piety',
           snippet: buildExcerptSnippet(
             isAr ? pillar.descriptionAr : pillar.descriptionEn,
             trimmed,
@@ -1526,8 +1535,8 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
           group: 'human',
           title: isAr ? st.titleAr : st.titleEn,
           parentTitle: isAr
-            ? `موسوعة الأم · ${pillar?.titleAr || ''}`
-            : `Encyclopedia of the Mother · ${pillar?.titleEn || ''}`,
+            ? `مكانة الأم وبرّ الوالدين · ${pillar?.titleAr || ''}`
+            : `Status of Mothers & Filial Piety · ${pillar?.titleEn || ''}`,
           sourceLabel: isAr ? st.sourceNoteAr : st.sourceNoteEn,
           snippet: buildExcerptSnippet(
             isAr ? st.sections[0]?.bodyAr || st.subtitleAr : st.sections[0]?.bodyEn || st.subtitleEn,
@@ -1556,10 +1565,113 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
           iconKey: 'heart',
           group: 'human',
           title: isAr ? dua.titleAr : dua.titleEn,
-          parentTitle: isAr ? 'موسوعة الأم · أدعية للأم' : 'Encyclopedia of the Mother · Duas',
+          parentTitle: isAr ? 'مكانة الأم وبرّ الوالدين · أدعية للأم' : 'Status of Mothers & Filial Piety · Duas',
           sourceLabel: isAr ? dua.referenceAr : dua.referenceEn,
           snippet: buildExcerptSnippet(isAr ? dua.textAr : dua.textEn, trimmed, 195),
           score: scored.score + 10,
+          matchKind: scored.matchKind,
+          hasAudio: true,
+        });
+      }
+    }
+
+    // Foundational 8-Chapter Treatise: «مكانة المرأة في الإسلام»
+    for (const ch of WOMAN_STATUS_MANIFESTO_CHAPTERS) {
+      const scored = checkMatch({
+        title: `${ch.titleAr} ${ch.titleEn} ${ch.kickerAr} ${ch.kickerEn}`,
+        subtitle: `${ch.subtitleAr} ${ch.subtitleEn} ${ch.pullQuoteAr} ${ch.pullQuoteEn}`,
+        body: `${ch.paragraphsAr.join(' ')} ${ch.paragraphsEn.join(' ')} ${ch.verses.map((v) => v.textAr).join(' ')} ${ch.hadiths.map((h) => `${h.textAr} ${h.textEn}`).join(' ')} ${ch.pillarsAr.join(' ')}`,
+        tags: ch.keywords,
+      });
+      if (scored && scored.score >= 18) {
+        items.push({
+          key: `woman-manifesto-${ch.id}`,
+          kind: 'entry',
+          scope: 'structure',
+          route: { view: 'encyclopedia', slug: 'woman', branchId: ch.id },
+          iconKey: 'heart',
+          group: 'human',
+          title: isAr ? ch.titleAr : ch.titleEn,
+          parentTitle: isAr
+            ? 'مكانة المرأة في الإسلام · الرسالة التأسيسية'
+            : 'Status of Women in Islam · Foundational Treatise',
+          sourceLabel: isAr ? ch.sourcesAr[0] : ch.sourcesEn[0],
+          snippet: buildExcerptSnippet(
+            isAr ? ch.paragraphsAr[0] || ch.subtitleAr : ch.paragraphsEn[0] || ch.subtitleEn,
+            trimmed,
+            200
+          ),
+          score: scored.score + 13,
+          matchKind: scored.matchKind,
+          hasAudio: true,
+        });
+      }
+    }
+
+    // Monumental Fiqh Encyclopedia: «كتاب الأم» للإمام الشافعي (8 Volumes · 24 Chapters)
+    const ummVolMap = new Map(KITAB_AL_UMM_VOLUMES.map((v) => [v.id, v]));
+    for (const ch of KITAB_AL_UMM_CHAPTERS) {
+      const vol = ummVolMap.get(ch.volumeId);
+      const scored = checkMatch({
+        title: `${ch.title.ar} ${ch.title.en} كتاب الأم الإمام الشافعي`,
+        subtitle: `${ch.subtitle.ar} ${ch.subtitle.en} ${vol?.title.ar || ''} ${vol?.title.en || ''}`,
+        body: `${ch.sections.map((s) => `${s.headingAr} ${s.bodyAr} ${s.headingEn} ${s.bodyEn}`).join(' ')} ${ch.rulingsAr.join(' ')} ${ch.rulingsEn.join(' ')} ${ch.hadithEvidence.textAr}`,
+        tags: [...ch.keywords, 'كتاب الأم', 'الشافعي', 'kitab al-umm', 'imam shafii'],
+      });
+      if (scored && scored.score >= 18) {
+        items.push({
+          key: `kitab-al-umm-${ch.id}`,
+          kind: 'entry',
+          scope: 'fiqh',
+          route: { view: 'encyclopedia', slug: 'fiqh', branchId: ch.id },
+          iconKey: 'scale',
+          group: 'islamic',
+          title: isAr ? ch.title.ar : ch.title[locale] || ch.title.en,
+          parentTitle: isAr
+            ? `كتاب الأم — الإمام الشافعي · ${vol?.title.ar || ''}`
+            : `Kitab al-Umm — Imam al-Shafi‘i · ${vol?.title.en || ''}`,
+          sourceLabel: isAr ? ch.sourceCitationAr : ch.sourceCitationEn,
+          snippet: buildExcerptSnippet(
+            isAr ? ch.sections[0]?.bodyAr || ch.subtitle.ar : ch.sections[0]?.bodyEn || ch.subtitle.en,
+            trimmed,
+            200
+          ),
+          score: scored.score + 14,
+          matchKind: scored.matchKind,
+          hasAudio: true,
+        });
+      }
+    }
+
+    // Complete Imam al-Ghazali Encyclopedia: «إحياء علوم الدين» و«البسيط والوسيط والوجيز» (8 Volumes · 24 Chapters)
+    const ghazaliVolMap = new Map(GHAZALI_COMPLETE_VOLUMES.map((v) => [v.id, v]));
+    for (const ch of GHAZALI_COMPLETE_CHAPTERS) {
+      const vol = ghazaliVolMap.get(ch.volumeId);
+      const scored = checkMatch({
+        title: `${ch.title.ar} ${ch.title.en} إحياء علوم الدين البسيط والوسيط والوجيز الغزالي`,
+        subtitle: `${ch.subtitle.ar} ${ch.subtitle.en} ${vol?.title.ar || ''} ${vol?.title.en || ''}`,
+        body: `${ch.sections.map((s) => `${s.headingAr} ${s.bodyAr} ${s.headingEn} ${s.bodyEn}`).join(' ')} ${ch.rulingsAr.join(' ')} ${ch.rulingsEn.join(' ')} ${ch.hadithEvidence.textAr}`,
+        tags: [...ch.keywords, 'إحياء علوم الدين', 'الغزالي', 'البسيط', 'الوسيط', 'الوجيز', 'المستصفى'],
+      });
+      if (scored && scored.score >= 18) {
+        items.push({
+          key: `ghazali-complete-${ch.id}`,
+          kind: 'entry',
+          scope: 'fiqh',
+          route: { view: 'encyclopedia', slug: 'fiqh', branchId: ch.id },
+          iconKey: 'scale',
+          group: 'islamic',
+          title: isAr ? ch.title.ar : ch.title[locale] || ch.title.en,
+          parentTitle: isAr
+            ? `الإمام الغزالي (الإحياء والبسيط والوسيط والوجيز) · ${vol?.title.ar || ''}`
+            : `Imam al-Ghazali (Ihya’ & Fiqh Trilogy) · ${vol?.title.en || ''}`,
+          sourceLabel: isAr ? ch.sourceCitationAr : ch.sourceCitationEn,
+          snippet: buildExcerptSnippet(
+            isAr ? ch.sections[0]?.bodyAr || ch.subtitle.ar : ch.sections[0]?.bodyEn || ch.subtitle.en,
+            trimmed,
+            200
+          ),
+          score: scored.score + 14,
           matchKind: scored.matchKind,
           hasAudio: true,
         });
@@ -1943,8 +2055,8 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                     },
                     {
                       title: 'مكتبة كبار العلماء الأزهريين',
-                      meta: '١٨ عالماً وإماماً أزهرياً',
-                      desc: 'فهارس ومجلدات وفصول كبار علماء الأزهر ومقارنة مناهجهم.',
+                      meta: '١٩ عالماً وإماماً أزهرياً',
+                      desc: 'فهارس ومجلدات كبار علماء الأزهر والأئمة (بما فيها الشافعي والغزالي والنووي والشعراوي).',
                       route: { view: 'encyclopedia', slug: 'library' } as AppRoute,
                     },
                     {
@@ -1954,15 +2066,15 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                       route: { view: 'encyclopedia', slug: 'yaqeen' } as AppRoute,
                     },
                     {
-                      title: 'موسوعة الأم',
-                      meta: '٦ محاور · ١٤ دراسة موثّقة · ١٢ دعاءً جامعاً',
-                      desc: 'مكانة الأم في القرآن والسنّة، فقه برّها حيّةً ومتوفّاة، فقه الأمومة، وأدعية الأم.',
-                      route: { view: 'encyclopedia', slug: 'mother' } as AppRoute,
+                      title: 'مكانة المرأة والأم في الإسلام',
+                      meta: '٨ فصول تأسيسية · ٦ محاور للأم · رائدات التاريخ',
+                      desc: 'مكانة المرأة في الإسلام وحكمة الحجاب والستر، ومكانة الأم وبرّ الوالدين والأدعية الجامعة.',
+                      route: { view: 'encyclopedia', slug: 'woman' } as AppRoute,
                     },
                     {
-                      title: 'الفقه والفتاوى والأدعية والتزكية',
-                      meta: 'فقه السنّة · الفتاوى · أدعية الشعراوي · السيرة · الإعجاز',
-                      desc: 'أحكام العبادات والمعاملات والأدعية المستجابة والسيرة النبوية والإعجاز العلمي.',
+                      title: 'الفقه والفتاوى وكتاب الأم والإحياء',
+                      meta: 'كتاب الأم · البسيط والوسيط والوجيز · فقه السنّة · الفتاوى',
+                      desc: 'أحكام العبادات والمعاملات وموسوعة الشافعي وموسوعة الغزالي الكاملة بالصوت والنص.',
                       route: { view: 'encyclopedia', slug: 'fiqh' } as AppRoute,
                     },
                   ]
@@ -1987,8 +2099,8 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                     },
                     {
                       title: 'Grand Al-Azhar Scholars',
-                      meta: '18 Distinguished Scholars',
-                      desc: 'Browse volumes, chapters, biographies, and comparative methodologies.',
+                      meta: '19 Distinguished Scholars & Imams',
+                      desc: 'Browse Imam al-Shafi‘i, Imam al-Ghazali, al-Nawawi, Al-Tayeb, Al-Shaarawi & more.',
                       route: { view: 'encyclopedia', slug: 'library' } as AppRoute,
                     },
                     {
@@ -1998,9 +2110,9 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                       route: { view: 'encyclopedia', slug: 'yaqeen' } as AppRoute,
                     },
                     {
-                      title: 'Fiqh, Fatwas, Duas & Seerah',
-                      meta: 'Fiqh al-Sunnah · Fatwas · Shaarawi Duas · Miracles',
-                      desc: 'Daily jurisprudence, verified rulings, supplications, and scientific miracles.',
+                      title: 'Fiqh, Kitab al-Umm & Ihya’',
+                      meta: 'Kitab al-Umm · Al-Basit/Wasit/Wajiz · Fiqh al-Sunnah · Fatwas',
+                      desc: 'Daily jurisprudence, verified rulings, Imam al-Shafi‘i & Imam al-Ghazali complete works.',
                       route: { view: 'encyclopedia', slug: 'fiqh' } as AppRoute,
                     },
                   ]

@@ -179,70 +179,111 @@ export function unlockAudioContext(): void {
 }
 
 /**
- * Natural wooden/stone misbaha bead click ("تكة السبحة") or soft tactile UI tap
+ * Delicate, soothing tactile bead touch or soft UI tap (pure smooth sine harmonics, zero harshness)
  */
 export function playBeadTick(variant: 'bead' | 'tap' | 'soft' = 'bead'): void {
+  if (variant === 'bead') {
+    playMisbahaBeadClack(0);
+    return;
+  }
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
   try {
     const now = ctx.currentTime;
-
-    // 1. Short resonant wood/amber body tone
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    osc.type = 'sine';
 
-    if (variant === 'bead') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1180, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.032);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.22, now + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.042);
-    } else if (variant === 'tap') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(860, now);
-      osc.frequency.exponentialRampToValueAtTime(420, now + 0.025);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.14, now + 0.002);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.032);
+    if (variant === 'tap') {
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(480, now + 0.024);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(0.065, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.032);
     } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(640, now);
-      osc.frequency.exponentialRampToValueAtTime(380, now + 0.02);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.09, now + 0.002);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.026);
+      osc.frequency.setValueAtTime(580, now);
+      osc.frequency.exponentialRampToValueAtTime(410, now + 0.02);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(0.045, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.028);
     }
 
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.05);
+    osc.stop(now + 0.038);
+  } catch {
+    // ignore audio playback errors
+  }
+}
 
-    // 2. Crisp micro-transient click for authentic bead impact feel
-    if (variant === 'bead') {
-      const bufferSize = Math.floor(ctx.sampleRate * 0.008);
-      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const output = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = noiseBuffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 2600;
-      filter.Q.value = 1.6;
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(0.16, now);
-      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.009);
+/**
+ * Delicate, silky two-bead Misbaha touch ("لمسة خرزتين ناعمة وهادئة"):
+ * Designed to be soothing even across 100+ consecutive tasbihat without any sharp or tiring click:
+ *  1) Gentle primary touch of two smooth polished beads (pure warm sine body + whisper-soft pearl overtone,
+ *     soft 3.5ms attack so there is zero harsh click/pop, low comfortable volume <= 0.075).
+ *  2) Whisper-soft secondary bead settle ~24ms later (0.34x gain) as the bead gently rests against its neighbor.
+ */
+export function playMisbahaBeadClack(beadIndex = 0): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
 
-      noise.connect(filter);
-      filter.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noise.start(now);
-    }
+  try {
+    const now = ctx.currentTime;
+    // Subtle organic variation per bead so long dhikr flows naturally and calmly
+    const naturalDrift = 1 + (((beadIndex * 29) % 9) - 4) * 0.008 + (Math.random() - 0.5) * 0.014;
+
+    const triggerSoftBeadTouch = (startOffset: number, volumeScale: number, pitchScale: number) => {
+      const t0 = now + startOffset;
+
+      // Smooth warm wooden/amber bead resonance (pure sine, gently filtered)
+      const oscWarm = ctx.createOscillator();
+      const warmGain = ctx.createGain();
+      const softLP = ctx.createBiquadFilter();
+
+      oscWarm.type = 'sine';
+      oscWarm.frequency.setValueAtTime(1180 * pitchScale, t0);
+      oscWarm.frequency.exponentialRampToValueAtTime(840 * pitchScale, t0 + 0.022);
+
+      softLP.type = 'lowpass';
+      softLP.frequency.setValueAtTime(1900, t0);
+      softLP.Q.value = 0.7;
+
+      warmGain.gain.setValueAtTime(0.0004, t0);
+      warmGain.gain.linearRampToValueAtTime(0.068 * volumeScale, t0 + 0.0038);
+      warmGain.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.032);
+
+      oscWarm.connect(softLP);
+      softLP.connect(warmGain);
+      warmGain.connect(ctx.destination);
+
+      oscWarm.start(t0);
+      oscWarm.stop(t0 + 0.038);
+
+      // Subtle glossy pearl-surface shimmer (very quiet high sine, no harsh noise)
+      const oscPearl = ctx.createOscillator();
+      const pearlGain = ctx.createGain();
+      oscPearl.type = 'sine';
+      oscPearl.frequency.setValueAtTime(2120 * pitchScale, t0);
+      oscPearl.frequency.exponentialRampToValueAtTime(1640 * pitchScale, t0 + 0.015);
+
+      pearlGain.gain.setValueAtTime(0.0003, t0);
+      pearlGain.gain.linearRampToValueAtTime(0.022 * volumeScale, t0 + 0.003);
+      pearlGain.gain.exponentialRampToValueAtTime(0.0003, t0 + 0.019);
+
+      oscPearl.connect(pearlGain);
+      pearlGain.connect(ctx.destination);
+
+      oscPearl.start(t0);
+      oscPearl.stop(t0 + 0.024);
+    };
+
+    // First gentle bead touch
+    triggerSoftBeadTouch(0, 1.0, naturalDrift);
+    // Whisper-soft second bead settling ~24ms later
+    triggerSoftBeadTouch(0.024, 0.34, naturalDrift * 1.06);
   } catch {
     // ignore audio playback errors
   }
@@ -271,6 +312,35 @@ export function playCompletionChime(): void {
       gain.connect(ctx.destination);
       osc.start(start);
       osc.stop(start + 0.36);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Celebratory calm 4-note chord when completing an entire Prayer's post-prayer Wird or the full Daily Wird
+ */
+export function playPrayerWirdCompleteChime(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6 serene arpeggio
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.13, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.46);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.48);
     });
   } catch {
     // ignore

@@ -16,7 +16,7 @@ import {
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
 import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { getTodayFastingContext, loadFastingTrackerState } from '../lib/fastingTrackerService';
-import { getDueHifzReviews, loadHifzProgress } from './quran/QuranMemorizationTrainer';
+import { getDueHifzReviews, loadHifzProgress } from '../lib/hifzReviewHelper';
 import type { AppLocale } from '../i18n/languages';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import {

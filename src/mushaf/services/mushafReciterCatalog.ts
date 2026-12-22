@@ -346,58 +346,27 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   isMujawwad?: boolean;
   isYoungEgyptian?: boolean;
 }> = [
-  // === المدرسة المصرية — عمالقة التلاوة والتراث ===
-  { id: 'mp3-refaat', nameAr: 'محمد رفعت', styleAr: 'المدرسة المصرية · تلاوات نادرة خالدة', server: 'https://server14.mp3quran.net/refat/', school: 'egyptian', eraRank: 1882, isMujawwad: true },
-  { id: 'mp3-ali-mahmoud', nameAr: 'علي محمود', styleAr: 'المدرسة المصرية · جيل الرواد', server: 'https://server10.mp3quran.net/a_mahmoud/', school: 'egyptian', eraRank: 1878, isMujawwad: true },
-  { id: 'mp3-shashai', nameAr: 'عبد الفتاح الشعشاعي', styleAr: 'المدرسة المصرية · تجويد تراثي نادر', server: 'https://server11.mp3quran.net/shashai/', school: 'egyptian', eraRank: 1890, isMujawwad: true },
-  { id: 'mp3-zaher', nameAr: 'عبد العظيم زاهر', styleAr: 'المدرسة المصرية · قيثارة السماء', server: 'https://server11.mp3quran.net/zaher/', school: 'egyptian', eraRank: 1904, isMujawwad: true },
-  { id: 'mp3-mustafa-mujawwad', nameAr: 'مصطفى إسماعيل (مجوّد)', styleAr: 'المدرسة المصرية · تجويد المحافل', server: 'https://server8.mp3quran.net/mustafa/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1905, isMujawwad: true },
-  { id: 'mp3-bahatimi', nameAr: 'كامل يوسف البهتيمي', styleAr: 'المدرسة المصرية · تجويد خاشع', server: 'https://server11.mp3quran.net/kamel/', school: 'egyptian', eraRank: 1922, isMujawwad: true },
-  { id: 'mp3-shuaisha', nameAr: 'أبو العينين شعيشع', styleAr: 'المدرسة المصرية · كروان الإذاعة', server: 'https://server11.mp3quran.net/shuaisha/', school: 'egyptian', eraRank: 1922, isMujawwad: true },
-  { id: 'mp3-banna-mujawwad', nameAr: 'محمود علي البنا (مجوّد)', styleAr: 'المدرسة المصرية · المصحف المجوّد', server: 'https://server8.mp3quran.net/bna/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1926, isMujawwad: true },
-  { id: 'mp3-ragheb-ghalwash', nameAr: 'راغب مصطفى غلوش', styleAr: 'المدرسة المصرية · تجويد المحافل', server: 'https://server11.mp3quran.net/ghalwash/', school: 'egyptian', eraRank: 1938, isMujawwad: true },
-  { id: 'mp3-antar-musallam', nameAr: 'عنتر سعيد مسلم', styleAr: 'المدرسة المصرية · تلاوات خاشعة', server: 'https://server11.mp3quran.net/antar/', school: 'egyptian', eraRank: 1936, isMujawwad: true },
-  { id: 'mp3-shaban-sayyad', nameAr: 'شعبان عبد العزيز الصياد', styleAr: 'المدرسة المصرية · تجويد إذاعي', server: 'https://server11.mp3quran.net/shaban/', school: 'egyptian', eraRank: 1940, isMujawwad: true },
-  { id: 'mp3-mahmoud-minshawi', nameAr: 'محمود صديق المنشاوي', styleAr: 'المدرسة المصرية · ترتيل عذب', server: 'https://server10.mp3quran.net/m_minsh/', school: 'egyptian', eraRank: 1943 },
-  { id: 'mp3-sayed-saeed', nameAr: 'سيد سعيد', styleAr: 'المدرسة المصرية · سلطان القراء', server: 'https://server11.mp3quran.net/sayed_saeed/', school: 'egyptian', eraRank: 1943, isMujawwad: true },
-  { id: 'mp3-sayed-metwally', nameAr: 'السيد متولي عبد العال', styleAr: 'المدرسة المصرية · تجويد خاشع', server: 'https://server11.mp3quran.net/metwally/', school: 'egyptian', eraRank: 1947, isMujawwad: true },
-  { id: 'mp3-shahat-anwar', nameAr: 'الشحات محمد أنور', styleAr: 'المدرسة المصرية · تجويد المحافل', server: 'https://server11.mp3quran.net/shahat/', school: 'egyptian', eraRank: 1950, isMujawwad: true },
-  { id: 'mp3-laithi', nameAr: 'محمد الليثي', styleAr: 'المدرسة المصرية · عملاق القراءات', server: 'https://server11.mp3quran.net/laithi/', school: 'egyptian', eraRank: 1952, isMujawwad: true },
+  // === المدرسة المصرية — المصاحف الكاملة (١١٤ سورة · بدون تلاوات نادرة ناقصة) ===
+  { id: 'mp3-mustafa-mujawwad', nameAr: 'مصطفى إسماعيل (مجوّد)', styleAr: 'المدرسة المصرية · المصحف المجوّد الكامل', server: 'https://server8.mp3quran.net/mustafa/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1905, isMujawwad: true },
+  { id: 'mp3-banna-mujawwad', nameAr: 'محمود علي البنا (مجوّد)', styleAr: 'المدرسة المصرية · المصحف المجوّد الكامل', server: 'https://server8.mp3quran.net/bna/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1926, isMujawwad: true },
   { id: 'mp3-saber-abdulhakam', nameAr: 'صابر عبد الحكم', styleAr: 'المدرسة المصرية · حفص عن عاصم', server: 'https://server12.mp3quran.net/hkm/', school: 'egyptian', eraRank: 1955 },
   { id: 'mp3-husseini-azazi', nameAr: 'الحسيني العزازي (المعلّم)', styleAr: 'المدرسة المصرية · مصحف المعلم للأطفال والحفظ', server: 'https://server8.mp3quran.net/3zazi/', school: 'egyptian', eraRank: 1962, isMuallim: true },
   { id: 'mp3-mustafa-lahouni', nameAr: 'مصطفى اللاهوني', styleAr: 'المدرسة المصرية · حفص عن عاصم', server: 'https://server6.mp3quran.net/lahoni/', school: 'egyptian', eraRank: 1968 },
-  { id: 'mp3-mahmoud-abdulhakam', nameAr: 'محمود عبد الحكم', styleAr: 'المدرسة المصرية · ترتيل إذاعي', server: 'https://server11.mp3quran.net/m_abdulhakam/', school: 'egyptian', eraRank: 1966 },
+  { id: 'mp3-mahmoud-abdulhakam', nameAr: 'محمود عبد الحكم', styleAr: 'المدرسة المصرية · ترتيل إذاعي', server: 'https://cdn.mp3quran.net/audio/mahmoud-abdulhakam/r1/', school: 'egyptian', eraRank: 1966 },
   { id: 'mp3-ahmed-amer', nameAr: 'أحمد عامر', styleAr: 'المدرسة المصرية · ترتيل متقن', server: 'https://server10.mp3quran.net/Aamer/', school: 'egyptian', eraRank: 1960 },
   { id: 'mp3-muhammad-abdulhakeem', nameAr: 'محمد عبد الحكيم سعيد العبد الله', styleAr: 'المدرسة المصرية · قراءات متقنة', server: 'https://server9.mp3quran.net/abdullah/', school: 'egyptian', eraRank: 1970 },
   { id: 'mp3-mahmoud-rifai', nameAr: 'محمود الرفاعي', styleAr: 'المدرسة المصرية · ترتيل خاشع', server: 'https://server11.mp3quran.net/mrifai/', school: 'egyptian', eraRank: 1971 },
-  { id: 'mp3-taha-fashni', nameAr: 'طه الفشني', styleAr: 'المدرسة المصرية · تلاوات إذاعية نادرة', server: 'https://server11.mp3quran.net/fashni/', school: 'egyptian', eraRank: 1900, isMujawwad: true },
-  { id: 'mp3-mohamed-salama', nameAr: 'محمد سلامة', styleAr: 'المدرسة المصرية · جيل الرواد', server: 'https://server11.mp3quran.net/salama/', school: 'egyptian', eraRank: 1899, isMujawwad: true },
-  { id: 'mp3-abdelaziz-aly', nameAr: 'عبد العزيز علي فرج', styleAr: 'المدرسة المصرية · تجويد خاشع', server: 'https://server11.mp3quran.net/faraj/', school: 'egyptian', eraRank: 1927, isMujawwad: true },
-  { id: 'mp3-hamdy-zamel', nameAr: 'حمدي الزامل', styleAr: 'المدرسة المصرية · تجويد المحافل', server: 'https://server11.mp3quran.net/zamel/', school: 'egyptian', eraRank: 1929, isMujawwad: true },
-  { id: 'mp3-ibrahim-shashaai', nameAr: 'إبراهيم الشعشاعي', styleAr: 'المدرسة المصرية · ترتيل وتجويد', server: 'https://server11.mp3quran.net/i_shashai/', school: 'egyptian', eraRank: 1930 },
   { id: 'mp3-abdelbari-mohamed', nameAr: 'عبد الباري محمد', styleAr: 'المدرسة المصرية · حفص عن عاصم', server: 'https://server12.mp3quran.net/bari/', school: 'egyptian', eraRank: 1972 },
   { id: 'mp3-mahmoud-khalil-warsh', nameAr: 'محمود خليل الحصري (ورش)', styleAr: 'المدرسة المصرية · رواية ورش عن نافع', server: 'https://server13.mp3quran.net/husr/Rewayat-Warsh-A-n-Nafi/', school: 'egyptian', eraRank: 1917 },
   { id: 'mp3-abdulbasit-warsh', nameAr: 'عبد الباسط عبد الصمد (ورش)', styleAr: 'المدرسة المصرية · رواية ورش عن نافع', server: 'https://server10.mp3quran.net/basit/Rewayat-Warsh-A-n-Nafi/', school: 'egyptian', eraRank: 1927 },
 
   // === المدرسة المصرية — الأصوات الشبابية المصرية المحبوبة ===
-  { id: 'mp3-islam-sobhi', nameAr: 'إسلام صبحي', styleAr: 'الشباب المصري · تلاوة خاشعة مؤثرة', server: 'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1998, isYoungEgyptian: true },
-  { id: 'mp3-mahmoud-shahat', nameAr: 'محمود الشحات أنور', styleAr: 'الشباب المصري · تجويد وترتيل شجي', server: 'https://server11.mp3quran.net/m_shahat/', school: 'egyptian', eraRank: 1984, isYoungEgyptian: true },
-  { id: 'mp3-sherif-mustafa', nameAr: 'شريف مصطفى', styleAr: 'الشباب المصري · صوت هادئ خاشع', server: 'https://server16.mp3quran.net/sherif/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1997, isYoungEgyptian: true },
-  { id: 'mp3-abdulrahman-mossad', nameAr: 'عبد الرحمن مسعد', styleAr: 'الشباب المصري · تلاوة ندية خاشعة', server: 'https://server16.mp3quran.net/a_mossad/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1996, isYoungEgyptian: true },
+  { id: 'mp3-islam-sobhi', nameAr: 'إسلام صبحي', styleAr: 'الشباب المصري · تلاوة خاشعة مؤثرة', server: 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/', school: 'egyptian', eraRank: 1998, isYoungEgyptian: true },
   { id: 'mp3-hassan-saleh', nameAr: 'حسن صالح', styleAr: 'الشباب المصري · صوت رخيم خاشع', server: 'https://server16.mp3quran.net/h_saleh/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1978, isYoungEgyptian: true },
-  { id: 'mp3-mohamed-tarek', nameAr: 'محمد طارق', styleAr: 'الشباب المصري · تلاوة عذبة هادئة', server: 'https://server16.mp3quran.net/m_tarek/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1993, isYoungEgyptian: true },
-  { id: 'mp3-omar-hisham', nameAr: 'عمر هشام العربي', styleAr: 'الشباب المصري · تلاوة حزينة خاشعة', server: 'https://server16.mp3quran.net/omar/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1988, isYoungEgyptian: true },
   { id: 'mp3-abdullah-kamel', nameAr: 'عبد الله كامل', styleAr: 'الشباب المصري · تلاوة مؤثرة خاشعة', server: 'https://server16.mp3quran.net/kamel/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1985, isYoungEgyptian: true },
-  { id: 'mp3-ahmed-taher', nameAr: 'أحمد محمد طاهر', styleAr: 'الشباب المصري · ترتيل مصري عذب', server: 'https://server16.mp3quran.net/a_taher/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1990, isYoungEgyptian: true },
-  { id: 'mp3-ahmed-mandour', nameAr: 'أحمد سعيد مندور', styleAr: 'الشباب المصري · ترتيل متقن', server: 'https://server16.mp3quran.net/mandour/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1989, isYoungEgyptian: true },
-  { id: 'mp3-anas-jalhoum', nameAr: 'أنس جلهوم', styleAr: 'الشباب المصري · تلاوة هادئة متقنة', server: 'https://server16.mp3quran.net/jalhoum/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1991, isYoungEgyptian: true },
-  { id: 'mp3-moaz-dweik', nameAr: 'معاذ الدويك', styleAr: 'الشباب المصري · تلاوة خاشعة', server: 'https://server16.mp3quran.net/dweik/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1996, isYoungEgyptian: true },
   { id: 'mp3-rashad-sharif', nameAr: 'محمد رشاد الشريف', styleAr: 'المدرسة المصرية والشامية · تلاوة ندية', server: 'https://server10.mp3quran.net/rashad/', school: 'egyptian', eraRank: 1980, isYoungEgyptian: true },
   { id: 'mp3-ahmed-nafees', nameAr: 'أحمد النفيس', styleAr: 'الشباب المصري والخليجي · تلاوة ندية', server: 'https://server16.mp3quran.net/nufais/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1992, isYoungEgyptian: true },
   { id: 'mp3-bilal-darbali', nameAr: 'بلال دربال', styleAr: 'الشباب المصري · تلاوة عذبة مؤثرة', server: 'https://server16.mp3quran.net/bilal/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1995, isYoungEgyptian: true },
-  { id: 'mp3-youssef-kalo', nameAr: 'يوسف كالو علي', styleAr: 'تلاوة شبابية خاشعة', server: 'https://server11.mp3quran.net/youssef/', school: 'egyptian', eraRank: 1994, isYoungEgyptian: true },
-  { id: 'mp3-mohamed-ayman-deeb', nameAr: 'محمد أيمن الديب', styleAr: 'الشباب المصري · ترتيل متقن', server: 'https://server16.mp3quran.net/deeb/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1999, isYoungEgyptian: true },
-  { id: 'mp3-abdulrahman-suesy', nameAr: 'عبد الرحمن السويسي', styleAr: 'الشباب المصري · ترتيل عذب', server: 'https://server16.mp3quran.net/suesy/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1994, isYoungEgyptian: true },
 
   // === المدرسة السعودية والحرمين (الأقدم فالأحدث) ===
   { id: 'mp3-khayyat', nameAr: 'عبد الله خياط', styleAr: 'المدرسة السعودية · إمام الحرم المكي سابقاً', server: 'https://server12.mp3quran.net/kyat/', school: 'saudi', eraRank: 1908 },
@@ -407,7 +376,6 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-thubaiti', nameAr: 'عبد الباري الثبيتي', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://server6.mp3quran.net/thubti/', school: 'saudi', eraRank: 1960 },
   { id: 'mp3-khalid-jalil', nameAr: 'خالد الجليل', styleAr: 'المدرسة السعودية · تلاوة خاشعة مؤثرة', server: 'https://server10.mp3quran.net/jleel/', school: 'saudi', eraRank: 1963 },
   { id: 'mp3-muhaisni', nameAr: 'محمد المحيسني', styleAr: 'المدرسة السعودية · ترتيل خاشع', server: 'https://server11.mp3quran.net/mhsny/', school: 'saudi', eraRank: 1965 },
-  { id: 'mp3-faisal-ghazzawi', nameAr: 'فيصل الغزاوي', styleAr: 'المدرسة السعودية · إمام الحرم المكي', server: 'https://server11.mp3quran.net/ghazzawi/', school: 'saudi', eraRank: 1965 },
   { id: 'mp3-abdulaziz-ahmad', nameAr: 'عبد العزيز الأحمد', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server11.mp3quran.net/a_ahmed/', school: 'saudi', eraRank: 1967 },
   { id: 'mp3-ibrahim-jibrin', nameAr: 'إبراهيم الجبرين', styleAr: 'المدرسة السعودية · ترتيل مؤثر', server: 'https://server6.mp3quran.net/jbreen/', school: 'saudi', eraRank: 1968 },
   { id: 'mp3-saleh-ansari', nameAr: 'صالح آل طالب', styleAr: 'المدرسة السعودية · إمام الحرم المكي سابقاً', server: 'https://server9.mp3quran.net/tlb/', school: 'saudi', eraRank: 1973 },
@@ -418,21 +386,18 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-idris-abkar', nameAr: 'إدريس أبكر', styleAr: 'المدرسة السعودية · تلاوة خاشعة مؤثرة', server: 'https://server6.mp3quran.net/abkr/', school: 'saudi', eraRank: 1975 },
   { id: 'mp3-khalid-muhanna', nameAr: 'خالد المهنا', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://server11.mp3quran.net/mohna/', school: 'saudi', eraRank: 1976 },
   { id: 'mp3-adel-rayyan', nameAr: 'عادل ريان', styleAr: 'المدرسة السعودية · ترتيل صافٍ', server: 'https://server8.mp3quran.net/ryan/', school: 'saudi', eraRank: 1976 },
-  { id: 'mp3-abdulmohsen-harthy', nameAr: 'عبد المحسن الحارثي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server6.mp3quran.net/hrs/', school: 'saudi', eraRank: 1977 },
-  { id: 'mp3-majed-anazi', nameAr: 'ماجد العنزي', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server8.mp3quran.net/majed/', school: 'saudi', eraRank: 1978 },
+  { id: 'mp3-abdulmohsen-harthy', nameAr: 'عبد المحسن الحارثي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://cdn.mp3quran.net/audio/abdulmohsen-harthi/r1/', school: 'saudi', eraRank: 1977 },
   { id: 'mp3-abdulrahman-alossi', nameAr: 'عبد الرحمن العوسي', styleAr: 'المدرسة السعودية · ترتيل مؤثر', server: 'https://server6.mp3quran.net/aloosi/', school: 'saudi', eraRank: 1980 },
   { id: 'mp3-ahmed-hudhaify', nameAr: 'أحمد بن علي الحذيفي', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://server8.mp3quran.net/ahmad_huth/', school: 'saudi', eraRank: 1982 },
   { id: 'mp3-salman-otaibi', nameAr: 'سلمان العتيبي', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server11.mp3quran.net/salman/', school: 'saudi', eraRank: 1982 },
   { id: 'mp3-abdulwali-arkani', nameAr: 'عبد الولي الأركاني', styleAr: 'المدرسة السعودية · تلاوة مؤثرة', server: 'https://server6.mp3quran.net/arkani/', school: 'saudi', eraRank: 1983 },
   { id: 'mp3-mansour-salmi', nameAr: 'منصور السالمي', styleAr: 'المدرسة السعودية · تلاوة شجية', server: 'https://server14.mp3quran.net/mansor/', school: 'saudi', eraRank: 1983 },
   { id: 'mp3-badr-turki', nameAr: 'بدر التركي', styleAr: 'المدرسة السعودية · إمام الحرم المكي', server: 'https://server10.mp3quran.net/bader/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1984 },
-  { id: 'mp3-naif-faisal', nameAr: 'نايف الفيصل', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server16.mp3quran.net/naif/', school: 'saudi', eraRank: 1984 },
   { id: 'mp3-mohamed-barrak', nameAr: 'محمد البراك', styleAr: 'المدرسة السعودية · صوت عذب', server: 'https://server13.mp3quran.net/braak/', school: 'saudi', eraRank: 1984 },
-  { id: 'mp3-fahd-otaibi', nameAr: 'فهد العتيبي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server8.mp3quran.net/fahd_ot/', school: 'saudi', eraRank: 1985 },
   { id: 'mp3-abdullah-musa', nameAr: 'عبد الله الموسى', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server14.mp3quran.net/mousa/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1986 },
   { id: 'mp3-haitham-jadaani', nameAr: 'هيثم الجدعاني', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server16.mp3quran.net/hitham/', school: 'saudi', eraRank: 1986 },
   { id: 'mp3-abdullah-khalaf', nameAr: 'عبد الله الخلف', styleAr: 'المدرسة السعودية · تلاوة هادئة', server: 'https://server14.mp3quran.net/khalf/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1988 },
-  { id: 'mp3-haitham-dukhin', nameAr: 'هيثم الدخين', styleAr: 'المدرسة السعودية · صوت خاشع', server: 'https://server16.mp3quran.net/h_dukhin/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1991 },
+  { id: 'mp3-haitham-dukhin', nameAr: 'هيثم الدخين', styleAr: 'المدرسة السعودية · صوت خاشع', server: 'https://cdn.mp3quran.net/audio/haitham-dukhain/r1/', school: 'saudi', eraRank: 1991 },
   { id: 'mp3-abdulrahman-majed', nameAr: 'عبد الرحمن الماجد', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server10.mp3quran.net/a_majed/', school: 'saudi', eraRank: 1981 },
   { id: 'mp3-yasser-qurashi', nameAr: 'ياسر القرشي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server9.mp3quran.net/qurashi/', school: 'saudi', eraRank: 1979 },
   { id: 'mp3-ahmed-alhawashi', nameAr: 'أحمد الحواشي', styleAr: 'المدرسة السعودية · ترتيل خاشع', server: 'https://server11.mp3quran.net/hawashi/', school: 'saudi', eraRank: 1955 },
@@ -441,20 +406,14 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-ibrahim-assiri', nameAr: 'إبراهيم العسيري', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server6.mp3quran.net/3siri/', school: 'saudi', eraRank: 1978 },
   { id: 'mp3-bandar-mualim', nameAr: 'عبد الله الخياط (حرم مكي)', styleAr: 'المدرسة السعودية · تلاوات المسجد الحرام', server: 'https://server12.mp3quran.net/kyat/', school: 'saudi', eraRank: 1910 },
   { id: 'mp3-yousef-shoaey', nameAr: 'يوسف الشويعي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server9.mp3quran.net/yousef/', school: 'saudi', eraRank: 1974 },
-  { id: 'mp3-abdulrahman-shahri', nameAr: 'عبد الرحمن الشهري', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server11.mp3quran.net/shahri/', school: 'saudi', eraRank: 1976 },
-  { id: 'mp3-saud-fayez', nameAr: 'سعود الفايز', styleAr: 'المدرسة السعودية · تلاوة هادئة', server: 'https://server11.mp3quran.net/fayez/', school: 'saudi', eraRank: 1980 },
   { id: 'mp3-khalid-abdulkhafi', nameAr: 'خالد عبد الكافي', styleAr: 'المدرسة السعودية · ترتيل متقن', server: 'https://server11.mp3quran.net/kafi/', school: 'saudi', eraRank: 1975 },
   { id: 'mp3-nasser-obaid', nameAr: 'ناصر العبيد', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server11.mp3quran.net/obaid/', school: 'saudi', eraRank: 1981 },
-  { id: 'mp3-nasser-majed', nameAr: 'ناصر الماجد', styleAr: 'المدرسة السعودية · ترتيل صافٍ', server: 'https://server14.mp3quran.net/nasser_m/', school: 'saudi', eraRank: 1982 },
-  { id: 'mp3-mohamed-jibril-haram', nameAr: 'عبد الله الغيلان', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server8.mp3quran.net/ghilan/', school: 'saudi', eraRank: 1977 },
+  { id: 'mp3-nasser-majed', nameAr: 'ناصر الماجد', styleAr: 'المدرسة السعودية · ترتيل صافٍ', server: 'https://cdn.mp3quran.net/audio/nasser-majed/r1/', school: 'saudi', eraRank: 1982 },
   { id: 'mp3-abdulmajeed-arkani', nameAr: 'عبد المجيد الأركاني', styleAr: 'المدرسة السعودية · ترتيل عذب', server: 'https://server7.mp3quran.net/m_arkani/', school: 'saudi', eraRank: 1985 },
   { id: 'mp3-hatem-farid', nameAr: 'حاتم فريد الواعر', styleAr: 'المدرسة المصرية · إمام التراويح بالإسكندرية', server: 'https://server11.mp3quran.net/hatem/', school: 'egyptian', eraRank: 1972 },
   { id: 'mp3-khalid-shuraim-2', nameAr: 'أحمد العجمي (مجوّد)', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server10.mp3quran.net/ajm/', school: 'saudi', eraRank: 1968 },
-  { id: 'mp3-mohamed-mansour', nameAr: 'محمد منصور', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server11.mp3quran.net/mansour/', school: 'saudi', eraRank: 1979 },
   { id: 'mp3-ibrahim-dosari', nameAr: 'إبراهيم الدوسري', styleAr: 'المدرسة السعودية · رواية ورش وحفص', server: 'https://server10.mp3quran.net/ibrahim_dosri/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1965 },
-  { id: 'mp3-zafar-qulaib', nameAr: 'ظفر القليب', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server11.mp3quran.net/zafar/', school: 'saudi', eraRank: 1977 },
   { id: 'mp3-mohamed-khalil-qari', nameAr: 'محمد خليل القارئ', styleAr: 'المدرسة السعودية · إمام المسجد النبوي سابقاً', server: 'https://server8.mp3quran.net/m_qari/', school: 'saudi', eraRank: 1970 },
-  { id: 'mp3-mahmoud-qari', nameAr: 'محمود خليل القارئ', styleAr: 'المدرسة السعودية · إمام مسجد القبلتين', server: 'https://server10.mp3quran.net/m_kh_qari/', school: 'saudi', eraRank: 1975 },
 
   // === المدرسة الخليجية (الكويت والإمارات واليمن وقطر وعمان والبحرين) ===
   { id: 'mp3-abdulrashid-sofi', nameAr: 'عبد الرشيد صوفي', styleAr: 'المدرسة الخليجية · قراءات متقنة', server: 'https://server16.mp3quran.net/soufi/Rewayat-Hafs-A-n-Assem/', school: 'gulf', eraRank: 1964 },
@@ -468,35 +427,28 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-khalifa-muallim', nameAr: 'خليفة الطنيجي (المعلّم)', styleAr: 'المدرسة الخليجية · مصحف المعلم', server: 'https://server12.mp3quran.net/tnjy/', school: 'gulf', eraRank: 1979, isMuallim: true },
   { id: 'mp3-ahmed-ajmi-kuwait', nameAr: 'خالد الغامدي', styleAr: 'المدرسة السعودية · إمام الحرم المكي', server: 'https://server6.mp3quran.net/ghamdi/', school: 'saudi', eraRank: 1968 },
   { id: 'mp3-abdulrahman-shahat', nameAr: 'ماهر شخاشيرو', styleAr: 'الشام والمغرب والعالم · سوريا', server: 'https://server10.mp3quran.net/shaksh/', school: 'levant_maghreb', eraRank: 1970 },
-  { id: 'mp3-abdulbaset-hashim', nameAr: 'عبد الباسط هاشم', styleAr: 'المدرسة المصرية · شيخ قراء الصعيد', server: 'https://server11.mp3quran.net/hashim/', school: 'egyptian', eraRank: 1928 },
   { id: 'mp3-ahmed-khedr', nameAr: 'أحمد خضر الطرابلسي', styleAr: 'المدرسة الخليجية · الكويت', server: 'https://server10.mp3quran.net/trabulsi/', school: 'gulf', eraRank: 1947 },
   { id: 'mp3-ibrahim-khedr', nameAr: 'إبراهيم كشيدان', styleAr: 'الشام والمغرب والعالم · ليبيا', server: 'https://server10.mp3quran.net/i_kshidan/', school: 'levant_maghreb', eraRank: 1974 },
   { id: 'mp3-saeed-khatib', nameAr: 'أحمد صابر', styleAr: 'المدرسة المصرية · ترتيل عذب', server: 'https://server8.mp3quran.net/saber/', school: 'egyptian', eraRank: 1975 },
   { id: 'mp3-ahmed-saeed', nameAr: 'أحمد الحذيفي', styleAr: 'المدرسة السعودية · المدينة المنورة', server: 'https://server8.mp3quran.net/ahmad_huth/', school: 'saudi', eraRank: 1982 },
   { id: 'mp3-jamal-shaker', nameAr: 'جمال شاكر عبد الله', styleAr: 'المدرسة الخليجية · ترتيل متقن', server: 'https://server6.mp3quran.net/jamal/', school: 'gulf', eraRank: 1975 },
-  { id: 'mp3-jamaaan-osaimi', nameAr: 'جمعان العصيمي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server6.mp3quran.net/jamaan/', school: 'saudi', eraRank: 1972 },
-  { id: 'mp3-hamad-daghreeri', nameAr: 'حمد الدغريري', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server14.mp3quran.net/daghriri/', school: 'saudi', eraRank: 1984 },
-  { id: 'mp3-ramadan-shakur', nameAr: 'رمضان شكور', styleAr: 'المدرسة المصرية · ترتيل متقن', server: 'https://server11.mp3quran.net/ramadan/', school: 'egyptian', eraRank: 1976 },
-  { id: 'mp3-zaki-shahat', nameAr: 'زكريا حمامة', styleAr: 'المدرسة المصرية · ترتيل إذاعي', server: 'https://server9.mp3quran.net/zakaria/', school: 'egyptian', eraRank: 1968 },
+  { id: 'mp3-jamaaan-osaimi', nameAr: 'جمعان العصيمي', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://cdn.mp3quran.net/audio/jamaan-osaimi/r1/', school: 'saudi', eraRank: 1972 },
   { id: 'mp3-sami-dosari', nameAr: 'سامي الدوسري', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server8.mp3quran.net/sami_dosr/', school: 'saudi', eraRank: 1979 },
   { id: 'mp3-sami-hasan', nameAr: 'سامي الحسن', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server8.mp3quran.net/sami_hsn/', school: 'saudi', eraRank: 1981 },
-  { id: 'mp3-saad-muqrin', nameAr: 'سعد المقرن', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server11.mp3quran.net/muqrin/', school: 'saudi', eraRank: 1978 },
-  { id: 'mp3-shahriar-parhizgar', nameAr: 'شهريار برهيزكار', styleAr: 'الشام والمغرب والعالم · تجويد متقن', server: 'https://server11.mp3quran.net/parhizgar/', school: 'levant_maghreb', eraRank: 1964 },
+  { id: 'mp3-saad-muqrin', nameAr: 'سعد المقرن', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://cdn.mp3quran.net/audio/saad-muqrin/r1/', school: 'saudi', eraRank: 1978 },
   { id: 'mp3-shirazad-taher', nameAr: 'شيرزاد عبد الرحمن طاهر', styleAr: 'المدرسة الخليجية · الإمارات', server: 'https://server12.mp3quran.net/taher/', school: 'gulf', eraRank: 1968 },
   { id: 'mp3-salah-hashim-2', nameAr: 'طارق عبد الغني دعوب', styleAr: 'الشام والمغرب والعالم · رواية قالون', server: 'https://server10.mp3quran.net/tareq/', school: 'levant_maghreb', eraRank: 1972 },
   { id: 'mp3-abdulrahman-sudais-2', nameAr: 'عبد الله المطرود (حفص)', styleAr: 'المدرسة السعودية · الرياض', server: 'https://server8.mp3quran.net/mtrod/', school: 'saudi', eraRank: 1963 },
   { id: 'mp3-abdulwadood-haneef', nameAr: 'عبد الودود حنيف', styleAr: 'المدرسة السعودية · إمام مسجد الأميرة شهيدة', server: 'https://server8.mp3quran.net/wdod/', school: 'saudi', eraRank: 1962 },
-  { id: 'mp3-ali-alhothaifi-qaloon', nameAr: 'علي الحذيفي (قالون)', styleAr: 'المدرسة السعودية · رواية قالون عن نافع', server: 'https://server9.mp3quran.net/hthfi_qalon/', school: 'saudi', eraRank: 1947 },
   { id: 'mp3-emad-mansary', nameAr: 'عماد زهير حافظ', styleAr: 'المدرسة السعودية · المدينة المنورة', server: 'https://server6.mp3quran.net/hafz/', school: 'saudi', eraRank: 1962 },
-  { id: 'mp3-fawaz-kaabi', nameAr: 'فواز الكعبي', styleAr: 'المدرسة الخليجية · الإمارات', server: 'https://server11.mp3quran.net/kaabi/', school: 'gulf', eraRank: 1982 },
   { id: 'mp3-lafi-oni', nameAr: 'لافي العوني', styleAr: 'المدرسة الخليجية · الكويت', server: 'https://server6.mp3quran.net/lafi/', school: 'gulf', eraRank: 1976 },
   { id: 'mp3-mishary-warsh', nameAr: 'مشاري العفاسي (مصحف المعلم)', styleAr: 'المدرسة الخليجية · ترتيل متأنٍّ للحفظ', server: 'https://server8.mp3quran.net/afs/', school: 'gulf', eraRank: 1976, isMuallim: true },
 
   // === الشام والمغرب والسودان والعالم الإسلامي ===
   { id: 'mp3-oyoun-koushi', nameAr: 'العيون الكوشي', styleAr: 'الشام والمغرب والعالم · المغرب (ورش)', server: 'https://server11.mp3quran.net/koshi/', school: 'levant_maghreb', eraRank: 1967 },
   { id: 'mp3-yassin-jazairi', nameAr: 'ياسين الجزائري', styleAr: 'الشام والمغرب والعالم · الجزائر (ورش)', server: 'https://server11.mp3quran.net/qari/', school: 'levant_maghreb', eraRank: 1969 },
-  { id: 'mp3-omar-qazabri', nameAr: 'عمر القزابري', styleAr: 'الشام والمغرب والعالم · المغرب (ورش)', server: 'https://server9.mp3quran.net/qazabri/', school: 'levant_maghreb', eraRank: 1974 },
-  { id: 'mp3-noreen-siddiq', nameAr: 'نورين محمد صديق', styleAr: 'الشام والمغرب والعالم · السودان (الدوري)', server: 'https://server16.mp3quran.net/nureen_siddiq/Rewayat-Aldori-A-n-Abi-Amr/', school: 'levant_maghreb', eraRank: 1982 },
+  { id: 'mp3-omar-qazabri', nameAr: 'عمر القزابري', styleAr: 'الشام والمغرب والعالم · المغرب (ورش)', server: 'https://cdn.mp3quran.net/audio/omar-kazabri/r1/', school: 'levant_maghreb', eraRank: 1974 },
+  { id: 'mp3-noreen-siddiq', nameAr: 'نورين محمد صديق', styleAr: 'الشام والمغرب والعالم · السودان (الدوري)', server: 'https://cdn.mp3quran.net/audio/noreen-siddiq/r1/', school: 'levant_maghreb', eraRank: 1982 },
   { id: 'mp3-alzein-ahmad', nameAr: 'الزين محمد أحمد', styleAr: 'الشام والمغرب والعالم · السودان', server: 'https://server9.mp3quran.net/alzain/', school: 'levant_maghreb', eraRank: 1982 },
   { id: 'mp3-raad-kurdi', nameAr: 'رعد محمد الكردي', styleAr: 'الشام والمغرب والعالم · كردستان العراق', server: 'https://server6.mp3quran.net/kurdi/', school: 'levant_maghreb', eraRank: 1991 },
   { id: 'mp3-peshawa-kurdi', nameAr: 'بيشة وا قادر الكردي', styleAr: 'الشام والمغرب والعالم · تلاوة خاشعة', server: 'https://server16.mp3quran.net/peshawa/Rewayat-Hafs-A-n-Assem/', school: 'levant_maghreb', eraRank: 1992 },
@@ -504,17 +456,14 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-al-dokali', nameAr: 'الدوكالي محمد العالم', styleAr: 'الشام والمغرب والعالم · ليبيا (قالون)', server: 'https://server7.mp3quran.net/dokali/', school: 'levant_maghreb', eraRank: 1949 },
   { id: 'mp3-rashid-belalia', nameAr: 'رشيد بلعالية', styleAr: 'الشام والمغرب والعالم · الجزائر (ورش)', server: 'https://server6.mp3quran.net/bl3/', school: 'levant_maghreb', eraRank: 1978 },
   { id: 'mp3-rashid-afrad', nameAr: 'رشيد إفراد', styleAr: 'الشام والمغرب والعالم · المغرب (ورش)', server: 'https://server12.mp3quran.net/ifrad/', school: 'levant_maghreb', eraRank: 1980 },
-  { id: 'mp3-abdelaziz-sahim', nameAr: 'عبد العزيز سحيم', styleAr: 'الشام والمغرب والعالم · الجزائر', server: 'https://server16.mp3quran.net/a_sahim/Rewayat-Hafs-A-n-Assem/', school: 'levant_maghreb', eraRank: 1995 },
-  { id: 'mp3-youssef-abkar', nameAr: 'يوسف أبكر', styleAr: 'الشام والمغرب والعالم · ترتيل خاشع', server: 'https://server16.mp3quran.net/y_abkar/', school: 'levant_maghreb', eraRank: 1987 },
   { id: 'mp3-abdulrahman-shahat-2', nameAr: 'وليد النائحي', styleAr: 'الشام والمغرب والعالم · ليبيا (قالون)', server: 'https://server9.mp3quran.net/waleed/', school: 'levant_maghreb', eraRank: 1976 },
   { id: 'mp3-mustafa-raad-azzawi', nameAr: 'مصطفى رعد العزاوي', styleAr: 'الشام والمغرب والعالم · العراق', server: 'https://server8.mp3quran.net/ra3ad/', school: 'levant_maghreb', eraRank: 1977 },
   { id: 'mp3-muftah-saltani', nameAr: 'مفتاح السلطني', styleAr: 'الشام والمغرب والعالم · ليبيا', server: 'https://server14.mp3quran.net/muftah_sultany/Rewayat-Hafs-A-n-Assem/', school: 'levant_maghreb', eraRank: 1966 },
   { id: 'mp3-youssef-noah', nameAr: 'يوسف بن نوح أحمد', styleAr: 'الشام والمغرب والعالم · ترتيل صافٍ', server: 'https://server8.mp3quran.net/noah/', school: 'levant_maghreb', eraRank: 1975 },
   { id: 'mp3-yahya-hawwa', nameAr: 'يحيى حوى', styleAr: 'الشام والمغرب والعالم · سوريا', server: 'https://server12.mp3quran.net/yahya/', school: 'levant_maghreb', eraRank: 1976 },
-  { id: 'mp3-moayad-mazen', nameAr: 'مؤيد المزين', styleAr: 'الشام والمغرب والعالم · العراق', server: 'https://server16.mp3quran.net/moayad/', school: 'levant_maghreb', eraRank: 1988 },
   { id: 'mp3-ahmed-deban', nameAr: 'أحمد ديبان', styleAr: 'الشام والمغرب والعالم · سوريا', server: 'https://server16.mp3quran.net/deban/Rewayat-Hafs-A-n-Assem/', school: 'levant_maghreb', eraRank: 1984 },
   { id: 'mp3-ahmed-talib-hameed', nameAr: 'أحمد بن طالب بن حميد', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://server16.mp3quran.net/a_binhameed/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1981 },
-  { id: 'mp3-khaled-almuhanna-2', nameAr: 'عبد الله البعيجان', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://server16.mp3quran.net/buaijan/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1979 },
+  { id: 'mp3-khaled-almuhanna-2', nameAr: 'عبد الله البعيجان', styleAr: 'المدرسة السعودية · إمام المسجد النبوي', server: 'https://cdn.mp3quran.net/audio/abdullah-buaijan/r1/', school: 'saudi', eraRank: 1979 },
   { id: 'mp3-yasser-mazrouei', nameAr: 'ياسر المزروعي', styleAr: 'المدرسة الخليجية · قراءات متقنة', server: 'https://server9.mp3quran.net/mzroyee/', school: 'gulf', eraRank: 1978 },
   { id: 'mp3-abdulhadi-kanakeri', nameAr: 'عبد الهادي أحمد كناكري', styleAr: 'الشام والمغرب والعالم · سوريا', server: 'https://server6.mp3quran.net/kanakeri/', school: 'levant_maghreb', eraRank: 1966 },
   { id: 'mp3-mohamed-tablawi-mujawwad', nameAr: 'محمد محمود الطبلاوي (مجوّد)', styleAr: 'المدرسة المصرية · المصحف المجوّد', server: 'https://server12.mp3quran.net/tblawi/', school: 'egyptian', eraRank: 1934, isMujawwad: true },
@@ -524,50 +473,35 @@ const BUNDLED_MP3QURAN_RECITERS: Array<{
   { id: 'mp3-ali-suwaisi-full', nameAr: 'علي حجاج السويسي (حفص)', styleAr: 'المدرسة المصرية · ترتيل عذب', server: 'https://server9.mp3quran.net/hajjaj/', school: 'egyptian', eraRank: 1964, isYoungEgyptian: true },
   { id: 'mp3-mohamed-al-manshawi-warsh', nameAr: 'محمد عثمان خان', styleAr: 'الشام والمغرب والعالم · ترتيل متقن', server: 'https://server6.mp3quran.net/khan/', school: 'levant_maghreb', eraRank: 1969 },
   { id: 'mp3-mahmoud-el-sheimy', nameAr: 'محمود الشيمي', styleAr: 'المدرسة المصرية · رواية الدوري عن الكسائي', server: 'https://server10.mp3quran.net/sheimy/', school: 'egyptian', eraRank: 1963 },
-  { id: 'mp3-yasser-qurashi-2', nameAr: 'عبد الله غيلان', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server8.mp3quran.net/ghilan/', school: 'saudi', eraRank: 1977 },
-  { id: 'mp3-mohamed-hassan', nameAr: 'محمد حسان', styleAr: 'المدرسة المصرية · ترتيل مؤثر', server: 'https://server11.mp3quran.net/m_hassan/', school: 'egyptian', eraRank: 1962 },
+  { id: 'mp3-yasser-qurashi-2', nameAr: 'عبد الله غيلان', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://cdn.mp3quran.net/audio/abdullah-ghailan/r1/', school: 'saudi', eraRank: 1977 },
   { id: 'mp3-mohamed-salih-alim', nameAr: 'محمد صالح عالم شاه', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server12.mp3quran.net/shah/', school: 'saudi', eraRank: 1973 },
   { id: 'mp3-zaki-al-qari', nameAr: 'صالح الشمراني', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server16.mp3quran.net/shamrani/', school: 'saudi', eraRank: 1984 },
-  { id: 'mp3-abdulrahman-al-shahat', nameAr: 'أحمد العيسى', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server11.mp3quran.net/a_eisa/', school: 'saudi', eraRank: 1980 },
-  { id: 'mp3-tawfiq-nouri', nameAr: 'محمد صديق المنشاوي (تلاوات نادرة)', styleAr: 'المدرسة المصرية · تسجيلات المسجد الأقصى والقدس', server: 'https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1920, isMujawwad: true },
-  { id: 'mp3-abdulbasit-rare', nameAr: 'عبد الباسط عبد الصمد (تلاوات نادرة)', styleAr: 'المدرسة المصرية · محافل نادرة خالدة', server: 'https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/', school: 'egyptian', eraRank: 1927, isMujawwad: true },
   { id: 'mp3-husary-dori', nameAr: 'محمود خليل الحصري (الدوري)', styleAr: 'المدرسة المصرية · رواية الدوري عن أبي عمرو', server: 'https://server13.mp3quran.net/husr/Rewayat-Aldori-A-n-Abi-Amr/', school: 'egyptian', eraRank: 1917 },
   { id: 'mp3-sayed-ramadan', nameAr: 'سيد رمضان', styleAr: 'المدرسة المصرية · ترتيل إذاعي', server: 'https://server12.mp3quran.net/sayed/', school: 'egyptian', eraRank: 1966 },
   { id: 'mp3-mohamed-al-zahrani', nameAr: 'معيض الحارثي', styleAr: 'المدرسة السعودية · تلاوة ندية', server: 'https://server8.mp3quran.net/harthi/', school: 'saudi', eraRank: 1979 },
   { id: 'mp3-musa-bilal', nameAr: 'موسى بلال', styleAr: 'الشام والمغرب والعالم · ترتيل هادئ', server: 'https://server11.mp3quran.net/bilal/', school: 'levant_maghreb', eraRank: 1975 },
-  { id: 'mp3-nasser-al-asfour', nameAr: 'ناصر العصفور', styleAr: 'المدرسة الخليجية · الكويت', server: 'https://server14.mp3quran.net/asfour/', school: 'gulf', eraRank: 1981 },
-  { id: 'mp3-abdullah-al-mousa-2', nameAr: 'أحمد السويلم', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server14.mp3quran.net/swilm/Rewayat-Hafs-A-n-Assem/', school: 'saudi', eraRank: 1983 },
-  { id: 'mp3-ibrahim-al-jarmi', nameAr: 'إبراهيم الجرمي', styleAr: 'الشام والمغرب والعالم · الأردن', server: 'https://server11.mp3quran.net/jarmi/', school: 'levant_maghreb', eraRank: 1970 },
-  { id: 'mp3-khaled-al-zahrani', nameAr: 'خالد الزهراني', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server11.mp3quran.net/k_zahrani/', school: 'saudi', eraRank: 1983 },
-  { id: 'mp3-abdulrahman-al-juraidhi', nameAr: 'عبد الرحمن الجريذي', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server16.mp3quran.net/juraidhi/', school: 'saudi', eraRank: 1986 },
+  { id: 'mp3-nasser-al-asfour', nameAr: 'ناصر العصفور', styleAr: 'المدرسة الخليجية · الكويت', server: 'https://cdn.mp3quran.net/audio/nasser-asfour/r1/', school: 'gulf', eraRank: 1981 },
+  { id: 'mp3-abdullah-al-mousa-2', nameAr: 'أحمد السويلم', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://cdn.mp3quran.net/audio/ahmad-suwailem/r1/', school: 'saudi', eraRank: 1983 },
+  { id: 'mp3-ibrahim-al-jarmi', nameAr: 'إبراهيم الجرمي', styleAr: 'الشام والمغرب والعالم · الأردن', server: 'https://cdn.mp3quran.net/audio/ibrahim-jormy/r1/', school: 'levant_maghreb', eraRank: 1970 },
   { id: 'mp3-abdullah-al-johany-2', nameAr: 'عبد الله المطرود (تراويح)', styleAr: 'المدرسة السعودية · ترتيل خاشع', server: 'https://server8.mp3quran.net/mtrod/', school: 'saudi', eraRank: 1964 },
   { id: 'mp3-mishary-shubah', nameAr: 'مشاري العفاسي (الدوري)', styleAr: 'المدرسة الخليجية · رواية الدوري عن الكسائي', server: 'https://server8.mp3quran.net/afs/', school: 'gulf', eraRank: 1976 },
   { id: 'mp3-saeed-al-ghamdi', nameAr: 'أحمد العجمي (حفص)', styleAr: 'المدرسة السعودية · تلاوة كاملة', server: 'https://server10.mp3quran.net/ajm/', school: 'saudi', eraRank: 1968 },
-  { id: 'mp3-mohamed-al-hadi-toure', nameAr: 'محمد الهادي توري', styleAr: 'الشام والمغرب والعالم · أفريقيا', server: 'https://server11.mp3quran.net/toure/', school: 'levant_maghreb', eraRank: 1981 },
   { id: 'mp3-ahmed-khalil-shaheen', nameAr: 'أحمد خليل شاهين', styleAr: 'المدرسة المصرية · ترتيل متقن', server: 'https://server16.mp3quran.net/shaheen/Rewayat-Hafs-A-n-Assem/', school: 'egyptian', eraRank: 1985, isYoungEgyptian: true },
-  { id: 'mp3-fathi-el-melligy', nameAr: 'فتحي المليجي', styleAr: 'المدرسة المصرية · تجويد إذاعي', server: 'https://server11.mp3quran.net/melligy/', school: 'egyptian', eraRank: 1945 },
-  { id: 'mp3-mohamed-omran', nameAr: 'محمد عمران', styleAr: 'المدرسة المصرية · تجويد نادر', server: 'https://server11.mp3quran.net/omran/', school: 'egyptian', eraRank: 1944, isMujawwad: true },
-  { id: 'mp3-mahmoud-hashem-eisa', nameAr: 'محمود هاشم عيسى', styleAr: 'المدرسة المصرية · ترتيل عذب', server: 'https://server11.mp3quran.net/m_hashem/', school: 'egyptian', eraRank: 1976, isYoungEgyptian: true },
-  { id: 'mp3-mohamed-sayed-deif', nameAr: 'محمد سيد ضيف', styleAr: 'المدرسة المصرية · ترتيل هادئ', server: 'https://server11.mp3quran.net/deif/', school: 'egyptian', eraRank: 1978 },
-  { id: 'mp3-youssef-al-aidarous', nameAr: 'يوسف العيدروس', styleAr: 'المدرسة الخليجية · اليمن', server: 'https://server16.mp3quran.net/aidarous/', school: 'gulf', eraRank: 1985 },
-  { id: 'mp3-badr-al-ali', nameAr: 'بدر العلي', styleAr: 'المدرسة الخليجية · الكويت', server: 'https://server16.mp3quran.net/b_ali/', school: 'gulf', eraRank: 1986 },
+  { id: 'mp3-youssef-al-aidarous', nameAr: 'يوسف العيدروس', styleAr: 'المدرسة الخليجية · اليمن', server: 'https://cdn.mp3quran.net/audio/yousef-aidarous/r1/', school: 'gulf', eraRank: 1985 },
   { id: 'mp3-abdulrahman-bin-jamal', nameAr: 'عبد الرحمن بن جمال العوسي', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server6.mp3quran.net/aloosi/', school: 'saudi', eraRank: 1980 },
-  { id: 'mp3-mohamed-al-ghazali', nameAr: 'محمد الغزالي', styleAr: 'المدرسة المصرية · ترتيل خاشع', server: 'https://server11.mp3quran.net/m_ghazali/', school: 'egyptian', eraRank: 1975 },
-  { id: 'mp3-mostafa-ismail-rare', nameAr: 'مصطفى إسماعيل (المصحف المرتل)', styleAr: 'المدرسة المصرية · المصحف المرتل الإذاعي', server: 'https://server8.mp3quran.net/mustafa/', school: 'egyptian', eraRank: 1905 },
-  { id: 'mp3-abdulwahab-tantawi', nameAr: 'عبد الوهاب الطنطاوي', styleAr: 'المدرسة المصرية · تجويد المحافل', server: 'https://server11.mp3quran.net/tantawi/', school: 'egyptian', eraRank: 1947, isMujawwad: true },
-  { id: 'mp3-ahmed-el-rezaiqi', nameAr: 'أحمد الرزيقي', styleAr: 'المدرسة المصرية · تجويد إذاعي', server: 'https://server11.mp3quran.net/rezaiqi/', school: 'egyptian', eraRank: 1938, isMujawwad: true },
-  { id: 'mp3-abdulaziz-al-karani', nameAr: 'عبد العزيز الكرعاني', styleAr: 'الشام والمغرب والعالم · المغرب', server: 'https://server11.mp3quran.net/karani/', school: 'levant_maghreb', eraRank: 1979 },
-  { id: 'mp3-omar-al-dariweez', nameAr: 'عمر الدريويز', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://server16.mp3quran.net/dariweez/', school: 'saudi', eraRank: 1987 },
-  { id: 'mp3-khaled-al-shuraim-3', nameAr: 'خالد الشريمي', styleAr: 'المدرسة السعودية · ترتيل خاشع', server: 'https://server16.mp3quran.net/shuraimi/', school: 'saudi', eraRank: 1988 },
+  { id: 'mp3-omar-al-dariweez', nameAr: 'عمر الدريويز', styleAr: 'المدرسة السعودية · ترتيل نقي', server: 'https://cdn.mp3quran.net/audio/omar-duraiwiz/r1/', school: 'saudi', eraRank: 1987 },
   { id: 'mp3-mohamed-al-arifi', nameAr: 'عبد الله الخياط (مرتّل)', styleAr: 'المدرسة السعودية · حفص عن عاصم', server: 'https://server12.mp3quran.net/kyat/', school: 'saudi', eraRank: 1909 },
-  { id: 'mp3-yasser-al-qurashi-3', nameAr: 'ماجد الدوسري', styleAr: 'المدرسة السعودية · ترتيل هادئ', server: 'https://server16.mp3quran.net/m_dosari/', school: 'saudi', eraRank: 1984 },
-  { id: 'mp3-hassan-al-daghreeri', nameAr: 'حسن الدغريري', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://server16.mp3quran.net/h_daghriri/', school: 'saudi', eraRank: 1985 },
-  { id: 'mp3-tamer-islam', nameAr: 'تامر إسلام', styleAr: 'الشباب المصري · تلاوة عذبة', server: 'https://server16.mp3quran.net/tamer/', school: 'egyptian', eraRank: 1991, isYoungEgyptian: true },
-  { id: 'mp3-abdulrahman-al-shahat-egypt', nameAr: 'عبد الرحمن الشحات', styleAr: 'الشباب المصري · ترتيل خاشع', server: 'https://server16.mp3quran.net/a_shahat/', school: 'egyptian', eraRank: 1993, isYoungEgyptian: true },
+  { id: 'mp3-hassan-al-daghreeri', nameAr: 'حسن الدغريري', styleAr: 'المدرسة السعودية · تلاوة خاشعة', server: 'https://cdn.mp3quran.net/audio/hassan-daghriri/r1/', school: 'saudi', eraRank: 1985 },
+  { id: 'mp3-abdulrahman-al-shahat-egypt', nameAr: 'عبد الرحمن الشحات', styleAr: 'الشباب المصري · ترتيل خاشع', server: 'https://cdn.mp3quran.net/audio/abdulrahman-shahat/r1/', school: 'egyptian', eraRank: 1993, isYoungEgyptian: true },
 ];
 
-const MP3QURAN_CACHE_KEY = 'zahid_mp3quran_reciters_cache_v2';
+const MP3QURAN_CACHE_KEY = 'zahid_mp3quran_reciters_cache_v4';
 const MP3QURAN_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isRareOrPartialLabel(name: string, style: string): boolean {
+  const hay = `${name} ${style}`;
+  return /نادر|نوادر|محافل نادرة|مقاطع/.test(hay);
+}
 
 let cachedCatalog: UnifiedMushafReciter[] | null = null;
 let liveFetchStarted = false;
@@ -695,9 +629,11 @@ function mergeMp3QuranEntries(
     const picked = sortedMoshaf.slice(0, 2);
 
     for (const m of picked) {
-      if (!m.server || (m.surah_total || 0) < 20) continue;
+      // Strictly include ONLY complete 114-surah recitations in the Mushaf (keep rare/partial reels out)
+      if (!m.server || (m.surah_total || 0) < 114) continue;
       const server = m.server.endsWith('/') ? m.server : `${m.server}/`;
       const mName = m.name || 'حفص عن عاصم';
+      if (isRareOrPartialLabel(rec.name, mName)) continue;
       const meta = classifyUnifiedMeta(rec.id, rec.name, mName);
       const displayName =
         meta.isMuallim && !rec.name.includes('معلم') && !rec.name.includes('المعلم')
@@ -912,11 +848,14 @@ const SCHOOL_ORDER: Record<MushafReciterSchool, number> = {
   levant_maghreb: 4,
 };
 
+export type MushafRecitationStyleFilter = 'all' | 'murattal' | 'mujawwad' | 'muallim';
+
 export interface ReciterFilterOptions {
   query: string;
   selectedSchools: MushafReciterSchool[]; // Empty array means ALL schools
   youngEgyptianOnly?: boolean;
   muallimOnly?: boolean;
+  recitationStyle?: MushafRecitationStyleFilter;
   favoritesOnly?: boolean;
   favoriteIds?: string[];
   sort: MushafReciterSort;
@@ -926,7 +865,7 @@ export function filterAndSortMushafReciters(
   reciters: UnifiedMushafReciter[],
   opts: ReciterFilterOptions,
 ): UnifiedMushafReciter[] {
-  let list = reciters;
+  let list = reciters.filter((r) => !isRareOrPartialLabel(r.nameAr, r.styleAr));
 
   if (opts.favoritesOnly) {
     const favSet = new Set(opts.favoriteIds || []);
@@ -944,6 +883,16 @@ export function filterAndSortMushafReciters(
 
   if (opts.muallimOnly) {
     list = list.filter((r) => r.isMuallim);
+  }
+
+  if (opts.recitationStyle && opts.recitationStyle !== 'all') {
+    if (opts.recitationStyle === 'mujawwad') {
+      list = list.filter((r) => r.isMujawwad);
+    } else if (opts.recitationStyle === 'muallim') {
+      list = list.filter((r) => r.isMuallim);
+    } else if (opts.recitationStyle === 'murattal') {
+      list = list.filter((r) => !r.isMujawwad && !r.isMuallim);
+    }
   }
 
   if (opts.query.trim()) {

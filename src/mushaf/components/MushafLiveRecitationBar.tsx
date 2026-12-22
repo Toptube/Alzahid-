@@ -30,7 +30,7 @@ import { SURAHS, toArabicIndicDigits } from '../data/quranFallback';
 import { fetchLocalizedAyahTafsir, fetchVerseTranslation } from '../services/quranApi';
 import type { MushafTheme, QuranVerse } from '../types/mushaf';
 
-export type LiveRecitationPhase = 'idle' | 'listening' | 'auditing' | 'reviewed';
+export type LiveRecitationPhase = 'idle' | 'prompting' | 'listening' | 'auditing' | 'reviewed';
 
 interface MushafLiveRecitationBarProps {
   theme: MushafTheme;
@@ -60,6 +60,7 @@ interface MushafLiveRecitationBarProps {
   canGoNext: boolean;
   isNextLocked: boolean;
   isReciterPlaying: boolean;
+  onStartGuidedTwoStage?: () => void;
   onStartListening: () => void;
   onStopAndAudit: () => void;
   onResetAyah: () => void;
@@ -98,6 +99,7 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
   canGoNext,
   isNextLocked,
   isReciterPlaying,
+  onStartGuidedTwoStage,
   onStartListening,
   onStopAndAudit,
   onResetAyah,
@@ -152,13 +154,14 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
   }, [showMeaning, activeVerseKey, locale]);
 
   const isIdlePreview = phase === 'idle';
+  const isPrompting = phase === 'prompting';
   const isListening = phase === 'listening';
   const isAuditing = phase === 'auditing';
   const isActiveMastered = activeVerse ? masteredVerseKeys.has(activeVerse.verseKey) : false;
 
   const getWordStyle = (color: LiveRecitationWordState['color']): React.CSSProperties => {
-    // In idle Preview state (before starting recitation), show the full ayah clearly so the user knows which verse they are about to recite!
-    if (isIdlePreview) {
+    // In idle Preview or Reciter Prompting state, show the full ayah clearly before hiding it for Stage 1!
+    if (isIdlePreview || isPrompting) {
       return {
         color: theme.uiText,
         padding: '2px 5px',
@@ -291,8 +294,18 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
               <Eye className="w-3.5 h-3.5" />
               <span>
                 {locale === 'ar'
-                  ? 'اقرأ الآية أولاً — وعند الضغط على «ابدأ التسميع» ستختفي لتسمّعها من حفظك'
-                  : 'Preview the verse first — words will hide once you tap Start Reciting'}
+                  ? 'التسميع التلقائي بمرحلتين: استماع للشيخ ← إخفاء وكتابة حية ← تحليل وتصحيح تلقائي'
+                  : 'Automatic 2-stage recitation: Reciter prompt → Hide & live write → Auto-audit'}
+              </span>
+            </span>
+          )}
+          {isPrompting && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-600/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40">
+              <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+              <span>
+                {locale === 'ar'
+                  ? 'الشيخ يقرأ الآن — وبمجرد الانتهاء ستختفي الآية ويبدأ التسميع تلقائياً'
+                  : 'Reciter reading now — verse will hide & live recitation starts automatically'}
               </span>
             </span>
           )}
@@ -301,14 +314,14 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
               <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
               <span>
                 {locale === 'ar'
-                  ? 'الآية مخفية الآن — اقرأ بصوت واضح وستظهر الكلمات مع صوتك'
-                  : 'Verse is hidden — recite clearly and words will appear live'}
+                  ? 'المرحلة ١: اقرأ الآن — تُكتب الكلمات حياً وتُعلَّم الأخطاء بالأحمر فوراً'
+                  : 'Stage 1: Recite now — words write live with instant red error flags'}
               </span>
             </span>
           )}
         </div>
 
-        {/* Ayah Word Canvas (Visible in Preview, Hidden-to-Live while Listening, Colored in Review) */}
+        {/* Ayah Word Canvas (Visible in Preview/Prompting, Hidden-to-Live while Listening, Colored in Review) */}
         <div
           dir="rtl"
           className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-3.5 leading-[2.3] text-center quran-text-render"
@@ -318,20 +331,33 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
           }}
         >
           {wordStates.map((ws) => {
-            const isInteractive = !isIdlePreview && (ws.color === 'yellow' || ws.color === 'red');
+            const isInteractive = !isIdlePreview && !isPrompting && (ws.color === 'yellow' || ws.color === 'red');
+            const showLiveWrongHeard =
+              !isIdlePreview &&
+              !isPrompting &&
+              ws.color === 'red' &&
+              Boolean(ws.heardWord);
             return (
               <button
                 key={`live-slot-${activeVerseKey}-${ws.index}`}
                 type="button"
                 disabled={!isInteractive}
                 onClick={() => isInteractive && onSelectWordTip(ws)}
-                className={`inline-block transition-all ${
+                className={`inline-flex flex-col items-center transition-all ${
                   isInteractive ? 'cursor-pointer hover:scale-[1.04]' : 'cursor-default'
                 }`}
                 style={getWordStyle(ws.color)}
                 title={isInteractive ? c.tapWordHint : undefined}
               >
-                {ws.expectedWord}
+                <span>{ws.expectedWord}</span>
+                {showLiveWrongHeard && (
+                  <span
+                    className="text-[11px] leading-tight font-sans font-bold mt-0.5 px-1.5 py-0.5 rounded bg-red-600/15 text-red-700 dark:text-red-300"
+                    style={{ fontFamily: 'system-ui, sans-serif' }}
+                  >
+                    {locale === 'ar' ? `قُلْت: ${ws.heardWord}` : `Heard: ${ws.heardWord}`}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -466,7 +492,47 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
             )}
 
             {!auditResult.allGreen && (
-              <p className="text-[11px] opacity-70">{c.tapWordHint}</p>
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-red-700 dark:text-red-300">
+                  {locale === 'ar'
+                    ? 'تفصيل الأخطاء والملاحظات في تلاوتك (المرحلة ٢):'
+                    : 'Stage 2 Mistake Breakdown:'}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {auditResult.words
+                    .filter((w) => w.color === 'red' || w.color === 'yellow')
+                    .map((w) => (
+                      <button
+                        key={`err-chip-${w.index}`}
+                        type="button"
+                        onClick={() => onSelectWordTip(w)}
+                        className="px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-85"
+                        style={{
+                          borderColor: w.color === 'red' ? '#dc262666' : '#d9770666',
+                          backgroundColor:
+                            w.color === 'red'
+                              ? 'rgba(220,38,38,0.09)'
+                              : 'rgba(217,119,6,0.09)',
+                          color: w.color === 'red' ? '#dc2626' : '#b45309',
+                        }}
+                      >
+                        <span dir="rtl" className="quran-text-render text-sm">
+                          {w.expectedWord}
+                        </span>
+                        <span className="opacity-80">
+                          {w.heardWord
+                            ? locale === 'ar'
+                              ? `(قُلْت: ${w.heardWord})`
+                              : `(heard: ${w.heardWord})`
+                            : locale === 'ar'
+                              ? '(لم تُقرأ / ناقصة)'
+                              : '(missed)'}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+                <p className="text-[11px] opacity-70">{c.tapWordHint}</p>
+              </div>
             )}
           </div>
         )}
@@ -557,21 +623,57 @@ export const MushafLiveRecitationBar: React.FC<MushafLiveRecitationBarProps> = (
       >
         {/* Primary Action Row */}
         <div className="flex flex-wrap items-center gap-2">
-          {!isListening ? (
+          {isPrompting ? (
             <button
               type="button"
-              disabled={isAuditing}
               onClick={onStartListening}
-              className="flex-1 min-w-[160px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+              className="flex-1 min-w-[180px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm transition hover:opacity-95"
               style={{ backgroundColor: theme.accent }}
             >
-              {isAuditing ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-              <span>{isAuditing ? c.analyzing : c.reciteNow}</span>
+              <Mic className="w-4 h-4" />
+              <span>
+                {locale === 'ar' ? 'تخطي الاستماع وابدأ التسميع فوراً' : 'Skip & Start Reciting Now'}
+              </span>
             </button>
+          ) : !isListening ? (
+            <>
+              {onStartGuidedTwoStage && (
+                <button
+                  type="button"
+                  disabled={isAuditing}
+                  onClick={onStartGuidedTwoStage}
+                  className="flex-1 min-w-[180px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                  style={{ backgroundColor: theme.accent }}
+                >
+                  {isAuditing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Volume2 className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isAuditing
+                      ? c.analyzing
+                      : locale === 'ar'
+                        ? 'تسميع تلقائي (استمع ثم سمّع)'
+                        : 'Guided 2-Stage (Listen → Recite)'}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isAuditing}
+                onClick={onStartListening}
+                className={`${onStartGuidedTwoStage ? '' : 'flex-1 min-w-[160px]'} flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-bold border transition hover:bg-black/5 disabled:opacity-60`}
+                style={{
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                  backgroundColor: theme.pageBg,
+                }}
+              >
+                <Mic className="w-4 h-4" />
+                <span>{locale === 'ar' ? 'سمّع فوراً' : c.reciteNow}</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"

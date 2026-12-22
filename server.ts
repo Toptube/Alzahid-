@@ -8,6 +8,7 @@ import { Readable } from 'stream';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
+import { callTaygosJsonFallback, registerRafiqiAiRoutes } from './server-rafiqi-ai.ts';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
@@ -1008,9 +1009,9 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     image: '/og/hadith.jpg',
   },
   fiqh: {
-    title: 'الفقه الإسلامي وفقه السنّة والعبادات | الزاهد',
+    title: 'الفقه الإسلامي وكتاب الأم وإحياء علوم الدين | الزاهد',
     description:
-      'فقه السنّة الميسّر، دليل المسافر والمغترب، حاسبة الزكاة والمواريث، ومناسك الحج والعمرة.',
+      'كتاب الأم للإمام الشافعي (٨ مجلدات)، إحياء علوم الدين والبسيط والوسيط والوجيز للغزالي، فقه السنّة، الفتاوى الموثّقة، وحاسبات الزكاة والمواريث.',
     image: '/og/inheritance.jpg',
   },
   yaqeen: {
@@ -1026,21 +1027,21 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     image: '/og/mushaf.jpg',
   },
   library: {
-    title: 'مكتبة كبار العلماء والموسوعات المعتمدة | الزاهد',
+    title: 'مكتبة كبار العلماء والأئمة (١٩ موسوعة) | الزاهد',
     description:
-      '١٥ موسوعة علمية موثّقة لكبار علماء الأزهر والأمة مع المقارنة المنهجية والبحث المباشر وبطاقات الاقتباس.',
+      '١٩ موسوعة علمية موثّقة لكبار علماء الأزهر والأئمة (الشافعي، الغزالي، النووي، الطيب، الشعراوي وغيرهم) مع المقارنة المنهجية والصوت والنص بـ ٩ لغات.',
     image: '/og/scholars.jpg',
   },
   scholar: {
-    title: 'مكتبة كبار العلماء الأزهريين | الزاهد',
+    title: 'مكتبة كبار العلماء والأئمة الأزهريين | الزاهد',
     description:
-      'موسوعات ١٥ من كبار علماء الأزهر والأمة مع تتبّع القراءة والاقتباسات والمقارنة المنهجية.',
+      'موسوعات ١٩ من كبار علماء الأزهر والأئمة مع تتبّع القراءة والصوت الموحّد وبطاقات الاقتباس والمقارنة المنهجية.',
     image: '/og/scholars.jpg',
   },
   audio: {
-    title: 'التلاوات النادرة والابتهالات والتواشيح | الزاهد',
+    title: 'المكتبة الصوتية الموحّدة والتلاوات النادرة والابتهالات | الزاهد',
     description:
-      'أندر التلاوات القرآنية المجوّدة والمرتّلة وحفلات الزمن الجميل والابتهالات والتواشيح لكبار قرّاء ومبتهلي مصر والعالم الإسلامي.',
+      'المكتبة الصوتية الموحّدة لكتاب الأم وإحياء علوم الدين وأدعية الشعراوي، إلى جانب أندر التلاوات القرآنية والابتهالات والتواشيح.',
     image: '/og/radio.jpg',
   },
   adhkar: {
@@ -1140,13 +1141,13 @@ const ROUTE_OG_MAP: Record<string, RouteOgMeta> = {
     image: '/og/family.jpg',
   },
   woman: {
-    title: 'موسوعة المرأة المسلمة وتكريمها | الزاهد',
+    title: 'مكانة المرأة في الإسلام | الزاهد',
     description:
-      'مكانة المرأة المسلمة ودورها الحضاري والأسري والعلمي في الإسلام.',
+      'رسالة تأسيسية موثّقة على منهج الأزهر الشريف حول مكانة المرأة وأساس المجتمع، والأحاديث النبوية، وحكمة الحجاب والستر، وحقوقها، ورائدات التاريخ الإسلامي.',
     image: '/og/family.jpg',
   },
   mother: {
-    title: 'موسوعة الأم في الإسلام | الزاهد',
+    title: 'مكانة الأم وبرّ الوالدين | الزاهد',
     description:
       'مكانة الأم في القرآن الكريم والسنّة الصحيحة، فقه برّها حيّةً ومتوفّاة، فقه الأمومة وتربية الأجيال، وسير السلف والأدعية الجامعة.',
     image: '/og/family.jpg',
@@ -3068,7 +3069,10 @@ async function startServer() {
     }
   });
 
-  // Lightweight Server-Side NLU Intent Router for Rafiqi (Gemini 3.5 Flash Lite)
+  // Register 3-tier conversational Rafiqi AI route (Gemini Free -> Taygos Gateway -> Local Engine)
+  registerRafiqiAiRoutes(app);
+
+  // Lightweight Server-Side NLU Intent Router for Rafiqi (Gemini Free -> Taygos Gateway silent failover)
   // NEVER invents religious answers — strictly classifies navigation/Surah actions or rewrites dialect into clean MSA search query for Al-Zahid's local Azhar engine.
   app.post('/api/rafiqi-understand', express.json({ limit: '16kb' }), async (req, res) => {
     const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
@@ -3083,7 +3087,10 @@ async function startServer() {
       return;
     }
 
-    if (!nluAi) {
+    const hasTaygos = Boolean(
+      (process.env.TAYGOS_SECRET_KEY || '').trim() || (process.env.TAYGOS_PUBLIC_KEY || '').trim()
+    );
+    if (!nluAi && !hasTaygos) {
       res.status(200).json({ ok: false, fallbackLocal: true });
       return;
     }
@@ -3141,57 +3148,71 @@ Allowed actions:
    - Example: "مخنوق وتعبان نفسيا وعندي هم" -> action="search_local", normalizedQuery="تعبان نفسيا علاج الهم والضيق ودعاء الكرب".
    - Example: "افتحلي رياض الصالحين" -> action="navigate", slug="hadith", branchId="riyad".
    - Example: "افتح ملف القوامة" -> action="navigate", slug="manhood", branchId="manhood-qiwamah".
-   - Example: "افتح رائدات التاريخ الإسلامي في موسوعة المرأة" -> action="navigate", slug="woman", branchId="woman-pioneers".
+   - Example: "افتح رائدات التاريخ الإسلامي في مكانة المرأة في الإسلام" -> action="navigate", slug="woman", branchId="woman-pioneers".
    - Example: "Ouvre l'encyclopédie de la famille" (fr) -> action="navigate", slug="family", branchId="".
    - Example: "Abrir sección de jóvenes" (es) -> action="navigate", slug="youth", branchId="".
 
-For confirmAr: write one brief, warm, respectful Egyptian Arabic sentence (no emojis, no sparkles) confirming the navigation or Surah opening. Leave empty if action="search_local".
+For confirmAr: write one brief, warm, clear, easy Modern Standard Arabic sentence (العربية الفصحى السهلة الواضحة للنطق، بدون عامية وبدون رموز تعبيرية) confirming the navigation or Surah opening. Leave empty if action="search_local".
 For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (user active locale: "${locale}") — NEVER write English if locale is fr, es, de, tr, id, it, or nl! Write one brief, warm confirmation sentence strictly in ${LANG_DISPLAY_NAMES[locale] || 'English'} (e.g., if locale="es" write "Abriendo Riyad as-Salihin...", if locale="fr" write "Ouverture de Sahih al-Boukhari..."). Leave empty if action="search_local".`;
 
+    const userPromptText = `User locale: ${locale} (${LANG_DISPLAY_NAMES[locale] || locale})\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`;
+
     try {
-      const response = await nluAi.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
-        contents: `User locale: ${locale} (${LANG_DISPLAY_NAMES[locale] || locale})\nActive section: ${activeEncyclopediaId || 'home'}\nUser message: "${rawMessage}"`,
-        config: {
-          systemInstruction,
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              action: {
-                type: Type.STRING,
-                enum: ['open_surah', 'navigate', 'disambiguate_quran', 'search_local'],
-              },
-              surahNumber: { type: Type.INTEGER },
-              launchMode: {
-                type: Type.STRING,
-                enum: ['read_only', 'read_and_listen'],
-              },
-              slug: { type: Type.STRING },
-              branchId: { type: Type.STRING },
-              normalizedQuery: { type: Type.STRING },
-              confirmAr: { type: Type.STRING },
-              confirmEn: {
-                type: Type.STRING,
-                description: `Confirmation sentence written strictly in ${LANG_DISPLAY_NAMES[locale] || 'English'} (locale=${locale}).`,
+      let text = '';
+      if (nluAi) {
+        try {
+          const response = await nluAi.models.generateContent({
+            model: 'gemini-3.5-flash-lite',
+            contents: userPromptText,
+            config: {
+              systemInstruction,
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  action: {
+                    type: Type.STRING,
+                    enum: ['open_surah', 'navigate', 'disambiguate_quran', 'search_local'],
+                  },
+                  surahNumber: { type: Type.INTEGER },
+                  launchMode: {
+                    type: Type.STRING,
+                    enum: ['read_only', 'read_and_listen'],
+                  },
+                  slug: { type: Type.STRING },
+                  branchId: { type: Type.STRING },
+                  normalizedQuery: { type: Type.STRING },
+                  confirmAr: { type: Type.STRING },
+                  confirmEn: {
+                    type: Type.STRING,
+                    description: `Confirmation sentence written strictly in ${LANG_DISPLAY_NAMES[locale] || 'English'} (locale=${locale}).`,
+                  },
+                },
+                required: [
+                  'action',
+                  'surahNumber',
+                  'launchMode',
+                  'slug',
+                  'branchId',
+                  'normalizedQuery',
+                  'confirmAr',
+                  'confirmEn',
+                ],
               },
             },
-            required: [
-              'action',
-              'surahNumber',
-              'launchMode',
-              'slug',
-              'branchId',
-              'normalizedQuery',
-              'confirmAr',
-              'confirmEn',
-            ],
-          },
-        },
-      });
+          });
+          text = response.text?.trim() || '';
+        } catch {
+          text = '';
+        }
+      }
 
-      const text = response.text?.trim();
+      // Automatic silent failover to Tier 2 (Taygos) if Gemini quota is exhausted or unavailable
+      if (!text && hasTaygos) {
+        text = (await callTaygosJsonFallback(systemInstruction, userPromptText)) || '';
+      }
+
       if (!text) {
         res.status(200).json({ ok: false, fallbackLocal: true });
         return;

@@ -1,29 +1,36 @@
 import { ENCYCLOPEDIAS } from './encyclopedias';
 import { SCHOLARS_SUMMARIES } from './scholarsSummary';
-import { FIQH_SUNNAH_BOOKS } from './fiqhSunnahData';
-import { RIYAD_SALIHIN_BOOKS } from './riyadSalihinData';
-import {
-  AZHAR_BOOKS,
-  AZHAR_ENCYCLOPEDIAS,
-} from '../yaqeen-atlas/data/azharEncyclopedias';
+
+// Verified catalog counts (kept static here so Home boot never downloads heavy book datasets just to read .length)
+const AZHAR_ENCYCLOPEDIAS_COUNT = 66;
+const AZHAR_BOOKS_COUNT = 89;
+const FIQH_SUNNAH_BOOKS_COUNT = 16;
+const RIYAD_SALIHIN_BOOKS_COUNT = 10;
+
+const ISLAMIC_CORE_COUNT = ENCYCLOPEDIAS.filter((e) => e.group === 'islamic').length;
+const HUMAN_CORE_COUNT = ENCYCLOPEDIAS.filter((e) => e.group === 'human').length;
+const TOOLS_CORE_COUNT = ENCYCLOPEDIAS.filter((e) => e.group === 'tools').length;
 
 export const CATALOG_STATS = {
   coreEncyclopedias: ENCYCLOPEDIAS.length,
+  islamicCoreCount: ISLAMIC_CORE_COUNT,
+  humanCoreCount: HUMAN_CORE_COUNT,
+  toolsCoreCount: TOOLS_CORE_COUNT,
   scholarEncyclopedias: SCHOLARS_SUMMARIES.length,
-  azharYaqeenEncyclopedias: AZHAR_ENCYCLOPEDIAS.length,
+  azharYaqeenEncyclopedias: AZHAR_ENCYCLOPEDIAS_COUNT,
   /** Total distinct encyclopedias across core, Grand Scholars, and Al-Azhar/Yaqeen collections */
   totalEncyclopedias:
-    ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length + AZHAR_ENCYCLOPEDIAS.length,
-  azharYaqeenBooks: AZHAR_BOOKS.length,
-  fiqhBooks: FIQH_SUNNAH_BOOKS.length,
-  riyadBooks: RIYAD_SALIHIN_BOOKS.length,
+    ENCYCLOPEDIAS.length + SCHOLARS_SUMMARIES.length + AZHAR_ENCYCLOPEDIAS_COUNT,
+  azharYaqeenBooks: AZHAR_BOOKS_COUNT,
+  fiqhBooks: FIQH_SUNNAH_BOOKS_COUNT,
+  riyadBooks: RIYAD_SALIHIN_BOOKS_COUNT,
   hadithCollections: 9,
   tafsirBooks: 6,
   /** Total readable books & volumes integrated across Yaqeen/Azhar, Fiqh, Hadith & Tafsir */
   totalBooks:
-    AZHAR_BOOKS.length +
-    FIQH_SUNNAH_BOOKS.length +
-    RIYAD_SALIHIN_BOOKS.length +
+    AZHAR_BOOKS_COUNT +
+    FIQH_SUNNAH_BOOKS_COUNT +
+    RIYAD_SALIHIN_BOOKS_COUNT +
     9 +
     6,
 } as const;

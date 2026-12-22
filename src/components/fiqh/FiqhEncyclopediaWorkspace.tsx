@@ -40,6 +40,8 @@ import { FiqhCalculatorsWorkspace } from './FiqhCalculatorsWorkspace';
 import { FiqhSunnahWorkspace } from './FiqhSunnahWorkspace';
 import { TravelerFiqhGuidePanel } from './TravelerFiqhGuidePanel';
 import { VerifiedFatwasWorkspace } from './VerifiedFatwasWorkspace';
+import { ClassicalFiqhBookWorkspace } from './ClassicalFiqhBookWorkspace';
+import { CLASSICAL_BOOK_UI_9 } from '../../data/ghazaliCompleteEncyclopediaData';
 
 interface FiqhEncyclopediaWorkspaceProps {
   initialBranchId?: string;
@@ -52,7 +54,9 @@ type FiqhViewState =
   | { kind: 'fatwas'; initialCategory: 'all' | 'fasting_itikaf'; initialFatwaId?: string }
   | { kind: 'fiqh_sunnah'; initialMode: 'index' | 'quiz' }
   | { kind: 'tools'; initialTab: 'zakah' | 'inheritance' | 'hajj-umrah' }
-  | { kind: 'traveler' };
+  | { kind: 'traveler' }
+  | { kind: 'kitab_al_umm'; initialItemId?: string }
+  | { kind: 'ghazali_ihya_fiqh'; initialItemId?: string };
 
 const MODULE_BRANCH_ID: Record<FiqhDailyModuleId, string> = {
   daily: 'fiqh-daily',
@@ -91,6 +95,23 @@ function resolveFiqhView(branchId?: string): FiqhViewState {
   if (branchId === 'inheritance-calc') return { kind: 'tools', initialTab: 'inheritance' };
   if (branchId === 'zakah-calc' || branchId === 'fiqh-tools') {
     return { kind: 'tools', initialTab: 'zakah' };
+  }
+  if (branchId === 'kitab-al-umm') {
+    return { kind: 'kitab_al_umm' };
+  }
+  if (branchId.startsWith('umm-v')) {
+    return { kind: 'kitab_al_umm', initialItemId: branchId };
+  }
+  if (
+    branchId === 'ghazali-ihya-fiqh' ||
+    branchId === 'ghazali-fiqh' ||
+    branchId === 'basit-wasit-wajiz' ||
+    branchId === 'ihya-ulum-al-din'
+  ) {
+    return { kind: 'ghazali_ihya_fiqh' };
+  }
+  if (branchId.startsWith('ghazali-ihya-') || branchId.startsWith('ghazali-fiqh-')) {
+    return { kind: 'ghazali_ihya_fiqh', initialItemId: branchId };
   }
 
   const exactChapter = FIQH_DAILY_CHAPTERS.find((c) => c.id === branchId);
@@ -639,6 +660,23 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         onClick: () => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' }),
       },
       {
+        id: 'kitab_al_umm',
+        title: (CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar).bookTitleUmm,
+        desc: (CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar).bookSubUmm,
+        meta: isAr ? '٨ مجلدات · ٢٤ باباً موثّقاً' : '8 Volumes · 24 Chapters',
+        icon: BookOpen,
+        onClick: () => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'kitab-al-umm' }),
+      },
+      {
+        id: 'ghazali_ihya_fiqh',
+        title: (CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar).bookTitleGhazali,
+        desc: (CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar).bookSubGhazali,
+        meta: isAr ? '٨ مجلدات · ٢٤ باباً موثّقاً' : '8 Volumes · 24 Chapters',
+        icon: Compass,
+        onClick: () =>
+          navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'ghazali-ihya-fiqh' }),
+      },
+      {
         id: 'tools',
         title: ui.moduleToolsTitle,
         desc: ui.moduleToolsDesc,
@@ -764,6 +802,29 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
       <div className="space-y-4">
         {renderStandaloneBackBar(ui.openTravelerGuide)}
         <TravelerFiqhGuidePanel />
+      </div>
+    );
+  }
+
+  if (view.kind === 'kitab_al_umm') {
+    const cUi = CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar;
+    return (
+      <div className="space-y-4">
+        {renderStandaloneBackBar(cUi.bookBadgeUmm)}
+        <ClassicalFiqhBookWorkspace bookId="kitab-al-umm" initialItemId={view.initialItemId} />
+      </div>
+    );
+  }
+
+  if (view.kind === 'ghazali_ihya_fiqh') {
+    const cUi = CLASSICAL_BOOK_UI_9[locale] || CLASSICAL_BOOK_UI_9.ar;
+    return (
+      <div className="space-y-4">
+        {renderStandaloneBackBar(cUi.bookBadgeGhazali)}
+        <ClassicalFiqhBookWorkspace
+          bookId="ghazali-ihya-fiqh"
+          initialItemId={view.initialItemId}
+        />
       </div>
     );
   }

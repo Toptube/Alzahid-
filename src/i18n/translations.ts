@@ -12,6 +12,10 @@ const LIVE_BOOKS_AR = toArabicDigits(LIVE_BOOKS_EN);
 const LIVE_CORE_AR = toArabicDigits(LIVE_CORE_EN);
 const LIVE_SCHOLARS_AR = toArabicDigits(LIVE_SCHOLARS_EN);
 const LIVE_AZHAR_AR = toArabicDigits(LIVE_AZHAR_EN);
+const LIVE_HUMAN_EN = CATALOG_STATS.humanCoreCount;
+const LIVE_HUMAN_AR = toArabicDigits(LIVE_HUMAN_EN);
+const LIVE_TOOLS_EN = CATALOG_STATS.toolsCoreCount;
+const LIVE_TOOLS_AR = toArabicDigits(LIVE_TOOLS_EN);
 
 export interface UITranslations {
   brand: {
@@ -227,19 +231,19 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
     },
     groups: {
       islamic: {
-        title: 'موسوعات المعرفة الإسلامية',
+        title: 'موسوعة المعرفة الإسلامية',
         description: 'القرآن الكريم والسنة النبوية والتفسير والعقيدة والفقه والسيرة والأذكار والتلاوات والمكتبة الموثّقة.',
-        countLabel: '٩ موسوعات',
+        countLabel: 'المعرفة الإسلامية',
       },
       human: {
-        title: 'الموسوعات الإنسانية والتربوية',
-        description: 'فهم النفس والعلاقات والمروءة وموسوعة المرأة المستقلة والأسرة والسفير والشباب وبراعم الزاهد.',
-        countLabel: '٧ موسوعات',
+        title: 'الموسوعة الإنسانية والتربوية',
+        description: 'فهم النفس والعلاقات والمروءة ومكانة المرأة في الإسلام ومكانة الأم وبرّ الوالدين والأسرة والسفير والشباب وبراعم الزاهد.',
+        countLabel: 'الإنسانية والتربوية',
       },
       tools: {
         title: 'الأدوات والتجارب المعرفية',
         description: 'استوديو البطاقات الموثّقة، مجتمع الحوار الآمن، رفيق الزاهد المعرفي، مكتبتي الشخصية، والبحث الشامل.',
-        countLabel: '٥ وحدات',
+        countLabel: 'الأدوات المعرفية',
       },
     },
     home: {
@@ -473,19 +477,19 @@ export const TRANSLATIONS: Record<Language, UITranslations> = {
     },
     groups: {
       islamic: {
-        title: 'Islamic Knowledge Encyclopedias',
+        title: 'Islamic Knowledge Encyclopedia',
         description: 'The Holy Quran, Tafsir, Prophetic Sunnah, Creed, Jurisprudence, Seerah, Supplications, Audio Recitations, and the General Library.',
-        countLabel: '9 Encyclopedias',
+        countLabel: 'Islamic Knowledge',
       },
       human: {
-        title: 'Human, Family & Educational Encyclopedias',
-        description: 'Self-understanding, Relationships, Manhood & Chivalry, Woman’s Encyclopedia, Family Life, Ambassador, Youth, and Al-Zahid Buds.',
-        countLabel: '7 Encyclopedias',
+        title: 'Human & Educational Encyclopedia',
+        description: 'Self-understanding, Relationships, Manhood & Chivalry, Status of Women in Islam, Status of Mothers & Filial Piety, Family Life, Ambassador, Youth, and Al-Zahid Buds.',
+        countLabel: 'Human & Family',
       },
       tools: {
-        title: 'Tools, Community & Personal Spaces',
-        description: 'Verified Design Studio, Safe Knowledge Community, Al-Zahid RAG Companion, Personal Library, and Comprehensive Search.',
-        countLabel: '5 Modules',
+        title: 'Tools & Knowledge Spaces',
+        description: 'Verified Design Studio, Safe Knowledge Community, Al-Zahid Knowledge Companion, Personal Library, and Comprehensive Search.',
+        countLabel: 'Knowledge Tools',
       },
     },
     home: {

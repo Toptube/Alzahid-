@@ -45,8 +45,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://verses.quran.foundation" crossorigin />
     <link
+      id="zahed-primary-fonts"
       href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
       crossorigin="anonymous"
     />
     <link
@@ -82,20 +84,21 @@
             },
             true
           );
-          var extraFonts = document.getElementById('zahed-extra-fonts');
-          if (extraFonts) {
-            if (extraFonts.sheet) {
-              extraFonts.media = 'all';
+          ['zahed-primary-fonts', 'zahed-extra-fonts'].forEach(function (fid) {
+            var linkEl = document.getElementById(fid);
+            if (!linkEl) return;
+            if (linkEl.sheet) {
+              linkEl.media = 'all';
             } else {
-              extraFonts.addEventListener(
+              linkEl.addEventListener(
                 'load',
                 function () {
-                  extraFonts.media = 'all';
+                  linkEl.media = 'all';
                 },
                 { once: true }
               );
             }
-          }
+          });
           var savedTheme = localStorage.getItem('zahed_theme_v3');
           if (savedTheme === 'light') {
             document.documentElement.classList.remove('dark');

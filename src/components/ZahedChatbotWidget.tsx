@@ -125,10 +125,70 @@ import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed
 
 const ASSISTANT_AVATAR_URL = '/assets/aistudio/____________________951f89fb.png';
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
+const HISTORY_SESSION_DAY_KEY = 'zahed_chatbot_session_day_v1';
 const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';
 const RAFIQI_VOICE_KEY = 'zahed_rafiqi_voice_v1';
 export const OPEN_RAFIQI_REPLY_EVENT = 'zahed:open-rafiqi-reply';
 export const OPEN_RAFIQI_SCHOOL_RADIO_EVENT = 'zahed:open-rafiqi-school-radio';
+
+function getLocalTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+const NEW_DAY_PROMPT_I18N: Record<
+  AppLocale,
+  { question: string; yesBtn: string; noBtn: string }
+> = {
+  ar: {
+    question: 'بدأ يومٌ جديد! هل تودّ أن تبدأ محادثة جديدة؟',
+    yesBtn: 'نعم، محادثة جديدة',
+    noBtn: 'لا، أكمل السابقة',
+  },
+  en: {
+    question: 'A new day has begun! Would you like to start a new conversation?',
+    yesBtn: 'Yes, start fresh',
+    noBtn: 'No, keep previous',
+  },
+  fr: {
+    question: 'Un nouveau jour commence ! Souhaitez-vous démarrer une nouvelle conversation ?',
+    yesBtn: 'Oui, nouvelle discussion',
+    noBtn: 'Non, continuer',
+  },
+  es: {
+    question: '¡Ha comenzado un nuevo día! ¿Deseas iniciar una nueva conversación?',
+    yesBtn: 'Sí, nueva charla',
+    noBtn: 'No, continuar anterior',
+  },
+  de: {
+    question: 'Ein neuer Tag hat begonnen! Möchtest du ein neues Gespräch starten?',
+    yesBtn: 'Ja, neu starten',
+    noBtn: 'Nein, fortsetzen',
+  },
+  tr: {
+    question: 'Yeni bir gün başladı! Yeni bir sohbet başlatmak ister misiniz?',
+    yesBtn: 'Evet, yeni sohbet',
+    noBtn: 'Hayır, devam et',
+  },
+  id: {
+    question: 'Hari baru telah tiba! Apakah Anda ingin memulai percakapan baru?',
+    yesBtn: 'Ya, mulai baru',
+    noBtn: 'Tidak, lanjutkan',
+  },
+  it: {
+    question: 'È iniziato un nuovo giorno! Vuoi avviare una nuova conversazione?',
+    yesBtn: 'Sì, nuova chat',
+    noBtn: 'No, continua',
+  },
+  nl: {
+    question: 'Een nieuwe dag is begonnen! Wil je een nieuw gesprek starten?',
+    yesBtn: 'Ja, nieuw gesprek',
+    noBtn: 'Nee, doorgaan',
+  },
+};
 
 interface RafiqiSmartIntentPayload {
   action: 'open_surah' | 'navigate' | 'disambiguate_quran' | 'search_local';
@@ -218,6 +278,37 @@ async function requestRafiqiSmartIntent(
     if (!res.ok) return null;
     const data = (await res.json()) as { ok?: boolean; intent?: RafiqiSmartIntentPayload };
     return data?.ok && data.intent ? data.intent : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function requestRafiqiConversationalReply(params: {
+  message: string;
+  locale: AppLocale;
+  userName?: string;
+  activeEncyclopediaId?: string;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  encyclopediaContext: Array<{ sectionLabel: string; reference: string; snippet: string }>;
+  localFallbackDraft?: string;
+}): Promise<string | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 18000);
+  try {
+    const res = await fetch('/api/rafiqi-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ok?: boolean; replyText?: string };
+    return data?.ok && typeof data.replyText === 'string' && data.replyText.trim()
+      ? data.replyText.trim()
+      : null;
   } catch {
     return null;
   } finally {
@@ -790,6 +881,7 @@ export const ZahedChatbotWidget: React.FC = () => {
   const isOpenRef = useRef(isOpen);
   const isThinkingRef = useRef(isThinking);
   const messagesRef = useRef(messages);
+  const [newDayPromptOpen, setNewDayPromptOpen] = useState(false);
 
   // Conversational follow-up memory so "أيوه / اقرأ لي هنا / افتحه / اللي بعده" & Tafsir book switches execute immediately!
   const handsFreeContextRef = useRef<{
@@ -1680,6 +1772,30 @@ export const ZahedChatbotWidget: React.FC = () => {
     }
   }, [messages]);
 
+  // Detect new calendar day when an existing chat session is still open -> ask user if they want a fresh chat
+  useEffect(() => {
+    if (!isOpen || messages.length === 0) {
+      if (messages.length === 0) setNewDayPromptOpen(false);
+      return;
+    }
+    const today = getLocalTodayIso();
+    let storedDay = '';
+    try {
+      storedDay = localStorage.getItem(HISTORY_SESSION_DAY_KEY) || '';
+    } catch {
+      storedDay = '';
+    }
+    if (!storedDay) {
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg?.createdAt && typeof lastMsg.createdAt === 'string') {
+        storedDay = lastMsg.createdAt.slice(0, 10);
+      }
+    }
+    if (storedDay && storedDay !== today) {
+      setNewDayPromptOpen(true);
+    }
+  }, [isOpen, messages]);
+
   useEffect(() => {
     if (isOpen) {
       listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -2460,16 +2576,9 @@ export const ZahedChatbotWidget: React.FC = () => {
             } else if (voiceCmd.control === 'scroll_top') {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             } else if (voiceCmd.control === 'open_prayer_popup') {
-              if (route.view !== 'home') {
-                navigate({ view: 'home' });
-                window.setTimeout(() => {
-                  window.dispatchEvent(new CustomEvent('zahed:open-prayer-popup'));
-                }, 250);
-              } else {
-                window.dispatchEvent(new CustomEvent('zahed:open-prayer-popup'));
-              }
+              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' });
             } else if (voiceCmd.control === 'close_prayer_popup') {
-              window.dispatchEvent(new CustomEvent('zahed:close-prayer-popup'));
+              window.dispatchEvent(new CustomEvent('zahed:close-active-modal'));
             } else if (voiceCmd.control === 'open_founder_letter') {
               openFounderLetterModal();
             } else if (voiceCmd.control === 'close_founder_letter') {
@@ -2943,14 +3052,56 @@ export const ZahedChatbotWidget: React.FC = () => {
           }
         }
 
+        // Stamp today's session day as active when the user sends a message
+        try {
+          localStorage.setItem(HISTORY_SESSION_DAY_KEY, getLocalTodayIso());
+        } catch {
+          // ignore
+        }
+        setNewDayPromptOpen(false);
+
+        // 3-Tier Conversational Synthesis (Tier 1: Gemini Free -> Tier 2: Taygos Gateway -> Tier 3: Local Al-Zahid Engine)
+        // Strictly grounded in Al-Zahid Encyclopedia findings + conversation continuity; skips special modal/radio/full-read turns.
+        let aiSynthesizedReply: string | null = null;
+        const shouldUseConversationalAi =
+          !engineReply.schoolRadioRequest &&
+          !engineReply.openFounderModal &&
+          !hasDirectFullReadIntent(raw);
+
+        if (shouldUseConversationalAi) {
+          const priorHistory = messagesRef.current
+            .slice(-10)
+            .filter((m) => m.role === 'user' || m.role === 'assistant')
+            .map((m) => ({
+              role: m.role as 'user' | 'assistant',
+              text: m.text.slice(0, 900),
+            }));
+
+          const encyclopediaContext = (engineReply.findings || []).slice(0, 8).map((f) => ({
+            sectionLabel: f.sectionLabel || '',
+            reference: f.reference || '',
+            snippet: f.snippet || f.translatedSnippet || '',
+          }));
+
+          aiSynthesizedReply = await requestRafiqiConversationalReply({
+            message: raw,
+            locale,
+            userName: effectiveUserName || '',
+            activeEncyclopediaId: activeEncyclopediaId || 'home',
+            history: priorHistory,
+            encyclopediaContext,
+            localFallbackDraft: engineReply.text || '',
+          });
+        }
+
         // True 9-language reply guarantee: when user chose es/fr/nl/de/tr/id/it,
-        // live-translate Rafiqi's intro, findings, and clarification options so both screen text AND male voice match 100%.
-        let localizedReplyText = engineReply.text;
+        // live-translate Rafiqi's findings and fallback intro so both screen text AND male voice match 100%.
+        let localizedReplyText = aiSynthesizedReply || engineReply.text;
         let localizedFindings = engineReply.findings;
         let localizedClarification = engineReply.clarification;
         if (locale !== 'ar' && locale !== 'en') {
           try {
-            const batch: string[] = [engineReply.text || ''];
+            const batch: string[] = [aiSynthesizedReply ? '' : engineReply.text || ''];
             const findingList = engineReply.findings || [];
             for (const f of findingList) {
               batch.push(f.sectionLabel || '');
@@ -2966,7 +3117,10 @@ export const ZahedChatbotWidget: React.FC = () => {
             }
             const translated = await translateTextsForLocale(batch, locale);
             let cursor = 0;
-            localizedReplyText = translated[cursor++] || engineReply.text;
+            const translatedIntro = translated[cursor++];
+            if (!aiSynthesizedReply) {
+              localizedReplyText = translatedIntro || engineReply.text;
+            }
             if (findingList.length > 0) {
               localizedFindings = findingList.map((f) => {
                 const sec = translated[cursor++] || f.sectionLabel;
@@ -3027,17 +3181,22 @@ export const ZahedChatbotWidget: React.FC = () => {
           }
         }
 
+        const replyHasArabicScript = /[\u0600-\u06FF]/.test(finalReplyText);
         const assistantMsg: ChatMessageItem = {
           id: `a_${Date.now() + 1}_${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
           text: finalReplyText,
-          lang: engineReply.replyLang,
+          lang: aiSynthesizedReply
+            ? replyHasArabicScript
+              ? 'ar'
+              : 'en'
+            : engineReply.replyLang,
           createdAt: new Date().toISOString(),
           findings: localizedFindings,
-          clarification: localizedClarification,
-          isUnanswered: engineReply.isUnanswered,
+          clarification: aiSynthesizedReply ? undefined : localizedClarification,
+          isUnanswered: aiSynthesizedReply ? false : engineReply.isUnanswered,
           originalQuery: raw,
-          didYouMean: engineReply.didYouMean,
+          didYouMean: aiSynthesizedReply ? undefined : engineReply.didYouMean,
           schoolRadio: engineReply.schoolRadioRequest,
           openFounderModal: engineReply.openFounderModal,
           spokenSegments: directFullSpokenSegments,
@@ -3173,8 +3332,19 @@ export const ZahedChatbotWidget: React.FC = () => {
 
   const handleResetChat = () => {
     setMessages([]);
+    setNewDayPromptOpen(false);
     try {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
+      localStorage.setItem(HISTORY_SESSION_DAY_KEY, getLocalTodayIso());
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleKeepPreviousChat = () => {
+    setNewDayPromptOpen(false);
+    try {
+      localStorage.setItem(HISTORY_SESSION_DAY_KEY, getLocalTodayIso());
     } catch {
       // ignore
     }
@@ -3601,6 +3771,31 @@ export const ZahedChatbotWidget: React.FC = () => {
             <div className="rounded-2xl rounded-ts-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)]">
               <p>{welcomeMessage}</p>
             </div>
+
+            {/* New-Day Conversation Continuity Prompt (Yes = Fresh Chat / No = Keep Previous) */}
+            {newDayPromptOpen && messages.length > 0 && (
+              <div className="rounded-2xl border border-[var(--zahed-gold)]/60 bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/12 px-3.5 py-3 space-y-2.5">
+                <p className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-relaxed">
+                  {(NEW_DAY_PROMPT_I18N[locale] || NEW_DAY_PROMPT_I18N.ar).question}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetChat}
+                    className="h-8 px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold cursor-pointer hover:opacity-95 transition-opacity"
+                  >
+                    {(NEW_DAY_PROMPT_I18N[locale] || NEW_DAY_PROMPT_I18N.ar).yesBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleKeepPreviousChat}
+                    className="h-8 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] cursor-pointer transition-colors"
+                  >
+                    {(NEW_DAY_PROMPT_I18N[locale] || NEW_DAY_PROMPT_I18N.ar).noBtn}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Quick Starting Suggestions (only when empty) */}
             {messages.length === 0 && (

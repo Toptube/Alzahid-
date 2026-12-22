@@ -13,7 +13,6 @@ import {
   Heart,
   Home,
   LayoutGrid,
-  MapPin,
   MessageCircle,
   Moon,
   Music,
@@ -30,7 +29,11 @@ import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import { CATALOG_STATS } from '../../data/catalogStats';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
-import { openFounderLetterModal } from './FounderMessageModal';
+const openFounderLetterModal = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('zahed:open-founder-letter'));
+  }
+};
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { formatDigits } from '../../lib/arabicDigits';
 
@@ -851,6 +854,17 @@ export const STATION_SHORT_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Doa Mustajab',
     it: 'Suppliche Autentiche',
   },
+  'tasbih-wird': {
+    ar: 'ورد التسابيح والسبحة',
+    en: 'Tasbih & 33-Bead Wird',
+    es: 'Tasbih y Cuentas',
+    fr: 'Tasbih & Chapelet',
+    nl: 'Tasbih & Wird',
+    de: 'Tasbih & Gebetskette',
+    tr: 'Tesbih & Zikir',
+    id: 'Tasbih & Wirid',
+    it: 'Tasbih & Rosario',
+  },
   adhkar: {
     ar: 'الأذكار والمواقيت',
     en: 'Adhkar & Prayer',
@@ -1151,9 +1165,20 @@ const STATION_CTA_LOCALE: Record<string, Record<AppLocale, string>> = {
     id: 'Buka Kumpulan Doa Mustajab',
     it: 'Apri Suppliche Autentiche',
   },
+  'tasbih-wird': {
+    ar: 'افتح ورد التسابيح والسبحة التفاعلية',
+    en: 'Open Daily Tasbih & 33-Bead Misbaha',
+    es: 'Abrir Tasbih Diario',
+    fr: 'Ouvrir le Tasbih Quotidien',
+    nl: 'Open Dagelijkse Tasbih',
+    de: 'Täglichen Tasbih öffnen',
+    tr: 'Günlük Tesbihi Aç',
+    id: 'Buka Tasbih Harian',
+    it: 'Apri Tasbih Quotidiano',
+  },
   adhkar: {
-    ar: 'افتح الأذكار والمواقيت',
-    en: 'Open Adhkar & Prayer Times',
+    ar: 'افتح الأذكار والمواقيت والقبلة',
+    en: 'Open Adhkar, Prayer & Qibla',
     es: 'Abrir Adhkar y Horarios',
     fr: 'Ouvrir Adhkar & Prières',
     nl: 'Open Adhkar & Gebedstijden',
@@ -1487,15 +1512,27 @@ export const ALL_WORLD_STATIONS: TourStation[] = [
     slugs: ['adhkar'],
   },
   {
-    id: 'adhkar',
+    id: 'tasbih-wird',
     emoji: '📿',
-    titleAr: 'أذكار الصباح والمساء، المسبحة، مواقيت الصلاة، والتقويم الهجري',
-    titleEn: 'Morning/Evening Adhkar, Tasbih, Prayer Times & Hijri Calendar',
-    storyAr: 'حافظ على أذكارك اليومية بعدّاد ذكي وصوت بشري مريح، وتابع مواقيت الصلاة واتجاه القبلة والأيام البيض وصيام الاثنين والخميس ومواسم رمضان والعيد.',
-    storyEn: 'Keep daily Adhkar with a smart counter and human audio, accurate prayer times & Qibla compass, White Days & Ramadan fasting tracker, and automatic Hijri seasonal greetings.',
-    highlightsAr: ['أذكار الصباح والمساء والمسبحة', 'مواقيت الصلاة وبوصلة القبلة', 'متابع الصيام والتقويم الهجري'],
-    highlightsEn: ['Morning/Evening Adhkar & Tasbih', 'Prayer times & Qibla compass', 'Fasting & Hijri Calendar'],
-    route: { view: 'encyclopedia', slug: 'adhkar' },
+    titleAr: 'ورد التسابيح اليومي والسبحة التفاعلية (٣٣ خرزة)',
+    titleEn: 'Daily Tasbih Wird & Interactive 33-Bead Misbaha',
+    storyAr: 'سبحة زمردية مذهّبة بـ ٣٣ خرزة بصوت خبطة خرز واقعي تضم ورد ما بعد الصلوات الخمس في ٥ أبواب موثّقة (ما بعد السلام، التسبيح المائة، الباقيات الصالحات والصلاة الإبراهيمية ٣ مرات، آية الكرسي والمعوذات، وإضافات الفجر والمغرب) مع انتقال تلقائي، متابعة الصلوات بالأخضر والأصفر، وإضافة تسابيح خاصة — وتعمل أوفلاين بالكامل وبـ ٩ لغات.',
+    storyEn: 'Emerald-gold interactive 33-bead Misbaha with authentic bead-clack audio organizing the complete 5-section post-prayer Wird, automatic dhikr advance, 5-prayer Green/Yellow completion tracker, and custom tasbih creation — 100% offline in 9 languages.',
+    highlightsAr: ['سبحة ٣٣ خرزة بصوت خرز واقعي', 'ورد ما بعد الصلوات الخمس + انتقال تلقائي', 'متابعة الصلوات + إضافة تسابيح خاصة'],
+    highlightsEn: ['33-bead Misbaha with real bead sound', 'Complete 5-section post-prayer Wird', '5-prayer tracker + custom tasbihs'],
+    route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' },
+    slugs: ['adhkar'],
+  },
+  {
+    id: 'adhkar',
+    emoji: '🕌',
+    titleAr: 'واحة العبادة: مواقيت الصلاة، الأذكار، جدول الشهر، اتجاه القبلة، والمحفوظات',
+    titleEn: 'Worship Sanctuary: Prayer Times, Daily Adhkar, Monthly Schedule, Qibla & Saved',
+    storyAr: 'منظومة عبادة متكاملة بـ ٦ شاشات مترابطة تعمل أوفلاين بالكامل: قرص مواقيت الصلاة الدائري المذهّب مع العد التنازلي وإعدادات المدينة والأذان، أذكار الصباح والمساء والنوم والاستيقاظ، جدول الشهر الكامل مع حفظ الجدول والمواسم الهجرية، بوصلة القبلة الدقيق مع المسافة للكعبة، وقسم المحفوظات الشخصي.',
+    storyEn: 'A unified 6-screen offline Worship Sanctuary: circular golden Prayer Times dial with live countdown & Adhan voices, Daily Adhkar cards, 30-day Monthly Schedule with export & Hijri seasons, precision Qibla compass with Kaaba distance, and personal Saved Bookmarks.',
+    highlightsAr: ['قرص مواقيت الصلاة + جدول الشهر الكامل', 'أذكار الصباح والمساء والنوم والمحفوظات', 'بوصلة القبلة الدقيق + المسافة للكعبة'],
+    highlightsEn: ['Radial Prayer Dial + 30-Day Schedule', 'Morning/Evening/Sleep Adhkar & Saved', 'Precision Qibla Compass + Kaaba Distance'],
+    route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' },
     slugs: ['adhkar', 'ramadan'],
   },
   {
@@ -1670,7 +1707,6 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   const isAr = lang === 'ar';
   const copy = HERO_SHELL_COPY[locale] || HERO_SHELL_COPY.ar;
   const prayerUi = PRAYER_POPUP_LABELS[locale] || PRAYER_POPUP_LABELS.ar;
-  const [prayerPopupOpen, setPrayerPopupOpen] = useState(false);
 
   const formattedDateParts = useMemo(() => {
     const now = dateInfo?.nowDate || new Date();
@@ -1714,30 +1750,17 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
   }, [dateInfo, hijriFormatted, isAr, locale, prayerUi.todayPrefix]);
 
   useEffect(() => {
-    const onOpenPrayer = () => setPrayerPopupOpen(true);
-    const onClosePrayer = () => setPrayerPopupOpen(false);
+    const onOpenPrayer = () => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' });
     const onCloseAny = () => {
-      setPrayerPopupOpen(false);
       setFocusedStationIdx(null);
     };
     window.addEventListener('zahed:open-prayer-popup', onOpenPrayer);
-    window.addEventListener('zahed:close-prayer-popup', onClosePrayer);
     window.addEventListener('zahed:close-active-modal', onCloseAny);
     return () => {
       window.removeEventListener('zahed:open-prayer-popup', onOpenPrayer);
-      window.removeEventListener('zahed:close-prayer-popup', onClosePrayer);
       window.removeEventListener('zahed:close-active-modal', onCloseAny);
     };
-  }, []);
-
-  useEffect(() => {
-    if (!prayerPopupOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPrayerPopupOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [prayerPopupOpen]);
+  }, [navigate]);
 
   const showHeroManifestoBg =
     settings.theme.heroManifestoBgVisible !== false &&
@@ -1765,6 +1788,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
       { id: 'seerah', after: 'prophets' },
       { id: 'fatwas', before: 'fiqh' },
       { id: 'duas-mustajab', before: 'adhkar' },
+      { id: 'tasbih-wird', after: 'duas-mustajab', before: 'adhkar' },
       { id: 'wisdom-sayings', after: 'tazkiyah' },
       { id: 'stories-world', after: 'kids', before: 'yalla-nalab' },
     ];
@@ -2159,7 +2183,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
 
               <button
                 type="button"
-                onClick={() => setPrayerPopupOpen(true)}
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })}
                 aria-label={prayerUi.triggerAria}
                 title={`${prayerUi.title} — ${livePrayer.nextName} ${livePrayer.nextTime}`}
                 className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
@@ -2284,118 +2308,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
         </div>
       </div>
 
-      {/* Instant Today's Prayer Times Popup (Triggered by Prayer Rug Icon) */}
-      {prayerPopupOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={prayerUi.title}
-          onClick={() => setPrayerPopupOpen(false)}
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden"
-          >
-            {/* Header */}
-            <div className="px-4 py-3.5 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white/10 border border-[var(--zahed-gold)]/45 inline-flex items-center justify-center shrink-0">
-                  <PrayerRugIcon className="w-5 h-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight truncate">
-                    {prayerUi.title}
-                  </h2>
-                  <p className="text-[11px] text-[var(--zahed-gold)] flex items-center gap-1 truncate mt-0.5">
-                    <MapPin className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{livePrayer.cityLabel}</span>
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPrayerPopupOpen(false)}
-                aria-label={prayerUi.closeLabel}
-                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-[var(--zahed-ivory)] inline-flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Date & Next Prayer Highlight */}
-            <div className="px-4 py-3 bg-[var(--bg-canvas)]/70 border-b border-[var(--border-hairline)] space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold">
-                <span className="text-[var(--date-weekday)]">{formattedDateParts.weekday}</span>
-                <span className="text-[var(--text-muted)]">·</span>
-                <span className="text-[var(--date-hijri)]">{formattedDateParts.hijriPart}</span>
-                <span className="text-[var(--text-muted)]">·</span>
-                <span className="text-[var(--date-gregorian)]">{formattedDateParts.gregPart}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--zahed-petrol)]/8 dark:bg-[var(--zahed-gold)]/12 border border-[var(--accent-gold-line)]/70">
-                <span className="text-xs font-bold text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[var(--zahed-gold-deep)] dark:text-[var(--zahed-gold)]" />
-                  <span>{prayerUi.nextPrayerLabel}:</span>
-                  <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                    {livePrayer.nextName}
-                  </strong>
-                </span>
-                <span className="text-xs font-bold tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
-                  {livePrayer.nextTime}{' '}
-                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    ({livePrayer.countdown})
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            {/* All 6 Daily Prayer Times */}
-            <div className="p-4 space-y-3">
-              <div className="divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40 overflow-hidden">
-                {(livePrayer.times || []).map((item) => {
-                  const isNext = livePrayer.nextKey === item.key;
-                  const localizedName = prayerUi.prayers[item.key] || (isAr ? item.labelAr : item.labelEn);
-                  return (
-                    <div
-                      key={item.key}
-                      className={`px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm ${
-                        isNext
-                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold'
-                          : 'text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isNext
-                              ? 'bg-[var(--zahed-gold)] dark:bg-[var(--zahed-midnight)]'
-                              : 'bg-[var(--accent-gold-line)]'
-                          }`}
-                        />
-                        <span>{localizedName}</span>
-                      </span>
-                      <span className="tabular-nums font-bold">{item.formatted}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPrayerPopupOpen(false);
-                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' });
-                }}
-                className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer transition-opacity"
-              >
-                <Compass className="w-4 h-4 shrink-0" />
-                <span>{prayerUi.openFullBtn}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Prayer Rug icon navigates directly to the full-screen Prayer Times Sanctuary */}
 
       {/* 3. Global Instant Search Bar + Quick Links */}
       <div className="space-y-3">
@@ -2480,7 +2393,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'fasting' })}
+            onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'monthly-schedule' })}
             className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] whitespace-nowrap cursor-pointer"
           >
             {copy.fastingBtn}

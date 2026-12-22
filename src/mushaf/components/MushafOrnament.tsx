@@ -1,15 +1,20 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Film,
   GraduationCap,
+  Layers,
+  ListOrdered,
   Maximize2,
   Minimize2,
+  Moon,
+  Palette,
   Pause,
   Play,
   Search,
@@ -24,6 +29,13 @@ import {
   GoldGradientDivider,
   IslamicTessellationOverlay,
 } from './IslamicPatterns';
+
+export type UnifiedMushafMode =
+  | 'page'
+  | 'verse-by-verse'
+  | 'tajweed'
+  | 'tahajjud'
+  | 'fullscreen';
 
 interface MushafPageFrameProps {
   borderId: BorderStyleId;
@@ -40,6 +52,8 @@ interface MushafPageFrameProps {
   bookSpineSide?: 'right' | 'left' | 'none';
   showControlsInFrame?: boolean;
   hideFooterControls?: boolean;
+  activeUnifiedMode?: 'page' | 'verse-by-verse' | 'tajweed' | 'tahajjud';
+  onSelectUnifiedMode?: (mode: UnifiedMushafMode) => void;
   onOpenSearch?: () => void;
   onOpenJuz?: () => void;
   onOpenMenu?: () => void;
@@ -143,18 +157,17 @@ function buildTazheebRibbonSvg(
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
-  // royal-madinah default: vivid jewel-toned Medinan Tazheeb 8-pointed Rub-el-Hizb medallion tile
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'>
-    <rect width='44' height='44' fill='${accent}' fill-opacity='0.26'/>
-    <rect x='2' y='2' width='40' height='40' fill='none' stroke='${gold}' stroke-width='1.4'/>
-    <rect x='11' y='11' width='22' height='22' fill='${secondary}' fill-opacity='0.72' stroke='${gold}' stroke-width='1.2'/>
-    <rect x='11' y='11' width='22' height='22' fill='${secondary}' fill-opacity='0.72' stroke='${gold}' stroke-width='1.2' transform='rotate(45 22 22)'/>
-    <circle cx='22' cy='22' r='6.5' fill='${accent}' stroke='${gold}' stroke-width='1.2'/>
-    <circle cx='22' cy='22' r='2.6' fill='#FAF0CA'/>
-    <circle cx='7' cy='7' r='2.2' fill='${gold}'/>
-    <circle cx='37' cy='7' r='2.2' fill='${gold}'/>
-    <circle cx='7' cy='37' r='2.2' fill='${gold}'/>
-    <circle cx='37' cy='37' r='2.2' fill='${gold}'/>
+  // royal-madinah default: refined authentic Madinah Mushaf double-filigree paper border
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'>
+    <rect width='36' height='36' fill='${accent}' fill-opacity='0.10'/>
+    <rect x='1.5' y='1.5' width='33' height='33' fill='none' stroke='${gold}' stroke-opacity='0.52' stroke-width='0.9'/>
+    <path d='M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z' fill='${secondary}' fill-opacity='0.18' stroke='${gold}' stroke-opacity='0.62' stroke-width='0.9'/>
+    <circle cx='18' cy='18' r='3.6' fill='${pageBg}' fill-opacity='0.88' stroke='${gold}' stroke-opacity='0.75' stroke-width='0.9'/>
+    <circle cx='18' cy='18' r='1.3' fill='${gold}' fill-opacity='0.85'/>
+    <circle cx='6' cy='6' r='1.2' fill='${gold}' fill-opacity='0.65'/>
+    <circle cx='30' cy='6' r='1.2' fill='${gold}' fill-opacity='0.65'/>
+    <circle cx='6' cy='30' r='1.2' fill='${gold}' fill-opacity='0.65'/>
+    <circle cx='30' cy='30' r='1.2' fill='${gold}' fill-opacity='0.65'/>
   </svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
@@ -185,17 +198,18 @@ function CornerMedallion({
     return (
       <svg
         viewBox="0 0 36 36"
-        className={`pointer-events-none absolute w-5 h-5 sm:w-6 sm:h-6 z-20 ${posClasses}`}
+        className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
         fill="none"
         aria-hidden="true"
       >
         <path
-          d="M2 2 H26 Q14 14 2 26 Z"
+          d="M2 2 H24 Q13 13 2 24 Z"
           fill="#115E3C"
+          fillOpacity="0.72"
           stroke={gold}
-          strokeWidth="1.6"
+          strokeWidth="1.4"
         />
-        <circle cx="8.5" cy="8.5" r="2.6" fill="#F9E7A8" />
+        <circle cx="8" cy="8" r="2.2" fill="#F9E7A8" />
       </svg>
     );
   }
@@ -204,12 +218,12 @@ function CornerMedallion({
     return (
       <svg
         viewBox="0 0 36 36"
-        className={`pointer-events-none absolute w-5 h-5 sm:w-6 sm:h-6 z-20 ${posClasses}`}
+        className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
         fill="none"
         aria-hidden="true"
       >
-        <rect x="2" y="2" width="18" height="18" fill="#163E7A" stroke={gold} strokeWidth="1.5" />
-        <rect x="6" y="6" width="10" height="10" fill="#C57B1C" stroke="#FAF0CA" strokeWidth="1" />
+        <rect x="2" y="2" width="16" height="16" fill="#163E7A" fillOpacity="0.75" stroke={gold} strokeWidth="1.4" />
+        <rect x="6" y="6" width="8" height="8" fill="#C57B1C" stroke="#FAF0CA" strokeWidth="1" />
       </svg>
     );
   }
@@ -218,17 +232,18 @@ function CornerMedallion({
     return (
       <svg
         viewBox="0 0 36 36"
-        className={`pointer-events-none absolute w-5 h-5 sm:w-6 sm:h-6 z-20 ${posClasses}`}
+        className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
         fill="none"
         aria-hidden="true"
       >
         <path
-          d="M2 2 H26 C18 11 11 18 2 26 Z"
+          d="M2 2 H24 C17 10 10 17 2 24 Z"
           fill="#8C2332"
+          fillOpacity="0.75"
           stroke={gold}
-          strokeWidth="1.6"
+          strokeWidth="1.4"
         />
-        <circle cx="9" cy="9" r="3" fill="#F9E7A8" />
+        <circle cx="8.5" cy="8.5" r="2.4" fill="#F9E7A8" />
       </svg>
     );
   }
@@ -237,18 +252,18 @@ function CornerMedallion({
     return (
       <svg
         viewBox="0 0 36 36"
-        className={`pointer-events-none absolute w-5 h-5 sm:w-6 sm:h-6 z-20 ${posClasses}`}
+        className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
         fill="none"
         aria-hidden="true"
       >
         <path
-          d="M2 2 H24 L17 9 L9 17 L2 24 Z"
+          d="M2 2 H22 L15 9 L9 15 L2 22 Z"
           fill={gold}
-          fillOpacity="0.88"
+          fillOpacity="0.68"
           stroke={accent}
-          strokeWidth="1.4"
+          strokeWidth="1.3"
         />
-        <rect x="4" y="4" width="6" height="6" fill={accent} stroke="#FAF0CA" strokeWidth="1" />
+        <rect x="4.5" y="4.5" width="5" height="5" fill={accent} stroke="#FAF0CA" strokeWidth="0.9" />
       </svg>
     );
   }
@@ -256,18 +271,19 @@ function CornerMedallion({
   return (
     <svg
       viewBox="0 0 36 36"
-      className={`pointer-events-none absolute w-5 h-5 sm:w-6 sm:h-6 z-20 ${posClasses}`}
+      className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
       fill="none"
       aria-hidden="true"
     >
       <path
-        d="M3 3 H22 Q13 13 3 22 Z"
+        d="M3 3 H20 Q12 12 3 20 Z"
         fill={accent}
-        fillOpacity="0.85"
+        fillOpacity="0.22"
         stroke={gold}
-        strokeWidth="1.6"
+        strokeWidth="1.4"
       />
-      <circle cx="8.5" cy="8.5" r="2.6" fill={gold} />
+      <path d="M5.5 5.5 H14 M5.5 5.5 V14" stroke={gold} strokeWidth="1" strokeOpacity="0.85" />
+      <circle cx="7.5" cy="7.5" r="1.9" fill={gold} />
     </svg>
   );
 }
@@ -322,6 +338,8 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   bookSpineSide = 'none',
   showControlsInFrame = true,
   hideFooterControls = false,
+  activeUnifiedMode = 'page',
+  onSelectUnifiedMode,
   onOpenSearch,
   onOpenJuz,
   onOpenMenu,
@@ -339,6 +357,20 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   children,
   compact = false,
 }) => {
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const modeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(ev.target as Node)) {
+        setModeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [modeMenuOpen]);
+
   const isGlass = theme.surfaceStyle === 'glass';
   const isParchment = theme.surfaceStyle === 'parchment';
   const isMihrabArch = theme.surfaceStyle === 'mihrab-arch';
@@ -486,41 +518,153 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
                 <span className="truncate">{rubName}</span>
               </button>
             )}
-            {onToggleFullScreen && (
-              <button
-                type="button"
-                onClick={onToggleFullScreen}
-                title={
-                  isFullScreen
-                    ? isAr
-                      ? 'تصغير والعودة للعرض الطبيعي'
-                      : 'Restore normal view'
-                    : isAr
-                      ? 'تكبير الصفحة (ملء الشاشة)'
-                      : 'Expand page to full screen'
-                }
-                aria-label={
-                  isFullScreen
-                    ? isAr
-                      ? 'تصغير والعودة للعرض الطبيعي'
-                      : 'Restore normal view'
-                    : isAr
-                      ? 'تكبير الصفحة (ملء الشاشة)'
-                      : 'Expand page to full screen'
-                }
-                className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
-                style={{
-                  backgroundColor: isFullScreen ? theme.accent : theme.pageBg,
-                  borderColor: theme.goldAccent,
-                  color: isFullScreen ? theme.pageBg : theme.accent,
-                }}
-              >
-                {isFullScreen ? (
-                  <Minimize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                ) : (
-                  <Maximize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            {/* Unified Reading Modes Menu (صفحة مصحف · آية بآية · تجويد · تهجّد · ملء الشاشة) */}
+            {!pureFocusMode && onSelectUnifiedMode ? (
+              <div ref={modeMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setModeMenuOpen((o) => !o)}
+                  title={isAr ? 'أوضاع القراءة والعرض' : 'Reading Modes'}
+                  aria-label={isAr ? 'أوضاع القراءة والعرض' : 'Reading Modes'}
+                  aria-expanded={modeMenuOpen}
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
+                  style={{
+                    backgroundColor:
+                      modeMenuOpen || isFullScreen ? theme.accent : theme.pageBg,
+                    borderColor: theme.goldAccent,
+                    color:
+                      modeMenuOpen || isFullScreen ? theme.pageBg : theme.accent,
+                  }}
+                >
+                  <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                </button>
+
+                {modeMenuOpen && (
+                  <div
+                    dir={isAr ? 'rtl' : 'ltr'}
+                    className={`absolute top-full mt-1.5 ${isAr ? 'left-0' : 'right-0'} z-50 w-48 rounded-xl border-2 shadow-xl overflow-hidden py-1`}
+                    style={{
+                      backgroundColor: theme.surfaceBg,
+                      borderColor: theme.goldAccent,
+                      color: theme.uiText,
+                    }}
+                  >
+                    <div
+                      className="px-3 py-1 text-[10px] font-bold border-b"
+                      style={{
+                        borderColor: theme.surfaceBorder,
+                        color: theme.mutedText,
+                      }}
+                    >
+                      {isAr ? 'أوضاع القراءة والعرض' : 'Reading Modes'}
+                    </div>
+                    {(
+                      [
+                        {
+                          id: 'page' as const,
+                          label: isAr ? 'صفحة مصحف' : 'Mushaf Page',
+                          icon: BookOpen,
+                          active: activeUnifiedMode === 'page',
+                        },
+                        {
+                          id: 'verse-by-verse' as const,
+                          label: isAr ? 'آية بآية' : 'Verse by Verse',
+                          icon: ListOrdered,
+                          active: activeUnifiedMode === 'verse-by-verse',
+                        },
+                        {
+                          id: 'tajweed' as const,
+                          label: isAr ? 'مصحف التجويد' : 'Tajweed Colors',
+                          icon: Palette,
+                          active: activeUnifiedMode === 'tajweed',
+                        },
+                        {
+                          id: 'tahajjud' as const,
+                          label: isAr ? 'وضع التهجّد' : 'Tahajjud Night',
+                          icon: Moon,
+                          active: activeUnifiedMode === 'tahajjud',
+                        },
+                        {
+                          id: 'fullscreen' as const,
+                          label: isFullScreen
+                            ? isAr
+                              ? 'إنهاء ملء الشاشة'
+                              : 'Exit Full Screen'
+                            : isAr
+                              ? 'ملء الشاشة'
+                              : 'Full Screen',
+                          icon: isFullScreen ? Minimize2 : Maximize2,
+                          active: Boolean(isFullScreen),
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectUnifiedMode(item.id);
+                            setModeMenuOpen(false);
+                          }}
+                          className="w-full px-3 py-2 text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                          style={{
+                            backgroundColor: item.active
+                              ? `${theme.accent}18`
+                              : 'transparent',
+                            color: item.active ? theme.accent : theme.uiText,
+                          }}
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {item.active && (
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
+            ) : (
+              onToggleFullScreen && (
+                <button
+                  type="button"
+                  onClick={onToggleFullScreen}
+                  title={
+                    isFullScreen
+                      ? isAr
+                        ? 'تصغير والعودة للعرض الطبيعي'
+                        : 'Restore normal view'
+                      : isAr
+                        ? 'تكبير الصفحة (ملء الشاشة)'
+                        : 'Expand page to full screen'
+                  }
+                  aria-label={
+                    isFullScreen
+                      ? isAr
+                        ? 'تصغير والعودة للعرض الطبيعي'
+                        : 'Restore normal view'
+                      : isAr
+                        ? 'تكبير الصفحة (ملء الشاشة)'
+                        : 'Expand page to full screen'
+                  }
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-105"
+                  style={{
+                    backgroundColor: isFullScreen ? theme.accent : theme.pageBg,
+                    borderColor: theme.goldAccent,
+                    color: isFullScreen ? theme.pageBg : theme.accent,
+                  }}
+                >
+                  {isFullScreen ? (
+                    <Minimize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  )}
+                </button>
+              )
             )}
             {!pureFocusMode && onOpenMenu && (
               <button
@@ -1031,14 +1175,13 @@ export const AyahRosette: React.FC<{
   isActive?: boolean;
 }> = ({ verseNumber, theme, isActive = false }) => {
   const digits = toArabicIndicDigits(verseNumber);
-  const numFontScale =
-    verseNumber >= 100 ? '0.42em' : verseNumber >= 10 ? '0.48em' : '0.56em';
+  const svgFontSize =
+    verseNumber >= 100 ? 11.8 : verseNumber >= 10 ? 14.2 : 16.4;
 
   return (
     <span
-      className="relative inline-flex items-center justify-center w-[1.78em] h-[1.78em] shrink-0 mx-1 align-middle select-none transition-transform duration-200"
+      className="relative inline-flex items-center justify-center w-[1.42em] h-[1.42em] shrink-0 mx-[0.14em] align-middle select-none transition-transform duration-200"
       style={{
-        fontFamily: 'var(--font-quran-amiri)',
         transform: isActive ? 'scale(1.06)' : 'scale(1)',
       }}
       title={`الآية ${digits}`}
@@ -1049,34 +1192,40 @@ export const AyahRosette: React.FC<{
         fill="none"
         aria-hidden="true"
       >
-        {/* 8-lobed ornate Islamic Quranic Ayah medallion */}
+        {/* Classic Madinah 8-lobed Quranic Ayah medallion */}
         <path
-          d="M20 2 L24 7 L31 6 L32 13 L38 17 L34 23 L37 30 L30 32 L26 38 L20 35 L14 38 L10 32 L3 30 L6 23 L2 17 L8 13 L9 6 L16 7 Z"
+          d="M20 2.5 L23.8 7.5 L30.2 6.8 L31.2 13.2 L36.8 16.8 L33.5 22.5 L36.2 28.8 L29.8 30.8 L26.2 36.6 L20 33.8 L13.8 36.6 L10.2 30.8 L3.8 28.8 L6.5 22.5 L3.2 16.8 L8.8 13.2 L9.8 6.8 L16.2 7.5 Z"
           fill={isActive ? theme.accent : theme.pageInnerBg}
-          stroke={isActive ? theme.goldAccent : theme.goldAccent}
-          strokeWidth="1.7"
+          stroke={theme.goldAccent}
+          strokeWidth="1.5"
           strokeLinejoin="round"
         />
         <circle
           cx="20"
           cy="20"
-          r="12.2"
+          r="12.6"
           fill={isActive ? theme.accent : theme.pageBg}
-          stroke={isActive ? '#FAF0CA' : theme.accent}
-          strokeWidth="1.1"
+          stroke={isActive ? '#FAF0CA' : theme.goldAccent}
+          strokeWidth="1.15"
         />
+        <text
+          x="20"
+          y="20"
+          textAnchor="middle"
+          dominantBaseline="central"
+          dy="0.04em"
+          fill={isActive ? '#FAF4E4' : theme.inkColor}
+          fontSize={svgFontSize}
+          fontWeight="700"
+          style={{
+            fontFamily:
+              "'Noto Naskh Arabic', 'Cairo', 'Geeza Pro', system-ui, sans-serif",
+            WebkitTextStrokeWidth: '0px',
+          }}
+        >
+          {digits}
+        </text>
       </svg>
-      <span
-        className="absolute inset-0 flex items-center justify-center font-bold leading-none tabular-nums"
-        style={{
-          fontSize: numFontScale,
-          color: isActive ? '#FAF4E4' : theme.inkColor,
-          WebkitTextStrokeWidth: '0px',
-          paddingTop: '0.06em',
-        }}
-      >
-        {digits}
-      </span>
     </span>
   );
 };

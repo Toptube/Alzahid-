@@ -61,10 +61,7 @@ const ZahedChatbotWidget = lazyWithRetry(
   { retries: 2, retryDelayMs: 650, silentFallback: true, label: 'Rafiqi' }
 );
 import { CmsActionButton } from './CmsBlocksRenderer';
-import { QuranOfflineDownloadModal } from './readers/QuranOfflineDownloadModal';
 import { PWAInstallButton } from './PWAInstallButton';
-import { WorshipGlobalScheduler } from './WorshipGlobalScheduler';
-import { WorshipOnboardingModal, openPermissionsSetupWizard } from './WorshipOnboardingModal';
 import { BackgroundQuranBar } from './BackgroundQuranBar';
 import { FamilyInviteWelcomeBanner } from './account/FamilyInviteWelcomeBanner';
 import {
@@ -72,8 +69,6 @@ import {
   type ActiveChildModeState,
 } from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
-import { QuickShareSheetModal } from './common/QuickShareControls';
-import { GuestAuthGateModal } from './common/GuestAuthGateModal';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
@@ -81,7 +76,31 @@ import {
   subscribeParentLock,
   type ParentLockState,
 } from '../lib/parentLockService';
-import { ParentPinLockModal } from './buds/ParentPinLockModal';
+
+const QuranOfflineDownloadModal = lazyWithRetry(
+  () => import('./readers/QuranOfflineDownloadModal').then((m) => ({ default: m.QuranOfflineDownloadModal })),
+  { retries: 2, silentFallback: true, label: 'OfflineQuranModal' }
+);
+const WorshipGlobalScheduler = lazyWithRetry(
+  () => import('./WorshipGlobalScheduler').then((m) => ({ default: m.WorshipGlobalScheduler })),
+  { retries: 2, silentFallback: true, label: 'WorshipScheduler' }
+);
+const WorshipOnboardingModal = lazyWithRetry(
+  () => import('./WorshipOnboardingModal').then((m) => ({ default: m.WorshipOnboardingModal })),
+  { retries: 2, silentFallback: true, label: 'WorshipOnboarding' }
+);
+const QuickShareSheetModal = lazyWithRetry(
+  () => import('./common/QuickShareControls').then((m) => ({ default: m.QuickShareSheetModal })),
+  { retries: 2, silentFallback: true, label: 'QuickShare' }
+);
+const GuestAuthGateModal = lazyWithRetry(
+  () => import('./common/GuestAuthGateModal').then((m) => ({ default: m.GuestAuthGateModal })),
+  { retries: 2, silentFallback: true, label: 'GuestAuthGate' }
+);
+const ParentPinLockModal = lazyWithRetry(
+  () => import('./buds/ParentPinLockModal').then((m) => ({ default: m.ParentPinLockModal })),
+  { retries: 2, silentFallback: true, label: 'ParentPinLock' }
+);
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -397,13 +416,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       >
         {groupedEncyclopedias.map((group) => (
           <div key={group.id}>
-            <div className="px-2 mb-2 flex items-baseline justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[var(--text-muted)]">
+            <div className="px-2 mb-2 flex items-center">
+              <h2 className="text-xs font-bold text-[var(--text-muted)] whitespace-nowrap truncate">
                 {group.meta.title}
               </h2>
-              <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                {group.meta.countLabel}
-              </span>
             </div>
 
             <ul className="space-y-0.5">
@@ -1583,7 +1599,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             type="button"
             onClick={() => {
               setMobileDrawerOpen(false);
-              openPermissionsSetupWizard();
+              setRafiqiReady(true);
+              window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
             }}
             className="w-full flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
           >
@@ -2184,37 +2201,41 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </div>
       )}
       {rafiqiReady && (
-        <SilentWidgetBoundary widgetName="Rafiqi">
+        <SilentWidgetBoundary widgetName="DeferredWidgets">
           <Suspense fallback={null}>
             <ZahedChatbotWidget />
+            <WorshipGlobalScheduler />
+            <WorshipOnboardingModal />
+            <QuickShareSheetModal
+              isAr={lang === 'ar'}
+              onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
+            />
+            <GuestAuthGateModal />
           </Suspense>
         </SilentWidgetBoundary>
       )}
-      <WorshipGlobalScheduler />
-      <WorshipOnboardingModal />
-      <QuickShareSheetModal
-        isAr={lang === 'ar'}
-        onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
-      />
-      <GuestAuthGateModal />
 
       {offlineModalOpen && (
-        <QuranOfflineDownloadModal
-          lang={lang}
-          onClose={() => setOfflineModalOpen(false)}
-          onOpenQuran={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
-        />
+        <Suspense fallback={null}>
+          <QuranOfflineDownloadModal
+            lang={lang}
+            onClose={() => setOfflineModalOpen(false)}
+            onOpenQuran={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
+          />
+        </Suspense>
       )}
 
       {parentUnlockOpen && (
-        <ParentPinLockModal
-          mode="unlock"
-          onClose={() => setParentUnlockOpen(false)}
-          onUnlocked={() => {
-            setParentLock(loadParentLockState());
-            setParentUnlockOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ParentPinLockModal
+            mode="unlock"
+            onClose={() => setParentUnlockOpen(false)}
+            onUnlocked={() => {
+              setParentLock(loadParentLockState());
+              setParentUnlockOpen(false);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

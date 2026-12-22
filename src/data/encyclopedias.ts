@@ -590,6 +590,35 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
       },
       {
+        id: 'kitab-al-umm',
+        title: { ar: '«كتاب الأم» — الإمام الشافعي', en: '“Kitab al-Umm” — Imam al-Shafi‘i' },
+        summary: {
+          ar: 'الموسوعة الفقهية التأصيلية الكبرى للإمام محمد بن إدريس الشافعي في ٨ مجلدات و٢٤ باباً بالصوت والنص.',
+          en: 'Imam al-Shafi‘i’s monumental 8-volume, 24-chapter foundational Fiqh & Usul encyclopedia with audio.',
+        },
+        focusTopics: {
+          ar: ['العبادات والمعاملات', 'الأسرة والقضاء', 'الرسالة وأصول الفقه', 'أدب الخلاف'],
+          en: ['Worship & Trade', 'Family & Judiciary', 'Al-Risalah & Usul', 'Ethics of Disagreement'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
+        id: 'ghazali-ihya-fiqh',
+        title: {
+          ar: '«إحياء علوم الدين» — الإمام أبو حامد الغزالي',
+          en: '“Ihya’ Ulum al-Din” — Imam al-Ghazali',
+        },
+        summary: {
+          ar: 'أرباع إحياء علوم الدين الأربعة مُنقّحة بتخريج العراقي مع الثلاثية الشافعية الكبرى البسيط والوسيط والوجيز والمستصفى.',
+          en: 'Complete 4 quarters of Ihya’ strictly verified via al-Iraqi alongside the Shafi‘i Fiqh trilogy & Al-Mustasfa.',
+        },
+        focusTopics: {
+          ar: ['الأرباع الأربعة للإحياء', 'البسيط والوسيط والوجيز', 'المستصفى والمقاصد', 'المكتبة الصوتية'],
+          en: ['Four Quarters of Ihya’', 'Basit, Wasit & Wajiz', 'Al-Mustasfa & Maqasid', 'Audio Library'],
+        },
+        requiredLayers: ['scripture', 'fiqh_opinion', 'editorial_summary'],
+      },
+      {
         id: 'fiqh-tools',
         title: { ar: 'الحاسبات الشرعية ودليل الحج والمسافر', en: 'Calculators, Hajj & Traveler Guides' },
         summary: {
@@ -1391,28 +1420,28 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['editorial_summary'],
       },
       {
-        id: 'audio-podcasts',
-        title: { ar: 'مجالس وبودكاست الزاهد المعرفي', en: 'Al-Zahid Reflective Audio Sessions' },
+        id: 'unified-library',
+        title: { ar: 'المكتبة الصوتية الموحّدة للموسوعات والكتب', en: 'Unified Scholarly Audio Library' },
         summary: {
-          ar: 'حلقات صوتية قصيرة وملهمة تجمع بين المعرفة الإسلامية والحياة اليومية.',
-          en: 'Thoughtful audio episodes bridging Islamic wisdom and everyday life.',
+          ar: 'الاستماع المباشر لمجلدات كتاب الأم، وإحياء علوم الدين والبسيط والوسيط والوجيز، ومكانة المرأة والأم، وأدعية الشعراوي.',
+          en: 'Direct audio playback for Kitab al-Umm, Ghazali’s Ihya’ & Fiqh trilogy, Status of Women & Mothers, and Shaarawi duas.',
         },
         focusTopics: {
-          ar: ['خواطر إيمانية', 'حوارات شبابية', 'قصص تربوية مسموعة'],
-          en: ['Faith reflections', 'Youth dialogues', 'Educational audio stories'],
+          ar: ['كتاب الأم مسموعاً', 'إحياء علوم الدين والفقه الشافعي', 'أدعية الشعراوي الأصلية', 'مكانة المرأة والأم'],
+          en: ['Kitab al-Umm Audio', 'Ihya’ & Shafi‘i Fiqh Audio', 'Shaarawi Voice Duas', 'Women & Mothers Audio'],
         },
-        requiredLayers: ['editorial_summary', 'human_sciences'],
+        requiredLayers: ['editorial_summary'],
       },
     ],
     specialNotice: {
       type: 'licensing',
       title: { ar: 'سياسة المصادر الصوتية المرخّصة', en: 'Licensed Audio Policy' },
       body: {
-        ar: 'لن تُربط المنصة بأي روابط بث غير مرخّصة أو غير مستقرة؛ تُضاف التسجيلات الصوتية بعد التحقق من مصدرها القانوني وجودتها التشغيلية في المرحلة الثالثة.',
-        en: 'Al-Zahid will not embed unlicensed or fragile third-party audio streams. Audio recordings will be integrated in Stage 3 strictly from verified, rights-cleared sources.',
+        ar: 'تعمل المكتبة الصوتية الموحّدة بنظام الصوت المنفرد وإيقاف التشغيل تلقائياً عند مغادرة الصفحة، مع المصادر الصوتية الموثّقة.',
+        en: 'The Unified Audio Library enforces single-audio exclusivity and automatic stop-on-leave with verified audio sources.',
       },
     },
-    relatedIds: ['quran', 'adhkar', 'youth'],
+    relatedIds: ['quran', 'adhkar', 'fiqh', 'library'],
     targetPhase: 3,
   },
   {
@@ -1421,16 +1450,16 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     group: 'islamic',
     iconKey: 'landmark',
     title: {
-      ar: 'مكتبة كبار العلماء (١٨ موسوعة)',
-      en: 'Grand Scholars Library (18 Encyclopedias)',
+      ar: 'مكتبة كبار العلماء (١٩ موسوعة)',
+      en: 'Grand Scholars Library (19 Encyclopedias)',
     },
     shortTitle: {
       ar: 'مكتبة كبار العلماء',
       en: 'Grand Scholars Library',
     },
     subtitle: {
-      ar: '١٨ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة (تضم إحياء علوم الدين بأرباعه الأربعة، وابن القيّم، والشمائل والشفا، ونضرة النعيم) بتسع لغات',
-      en: '18 complete multi-volume encyclopedias of Al-Azhar & classical Sunni masters (including complete 4-Quarter Ihya’, Ibn al-Qayyim, Al-Shama’il & Al-Shifa, and Nadrat al-Na’im) across 9 languages',
+      ar: '١٩ موسوعة علمية كاملة لكبار علماء الأزهر وأهل السنّة (تضم الإمام الشافعي وكتاب الأم، والغزالي بإحياء علوم الدين والبسيط والوسيط والوجيز، والنووي وابن القيّم) بتسع لغات',
+      en: '19 complete multi-volume encyclopedias of Al-Azhar & classical Sunni masters (including Imam al-Shafi‘i’s Kitab al-Umm, Imam al-Ghazali’s Ihya’ & Basit/Wasit/Wajiz, Ibn al-Qayyim, and Al-Shama’il) across 9 languages',
     },
     mission: {
       ar: 'جمع التراث العلمي الموثّق لكبار علماء الأزهر وأهل السنّة والجماعة في مكتبة واحدة منظّمة بالمجلدات والتصنيفات والأدلة الصحيحة من الكتاب والسنّة، مع مقارنة الآراء وصفحة مستقلة لكل عالم ومراجعة منهجية كاملة.',
@@ -1438,13 +1467,13 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     },
     whatYouWillFind: {
       ar: [
-        '١٨ موسوعة مستقلة لكبار العلماء والموسوعات الكبرى: الإمام الأكبر أحمد الطيب، الشعراوي، مصطفى محمود، سيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، دراز، النووي، حجة الإسلام الغزالي (إحياء علوم الدين بأرباعه الأربعة)، محمد الغزالي، زغلول النجار، راتب النابلسي (بما فيها أسماء الله الحسنى)، فاضل السامرائي، الإمام ابن القيّم (مدارج السالكين وطريق الهجرتين والداء والدواء وزاد المعاد)، الشمائل والشفا (الترمذي والقاضي عياض)، وموسوعة نضرة النعيم.',
+        '١٩ موسوعة مستقلة لكبار العلماء والموسوعات الكبرى: الإمام الأكبر أحمد الطيب، الشعراوي، مصطفى محمود، سيد سابق، شلتوت، أبو زهرة، عبد الحليم محمود، طنطاوي، دراز، النووي، الإمام محمد بن إدريس الشافعي (كتاب الأم الكامل في ٨ مجلدات)، حجة الإسلام الغزالي (إحياء علوم الدين وثلاثية البسيط والوسيط والوجيز والمستصفى)، محمد الغزالي، زغلول النجار، راتب النابلسي، فاضل السامرائي، الإمام ابن القيّم، الشمائل والشفا، وموسوعة نضرة النعيم.',
         'أداة «مقارنة الآراء والمنهج» لمقارنة ٢ إلى ٣ من كبار العلماء جنباً إلى جنب في القضايا الفكرية والفقهية والتربوية.',
         'بطاقات اقتباسات قابلة للتحميل بدقة عالية وتشغيل صوتي للأبواب مع صفحة خاصة لكل عالم وشريط تنقل كامل.',
         'ترجمة شاملة للواجهات والعناوين والتصنيفات بـ ٩ لغات (بما فيها الإسبانية) مع تتبع القراءة والمحفوظات.',
       ],
       en: [
-        '18 dedicated multi-volume encyclopedias including Grand Imam Ahmed Al-Tayeb, Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Abu Hamid al-Ghazali (Complete 4-Quarter Ihya’ Ulum al-Din), Muhammad al-Ghazali, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai, Imam Ibn al-Qayyim (Madarij, Tariq al-Hijratayn, Al-Da’ wa al-Dawa’, Zad al-Ma’ad), Al-Tirmidhi & Qadi Iyad (Al-Shama’il & Al-Shifa), and Nadrat al-Na’im.',
+        '19 dedicated multi-volume encyclopedias including Grand Imam Ahmed Al-Tayeb, Al-Shaarawi, Dr. Mustafa Mahmoud, Sayyid Sabiq, Shaltout, Abu Zahra, Abdel-Halim Mahmoud, Tantawi, Draz, al-Nawawi, Imam Muhammad ibn Idris al-Shafi‘i (Complete 8-volume Kitab al-Umm), Abu Hamid al-Ghazali (Ihya’ Ulum al-Din & Al-Basit/Al-Wasit/Al-Wajiz & Al-Mustasfa), Muhammad al-Ghazali, Dr. Zaghloul El-Naggar, Dr. Ratib al-Nabulsi, Dr. Fadel Al-Samarrai, Imam Ibn al-Qayyim, Al-Tirmidhi & Qadi Iyad, and Nadrat al-Na’im.',
         'Side-by-side Scholar Comparison tool across creed, family, ethics, Maqasid, Tafsir, and Sunnah.',
         'HD downloadable Scholar Quote Cards, offline chapter audio playback, and dedicated pages with Back/Next/Home controls.',
         'Full 9-language localization (including Spanish) with reading progress tracking, bookmarks, and card studio export.',
@@ -1681,15 +1710,15 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 12,
     group: 'human',
     iconKey: 'sparkles',
-    title: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
-    shortTitle: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
+    title: { ar: 'مكانة المرأة في الإسلام', en: 'Status of Women in Islam' },
+    shortTitle: { ar: 'مكانة المرأة في الإسلام', en: 'Status of Women in Islam' },
     subtitle: {
-      ar: 'موسوعة مستقلة كاملة لكرامة المرأة وعلمها وروحانيتها وحقوقها ودورها الإنساني والمجتمعي',
-      en: 'A complete, independent encyclopedia honoring women’s dignity, intellect, spirituality, rights, and historical impact',
+      ar: 'كرامة المرأة في القرآن والسنّة، حكمة الستر والحجاب، حقوقها الأصيلة، دورها في بناء الأجيال، ورائدات الحضارة الإسلامية',
+      en: 'Women’s dignity in Quran & Sunnah, wisdom of modesty and Hijab, verified rights, building generations, and pioneers of Islamic civilization',
     },
     mission: {
-      ar: 'تأسيس موسوعة مستقلة للمرأة تحترم عقلها وتجربتها ولا تختزلها في دور واحد، وتعرض مكانتها وحقوقها وواجباتها وفق المصادر الشرعية الصحيحة، إلى جانب الهوية والثقة والعمل والمشاركة والنماذج النسائية الملهمة.',
-      en: 'Provide a full, independent encyclopedia that respects women’s minds and lived experiences without reducing them to a single role—covering dignity, spirituality, verified rights, education, vocation, and inspiring historical figures.',
+      ar: 'تقديم مرجع أزهري وسطّي موثّق يبرز مكانة المرأة في الإسلام بوصفها أساس المجتمع وصانعة الأجيال، ويكشف حكمة الستر والحجاب والملابس الفضفاضة وتقدير المجتمع لها، ويعرض حقوقها ورائداتها بعيداً عن العادات الظالمة والتشويه.',
+      en: 'Present an authoritative, moderate Al-Azhar reference honoring the status of women in Islam as the cornerstone of society and maker of generations—explaining Quranic veneration, the true wisdom of modesty and Hijab, verified rights, and inspiring pioneers.',
     },
     whatYouWillFind: {
       ar: [
@@ -1767,8 +1796,8 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
     order: 12.5,
     group: 'human',
     iconKey: 'heart',
-    title: { ar: 'موسوعة الأم', en: 'Encyclopedia of the Mother' },
-    shortTitle: { ar: 'موسوعة الأم', en: 'The Mother' },
+    title: { ar: 'مكانة الأم وبرّ الوالدين', en: 'Status of Mothers & Filial Piety' },
+    shortTitle: { ar: 'مكانة الأم وبرّ الوالدين', en: 'Mothers & Filial Piety' },
     subtitle: {
       ar: 'مكانتها في القرآن والسنّة الصحيحة، فقه برّها حيّةً ومتوفّاة، فقه الأمومة وتربية الأجيال، وسير السلف، والأدعية الجامعة',
       en: 'Her status in the Quran and authentic Sunnah, jurisprudence of filial devotion, motherhood, verified stories, and supplications',

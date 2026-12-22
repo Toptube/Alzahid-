@@ -40,6 +40,8 @@ import {
   type SpeechSegment,
 } from '../../lib/offlineSpeechService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
+import { WomanStatusManifestoSection } from './WomanStatusManifestoSection';
+import { WOMAN_STATUS_MANIFESTO_CHAPTERS } from '../../data/womanStatusManifestoData';
 
 type WorkspaceView =
   | { kind: 'hub' }
@@ -590,6 +592,20 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
   const [view, setView] = useState<WorkspaceView>(() =>
     resolveView(slug, chapters, validBranchIds, initialBranchId)
   );
+  const [selectedManifestoId, setSelectedManifestoId] = useState<string | undefined>(() =>
+    slug === 'woman' &&
+    initialBranchId &&
+    WOMAN_STATUS_MANIFESTO_CHAPTERS.some((c) => c.id === initialBranchId)
+      ? initialBranchId
+      : undefined
+  );
+  const [isManifestoOpen, setIsManifestoOpen] = useState<boolean>(() =>
+    Boolean(
+      slug === 'woman' &&
+        initialBranchId &&
+        WOMAN_STATUS_MANIFESTO_CHAPTERS.some((c) => c.id === initialBranchId)
+    )
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [speechSnap, setSpeechSnap] = useState<OfflineSpeechSnapshot>(() =>
     getOfflineSpeechSnapshot()
@@ -600,6 +616,15 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
 
   useEffect(() => {
     setView(resolveView(slug, chapters, validBranchIds, initialBranchId));
+    if (
+      slug === 'woman' &&
+      initialBranchId &&
+      WOMAN_STATUS_MANIFESTO_CHAPTERS.some((c) => c.id === initialBranchId)
+    ) {
+      setSelectedManifestoId(initialBranchId);
+    } else {
+      setSelectedManifestoId(undefined);
+    }
     stopOfflineSpeech();
   }, [slug, chapters, validBranchIds, initialBranchId]);
 
@@ -679,44 +704,63 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
     });
   }, [chapters, normalizedQuery, lowerQuery]);
 
+  const manifestoSearchResults = useMemo(() => {
+    if (slug !== 'woman' || (!normalizedQuery && !lowerQuery)) return [];
+    return WOMAN_STATUS_MANIFESTO_CHAPTERS.filter((ch) => {
+      const arHay = normalizeArabicText(
+        `${ch.titleAr} ${ch.subtitleAr} ${ch.kickerAr} ${ch.pullQuoteAr} ${ch.paragraphsAr.join(' ')} ${ch.keywords.join(' ')}`
+      );
+      const enHay =
+        `${ch.titleEn} ${ch.subtitleEn} ${ch.kickerEn} ${ch.pullQuoteEn} ${ch.paragraphsEn.join(' ')} ${ch.keywords.join(' ')}`.toLowerCase();
+      return (
+        (normalizedQuery.length > 0 && arHay.includes(normalizedQuery)) ||
+        (lowerQuery.length > 0 && enHay.includes(lowerQuery))
+      );
+    });
+  }, [slug, normalizedQuery, lowerQuery]);
+
   // =========================================================================
   // LEVEL 1: GATEWAY HUB
   // =========================================================================
   if (view.kind === 'hub') {
+    const hideHubSiblings = slug === 'woman' && isManifestoOpen;
+
     return (
       <div className="space-y-6">
-        {/* Calm Editorial Hero */}
-        <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-7 space-y-4">
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-[var(--zahed-gold)]">{hubCopy.kicker}</p>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug max-w-3xl [text-wrap:balance]">
-              {hubCopy.title}
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--zahed-ivory)]/85 max-w-2xl leading-relaxed">
-              {hubCopy.subtitle}
-            </p>
-          </div>
+        {/* For «مكانة المرأة في الإسلام», jump straight into content without a bulky preamble/search block */}
+        {slug !== 'woman' && (
+          <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] p-5 sm:p-7 space-y-4">
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-[var(--zahed-gold)]">{hubCopy.kicker}</p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold leading-snug max-w-3xl [text-wrap:balance]">
+                {hubCopy.title}
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--zahed-ivory)]/85 max-w-2xl leading-relaxed">
+                {hubCopy.subtitle}
+              </p>
+            </div>
 
-          {/* Search bar across all chapters in this encyclopedia */}
-          <div className="relative max-w-lg pt-1">
-            <Search
-              className="w-4 h-4 text-[var(--zahed-ivory)]/60 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={ui.searchPlaceholder}
-              className="w-full min-h-[44px] ps-10 pe-4 py-2 rounded-xl border border-white/20 bg-white/10 text-sm text-[var(--zahed-ivory)] placeholder:text-[var(--zahed-ivory)]/60 focus:outline-none focus:border-[var(--zahed-gold)]"
-            />
-          </div>
-        </section>
+            {/* Search bar across all chapters in this encyclopedia */}
+            <div className="relative max-w-lg pt-1">
+              <Search
+                className="w-4 h-4 text-[var(--zahed-ivory)]/60 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={ui.searchPlaceholder}
+                className="w-full min-h-[44px] ps-10 pe-4 py-2 rounded-xl border border-white/20 bg-white/10 text-sm text-[var(--zahed-ivory)] placeholder:text-[var(--zahed-ivory)]/60 focus:outline-none focus:border-[var(--zahed-gold)]"
+              />
+            </div>
+          </section>
+        )}
 
         {/* Search Results Mode */}
         {searchQuery.trim().length > 0 ? (
           <section className="space-y-3">
-            {searchResults.length === 0 ? (
+            {searchResults.length === 0 && manifestoSearchResults.length === 0 ? (
               <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center space-y-3">
                 <p className="text-sm text-[var(--text-secondary)]">{ui.searchEmpty}</p>
                 <button
@@ -729,6 +773,38 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {manifestoSearchResults.map((mChap) => (
+                  <button
+                    key={mChap.id}
+                    type="button"
+                    onClick={() => {
+                      stopOfflineSpeech();
+                      setSearchQuery('');
+                      setSelectedManifestoId(mChap.id);
+                      window.setTimeout(() => {
+                        const el = document.getElementById('woman-manifesto-reader');
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 80);
+                    }}
+                    className="text-start rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="text-xs font-semibold text-[var(--accent-secondary)]">
+                        {formatDigits(mChap.indexNum, isAr)} · {isAr ? mChap.kickerAr : mChap.kickerEn}
+                      </div>
+                      <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)] leading-snug">
+                        {isAr ? mChap.titleAr : mChap.titleEn}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                        {isAr ? mChap.subtitleAr : mChap.subtitleEn}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                      <span>{ui.readChapter}</span>
+                      <ForwardArrow className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                ))}
                 {searchResults.map((chap) => {
                   const cIdx = chapters.findIndex((x) => x.id === chap.id);
                   const kicker = chapterPreviewTr[cIdx * 3] || (isAr ? chap.kickerAr : chap.kickerEn);
@@ -765,8 +841,8 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
           </section>
         ) : (
           <>
-            {/* Ethics / Safety / Qiwamah Charter Banner */}
-            {encMeta?.specialNotice && (
+            {/* Ethics / Safety / Qiwamah Charter Banner (skipped on Woman hub to enter straight into content) */}
+            {encMeta?.specialNotice && slug !== 'woman' && (
               <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex items-start gap-3.5">
                 <ShieldCheck className="w-5 h-5 text-[var(--accent-secondary)] shrink-0 mt-0.5" />
                 <div className="space-y-1">
@@ -780,44 +856,58 @@ export const HumanSocialSuiteWorkspace: React.FC<HumanSocialSuiteWorkspaceProps>
               </section>
             )}
 
+            {/* Foundational 8-Chapter Treatise for «مكانة المرأة في الإسلام» */}
+            {slug === 'woman' && (
+              <WomanStatusManifestoSection
+                speechSnap={speechSnap}
+                initialChapterId={selectedManifestoId}
+                onActiveChapterChange={(open) => {
+                  setIsManifestoOpen(open);
+                  if (!open) setSelectedManifestoId(undefined);
+                }}
+              />
+            )}
+
             {/* Branch Gateway Cards */}
-            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {branches.map((branch, bIdx) => {
-                const loc = getLocalizedBranch(bIdx);
-                const branchChapters = chapters.filter((c) => c.branchId === branch.id);
-                return (
-                  <button
-                    key={branch.id}
-                    type="button"
-                    onClick={() => openRoute(branch.id)}
-                    className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
-                        <span className="tabular-nums">
-                          {formatDigits(bIdx + 1, isAr)}. {formatDigits(branchChapters.length, isAr)}{' '}
-                          {ui.chaptersUnit}
-                        </span>
-                        <BookOpen className="w-4 h-4 shrink-0" />
+            {!hideHubSiblings && (
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {branches.map((branch, bIdx) => {
+                  const loc = getLocalizedBranch(bIdx);
+                  const branchChapters = chapters.filter((c) => c.branchId === branch.id);
+                  return (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      onClick={() => openRoute(branch.id)}
+                      className="text-start rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--accent-secondary)]">
+                          <span className="tabular-nums">
+                            {formatDigits(bIdx + 1, isAr)}. {formatDigits(branchChapters.length, isAr)}{' '}
+                            {ui.chaptersUnit}
+                          </span>
+                          <BookOpen className="w-4 h-4 shrink-0" />
+                        </div>
+                        <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)] leading-snug">
+                          {loc.title}
+                        </h3>
+                        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                          {loc.summary}
+                        </p>
+                        {loc.topics && (
+                          <p className="text-xs text-[var(--text-muted)] pt-1">{loc.topics}</p>
+                        )}
                       </div>
-                      <h3 className="font-editorial text-xl font-bold text-[var(--text-primary)] leading-snug">
-                        {loc.title}
-                      </h3>
-                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                        {loc.summary}
-                      </p>
-                      {loc.topics && (
-                        <p className="text-xs text-[var(--text-muted)] pt-1">{loc.topics}</p>
-                      )}
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                      <span>{ui.exploreBranch}</span>
-                      <ForwardArrow className="w-4 h-4" />
-                    </span>
-                  </button>
-                );
-              })}
-            </section>
+                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                        <span>{ui.exploreBranch}</span>
+                        <ForwardArrow className="w-4 h-4" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+            )}
 
             {/* Family Special Interactive Tool Link: Weekly Quranic Family Challenge */}
             {slug === 'family' && (

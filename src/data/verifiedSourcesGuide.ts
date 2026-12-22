@@ -292,8 +292,8 @@ export const VERIFIED_SOURCES_GUIDE: VerifiedSourceGuideItem[] = [
   {
     encyclopediaId: 'companion',
     group: 'tools',
-    recommendedFilesAr: 'سيُغذّى تلقائياً في المرحلة الخامسة من كل المحتوى المنشور والمعتمد في الموسوعات أعلاه (بدون أي API خارجي).',
-    recommendedFilesEn: 'Powered automatically in Phase 5 strictly by published, verified entries across all encyclopedias (Zero external AI API).',
+    recommendedFilesAr: 'سيُغذّى تلقائياً من كل المحتوى المنشور والمعتمد في موسوعات الزاهد أعلاه حصراً.',
+    recommendedFilesEn: 'Powered automatically strictly by published, verified entries across all Al-Zahid encyclopedias.',
     trustedSourcesAr: ['يعتمد حصراً على قاعدة بيانات الموسوعة المعتمدة + قاموس العامية المصرية الذي يديره المسؤول'],
     trustedSourcesEn: ['Draws exclusively from verified published encyclopedia entries + admin-curated colloquial glossary'],
     rightsGuidanceAr: 'مملوك للموسوعة.',

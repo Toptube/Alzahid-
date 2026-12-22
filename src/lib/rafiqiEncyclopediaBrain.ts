@@ -50,6 +50,15 @@ import {
   ALL_HUMAN_SUITE_CHAPTERS,
   WOMAN_PIONEER_PROFILES,
 } from '../data/womanYouthRelationsSuiteData';
+import { WOMAN_STATUS_MANIFESTO_CHAPTERS } from '../data/womanStatusManifestoData';
+import {
+  KITAB_AL_UMM_CHAPTERS,
+  KITAB_AL_UMM_VOLUMES,
+} from '../data/kitabAlUmmData';
+import {
+  GHAZALI_COMPLETE_CHAPTERS,
+  GHAZALI_COMPLETE_VOLUMES,
+} from '../data/ghazaliCompleteEncyclopediaData';
 import { AQIDAH_CHAPTERS } from '../data/aqidahEncyclopediaData';
 import { ASMA_UL_HUSNA } from '../data/asmaUlHusnaData';
 import { getAsmaDeepProfile } from '../data/asmaUlHusnaDeepData';
@@ -2085,8 +2094,9 @@ export function searchRafiqiEncyclopediaBrain(params: {
     }
   }
 
-  // Feed complete «موسوعة الأم» (14 verified studies + 12 Duas) into Rafiqi's memory
+  // Feed complete «مكانة الأم وبرّ الوالدين» (14 verified studies + 12 Duas) into Rafiqi's memory
   const asksMotherEnc =
+    fuzzyContainsPhrase(normRaw, 'مكانه الام') ||
     fuzzyContainsPhrase(normRaw, 'موسوعه الام') ||
     fuzzyContainsPhrase(normRaw, 'بر الام') ||
     fuzzyContainsPhrase(normRaw, 'بر الوالده') ||
@@ -2098,6 +2108,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
     fuzzyContainsPhrase(normRaw, 'الام المتوفاه') ||
     fuzzyContainsPhrase(normRaw, 'عقوق الامهات') ||
     fuzzyContainsPhrase(normRaw, 'اويس القرني') ||
+    rawLower.includes('status of mothers') ||
+    rawLower.includes('filial piety') ||
     rawLower.includes('mother encyclopedia') ||
     rawLower.includes('honoring mother') ||
     rawLower.includes('dua for mother');
@@ -2119,8 +2131,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
           ? { surahNumber: firstVerse.surahNumber, ayahNumber: firstVerse.ayahNumber }
           : {}),
         sectionLabel: isAr
-          ? `موسوعة الأم · ${pillar?.titleAr || ''}`
-          : `Encyclopedia of the Mother · ${pillar?.titleEn || ''}`,
+          ? `مكانة الأم وبرّ الوالدين · ${pillar?.titleAr || ''}`
+          : `Status of Mothers & Filial Piety · ${pillar?.titleEn || ''}`,
         reference: isAr ? `${st.titleAr} (${st.sourceNoteAr})` : `${st.titleEn} (${st.sourceNoteEn})`,
         snippet: trimClean(
           isAr ? st.sections[0]?.bodyAr || st.subtitleAr : st.sections[0]?.bodyEn || st.subtitleEn,
@@ -2128,8 +2140,8 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ),
         route: { view: 'encyclopedia', slug: 'mother', branchId: st.id },
         score: sc + (asksMotherEnc ? 16 : 9),
-        introAr: 'إليك من «موسوعة الأم» الموثّقة على المنهج الأزهري الوسطي:',
-        introEn: 'Here from the verified “Encyclopedia of the Mother”:',
+        introAr: 'إليك من قسم «مكانة الأم وبرّ الوالدين» الموثّق على المنهج الأزهري الوسطي:',
+        introEn: 'Here from the verified “Status of Mothers & Filial Piety” section:',
       });
     }
   }
@@ -2145,13 +2157,15 @@ export function searchRafiqiEncyclopediaBrain(params: {
       newEncHits.push({
         id: `tool:mother-dua:${dua.id}`,
         kind: 'entry',
-        sectionLabel: isAr ? 'موسوعة الأم · أدعية للأم' : 'Encyclopedia of the Mother · Duas',
+        sectionLabel: isAr
+          ? 'مكانة الأم وبرّ الوالدين · أدعية للأم'
+          : 'Status of Mothers & Filial Piety · Duas',
         reference: isAr ? `${dua.titleAr} (${dua.referenceAr})` : `${dua.titleEn} (${dua.referenceEn})`,
         snippet: trimClean(isAr ? dua.textAr : dua.textEn, 300),
         route: { view: 'encyclopedia', slug: 'mother', branchId: 'mother-duas' },
         score: sc + (asksMotherEnc ? 15 : 8),
-        introAr: 'إليك هذا الدعاء الجامع للأم من «موسوعة الأم»:',
-        introEn: 'Here is a verified supplication for the mother from the “Encyclopedia of the Mother”:',
+        introAr: 'إليك هذا الدعاء الجامع للأم من قسم «مكانة الأم وبرّ الوالدين»:',
+        introEn: 'Here is a verified supplication for the mother from “Status of Mothers & Filial Piety”:',
       });
     }
   }
@@ -2524,14 +2538,176 @@ export function searchRafiqiEncyclopediaBrain(params: {
     });
   }
 
-  // 0e6. Human & Family 5-Encyclopedia Suite (Family, Woman, Manhood & Qiwamah, Youth, Human Relations + Pioneer Profiles)
+  // 0e6. Human & Family 5-Encyclopedia Suite (Family, Status of Women, Manhood & Qiwamah, Youth, Human Relations + Pioneer Profiles)
   const suiteSectionNames: Record<string, { ar: string; en: string }> = {
     family: { ar: 'موسوعة الأسرة والحياة', en: 'Family & Life Encyclopedia' },
-    woman: { ar: 'موسوعة المرأة', en: 'Woman’s Encyclopedia' },
+    woman: { ar: 'مكانة المرأة في الإسلام', en: 'Status of Women in Islam' },
     manhood: { ar: 'موسوعة الرجل والمروءة', en: 'Manhood & Chivalry' },
     youth: { ar: 'شباب الزاهد', en: 'Al-Zahid Youth' },
     'human-relations': { ar: 'موسوعة الإنسان والعلاقات', en: 'Human Nature & Relationships' },
   };
+
+  // 0e6-a. Foundational 8-Chapter Treatise: «مكانة المرأة في الإسلام»
+  const asksWomanStatus =
+    fuzzyContainsPhrase(normRaw, 'مكانه المراه') ||
+    fuzzyContainsPhrase(normRaw, 'تكريم المراه') ||
+    fuzzyContainsPhrase(normRaw, 'حكمه الحجاب') ||
+    fuzzyContainsPhrase(normRaw, 'الحجاب') ||
+    fuzzyContainsPhrase(normRaw, 'الخمار') ||
+    fuzzyContainsPhrase(normRaw, 'الملابس الفضفاضه') ||
+    fuzzyContainsPhrase(normRaw, 'المجتمع الذكوري') ||
+    fuzzyContainsPhrase(normRaw, 'رفقا بالقوارير') ||
+    fuzzyContainsPhrase(normRaw, 'استوصوا بالنساء') ||
+    fuzzyContainsPhrase(normRaw, 'الجوهره المصونه') ||
+    fuzzyContainsPhrase(normRaw, 'شقائق الرجال') ||
+    rawLower.includes('status of women') ||
+    rawLower.includes('hijab wisdom') ||
+    rawLower.includes('modesty in islam') ||
+    rawLower.includes('patriarchal');
+
+  for (const ch of WOMAN_STATUS_MANIFESTO_CHAPTERS) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.titleAr} ${ch.titleEn} ${ch.kickerAr} ${ch.kickerEn}`,
+      subtitle: `${ch.subtitleAr} ${ch.subtitleEn} ${ch.pullQuoteAr} ${ch.pullQuoteEn}`,
+      body: `${ch.paragraphsAr.join(' ')} ${ch.paragraphsEn.join(' ')} ${ch.verses.map((v) => v.textAr).join(' ')} ${ch.hadiths.map((h) => `${h.textAr} ${h.textEn}`).join(' ')} ${ch.keywords.join(' ')}`,
+    });
+    const kwHit = ch.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return (nkw && fuzzyContainsPhrase(normRaw, nkw)) || rawLower.includes(kw.toLowerCase());
+    });
+    const sc = (m?.score || 0) + (kwHit ? 24 : 0) + (asksWomanStatus ? 18 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const firstVerse = ch.verses[0];
+      newEncHits.push({
+        id: `tool:woman-manifesto:${ch.id}`,
+        kind: 'entry',
+        ...(firstVerse
+          ? { surahNumber: firstVerse.surah, ayahNumber: firstVerse.ayah }
+          : {}),
+        sectionLabel: isAr
+          ? 'مكانة المرأة في الإسلام · الرسالة التأسيسية'
+          : 'Status of Women in Islam · Foundational Treatise',
+        reference: isAr
+          ? `${ch.titleAr} (${ch.sourcesAr[0] || 'منهج الأزهر الشريف'})`
+          : `${ch.titleEn} (${ch.sourcesEn[0] || 'Al-Azhar Methodology'})`,
+        snippet: trimClean(
+          isAr ? ch.paragraphsAr[0] || ch.pullQuoteAr : ch.paragraphsEn[0] || ch.pullQuoteEn,
+          330
+        ),
+        route: { view: 'encyclopedia', slug: 'woman', branchId: ch.id },
+        score: sc + (asksWomanStatus ? 14 : 9),
+        introAr: 'إليك من الرسالة التأسيسية في «مكانة المرأة في الإسلام» على منهج الأزهر الوسطي:',
+        introEn: 'Here from the foundational treatise in “Status of Women in Islam”:',
+      });
+    }
+  }
+
+  // Feed Rafiqi Brain: «كتاب الأم» للإمام الشافعي (8 Volumes · 24 Chapters)
+  const asksKitabUmm =
+    fuzzyContainsPhrase(normRaw, 'كتاب الام') ||
+    fuzzyContainsPhrase(normRaw, 'الامام الشافعي') ||
+    fuzzyContainsPhrase(normRaw, 'الرسالة للشافعي') ||
+    fuzzyContainsPhrase(normRaw, 'القديم والجديد') ||
+    fuzzyContainsPhrase(normRaw, 'المذهب الشافعي') ||
+    rawLower.includes('kitab al-umm') ||
+    rawLower.includes('al-umm') ||
+    rawLower.includes('imam shafii') ||
+    rawLower.includes('al-risalah');
+
+  const ummVolMap = new Map(KITAB_AL_UMM_VOLUMES.map((v) => [v.id, v]));
+  for (const ch of KITAB_AL_UMM_CHAPTERS) {
+    const vol = ummVolMap.get(ch.volumeId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title.en} كتاب الأم الإمام الشافعي`,
+      subtitle: `${ch.subtitle.ar} ${ch.subtitle.en} ${vol?.title.ar || ''} ${vol?.title.en || ''}`,
+      body: `${ch.sections.map((s) => `${s.headingAr} ${s.bodyAr} ${s.headingEn} ${s.bodyEn}`).join(' ')} ${ch.rulingsAr.join(' ')} ${ch.rulingsEn.join(' ')} ${ch.keywords.join(' ')}`,
+    });
+    const kwHit = ch.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return (nkw && fuzzyContainsPhrase(normRaw, nkw)) || rawLower.includes(kw.toLowerCase());
+    });
+    const sc = (m?.score || 0) + (kwHit ? 24 : 0) + (asksKitabUmm ? 20 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const firstQ = ch.quranEvidence[0];
+      newEncHits.push({
+        id: `tool:kitab-al-umm:${ch.id}`,
+        kind: 'entry',
+        ...(firstQ ? { surahNumber: firstQ.surah, ayahNumber: firstQ.ayah } : {}),
+        sectionLabel: isAr
+          ? 'الفقه الإسلامي · كتاب الأم للإمام الشافعي'
+          : 'Islamic Fiqh · Kitab al-Umm (Imam al-Shafi‘i)',
+        reference: isAr
+          ? `${ch.title.ar} (${ch.sourceCitationAr})`
+          : `${ch.title.en} (${ch.sourceCitationEn})`,
+        snippet: trimClean(
+          isAr ? ch.sections[0]?.bodyAr || ch.subtitle.ar : ch.sections[0]?.bodyEn || ch.subtitle.en,
+          340
+        ),
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: ch.id },
+        score: sc + (asksKitabUmm ? 14 : 9),
+        introAr: 'إليك من موسوعة «كتاب الأم» للإمام محمد بن إدريس الشافعي رحمه الله:',
+        introEn: 'Here from Imam Muhammad ibn Idris al-Shafi‘i’s “Kitab al-Umm”:',
+      });
+    }
+  }
+
+  // Feed Rafiqi Brain: «إحياء علوم الدين» و«البسيط والوسيط والوجيز» للإمام الغزالي (8 Volumes · 24 Chapters)
+  const asksGhazaliComplete =
+    fuzzyContainsPhrase(normRaw, 'احياء علوم الدين') ||
+    fuzzyContainsPhrase(normRaw, 'البسيط والوسيط والوجيز') ||
+    fuzzyContainsPhrase(normRaw, 'الوجيز للغزالي') ||
+    fuzzyContainsPhrase(normRaw, 'الوسيط للغزالي') ||
+    fuzzyContainsPhrase(normRaw, 'البسيط للغزالي') ||
+    fuzzyContainsPhrase(normRaw, 'المستصفى') ||
+    fuzzyContainsPhrase(normRaw, 'ربع المهلكات') ||
+    fuzzyContainsPhrase(normRaw, 'ربع المنجيات') ||
+    fuzzyContainsPhrase(normRaw, 'ربع العادات') ||
+    fuzzyContainsPhrase(normRaw, 'ربع العبادات') ||
+    fuzzyContainsPhrase(normRaw, 'ابو حامد الغزالي') ||
+    rawLower.includes('ihya ulum') ||
+    rawLower.includes('al-basit') ||
+    rawLower.includes('al-wasit') ||
+    rawLower.includes('al-wajiz') ||
+    rawLower.includes('al-mustasfa') ||
+    rawLower.includes('ghazali');
+
+  const ghazaliVolMap = new Map(GHAZALI_COMPLETE_VOLUMES.map((v) => [v.id, v]));
+  for (const ch of GHAZALI_COMPLETE_CHAPTERS) {
+    const vol = ghazaliVolMap.get(ch.volumeId);
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${ch.title.ar} ${ch.title.en} إحياء علوم الدين البسيط والوسيط والوجيز الغزالي`,
+      subtitle: `${ch.subtitle.ar} ${ch.subtitle.en} ${vol?.title.ar || ''} ${vol?.title.en || ''}`,
+      body: `${ch.sections.map((s) => `${s.headingAr} ${s.bodyAr} ${s.headingEn} ${s.bodyEn}`).join(' ')} ${ch.rulingsAr.join(' ')} ${ch.rulingsEn.join(' ')} ${ch.keywords.join(' ')}`,
+    });
+    const kwHit = ch.keywords.some((kw) => {
+      const nkw = normalizeArabicText(kw);
+      return (nkw && fuzzyContainsPhrase(normRaw, nkw)) || rawLower.includes(kw.toLowerCase());
+    });
+    const sc = (m?.score || 0) + (kwHit ? 24 : 0) + (asksGhazaliComplete ? 20 : 0);
+    if (sc >= (mode === 'high_priority' ? 30 : 20)) {
+      const firstQ = ch.quranEvidence[0];
+      newEncHits.push({
+        id: `tool:ghazali-complete:${ch.id}`,
+        kind: 'entry',
+        ...(firstQ ? { surahNumber: firstQ.surah, ayahNumber: firstQ.ayah } : {}),
+        sectionLabel: isAr
+          ? 'الإمام الغزالي · إحياء علوم الدين والبسيط والوسيط والوجيز'
+          : 'Imam al-Ghazali · Ihya’ Ulum al-Din & Shafi‘i Fiqh Trilogy',
+        reference: isAr
+          ? `${ch.title.ar} (${ch.sourceCitationAr})`
+          : `${ch.title.en} (${ch.sourceCitationEn})`,
+        snippet: trimClean(
+          isAr ? ch.sections[0]?.bodyAr || ch.subtitle.ar : ch.sections[0]?.bodyEn || ch.subtitle.en,
+          340
+        ),
+        route: { view: 'encyclopedia', slug: 'fiqh', branchId: ch.id },
+        score: sc + (asksGhazaliComplete ? 14 : 9),
+        introAr: 'إليك من موسوعة الإمام أبي حامد الغزالي (إحياء علوم الدين وثلاثية البسيط والوسيط والوجيز):',
+        introEn: 'Here from Imam Abu Hamid al-Ghazali’s Ihya’ Ulum al-Din & Shafi‘i Fiqh Trilogy:',
+      });
+    }
+  }
+
   for (const ch of ALL_HUMAN_SUITE_CHAPTERS) {
     const secBody = [
       ...ch.scholarlySections.map((s) => `${s.headingAr} ${s.headingEn} ${s.bodyAr} ${s.bodyEn}`),
@@ -2581,7 +2757,9 @@ export function searchRafiqiEncyclopediaBrain(params: {
       newEncHits.push({
         id: `tool:woman-pioneer:${pioneer.id}`,
         kind: 'entry',
-        sectionLabel: isAr ? 'موسوعة المرأة · رائدات التاريخ الإسلامي' : 'Woman’s Encyclopedia · Pioneers',
+        sectionLabel: isAr
+          ? 'مكانة المرأة في الإسلام · رائدات التاريخ الإسلامي'
+          : 'Status of Women in Islam · Pioneers',
         reference: `${isAr ? pioneer.nameAr : pioneer.nameEn} — ${isAr ? pioneer.titleAr : pioneer.titleEn}`,
         snippet: trimClean(
           `${isAr ? pioneer.summaryAr : pioneer.summaryEn} · ${isAr ? pioneer.impactAr : pioneer.impactEn}`,
@@ -2589,7 +2767,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
         ),
         route: { view: 'encyclopedia', slug: 'woman', branchId: 'woman-pioneers' },
         score: sc + 8,
-        introAr: 'إليك البطاقة التعريفية الموثّقة من قسم «رائدات التاريخ الإسلامي» في موسوعة المرأة:',
+        introAr: 'إليك البطاقة التعريفية الموثّقة من قسم «رائدات التاريخ الإسلامي» في مكانة المرأة في الإسلام:',
         introEn: 'Here is the documented profile from Pioneering Women in Islamic History:',
       });
     }

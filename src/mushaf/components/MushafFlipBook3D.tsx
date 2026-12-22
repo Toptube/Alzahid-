@@ -48,6 +48,8 @@ interface MushafFlipBook3DProps {
   onToggleFocus?: () => void;
   isFullScreen?: boolean;
   onToggleFullScreen?: () => void;
+  activeUnifiedMode?: 'page' | 'verse-by-verse' | 'tajweed' | 'tahajjud';
+  onSelectUnifiedMode?: (mode: 'page' | 'verse-by-verse' | 'tajweed' | 'tahajjud' | 'fullscreen') => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   isAudioPlaying?: boolean;
@@ -100,6 +102,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
   onToggleFocus,
   isFullScreen = false,
   onToggleFullScreen,
+  activeUnifiedMode,
+  onSelectUnifiedMode,
   onZoomIn,
   onZoomOut,
   isAudioPlaying = false,
@@ -525,6 +529,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onToggleFocus={onToggleFocus}
                 isFullScreen={isFullScreen}
                 onToggleFullScreen={onToggleFullScreen}
+                activeUnifiedMode={activeUnifiedMode}
+                onSelectUnifiedMode={onSelectUnifiedMode}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
                 isAudioPlaying={isAudioPlaying}
@@ -609,6 +615,8 @@ export const MushafFlipBook3D: React.FC<MushafFlipBook3DProps> = ({
                 onToggleFocus={onToggleFocus}
                 isFullScreen={isFullScreen}
                 onToggleFullScreen={onToggleFullScreen}
+                activeUnifiedMode={activeUnifiedMode}
+                onSelectUnifiedMode={onSelectUnifiedMode}
                 onZoomIn={onZoomIn}
                 onZoomOut={onZoomOut}
                 isAudioPlaying={isAudioPlaying}

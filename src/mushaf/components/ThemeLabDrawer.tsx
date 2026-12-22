@@ -107,6 +107,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
   onOpenAbout,
 }) => {
   const { locale, dir, formatNum } = useMushafI18n();
+  const isArabicLocale = locale === 'ar';
   const recUi = useMemo(() => getReciterUiStrings(locale), [locale]);
   const [tab, setTab] = useState<'appearance' | 'fonts' | 'audio' | 'offline'>(
     initialTab,
@@ -117,8 +118,9 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
   );
   const [reciterSearch, setReciterSearch] = useState<string>('');
   const [selectedSchools, setSelectedSchools] = useState<MushafReciterSchool[]>([]);
-  const [youngEgyptianOnly, setYoungEgyptianOnly] = useState<boolean>(false);
-  const [muallimOnly, setMuallimOnly] = useState<boolean>(false);
+  const [recitationStyle, setRecitationStyle] = useState<
+    'all' | 'murattal' | 'mujawwad' | 'muallim'
+  >('all');
   const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
   const [reciterSort, setReciterSort] = useState<MushafReciterSort>('era_asc');
   const [schoolDropdownOpen, setSchoolDropdownOpen] = useState<boolean>(false);
@@ -159,18 +161,20 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
     [favoriteReciterIds],
   );
 
+  const hasOtherSchoolsSelected =
+    selectedSchools.includes('gulf') || selectedSchools.includes('levant_maghreb');
+
   const activeSchoolFilterCount =
-    selectedSchools.length +
-    (youngEgyptianOnly ? 1 : 0) +
-    (muallimOnly ? 1 : 0);
+    (selectedSchools.includes('egyptian') ? 1 : 0) +
+    (selectedSchools.includes('saudi') ? 1 : 0) +
+    (hasOtherSchoolsSelected ? 1 : 0);
 
   const filteredReciters = useMemo(
     () =>
       filterAndSortMushafReciters(allReciters, {
         query: reciterSearch,
         selectedSchools,
-        youngEgyptianOnly,
-        muallimOnly,
+        recitationStyle,
         favoritesOnly,
         favoriteIds: favoriteReciterIds,
         sort: reciterSort,
@@ -179,20 +183,26 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
       allReciters,
       reciterSearch,
       selectedSchools,
-      youngEgyptianOnly,
-      muallimOnly,
+      recitationStyle,
       favoritesOnly,
       favoriteReciterIds,
       reciterSort,
     ],
   );
 
-  const toggleSchoolFilter = (school: MushafReciterSchool) => {
-    setSelectedSchools((prev) =>
-      prev.includes(school)
+  const toggleSchoolFilter = (school: 'egyptian' | 'saudi' | 'other') => {
+    setSelectedSchools((prev) => {
+      if (school === 'other') {
+        const active = prev.includes('gulf') || prev.includes('levant_maghreb');
+        if (active) {
+          return prev.filter((s) => s !== 'gulf' && s !== 'levant_maghreb');
+        }
+        return Array.from(new Set([...prev, 'gulf', 'levant_maghreb']));
+      }
+      return prev.includes(school)
         ? prev.filter((s) => s !== school)
-        : [...prev, school],
-    );
+        : [...prev, school];
+    });
   };
 
   if (!open) return null;
@@ -1409,11 +1419,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                           {activeSchoolFilterCount > 0 && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setSelectedSchools([]);
-                                setYoungEgyptianOnly(false);
-                                setMuallimOnly(false);
-                              }}
+                              onClick={() => setSelectedSchools([])}
                               className="text-[11px] font-bold underline cursor-pointer"
                               style={{ color: theme.secondaryAccent }}
                             >
@@ -1424,40 +1430,19 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
 
                         {[
                           {
-                            key: 'egyptian',
-                            label: recUi.schoolEgyptian,
+                            key: 'egyptian' as const,
+                            label: isArabicLocale ? 'المدرسة المصرية' : recUi.schoolEgyptian,
                             checked: selectedSchools.includes('egyptian'),
-                            onToggle: () => toggleSchoolFilter('egyptian'),
                           },
                           {
-                            key: 'saudi',
-                            label: recUi.schoolSaudi,
+                            key: 'saudi' as const,
+                            label: isArabicLocale ? 'المدرسة السعودية / الحرمين' : recUi.schoolSaudi,
                             checked: selectedSchools.includes('saudi'),
-                            onToggle: () => toggleSchoolFilter('saudi'),
                           },
                           {
-                            key: 'young-egyptian',
-                            label: recUi.schoolYoungEgyptian,
-                            checked: youngEgyptianOnly,
-                            onToggle: () => setYoungEgyptianOnly((v) => !v),
-                          },
-                          {
-                            key: 'muallim',
-                            label: recUi.schoolMuallim,
-                            checked: muallimOnly,
-                            onToggle: () => setMuallimOnly((v) => !v),
-                          },
-                          {
-                            key: 'gulf',
-                            label: recUi.schoolGulf,
-                            checked: selectedSchools.includes('gulf'),
-                            onToggle: () => toggleSchoolFilter('gulf'),
-                          },
-                          {
-                            key: 'levant_maghreb',
-                            label: recUi.schoolWorld,
-                            checked: selectedSchools.includes('levant_maghreb'),
-                            onToggle: () => toggleSchoolFilter('levant_maghreb'),
+                            key: 'other' as const,
+                            label: isArabicLocale ? 'المدارس الأخرى (الخليج والشام والمغرب)' : recUi.schoolWorld,
+                            checked: hasOtherSchoolsSelected,
                           },
                         ].map((item) => (
                           <label
@@ -1472,7 +1457,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                             <input
                               type="checkbox"
                               checked={item.checked}
-                              onChange={item.onToggle}
+                              onChange={() => toggleSchoolFilter(item.key)}
                               className="w-4 h-4 accent-[#3B5226] shrink-0"
                             />
                             <span className="truncate">{item.label}</span>
@@ -1482,7 +1467,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     )}
                   </div>
 
-                  {/* Clean 3-Option Sort Selector */}
+                  {/* Clean Chronological Sort Selector (Oldest <-> Newest) */}
                   <select
                     aria-label={recUi.sortLabel}
                     value={reciterSort === 'school_era_asc' ? 'era_asc' : reciterSort}
@@ -1500,6 +1485,35 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                     <option value="era_desc">{recUi.sortNewestFirst}</option>
                     <option value="alpha_asc">{recUi.sortAlphabetical}</option>
                   </select>
+                </div>
+
+                {/* Recitation Style Filter: All · Murattal · Mujawwad · Muallim */}
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'all', label: isArabicLocale ? 'الكل' : 'All' },
+                      { id: 'murattal', label: isArabicLocale ? 'مرتّل' : 'Murattal' },
+                      { id: 'mujawwad', label: isArabicLocale ? 'مجوّد' : 'Mujawwad' },
+                      { id: 'muallim', label: isArabicLocale ? 'معلّم' : 'Muallim' },
+                    ] as const
+                  ).map((st) => {
+                    const active = recitationStyle === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setRecitationStyle(st.id)}
+                        className="h-9 px-2 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active ? theme.accent : theme.pageBg,
+                          borderColor: active ? theme.accent : theme.surfaceBorder,
+                          color: active ? theme.pageBg : theme.uiText,
+                        }}
+                      >
+                        {st.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Filtered Reciters List with Favorite Star Checkbox on Every Row */}

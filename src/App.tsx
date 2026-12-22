@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { RouteChunkBoundary, lazyWithRetry } from './lib/lazyWithRetry';
+import { RouteChunkBoundary, SilentWidgetBoundary, lazyWithRetry } from './lib/lazyWithRetry';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CmsProvider, useCms } from './context/CmsContext';
 import { ContentProvider } from './context/ContentContext';
@@ -15,8 +15,6 @@ import { BackgroundAudioProvider } from './context/BackgroundAudioContext';
 import { LayoutShell } from './components/LayoutShell';
 import { ArabicDigitsGuard } from './components/common/ArabicDigitsGuard';
 import { ZahidLoadingLogo } from './components/common/ZahidLoadingLogo';
-import { FounderMessageModal } from './components/home/FounderMessageModal';
-import { WelcomeAuthModal } from './components/account/WelcomeAuthModal';
 import { ENCYCLOPEDIA_MAP } from './data/encyclopedias';
 import { SCHOLARS_SUMMARIES } from './data/scholarsSummary';
 import { buildCleanPath } from './lib/cleanRoutes';
@@ -75,6 +73,14 @@ const PromoCardsPage = lazyWithRetry(() =>
 );
 const GroupKhatmahPage = lazyWithRetry(() =>
   import('./pages/GroupKhatmahPage').then((m) => ({ default: m.GroupKhatmahPage }))
+);
+const FounderMessageModal = lazyWithRetry(
+  () => import('./components/home/FounderMessageModal').then((m) => ({ default: m.FounderMessageModal })),
+  { retries: 2, silentFallback: true, label: 'FounderMessage' }
+);
+const WelcomeAuthModal = lazyWithRetry(
+  () => import('./components/account/WelcomeAuthModal').then((m) => ({ default: m.WelcomeAuthModal })),
+  { retries: 2, silentFallback: true, label: 'WelcomeAuth' }
 );
 
 const RouteLoadingFallback: React.FC = () => (
@@ -256,6 +262,23 @@ const AppRouter: React.FC = () => {
   );
 };
 
+const DeferredBootModals: React.FC = () => {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), 450);
+    return () => window.clearTimeout(t);
+  }, []);
+  if (!ready) return null;
+  return (
+    <SilentWidgetBoundary widgetName="BootModals">
+      <Suspense fallback={null}>
+        <FounderMessageModal />
+        <WelcomeAuthModal />
+      </Suspense>
+    </SilentWidgetBoundary>
+  );
+};
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -269,8 +292,7 @@ export default function App() {
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>
-                  <FounderMessageModal />
-                  <WelcomeAuthModal />
+                  <DeferredBootModals />
                 </BackgroundAudioProvider>
               </AppProvider>
             </ChatbotProvider>

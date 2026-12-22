@@ -79,6 +79,10 @@ import {
 import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 import { HijriCalendarWorkspace } from '../adhkar/HijriCalendarWorkspace';
 import { ComprehensiveDuasWorkspace } from '../adhkar/ComprehensiveDuasWorkspace';
+import { DailyTasbihWorkspace } from '../worship/DailyTasbihWorkspace';
+import { PrayerTimesWorkspace } from '../worship/PrayerTimesWorkspace';
+import { DailyAdhkarWorkspace } from '../worship/DailyAdhkarWorkspace';
+import { MonthlyScheduleWorkspace } from '../worship/MonthlyScheduleWorkspace';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
 import {
   ADHKAR_OFFLINE_UI_COPY,
@@ -429,19 +433,7 @@ const VERIFIED_ADHKAR: DhikrItem[] = [
   },
 ];
 
-const TASBIH_FORMULAS = [
-  { id: 'subhan', ar: 'سُبْحَانَ اللَّهِ', en: 'SubhanAllah (Glory be to Allah)' },
-  { id: 'hamd', ar: 'الْحَمْدُ لِلَّهِ', en: 'Alhamdulillah (All praise is for Allah)' },
-  { id: 'akbar', ar: 'اللَّهُ أَكْبَرُ', en: 'Allahu Akbar (Allah is the Greatest)' },
-  { id: 'tahlil', ar: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ', en: 'La ilaha illAllah wahdahu la sharika lah' },
-  { id: 'istighfar', ar: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ', en: 'Astaghfirullah al-Adhim wa atubu ilayh' },
-  { id: 'salawat', ar: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ', en: 'Allahumma salli wa sallim ala Nabiyyina Muhammad' },
-  { id: 'hawqala', ar: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', en: 'La hawla wa la quwwata illa billah' },
-  { id: 'subhan_bihamd', ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ', en: 'SubhanAllahi wa bihamdihi, SubhanAllahil-Adhim' },
-];
-
 const ADHKAR_STORAGE_KEY = 'zahed_adhkar_daily_v2';
-const TASBIH_STORAGE_KEY = 'zahed_tasbih_daily_v2';
 
 function todayKey(): string {
   return getTodayKey();
@@ -457,32 +449,6 @@ function loadDailyAdhkarCounts(): Record<string, number> {
     // ignore
   }
   return {};
-}
-
-function loadDailyTasbihState(): { current: number; todayTotal: number; formulaId: string; target: number } {
-  try {
-    const raw = localStorage.getItem(TASBIH_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as {
-        day?: string;
-        current?: number;
-        todayTotal?: number;
-        formulaId?: string;
-        target?: number;
-      };
-      if (parsed.day === todayKey()) {
-        return {
-          current: Number(parsed.current || 0),
-          todayTotal: Number(parsed.todayTotal || 0),
-          formulaId: parsed.formulaId || 'subhan',
-          target: Number(parsed.target ?? 33),
-        };
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return { current: 0, todayTotal: 0, formulaId: 'subhan', target: 33 };
 }
 
 interface LiveAdhkarReaderProps {
@@ -518,16 +484,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
 
   // Tactile Press-and-Release Color States (press -> highlight color, release -> revert)
   const [pressedDhikrId, setPressedDhikrId] = useState<string | null>(null);
-  const [tasbihPressed, setTasbihPressed] = useState<boolean>(false);
   const [pressedTaskId, setPressedTaskId] = useState<string | null>(null);
-
-  // Tasbih state
-  const initTasbih = useMemo(() => loadDailyTasbihState(), []);
-  const [tasbihFormulaId, setTasbihFormulaId] = useState<string>(initTasbih.formulaId);
-  const [customDhikr, setCustomDhikr] = useState<string>('');
-  const [tasbihTarget, setTasbihTarget] = useState<number>(initTasbih.target); // 0 = open
-  const [tasbihCurrent, setTasbihCurrent] = useState<number>(initTasbih.current);
-  const [tasbihTodayTotal, setTasbihTodayTotal] = useState<number>(initTasbih.todayTotal);
 
   // Daily Worship Tasks state
   const [tasksState, setTasksState] = useState<DailyTasksState>(() => loadDailyTasksState());
@@ -600,24 +557,6 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
       // ignore
     }
   }, [counts]);
-
-  // Persist daily Tasbih state
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        TASBIH_STORAGE_KEY,
-        JSON.stringify({
-          day: todayKey(),
-          current: tasbihCurrent,
-          todayTotal: tasbihTodayTotal,
-          formulaId: tasbihFormulaId,
-          target: tasbihTarget,
-        })
-      );
-    } catch {
-      // ignore
-    }
-  }, [tasbihCurrent, tasbihTodayTotal, tasbihFormulaId, tasbihTarget]);
 
   // Persist daily tasks
   useEffect(() => {
@@ -721,19 +660,6 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
   };
 
   // Voice pronunciation is handled by SpeakArabicButton & offlineSpeechService
-
-  const handleTapTasbih = () => {
-    unlockAudioContext();
-    const nextCount = tasbihCurrent + 1;
-    const hitTarget = tasbihTarget > 0 && nextCount === tasbihTarget;
-    if (prefs.soundEnabled) {
-      if (hitTarget) playCompletionChime();
-      else playBeadTick('bead');
-    }
-    triggerGentleVibration(prefs.vibrateEnabled, hitTarget ? [30, 40, 30] : 15);
-    setTasbihCurrent(nextCount);
-    setTasbihTodayTotal((t) => t + 1);
-  };
 
   // Daily Tasks Actions
   const completedTasksCount = useMemo(
@@ -1020,11 +946,6 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
     setOfflinePack(null);
   };
 
-  const activeTasbihFormula =
-    TASBIH_FORMULAS.find((f) => f.id === tasbihFormulaId) || TASBIH_FORMULAS[0];
-  const tasbihProgressPct =
-    tasbihTarget > 0 ? Math.min(100, Math.round((tasbihCurrent / tasbihTarget) * 100)) : 100;
-
   const canSpeak = speechSnap.supported;
 
   const PRAYER_NAMES: Record<
@@ -1043,6 +964,20 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
   const remMins = Math.floor((nextPrayer.remainingSeconds % 3600) / 60);
   const remSecs = nextPrayer.remainingSeconds % 60;
   const countdownClock = `${String(remHours).padStart(2, '0')}:${String(remMins).padStart(2, '0')}:${String(remSecs).padStart(2, '0')}`;
+
+  const delegatedMode: string = mode;
+  if (delegatedMode === 'tasbih') {
+    return <DailyTasbihWorkspace />;
+  }
+  if (delegatedMode === 'prayer') {
+    return <PrayerTimesWorkspace />;
+  }
+  if (delegatedMode === 'adhkar') {
+    return <DailyAdhkarWorkspace />;
+  }
+  if (delegatedMode === 'hijri') {
+    return <MonthlyScheduleWorkspace />;
+  }
 
   return (
     <section className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] overflow-hidden">
@@ -1144,6 +1079,10 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
               onClick={() => {
                 unlockAudioContext();
                 if (prefs.soundEnabled) playBeadTick('soft');
+                if (tabItem.id === 'tasbih') {
+                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                  return;
+                }
                 setMode(tabItem.id);
               }}
               className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer truncate ${
@@ -1411,164 +1350,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
         </div>
       )}
 
-      {/* =================================================================
-          MODE 2: SMART ELECTRONIC TASBIH (Press-Color Ring + Realistic Bead Click)
-          ================================================================= */}
-      {mode === 'tasbih' && (
-        <div className="p-4 sm:p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-primary)] block">
-                {isAr ? 'اختر صيغة الذكر' : 'Select Dhikr Formula'}
-              </label>
-              <select
-                value={tasbihFormulaId}
-                onChange={(e) => {
-                  setTasbihFormulaId(e.target.value);
-                  setTasbihCurrent(0);
-                }}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)]"
-              >
-                {TASBIH_FORMULAS.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {isAr ? f.ar : f.en}
-                  </option>
-                ))}
-                <option value="custom">{isAr ? 'ذكر خاص أكتبه بنفسي...' : 'Custom Dhikr...'}</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[var(--text-primary)] block">
-                {isAr ? 'الهدف (العدّاد)' : 'Target Count'}
-              </label>
-              <select
-                value={tasbihTarget}
-                onChange={(e) => setTasbihTarget(Number(e.target.value))}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm font-semibold text-[var(--text-primary)]"
-              >
-                <option value={33}>{isAr ? '٣٣ تسبيحة' : '33 times'}</option>
-                <option value={100}>{isAr ? '١٠٠ تسبيحة' : '100 times'}</option>
-                <option value={1000}>{isAr ? '١٠٠٠ تسبيحة' : '1,000 times'}</option>
-                <option value={0}>{isAr ? 'عدّ مفتوح (بدون حد)' : 'Open count'}</option>
-              </select>
-            </div>
-          </div>
-
-          {tasbihFormulaId === 'custom' && (
-            <div className="max-w-md mx-auto">
-              <input
-                type="text"
-                value={customDhikr}
-                onChange={(e) => setCustomDhikr(e.target.value)}
-                placeholder={isAr ? 'اكتب الذكر الذي تريد التسبيح به...' : 'Type your Dhikr here...'}
-                className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] text-center"
-              />
-            </div>
-          )}
-
-          {/* Active Dhikr Text + Press-Color Luminous Tap Ring */}
-          <div className="flex flex-col items-center gap-5 py-2">
-            <p className="font-scripture text-2xl sm:text-3xl text-center text-[var(--text-primary)] leading-relaxed max-w-xl">
-              {tasbihFormulaId === 'custom'
-                ? customDhikr.trim() || (isAr ? 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ' : 'SubhanAllah')
-                : isAr
-                  ? activeTasbihFormula.ar
-                  : activeTasbihFormula.en}
-            </p>
-
-            <button
-              type="button"
-              onPointerDown={() => setTasbihPressed(true)}
-              onPointerUp={() => setTasbihPressed(false)}
-              onPointerLeave={() => setTasbihPressed(false)}
-              onPointerCancel={() => setTasbihPressed(false)}
-              onClick={handleTapTasbih}
-              aria-label={isAr ? 'اضغط للتسبيح' : 'Tap to count Tasbih'}
-              className={`relative w-52 h-52 sm:w-60 sm:h-60 rounded-full flex flex-col items-center justify-center border-2 transition-all duration-100 cursor-pointer select-none ${
-                tasbihPressed
-                  ? 'bg-[var(--zahed-gold)] border-[var(--zahed-gold)] text-[var(--zahed-midnight)] scale-95 shadow-2xl ring-8 ring-[var(--zahed-gold)]/30'
-                  : 'bg-[var(--bg-canvas)] border-[var(--accent-gold-line)] shadow-lg'
-              }`}
-            >
-              <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 120 120">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="54"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                  className={tasbihPressed ? 'text-black/15' : 'text-[var(--border-hairline)]'}
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="54"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray={339.29}
-                  strokeDashoffset={339.29 - (339.29 * tasbihProgressPct) / 100}
-                  className={
-                    tasbihPressed
-                      ? 'text-[var(--zahed-petrol)] transition-all duration-100'
-                      : tasbihTarget > 0 && tasbihCurrent >= tasbihTarget
-                        ? 'text-emerald-600 transition-all duration-200'
-                        : 'text-[var(--zahed-gold)] transition-all duration-200'
-                  }
-                />
-              </svg>
-
-              <span
-                className={`text-4xl sm:text-5xl font-bold tabular-nums transition-colors ${
-                  tasbihPressed
-                    ? 'text-[var(--zahed-midnight)]'
-                    : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
-                }`}
-              >
-                {tasbihCurrent}
-              </span>
-              {tasbihTarget > 0 && (
-                <span
-                  className={`text-xs font-semibold tabular-nums mt-1 ${
-                    tasbihPressed ? 'text-[var(--zahed-midnight)]/80' : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  {isAr ? `من ${tasbihTarget}` : `of ${tasbihTarget}`}
-                </span>
-              )}
-              <span
-                className={`text-[11px] font-bold mt-2 ${
-                  tasbihPressed ? 'text-[var(--zahed-midnight)]' : 'text-[var(--accent-secondary)]'
-                }`}
-              >
-                {isAr ? 'اضغط هنا للتسبيح' : 'Tap to count'}
-              </span>
-            </button>
-
-            <div className="flex items-center gap-4 text-xs">
-              <span className="font-bold text-[var(--text-secondary)] tabular-nums">
-                {isAr
-                  ? `إجمالي تسبيحاتك اليوم: ${tasbihTodayTotal}`
-                  : `Today's total: ${tasbihTodayTotal}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (prefs.soundEnabled) playBeadTick('soft');
-                  setTasbihCurrent(0);
-                }}
-                className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:bg-[var(--zahed-gold)]/20 inline-flex items-center gap-1.5 font-semibold cursor-pointer transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تصفير الدورة' : 'Reset'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Tasbih mode is fully replaced by the standalone DailyTasbihWorkspace */}
 
       {/* =================================================================
           MODE 3: DAILY WORSHIP TASKS & REMINDERS ("مهامي اليومية")

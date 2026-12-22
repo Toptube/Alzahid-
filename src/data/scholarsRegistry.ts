@@ -8,9 +8,39 @@ import { SCHOLARS_11_12 } from './scholars11_12';
 import { SCHOLAR_13_TAYEB } from './scholar13_tayeb';
 import { SCHOLARS_14_15 } from './scholars14_15';
 import { SCHOLARS_16_18 } from './scholars16_18';
+import { IMAM_SHAFII_SCHOLAR_ENCYCLOPEDIA } from './kitabAlUmmData';
+import { GHAZALI_EXTRA_SCHOLAR_VOLUMES } from './ghazaliCompleteEncyclopediaData';
+import { loc8 } from './scholarsHelpers';
+
+const ENRICHED_SCHOLARS_11_12: ScholarEncyclopedia[] = SCHOLARS_11_12.map((scholar) => {
+  if (scholar.id !== 'abu-hamid-ghazali') return scholar;
+  return {
+    ...scholar,
+    categories: Array.from(new Set([...scholar.categories, 'fiqh'])),
+    epithet: loc8(
+      'مجدّد القرن الخامس الهجري · صاحب «إحياء علوم الدين» وثلاثية الشافعية «البسيط والوسيط والوجيز» و«المستصفى»',
+      'Reviver of the 5th Century AH · Author of “Ihya’ Ulum al-Din”, the Shafi‘i Trilogy “Al-Basit, Al-Wasit, Al-Wajiz” & “Al-Mustasfa”',
+      'Rénovateur du Ve siècle · Auteur de « Ihyâ’ ‘Ulûm al-Dîn », de la trilogie « Al-Basît, Al-Wasît, Al-Wajîz » et d’« Al-Mustasfâ »',
+      'Vernieuwer van de 5e eeuw H · Auteur van Ihya’ Ulum al-Din, Al-Basit, Al-Wasit, Al-Wajiz & Al-Mustasfa',
+      'Erneuerer des 5. Jh. n. H. · Autor von Ihya’ Ulum al-Din, Al-Basit, Al-Wasit, Al-Wajiz & Al-Mustasfa',
+      '5. Yüzyıl Müceddidi · İhyâu Ulûmi’d-Dîn, el-Basît/el-Vasît/el-Vecîz ve el-Mustasfâ Müellifi',
+      'Mujaddid Abad ke-5 H · Penulis Ihya’ Ulumuddin, Al-Basith/Al-Wasith/Al-Wajiz & Al-Mustashfa',
+      'Rinnovatore del V secolo · Autore di Ihya’ Ulum al-Din, Al-Basit, Al-Wasit, Al-Wajiz e Al-Mustasfa'
+    ),
+    landmarkWorksAr: [
+      ...scholar.landmarkWorksAr,
+      'البسيط والوسيط والوجيز في الفقه الشافعي (الثلاثية الفقهية الكبرى)',
+    ],
+    landmarkWorksEn: [
+      ...scholar.landmarkWorksEn,
+      'Al-Basit, Al-Wasit & Al-Wajiz in Shafi‘i Jurisprudence (The Great Fiqh Trilogy)',
+    ],
+    volumes: [...scholar.volumes, ...GHAZALI_EXTRA_SCHOLAR_VOLUMES],
+  };
+});
 
 /**
- * Extensible Grand Scholars' Library Registry (18 Al-Azhar / Sunni verified encyclopedias).
+ * Extensible Grand Scholars' Library Registry (19 Al-Azhar / Sunni verified encyclopedias).
  * Additional scholar modules can be appended here cleanly at any time.
  */
 export const SCHOLARS_ENCYCLOPEDIAS: ScholarEncyclopedia[] = [
@@ -20,7 +50,8 @@ export const SCHOLARS_ENCYCLOPEDIAS: ScholarEncyclopedia[] = [
   ...SCHOLARS_05_06,
   ...SCHOLARS_07_08,
   ...SCHOLARS_09_10,
-  ...SCHOLARS_11_12,
+  IMAM_SHAFII_SCHOLAR_ENCYCLOPEDIA,
+  ...ENRICHED_SCHOLARS_11_12,
   ...SCHOLARS_14_15,
   ...SCHOLARS_16_18,
 ].sort((a, b) => a.order - b.order);
