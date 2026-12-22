@@ -225,27 +225,90 @@ export function hasVerbatimTranscript(episodeId: string): boolean {
 
 const transcriptCache = new Map<string, EpisodeVerbatimTranscript>();
 
+interface CompactBundleParagraph {
+  t: string;
+  h?: 1;
+  s: number;
+  e: number;
+}
+
+interface CompactBundleEpisode {
+  src: string;
+  w: number;
+  p: CompactBundleParagraph[];
+}
+
+type CompactTranscriptBundle = Record<string, CompactBundleEpisode>;
+
+let cachedBundle: CompactTranscriptBundle | null = null;
+let bundlePromise: Promise<CompactTranscriptBundle | null> | null = null;
+
+async function loadTranscriptBundle(): Promise<CompactTranscriptBundle | null> {
+  if (cachedBundle) return cachedBundle;
+  if (!bundlePromise) {
+    bundlePromise = (async (): Promise<CompactTranscriptBundle | null> => {
+      try {
+        if (typeof DecompressionStream !== 'undefined') {
+          const res = await fetch('/data/signs-transcripts/bundle.bin');
+          if (res.ok && res.body) {
+            const decompressed = res.body.pipeThrough(new DecompressionStream('gzip'));
+            const text = await new Response(decompressed).text();
+            const parsed = JSON.parse(text) as CompactTranscriptBundle;
+            if (parsed && typeof parsed === 'object') {
+              cachedBundle = parsed;
+              return parsed;
+            }
+          }
+        }
+        const fallbackRes = await fetch('/api/signs-transcripts/bundle');
+        if (fallbackRes.ok) {
+          const parsed = (await fallbackRes.json()) as CompactTranscriptBundle;
+          if (parsed && typeof parsed === 'object') {
+            cachedBundle = parsed;
+            return parsed;
+          }
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return bundlePromise;
+}
+
+function hydrateEpisode(
+  episodeId: string,
+  compact: CompactBundleEpisode
+): EpisodeVerbatimTranscript {
+  const paragraphs: SyncedTranscriptParagraph[] = compact.p.map((item) => ({
+    text: item.t,
+    isHeading: item.h === 1,
+    startRatio: item.s,
+    endRatio: item.e,
+  }));
+  return {
+    episodeId,
+    isVerbatim: true,
+    sourceAr: compact.src,
+    wordCount: compact.w,
+    paragraphCount: paragraphs.length,
+    paragraphs,
+  };
+}
+
 export async function loadEpisodeVerbatimTranscript(
   episodeId: string
 ): Promise<EpisodeVerbatimTranscript | null> {
   if (!hasVerbatimTranscript(episodeId)) return null;
   const cached = transcriptCache.get(episodeId);
   if (cached) return cached;
-  try {
-    const res = await fetch('/data/signs-transcripts/' + encodeURIComponent(episodeId) + '.json');
-    if (!res.ok) return null;
-    const data = (await res.json()) as EpisodeVerbatimTranscript;
-    transcriptCache.set(episodeId, data);
-    return data;
-  } catch {
-    return null;
-  }
-}
-
-interface CompactTranscriptIndexEntry {
-  id: string;
-  w: number;
-  p: Array<{ i: number; r: number; t: string }>;
+  const bundle = await loadTranscriptBundle();
+  const compact = bundle?.[episodeId];
+  if (!compact) return null;
+  const hydrated = hydrateEpisode(episodeId, compact);
+  transcriptCache.set(episodeId, hydrated);
+  return hydrated;
 }
 
 export interface VerbatimTranscriptSearchHit {
@@ -256,9 +319,6 @@ export interface VerbatimTranscriptSearchHit {
   matchScore: number;
 }
 
-let cachedSearchIndex: CompactTranscriptIndexEntry[] | null = null;
-let searchIndexPromise: Promise<CompactTranscriptIndexEntry[] | null> | null = null;
-
 function normalizeArabicFast(input: string): string {
   return input
     .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
@@ -268,23 +328,6 @@ function normalizeArabicFast(input: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
-}
-
-async function loadVerbatimSearchIndex(): Promise<CompactTranscriptIndexEntry[] | null> {
-  if (cachedSearchIndex) return cachedSearchIndex;
-  if (!searchIndexPromise) {
-    searchIndexPromise = fetch('/data/signs-transcripts/search-index.json')
-      .then((res) => (res.ok ? (res.json() as Promise<CompactTranscriptIndexEntry[]>) : null))
-      .then((data) => {
-        if (Array.isArray(data)) {
-          cachedSearchIndex = data;
-          return data;
-        }
-        return null;
-      })
-      .catch(() => null);
-  }
-  return searchIndexPromise;
 }
 
 /**
@@ -298,8 +341,8 @@ export async function searchVerbatimTranscripts(
   const normQ = normalizeArabicFast(query);
   if (normQ.length < 2) return [];
 
-  const index = await loadVerbatimSearchIndex();
-  if (!index) return [];
+  const bundle = await loadTranscriptBundle();
+  if (!bundle) return [];
 
   const tokens = normQ.split(' ').filter((tok) => tok.length >= 2);
   if (tokens.length === 0) return [];
@@ -308,9 +351,10 @@ export async function searchVerbatimTranscripts(
   const limit = options?.limit ?? 24;
   const hits: VerbatimTranscriptSearchHit[] = [];
 
-  for (const lecture of index) {
+  for (const [episodeId, lecture] of Object.entries(bundle)) {
     let lectureHitCount = 0;
-    for (const para of lecture.p) {
+    for (let idx = 0; idx < lecture.p.length; idx += 1) {
+      const para = lecture.p[idx];
       const normText = normalizeArabicFast(para.t);
       const hasExact = normText.includes(normQ);
       if (exactPhrase && !hasExact) continue;
@@ -332,9 +376,9 @@ export async function searchVerbatimTranscripts(
 
       if (score > 0) {
         hits.push({
-          episodeId: lecture.id,
-          paragraphIndex: para.i,
-          startRatio: para.r,
+          episodeId,
+          paragraphIndex: idx,
+          startRatio: para.s,
           excerpt: para.t.length > 260 ? `${para.t.slice(0, 260).trim()}…` : para.t,
           matchScore: score,
         });

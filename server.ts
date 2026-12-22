@@ -5,6 +5,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { Readable } from 'stream';
+import zlib from 'zlib';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
@@ -3288,6 +3289,27 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
   // 9. Yaqeen & Al-Azhar Live Encyclopedias, Book Reader (Turath/Bayan/Archive/Rushdy/Itqan) & Quran Audio Stream
   registerYaqeenAtlasRoutes(app);
 
+  // 10. Verbatim Transcripts Bundle Fallback (for browsers without DecompressionStream)
+  app.get('/api/signs-transcripts/bundle', (_req, res) => {
+    try {
+      const distPath = path.resolve(process.cwd(), 'dist/data/signs-transcripts/bundle.bin');
+      const pubPath = path.resolve(process.cwd(), 'public/data/signs-transcripts/bundle.bin');
+      const target = fs.existsSync(distPath) ? distPath : pubPath;
+      if (!fs.existsSync(target)) {
+        res.status(404).json({ ok: false });
+        return;
+      }
+      const raw = zlib.gunzipSync(fs.readFileSync(target));
+      res
+        .status(200)
+        .setHeader('Content-Type', 'application/json; charset=utf-8')
+        .setHeader('Cache-Control', 'public, max-age=604800')
+        .send(raw);
+    } catch {
+      res.status(500).json({ ok: false });
+    }
+  });
+
   // Mount static dist in production or npm start (or automatically if vite dev server is not installed), else Vite dev middleware
   const distDir = path.resolve(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
@@ -3464,7 +3486,7 @@ export class ErrorOverlay {}
   }
 
   const MISSING_ASSET_PATH_RE =
-    /^\/(?:assets|src|node_modules|@)\b|\.(?:m?js|cjs|tsx?|css|map|json|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|mp3|wav|ogg|mp4|webmanifest)$/i;
+    /^\/(?:assets|src|node_modules|@)\b|\.(?:m?js|cjs|tsx?|css|map|json|bin|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|mp3|wav|ogg|mp4|webmanifest)$/i;
 
   app.get('*', async (req, res, next) => {
     if (req.originalUrl.startsWith('/api/')) {

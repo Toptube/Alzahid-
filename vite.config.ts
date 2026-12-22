@@ -136,6 +136,10 @@ export default defineConfig(({command}) => {
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
+        'firebase/app': '@firebase/app',
+        'firebase/auth': '@firebase/auth',
+        'firebase/firestore': '@firebase/firestore',
+        'firebase/storage': '@firebase/storage',
       },
     },
     server: {

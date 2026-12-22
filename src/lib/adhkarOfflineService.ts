@@ -139,7 +139,7 @@ export function loadAdhkarOfflinePackStatus(): AdhkarOfflinePackStatus | null {
       adhkarCount: typeof parsed.adhkarCount === 'number' ? parsed.adhkarCount : 0,
       seasonsCount: typeof parsed.seasonsCount === 'number' ? parsed.seasonsCount : HIJRI_OCCASIONS.length,
       adhanCached: Boolean(parsed.adhanCached),
-      adhanVoiceId: (parsed.adhanVoiceId as AdhanVoiceId) || 'egypt_refaat',
+      adhanVoiceId: (parsed.adhanVoiceId as AdhanVoiceId) || 'refaat',
     };
   } catch {
     return null;
