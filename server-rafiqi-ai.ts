@@ -255,8 +255,37 @@ async function callTier1Gemini(
   }
 }
 
+function extractTaygosReplyText(raw: unknown): string {
+  if (!raw || typeof raw !== 'object') return '';
+  const obj = raw as Record<string, unknown>;
+  const directChoices = obj.choices as Array<{ message?: { content?: string }; text?: string }> | undefined;
+  const nestedData = obj.data as Record<string, unknown> | undefined;
+  const nestedChoices = nestedData?.choices as Array<{ message?: { content?: string }; text?: string }> | undefined;
+  const candidates: unknown[] = [
+    directChoices?.[0]?.message?.content,
+    directChoices?.[0]?.text,
+    nestedChoices?.[0]?.message?.content,
+    nestedChoices?.[0]?.text,
+    obj.output_text,
+    obj.reply,
+    obj.output,
+    obj.text,
+    obj.content,
+    nestedData?.output_text,
+    nestedData?.reply,
+    nestedData?.output,
+    nestedData?.text,
+    nestedData?.content,
+    nestedData?.message,
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim();
+  }
+  return '';
+}
+
 /**
- * Tier 2: Taygos AI Gateway (OpenAI-compatible /chat/completions + gateway fallback)
+ * Tier 2: Taygos AI Gateway (OpenAI-compatible /chat/completions + native Taygos gateway fallback)
  * Reads strictly from server-side process.env variables.
  */
 async function callTier2Taygos(
@@ -304,7 +333,7 @@ async function callTier2Taygos(
 
   for (const endpoint of candidateEndpoints) {
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 14000);
+    const timer = setTimeout(() => ac.abort(), 20000);
     try {
       const resp = await fetch(endpoint, {
         method: 'POST',
@@ -319,27 +348,9 @@ async function callTier2Taygos(
       });
 
       if (!resp.ok) continue;
-      const data = (await resp.json()) as {
-        choices?: Array<{ message?: { content?: string }; text?: string }>;
-        reply?: string;
-        output?: string;
-        output_text?: string;
-        text?: string;
-        content?: string;
-      };
-
-      const extracted =
-        data?.choices?.[0]?.message?.content ||
-        data?.choices?.[0]?.text ||
-        data?.output_text ||
-        data?.reply ||
-        data?.output ||
-        data?.text ||
-        data?.content ||
-        '';
-
-      const trimmed = typeof extracted === 'string' ? extracted.trim() : '';
-      if (trimmed) return trimmed;
+      const data = (await resp.json()) as unknown;
+      const extracted = extractTaygosReplyText(data);
+      if (extracted) return extracted;
     } catch {
       // Try next Taygos endpoint or silently fall through to Tier 3 local engine
     } finally {
@@ -404,17 +415,8 @@ export async function callTaygosJsonFallback(
         signal: ac.signal,
       });
       if (!resp.ok) continue;
-      const data = (await resp.json()) as {
-        choices?: Array<{ message?: { content?: string }; text?: string }>;
-        output_text?: string;
-        text?: string;
-      };
-      const raw =
-        data?.choices?.[0]?.message?.content ||
-        data?.choices?.[0]?.text ||
-        data?.output_text ||
-        data?.text ||
-        '';
+      const data = (await resp.json()) as unknown;
+      const raw = extractTaygosReplyText(data);
       const cleaned = raw
         .trim()
         .replace(/^```(?:json)?\s*/i, '')

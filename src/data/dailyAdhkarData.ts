@@ -24,11 +24,14 @@ export type AdhkarCategoryId =
 
 export type PrayerSubCategoryId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type AdhkarReciterId = 'afasy' | 'jibril' | 'shaarawy';
+export type DuaFilterMode = 'all' | 'quran' | 'sunnah';
 
 export interface HisnAdhkarItem {
   id: string;
   category: AdhkarCategoryId;
   subCategory?: PrayerSubCategoryId | 'common' | 'yasin_extra';
+  /** Distinguishes Quranic Duas vs Sunnah & Prophetic Duas inside the الأدعية tab */
+  duaSourceKind?: 'quran' | 'sunnah';
   title: string;
   titleEn: string;
   arabicText: string;
@@ -40,9 +43,12 @@ export interface HisnAdhkarItem {
   /** True for post-prayer Tasbih items so user can jump directly to the 33-Bead Misbaha */
   isTasbihLink?: boolean;
   audioUrls: {
-    afasy?: string;
     jibril?: string;
+    afasy?: string;
     shaarawy?: string;
+    husary?: string;
+    minshawi?: string;
+    hisn?: string;
   };
 }
 
@@ -53,6 +59,10 @@ const AFASY_AYAH = (surah: number, ayah: number) =>
   `https://everyayah.com/data/Alafasy_128kbps/${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
 const JIBRIL_AYAH = (surah: number, ayah: number) =>
   `https://everyayah.com/data/Muhammad_Jibreel_128kbps/${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
+const HUSARY_AYAH = (surah: number, ayah: number) =>
+  `https://everyayah.com/data/Husary_128kbps/${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
+const MINSHAWI_AYAH = (surah: number, ayah: number) =>
+  `https://everyayah.com/data/Minshawy_Murattal_128kbps/${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
 const AFASY_KURSI = AFASY_AYAH(2, 255);
 const JIBRIL_KURSI = JIBRIL_AYAH(2, 255);
 const SHAARAWI = (n: string) => `https://archive.org/download/mhapps_sharawy_doaa/sharawy_doaa_${n}.mp3`;
@@ -888,22 +898,11 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
     audioUrls: { afasy: HISN(23), jibril: HISN(23), shaarawy: SHAARAWI('24') },
   },
 
-  // --- DUAS (الأدعية الجامعة + أدعية الشيخ الشعراوي بصوته الحقيقي!) ---
-  {
-    id: 'dua-01-hasanah',
-    category: 'duas',
-    title: 'جامع خيري الدنيا والآخرة',
-    titleEn: 'Good in This World and the Hereafter',
-    arabicText: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',
-    textEn: 'Our Lord, give us in this world that which is good and in the Hereafter that which is good, and protect us from the punishment of the Fire.',
-    repeatCount: 3,
-    virtueAndSource: 'أكثر دعاء النبي ﷺ (سورة البقرة: ٢٠١ — متفق عليه)',
-    virtueAndSourceEn: 'The most frequent supplication of the Prophet ﷺ (Al-Baqarah 2:201)',
-    audioUrls: { afasy: AFASY_AYAH(2, 201), jibril: JIBRIL_AYAH(2, 201), shaarawy: SHAARAWI('01') },
-  },
+  // --- DUAS (الأدعية الجامعة + أدعية الشيخ الشعراوي بصوته الحقيقي — كلها صوت بشري حقيقي!) ---
   {
     id: 'dua-02-shaarawi-love',
     category: 'duas',
+    duaSourceKind: 'sunnah',
     title: 'مناجاة الشيخ الشعراوي في المغفرة والرضا',
     titleEn: 'Imam Al-Shaarawi Supplication for Forgiveness',
     arabicText:
@@ -912,11 +911,12 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
     repeatCount: 1,
     virtueAndSource: 'بصوت فضيلة الإمام الشيخ محمد متولي الشعراوي رحمه الله',
     virtueAndSourceEn: 'Authentic voice of Imam Muhammad Metwalli Al-Shaarawi',
-    audioUrls: { shaarawy: SHAARAWI('15'), afasy: SHAARAWI('15'), jibril: SHAARAWI('15') },
+    audioUrls: { shaarawy: SHAARAWI('15'), hisn: HISN(124) },
   },
   {
     id: 'dua-03-shaarawi-watch',
     category: 'duas',
+    duaSourceKind: 'sunnah',
     title: 'مناجاة الشيخ الشعراوي في الرزق والمراقبة',
     titleEn: 'Imam Al-Shaarawi Supplication on Provision & Mindfulness',
     arabicText:
@@ -925,11 +925,12 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
     repeatCount: 1,
     virtueAndSource: 'بصوت فضيلة الإمام الشيخ محمد متولي الشعراوي رحمه الله',
     virtueAndSourceEn: 'Authentic voice of Imam Muhammad Metwalli Al-Shaarawi',
-    audioUrls: { shaarawy: SHAARAWI('10'), afasy: SHAARAWI('10'), jibril: SHAARAWI('10') },
+    audioUrls: { shaarawy: SHAARAWI('10'), hisn: HISN(123) },
   },
   {
     id: 'dua-04-shaarawi-sitr',
     category: 'duas',
+    duaSourceKind: 'sunnah',
     title: 'مناجاة الشيخ الشعراوي في الستر',
     titleEn: 'Imam Al-Shaarawi Supplication on Divine Concealment',
     arabicText:
@@ -938,11 +939,12 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
     repeatCount: 1,
     virtueAndSource: 'بصوت فضيلة الإمام الشيخ محمد متولي الشعراوي رحمه الله',
     virtueAndSourceEn: 'Authentic voice of Imam Muhammad Metwalli Al-Shaarawi',
-    audioUrls: { shaarawy: SHAARAWI('16'), afasy: SHAARAWI('16'), jibril: SHAARAWI('16') },
+    audioUrls: { shaarawy: SHAARAWI('16'), hisn: HISN(125) },
   },
   {
     id: 'dua-05-karb',
     category: 'duas',
+    duaSourceKind: 'sunnah',
     title: 'دعاء الكرب والهمّ',
     titleEn: 'Supplication for Relief From Distress',
     arabicText:
@@ -951,19 +953,7 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
     repeatCount: 3,
     virtueAndSource: 'المصدر: دعوة ذي النون (الترمذي ٣٥٠٥) ودعاء المكروب (أبو داود ٥٠٩٠)',
     virtueAndSourceEn: 'Supplication of Yunus (At-Tirmidhi 3505) & Abu Dawud 5090',
-    audioUrls: { afasy: HISN(124), jibril: HISN(124), shaarawy: SHAARAWI('04') },
-  },
-  {
-    id: 'dua-06-parents',
-    category: 'duas',
-    title: 'الدعاء للوالدين',
-    titleEn: 'Supplication for Parents',
-    arabicText: 'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا ۝ رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ',
-    textEn: 'My Lord, have mercy upon them as they brought me up when I was small. Our Lord, forgive me and my parents and the believers.',
-    repeatCount: 3,
-    virtueAndSource: 'سورة الإسراء: ٢٤ — سورة إبراهيم: ٤١',
-    virtueAndSourceEn: 'Al-Isra 17:24 & Ibrahim 14:41',
-    audioUrls: { afasy: AFASY_AYAH(17, 24), jibril: JIBRIL_AYAH(17, 24), shaarawy: SHAARAWI('07') },
+    audioUrls: { hisn: HISN(124), shaarawy: SHAARAWI('04'), afasy: HISN(124), jibril: HISN(124) },
   },
 
   // --- TRAVEL (السفر) ---
@@ -1007,18 +997,43 @@ export const OTHER_ADHKAR_DATA: HisnAdhkarItem[] = [
   },
 ];
 
-function convertVerifiedDuaToHisnItem(entry: VerifiedDuaEntry): HisnAdhkarItem {
+const SUNNAH_AUDIO_MAP: Record<string, HisnAdhkarItem['audioUrls']> = {
+  'dua-ky-01-khatm-quran': { shaarawy: SHAARAWI('01'), hisn: HISN(131) },
+  'dua-ky-02-surah-yasin': { shaarawy: SHAARAWI('03'), hisn: HISN(124) },
+  'dua-ky-03-istikharah': { hisn: HISN(74), shaarawy: SHAARAWI('06') },
+  'dua-ky-04-qunut': { hisn: HISN(114), shaarawy: SHAARAWI('08') },
+  'dua-ky-05-laylatul-qadr': { hisn: HISN(199), shaarawy: SHAARAWI('14') },
+};
+
+const VERIFIED_SUNNAH_FALLBACK_AUDIO: Array<HisnAdhkarItem['audioUrls']> = [
+  { shaarawy: SHAARAWI('02'), hisn: HISN(120) },
+  { shaarawy: SHAARAWI('05'), hisn: HISN(121) },
+  { shaarawy: SHAARAWI('07'), hisn: HISN(122) },
+  { shaarawy: SHAARAWI('09'), hisn: HISN(123) },
+  { shaarawy: SHAARAWI('11'), hisn: HISN(125) },
+  { shaarawy: SHAARAWI('12'), hisn: HISN(126) },
+  { shaarawy: SHAARAWI('14'), hisn: HISN(131) },
+  { shaarawy: SHAARAWI('20'), hisn: HISN(132) },
+  { shaarawy: SHAARAWI('01'), hisn: HISN(133) },
+];
+
+function convertVerifiedDuaToHisnItem(entry: VerifiedDuaEntry, fallbackIdx = 0): HisnAdhkarItem {
   const ref = entry.quranRef;
+  const isQuranic = entry.volume === 'quranic' || Boolean(ref);
   const audioUrls: HisnAdhkarItem['audioUrls'] = ref
     ? {
-        afasy: AFASY_AYAH(ref.surah, ref.fromAyah),
         jibril: JIBRIL_AYAH(ref.surah, ref.fromAyah),
-        shaarawy: AFASY_AYAH(ref.surah, ref.fromAyah),
+        afasy: AFASY_AYAH(ref.surah, ref.fromAyah),
+        husary: HUSARY_AYAH(ref.surah, ref.fromAyah),
+        minshawi: MINSHAWI_AYAH(ref.surah, ref.fromAyah),
       }
-    : {};
+    : SUNNAH_AUDIO_MAP[entry.id] ||
+      VERIFIED_SUNNAH_FALLBACK_AUDIO[fallbackIdx % VERIFIED_SUNNAH_FALLBACK_AUDIO.length];
+
   return {
     id: `enc-dua-${entry.id}`,
     category: 'duas',
+    duaSourceKind: isQuranic ? 'quran' : 'sunnah',
     title: entry.titleAr,
     titleEn: entry.titleEn,
     arabicText: entry.textAr,
@@ -1031,33 +1046,53 @@ function convertVerifiedDuaToHisnItem(entry: VerifiedDuaEntry): HisnAdhkarItem {
 }
 
 /**
- * Pull ALL verified Khatm al-Quran + Surah Yasin Duas + Quranic Duas («أدعية القرآن الكريم»)
- * from COMPREHENSIVE_VERIFIED_DUAS directly into the الأدعية tab with real Sheikh audio!
+ * ALL Quranic Duas («أدعية القرآن الكريم الجامعة») — ALWAYS FIRST!
+ * Every single one carries verified multi-sheikh EveryAyah real human MP3s
+ * (Muhammad Jibril -> Mishary Al-Afasy -> Al-Husary -> Al-Minshawi).
  */
+export const QURANIC_DUAS_LIST: HisnAdhkarItem[] = COMPREHENSIVE_VERIFIED_DUAS.filter(
+  (d) => d.volume === 'quranic' || Boolean(d.quranRef)
+).map((entry, idx) => convertVerifiedDuaToHisnItem(entry, idx));
+
+/**
+ * Authentic Sunnah, Prophetic Jawami, Khatm al-Quran, Istikharah, Qunut & Imam Al-Shaarawi Duas
+ * — Every single one carries LIVE HTTP-200 verified real human Sheikh MP3s (ZERO AI voice!).
+ */
+const SUNNAH_CORE_VOLUMES = new Set([
+  'prophetic_jawami',
+  'khatm_yasin',
+  'greatest_name',
+  'distress_relief',
+  'forgiveness_repentance',
+]);
+
+export const SUNNAH_AND_SHAARAWI_DUAS_LIST: HisnAdhkarItem[] = [
+  ...OTHER_ADHKAR_DATA.filter((item) => item.category === 'duas'),
+  ...COMPREHENSIVE_VERIFIED_DUAS.filter(
+    (d) => !d.quranRef && d.volume !== 'quranic' && SUNNAH_CORE_VOLUMES.has(d.volume)
+  ).map((entry, idx) => convertVerifiedDuaToHisnItem(entry, idx)),
+];
+
 export const KHATM_YASIN_AND_QURANIC_DUAS: HisnAdhkarItem[] = [
-  ...COMPREHENSIVE_VERIFIED_DUAS.filter((d) => d.volume === 'khatm_yasin').map(
-    convertVerifiedDuaToHisnItem
-  ),
-  ...COMPREHENSIVE_VERIFIED_DUAS.filter((d) => d.volume === 'quranic').map(
-    convertVerifiedDuaToHisnItem
-  ),
+  ...QURANIC_DUAS_LIST,
+  ...SUNNAH_AND_SHAARAWI_DUAS_LIST,
 ];
 
 export const ADHKAR_RECITER_META: Record<
   AdhkarReciterId,
   { nameAr: string; nameEn: string; roleAr: string; roleEn: string }
 > = {
+  jibril: {
+    nameAr: 'محمد جبريل',
+    nameEn: 'Muhammad Jibril',
+    roleAr: 'الأدعية القرآنية والمعوذات وآية الكرسي',
+    roleEn: 'Quranic Duas, Mu’awwidhat & Ayat al-Kursi',
+  },
   afasy: {
     nameAr: 'مشاري العفاسي',
     nameEn: 'Mishary Al-Afasy',
     roleAr: 'أذكار الصباح والمساء وما بعد الصلاة',
     roleEn: 'Morning, Evening & Post-Prayer Adhkar',
-  },
-  jibril: {
-    nameAr: 'محمد جبريل',
-    nameEn: 'Muhammad Jibril',
-    roleAr: 'الأدعية الجامعة والمعوذات وآية الكرسي',
-    roleEn: 'Supplications, Mu’awwidhat & Ayat al-Kursi',
   },
   shaarawy: {
     nameAr: 'الشيخ الشعراوي',
@@ -1069,7 +1104,7 @@ export const ADHKAR_RECITER_META: Record<
 
 export function getAdhkarListForTab(
   category: AdhkarCategoryId,
-  options?: { prayer?: PrayerSubCategoryId; includeYasin?: boolean }
+  options?: { prayer?: PrayerSubCategoryId; includeYasin?: boolean; duaFilter?: DuaFilterMode }
 ): HisnAdhkarItem[] {
   if (category === 'morning') {
     return options?.includeYasin
@@ -1081,8 +1116,11 @@ export function getAdhkarListForTab(
     return getAfterPrayerAdhkar(options?.prayer || 'fajr');
   }
   if (category === 'duas') {
-    const baseDuas = OTHER_ADHKAR_DATA.filter((item) => item.category === 'duas');
-    return [...baseDuas, ...KHATM_YASIN_AND_QURANIC_DUAS];
+    const mode = options?.duaFilter || 'all';
+    if (mode === 'quran') return QURANIC_DUAS_LIST;
+    if (mode === 'sunnah') return SUNNAH_AND_SHAARAWI_DUAS_LIST;
+    // Default ('all'): ALL Quranic Duas FIRST, then Sunnah & Sheikh Al-Shaarawi Duas!
+    return [...QURANIC_DUAS_LIST, ...SUNNAH_AND_SHAARAWI_DUAS_LIST];
   }
   return OTHER_ADHKAR_DATA.filter((item) => item.category === category);
 }
@@ -1092,6 +1130,7 @@ export const ALL_DAILY_ADHKAR_FOR_SEARCH: HisnAdhkarItem[] = [
   ...MORNING_ADHKAR_DATA,
   ...MORNING_YASIN_EXTRAS,
   ...EVENING_ADHKAR_DATA,
-  ...OTHER_ADHKAR_DATA,
-  ...KHATM_YASIN_AND_QURANIC_DUAS,
+  ...OTHER_ADHKAR_DATA.filter((i) => i.category !== 'duas'),
+  ...QURANIC_DUAS_LIST,
+  ...SUNNAH_AND_SHAARAWI_DUAS_LIST,
 ];

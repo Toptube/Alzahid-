@@ -15,21 +15,21 @@
       content="موسوعة إسلامية ومعرفية موثّقة بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي، التفسير، الحديث، حاسبة المواريث والزكاة، ومكتبة كبار العلماء."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="./og/home.jpg" />
+    <meta property="og:image" content="%BASE_URL%og/home.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="الزاهد | Al-Zahid — موسوعة المعرفة الإسلامية" />
     <meta
       name="twitter:description"
       content="المصحف الشريف، الراديو الإسلامي المباشر، حاسبة المواريث والزكاة، ومكتبة كبار العلماء بـ ٩ لغات."
     />
-    <meta name="twitter:image" content="./og/home.jpg" />
+    <meta name="twitter:image" content="%BASE_URL%og/home.jpg" />
     <meta name="theme-color" content="#0d2331" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="الزاهد" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="icon" type="image/png" href="./pwa-192x192.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="%BASE_URL%pwa-192x192.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -160,14 +160,14 @@
         <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;">
           <img
             id="zahed-boot-ghost-img"
-            src="./assets/brand/logo-ar.webp"
+            src="%BASE_URL%assets/brand/logo-ar.webp"
             alt=""
             aria-hidden="true"
             style="height:108px;width:auto;max-width:72vw;object-fit:contain;opacity:0.15;filter:grayscale(30%);"
           />
           <img
             id="zahed-boot-loader-img"
-            src="./assets/brand/logo-ar.webp"
+            src="%BASE_URL%assets/brand/logo-ar.webp"
             alt="الزاهد | Alzahed"
             style="position:absolute;inset:0;margin:auto;height:108px;width:auto;max-width:72vw;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(19,58,44,0.22));animation:zbWriteRtl 2.4s cubic-bezier(0.37,0,0.25,1) infinite;"
           />
@@ -200,7 +200,7 @@
               splash.style.color = '#123b46';
             }
             var isAr = document.documentElement.lang === 'ar';
-            var logoUrl = isAr ? './assets/brand/logo-ar.webp' : './assets/brand/logo-en.webp';
+            var logoUrl = isAr ? '%BASE_URL%assets/brand/logo-ar.webp' : '%BASE_URL%assets/brand/logo-en.webp';
             if (ghost) ghost.src = logoUrl;
             if (img) {
               img.src = logoUrl;

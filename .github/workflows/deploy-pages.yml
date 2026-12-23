@@ -2,7 +2,7 @@ name: Deploy Al-Zahid to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'master']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
       - name: Build static production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npx vite build
 
       - name: Add .nojekyll and SPA 404 fallback

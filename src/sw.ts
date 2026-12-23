@@ -472,8 +472,8 @@ sw.addEventListener('fetch', (event) => {
   // Never intercept connectivity probes, backend API calls, SW scripts, or Firebase Auth / Firestore traffic
   if (
     url.searchParams.has('_ping') ||
-    url.pathname === '/sw.js' ||
-    url.pathname === '/dev-sw.js' ||
+    url.pathname.endsWith('/sw.js') ||
+    url.pathname.endsWith('/dev-sw.js') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/__/')
   ) {
@@ -488,8 +488,8 @@ sw.addEventListener('fetch', (event) => {
 
   // 2. Same-origin resources
   if (url.origin === sw.location.origin) {
-    // Production immutable hashed JS & CSS bundles -> CacheFirst (instant offline, rejects HTML poisoning)
-    if (/^\/assets\/.*\.(?:js|css)$/i.test(url.pathname)) {
+    // Production immutable hashed JS & CSS bundles -> CacheFirst (subpath-safe for GitHub Pages)
+    if (/\/assets\/.*\.(?:js|css)$/i.test(url.pathname)) {
       event.respondWith(cacheFirst(request, CHUNKS_CACHE, true));
       return;
     }
@@ -508,7 +508,7 @@ sw.addEventListener('fetch', (event) => {
 
     // Manifest, icons, brand images, story WebPs, fonts -> CacheFirst
     if (
-      url.pathname === '/manifest.webmanifest' ||
+      url.pathname.endsWith('/manifest.webmanifest') ||
       /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf|json)$/i.test(url.pathname)
     ) {
       event.respondWith(cacheFirst(request, MEDIA_CACHE));

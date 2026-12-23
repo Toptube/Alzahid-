@@ -75,6 +75,8 @@ interface WorshipSanctuaryShellProps {
   subtitlePill?: React.ReactNode;
   leftExtraButton?: React.ReactNode;
   onOpenSettings?: () => void;
+  /** When true, content starts immediately below the header and stretches to fill full viewport height */
+  fillHeight?: boolean;
   children: React.ReactNode;
 }
 
@@ -219,6 +221,7 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
   subtitlePill,
   leftExtraButton,
   onOpenSettings,
+  fillHeight = false,
   children,
 }) => {
   const { theme, navigate, locale } = useApp();
@@ -292,8 +295,22 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
       </header>
 
       {/* Scrollable Middle Content Area (fills remaining mobile viewport cleanly) */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-5xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-col">
-        <div className="my-auto w-full flex flex-col gap-2 sm:gap-3">{children}</div>
+      <div
+        className={`relative z-10 flex-1 min-h-0 w-full max-w-5xl mx-auto px-2.5 sm:px-5 flex flex-col ${
+          fillHeight
+            ? 'overflow-hidden py-1 sm:py-1.5'
+            : 'overflow-y-auto overscroll-contain py-1.5 sm:py-2.5'
+        }`}
+      >
+        <div
+          className={
+            fillHeight
+              ? 'flex-1 min-h-0 w-full flex flex-col gap-1.5 sm:gap-2'
+              : 'my-auto w-full flex flex-col gap-2 sm:gap-3'
+          }
+        >
+          {children}
+        </div>
       </div>
 
       {/* Unified 6-Icon 1-Word Bottom Worship Navigation Bar (Pinned at bottom) */}
@@ -520,7 +537,9 @@ export const WorshipCitySettingsModal: React.FC<{
                         if (audioState.activeKind === 'adhan' || audioState.loadingKind === 'adhan') {
                           stopAdhanAudio();
                         } else {
-                          void playAdhanVoice(prefs.adhanVoiceId);
+                          void playAdhanVoice(prefs.adhanVoiceId, {
+                            chainPostDua: prefs.postAdhanDuaAuto,
+                          });
                         }
                       }}
                       className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
@@ -572,7 +591,9 @@ export const WorshipCitySettingsModal: React.FC<{
                         if (audioState.activeKind === 'fajr' || audioState.loadingKind === 'fajr') {
                           stopAdhanAudio();
                         } else {
-                          void playFajrAdhanVoice(prefs.fajrAdhanVoiceId);
+                          void playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
+                            chainPostDua: prefs.postAdhanDuaAuto,
+                          });
                         }
                       }}
                       className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${

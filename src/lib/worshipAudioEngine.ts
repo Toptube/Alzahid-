@@ -89,8 +89,8 @@ export const ADHAN_VOICES: AdhanVoiceOption[] = [
   },
   {
     id: 'chime',
-    nameAr: 'تنبيه صوتي هادئ (يعمل أوفلاين دائماً)',
-    nameEn: 'Gentle Offline Chime Only',
+    nameAr: 'صوت هادئ — «حان الآن موعد الصلاة» + دعاء الشيخ الشعراوي',
+    nameEn: 'Gentle Spoken Call + Imam Al-Shaarawi Dua',
     url: null,
   },
 ];
@@ -132,8 +132,8 @@ export const FAJR_ADHAN_VOICES: ReadonlyArray<{
   },
   {
     id: 'chime',
-    nameAr: 'تنبيه صوتي هادئ فقط',
-    nameEn: 'Gentle Chime Only',
+    nameAr: 'صوت هادئ — «حان الآن موعد صلاة الفجر، الصلاة خير من النوم»',
+    nameEn: 'Gentle Spoken Fajr Call + Imam Al-Shaarawi Dua',
     url: null,
   },
 ];
@@ -928,23 +928,12 @@ export async function playPostAdhanDua(): Promise<'mp3' | 'tts' | 'blocked'> {
 
 export async function playAdhanVoice(
   voiceId: AdhanVoiceId,
-  options?: { chainPostDua?: boolean }
+  options?: { chainPostDua?: boolean; prayerLabelAr?: string }
 ): Promise<'mp3' | 'chime' | 'blocked'> {
   stopAdhanAudio();
   const token = worshipAudioSessionToken;
   const voice = ADHAN_VOICES.find((v) => v.id === voiceId) || ADHAN_VOICES[0];
 
-  if (!voice.url) {
-    playReminderMelody();
-    if (options?.chainPostDua) {
-      window.setTimeout(() => {
-        void playPostAdhanDua();
-      }, 3100);
-    }
-    return 'chime';
-  }
-
-  emitWorshipAudioState({ activeKind: null, loadingKind: 'adhan' });
   const chainHandler = options?.chainPostDua
     ? () => {
         window.setTimeout(() => {
@@ -952,6 +941,18 @@ export async function playAdhanVoice(
         }, 450);
       }
     : undefined;
+
+  const gentlePhrase = options?.prayerLabelAr
+    ? `حان الآن موعد صلاة ${options.prayerLabelAr}. حيّ على الصلاة، حيّ على الفلاح.`
+    : 'حان الآن موعد الصلاة. حيّ على الصلاة، حيّ على الفلاح.';
+
+  // Gentle Voice Mode: warm spoken Arabic call (ZERO music chimes!) -> chains directly to Sheikh Al-Shaarawi Post-Adhan Dua
+  if (!voice.url) {
+    await playHumanArabicAnnouncement(gentlePhrase, 'adhan', chainHandler);
+    return 'chime';
+  }
+
+  emitWorshipAudioState({ activeKind: null, loadingKind: 'adhan' });
 
   const primary = await playCachedOrDirectWorshipUrl(
     voice.url,
@@ -978,8 +979,7 @@ export async function playAdhanVoice(
   }
 
   if (token === worshipAudioSessionToken) {
-    emitWorshipAudioState({ activeKind: null, loadingKind: null });
-    playReminderMelody();
+    await playHumanArabicAnnouncement(gentlePhrase, 'adhan', chainHandler);
   }
   return 'blocked';
 }
@@ -992,17 +992,6 @@ export async function playFajrAdhanVoice(
   const token = worshipAudioSessionToken;
   const voice = FAJR_ADHAN_VOICES.find((v) => v.id === voiceId) || FAJR_ADHAN_VOICES[0];
 
-  if (!voice.url) {
-    playReminderMelody();
-    if (options?.chainPostDua) {
-      window.setTimeout(() => {
-        void playPostAdhanDua();
-      }, 3100);
-    }
-    return 'chime';
-  }
-
-  emitWorshipAudioState({ activeKind: null, loadingKind: 'fajr' });
   const chainHandler = options?.chainPostDua
     ? () => {
         window.setTimeout(() => {
@@ -1010,6 +999,16 @@ export async function playFajrAdhanVoice(
         }, 450);
       }
     : undefined;
+
+  const gentleFajrPhrase = 'حان الآن موعد صلاة الفجر. الصلاة خير من النوم، الصلاة خير من النوم.';
+
+  // Gentle Voice Mode for Fajr: warm spoken Arabic call (ZERO music!) -> chains directly to Sheikh Al-Shaarawi Post-Adhan Dua
+  if (!voice.url) {
+    await playHumanArabicAnnouncement(gentleFajrPhrase, 'fajr', chainHandler);
+    return 'chime';
+  }
+
+  emitWorshipAudioState({ activeKind: null, loadingKind: 'fajr' });
 
   const primary = await playCachedOrDirectWorshipUrl(
     voice.url,
@@ -1034,15 +1033,15 @@ export async function playFajrAdhanVoice(
   }
 
   if (token === worshipAudioSessionToken) {
-    emitWorshipAudioState({ activeKind: null, loadingKind: null });
-    playReminderMelody();
+    await playHumanArabicAnnouncement(gentleFajrPhrase, 'fajr', chainHandler);
   }
   return 'blocked';
 }
 
 export async function playHumanArabicAnnouncement(
   textAr: string,
-  kind: WorshipAudioKind = 'announcement'
+  kind: WorshipAudioKind = 'announcement',
+  onCompleted?: () => void
 ): Promise<'tts' | 'speech' | 'chime'> {
   stopAdhanAudio();
   const token = worshipAudioSessionToken;
@@ -1051,7 +1050,18 @@ export async function playHumanArabicAnnouncement(
 
   emitWorshipAudioState({ activeKind: null, loadingKind: kind });
 
-  // 1. Warm natural Arabic neural male voice via /api/tts
+  const finishCleanly = () => {
+    if (token !== worshipAudioSessionToken) return;
+    setMediaSessionPlaybackState('none');
+    if (onCompleted) {
+      emitWorshipAudioState({ activeKind: null, loadingKind: null });
+      onCompleted();
+    } else {
+      stopAdhanAudio();
+    }
+  };
+
+  // 1. Warm natural Arabic neural voice via /api/tts
   try {
     const ttsUrl = `/api/tts?lang=ar&text=${encodeURIComponent(cleanText)}`;
     const res = await fetch(ttsUrl);
@@ -1065,16 +1075,8 @@ export async function playHumanArabicAnnouncement(
         audio.preload = 'auto';
         (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
         activeAdhanAudio = audio;
-        audio.onended = () => {
-          if (token !== worshipAudioSessionToken) return;
-          setMediaSessionPlaybackState('none');
-          stopAdhanAudio();
-        };
-        audio.onerror = () => {
-          if (token !== worshipAudioSessionToken) return;
-          setMediaSessionPlaybackState('none');
-          stopAdhanAudio();
-        };
+        audio.onended = () => finishCleanly();
+        audio.onerror = () => finishCleanly();
         await audio.play();
         if (token !== worshipAudioSessionToken) {
           audio.pause();
@@ -1107,16 +1109,8 @@ export async function playHumanArabicAnnouncement(
           emitWorshipAudioState({ activeKind: kind, loadingKind: null });
         }
       };
-      utter.onend = () => {
-        if (token === worshipAudioSessionToken) {
-          emitWorshipAudioState({ activeKind: null, loadingKind: null });
-        }
-      };
-      utter.onerror = () => {
-        if (token === worshipAudioSessionToken) {
-          emitWorshipAudioState({ activeKind: null, loadingKind: null });
-        }
-      };
+      utter.onend = () => finishCleanly();
+      utter.onerror = () => finishCleanly();
       window.speechSynthesis.speak(utter);
       emitWorshipAudioState({ activeKind: kind, loadingKind: null });
       return 'speech';
@@ -1125,7 +1119,7 @@ export async function playHumanArabicAnnouncement(
     }
   }
 
-  emitWorshipAudioState({ activeKind: null, loadingKind: null });
+  finishCleanly();
   return 'chime';
 }
 
@@ -1295,7 +1289,7 @@ export async function playAdhkarAudioTrack(options: {
           }
           done(false);
         }
-      }, 9500);
+      }, 7000);
 
       audio.onended = () => {
         if (token !== adhkarSessionToken) return;
@@ -1347,37 +1341,12 @@ export async function playAdhkarAudioTrack(options: {
         });
     });
 
-  // 1. Try each direct Sheikh / Hisn al-Muslim MP3 URL
+  // Strictly real verified human Sheikh / Reciter MP3 URLs ONLY (ZERO AI TTS!)
   for (const url of options.urls) {
     if (!url) continue;
     const ok = await tryDirectUrl(url);
     if (ok) return true;
     if (token !== adhkarSessionToken) return false;
-  }
-
-  // 2. Fallback: warm human Arabic neural voice via /api/tts
-  const cleanText = options.fallbackTextAr
-    .replace(/[﴿﴾«»•·\n]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 900);
-
-  if (cleanText && token === adhkarSessionToken) {
-    try {
-      const res = await fetch(`/api/tts?lang=ar&text=${encodeURIComponent(cleanText)}`);
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('audio') && token === adhkarSessionToken) {
-        const blob = await res.blob();
-        if (blob.size > 400 && token === adhkarSessionToken) {
-          const objUrl = URL.createObjectURL(blob);
-          activeAdhkarObjectUrl = objUrl;
-          const ok = await tryDirectUrl(objUrl);
-          if (ok) return true;
-        }
-      }
-    } catch {
-      // ignore
-    }
   }
 
   if (token === adhkarSessionToken) {

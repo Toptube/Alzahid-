@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import type { AppLocale } from '../../i18n/languages';
 import {
   formatCountDigits,
   getWirdItemsForPrayer,
@@ -393,6 +394,25 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   // Unified Worship Settings Modal
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Quick Tasbih Phrase Dropdown (opened by tapping the active Tasbih phrase pill)
+  const [phraseDropdownOpen, setPhraseDropdownOpen] = useState(false);
+
+  // Short localized labels for the compact side-by-side header row (all 9 locales)
+  const compactHeaderCopy = useMemo(() => {
+    const map: Record<AppLocale, { shortWird: string; autoColor: string; autoSwitch: string; pickDhikr: string }> = {
+      ar: { shortWird: 'أوراد الصلوات', autoColor: 'تلوين تلقائي', autoSwitch: 'تبديل تلقائي', pickDhikr: 'اختر التسبيح' },
+      en: { shortWird: 'Prayer Wird', autoColor: 'Auto Color', autoSwitch: 'Auto Switch', pickDhikr: 'Choose Tasbih' },
+      fr: { shortWird: 'Wird prières', autoColor: 'Couleur auto', autoSwitch: 'Passage auto', pickDhikr: 'Choisir Tasbih' },
+      es: { shortWird: 'Wird diario', autoColor: 'Color auto', autoSwitch: 'Cambio auto', pickDhikr: 'Elegir Tasbih' },
+      de: { shortWird: 'Gebets-Wird', autoColor: 'Auto-Farbe', autoSwitch: 'Auto-Wechsel', pickDhikr: 'Tasbih wählen' },
+      tr: { shortWird: 'Namaz Virdleri', autoColor: 'Oto Renk', autoSwitch: 'Oto Geçiş', pickDhikr: 'Tesbih Seç' },
+      id: { shortWird: 'Wirid Salat', autoColor: 'Warna Oto', autoSwitch: 'Pindah Oto', pickDhikr: 'Pilih Tasbih' },
+      it: { shortWird: 'Wird preghiere', autoColor: 'Colore auto', autoSwitch: 'Cambio auto', pickDhikr: 'Scegli Tasbih' },
+      nl: { shortWird: 'Gebeds-wird', autoColor: 'Auto kleur', autoSwitch: 'Auto wissel', pickDhikr: 'Kies Tasbih' },
+    };
+    return map[locale] || map.en;
+  }, [locale]);
 
   // Custom Tasbih Modal
   const [customTasbihModalOpen, setCustomTasbihModalOpen] = useState(false);
@@ -1406,102 +1426,222 @@ export const DailyTasbihWorkspace: React.FC = () => {
           </div>
         )}
 
-        {/* Mobile Collapsible Toggle for Side Panel */}
-        <div className="lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobilePanelOpen((v) => !v)}
-            className={`w-full rounded-2xl px-4 py-2.5 border flex items-center justify-between text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
-              isDark
-                ? 'bg-[#0d352a]/90 border-[#cfa958]/40 text-[#f3dc9d]'
-                : 'bg-[#fcf8ee] border-[#a88233]/40 text-[#144333]'
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <ListChecks className="w-4 h-4 text-[#d6ae55]" />
-              <span>
-                {mobilePanelOpen ? ui.closeWirdDrawer : ui.openWirdDrawer} ·{' '}
-                {ui.prayers[state.activePrayer]} (
-                {formatCountDigits(prayerStats[state.activePrayer].completedItems, isAr)}/
-                {formatCountDigits(prayerStats[state.activePrayer].totalItems, isAr)})
-              </span>
-            </span>
-            {mobilePanelOpen ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
-
-          {mobilePanelOpen && <div className="mt-2.5">{renderWirdSidePanel()}</div>}
-        </div>
-
         {/* =================================================================
             MAIN 2-COLUMN WORKSPACE: Collapsible Side Panel + Center Misbaha
            ================================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-5 items-start flex-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 items-start flex-1">
           {/* Desktop Permanent Side Panel */}
           <div className="hidden lg:block">{renderWirdSidePanel()}</div>
 
           {/* Center Interactive Circular 33-Bead Misbaha Stage */}
-          <section className="flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 py-0.5">
-            {/* Active Dhikr Banner Pill */}
-            <div
-              className={`w-full max-w-xl rounded-2xl border px-3.5 sm:px-6 py-2 sm:py-3 text-center transition-colors ${
-                isDark
-                  ? 'bg-[#0d352a]/85 border-[#dfb967]/55 shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
-                  : 'bg-[#fcf8ee]/95 border-[#a88233]/50 shadow-[0_6px_20px_rgba(20,66,51,0.10)]'
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <SmallBeadsIcon
-                  className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isDark ? 'text-[#e8c673]' : 'text-[#8f691d]'}`}
-                />
-                <div
-                  className={`font-editorial text-base sm:text-2xl font-bold leading-relaxed ${
-                    isDark ? 'text-[#f8e4ae]' : 'text-[#134232]'
+          <section className="flex flex-col items-center justify-center gap-2 sm:gap-3 py-0">
+            {/* COMPACT SIDE-BY-SIDE TOP ROW: Active Tasbih Phrase Dropdown (Start) + Shortened "أوراد الصلوات" Button (End) */}
+            <div className="relative w-full max-w-xl">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-stretch">
+                {/* Active Tasbih Phrase Button — ALWAYS clickable to show & pick from all Tasbihat */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhraseDropdownOpen((v) => !v);
+                    setMobilePanelOpen(false);
+                  }}
+                  aria-expanded={phraseDropdownOpen}
+                  className={`min-w-0 rounded-2xl border px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-start transition-all cursor-pointer ${
+                    phraseDropdownOpen
+                      ? isDark
+                        ? 'bg-[#124536] border-[#f2d382] shadow-[0_6px_22px_rgba(0,0,0,0.4)]'
+                        : 'bg-[#f4ebd4] border-[#164a38] shadow-md'
+                      : isDark
+                      ? 'bg-[#0d352a]/90 border-[#dfb967]/55 hover:border-[#f2d382] shadow-[0_6px_18px_rgba(0,0,0,0.3)]'
+                      : 'bg-[#fcf8ee]/95 border-[#a88233]/50 hover:border-[#164a38] shadow-[0_4px_14px_rgba(20,66,51,0.10)]'
                   }`}
                 >
-                  {activeItem?.textAr || 'سبحان الله'}
-                </div>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <SmallBeadsIcon
+                      className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isDark ? 'text-[#e8c673]' : 'text-[#8f691d]'}`}
+                    />
+                    <span
+                      className={`font-editorial text-sm sm:text-xl font-bold truncate ${
+                        isDark ? 'text-[#f8e4ae]' : 'text-[#134232]'
+                      }`}
+                    >
+                      {activeItem?.textAr || 'سبحان الله'}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                        isDark
+                          ? 'bg-[#07211a]/80 text-[#e8c673] border border-[#cfa958]/30'
+                          : 'bg-[#ebe0c6] text-[#144333]'
+                      }`}
+                    >
+                      {formatCountDigits(activeCount, isAr)}/{formatCountDigits(activeTarget, isAr)}
+                    </span>
+                    {phraseDropdownOpen ? (
+                      <ChevronUp className={`w-4 h-4 ${isDark ? 'text-[#e8c673]' : 'text-[#144333]'}`} />
+                    ) : (
+                      <ChevronDown className={`w-4 h-4 ${isDark ? 'text-[#e8c673]' : 'text-[#144333]'}`} />
+                    )}
+                  </span>
+                </button>
+
+                {/* Compact Shortened "أوراد الصلوات" Button (Side-by-side on mobile/tablet) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobilePanelOpen((v) => !v);
+                    setPhraseDropdownOpen(false);
+                  }}
+                  aria-expanded={mobilePanelOpen}
+                  className={`lg:hidden rounded-2xl px-2.5 sm:px-3.5 py-2 border flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all ${
+                    mobilePanelOpen
+                      ? isDark
+                        ? 'bg-[#195340] border-[#f2d382] text-[#fef3d1]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                      : isDark
+                      ? 'bg-[#0d352a]/90 border-[#cfa958]/45 text-[#f3dc9d] hover:border-[#f0cf80]'
+                      : 'bg-[#fcf8ee] border-[#a88233]/45 text-[#144333] hover:bg-[#f2e8d2]'
+                  }`}
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
+                  <span>{compactHeaderCopy.shortWird}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                      mobilePanelOpen
+                        ? 'bg-black/20 text-[#fef3d1]'
+                        : isDark
+                        ? 'bg-[#07211a] text-[#e8c673]'
+                        : 'bg-[#ebe0c6] text-[#144333]'
+                    }`}
+                  >
+                    {formatCountDigits(prayerStats[state.activePrayer].completedItems, isAr)}/
+                    {formatCountDigits(prayerStats[state.activePrayer].totalItems, isAr)}
+                  </span>
+                </button>
               </div>
+
+              {/* Interactive Active Tasbih Quick-Switch Dropdown (Works whether Auto-Switch is ON or OFF) */}
+              {phraseDropdownOpen && (
+                <div
+                  className={`mt-1.5 rounded-2xl border p-2 shadow-2xl space-y-1.5 max-h-[46vh] overflow-y-auto custom-scrollbar ${
+                    isDark
+                      ? 'bg-[#08241d]/98 border-[#dfb967]/55'
+                      : 'bg-[#fffdf8] border-[#a88233]/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 px-2 py-1 border-b border-[#cfa958]/20">
+                    <span className={`text-[11px] font-extrabold ${isDark ? 'text-[#e8c673]' : 'text-[#845f18]'}`}>
+                      {compactHeaderCopy.pickDhikr} • {ui.prayers[state.activePrayer]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
+                      }
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                        state.autoAdvance
+                          ? isDark
+                            ? 'bg-emerald-900/70 border-emerald-400/50 text-emerald-200'
+                            : 'bg-emerald-700 border-emerald-700 text-white'
+                          : isDark
+                          ? 'bg-[#0c3127] border-white/15 text-[#9eb4a8]'
+                          : 'bg-[#f4ebd8] border-[#a88233]/30 text-[#55665d]'
+                      }`}
+                    >
+                      <Check className={`w-3 h-3 ${state.autoAdvance ? 'opacity-100' : 'opacity-30'}`} />
+                      <span>{compactHeaderCopy.autoSwitch}</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    {activePrayerItems.map((item) => {
+                      const c = Math.min(
+                        getItemCount(state.activePrayer, item.id),
+                        getItemTarget(state.activePrayer, item.id, item.effectiveTarget)
+                      );
+                      const t = getItemTarget(state.activePrayer, item.id, item.effectiveTarget);
+                      const isDone = c >= t;
+                      const isSelected = activeItem?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            selectItem(item.id);
+                            setPhraseDropdownOpen(false);
+                          }}
+                          className={`w-full rounded-xl px-3 py-2 border flex items-center justify-between gap-2 text-start transition-all cursor-pointer ${
+                            isSelected
+                              ? isDark
+                                ? 'bg-[#16503d] border-[#f2d382] text-[#fef3d1]'
+                                : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                              : isDark
+                              ? 'bg-[#0b2f25]/85 border-[#cfa958]/20 text-[#ece3cb] hover:border-[#cfa958]/50'
+                              : 'bg-[#fcf8ee] border-[#a88233]/20 text-[#143d2e] hover:bg-[#f2e8d2]'
+                          }`}
+                        >
+                          <span className="font-editorial text-xs sm:text-sm font-bold leading-snug line-clamp-2">
+                            {item.textAr}
+                          </span>
+                          <span
+                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold tabular-nums ${
+                              isDone
+                                ? isSelected
+                                  ? 'bg-emerald-500/30 text-emerald-100'
+                                  : isDark
+                                  ? 'bg-emerald-900/70 text-emerald-300'
+                                  : 'bg-emerald-100 text-emerald-800'
+                                : isSelected
+                                ? 'bg-black/20 text-[#f8e4ae]'
+                                : isDark
+                                ? 'bg-[#072019] text-[#d9c79b]'
+                                : 'bg-[#ece2ca] text-[#144333]'
+                            }`}
+                          >
+                            {isDone && <Check className="w-3 h-3" />}
+                            <span>
+                              {formatCountDigits(c, isAr)}/{formatCountDigits(t, isAr)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Mobile Prayer Wird Drawer directly below compact top bar */}
+              {mobilePanelOpen && <div className="lg:hidden mt-2">{renderWirdSidePanel()}</div>}
+
+              {/* Subtle status / non-Arabic meaning line without taking extra height */}
               {completedTapNotice && (
                 <p
                   role="status"
-                  className={`mt-1 text-[11px] sm:text-xs font-bold ${
+                  className={`mt-1 text-center text-[11px] font-bold ${
                     isDark ? 'text-emerald-300' : 'text-emerald-700'
                   }`}
                 >
                   {isAr
-                    ? '✓ تم إتمام هذا الذكر بالكامل — اضغط «إعادة» للتكرار أو اختر ذكراً آخر'
-                    : '✓ Completed! Tap Reset to recount or choose another dhikr.'}
+                    ? '✓ تم إتمام هذا الذكر — اضغط «إعادة» أو اختر تسبيحاً من القائمة'
+                    : '✓ Completed! Tap Reset or pick another dhikr above.'}
                 </p>
               )}
-              {!isAr && activeItem && (
-                <div className="mt-1 space-y-0.5">
-                  {activeItem.transliteration && (
-                    <p
-                      className={`text-xs font-semibold ${
-                        isDark ? 'text-[#e3c67c]' : 'text-[#845f18]'
-                      }`}
-                    >
-                      {activeItem.transliteration}
-                    </p>
-                  )}
-                  <p
-                    className={`text-xs leading-relaxed ${
-                      isDark ? 'text-[#cdd8d0]' : 'text-[#3c5448]'
-                    }`}
-                  >
-                    {activeItem.meaningEn}
-                  </p>
-                </div>
+              {!isAr && activeItem && !phraseDropdownOpen && !mobilePanelOpen && (
+                <p
+                  className={`mt-1 text-center text-[11px] truncate ${
+                    isDark ? 'text-[#cdd8d0]' : 'text-[#3c5448]'
+                  }`}
+                >
+                  {activeItem.transliteration ? `${activeItem.transliteration} — ` : ''}
+                  {activeItem.meaningEn}
+                </p>
               )}
             </div>
 
-            {/* Compact Interactive Gemstone Bead Color Swatch Picker + Auto-Cycle Toggle */}
+            {/* Compact Interactive Gemstone Bead Color Swatch Picker + Auto-Switch Tasbih Pill */}
             <div
-              className={`flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full border ${
+              className={`flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border ${
                 isDark
                   ? 'bg-[#092820]/85 border-[#cfa958]/30'
                   : 'bg-[#faf4e5]/90 border-[#a88233]/30'
@@ -1517,7 +1657,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
                     aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
                     aria-pressed={selected}
-                    className={`w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full transition-transform cursor-pointer border ${
+                    className={`w-5 h-5 rounded-full transition-transform cursor-pointer border ${
                       selected
                         ? 'scale-115 ring-2 ring-[#f3d485] border-white'
                         : 'opacity-80 hover:opacity-100 hover:scale-105 border-white/30'
@@ -1545,18 +1685,37 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     : 'text-[#5a6c62] hover:text-[#144333]'
                 }`}
               >
-                {isAr ? 'تبديل تلقائي' : 'Auto Color'}
+                {compactHeaderCopy.autoColor}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
+                }
+                className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                  state.autoAdvance
+                    ? isDark
+                      ? 'bg-emerald-800/60 text-emerald-200 border border-emerald-400/50'
+                      : 'bg-emerald-700 text-white border border-emerald-700'
+                    : isDark
+                    ? 'text-[#a8b8af] hover:text-[#f3dc9d]'
+                    : 'text-[#5a6c62] hover:text-[#144333]'
+                }`}
+              >
+                <Check className={`w-3 h-3 ${state.autoAdvance ? 'opacity-100' : 'opacity-35'}`} />
+                <span>{compactHeaderCopy.autoSwitch}</span>
               </button>
             </div>
 
             {/* ===============================================================
                 CIRCULAR 33-BEAD INTERACTIVE MISBAHA + GOLD TASSEL & CENTER DIAL
                 STRICT TAP ZONES: Beads Ring + Center Dial ONLY
+                ENLARGED LUXURY PROPORTIONS
                =============================================================== */}
-            <div className="relative w-[278px] h-[278px] sm:w-[366px] sm:h-[366px] flex items-center justify-center select-none">
+            <div className="relative w-[316px] h-[316px] sm:w-[398px] sm:h-[398px] flex items-center justify-center select-none -mt-0.5">
               <svg
                 viewBox="0 0 400 400"
-                className="w-full h-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.38)]"
+                className="w-full h-full drop-shadow-[0_16px_30px_rgba(0,0,0,0.42)]"
                 aria-label={ui.pageTitle}
               >
                 <defs>
@@ -1664,25 +1823,32 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         <circle
                           cx={bead.x}
                           cy={bead.y}
-                          r={13.5}
+                          r={14.8}
                           fill={fillId}
                           stroke={
                             isCounted
                               ? isDark
                                 ? activeBeadTheme.strokeDark
                                 : activeBeadTheme.strokeLight
-                              : 'rgba(218, 185, 107, 0.55)'
+                              : 'rgba(228, 195, 114, 0.65)'
                           }
-                          strokeWidth="1.1"
+                          strokeWidth="1.25"
                         />
-                        {/* Specular gloss highlight */}
+                        {/* Luxurious 3D Specular Gloss Highlight */}
                         <ellipse
-                          cx={bead.x - 4.2}
-                          cy={bead.y - 4.5}
-                          rx="3.6"
-                          ry="2.2"
-                          transform={`rotate(-30 ${bead.x - 4.2} ${bead.y - 4.5})`}
-                          fill="rgba(255,255,255,0.48)"
+                          cx={bead.x - 4.6}
+                          cy={bead.y - 5.0}
+                          rx="4.2"
+                          ry="2.6"
+                          transform={`rotate(-30 ${bead.x - 4.6} ${bead.y - 5.0})`}
+                          fill="rgba(255,255,255,0.56)"
+                        />
+                        {/* Subtle warm rim reflection */}
+                        <circle
+                          cx={bead.x + 3.6}
+                          cy={bead.y + 4.4}
+                          r="1.4"
+                          fill="rgba(255,244,210,0.28)"
                         />
                       </g>
                     );
@@ -1720,7 +1886,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 onClick={handleIncrementCount}
                 {...tapZonePointerHandlers}
                 aria-label={`${ui.countBtn}: ${activeCount} ${ui.ofWord} ${activeTarget}`}
-                className={`absolute w-[164px] h-[164px] sm:w-[216px] sm:h-[216px] rounded-full border-[3px] flex flex-col items-center justify-center gap-1 px-4 transition-all duration-100 cursor-pointer focus:outline-none ${centerDialSurfaceStyle}`}
+                className={`absolute w-[180px] h-[180px] sm:w-[230px] sm:h-[230px] rounded-full border-[3px] flex flex-col items-center justify-center gap-1 px-4 transition-all duration-100 cursor-pointer focus:outline-none ${centerDialSurfaceStyle}`}
               >
                 {/* Giant Gold/Emerald Numeral */}
                 <span

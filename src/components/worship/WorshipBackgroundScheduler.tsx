@@ -147,6 +147,7 @@ export const WorshipBackgroundScheduler: React.FC = () => {
           } else {
             void playAdhanVoice(prefs.adhanVoiceId, {
               chainPostDua: prefs.postAdhanDuaAuto,
+              prayerLabelAr: prayerAr,
             });
           }
         }

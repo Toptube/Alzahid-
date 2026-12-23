@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDot,
@@ -13,6 +14,7 @@ import {
   Heart,
   Loader2,
   Moon,
+  Palette,
   Plane,
   Play,
   Repeat,
@@ -25,13 +27,13 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import {
-  ADHKAR_RECITER_META,
   getAdhkarListForTab,
   type AdhkarCategoryId,
-  type AdhkarReciterId,
+  type DuaFilterMode,
   type HisnAdhkarItem,
   type PrayerSubCategoryId,
 } from '../../data/dailyAdhkarData';
+import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import {
   loadWorshipPrefs,
   playAdhkarAudioTrack,
@@ -69,6 +71,8 @@ interface AdhkarUiLabels {
   asrReminder: string;
   goEvening: string;
   target: string;
+  studioBtn: string;
+  duaFilters: Record<DuaFilterMode, string>;
   tabs: Record<AdhkarCategoryId, string>;
   prayers: Record<PrayerSubCategoryId, string>;
 }
@@ -87,6 +91,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'دخل وقت أذكار المساء بعد العصر',
     goEvening: 'المساء',
     target: 'التكرار:',
+    studioBtn: 'صمّم كبطاقة أو فيديو (الاستوديو)',
+    duaFilters: { all: 'الكل (قرآن أولاً)', quran: 'قرآن', sunnah: 'سنة' },
     tabs: {
       morning: 'الصباح',
       evening: 'المساء',
@@ -112,6 +118,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Evening Adhkar begins after Asr',
     goEvening: 'Evening',
     target: 'Count:',
+    studioBtn: 'Design Image / Video (Studio)',
+    duaFilters: { all: 'All (Quran First)', quran: 'Quran', sunnah: 'Sunnah' },
     tabs: {
       morning: 'Morning',
       evening: 'Evening',
@@ -137,6 +145,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Les invocations du soir commencent après Asr',
     goEvening: 'Soir',
     target: 'Fois:',
+    studioBtn: 'Créer Carte / Vidéo (Studio)',
+    duaFilters: { all: 'Tous (Coran d’abord)', quran: 'Coran', sunnah: 'Sunna' },
     tabs: {
       morning: 'Matin',
       evening: 'Soir',
@@ -162,6 +172,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'El Adhkar de la tarde inicia tras Asr',
     goEvening: 'Tarde',
     target: 'Veces:',
+    studioBtn: 'Crear Tarjeta / Video (Estudio)',
+    duaFilters: { all: 'Todos (Corán primero)', quran: 'Corán', sunnah: 'Sunna' },
     tabs: {
       morning: 'Mañana',
       evening: 'Tarde',
@@ -187,6 +199,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Abend-Adhkar beginnt nach Asr',
     goEvening: 'Abend',
     target: 'Mal:',
+    studioBtn: 'Karte / Video gestalten (Studio)',
+    duaFilters: { all: 'Alle (Koran zuerst)', quran: 'Koran', sunnah: 'Sunna' },
     tabs: {
       morning: 'Morgen',
       evening: 'Abend',
@@ -212,6 +226,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Akşam zikirleri İkindi sonrası başlar',
     goEvening: 'Akşam',
     target: 'Sayı:',
+    studioBtn: 'Kart / Video Tasarla (Stüdyo)',
+    duaFilters: { all: 'Tümü (Önce Kur’an)', quran: 'Kur’an', sunnah: 'Sünnet' },
     tabs: {
       morning: 'Sabah',
       evening: 'Akşam',
@@ -237,6 +253,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Waktu Dzikir Petang dimulai setelah Ashar',
     goEvening: 'Petang',
     target: 'Ulang:',
+    studioBtn: 'Buat Kartu / Video (Studio)',
+    duaFilters: { all: 'Semua (Al-Qur’an dulu)', quran: 'Al-Qur’an', sunnah: 'Sunnah' },
     tabs: {
       morning: 'Pagi',
       evening: 'Petang',
@@ -262,6 +280,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Gli Adhkar serali iniziano dopo Asr',
     goEvening: 'Sera',
     target: 'Volte:',
+    studioBtn: 'Crea Card / Video (Studio)',
+    duaFilters: { all: 'Tutti (Corano prima)', quran: 'Corano', sunnah: 'Sunna' },
     tabs: {
       morning: 'Mattino',
       evening: 'Sera',
@@ -287,6 +307,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     asrReminder: 'Avond-Adhkar begint na Asr',
     goEvening: 'Avond',
     target: 'Keer:',
+    studioBtn: 'Maak Kaart / Video (Studio)',
+    duaFilters: { all: 'Alle (Koran eerst)', quran: 'Koran', sunnah: 'Soenna' },
     tabs: {
       morning: 'Ochtend',
       evening: 'Avond',
@@ -338,19 +360,52 @@ function saveDailyCounts(counts: Record<string, number>): void {
   }
 }
 
-function resolveCandidateUrls(item: HisnAdhkarItem, reciter: AdhkarReciterId): string[] {
-  const ordered: Array<string | undefined> =
-    reciter === 'jibril'
-      ? [item.audioUrls.jibril, item.audioUrls.afasy, item.audioUrls.shaarawy]
-      : reciter === 'shaarawy'
-      ? [item.audioUrls.shaarawy, item.audioUrls.afasy, item.audioUrls.jibril]
-      : [item.audioUrls.afasy, item.audioUrls.jibril, item.audioUrls.shaarawy];
+/**
+ * Automatic multi-sheikh priority resolution (STRICTLY REAL HUMAN SHEIKHS ONLY):
+ * - Quranic Duas: Muhammad Jibril -> Mishary Al-Afasy -> Al-Husary -> Al-Minshawi
+ * - Sunnah / Shaarawi Duas: Imam Al-Shaarawi -> Hisn al-Muslim -> Mishary Al-Afasy -> Muhammad Jibril
+ * - Adhkar: Muhammad Jibril -> Mishary Al-Afasy -> Hisn al-Muslim -> Al-Husary -> Imam Al-Shaarawi
+ */
+function resolveAutoRealSheikhUrls(item: HisnAdhkarItem): { urls: string[]; artistAr: string } {
+  const isQuranDua = item.duaSourceKind === 'quran';
+  const isSunnahDua = item.duaSourceKind === 'sunnah';
+
+  const ordered: Array<string | undefined> = isQuranDua
+    ? [
+        item.audioUrls.jibril,
+        item.audioUrls.afasy,
+        item.audioUrls.husary,
+        item.audioUrls.minshawi,
+        item.audioUrls.hisn,
+      ]
+    : isSunnahDua
+    ? [
+        item.audioUrls.shaarawy,
+        item.audioUrls.hisn,
+        item.audioUrls.jibril,
+        item.audioUrls.afasy,
+      ]
+    : [
+        item.audioUrls.jibril,
+        item.audioUrls.afasy,
+        item.audioUrls.hisn,
+        item.audioUrls.husary,
+        item.audioUrls.minshawi,
+        item.audioUrls.shaarawy,
+      ];
 
   const unique: string[] = [];
   for (const url of ordered) {
     if (url && !unique.includes(url)) unique.push(url);
   }
-  return unique;
+
+  const artistAr = isSunnahDua
+    ? item.audioUrls.shaarawy
+      ? 'الشيخ محمد متولي الشعراوي / حصن المسلم'
+      : 'حصن المسلم — صوت بشري موثّق'
+    : 'الشيخ محمد جبريل / مشاري العفاسي / كبار القراء';
+
+  return { urls: unique, artistAr };
 }
 
 export const DailyAdhkarWorkspace: React.FC = () => {
@@ -368,6 +423,8 @@ export const DailyAdhkarWorkspace: React.FC = () => {
     return 'morning';
   });
   const [prayerSub, setPrayerSub] = useState<PrayerSubCategoryId>('fajr');
+  const [duaFilter, setDuaFilter] = useState<DuaFilterMode>('all');
+  const [duaMenuOpen, setDuaMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>(() => loadDailyCounts());
   const [customRepeatMap, setCustomRepeatMap] = useState<Record<string, number>>({});
@@ -404,15 +461,16 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       getAdhkarListForTab(category, {
         prayer: prayerSub,
         includeYasin: prefs.includeYasinInMorning,
+        duaFilter,
       }),
-    [category, prayerSub, prefs.includeYasinInMorning]
+    [category, prayerSub, prefs.includeYasinInMorning, duaFilter]
   );
 
   useEffect(() => {
     setActiveIndex(0);
     setContinuousMode(false);
     stopAdhkarAudio();
-  }, [category, prayerSub]);
+  }, [category, prayerSub, duaFilter]);
 
   const currentItem = items[activeIndex] || items[0];
 
@@ -467,15 +525,13 @@ export const DailyAdhkarWorkspace: React.FC = () => {
     setContinuousMode(keepContinuous);
     continuousRef.current = keepContinuous;
 
-    const reciter = prefsRef.current.adhkarReciter;
-    const reciterMeta = ADHKAR_RECITER_META[reciter] || ADHKAR_RECITER_META.afasy;
-    const urls = resolveCandidateUrls(item, reciter);
+    const { urls, artistAr } = resolveAutoRealSheikhUrls(item);
 
     void playAdhkarAudioTrack({
       urls,
-      fallbackTextAr: item.arabicText,
+      fallbackTextAr: '',
       title: item.title,
-      artist: reciterMeta.nameAr,
+      artist: artistAr,
       onNextTrack: () => {
         if (idx < itemsRef.current.length - 1) {
           playItemAt(idx + 1, continuousRef.current);
@@ -645,6 +701,38 @@ export const DailyAdhkarWorkspace: React.FC = () => {
     setSavedTick((t) => t + 1);
   };
 
+  const handleOpenInStudio = () => {
+    if (!currentItem) return;
+    stopAdhkarAudio();
+    const { urls, artistAr } = resolveAutoRealSheikhUrls(currentItem);
+    const isQuranContent =
+      currentItem.duaSourceKind === 'quran' ||
+      currentItem.id.includes('kursi') ||
+      currentItem.id.includes('ikhlas') ||
+      currentItem.id.includes('falaq') ||
+      currentItem.id.includes('nas') ||
+      currentItem.id.includes('baqarah') ||
+      currentItem.id.includes('mulk') ||
+      currentItem.id.includes('yasin');
+
+    queueStudioCardAndNavigate(
+      {
+        kicker: isAr
+          ? `${labels.tabs[category]} · ${currentItem.title}`
+          : `${labels.tabs[category]} · ${currentItem.titleEn}`,
+        mainText: currentItem.arabicText,
+        source: isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn,
+        isQuranText: isQuranContent,
+        lockedContent: true,
+        audioUrl: urls[0],
+        fallbackAudioUrl: urls[1],
+        audioLabelAr: artistAr,
+        audioLabelEn: 'Verified Human Sheikh Recitation',
+      },
+      navigate
+    );
+  };
+
   const isAudioActive = audioStatus === 'playing' || audioStatus === 'loading';
 
   return (
@@ -652,13 +740,14 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       <WorshipSanctuaryShell
         activeTab="adhkar"
         title={labels.pageTitle}
+        fillHeight
         onOpenSettings={() => setSettingsOpen(true)}
       >
-        <div className="w-full max-w-3xl mx-auto flex flex-col gap-2">
-          {/* 1. IMMEDIATELY: Spacious Illuminated Dhikr Text Card */}
+        <div className="w-full max-w-3xl mx-auto flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
+          {/* 1. IMMEDIATELY BELOW HEADER: Full-Height Illuminated Dhikr/Dua Card (ZERO top blank gap, ZERO clipping!) */}
           {currentItem && (
             <div
-              className={`rounded-3xl border shadow-2xl overflow-hidden transition-colors ${
+              className={`flex-1 min-h-0 flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-colors ${
                 isCurrentDone
                   ? isDark
                     ? 'bg-gradient-to-b from-[#0f4432] via-[#0c3527] to-[#08261c] border-emerald-400/65'
@@ -668,9 +757,9 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                   : 'bg-gradient-to-b from-[#fffef9] via-[#fbf5e6] to-[#f3e9d3] border-[#a88233]/50'
               }`}
             >
-              {/* Clean Card Top Row: Title + Compact Action Icons (Heart/Copy/Share/Reset/A-/A+) */}
+              {/* Clean Card Top Row: Title + Compact Action Icons (Studio/Heart/Copy/Share/Reset/A-/A+) */}
               <div
-                className={`px-3 sm:px-4 py-2 border-b flex items-center justify-between gap-2 ${
+                className={`shrink-0 px-2.5 sm:px-4 py-1.5 sm:py-2 border-b flex items-center justify-between gap-1.5 ${
                   isDark ? 'border-[#cfa958]/22 bg-black/15' : 'border-[#a88233]/20 bg-[#f6ecd7]/75'
                 }`}
               >
@@ -690,6 +779,19 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleOpenInStudio}
+                    title={labels.studioBtn}
+                    aria-label={labels.studioBtn}
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                      isDark
+                        ? 'bg-[#174d3b] border-[#e8c673]/55 text-[#fae3a0] hover:bg-[#1e5f49]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1f5e48]'
+                    }`}
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => adjustFont(-0.1)}
@@ -771,7 +873,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Tap-to-Count Spacious Dhikr Body */}
+              {/* Tap-to-Count Full-Height Dhikr Body (NEVER clips top line when scrolling!) */}
               <div
                 onClick={handleManualCountTap}
                 role="button"
@@ -782,90 +884,92 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     handleManualCountTap();
                   }
                 }}
-                className="px-4 sm:px-6 py-4 sm:py-5 min-h-[168px] sm:min-h-[210px] max-h-[42vh] overflow-y-auto flex flex-col justify-center cursor-pointer select-none"
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-4 sm:py-6 flex flex-col cursor-pointer select-none"
               >
-                {currentItem.repeatOptions && currentItem.repeatOptions.length > 1 && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="mb-2.5 flex items-center justify-center gap-1.5"
+                <div className="my-auto w-full flex flex-col items-center">
+                  {currentItem.repeatOptions && currentItem.repeatOptions.length > 1 && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="mb-3 flex items-center justify-center gap-1.5"
+                    >
+                      <span className="text-[11px] font-bold opacity-75">{labels.target}</span>
+                      {currentItem.repeatOptions.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() =>
+                            setCustomRepeatMap((prev) => ({ ...prev, [currentItem.id]: opt }))
+                          }
+                          className={`px-2 py-0.5 rounded-lg border text-xs font-extrabold tabular-nums cursor-pointer ${
+                            activeTarget === opt
+                              ? isDark
+                                ? 'bg-[#e6c26e] border-[#fff0be] text-[#0c2b21]'
+                                : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                              : isDark
+                              ? 'bg-[#08241c] border-[#cfa958]/35 text-[#dfd5bf]'
+                              : 'bg-white border-[#a88233]/35 text-[#164a38]'
+                          }`}
+                        >
+                          {toArabicDigits(String(opt), isAr)}×
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <p
+                    dir="rtl"
+                    style={{ fontSize: `${(1.36 * fontScale).toFixed(2)}rem`, lineHeight: 2.05 }}
+                    className={`font-editorial text-center font-bold tracking-normal w-full ${
+                      isDark ? 'text-[#fbf5e6]' : 'text-[#102f24]'
+                    }`}
                   >
-                    <span className="text-[11px] font-bold opacity-75">{labels.target}</span>
-                    {currentItem.repeatOptions.map((opt) => (
+                    {currentItem.arabicText}
+                  </p>
+
+                  {!isAr && currentItem.textEn && (
+                    <p className="mt-3 text-center text-xs sm:text-sm opacity-85 leading-relaxed">
+                      {currentItem.textEn}
+                    </p>
+                  )}
+
+                  <div
+                    className={`mt-4 pt-2.5 border-t text-center text-[11px] sm:text-xs leading-snug font-semibold flex items-center justify-center gap-1.5 w-full ${
+                      isDark
+                        ? 'border-[#cfa958]/20 text-[#e6cf93]'
+                        : 'border-[#a88233]/20 text-[#235644]'
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                    <span>{isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn}</span>
+                  </div>
+
+                  {currentItem.isTasbihLink && (
+                    <div onClick={(e) => e.stopPropagation()} className="mt-3 flex justify-center">
                       <button
-                        key={opt}
                         type="button"
-                        onClick={() =>
-                          setCustomRepeatMap((prev) => ({ ...prev, [currentItem.id]: opt }))
-                        }
-                        className={`px-2 py-0.5 rounded-lg border text-xs font-extrabold tabular-nums cursor-pointer ${
-                          activeTarget === opt
-                            ? isDark
-                              ? 'bg-[#e6c26e] border-[#fff0be] text-[#0c2b21]'
-                              : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                            : isDark
-                            ? 'bg-[#08241c] border-[#cfa958]/35 text-[#dfd5bf]'
-                            : 'bg-white border-[#a88233]/35 text-[#164a38]'
+                        onClick={() => {
+                          stopAdhkarAudio();
+                          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                        }}
+                        className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
+                          isDark
+                            ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
+                            : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
                         }`}
                       >
-                        {toArabicDigits(String(opt), isAr)}×
+                        <CircleDot className="w-3.5 h-3.5" />
+                        <span>{labels.openMisbaha}</span>
                       </button>
-                    ))}
-                  </div>
-                )}
-
-                <p
-                  dir="rtl"
-                  style={{ fontSize: `${(1.32 * fontScale).toFixed(2)}rem`, lineHeight: 2.0 }}
-                  className={`font-editorial text-center font-bold tracking-normal ${
-                    isDark ? 'text-[#fbf5e6]' : 'text-[#102f24]'
-                  }`}
-                >
-                  {currentItem.arabicText}
-                </p>
-
-                {!isAr && currentItem.textEn && (
-                  <p className="mt-2.5 text-center text-xs sm:text-sm opacity-85 leading-relaxed">
-                    {currentItem.textEn}
-                  </p>
-                )}
-
-                <div
-                  className={`mt-3 pt-2.5 border-t text-center text-[11px] sm:text-xs leading-snug font-semibold flex items-center justify-center gap-1.5 ${
-                    isDark
-                      ? 'border-[#cfa958]/20 text-[#e6cf93]'
-                      : 'border-[#a88233]/20 text-[#235644]'
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                  <span>{isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn}</span>
+                    </div>
+                  )}
                 </div>
-
-                {currentItem.isTasbihLink && (
-                  <div onClick={(e) => e.stopPropagation()} className="mt-3 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopAdhkarAudio();
-                        navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-                      }}
-                      className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
-                        isDark
-                          ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
-                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                      }`}
-                    >
-                      <CircleDot className="w-3.5 h-3.5" />
-                      <span>{labels.openMisbaha}</span>
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           )}
 
-          {/* 2. DIRECTLY UNDER DHIKR CARD: ONE Unified Mushaf-Style Compact Audio & Navigation Bar */}
+          {/* 2. DIRECTLY UNDER DHIKR CARD: Clean Mushaf-Style Audio & Navigation Bar (Auto Real Sheikh — ZERO reciter dropdown!) */}
           <div
-            className={`px-2 sm:px-3 py-1.5 rounded-2xl border flex items-center justify-between gap-1.5 shadow-md ${
+            className={`shrink-0 px-2 sm:px-3 py-1.5 rounded-2xl border flex items-center justify-between gap-1.5 shadow-md ${
               isDark
                 ? 'bg-[#092a21]/95 border-[#cfa958]/42 text-[#f2ead6]'
                 : 'bg-[#fffdf7]/95 border-[#a88233]/42 text-[#133d2e]'
@@ -881,49 +985,26 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 else setActiveIndex(prev);
               }}
               aria-label={labels.prev}
-              className={`px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-0.5 shrink-0 cursor-pointer disabled:opacity-35 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
                 isDark
                   ? 'bg-[#061e17] border-[#cfa958]/35 text-[#f2db9d]'
                   : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#143d2e]'
               }`}
             >
               {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-              <span className="hidden xs:inline">{labels.prev}</span>
+              <span>{labels.prev}</span>
             </button>
 
-            {/* Center Unified Controls: Reciter Select | Play/Stop Toggle | Counter Chip | Auto-Play */}
-            <div className="flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 flex-1">
-              <select
-                aria-label={isAr ? 'الشيخ القارئ' : 'Reciter'}
-                value={prefs.adhkarReciter}
-                onChange={(e) => {
-                  const nextReciter = e.target.value as AdhkarReciterId;
-                  updatePrefsPatch({ adhkarReciter: nextReciter });
-                  if (audioStatus === 'playing') {
-                    window.setTimeout(() => playItemAt(activeIndex, continuousMode), 80);
-                  }
-                }}
-                className={`min-w-0 max-w-[125px] sm:max-w-[165px] rounded-xl border px-2 py-1.5 text-[11px] font-bold focus:outline-none truncate ${
-                  isDark
-                    ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f5e3ad]'
-                    : 'bg-[#fcf8ee] border-[#a88233]/40 text-[#133d2e]'
-                }`}
-              >
-                {(Object.keys(ADHKAR_RECITER_META) as AdhkarReciterId[]).map((rid) => (
-                  <option key={rid} value={rid}>
-                    {isAr ? ADHKAR_RECITER_META[rid].nameAr : ADHKAR_RECITER_META[rid].nameEn}
-                  </option>
-                ))}
-              </select>
-
+            {/* Center Unified Controls: Play/Stop Toggle (Auto Real Sheikh) | Counter Chip | Auto-Play */}
+            <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
               {/* Single Play / Stop Toggle */}
               <button
                 type="button"
                 onClick={handleTogglePlayStop}
                 aria-label={isAudioActive ? 'Stop' : 'Play'}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-sm ${
                   isAudioActive
-                    ? 'bg-rose-600 border-rose-400 text-white shadow-sm'
+                    ? 'bg-rose-600 border-rose-400 text-white'
                     : isDark
                     ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
                     : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
@@ -942,7 +1023,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={handleManualCountTap}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0 transition-all active:scale-95 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0 transition-all active:scale-95 cursor-pointer ${
                   isCurrentDone
                     ? 'bg-emerald-600 border-emerald-400 text-white'
                     : isDark
@@ -962,7 +1043,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 onClick={() => updatePrefsPatch({ adhkarAutoPlayNext: !prefs.adhkarAutoPlayNext })}
                 title={labels.auto}
                 aria-label={labels.auto}
-                className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer ${
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer ${
                   prefs.adhkarAutoPlayNext
                     ? isDark
                       ? 'bg-[#184f3d] border-[#e6c26e]/65 text-[#f7e2a4]'
@@ -986,90 +1067,146 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 else setActiveIndex(next);
               }}
               aria-label={labels.next}
-              className={`px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-0.5 shrink-0 cursor-pointer disabled:opacity-35 ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
                 isDark
                   ? 'bg-[#061e17] border-[#cfa958]/35 text-[#f2db9d]'
                   : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#143d2e]'
               }`}
             >
-              <span className="hidden xs:inline">{labels.next}</span>
+              <span>{labels.next}</span>
               {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           </div>
 
-          {/* 3. AT THE BOTTOM (above the 6-icon worship bar): Compact 4x2 Paired 1-Word Tabs + Optional 5-Prayer Sub-Row */}
-          {category === 'after_prayer' && (
-            <div className="flex flex-col gap-1">
-              {prayerSub === 'asr' && (
-                <div
-                  className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 ${
-                    isDark
-                      ? 'bg-[#134234]/80 border-[#e6c26e]/40 text-[#f5df9f]'
-                      : 'bg-[#f6ebd3] border-[#a88233]/40 text-[#153f30]'
-                  }`}
-                >
-                  <span className="truncate">{labels.asrReminder}</span>
-                  <button
-                    type="button"
-                    onClick={() => setCategory('evening')}
-                    className={`px-2 py-0.5 rounded-lg font-extrabold text-[10px] shrink-0 cursor-pointer ${
-                      isDark ? 'bg-[#e6c26e] text-[#0c2b21]' : 'bg-[#164a38] text-[#faf3de]'
+          {/* 3. AT THE BOTTOM (above the 6-icon worship bar): Compact 4x2 Paired Tabs + Prayer Sub-Row / Duas Dropdown Filter */}
+          <div className="shrink-0 flex flex-col gap-1">
+            {category === 'after_prayer' && (
+              <div className="flex flex-col gap-1">
+                {prayerSub === 'asr' && (
+                  <div
+                    className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 ${
+                      isDark
+                        ? 'bg-[#134234]/80 border-[#e6c26e]/40 text-[#f5df9f]'
+                        : 'bg-[#f6ebd3] border-[#a88233]/40 text-[#153f30]'
                     }`}
                   >
-                    {labels.goEvening}
-                  </button>
+                    <span className="truncate">{labels.asrReminder}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCategory('evening')}
+                      className={`px-2 py-0.5 rounded-lg font-extrabold text-[10px] shrink-0 cursor-pointer ${
+                        isDark ? 'bg-[#e6c26e] text-[#0c2b21]' : 'bg-[#164a38] text-[#faf3de]'
+                      }`}
+                    >
+                      {labels.goEvening}
+                    </button>
+                  </div>
+                )}
+                <div className="grid grid-cols-5 gap-1">
+                  {PRAYER_SUB_IDS.map((pid) => {
+                    const active = prayerSub === pid;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => setPrayerSub(pid)}
+                        className={`py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                          active
+                            ? isDark
+                              ? 'bg-[#1d5e48] border-[#f0cf80] text-[#fae6af]'
+                              : 'bg-[#1e5b46] border-[#1e5b46] text-[#faf3de]'
+                            : isDark
+                            ? 'bg-[#08261e]/85 border-[#cfa958]/22 text-[#d6ceb9]'
+                            : 'bg-[#fffdf7] border-[#a88233]/25 text-[#1c4a3a]'
+                        }`}
+                      >
+                        {labels.prayers[pid]}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-              <div className="grid grid-cols-5 gap-1">
-                {PRAYER_SUB_IDS.map((pid) => {
-                  const active = prayerSub === pid;
+              </div>
+            )}
+
+            {/* Duas Filter Dropdown Bar (الكل / قرآن / سنة) shown cleanly when الأدعية is active */}
+            {category === 'duas' && duaMenuOpen && (
+              <div className="grid grid-cols-3 gap-1">
+                {(['all', 'quran', 'sunnah'] as DuaFilterMode[]).map((mode) => {
+                  const active = duaFilter === mode;
                   return (
                     <button
-                      key={pid}
+                      key={mode}
                       type="button"
-                      onClick={() => setPrayerSub(pid)}
-                      className={`py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                      onClick={() => {
+                        setDuaFilter(mode);
+                        setDuaMenuOpen(false);
+                      }}
+                      className={`py-1 px-2 rounded-xl border text-[11px] font-extrabold transition-all cursor-pointer truncate ${
                         active
                           ? isDark
                             ? 'bg-[#1d5e48] border-[#f0cf80] text-[#fae6af]'
                             : 'bg-[#1e5b46] border-[#1e5b46] text-[#faf3de]'
                           : isDark
-                          ? 'bg-[#08261e]/85 border-[#cfa958]/22 text-[#d6ceb9]'
-                          : 'bg-[#fffdf7] border-[#a88233]/25 text-[#1c4a3a]'
+                          ? 'bg-[#08261e]/90 border-[#cfa958]/28 text-[#dfd6be]'
+                          : 'bg-[#fffdf7] border-[#a88233]/28 text-[#1c4a3a]'
                       }`}
                     >
-                      {labels.prayers[pid]}
+                      {labels.duaFilters[mode]}
                     </button>
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
-            {COMPACT_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isSelected = category === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setCategory(tab.id)}
-                  className={`px-1.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer truncate ${
-                    isSelected
-                      ? isDark
-                        ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21] shadow-md'
-                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] shadow-md'
-                      : isDark
-                      ? 'bg-[#0b3025]/85 border-[#cfa958]/28 text-[#e7dec6] hover:border-[#cfa958]/60'
-                      : 'bg-[#fcf8ee]/92 border-[#a88233]/28 text-[#144333] hover:bg-[#efe4cc]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{labels.tabs[tab.id]}</span>
-                </button>
-              );
-            })}
+            <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+              {COMPACT_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isSelected = category === tab.id;
+                const isDuasTab = tab.id === 'duas';
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      if (isDuasTab) {
+                        if (category === 'duas') {
+                          setDuaMenuOpen((v) => !v);
+                        } else {
+                          setCategory('duas');
+                          setDuaMenuOpen(true);
+                        }
+                      } else {
+                        setCategory(tab.id);
+                        setDuaMenuOpen(false);
+                      }
+                    }}
+                    className={`px-1.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer truncate ${
+                      isSelected
+                        ? isDark
+                          ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21] shadow-md'
+                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de] shadow-md'
+                        : isDark
+                        ? 'bg-[#0b3025]/85 border-[#cfa958]/28 text-[#e7dec6] hover:border-[#cfa958]/60'
+                        : 'bg-[#fcf8ee]/92 border-[#a88233]/28 text-[#144333] hover:bg-[#efe4cc]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {isDuasTab && isSelected && duaFilter !== 'all'
+                        ? `${labels.tabs.duas} · ${labels.duaFilters[duaFilter]}`
+                        : labels.tabs[tab.id]}
+                    </span>
+                    {isDuasTab && (
+                      <ChevronDown
+                        className={`w-3 h-3 shrink-0 transition-transform ${
+                          isSelected && duaMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </WorshipSanctuaryShell>

@@ -1236,7 +1236,11 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
             <div className="flex flex-col sm:flex-row items-center gap-3.5">
               {currentQ.image && (
                 <img
-                  src={currentQ.image}
+                  src={
+                    currentQ.image.startsWith('/')
+                      ? `${import.meta.env.BASE_URL}${currentQ.image.replace(/^\/+/, '')}`
+                      : currentQ.image
+                  }
                   alt=""
                   loading="lazy"
                   className="w-full sm:w-36 h-28 sm:h-24 rounded-xl object-cover border border-[#C9A24B]/50 shrink-0"

@@ -362,70 +362,32 @@ const WhiteEnvelopeGreenHeartIcon: React.FC<{ className?: string }> = ({ classNa
   </svg>
 );
 
-/** Bespoke Clear Islamic Prayer Rug (سجادة صلاة) Icon — Crisp without any background frame */
-const PrayerRugIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
-  <svg
-    viewBox="0 0 28 32"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    {/* Top woven fringe tassels */}
-    <path
-      d="M7 1.4V4.2M10.5 1.4V4.2M14 1.4V4.2M17.5 1.4V4.2M21 1.4V4.2"
-      stroke="#D4AD5F"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-    />
-    {/* Bottom woven fringe tassels */}
-    <path
-      d="M7 27.8V30.6M10.5 27.8V30.6M14 27.8V30.6M17.5 27.8V30.6M21 27.8V30.6"
-      stroke="#D4AD5F"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-    />
-    {/* Rich emerald prayer rug body */}
-    <rect
-      x="4.5"
-      y="4.2"
-      width="19"
-      height="23.6"
-      rx="2.4"
-      fill="#115E42"
-      stroke="#D4AD5F"
-      strokeWidth="1.7"
-    />
-    {/* Inner golden ornate trim */}
-    <rect
-      x="7"
-      y="6.6"
-      width="14"
-      height="18.8"
-      rx="1.2"
-      stroke="#F5DC93"
-      strokeOpacity="0.65"
-      strokeWidth="1"
-    />
-    {/* Classic pointed Islamic Mihrab arch filled subtly */}
-    <path
-      d="M9.4 23.2V14.8C9.4 11.7 11.4 9.7 14 8.2C16.6 9.7 18.6 11.7 18.6 14.8V23.2Z"
-      fill="#0B3D2C"
-      stroke="#F5DC93"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    />
-    {/* Hanging mosque lantern chain + glowing golden bulb */}
-    <path d="M14 8.4V12.2" stroke="#F5DC93" strokeWidth="1.1" strokeLinecap="round" />
-    <circle cx="14" cy="13.4" r="1.55" fill="#F9E097" />
-    {/* Subtle geometric diamond at the base */}
-    <path
-      d="M14 18.2L15.8 20L14 21.8L12.2 20L14 18.2Z"
-      fill="#D4AD5F"
-      fillOpacity="0.85"
-    />
-  </svg>
-);
+/** Luxurious 3D Embossed Mosque Icon — Golden-beige on dark emerald, olive-emerald on light beige */
+const EmbossedMosque3DIcon: React.FC<{ className?: string }> = ({
+  className = 'w-11 h-11 sm:w-12 sm:h-12',
+}) => {
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+  return (
+    <span className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
+      <img
+        src={`${base}assets/icons/mosque-3d-gold.png`}
+        alt=""
+        aria-hidden="true"
+        loading="eager"
+        decoding="async"
+        className="hidden dark:block w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.52)]"
+      />
+      <img
+        src={`${base}assets/icons/mosque-3d-emerald.png`}
+        alt=""
+        aria-hidden="true"
+        loading="eager"
+        decoding="async"
+        className="block dark:hidden w-full h-full object-contain drop-shadow-[0_4px_7px_rgba(20,66,51,0.34)]"
+      />
+    </span>
+  );
+};
 
 interface HeroShellCopy {
   welcomeTitle: string;
@@ -2186,11 +2148,9 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })}
                 aria-label={prayerUi.triggerAria}
                 title={`${prayerUi.title} — ${livePrayer.nextName} ${livePrayer.nextTime}`}
-                className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
+                className="p-0 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
               >
-                <span className="zahed-rug-breeze">
-                  <PrayerRugIcon className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-sm" />
-                </span>
+                <EmbossedMosque3DIcon className="w-11 h-11 sm:w-12 sm:h-12" />
               </button>
             </div>
           </div>
