@@ -238,6 +238,51 @@ export function isEmbedModeLocation(): boolean {
   }
 }
 
+export function getRouterBasePrefix(): string {
+  const envBase = (import.meta.env.BASE_URL || '/').trim();
+  if (envBase && envBase !== '/' && envBase !== './') {
+    return `/${envBase.replace(/^\/+|\/+$/g, '')}`;
+  }
+  if (typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('.github.io')) {
+    const firstSeg = window.location.pathname.split('/').filter(Boolean)[0];
+    if (
+      firstSeg &&
+      !ENCYCLOPEDIA_SLUG_SET.has(firstSeg.toLowerCase()) &&
+      ![
+        'radio',
+        'memorization',
+        'hifz',
+        'inheritance',
+        'zakah',
+        'companion',
+        'family-challenge',
+        'group-khatmah',
+        'promo-cards',
+        'encyclopedia',
+        'scholar',
+        'entry',
+        'page',
+        'methodology',
+        'privacy',
+        'terms',
+        'search',
+        'account',
+        'admin',
+      ].includes(firstSeg.toLowerCase())
+    ) {
+      return `/${firstSeg}`;
+    }
+  }
+  return '';
+}
+
+export function applyRouterBasePath(cleanPath: string): string {
+  const prefix = getRouterBasePrefix();
+  if (!prefix) return cleanPath;
+  if (cleanPath === '/' || !cleanPath) return `${prefix}/`;
+  return cleanPath.startsWith(prefix) ? cleanPath : `${prefix}${cleanPath.startsWith('/') ? '' : '/'}${cleanPath}`;
+}
+
 export function parseCurrentLocationRoute(): {
   route: AppRoute;
   wasLegacyHash: boolean;
@@ -252,7 +297,12 @@ export function parseCurrentLocationRoute(): {
       wasLegacyHash: true,
     };
   }
-  const combined = `${window.location.pathname}${window.location.search || ''}`;
+  const prefix = getRouterBasePrefix();
+  let pathname = window.location.pathname || '/';
+  if (prefix && (pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+    pathname = pathname.slice(prefix.length) || '/';
+  }
+  const combined = `${pathname}${window.location.search || ''}`;
   const isEmbed = isEmbedModeLocation();
   return {
     route: parseHrefToRoute(combined),

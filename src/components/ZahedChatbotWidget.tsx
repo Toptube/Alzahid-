@@ -3060,6 +3060,13 @@ export const ZahedChatbotWidget: React.FC = () => {
         }
         setNewDayPromptOpen(false);
 
+        // Detect user correction / feedback turns (e.g. "الإجابة خاطئة", "غلط", "مش ده قصدي")
+        // so Rafiqi uses conversation history cleanly instead of passing unrelated local fallback cards.
+        const isCorrectionTurn =
+          /^\s*(الاجاب[ةه]\s*(خاطئ[ةه]|غلط|مش\s*صح|غير\s*صحيح[ةه])|اجاب[ةه]\s*(خاطئ[ةه]|غلط)|غلط|خط[أا]|مش\s*ده\s*(قصدي|اللي\s*س[أا]لت)|لا\s*ده\s*غلط|wrong\s*answer|incorrect|that'?s\s*wrong)\b/i.test(
+            raw.trim()
+          );
+
         // 3-Tier Conversational Synthesis (Tier 1: Gemini Free -> Tier 2: Taygos Gateway -> Tier 3: Local Al-Zahid Engine)
         // Strictly grounded in Al-Zahid Encyclopedia findings + conversation continuity; skips special modal/radio/full-read turns.
         let aiSynthesizedReply: string | null = null;
@@ -3077,11 +3084,13 @@ export const ZahedChatbotWidget: React.FC = () => {
               text: m.text.slice(0, 900),
             }));
 
-          const encyclopediaContext = (engineReply.findings || []).slice(0, 8).map((f) => ({
-            sectionLabel: f.sectionLabel || '',
-            reference: f.reference || '',
-            snippet: f.snippet || f.translatedSnippet || '',
-          }));
+          const encyclopediaContext = isCorrectionTurn
+            ? []
+            : (engineReply.findings || []).slice(0, 8).map((f) => ({
+                sectionLabel: f.sectionLabel || '',
+                reference: f.reference || '',
+                snippet: f.snippet || f.translatedSnippet || '',
+              }));
 
           aiSynthesizedReply = await requestRafiqiConversationalReply({
             message: raw,
@@ -3090,15 +3099,15 @@ export const ZahedChatbotWidget: React.FC = () => {
             activeEncyclopediaId: activeEncyclopediaId || 'home',
             history: priorHistory,
             encyclopediaContext,
-            localFallbackDraft: engineReply.text || '',
+            localFallbackDraft: isCorrectionTurn ? '' : engineReply.text || '',
           });
         }
 
         // True 9-language reply guarantee: when user chose es/fr/nl/de/tr/id/it,
         // live-translate Rafiqi's findings and fallback intro so both screen text AND male voice match 100%.
         let localizedReplyText = aiSynthesizedReply || engineReply.text;
-        let localizedFindings = engineReply.findings;
-        let localizedClarification = engineReply.clarification;
+        let localizedFindings = isCorrectionTurn && aiSynthesizedReply ? [] : engineReply.findings;
+        let localizedClarification = isCorrectionTurn && aiSynthesizedReply ? undefined : engineReply.clarification;
         if (locale !== 'ar' && locale !== 'en') {
           try {
             const batch: string[] = [aiSynthesizedReply ? '' : engineReply.text || ''];

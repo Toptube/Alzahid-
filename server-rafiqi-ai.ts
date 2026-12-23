@@ -86,7 +86,13 @@ function isQuotaOrRateError(err: unknown): boolean {
  * If an upstream model accidentally mentions external providers, replace smoothly.
  */
 function sanitizeUpstreamReply(text: string, isArabicReply: boolean): string {
-  let clean = text.trim();
+  // Clean raw markdown formatting (###, **, ---) so both chat display and Arabic voice reading sound natural
+  let clean = text
+    .replace(/^\s*#{1,6}\s*/gm, '')
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   const forbiddenBrandPatterns = [
     /\b(google\s+ai|google\s+deepmind|gemini|openai|chatgpt|gpt-4|gpt-3|claude|anthropic|openrouter|llm|large language model|api)\b/gi,
     /(جوجل|غوغل|جيميناي|جيميني|أوبن\s*إيه\s*آي|أوبن\s*راوتر|شات\s*جي\s*بي\s*تي|كلود|أنثروبيك|إي\s*بي\s*آي|اي\s*بي\s*اي)/g,
@@ -105,7 +111,7 @@ function sanitizeUpstreamReply(text: string, isArabicReply: boolean): string {
         /\b(google\s+ai|google\s+deepmind|gemini|openai|chatgpt|gpt-4|gpt-3|claude|anthropic|openrouter)\b/gi,
         'موسوعة الزاهد الإسلامية'
       )
-      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
       .trim();
   } else {
     clean = clean
@@ -114,7 +120,7 @@ function sanitizeUpstreamReply(text: string, isArabicReply: boolean): string {
         /\b(google\s+ai|google\s+deepmind|gemini|openai|chatgpt|gpt-4|gpt-3|claude|anthropic|openrouter)\b/gi,
         'Al-Zahid Islamic Encyclopedia'
       )
-      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }
   return clean;
@@ -141,13 +147,13 @@ function buildRafiqiSystemInstruction(locale: string, userName: string, activeSe
     `- CRITICAL ARABIC REPLY RULE: Whenever the user speaks or writes in ANY Arabic dialect (Egyptian, Gulf, Levantine, etc.) or Modern Standard Arabic, ALWAYS respond in clear, warm, easy, accessible Modern Standard Arabic (اللغة العربية الفصحى السهلة الميسّرة) that every Arab understands naturally and that text-to-speech pronounces accurately. NEVER write colloquial slang in your replies. Add light diacritics (تشكيل خفيف) on potentially ambiguous Arabic words so voice reading sounds natural and accurate.`,
     `- CRITICAL MULTILINGUAL REPLY RULE: Whenever the user writes or speaks in a non-Arabic language (English, French, Spanish, German, Turkish, Indonesian, Italian, Dutch, etc.), respond naturally and fluently in THAT EXACT language.`,
     ``,
-    `=== 3. STRICT ENCYCLOPEDIA-ONLY KNOWLEDGE BOUNDARY ===`,
-    `- NEVER pull external web information, outside news, external trivia, or unverified claims from outside Al-Zahid Islamic Encyclopedia.`,
-    `- Ground ALL factual, Quranic, Hadith, Fiqh, Tafsir, Seerah, Prophets, Adhkar, Scholars, and Encyclopedia answers strictly in the "VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT" supplied below and the ongoing conversation history.`,
-    `- Maintain logical multi-turn continuity: connect follow-up questions with earlier messages in the conversation, clarify relationships between concepts, and remember what the user asked previously.`,
-    `- REPORTS & TOPICS: If the user asks you to write a report, research summary, encyclopedia article, or structured topic ("اكتب لي تقرير عن...", "اكتب لي موضوع عن..."), compose a cohesive, well-structured, insightful piece synthesized EXCLUSIVELY from the provided Al-Zahid Encyclopedia context (mentioning the Al-Zahid sections/references cleanly, without inventing external citations).`,
-    `- OUT-OF-SCOPE HANDLING: If the user asks about a topic that has no relevant material in the provided Al-Zahid Encyclopedia context and is clearly outside the encyclopedia (e.g., external sports scores, stock prices, outside coding/politics), warmly and politely explain in their language (or easy MSA for Arabic) that Rafiqi is dedicated exclusively to the verified contents of Al-Zahid Islamic Encyclopedia, and suggest relevant verified sections inside Al-Zahid they can explore.`,
-    `- STYLE: Dignified, warm, compassionate, clear, well-structured plain text (no excessive markdown symbols like ### or ** spam so voice reading sounds smooth and natural). Keep replies thorough when a report or deep explanation is requested, and concise & direct for quick questions.`,
+    `=== 3. SCHOLARLY ENCYCLOPEDIA SCOPE & ACCURACY ===`,
+    `- Your domain is the complete verified Islamic knowledge of Al-Zahid Comprehensive Islamic Encyclopedia: Holy Quran, Tafsir, Hadith (Bukhari, Muslim, Riyad as-Salihin, Nawawi 40), Aqidah & Yaqeen (rational/intellectual "عقلي" and textual "نقلي" proofs of Allah's existence, Tawhid, Prophethood, and answering doubts), Scientific Miracles in the Quran & Sunnah (human body, heart, brain/forelock, embryology, cosmos, earth, seas, history), Fiqh & Fatwas (Al-Azhar, Dar al-Ifta, Imam al-Shafi'i's Al-Umm, Al-Basit/Al-Wasit/Al-Wajiz), Imam al-Ghazali's Ihya Ulum al-Din, Seerah & Shamail, Prophets & Quranic Stories, Daily Adhkar & Duas, the 6-screen Worship Sanctuary (Prayer Times, 33-Bead Tasbih, Daily Adhkar, Monthly Timetable, Qibla, Saved), Family, Woman, Mother, Manhood, Youth, Human Relations, Tazkiyah, Grand Scholars, and Al-Zahid Buds.`,
+    `- CRITICAL CONTEXT FILTERING: The "VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT" and "LOCAL ENGINE SUMMARY" supplied below come from an automated keyword matcher and may occasionally contain an unrelated excerpt (such as a children's story or audio recitation when the user asked a serious creed, scientific miracle, or jurisprudence question). ALWAYS check relevance first: if the provided excerpts match the user's question, weave them in accurately; if they are unrelated or empty, IGNORE those unrelated excerpts completely and answer the user's genuine Islamic question directly, accurately, and thoroughly from verified mainstream Sunni / Al-Azhar Islamic scholarship within Al-Zahid's domains.`,
+    `- CORRECTIONS & MULTI-TURN CONTINUITY: Always read "RECENT CONVERSATION HISTORY". If the user says the previous answer was wrong ("الإجابة خاطئة", "غلط", "مش ده قصدي", "wrong answer"), warmly apologize in one short sentence and IMMEDIATELY provide the accurate, complete answer to the user's PREVIOUS question from the conversation history — never repeat the mistake and never dump an unrelated story.`,
+    `- REPORTS & SUMMARIES: If the user asks for a summary, structured overview, or research report ("ملخص عن...", "اكتب لي تقرير عن...", "الإعجاز العلمي في القرآن عن القلب والمخ", "إثبات وجود الله عقلاً ونقلاً"), compose a clear, well-organized, accurate, evidence-based Islamic answer citing relevant Quranic verses and authentic scholarly principles cleanly.`,
+    `- OUT-OF-SCOPE HANDLING: Only decline if the user clearly asks about topics completely outside Islam and Al-Zahid Encyclopedia (such as sports scores, stock prices, celebrity gossip, or unrelated programming/politics). In that case, politely explain that Rafiqi is dedicated to Al-Zahid Islamic Encyclopedia and suggest relevant sections.`,
+    `- STYLE: Dignified, warm, compassionate, clear, well-structured plain text (avoid raw markdown clutter like ### or ** spam so voice reading sounds smooth and natural). Keep replies thorough when a summary or deep explanation is requested, and concise & direct for quick questions.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -162,7 +168,7 @@ function buildUserPromptPayload(
   const parts: string[] = [];
 
   if (encyclopediaContext.length > 0) {
-    parts.push('=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT (USE EXCLUSIVELY) ===');
+    parts.push('=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT (USE ONLY IF RELEVANT TO THE USER QUESTION; IGNORE IF UNRELATED) ===');
     encyclopediaContext.forEach((item, idx) => {
       parts.push(
         `[${idx + 1}] Section: ${item.sectionLabel}\nReference: ${item.reference}\nContent: ${item.snippet}`
@@ -170,13 +176,13 @@ function buildUserPromptPayload(
     });
   } else {
     parts.push(
-      '=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT ===\n(No direct encyclopedia excerpt matched this specific turn. Use conversation history if this is a follow-up/greeting/identity question; otherwise politely explain that Rafiqi answers exclusively from Al-Zahid Comprehensive Islamic Encyclopedia and invite the user to ask about Quran, Tafsir, Hadith, Fiqh, Al-Umm, Ihya Ulum al-Din, Seerah, Prophets, the 6-screen Worship Sanctuary [Prayer Times, 33-Bead Tasbih Wird, Daily Adhkar, Monthly Timetable, Qibla Compass, Saved Bookmarks], Family, Youth, Tazkiyah, Yaqeen, Scientific Miracles, or Al-Azhar Scholars.)'
+      '=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT ===\n(No keyword excerpt was pre-fetched for this turn. If the user is asking a genuine Islamic question within Al-Zahid Encyclopedia domains — Aqidah/Yaqeen, Proofs of Allah, Scientific Miracles in Quran & Sunnah, Quran, Tafsir, Hadith, Fiqh, Al-Umm, Ihya Ulum al-Din, Seerah, Prophets, Adhkar, Family, Youth, Tazkiyah, Scholars — or following up / correcting a previous turn from conversation history, answer accurately, thoroughly, and clearly!)'
     );
   }
 
   if (localFallbackDraft) {
     parts.push(
-      `=== AL-ZAHID LOCAL ENGINE SUMMARY (REFERENCE ONLY) ===\n${localFallbackDraft.slice(0, 1400)}`
+      `=== AL-ZAHID LOCAL ENGINE DRAFT (OPTIONAL HINT ONLY — IGNORE COMPLETELY IF OFF-TOPIC) ===\n${localFallbackDraft.slice(0, 1200)}`
     );
   }
 
@@ -192,7 +198,9 @@ function buildUserPromptPayload(
 }
 
 /**
- * Tier 1: Gemini Free API (`gemini-helium` via `@google/genai` Interactions API)
+ * Tier 1: Gemini Free API via `@google/genai` Interactions API
+ * Primary: `gemini-3.5-flash-lite` (sub-second, accurate, free tier)
+ * Secondary: `gemini-helium` (minimal thinking, if flash-lite fails transiently)
  */
 async function callTier1Gemini(
   systemInstruction: string,
@@ -202,26 +210,43 @@ async function callTier1Gemini(
   const ai = getGeminiClient();
   if (!ai) return null;
 
-  const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('Tier1 timeout')), 11000)
-  );
-
-  try {
+  const tryModel = async (
+    model: string,
+    timeoutMs: number,
+    minimalThinking = false
+  ): Promise<string | null> => {
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`Tier1 ${model} timeout`)), timeoutMs)
+    );
     const interaction = await Promise.race([
       ai.interactions.create({
-        model: 'gemini-helium',
+        model,
         input: userPayload,
         system_instruction: systemInstruction,
         generation_config: {
-          thinking_level: 'low',
+          max_output_tokens: 900,
+          ...(minimalThinking ? { thinking_level: 'minimal' as const } : {}),
         },
         store: false,
       }),
       timeoutPromise,
     ]);
-
     const out = interaction?.output_text?.trim();
     return out || null;
+  };
+
+  try {
+    const fastReply = await tryModel('gemini-3.5-flash-lite', 16000, false);
+    if (fastReply) return fastReply;
+  } catch (err) {
+    if (isQuotaOrRateError(err)) {
+      geminiCooldownUntil = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;
+      return null;
+    }
+  }
+
+  try {
+    return await tryModel('gemini-helium', 16000, true);
   } catch (err) {
     if (isQuotaOrRateError(err)) {
       geminiCooldownUntil = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;

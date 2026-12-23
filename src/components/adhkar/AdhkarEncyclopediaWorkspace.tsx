@@ -441,7 +441,12 @@ function resolveAdhkarView(branchId?: string): AdhkarViewState {
   if (branchId === 'qibla') {
     return { kind: 'live_tool', toolBranch: 'qibla' };
   }
-  if (branchId === 'monthly-schedule' || branchId === 'hijri' || branchId === 'fasting') {
+  if (
+    branchId === 'monthly-schedule' ||
+    branchId === 'hijri' ||
+    branchId === 'hijri-calendar' ||
+    branchId === 'fasting'
+  ) {
     return { kind: 'live_tool', toolBranch: 'monthly-schedule' };
   }
   if (branchId === 'saved-worship' || branchId === 'saved') {

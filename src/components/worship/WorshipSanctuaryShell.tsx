@@ -65,12 +65,12 @@ export const OrnateSanctuaryCartouche: React.FC<{
   isDark: boolean;
 }> = ({ title, isDark }) => {
   return (
-    <div className="relative flex flex-col items-center select-none mx-auto">
-      {/* Proportional Top Mosque-Dome Crest (fixed aspect ratio — NEVER distorted) */}
+    <div className="relative flex flex-col items-center select-none mx-auto max-w-full">
+      {/* Proportional Top Mosque-Dome Crest (fixed aspect ratio — compact & sleek) */}
       <svg
         aria-hidden="true"
         viewBox="0 0 140 28"
-        className="w-[106px] sm:w-[126px] h-[21px] sm:h-[25px] -mb-[5px] relative z-10 shrink-0"
+        className="w-[82px] sm:w-[108px] h-[16px] sm:h-[21px] -mb-[4px] relative z-10 shrink-0"
       >
         {/* Arch silhouette behind mosque */}
         <path
@@ -88,9 +88,9 @@ export const OrnateSanctuaryCartouche: React.FC<{
         </g>
       </svg>
 
-      {/* Main Crisp Emerald-Gold Plaque with Geometric Diamond End-Wings */}
+      {/* Main Crisp Emerald-Gold Plaque — strictly single-line & proportional */}
       <div
-        className={`relative inline-flex items-center justify-center px-6 sm:px-9 py-1.5 sm:py-2 rounded-2xl border-[1.5px] min-w-[178px] sm:min-w-[235px] max-w-[260px] sm:max-w-[330px] shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
+        className={`relative inline-flex items-center justify-center px-4 sm:px-7 py-1 sm:py-1.5 rounded-2xl border-[1.5px] min-w-[148px] sm:min-w-[205px] max-w-[calc(100vw-7.25rem)] sm:max-w-[360px] shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
           isDark
             ? 'bg-gradient-to-b from-[#134636] via-[#0d3428] to-[#08221a] border-[#e6c26e]'
             : 'bg-gradient-to-b from-[#fffdf7] via-[#f7edd6] to-[#eadbc0] border-[#a88233]'
@@ -100,7 +100,7 @@ export const OrnateSanctuaryCartouche: React.FC<{
         <svg
           aria-hidden="true"
           viewBox="0 0 24 36"
-          className="hidden sm:block absolute -left-3.5 top-1/2 -translate-y-1/2 w-5 h-7 pointer-events-none"
+          className="hidden sm:block absolute -left-3.5 top-1/2 -translate-y-1/2 w-4 h-6 pointer-events-none"
         >
           <path
             d="M22 2 L4 18 L22 34"
@@ -115,7 +115,7 @@ export const OrnateSanctuaryCartouche: React.FC<{
         <svg
           aria-hidden="true"
           viewBox="0 0 24 36"
-          className="hidden sm:block absolute -right-3.5 top-1/2 -translate-y-1/2 w-5 h-7 pointer-events-none"
+          className="hidden sm:block absolute -right-3.5 top-1/2 -translate-y-1/2 w-4 h-6 pointer-events-none"
         >
           <path
             d="M2 2 L20 18 L2 34"
@@ -135,7 +135,7 @@ export const OrnateSanctuaryCartouche: React.FC<{
         />
 
         <h1
-          className={`relative z-10 font-editorial text-lg sm:text-2xl font-extrabold tracking-tight leading-tight whitespace-nowrap truncate ${
+          className={`relative z-10 font-editorial text-[15px] sm:text-xl font-extrabold tracking-tight leading-snug whitespace-nowrap truncate ${
             isDark ? 'text-[#f8e4a8]' : 'text-[#123d2e]'
           }`}
         >
@@ -208,72 +208,72 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
 
   return (
     <div
-      className={`relative w-full min-h-[calc(100dvh-4.25rem)] sm:min-h-[calc(100vh-5rem)] rounded-2xl sm:rounded-3xl overflow-hidden border flex flex-col justify-between transition-colors ${
+      className={`relative w-full h-[100dvh] rounded-none overflow-hidden flex flex-col justify-between transition-colors ${
         isDark
-          ? 'bg-[radial-gradient(ellipse_at_top,_#144435_0%,_#092920_48%,_#051914_100%)] border-[#cfa958]/32 text-[#f3ebd7]'
-          : 'bg-[radial-gradient(ellipse_at_top,_#fdfaf2_0%,_#f4ebd6_55%,_#e7dac0_100%)] border-[#a88233]/35 text-[#14372b]'
+          ? 'bg-[radial-gradient(ellipse_at_top,_#144435_0%,_#092920_48%,_#051914_100%)] text-[#f3ebd7]'
+          : 'bg-[radial-gradient(ellipse_at_top,_#fdfaf2_0%,_#f4ebd6_55%,_#e7dac0_100%)] text-[#14372b]'
       }`}
     >
       <SanctuaryBackgroundDecor isDark={isDark} />
 
-      <div className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-2.5 sm:pb-4 flex flex-col gap-2 sm:gap-3">
-        {/* Exact Single-Row Mockup Top Bar: Home (start) | Mosque Dome Cartouche (center) | Settings (end) */}
-        <header className="flex flex-col items-center gap-1.5">
-          <div className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-2">
-            {/* Start Side: Compact Home Icon */}
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'home' })}
-              aria-label={homeLabel}
-              title={homeLabel}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
-            >
-              <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-            </button>
+      {/* Fixed Top Bar */}
+      <header className="relative z-10 shrink-0 w-full max-w-5xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1 flex flex-col items-center gap-1">
+        <div className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-2">
+          {/* Start Side: Compact Home Icon */}
+          <button
+            type="button"
+            onClick={() => navigate({ view: 'home' })}
+            aria-label={homeLabel}
+            title={homeLabel}
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
+          >
+            <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+          </button>
 
-            {/* Center Proportional Mosque Dome Plaque */}
-            <div className="min-w-0 flex justify-center">
-              <OrnateSanctuaryCartouche title={title} isDark={isDark} />
-            </div>
-
-            {/* End Side: Optional Extra + Settings Gear */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {leftExtraButton}
-              {onOpenSettings ? (
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  aria-label={ui.settingsTitle}
-                  title={ui.settingsTitle}
-                  className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${btnSurface}`}
-                >
-                  <Settings className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                </button>
-              ) : (
-                <span className="w-9 h-9 shrink-0" aria-hidden="true" />
-              )}
-            </div>
+          {/* Center Proportional Mosque Dome Plaque */}
+          <div className="min-w-0 flex justify-center">
+            <OrnateSanctuaryCartouche title={title} isDark={isDark} />
           </div>
 
-          {subtitlePill && (
-            <div
-              className={`px-3 py-1 rounded-full border text-[11px] sm:text-xs font-bold text-center leading-tight ${
-                isDark
-                  ? 'bg-[#0b2d24]/92 border-[#cfa958]/48 text-[#efd799]'
-                  : 'bg-[#fcf8ee]/95 border-[#a88233]/45 text-[#144333]'
-              }`}
-            >
-              {subtitlePill}
-            </div>
-          )}
-        </header>
+          {/* End Side: Optional Extra + Settings Gear */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {leftExtraButton}
+            {onOpenSettings ? (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label={ui.settingsTitle}
+                title={ui.settingsTitle}
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${btnSurface}`}
+              >
+                <Settings className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </button>
+            ) : (
+              <span className="w-9 h-9 shrink-0" aria-hidden="true" />
+            )}
+          </div>
+        </div>
 
-        {/* Main Screen Content */}
-        <div className="flex-1 flex flex-col justify-center gap-2 sm:gap-3">{children}</div>
+        {subtitlePill && (
+          <div
+            className={`px-3 py-0.5 rounded-full border text-[11px] sm:text-xs font-bold text-center leading-tight ${
+              isDark
+                ? 'bg-[#0b2d24]/92 border-[#cfa958]/48 text-[#efd799]'
+                : 'bg-[#fcf8ee]/95 border-[#a88233]/45 text-[#144333]'
+            }`}
+          >
+            {subtitlePill}
+          </div>
+        )}
+      </header>
+
+      {/* Scrollable Middle Content Area (fills remaining mobile viewport cleanly) */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-5xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-col">
+        <div className="my-auto w-full flex flex-col gap-2 sm:gap-3">{children}</div>
       </div>
 
-      {/* Unified 6-Icon 1-Word Bottom Worship Navigation Bar (NO Home icon) */}
-      <div className="relative z-10">
+      {/* Unified 6-Icon 1-Word Bottom Worship Navigation Bar (Pinned at bottom) */}
+      <div className="relative z-10 shrink-0">
         <WorshipBottomNavBar activeTab={activeTab} />
       </div>
     </div>

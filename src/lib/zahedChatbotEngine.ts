@@ -2929,7 +2929,7 @@ export function answerWithAlZahidEngine(params: {
       route: { view: 'encyclopedia', slug: 'audio', branchId: 'ibtihalat' },
     },
     {
-      patterns: ['تلاوات نادره', 'تلاوات نادرة', 'عمالقة مصر', 'المجود', 'المصحف المجود', 'محمد رفعت', 'rare recitations'],
+      patterns: ['تلاوات نادره', 'تلاوات نادرة', 'عمالقة مصر', 'التلاوة المجودة', 'القران المجود', 'المصحف المجود', 'محمد رفعت', 'rare recitations'],
       id: 'tool:rare-audio',
       sectionAr: 'الصوتيات والتلاوات',
       sectionEn: 'Audio Library',

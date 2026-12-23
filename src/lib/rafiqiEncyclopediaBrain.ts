@@ -1438,24 +1438,37 @@ export function searchRafiqiEncyclopediaBrain(params: {
     });
   }
 
+  const normTokensSet = new Set(normRaw.split(/\s+/).filter(Boolean));
+  const isSeriousScholarlyOrCorrectionQuery =
+    /(اعجاز|الاعجاز|عقلي|نقلي|وجود الله|القلب|المخ|الدماغ|خاطئه|خاطئة|غلط|الاجابه|الاجابة|فقه|فتوى|تفسير|حديث|عقيده|عقيدة|يقين|ملخص|تقرير)/i.test(
+      normRaw
+    );
+
   for (const gs of BRAAEM_GRANDPA_STORIES) {
+    if (isSeriousScholarlyOrCorrectionQuery && !asksGrandpaStoriesIntent) {
+      continue;
+    }
     const m = scoreDocumentAgainstQuery(userMessage, {
       title: `${gs.title.ar} ${gs.title.en}`,
       subtitle: `${gs.subtitleAr} ${gs.subtitleEn} ${gs.keywords.join(' ')}`,
       body: `${gs.moralAr} ${gs.moralEn} ${gs.surahNameAr}`,
     });
+    const normStoryTitle = normalizeArabicText(gs.title.ar);
+    const titleHit =
+      (normStoryTitle.length >= 4 && normRaw.includes(normStoryTitle)) ||
+      (gs.title.en.length >= 4 && rawLower.includes(gs.title.en.toLowerCase()));
     const kwHit = gs.keywords.some((kw) => {
       const nkw = normalizeArabicText(kw);
-      return (
-        nkw.length >= 3 &&
-        !['براعم الزاهد', 'جدو حسام', 'عالم الحيوان في القران'].includes(nkw) &&
-        fuzzyContainsPhrase(normRaw, nkw)
-      );
+      if (
+        nkw.length < 4 ||
+        ['براعم الزاهد', 'جدو حسام', 'عالم الحيوان في القران', 'القران', 'القصة', 'قصه', 'قصة'].includes(nkw)
+      ) {
+        return false;
+      }
+      // Require exact whole-word or exact multi-word phrase inclusion — never loose edit-distance fuzzy match!
+      return nkw.includes(' ') ? normRaw.includes(nkw) : normTokensSet.has(nkw);
     });
-    const titleHit =
-      fuzzyContainsPhrase(normRaw, normalizeArabicText(gs.title.ar)) ||
-      rawLower.includes(gs.title.en.toLowerCase());
-    if (kwHit || titleHit || (asksGrandpaStoriesIntent && (m?.score || 0) >= 18)) {
+    if (titleHit || (asksGrandpaStoriesIntent && (kwHit || (m?.score || 0) >= 18)) || (kwHit && (m?.score || 0) >= 24)) {
       newEncHits.push({
         id: `tool:buds:grandpa:${gs.id}`,
         kind: 'quran',
@@ -1470,7 +1483,7 @@ export function searchRafiqiEncyclopediaBrain(params: {
           320
         ),
         route: { view: 'encyclopedia', slug: 'buds', branchId: `bedtime:${gs.id}` },
-        score: (m?.score || 0) + (titleHit ? 160 : 0) + (kwHit ? 145 : 0) + 195,
+        score: (m?.score || 0) + (titleHit ? 140 : 0) + (kwHit ? 85 : 0) + (asksGrandpaStoriesIntent ? 110 : 35),
         introAr: `إليك «${gs.title.ar}» المصوّرة كاملة من عالم الحكايات مع جدو حسام الزاهد:`,
         introEn: `Here is "${gs.title.en}" from World of Tales with Grandpa Hussam Al-Zahid:`,
       });

@@ -259,6 +259,132 @@ export const DailyTasbihWorkspace: React.FC = () => {
   // Press-and-release tactile color flash state (strictly on + button, beads ring, and center dial)
   const [isPressingTap, setIsPressingTap] = useState(false);
   const [lastBeadPulse, setLastBeadPulse] = useState<number | null>(null);
+  const [completedTapNotice, setCompletedTapNotice] = useState(false);
+
+  // Interactive Misbaha Bead Color Themes (6 rich gemstone/wood palettes + auto-cycle mode)
+  type BeadThemeId = 'emerald' | 'amber' | 'ruby' | 'sapphire' | 'oud' | 'amethyst';
+  const BEAD_THEME_STORAGE_KEY = 'zahed_tasbih_bead_theme_v1';
+  const BEAD_THEMES: ReadonlyArray<{
+    id: BeadThemeId;
+    labelAr: string;
+    labelEn: string;
+    swatch: string;
+    darkStops: [string, string, string, string];
+    lightStops: [string, string, string, string];
+    strokeDark: string;
+    strokeLight: string;
+  }> = [
+    {
+      id: 'emerald',
+      labelAr: 'زمردي',
+      labelEn: 'Emerald',
+      swatch: '#228b54',
+      darkStops: ['#8ce6b0', '#2f8f59', '#125030', '#072917'],
+      lightStops: ['#6ed499', '#227348', '#12472b', '#092818'],
+      strokeDark: 'rgba(182, 245, 207, 0.38)',
+      strokeLight: 'rgba(20, 82, 50, 0.45)',
+    },
+    {
+      id: 'amber',
+      labelAr: 'كهرمان',
+      labelEn: 'Amber',
+      swatch: '#d99126',
+      darkStops: ['#ffe9a6', '#e09d32', '#995b12', '#4a2805'],
+      lightStops: ['#ffd77a', '#c97e1c', '#82490b', '#422204'],
+      strokeDark: 'rgba(255, 232, 166, 0.45)',
+      strokeLight: 'rgba(130, 73, 11, 0.45)',
+    },
+    {
+      id: 'ruby',
+      labelAr: 'عقيق',
+      labelEn: 'Agate',
+      swatch: '#b82942',
+      darkStops: ['#ff9fb0', '#c7334e', '#751529', '#380712'],
+      lightStops: ['#f2798f', '#ab243e', '#691223', '#360711'],
+      strokeDark: 'rgba(255, 179, 193, 0.42)',
+      strokeLight: 'rgba(117, 21, 41, 0.45)',
+    },
+    {
+      id: 'sapphire',
+      labelAr: 'لازورد',
+      labelEn: 'Sapphire',
+      swatch: '#2563b8',
+      darkStops: ['#9ec8ff', '#2e72cf', '#143c7a', '#081b3d'],
+      lightStops: ['#7eb2f5', '#215db0', '#12366b', '#091b3b'],
+      strokeDark: 'rgba(166, 208, 255, 0.42)',
+      strokeLight: 'rgba(20, 60, 122, 0.45)',
+    },
+    {
+      id: 'oud',
+      labelAr: 'خشب العود',
+      labelEn: 'Oud Wood',
+      swatch: '#7c4d2b',
+      darkStops: ['#e0b089', '#945d36', '#543118', '#291509'],
+      lightStops: ['#cfa07a', '#824f2c', '#4d2c15', '#261308'],
+      strokeDark: 'rgba(232, 189, 152, 0.4)',
+      strokeLight: 'rgba(84, 49, 24, 0.48)',
+    },
+    {
+      id: 'amethyst',
+      labelAr: 'جمشت',
+      labelEn: 'Amethyst',
+      swatch: '#7b3fa8',
+      darkStops: ['#dfb3ff', '#8c4bbd', '#4d2270', '#240c38'],
+      lightStops: ['#c994f0', '#773ca3', '#451d66', '#210b33'],
+      strokeDark: 'rgba(224, 184, 255, 0.42)',
+      strokeLight: 'rgba(77, 34, 112, 0.45)',
+    },
+  ];
+
+  const [beadThemeId, setBeadThemeId] = useState<BeadThemeId>(() => {
+    try {
+      const raw = localStorage.getItem(BEAD_THEME_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { id?: BeadThemeId };
+        if (parsed.id && ['emerald', 'amber', 'ruby', 'sapphire', 'oud', 'amethyst'].includes(parsed.id)) {
+          return parsed.id;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 'emerald';
+  });
+
+  const [autoCycleBeads, setAutoCycleBeads] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(BEAD_THEME_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { auto?: boolean };
+        if (typeof parsed.auto === 'boolean') return parsed.auto;
+      }
+    } catch {
+      // ignore
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        BEAD_THEME_STORAGE_KEY,
+        JSON.stringify({ id: beadThemeId, auto: autoCycleBeads })
+      );
+    } catch {
+      // ignore
+    }
+  }, [beadThemeId, autoCycleBeads]);
+
+  const activeBeadTheme =
+    BEAD_THEMES.find((t) => t.id === beadThemeId) || BEAD_THEMES[0];
+
+  const cycleNextBeadTheme = useCallback(() => {
+    const order: BeadThemeId[] = ['emerald', 'amber', 'ruby', 'sapphire', 'oud', 'amethyst'];
+    setBeadThemeId((prev) => {
+      const idx = order.indexOf(prev);
+      return order[(idx + 1) % order.length];
+    });
+  }, []);
 
   // Custom Goal Modal
   const [customGoalModalOpen, setCustomGoalModalOpen] = useState(false);
@@ -271,6 +397,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const [newTasbihPrayers, setNewTasbihPrayers] = useState<PrayerKey[]>([...PRAYER_ORDER]);
 
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const completedNoticeTimerRef = useRef<number | null>(null);
 
   // Sync worship prefs across app
   useEffect(() => {
@@ -335,7 +462,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const activeTarget = activeItem
     ? getItemTarget(state.activePrayer, activeItem.id, activeItem.effectiveTarget)
     : 33;
-  const activeCount = activeItem ? getItemCount(state.activePrayer, activeItem.id) : 0;
+  const rawActiveCount = activeItem ? getItemCount(state.activePrayer, activeItem.id) : 0;
+  // Strictly clamp displayed count so legacy over-counted records never display e.g. 45 / 1
+  const activeCount = Math.min(rawActiveCount, activeTarget);
   const remaining = Math.max(0, activeTarget - activeCount);
   const progressRatio = activeTarget > 0 ? Math.min(1, activeCount / activeTarget) : 0;
 
@@ -473,9 +602,60 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
     const prayer = state.activePrayer;
     const itemId = activeItem.id;
-    const currentVal = state.countsByPrayer[prayer]?.[itemId] ?? 0;
+    const rawVal = state.countsByPrayer[prayer]?.[itemId] ?? 0;
     const targetVal = getItemTarget(prayer, itemId, activeItem.effectiveTarget);
-    const nextVal = currentVal + 1;
+    const currentVal = Math.min(rawVal, targetVal);
+
+    // STRICT LIMIT GUARD: Never increment past the target (e.g. never count 2, 38, 45 on a 1-time dhikr!)
+    if (currentVal >= targetVal) {
+      // If autoAdvance is enabled and another dhikr in this prayer is still pending, jump directly to it
+      if (state.autoAdvance) {
+        const afterCurrent = activePrayerItems.slice(activeItemIndex + 1);
+        const beforeCurrent = activePrayerItems.slice(0, activeItemIndex);
+        const nextPending = [...afterCurrent, ...beforeCurrent].find((it) => {
+          const c = state.countsByPrayer[prayer]?.[it.id] ?? 0;
+          const t = getItemTarget(prayer, it.id, it.effectiveTarget);
+          return c < t;
+        });
+        if (nextPending) {
+          if (prefs.soundEnabled) playMisbahaBeadClack(1);
+          if (autoCycleBeads) cycleNextBeadTheme();
+          setState((prev) => ({
+            ...prev,
+            activeItemByPrayer: {
+              ...prev.activeItemByPrayer,
+              [prayer]: nextPending.id,
+            },
+          }));
+          return;
+        }
+      }
+
+      // Already complete (and no pending item to jump to): gently notify without exceeding target
+      if (prefs.soundEnabled) playCompletionChime();
+      triggerGentleVibration(prefs.vibrateEnabled, [15, 35, 15]);
+      setCompletedTapNotice(true);
+      if (completedNoticeTimerRef.current !== null) {
+        window.clearTimeout(completedNoticeTimerRef.current);
+      }
+      completedNoticeTimerRef.current = window.setTimeout(() => setCompletedTapNotice(false), 1800);
+      // Also sanitize legacy over-counted storage value back to targetVal if needed
+      if (rawVal > targetVal) {
+        setState((prev) => ({
+          ...prev,
+          countsByPrayer: {
+            ...prev.countsByPrayer,
+            [prayer]: {
+              ...(prev.countsByPrayer[prayer] || {}),
+              [itemId]: targetVal,
+            },
+          },
+        }));
+      }
+      return;
+    }
+
+    const nextVal = Math.min(targetVal, currentVal + 1);
 
     // Pulse animation on the newly flipped bead
     setLastBeadPulse(nextVal);
@@ -483,6 +663,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
     // Check if this tap completes the current dhikr or the entire prayer's wird
     const justCompletedItem = currentVal < targetVal && nextVal >= targetVal;
+    const completedCycleOf33 = nextVal > 0 && nextVal % 33 === 0 && nextVal < targetVal;
 
     // Compute if this tap finishes all items of this prayer
     let willCompleteWholePrayer = false;
@@ -506,6 +687,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
     }
 
     triggerGentleVibration(prefs.vibrateEnabled, justCompletedItem ? [20, 45, 25] : 14);
+
+    // Auto-cycle bead gemstone color smoothly on completing a 33-bead round
+    if (autoCycleBeads && completedCycleOf33) {
+      cycleNextBeadTheme();
+    }
 
     setState((prev) => {
       const prevPrayerCounts = prev.countsByPrayer[prayer] || {};
@@ -544,6 +730,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
         });
 
         if (nextPending) {
+          if (autoCycleBeads) cycleNextBeadTheme();
           setState((prev) => ({
             ...prev,
             activeItemByPrayer: {
@@ -552,12 +739,14 @@ export const DailyTasbihWorkspace: React.FC = () => {
             },
           }));
         }
-      }, 520);
+      }, 460);
     }
   }, [
     activeItem,
     activeItemIndex,
     activePrayerItems,
+    autoCycleBeads,
+    cycleNextBeadTheme,
     getItemTarget,
     prefs.soundEnabled,
     prefs.vibrateEnabled,
@@ -1074,19 +1263,16 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   return (
     <div
-      className={`relative w-full min-h-[calc(100dvh-4.25rem)] sm:min-h-[calc(100vh-5rem)] rounded-2xl sm:rounded-3xl overflow-hidden border flex flex-col justify-between transition-colors ${
+      className={`relative w-full h-[100dvh] rounded-none overflow-hidden flex flex-col justify-between transition-colors ${
         isDark
-          ? 'bg-[radial-gradient(ellipse_at_top,_#144335_0%,_#0a2a21_48%,_#061c16_100%)] border-[#cfa958]/30 text-[#f3ebd7]'
-          : 'bg-[radial-gradient(ellipse_at_top,_#fdfaf2_0%,_#f3ead6_55%,_#e8dcbf_100%)] border-[#a88233]/35 text-[#14372b]'
+          ? 'bg-[radial-gradient(ellipse_at_top,_#144335_0%,_#0a2a21_48%,_#061c16_100%)] text-[#f3ebd7]'
+          : 'bg-[radial-gradient(ellipse_at_top,_#fdfaf2_0%,_#f3ead6_55%,_#e8dcbf_100%)] text-[#14372b]'
       }`}
     >
       <ArabesquePatternBg isDark={isDark} />
 
-      {/* Main Content Container */}
-      <div className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-2.5 sm:pb-4 flex flex-col gap-2.5 sm:gap-3">
-        {/* =================================================================
-            SINGLE-ROW TOP HEADER: Home + Prev | Proportional Mosque Dome Plaque | Sound + Next
-           ================================================================= */}
+      {/* Fixed Single-Row Top Header */}
+      <div className="relative z-10 shrink-0 w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1">
         <header className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-3">
           {/* Start Side: Home + Prev */}
           <div className="flex items-center gap-1 shrink-0">
@@ -1182,6 +1368,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
         </header>
+      </div>
+
+      {/* Scrollable Middle Workspace (fits cleanly between top header and pinned bottom bar) */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-6xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-col gap-2 sm:gap-3">
 
         {/* Celebratory Banner when all 5 prayers' daily wird are complete */}
         {allFiveDailyWirdCompleted && (
@@ -1236,29 +1426,41 @@ export const DailyTasbihWorkspace: React.FC = () => {
           <div className="hidden lg:block">{renderWirdSidePanel()}</div>
 
           {/* Center Interactive Circular 33-Bead Misbaha Stage */}
-          <section className="flex flex-col items-center justify-center gap-4 py-1">
+          <section className="flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 py-0.5">
             {/* Active Dhikr Banner Pill */}
             <div
-              className={`w-full max-w-xl rounded-2xl border px-4 sm:px-6 py-3 text-center transition-colors ${
+              className={`w-full max-w-xl rounded-2xl border px-3.5 sm:px-6 py-2 sm:py-3 text-center transition-colors ${
                 isDark
                   ? 'bg-[#0d352a]/85 border-[#dfb967]/55 shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
                   : 'bg-[#fcf8ee]/95 border-[#a88233]/50 shadow-[0_6px_20px_rgba(20,66,51,0.10)]'
               }`}
             >
-              <div className="flex items-center justify-center gap-2.5">
+              <div className="flex items-center justify-center gap-2">
                 <SmallBeadsIcon
-                  className={`w-5 h-5 shrink-0 ${isDark ? 'text-[#e8c673]' : 'text-[#8f691d]'}`}
+                  className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isDark ? 'text-[#e8c673]' : 'text-[#8f691d]'}`}
                 />
                 <div
-                  className={`font-editorial text-lg sm:text-2xl font-bold leading-relaxed ${
+                  className={`font-editorial text-base sm:text-2xl font-bold leading-relaxed ${
                     isDark ? 'text-[#f8e4ae]' : 'text-[#134232]'
                   }`}
                 >
                   {activeItem?.textAr || 'سبحان الله'}
                 </div>
               </div>
+              {completedTapNotice && (
+                <p
+                  role="status"
+                  className={`mt-1 text-[11px] sm:text-xs font-bold ${
+                    isDark ? 'text-emerald-300' : 'text-emerald-700'
+                  }`}
+                >
+                  {isAr
+                    ? '✓ تم إتمام هذا الذكر بالكامل — اضغط «إعادة» للتكرار أو اختر ذكراً آخر'
+                    : '✓ Completed! Tap Reset to recount or choose another dhikr.'}
+                </p>
+              )}
               {!isAr && activeItem && (
-                <div className="mt-1.5 space-y-0.5">
+                <div className="mt-1 space-y-0.5">
                   {activeItem.transliteration && (
                     <p
                       className={`text-xs font-semibold ${
@@ -1279,29 +1481,79 @@ export const DailyTasbihWorkspace: React.FC = () => {
               )}
             </div>
 
+            {/* Compact Interactive Gemstone Bead Color Swatch Picker + Auto-Cycle Toggle */}
+            <div
+              className={`flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full border ${
+                isDark
+                  ? 'bg-[#092820]/85 border-[#cfa958]/30'
+                  : 'bg-[#faf4e5]/90 border-[#a88233]/30'
+              }`}
+            >
+              {BEAD_THEMES.map((themeItem) => {
+                const selected = beadThemeId === themeItem.id;
+                return (
+                  <button
+                    key={themeItem.id}
+                    type="button"
+                    onClick={() => setBeadThemeId(themeItem.id)}
+                    title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
+                    aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
+                    aria-pressed={selected}
+                    className={`w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full transition-transform cursor-pointer border ${
+                      selected
+                        ? 'scale-115 ring-2 ring-[#f3d485] border-white'
+                        : 'opacity-80 hover:opacity-100 hover:scale-105 border-white/30'
+                    }`}
+                    style={{
+                      background: `radial-gradient(circle at 32% 28%, ${themeItem.darkStops[0]}, ${themeItem.swatch} 55%, ${themeItem.darkStops[3]})`,
+                    }}
+                  />
+                );
+              })}
+              <span
+                aria-hidden="true"
+                className={`w-px h-3.5 mx-0.5 ${isDark ? 'bg-[#cfa958]/30' : 'bg-[#a88233]/30'}`}
+              />
+              <button
+                type="button"
+                onClick={() => setAutoCycleBeads((v) => !v)}
+                className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
+                  autoCycleBeads
+                    ? isDark
+                      ? 'bg-[#d8b464]/25 text-[#f8e4a8] border border-[#f0cf80]/55'
+                      : 'bg-[#164a38] text-[#faf3de] border border-[#164a38]'
+                    : isDark
+                    ? 'text-[#a8b8af] hover:text-[#f3dc9d]'
+                    : 'text-[#5a6c62] hover:text-[#144333]'
+                }`}
+              >
+                {isAr ? 'تبديل تلقائي' : 'Auto Color'}
+              </button>
+            </div>
+
             {/* ===============================================================
                 CIRCULAR 33-BEAD INTERACTIVE MISBAHA + GOLD TASSEL & CENTER DIAL
                 STRICT TAP ZONES: Beads Ring + Center Dial ONLY
                =============================================================== */}
-            <div className="relative w-[310px] h-[310px] sm:w-[376px] sm:h-[376px] flex items-center justify-center select-none">
+            <div className="relative w-[278px] h-[278px] sm:w-[366px] sm:h-[366px] flex items-center justify-center select-none">
               <svg
                 viewBox="0 0 400 400"
                 className="w-full h-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.38)]"
                 aria-label={ui.pageTitle}
               >
                 <defs>
-                  {/* Glossy Olive/Emerald Counted Bead (Dark & Light) */}
-                  <radialGradient id="bead-emerald-dark" cx="34%" cy="28%" r="72%">
-                    <stop offset="0%" stopColor="#8ce6b0" />
-                    <stop offset="28%" stopColor="#2f8f59" />
-                    <stop offset="72%" stopColor="#125030" />
-                    <stop offset="100%" stopColor="#072917" />
+                  {/* Dynamic Active Gemstone/Wood Counted Bead Gradient */}
+                  <radialGradient id="bead-active-dark" cx="34%" cy="28%" r="72%">
+                    <stop offset="0%" stopColor={activeBeadTheme.darkStops[0]} />
+                    <stop offset="28%" stopColor={activeBeadTheme.darkStops[1]} />
+                    <stop offset="72%" stopColor={activeBeadTheme.darkStops[2]} />
+                    <stop offset="100%" stopColor={activeBeadTheme.darkStops[3]} />
                   </radialGradient>
-                  <radialGradient id="bead-emerald-light" cx="34%" cy="28%" r="72%">
-                    <stop offset="0%" stopColor="#6ed499" />
-                    <stop offset="30%" stopColor="#227348" />
-                    <stop offset="75%" stopColor="#12472b" />
-                    <stop offset="100%" stopColor="#092818" />
+                  <radialGradient id="bead-active-light" cx="34%" cy="28%" r="72%">
+                    <stop offset="0%" stopColor={activeBeadTheme.lightStops[0]} />
+                    <stop offset="30%" stopColor={activeBeadTheme.lightStops[1]} />
+                    <stop offset="75%" stopColor={activeBeadTheme.lightStops[2]} />
+                    <stop offset="100%" stopColor={activeBeadTheme.lightStops[3]} />
                   </radialGradient>
 
                   {/* Pearl Off-White Uncounted Bead (Dark mode) */}
@@ -1376,8 +1628,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       lastBeadPulse !== null && bead.index === filledBeads - 1;
                     const fillId = isCounted
                       ? isDark
-                        ? 'url(#bead-emerald-dark)'
-                        : 'url(#bead-emerald-light)'
+                        ? 'url(#bead-active-dark)'
+                        : 'url(#bead-active-light)'
                       : isDark
                       ? 'url(#bead-pearl-dark)'
                       : 'url(#bead-pearl-light)';
@@ -1399,8 +1651,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
                           stroke={
                             isCounted
                               ? isDark
-                                ? 'rgba(182, 245, 207, 0.35)'
-                                : 'rgba(20, 82, 50, 0.45)'
+                                ? activeBeadTheme.strokeDark
+                                : activeBeadTheme.strokeLight
                               : 'rgba(218, 185, 107, 0.55)'
                           }
                           strokeWidth="1.1"
@@ -1428,7 +1680,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   {/* Top gold cap & Imam bead */}
                   <ellipse cx="0" cy="0" rx="11" ry="14" fill="url(#gold-tassel)" stroke="#fff0bf" strokeWidth="0.9" />
                   <circle cx="0" cy="18" r="7.5" fill="url(#gold-tassel)" stroke="#8c6419" strokeWidth="0.8" />
-                  <rect x="-5.5" y="25" width="11" height="10" rx="4" fill="url(#bead-emerald-dark)" stroke="#f0cf80" strokeWidth="1" />
+                  <rect x="-5.5" y="25" width="11" height="10" rx="4" fill="url(#bead-active-dark)" stroke="#f0cf80" strokeWidth="1" />
                   <circle cx="0" cy="39" r="5" fill="url(#gold-tassel)" />
                   {/* Braided gold silk tassel threads */}
                   <path
@@ -1450,7 +1702,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 onClick={handleIncrementCount}
                 {...tapZonePointerHandlers}
                 aria-label={`${ui.countBtn}: ${activeCount} ${ui.ofWord} ${activeTarget}`}
-                className={`absolute w-[184px] h-[184px] sm:w-[222px] sm:h-[222px] rounded-full border-[3px] flex flex-col items-center justify-center gap-1.5 px-4 transition-all duration-100 cursor-pointer focus:outline-none ${centerDialSurfaceStyle}`}
+                className={`absolute w-[164px] h-[164px] sm:w-[216px] sm:h-[216px] rounded-full border-[3px] flex flex-col items-center justify-center gap-1 px-4 transition-all duration-100 cursor-pointer focus:outline-none ${centerDialSurfaceStyle}`}
               >
                 {/* Giant Gold/Emerald Numeral */}
                 <span
@@ -1839,9 +2091,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
       </div>
 
       {/* =================================================================
-          REUSABLE 7-ICON BOTTOM WORSHIP NAVIGATION BAR
+          PINNED 6-ICON BOTTOM WORSHIP NAVIGATION BAR
          ================================================================= */}
-      <div className="relative z-10">
+      <div className="relative z-10 shrink-0">
         <WorshipBottomNavBar activeTab="tasbih" />
       </div>
 

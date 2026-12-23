@@ -177,7 +177,7 @@ export const WorshipBottomNavBar: React.FC<WorshipBottomNavBarProps> = ({
   return (
     <nav
       aria-label={locale === 'ar' ? 'شريط العبادات اليومية' : 'Daily Worship Navigation'}
-      className={`w-full border-t transition-colors ${
+      className={`w-full border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
         isDark
           ? 'bg-[#07211a]/96 border-[#c9a85c]/30 text-[#d7c79e]'
           : 'bg-[#f4eddc]/96 border-[#9e7a2b]/28 text-[#3b4e43]'

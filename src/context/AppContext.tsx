@@ -17,6 +17,7 @@ import { isSupportedLocale, LOCALE_MAP, type AppLocale } from '../i18n/languages
 import { MULTI_LOCALE_STRINGS, type MultiLocaleShellStrings } from '../i18n/localeStrings';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  applyRouterBasePath,
   buildCleanPath,
   getDocumentTitleForRoute,
   getOgImagePathForRoute,
@@ -99,12 +100,13 @@ function loadLocalReminders(): ReminderItem[] {
 function pushCleanHistoryPath(targetPath: string, replace = false): void {
   if (typeof window === 'undefined') return;
   try {
+    const resolvedTarget = applyRouterBasePath(targetPath);
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (current === targetPath) return;
+    if (current === resolvedTarget) return;
     if (replace) {
-      window.history.replaceState(null, '', targetPath);
+      window.history.replaceState(null, '', resolvedTarget);
     } else {
-      window.history.pushState(null, '', targetPath);
+      window.history.pushState(null, '', resolvedTarget);
     }
   } catch {
     // Fallback gracefully in restricted environments

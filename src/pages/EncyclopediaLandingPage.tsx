@@ -228,6 +228,36 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     );
   }
 
+  // All 6 linked daily worship screens (Prayer Times, Tasbih, Adhkar, Monthly Schedule, Qibla, Saved)
+  // open as standalone full-viewport mobile screens — ZERO outer navbar, breadcrumbs, header strips,
+  // or related encyclopedias above or below.
+  const activeWorshipBranch = selectedBranchId !== 'all' ? selectedBranchId : initialBranchId;
+  const STANDALONE_WORSHIP_BRANCHES = new Set([
+    'prayer',
+    'prayer-times',
+    'tasbih',
+    'adhkar-daily',
+    'adhkar-heart',
+    'monthly-schedule',
+    'hijri',
+    'hijri-calendar',
+    'fasting',
+    'qibla',
+    'saved-worship',
+    'saved',
+  ]);
+  if (effectiveSlug === 'adhkar' && activeWorshipBranch && STANDALONE_WORSHIP_BRANCHES.has(activeWorshipBranch)) {
+    return (
+      <div className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden bg-[var(--bg-canvas)]">
+        <RouteChunkBoundary resetKey={`worship-${activeWorshipBranch}`}>
+          <Suspense fallback={<WorkspaceLoadingFallback />}>
+            <AdhkarEncyclopediaWorkspace initialBranchId={activeWorshipBranch} />
+          </Suspense>
+        </RouteChunkBoundary>
+      </div>
+    );
+  }
+
   if (!encyclopedia) {
     return (
       <div className="max-w-3xl mx-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center space-y-4">
