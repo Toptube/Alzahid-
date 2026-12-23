@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Share2,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Type,
   UserCheck,
@@ -1465,7 +1464,7 @@ export const BudsHeroCertificateModal: React.FC<BudsHeroCertificateModalProps> =
                 <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
-                      <Sparkles className="w-4 h-4 text-[#C9A24B]" />
+                      <Award className="w-4 h-4 text-[#C9A24B]" />
                       <span>{isAr ? '٤. رسالة جدّو حسام للبطل' : "4. Grandpa's Message"}</span>
                     </span>
                     {messageTouched && (

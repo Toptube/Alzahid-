@@ -2,6 +2,7 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { FIQH_SUNNAH_BOOKS } from '../data/fiqhSunnahData';
 import { AUTHENTIC_HADITH_QUDSI } from '../data/hadithQudsiData';
 import { COMPREHENSIVE_VERIFIED_DUAS } from '../data/comprehensiveDuasData';
+import { ALL_DAILY_ADHKAR_FOR_SEARCH } from '../data/dailyAdhkarData';
 import { SHAARAWI_DUAS } from '../data/shaarawiDuasData';
 import {
   ALL_SIGNS_EPISODES,
@@ -630,6 +631,29 @@ export function searchRafiqiEncyclopediaBrain(params: {
         score: sc + 6,
         introAr: 'إليك من «موسوعة الأدعية والأذكار الجامعة» الصحيحة من القرآن والسنة النبوية:',
         introEn: 'Here from our Verified Quran & Sunnah Duas Encyclopedia:',
+      });
+    }
+  }
+
+  // 0b1. Daily Hisn al-Muslim Adhkar, Morning/Evening/Sleep/Post-Prayer, Khatm al-Quran & Surah Yasin
+  for (const item of ALL_DAILY_ADHKAR_FOR_SEARCH) {
+    const m = scoreDocumentAgainstQuery(userMessage, {
+      title: `${item.title} ${item.titleEn}`,
+      subtitle: `${item.virtueAndSource} ${item.virtueAndSourceEn}`,
+      body: `${item.arabicText} ${item.textEn}`,
+    });
+    const sc = (m?.score || 0) + (asksDuaBroad ? 14 : 0);
+    if (sc >= (mode === 'high_priority' ? 28 : 20)) {
+      newEncHits.push({
+        id: `tool:hisn-daily:${item.id}`,
+        kind: 'entry',
+        sectionLabel: isAr ? 'الأذكار اليومية وحصن المسلم' : 'Daily Adhkar & Hisn al-Muslim',
+        reference: `${isAr ? item.title : item.titleEn} · ${isAr ? item.virtueAndSource : item.virtueAndSourceEn}`,
+        snippet: trimClean(isAr ? item.arabicText : item.textEn || item.arabicText, 260),
+        route: { view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' },
+        score: sc + 4,
+        introAr: 'إليك من قسم «الأذكار اليومية وحصن المسلم» مع الاستماع الصوتي:',
+        introEn: 'Here from the Daily Adhkar & Hisn al-Muslim section with audio recitation:',
       });
     }
   }

@@ -9,7 +9,7 @@ import {
   Mic,
   Plane,
   RefreshCw,
-  Sparkles,
+  Star,
   Trash2,
   WifiOff,
   X,
@@ -38,7 +38,7 @@ import {
 const CATEGORY_ICONS: Record<StorageCategoryId, React.ReactNode> = {
   quran_data: <BookOpen className="w-4 h-4 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />,
   audio: <Headphones className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" />,
-  kids_stories: <Sparkles className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />,
+  kids_stories: <Star className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />,
   narrator_tts: <Mic className="w-4 h-4 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />,
 };
 

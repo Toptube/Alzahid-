@@ -28,6 +28,7 @@ import {
 } from './lib/globalAudioCoordinator';
 import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
+import { WorshipBackgroundScheduler } from './components/worship/WorshipBackgroundScheduler';
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
@@ -289,6 +290,7 @@ export default function App() {
               <AppProvider>
                 <BackgroundAudioProvider>
                   <ArabicDigitsGuard />
+                  <WorshipBackgroundScheduler />
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>

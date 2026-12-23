@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Copy, Share2, Sparkles, Trophy, Users } from 'lucide-react';
+import { Award, Check, Copy, Share2, Trophy, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatDigits } from '../../lib/arabicDigits';
 import { renderFamilyStarsCertificatePng } from '../../lib/familyCertificateExporter';
@@ -162,7 +162,7 @@ export const FamilyWeeklyChallengeCard: React.FC<FamilyWeeklyChallengeCardProps>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <Trophy className="w-3.5 h-3.5 shrink-0" />
             <span>
               {isAr ? 'تحدي الأسرة الأسبوعي' : 'Weekly Family Challenge'}
             </span>

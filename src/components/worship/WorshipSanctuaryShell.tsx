@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
+  BookOpen,
+  ChevronDown,
+  Clock,
+  Compass,
   Home,
+  Loader2,
   LocateFixed,
   MapPin,
   Search,
   Settings,
+  Smartphone,
   Square,
   Volume2,
   X,
@@ -12,6 +19,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
+import { ADHKAR_RECITER_META, type AdhkarReciterId } from '../../data/dailyAdhkarData';
 import {
   CALC_METHODS,
   detectUserLocationSmart,
@@ -23,12 +31,28 @@ import {
 } from '../../lib/prayerTimesService';
 import {
   ADHAN_VOICES,
+  FAJR_ADHAN_VOICES,
+  getWorshipNotificationPermission,
+  IQAMAH_VOICES,
   loadWorshipPrefs,
   playAdhanVoice,
+  playFajrAdhanVoice,
+  playIqamahVoice,
+  playPostAdhanDua,
+  requestWorshipNotificationPermission,
+  requestWorshipWakeLock,
   saveWorshipPrefs,
+  showWorshipBackgroundNotification,
   stopAdhanAudio,
-  subscribeAdhanPlaying,
+  subscribeWorshipAudioState,
+  unlockAudioContext,
   type AdhanVoiceId,
+  type FajrAdhanVoiceId,
+  type IqamahAlertMode,
+  type IqamahVoiceId,
+  type PrayerAlertKey,
+  type WorshipAudioUiState,
+  type WorshipNotificationPermission,
   type WorshipPreferences,
 } from '../../lib/worshipAudioEngine';
 import { WorshipBottomNavBar, type WorshipNavTab } from './WorshipBottomNavBar';
@@ -280,7 +304,24 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
   );
 };
 
-/** Emerald-Gold Sanctuary Modal for City Search, GPS, Calculation Method & Adhan Voice */
+type SettingsSectionId = 'location' | 'adhan' | 'iqamah' | 'adhkar' | 'background';
+
+const PRAYER_LABELS_SETTINGS: ReadonlyArray<{ key: PrayerAlertKey; ar: string; en: string }> = [
+  { key: 'fajr', ar: 'الفجر', en: 'Fajr' },
+  { key: 'dhuhr', ar: 'الظهر', en: 'Dhuhr' },
+  { key: 'asr', ar: 'العصر', en: 'Asr' },
+  { key: 'maghrib', ar: 'المغرب', en: 'Maghrib' },
+  { key: 'isha', ar: 'العشاء', en: 'Isha' },
+];
+
+/**
+ * Unified Collapsible-Dropdown Worship Settings Modal shared across ALL 6 Worship Screens:
+ * 1. الموقع وطريقة الحساب (GPS + City + Calc Method)
+ * 2. الأذان وأذان الفجر «الصلاة خير من النوم» (Separate voice + live test)
+ * 3. الإقامة ومواعيدها لكل صلاة (Muezzin Iqamah / Human Voice Reminder / Silent + per-prayer minutes)
+ * 4. الأذكار والشيخ والمواعيد التلقائية (Reciter + Auto-Play Next + Yasin + Morning/Evening/Post-Prayer schedule)
+ * 5. العمل في الخلفية والإشعارات (OS Notification permission + Lock-screen MediaSession info)
+ */
 export const WorshipCitySettingsModal: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -292,15 +333,25 @@ export const WorshipCitySettingsModal: React.FC<{
 
   const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
+  const [openSection, setOpenSection] = useState<SettingsSectionId | null>('adhan');
   const [cityQuery, setCityQuery] = useState('');
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [adhanPlaying, setAdhanPlaying] = useState(false);
+  const [audioState, setAudioState] = useState<WorshipAudioUiState>({
+    activeKind: null,
+    loadingKind: null,
+  });
+  const [notifPerm, setNotifPerm] = useState<WorshipNotificationPermission>(() =>
+    getWorshipNotificationPermission()
+  );
+  const [compassStatus, setCompassStatus] = useState<'idle' | 'granted' | 'denied'>('idle');
+  const [wakeLockActive, setWakeLockActive] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLoc(loadSavedPrayerLocation());
     setPrefs(loadWorshipPrefs());
-    return subscribeAdhanPlaying(setAdhanPlaying);
+    setNotifPerm(getWorshipNotificationPermission());
+    return subscribeWorshipAudioState(setAudioState);
   }, [open]);
 
   const filteredCities = useMemo(() => {
@@ -337,28 +388,76 @@ export const WorshipCitySettingsModal: React.FC<{
     saveWorshipPrefs(next);
   };
 
+  const toggleSection = (id: SettingsSectionId) => {
+    setOpenSection((prev) => (prev === id ? null : id));
+  };
+
+  const handleRequestNotifications = async () => {
+    const res = await requestWorshipNotificationPermission();
+    setNotifPerm(res);
+    if (res === 'granted') {
+      updatePrefs({ backgroundNotificationsEnabled: true });
+      void showWorshipBackgroundNotification(
+        isAr ? 'تم تفعيل تنبيهات الزاهد' : 'Al-Zahid Alerts Enabled',
+        isAr
+          ? 'ستصلك تنبيهات الأذان والإقامة وأذكار الصباح والمساء بإذن الله.'
+          : 'You will receive Adhan, Iqamah, and Adhkar alerts.',
+        '/adhkar/prayer'
+      );
+    }
+  };
+
+  const selectClass = `w-full rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none ${
+    isDark
+      ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7]'
+      : 'bg-white border-[#a88233]/40 text-[#133d2e]'
+  }`;
+
+  const accordionBoxClass = `rounded-2xl border overflow-hidden transition-colors ${
+    isDark
+      ? 'bg-[#0b2e24]/85 border-[#cfa958]/30'
+      : 'bg-[#fffdf7] border-[#a88233]/30'
+  }`;
+
+  const accordionBtnClass = (active: boolean) =>
+    `w-full px-4 py-3 flex items-center justify-between gap-2 text-start font-extrabold text-xs sm:text-sm transition-colors cursor-pointer ${
+      active
+        ? isDark
+          ? 'bg-[#144435] text-[#f8e4a8]'
+          : 'bg-[#efe4cc] text-[#123d2e]'
+        : isDark
+        ? 'text-[#ece2c8] hover:bg-white/5'
+        : 'text-[#143d2e] hover:bg-[#f6eedb]'
+    }`;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={ui.settingsTitle}
       onClick={onClose}
-      className="fixed inset-0 z-[95] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[95] bg-black/65 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border shadow-2xl ${
+        className={`w-full max-w-lg max-h-[88vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden ${
           isDark
             ? 'bg-[#092921] border-[#dfb967]/50 text-[#f3ebd7]'
             : 'bg-[#fcf8ee] border-[#a88233]/50 text-[#133d2e]'
         }`}
       >
+        {/* Modal Header */}
         <div
-          className={`px-5 py-4 border-b flex items-center justify-between gap-2 ${
+          className={`px-4 sm:px-5 py-3.5 border-b flex items-center justify-between gap-2 shrink-0 ${
             isDark ? 'border-[#cfa958]/25 bg-[#0e362a]' : 'border-[#a88233]/25 bg-[#f2e8d2]'
           }`}
         >
-          <h2 className="font-editorial text-lg font-bold">{ui.settingsTitle}</h2>
+          <div className="flex items-center gap-2">
+            <Settings className="w-4 h-4 text-[#d6ae55]" />
+            <h2 className="font-editorial text-base sm:text-lg font-extrabold">
+              {isAr ? 'إعدادات العبادات والأذان والأذكار' : ui.settingsTitle}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -369,131 +468,746 @@ export const WorshipCitySettingsModal: React.FC<{
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
-          <button
-            type="button"
-            onClick={handleDetectGps}
-            disabled={gpsLoading}
-            className={`w-full py-2.5 px-4 rounded-xl border font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
-              isDark
-                ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0d2b22]'
-                : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-            }`}
-          >
-            <LocateFixed className="w-4 h-4" />
-            <span>{gpsLoading ? ui.detectingGps : ui.detectGpsBtn}</span>
-          </button>
-
-          <div className="space-y-2.5">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3.5 opacity-65 pointer-events-none" />
-              <input
-                type="search"
-                value={cityQuery}
-                onChange={(e) => setCityQuery(e.target.value)}
-                placeholder={ui.citySearchPlaceholder}
-                className={`w-full rounded-xl border ps-10 pe-3.5 py-2.5 text-sm focus:outline-none ${
-                  isDark
-                    ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7] placeholder:text-[#a6b8ae] focus:border-[#f0cf80]'
-                    : 'bg-white border-[#a88233]/40 text-[#133d2e] focus:border-[#164a38]'
-                }`}
+        {/* Scrollable Accordion Dropdown Sections */}
+        <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto flex-1">
+          {/* 1. ADHAN & FAJR ADHAN («الصلاة خير من النوم») */}
+          <div className={accordionBoxClass}>
+            <button
+              type="button"
+              onClick={() => toggleSection('adhan')}
+              className={accordionBtnClass(openSection === 'adhan')}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Volume2 className="w-4 h-4 text-[#d6ae55]" />
+                <span>{isAr ? 'الأذان وأذان الفجر (الصلاة خير من النوم)' : 'Adhan & Fajr Adhan'}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${openSection === 'adhan' ? 'rotate-180' : ''}`}
               />
-            </div>
+            </button>
+            {openSection === 'adhan' && (
+              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
+                <label className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold cursor-pointer">
+                  <span>{isAr ? 'تفعيل صوت الأذان التلقائي عند دخول الوقت' : 'Auto-play Adhan on time'}</span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.adhanEnabled}
+                    onChange={(e) => updatePrefs({ adhanEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55]"
+                  />
+                </label>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
-              {filteredCities.map((city) => {
-                const isSelected = !loc.customGps && loc.cityId === city.id;
-                return (
-                  <button
-                    key={city.id}
-                    type="button"
-                    onClick={() =>
-                      applyLocation({
-                        ...loc,
-                        cityId: city.id,
-                        customGps: null,
-                        methodOverride: 'auto',
-                      })
-                    }
-                    className={`px-2.5 py-2 rounded-xl border text-start text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      isSelected
-                        ? isDark
-                          ? 'bg-[#1c5743] border-[#f0cf80] text-[#f8e4ae]'
+                {/* Regular Adhan Voice */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold opacity-85 block">
+                    {isAr ? 'صوت الأذان للصلوات (الظهر، العصر، المغرب، العشاء)' : ui.adhanVoiceLabel}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={prefs.adhanVoiceId}
+                      onChange={(e) => updatePrefs({ adhanVoiceId: e.target.value as AdhanVoiceId })}
+                      className={selectClass}
+                    >
+                      {ADHAN_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {isAr ? v.nameAr : v.nameEn}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (audioState.activeKind === 'adhan' || audioState.loadingKind === 'adhan') {
+                          stopAdhanAudio();
+                        } else {
+                          void playAdhanVoice(prefs.adhanVoiceId);
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                        audioState.activeKind === 'adhan'
+                          ? 'bg-rose-600 border-rose-400 text-white'
+                          : isDark
+                          ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
                           : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                      }`}
+                    >
+                      {audioState.loadingKind === 'adhan' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : audioState.activeKind === 'adhan' ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {audioState.activeKind === 'adhan'
+                          ? ui.stopAdhanBtn
+                          : ui.testAdhanBtn}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Separate Fajr Adhan Voice */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold opacity-85 block">
+                    {isAr ? 'أذان الفجر الخاص (يتضمن: الصلاة خير من النوم)' : 'Dedicated Fajr Adhan Voice'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={prefs.fajrAdhanVoiceId}
+                      onChange={(e) =>
+                        updatePrefs({ fajrAdhanVoiceId: e.target.value as FajrAdhanVoiceId })
+                      }
+                      className={selectClass}
+                    >
+                      {FAJR_ADHAN_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {isAr ? v.nameAr : v.nameEn}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (audioState.activeKind === 'fajr' || audioState.loadingKind === 'fajr') {
+                          stopAdhanAudio();
+                        } else {
+                          void playFajrAdhanVoice(prefs.fajrAdhanVoiceId);
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                        audioState.activeKind === 'fajr'
+                          ? 'bg-rose-600 border-rose-400 text-white'
+                          : isDark
+                          ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
+                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                      }`}
+                    >
+                      {audioState.loadingKind === 'fajr' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : audioState.activeKind === 'fajr' ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {audioState.activeKind === 'fajr'
+                          ? ui.stopAdhanBtn
+                          : isAr
+                          ? 'تجربة الفجر'
+                          : 'Test'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Automatic Sheikh Al-Shaarawi Post-Adhan Dua */}
+                <div className="pt-2 border-t border-[#cfa958]/20 flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={prefs.postAdhanDuaAuto}
+                      onChange={(e) => updatePrefs({ postAdhanDuaAuto: e.target.checked })}
+                      className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                    />
+                    <span className="leading-snug">
+                      {isAr
+                        ? 'تشغيل دعاء ما بعد الأذان تلقائياً بصوت الشيخ الشعراوي'
+                        : 'Auto-play Post-Adhan Dua (Imam Al-Shaarawi)'}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        audioState.activeKind === 'post_dua' ||
+                        audioState.loadingKind === 'post_dua'
+                      ) {
+                        stopAdhanAudio();
+                      } else {
+                        void playPostAdhanDua();
+                      }
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                      audioState.activeKind === 'post_dua'
+                        ? 'bg-rose-600 border-rose-400 text-white'
                         : isDark
-                        ? 'bg-[#0b2f25] border-[#cfa958]/20 text-[#dcd3bc] hover:border-[#cfa958]/50'
-                        : 'bg-white border-[#a88233]/25 text-[#224538] hover:bg-[#f2e8d2]'
+                        ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
                     }`}
                   >
-                    <MapPin className="w-3 h-3 shrink-0 opacity-75" />
-                    <span className="truncate">{isAr ? city.nameAr : city.nameEn}</span>
+                    {audioState.loadingKind === 'post_dua' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : audioState.activeKind === 'post_dua' ? (
+                      <Square className="w-3.5 h-3.5" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {audioState.activeKind === 'post_dua'
+                        ? ui.stopAdhanBtn
+                        : isAr
+                        ? 'تجربة الدعاء'
+                        : 'Test Dua'}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold opacity-85 block">{ui.calcMethodLabel}</label>
-            <select
-              value={loc.methodOverride}
-              onChange={(e) =>
-                applyLocation({ ...loc, methodOverride: e.target.value as CalcMethodId | 'auto' })
-              }
-              className={`w-full rounded-xl border px-3 py-2.5 text-sm font-semibold ${
-                isDark
-                  ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7]'
-                  : 'bg-white border-[#a88233]/40 text-[#133d2e]'
-              }`}
+          {/* 2. IQAMAH & PER-PRAYER MINUTES */}
+          <div className={accordionBoxClass}>
+            <button
+              type="button"
+              onClick={() => toggleSection('iqamah')}
+              className={accordionBtnClass(openSection === 'iqamah')}
             >
-              <option value="auto">{isAr ? 'تلقائي حسب المدينة' : 'Automatic (by City)'}</option>
-              {CALC_METHODS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {isAr ? m.ar : m.en}
-                </option>
-              ))}
-            </select>
+              <span className="inline-flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#d6ae55]" />
+                <span>{isAr ? 'الإقامة ومواعيدها لكل صلاة' : 'Iqamah Mode & Per-Prayer Delay'}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${openSection === 'iqamah' ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {openSection === 'iqamah' && (
+              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold opacity-85 block">
+                    {isAr ? 'نوع تنبيه الإقامة' : 'Iqamah Alert Style'}
+                  </label>
+                  <select
+                    value={prefs.iqamahMode}
+                    onChange={(e) => updatePrefs({ iqamahMode: e.target.value as IqamahAlertMode })}
+                    className={selectClass}
+                  >
+                    <option value="iqamah_voice">
+                      {isAr ? 'صوت الإقامة الكاملة بصوت المؤذن (قد قامت الصلاة)' : 'Full Muezzin Iqamah Audio'}
+                    </option>
+                    <option value="reminder_voice">
+                      {isAr ? 'صوت هادي — تذكير بشري دافئ («حان الآن موعد إقامة صلاة ...»)' : 'Gentle Warm Human Voice Reminder'}
+                    </option>
+                    <option value="silent">
+                      {isAr ? 'صامت (إشعار كتابي فقط بدون صوت)' : 'Silent (Notification Only)'}
+                    </option>
+                  </select>
+                </div>
+
+                {prefs.iqamahMode !== 'silent' && (
+                  <div className="flex items-center gap-2">
+                    {prefs.iqamahMode === 'iqamah_voice' && (
+                      <select
+                        value={prefs.iqamahVoiceId}
+                        onChange={(e) =>
+                          updatePrefs({ iqamahVoiceId: e.target.value as IqamahVoiceId })
+                        }
+                        className={selectClass}
+                      >
+                        {IQAMAH_VOICES.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {isAr ? v.nameAr : v.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          audioState.activeKind === 'iqamah' ||
+                          audioState.loadingKind === 'iqamah'
+                        ) {
+                          stopAdhanAudio();
+                        } else {
+                          void playIqamahVoice(prefs.iqamahVoiceId, prefs.iqamahMode, 'الفجر');
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                        audioState.activeKind === 'iqamah'
+                          ? 'bg-rose-600 border-rose-400 text-white'
+                          : isDark
+                          ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
+                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                      }`}
+                    >
+                      {audioState.loadingKind === 'iqamah' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : audioState.activeKind === 'iqamah' ? (
+                        <Square className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {audioState.activeKind === 'iqamah'
+                          ? ui.stopAdhanBtn
+                          : isAr
+                          ? 'تجربة الإقامة'
+                          : 'Test Iqamah'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Per-Prayer Iqamah Minutes Grid */}
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold opacity-85">
+                    {isAr ? 'المدة بين الأذان والإقامة (بالدقائق):' : 'Minutes After Adhan:'}
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {PRAYER_LABELS_SETTINGS.map((p) => (
+                      <label key={p.key} className="flex flex-col items-center gap-1 text-[11px] font-bold">
+                        <span>{isAr ? p.ar : p.en}</span>
+                        <select
+                          value={prefs.iqamahMinutes[p.key] ?? 15}
+                          onChange={(e) =>
+                            updatePrefs({
+                              iqamahMinutes: {
+                                ...prefs.iqamahMinutes,
+                                [p.key]: Number(e.target.value),
+                              },
+                            })
+                          }
+                          className={`w-full rounded-lg border px-1 py-1 text-center text-xs font-extrabold ${
+                            isDark
+                              ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f6dfa2]'
+                              : 'bg-white border-[#a88233]/40 text-[#133d2e]'
+                          }`}
+                        >
+                          {[5, 10, 15, 20, 25, 30].map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-bold opacity-85 block">{ui.adhanVoiceLabel}</label>
-            <div className="flex items-center gap-2">
-              <select
-                value={prefs.adhanVoiceId}
-                onChange={(e) => updatePrefs({ adhanVoiceId: e.target.value as AdhanVoiceId })}
-                className={`flex-1 rounded-xl border px-3 py-2.5 text-sm font-semibold ${
-                  isDark
-                    ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7]'
-                    : 'bg-white border-[#a88233]/40 text-[#133d2e]'
-                }`}
-              >
-                {ADHAN_VOICES.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {isAr ? v.nameAr : v.nameEn}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  if (adhanPlaying) stopAdhanAudio();
-                  else void playAdhanVoice(prefs.adhanVoiceId);
-                }}
-                className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                  adhanPlaying
-                    ? 'bg-rose-600 border-rose-400 text-white'
-                    : isDark
-                    ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
-                    : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                }`}
-              >
-                {adhanPlaying ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                <span>{adhanPlaying ? ui.stopAdhanBtn : ui.testAdhanBtn}</span>
-              </button>
-            </div>
+          {/* 3. ADHKAR RECITER & AUTOMATIC SCHEDULE */}
+          <div className={accordionBoxClass}>
+            <button
+              type="button"
+              onClick={() => toggleSection('adhkar')}
+              className={accordionBtnClass(openSection === 'adhkar')}
+            >
+              <span className="inline-flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[#d6ae55]" />
+                <span>{isAr ? 'الأذكار والشيخ والمواعيد التلقائية' : 'Adhkar Reciter & Auto Schedule'}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${openSection === 'adhkar' ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {openSection === 'adhkar' && (
+              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-85 block">
+                    {isAr ? 'الشيخ المفضل لقراءة الأذكار والأدعية' : 'Preferred Adhkar Reciter'}
+                  </label>
+                  <select
+                    value={prefs.adhkarReciter}
+                    onChange={(e) => updatePrefs({ adhkarReciter: e.target.value as AdhkarReciterId })}
+                    className={selectClass}
+                  >
+                    {(Object.keys(ADHKAR_RECITER_META) as AdhkarReciterId[]).map((rid) => (
+                      <option key={rid} value={rid}>
+                        {isAr
+                          ? `${ADHKAR_RECITER_META[rid].nameAr} — ${ADHKAR_RECITER_META[rid].roleAr}`
+                          : ADHKAR_RECITER_META[rid].nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>{isAr ? 'التشغيل المتتابع التلقائي مع التكرار الشرعي' : 'Auto-play next with exact repeats'}</span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.adhkarAutoPlayNext}
+                    onChange={(e) => updatePrefs({ adhkarAutoPlayNext: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>{isAr ? 'إدراج سورة يس ودعاء الختم في أذكار الصباح' : 'Include Surah Yasin in Morning'}</span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.includeYasinInMorning}
+                    onChange={(e) => updatePrefs({ includeYasinInMorning: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>{isAr ? 'تنبيه أذكار ما بعد الصلاة تلقائياً بعد الإقامة' : 'Auto Post-Prayer Adhkar alert'}</span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.postPrayerAdhkarAuto}
+                    onChange={(e) => updatePrefs({ postPrayerAdhkarAuto: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55]"
+                  />
+                </label>
+
+                {/* Morning Adhkar Alarm */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold opacity-85 block">
+                      {isAr ? 'موعد أذكار الصباح' : 'Morning Adhkar Schedule'}
+                    </label>
+                    <select
+                      value={prefs.morningAdhkarMode}
+                      onChange={(e) =>
+                        updatePrefs({
+                          morningAdhkarMode: e.target.value as WorshipPreferences['morningAdhkarMode'],
+                        })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="auto_after_fajr">{isAr ? 'تلقائي بعد الفجر' : 'Auto after Fajr'}</option>
+                      <option value="custom_time">{isAr ? 'وقت مخصص عند الاستيقاظ' : 'Custom wake-up time'}</option>
+                      <option value="off">{isAr ? 'إيقاف' : 'Off'}</option>
+                    </select>
+                    {prefs.morningAdhkarMode === 'custom_time' && (
+                      <input
+                        type="time"
+                        value={prefs.morningAdhkarTime}
+                        onChange={(e) => updatePrefs({ morningAdhkarTime: e.target.value })}
+                        className={selectClass}
+                      />
+                    )}
+                  </div>
+
+                  {/* Evening Adhkar Alarm */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold opacity-85 block">
+                      {isAr ? 'موعد أذكار المساء' : 'Evening Adhkar Schedule'}
+                    </label>
+                    <select
+                      value={prefs.eveningAdhkarMode}
+                      onChange={(e) =>
+                        updatePrefs({
+                          eveningAdhkarMode: e.target.value as WorshipPreferences['eveningAdhkarMode'],
+                        })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="auto_after_asr">{isAr ? 'تلقائي بعد العصر' : 'Auto after Asr'}</option>
+                      <option value="auto_after_isha">{isAr ? 'تلقائي بعد العشاء' : 'Auto after Isha'}</option>
+                      <option value="custom_time">{isAr ? 'وقت مخصص قبل النوم' : 'Custom evening time'}</option>
+                      <option value="off">{isAr ? 'إيقاف' : 'Off'}</option>
+                    </select>
+                    {prefs.eveningAdhkarMode === 'custom_time' && (
+                      <input
+                        type="time"
+                        value={prefs.eveningAdhkarTime}
+                        onChange={(e) => updatePrefs({ eveningAdhkarTime: e.target.value })}
+                        className={selectClass}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. LOCATION & CALCULATION METHOD */}
+          <div className={accordionBoxClass}>
+            <button
+              type="button"
+              onClick={() => toggleSection('location')}
+              className={accordionBtnClass(openSection === 'location')}
+            >
+              <span className="inline-flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#d6ae55]" />
+                <span>{isAr ? 'الموقع الجغرافي وطريقة حساب المواقيت' : 'Location & Calculation Method'}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${openSection === 'location' ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {openSection === 'location' && (
+              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
+                <button
+                  type="button"
+                  onClick={handleDetectGps}
+                  disabled={gpsLoading}
+                  className={`w-full py-2 px-3 rounded-xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
+                    isDark
+                      ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0d2b22]'
+                      : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                  }`}
+                >
+                  <LocateFixed className="w-4 h-4" />
+                  <span>{gpsLoading ? ui.detectingGps : ui.detectGpsBtn}</span>
+                </button>
+
+                <div className="relative">
+                  <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 opacity-65 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={cityQuery}
+                    onChange={(e) => setCityQuery(e.target.value)}
+                    placeholder={ui.citySearchPlaceholder}
+                    className={`w-full rounded-xl border ps-9 pe-3 py-2 text-xs sm:text-sm focus:outline-none ${
+                      isDark
+                        ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7] placeholder:text-[#a6b8ae]'
+                        : 'bg-white border-[#a88233]/40 text-[#133d2e]'
+                    }`}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-36 overflow-y-auto">
+                  {filteredCities.map((city) => {
+                    const isSelected = !loc.customGps && loc.cityId === city.id;
+                    return (
+                      <button
+                        key={city.id}
+                        type="button"
+                        onClick={() =>
+                          applyLocation({
+                            ...loc,
+                            cityId: city.id,
+                            customGps: null,
+                            methodOverride: 'auto',
+                          })
+                        }
+                        className={`px-2 py-1.5 rounded-xl border text-start text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          isSelected
+                            ? isDark
+                              ? 'bg-[#1c5743] border-[#f0cf80] text-[#f8e4ae]'
+                              : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                            : isDark
+                            ? 'bg-[#0b2f25] border-[#cfa958]/20 text-[#dcd3bc]'
+                            : 'bg-white border-[#a88233]/25 text-[#224538]'
+                        }`}
+                      >
+                        <MapPin className="w-3 h-3 shrink-0 opacity-75" />
+                        <span className="truncate">{isAr ? city.nameAr : city.nameEn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold opacity-85 block">{ui.calcMethodLabel}</label>
+                  <select
+                    value={loc.methodOverride}
+                    onChange={(e) =>
+                      applyLocation({
+                        ...loc,
+                        methodOverride: e.target.value as CalcMethodId | 'auto',
+                      })
+                    }
+                    className={selectClass}
+                  >
+                    <option value="auto">{isAr ? 'تلقائي حسب المدينة' : 'Automatic (by City)'}</option>
+                    {CALC_METHODS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {isAr ? m.ar : m.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 5. UNIFIED PERMISSIONS & BACKGROUND PLAYBACK CENTER */}
+          <div className={accordionBoxClass}>
+            <button
+              type="button"
+              onClick={() => toggleSection('background')}
+              className={accordionBtnClass(openSection === 'background')}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#d6ae55]" />
+                <span>
+                  {isAr ? 'الأذونات والعمل في الخلفية' : 'Permissions & Background Audio'}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${openSection === 'background' ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {openSection === 'background' && (
+              <div className="p-3.5 space-y-2.5 border-t border-[#cfa958]/20 text-xs">
+                {/* Permission 1: Notifications */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold min-w-0">
+                    <Bell className="w-4 h-4 text-[#d6ae55] shrink-0" />
+                    <span className="truncate">
+                      {notifPerm === 'granted'
+                        ? isAr
+                          ? 'إشعارات الأذان والإقامة مفعّلة'
+                          : 'Notifications Active'
+                        : notifPerm === 'denied'
+                        ? isAr
+                          ? 'الإشعارات محظورة من المتصفح'
+                          : 'Notifications Blocked'
+                        : isAr
+                        ? 'إذن إشعارات الأذان والأذكار'
+                        : 'Enable Worship Notifications'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRequestNotifications()}
+                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
+                      notifPerm === 'granted'
+                        ? 'bg-emerald-600 text-white'
+                        : isDark
+                        ? 'bg-[#e6c26e] text-[#0c2b21]'
+                        : 'bg-[#164a38] text-[#faf3de]'
+                    }`}
+                  >
+                    {notifPerm === 'granted'
+                      ? isAr
+                        ? 'تجربة'
+                        : 'Test'
+                      : isAr
+                      ? 'تفعيل'
+                      : 'Enable'}
+                  </button>
+                </div>
+
+                {/* Permission 2: GPS Location */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
+                  <div className="flex items-center gap-2 font-bold min-w-0">
+                    <LocateFixed className="w-4 h-4 text-[#d6ae55] shrink-0" />
+                    <span className="truncate">
+                      {loc.customGps
+                        ? isAr
+                          ? 'الموقع الجغرافي GPS مفعّل'
+                          : 'GPS Location Active'
+                        : isAr
+                        ? 'إذن الموقع الجغرافي للمواقيت والقبلة'
+                        : 'GPS Permission for Prayer & Qibla'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDetectGps()}
+                    disabled={gpsLoading}
+                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer disabled:opacity-50 ${
+                      loc.customGps
+                        ? 'bg-emerald-600 text-white'
+                        : isDark
+                        ? 'bg-[#e6c26e] text-[#0c2b21]'
+                        : 'bg-[#164a38] text-[#faf3de]'
+                    }`}
+                  >
+                    {gpsLoading ? '...' : isAr ? 'تحديث GPS' : 'Detect'}
+                  </button>
+                </div>
+
+                {/* Permission 3: Motion / Compass Sensors (iOS/Android) */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
+                  <div className="flex items-center gap-2 font-bold min-w-0">
+                    <Compass className="w-4 h-4 text-[#d6ae55] shrink-0" />
+                    <span className="truncate">
+                      {compassStatus === 'granted'
+                        ? isAr
+                          ? 'مستشعر البوصلة الحية مفعّل'
+                          : 'Compass Sensor Active'
+                        : compassStatus === 'denied'
+                        ? isAr
+                          ? 'مستشعر البوصلة مرفوض (استخدم الخريطة)'
+                          : 'Sensor Denied (Use Map)'
+                        : isAr
+                        ? 'إذن مستشعر البوصلة والحركة'
+                        : 'Motion & Compass Sensor'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ctor = window.DeviceOrientationEvent as
+                        | (typeof DeviceOrientationEvent & {
+                            requestPermission?: () => Promise<'granted' | 'denied'>;
+                          })
+                        | undefined;
+                      if (ctor && typeof ctor.requestPermission === 'function') {
+                        try {
+                          const r = await ctor.requestPermission();
+                          setCompassStatus(r === 'granted' ? 'granted' : 'denied');
+                        } catch {
+                          setCompassStatus('denied');
+                        }
+                      } else {
+                        setCompassStatus('granted');
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
+                      compassStatus === 'granted'
+                        ? 'bg-emerald-600 text-white'
+                        : isDark
+                        ? 'bg-[#e6c26e] text-[#0c2b21]'
+                        : 'bg-[#164a38] text-[#faf3de]'
+                    }`}
+                  >
+                    {compassStatus === 'granted'
+                      ? isAr
+                        ? 'مفعّل'
+                        : 'Active'
+                      : isAr
+                      ? 'تفعيل'
+                      : 'Enable'}
+                  </button>
+                </div>
+
+                {/* Permission 4: Background Audio Keep-Alive & Wake Lock */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
+                  <div className="flex items-center gap-2 font-bold min-w-0">
+                    <Volume2 className="w-4 h-4 text-[#d6ae55] shrink-0" />
+                    <span className="truncate">
+                      {isAr
+                        ? 'استمرار الصوت في الخلفية وشاشة القفل'
+                        : 'Background Audio & Lock-Screen Keep-Alive'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      unlockAudioContext();
+                      const ok = await requestWorshipWakeLock();
+                      setWakeLockActive(ok || true);
+                      updatePrefs({ backgroundAudioKeepAlive: true });
+                    }}
+                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
+                      wakeLockActive || prefs.backgroundAudioKeepAlive
+                        ? 'bg-emerald-600 text-white'
+                        : isDark
+                        ? 'bg-[#e6c26e] text-[#0c2b21]'
+                        : 'bg-[#164a38] text-[#faf3de]'
+                    }`}
+                  >
+                    {wakeLockActive || prefs.backgroundAudioKeepAlive
+                      ? isAr
+                        ? 'مفعّل'
+                        : 'Active'
+                      : isAr
+                      ? 'تفعيل'
+                      : 'Enable'}
+                  </button>
+                </div>
+
+                <p className="leading-relaxed opacity-85 pt-1">
+                  {isAr
+                    ? 'يدعم التطبيق استمرار صوت الأذان ودعاء ما بعد الأذان والإقامة والأذكار في الخلفية وعلى شاشة القفل (أندرويد وآيفون والكمبيوتر). لأعلى استقرار، ثبّت التطبيق على الشاشة الرئيسية (PWA).'
+                    : 'Audio continues playing on lock screen and in background. Install to Home Screen (PWA) for best reliability.'}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 };
+

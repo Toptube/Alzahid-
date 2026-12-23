@@ -33,10 +33,12 @@ jobs:
       - name: Build static production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-        run: npm run build
+        run: npx vite build
 
-      - name: Add .nojekyll marker
-        run: touch dist/.nojekyll
+      - name: Add .nojekyll and SPA 404 fallback
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -6,7 +6,6 @@ import {
   Layers,
   MessageCircleHeart,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -199,7 +198,7 @@ export function MethodologyView({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-md border border-[#E3DDD1] dark:border-[#1E343D] bg-[#F8F6F1] dark:bg-[#081216] p-4 space-y-1.5">
                 <p className="text-xs font-bold text-[#0D414F] dark:text-[#E5B254] flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <Compass className="h-3.5 w-3.5 shrink-0" />
                   <span>{t.certaintyKeyPrincipleLabel}</span>
                 </p>
                 <p className="text-xs sm:text-sm leading-relaxed text-[#0F1F24]/90 dark:text-[#F2EDE2]/90">

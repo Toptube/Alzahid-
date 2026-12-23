@@ -4,7 +4,7 @@ import {
   BookOpen,
   Copy,
   Share2,
-  Sparkles,
+  Star,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -86,7 +86,7 @@ export const WorshipSavedWorkspace: React.FC = () => {
       case 'duas':
         return <BookOpen className="w-4 h-4" />;
       case 'tasbih':
-        return <Sparkles className="w-4 h-4" />;
+        return <Star className="w-4 h-4" />;
     }
   };
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -11,7 +12,7 @@ import {
   Moon,
   Plus,
   RotateCcw,
-  Sparkles,
+  Settings,
   Sun,
   Sunrise,
   Sunset,
@@ -42,7 +43,7 @@ import {
   unlockAudioContext,
 } from '../../lib/worshipAudioEngine';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
-import { OrnateSanctuaryCartouche } from './WorshipSanctuaryShell';
+import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 
 const WIRD_STORAGE_KEY = 'zahed_tasbih_wird_v3';
 const LEGACY_TASBIH_SYNC_KEY = 'zahed_tasbih_daily_v2';
@@ -389,6 +390,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
   // Custom Goal Modal
   const [customGoalModalOpen, setCustomGoalModalOpen] = useState(false);
   const [customGoalInput, setCustomGoalInput] = useState('');
+
+  // Unified Worship Settings Modal
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Custom Tasbih Modal
   const [customTasbihModalOpen, setCustomTasbihModalOpen] = useState(false);
@@ -953,7 +957,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
           }`}
         >
           <span className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#d6ae55]" />
+            <Award className="w-4 h-4 text-[#d6ae55]" />
             <span>{ui.dailyTotalsTitle}</span>
           </span>
           <span className="flex items-center gap-2 tabular-nums">
@@ -1365,6 +1369,20 @@ export const DailyTasbihWorkspace: React.FC = () => {
             >
               <span className="hidden sm:inline">{ui.nextBtn}</span>
               {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={isAr ? 'الإعدادات' : 'Settings'}
+              title={isAr ? 'الإعدادات' : 'Settings'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
+                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
         </header>
@@ -2305,6 +2323,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
           </form>
         </div>
       )}
+      <WorshipCitySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

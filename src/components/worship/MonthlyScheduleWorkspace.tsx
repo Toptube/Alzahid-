@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, MapPin, Sparkles } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, MapPin, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
 import {
@@ -18,10 +18,22 @@ function toArabicDigits(input: string, isAr: boolean): string {
   return input.replace(/\d/g, (d) => map[Number(d)] ?? d);
 }
 
+/** Strips AM/PM / ص/م suffix for ultra-compact mobile cells while preserving full text on desktop */
+function stripMeridiem(formatted: string): string {
+  return formatted.replace(/\s*(ص|م|AM|PM)\s*$/i, '').trim();
+}
+
+/** Compact Arabic weekday label ("السبت" -> "سبت", "الخميس" -> "خميس") for narrow 360px screens */
+function compactWeekday(label: string, isAr: boolean): string {
+  if (!isAr) return label.slice(0, 3);
+  return label.replace(/^ال/, '').replace(/^يوم\s+/, '');
+}
+
 interface MonthlyRow {
   dayIndex: number;
   date: Date;
   weekdayLabel: string;
+  weekdayShort: string;
   hijriDay: string;
   isToday: boolean;
   fajr: string;
@@ -126,10 +138,12 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
         dateObj.getMonth() === today.getMonth() &&
         dateObj.getDate() === today.getDate();
 
+      const fullWeekday = weekdayFmt.format(dateObj);
       out.push({
         dayIndex: d,
         date: dateObj,
-        weekdayLabel: weekdayFmt.format(dateObj),
+        weekdayLabel: fullWeekday,
+        weekdayShort: compactWeekday(fullWeekday, isAr),
         hijriDay: hijriDayFmt ? hijriDayFmt.format(dateObj) : String(d),
         isToday,
         fajr: toArabicDigits(formatPrayerHour(sched.fajr, isAr), isAr),
@@ -200,7 +214,7 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
             onClick={handleExportCsv}
             title={ui.exportCsvBtn}
             aria-label={ui.exportCsvBtn}
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
               isDark
                 ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#144335]'
                 : 'bg-[#fcf8ee]/90 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
@@ -212,12 +226,12 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
         onOpenSettings={() => setSettingsOpen(true)}
       >
         {/* Top Controls: Month Arrows + View Toggle (Monthly Table vs Sacred Seasons) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 max-w-5xl mx-auto w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2 max-w-5xl mx-auto w-full">
           <div className="inline-flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSubView('table')}
-              className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 subView === 'table'
                   ? isDark
                     ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
@@ -227,13 +241,13 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                   : 'bg-[#fcf8ee]/90 border-[#a88233]/30 text-[#144333] hover:bg-[#efe4cc]'
               }`}
             >
-              <CalendarDays className="w-4 h-4" />
+              <CalendarDays className="w-3.5 h-3.5" />
               <span>{ui.timetableTabLabel}</span>
             </button>
             <button
               type="button"
               onClick={() => setSubView('seasons')}
-              className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 subView === 'seasons'
                   ? isDark
                     ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
@@ -243,18 +257,18 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                   : 'bg-[#fcf8ee]/90 border-[#a88233]/30 text-[#144333] hover:bg-[#efe4cc]'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
+              <Moon className="w-3.5 h-3.5" />
               <span>{ui.seasonsTabLabel}</span>
             </button>
           </div>
 
           {subView === 'table' && (
-            <div className="inline-flex items-center gap-1.5">
+            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setMonthOffset((m) => m - 1)}
                 aria-label="Previous Month"
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
                     : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
@@ -266,7 +280,7 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMonthOffset(0)}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer ${
                     isDark
                       ? 'bg-[#154938] border-[#cfa958]/45 text-[#f6dfa2]'
                       : 'bg-[#efe4cc] border-[#a88233]/40 text-[#144333]'
@@ -279,7 +293,7 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                 type="button"
                 onClick={() => setMonthOffset((m) => m + 1)}
                 aria-label="Next Month"
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
                     : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
@@ -303,24 +317,25 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                 : 'bg-[#fffdf7]/95 border-[#a88233]/45'
             }`}
           >
-            <div className="overflow-x-auto max-h-[64vh] overflow-y-auto">
-              <table className="w-full text-center border-collapse">
+            {/* Zero-overflow responsive table: fits 100% cleanly on 360px phones with zero horizontal clipping */}
+            <div className="max-h-[65vh] overflow-y-auto overflow-x-hidden">
+              <table className="w-full table-fixed text-center border-collapse">
                 <thead className="sticky top-0 z-10">
                   <tr
-                    className={`border-b text-[10px] sm:text-xs font-extrabold ${
+                    className={`border-b text-[9.5px] sm:text-xs font-extrabold ${
                       isDark
                         ? 'bg-gradient-to-b from-[#164b3a] to-[#0f382b] border-[#dfb967]/45 text-[#f6dfa2]'
                         : 'bg-[#164a38] border-[#a88233]/45 text-[#f8e7b7]'
                     }`}
                   >
-                    <th className="py-2 px-1 w-7">{ui.colIndex}</th>
-                    <th className="py-2 px-1.5 text-start">{ui.colDay}</th>
-                    <th className="py-2 px-1">{ui.prayers6.fajr}</th>
-                    <th className="py-2 px-1">{ui.prayers6.sunrise}</th>
-                    <th className="py-2 px-1">{ui.prayers6.dhuhr}</th>
-                    <th className="py-2 px-1">{ui.prayers6.asr}</th>
-                    <th className="py-2 px-1">{ui.prayers6.maghrib}</th>
-                    <th className="py-2 px-1">{ui.prayers6.isha}</th>
+                    <th className="py-2 px-0.5 w-[7%] sm:w-[6%]">{ui.colIndex}</th>
+                    <th className="py-2 px-1 w-[17%] sm:w-[19%] text-start">{ui.colDay}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.fajr}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.sunrise}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.dhuhr}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.asr}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.maghrib}</th>
+                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.isha}</th>
                   </tr>
                 </thead>
                 <tbody className="text-[10px] sm:text-xs">
@@ -339,31 +354,42 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                           : 'bg-[#f6efdf]/75 border-[#a88233]/15 text-[#143d2e]'
                       }`}
                     >
-                      <td className="py-1.5 px-1 font-extrabold tabular-nums">
+                      <td className="py-1.5 px-0.5 font-extrabold tabular-nums">
                         {toArabicDigits(String(row.dayIndex), isAr)}
                       </td>
-                      <td className="py-1.5 px-1.5 text-start font-bold whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <span>{row.weekdayLabel}</span>
-                          {row.isToday && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#0f3a2c] text-[#f7e2a4]">
-                              {ui.todayBadge}
-                            </span>
-                          )}
-                        </div>
+                      <td className="py-1.5 px-1 text-start font-bold truncate">
+                        <span className="sm:hidden">{row.weekdayShort}</span>
+                        <span className="hidden sm:inline">{row.weekdayLabel}</span>
+                        {row.isToday && (
+                          <span className="hidden sm:inline-block ms-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#0f3a2c] text-[#f7e2a4]">
+                            {ui.todayBadge}
+                          </span>
+                        )}
                       </td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap">{row.fajr}</td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap opacity-90">
-                        {row.sunrise}
+                      <td className="py-1.5 px-0.5 tabular-nums">
+                        <span className="sm:hidden">{stripMeridiem(row.fajr)}</span>
+                        <span className="hidden sm:inline">{row.fajr}</span>
                       </td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap font-semibold">
-                        {row.dhuhr}
+                      <td className="py-1.5 px-0.5 tabular-nums opacity-90">
+                        <span className="sm:hidden">{stripMeridiem(row.sunrise)}</span>
+                        <span className="hidden sm:inline">{row.sunrise}</span>
                       </td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap">{row.asr}</td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap font-semibold">
-                        {row.maghrib}
+                      <td className="py-1.5 px-0.5 tabular-nums font-semibold">
+                        <span className="sm:hidden">{stripMeridiem(row.dhuhr)}</span>
+                        <span className="hidden sm:inline">{row.dhuhr}</span>
                       </td>
-                      <td className="py-1.5 px-1 tabular-nums whitespace-nowrap">{row.isha}</td>
+                      <td className="py-1.5 px-0.5 tabular-nums">
+                        <span className="sm:hidden">{stripMeridiem(row.asr)}</span>
+                        <span className="hidden sm:inline">{row.asr}</span>
+                      </td>
+                      <td className="py-1.5 px-0.5 tabular-nums font-semibold">
+                        <span className="sm:hidden">{stripMeridiem(row.maghrib)}</span>
+                        <span className="hidden sm:inline">{row.maghrib}</span>
+                      </td>
+                      <td className="py-1.5 px-0.5 tabular-nums">
+                        <span className="sm:hidden">{stripMeridiem(row.isha)}</span>
+                        <span className="hidden sm:inline">{row.isha}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -10,7 +10,6 @@ import {
   Play,
   Scale,
   Search,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -734,7 +733,7 @@ export const UnifiedAudioLibraryWorkspace: React.FC = () => {
       {/* Connected Specialized Audio Gateways */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3.5">
         <div className="text-xs font-bold text-[var(--accent-secondary)] flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <Volume2 className="w-4 h-4 shrink-0" />
           <span>{ui.quickGatewaysTitle}</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

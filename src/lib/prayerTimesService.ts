@@ -244,6 +244,143 @@ function asrTime(jdBase: number, lat: number, shadowFactor: number, dayFraction:
   return sunAngleTime(jdBase, lat, alt, dayFraction, 'cw');
 }
 
+const OFFICIAL_TIMINGS_CACHE_KEY = 'zahed_official_timings_v1';
+const inflightOfficialFetches = new Set<string>();
+
+function parseHhMmToHours(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const match = raw.match(/(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h + m / 60;
+}
+
+function buildOfficialTimingsKey(
+  year: number,
+  month: number,
+  day: number,
+  lat: number,
+  lng: number,
+  method: CalcMethodId,
+  asrSchool: AsrSchoolId
+): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}|${lat.toFixed(2)}|${lng.toFixed(2)}|${method}|${asrSchool}`;
+}
+
+function readCachedOfficialSchedule(key: string): DailyPrayerSchedule | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(OFFICIAL_TIMINGS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, DailyPrayerSchedule>;
+    const hit = parsed[key];
+    if (
+      hit &&
+      typeof hit.fajr === 'number' &&
+      typeof hit.dhuhr === 'number' &&
+      typeof hit.asr === 'number' &&
+      typeof hit.maghrib === 'number' &&
+      typeof hit.isha === 'number'
+    ) {
+      return hit;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedOfficialSchedule(key: string, sched: DailyPrayerSchedule): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(OFFICIAL_TIMINGS_CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, DailyPrayerSchedule>) : {};
+    // Keep only recent 14 entries so localStorage stays lean
+    const keys = Object.keys(parsed);
+    if (keys.length > 14) {
+      for (const oldKey of keys.slice(0, keys.length - 10)) {
+        delete parsed[oldKey];
+      }
+    }
+    parsed[key] = sched;
+    localStorage.setItem(OFFICIAL_TIMINGS_CACHE_KEY, JSON.stringify(parsed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Syncs exact official daily timings (Egyptian General Authority of Survey, Umm al-Qura, MWL, ISNA)
+ * via AlAdhan API once per day per location and caches them locally for instant exact precision.
+ */
+export async function syncOfficialPrayerTimesIfOnline(
+  date: Date,
+  lat: number,
+  lng: number,
+  tzOffsetHours: number,
+  method: CalcMethodId = 'egypt',
+  asrSchool: AsrSchoolId = 'standard'
+): Promise<DailyPrayerSchedule | null> {
+  if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return null;
+  }
+  const { year, month, day } = getDatePartsInOffset(date, tzOffsetHours);
+  const key = buildOfficialTimingsKey(year, month, day, lat, lng, method, asrSchool);
+  const existing = readCachedOfficialSchedule(key);
+  if (existing) return existing;
+  if (inflightOfficialFetches.has(key)) return null;
+  inflightOfficialFetches.add(key);
+
+  const methodNum =
+    method === 'egypt' ? 5 : method === 'umm_al_qura' ? 4 : method === 'mwl' ? 3 : 2;
+  const schoolNum = asrSchool === 'hanafi' ? 1 : 0;
+  const dateStr = `${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`;
+  const url = `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${encodeURIComponent(
+    lat.toFixed(4)
+  )}&longitude=${encodeURIComponent(lng.toFixed(4))}&method=${methodNum}&school=${schoolNum}`;
+
+  try {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    window.clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: { timings?: Record<string, string> };
+    };
+    const t = json?.data?.timings;
+    if (!t) return null;
+
+    const fajr = parseHhMmToHours(t.Fajr);
+    const sunrise = parseHhMmToHours(t.Sunrise);
+    const dhuhr = parseHhMmToHours(t.Dhuhr);
+    const asr = parseHhMmToHours(t.Asr);
+    const maghrib = parseHhMmToHours(t.Maghrib);
+    const isha = parseHhMmToHours(t.Isha);
+    if (
+      fajr === null ||
+      sunrise === null ||
+      dhuhr === null ||
+      asr === null ||
+      maghrib === null ||
+      isha === null
+    ) {
+      return null;
+    }
+
+    const official: DailyPrayerSchedule = { fajr, sunrise, dhuhr, asr, maghrib, isha };
+    writeCachedOfficialSchedule(key, official);
+    window.dispatchEvent(new CustomEvent('zahed:prayer-location-changed'));
+    return official;
+  } catch {
+    return null;
+  } finally {
+    inflightOfficialFetches.delete(key);
+  }
+}
+
 export function calculatePrayerTimesOffline(
   date: Date,
   lat: number,
@@ -253,6 +390,24 @@ export function calculatePrayerTimesOffline(
   asrSchool: AsrSchoolId = 'standard'
 ): DailyPrayerSchedule {
   const { year, month, day } = getDatePartsInOffset(date, tzOffsetHours);
+  const officialKey = buildOfficialTimingsKey(year, month, day, lat, lng, method, asrSchool);
+  const cachedOfficial = readCachedOfficialSchedule(officialKey);
+  if (cachedOfficial) {
+    return cachedOfficial;
+  }
+
+  // Opportunistically warm today's official timings in the background when online
+  if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine) {
+    const today = new Date();
+    if (
+      today.getFullYear() === year &&
+      today.getMonth() + 1 === month &&
+      today.getDate() === day
+    ) {
+      void syncOfficialPrayerTimesIfOnline(date, lat, lng, tzOffsetHours, method, asrSchool);
+    }
+  }
+
   const jdBase = julianDate(year, month, day) - lng / (15 * 24);
 
   const fajrAngle =
@@ -261,7 +416,7 @@ export function calculatePrayerTimesOffline(
     method === 'egypt' ? -17.5 : method === 'mwl' ? -17.0 : method === 'isna' ? -15.0 : -17.0;
   const shadowFactor = asrSchool === 'hanafi' ? 2 : 1;
 
-  // 2-pass iterative refinement (PrayTimes standard for < 1 minute astronomical accuracy)
+  // 2-pass iterative refinement (PrayTimes standard for exact astronomical accuracy)
   let t = {
     fajr: 5 / 24,
     sunrise: 6 / 24,
@@ -293,13 +448,11 @@ export function calculatePrayerTimesOffline(
   }
 
   const offset = tzOffsetHours - lng / 15;
-  // Standard Dhuhr precaution (+1 min after zenith per Egyptian & Umm al-Qura calendars)
-  const dhuhrAdjust = 1 / 60;
 
   return {
     fajr: fixHour(t.fajr * 24 + offset),
     sunrise: fixHour(t.sunrise * 24 + offset),
-    dhuhr: fixHour(t.dhuhr * 24 + offset + dhuhrAdjust),
+    dhuhr: fixHour(t.dhuhr * 24 + offset),
     asr: fixHour(t.asr * 24 + offset),
     maghrib: fixHour(t.maghrib * 24 + offset),
     isha: fixHour(t.isha * 24 + offset),

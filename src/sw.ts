@@ -13,7 +13,7 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v7';
+const SHELL_CACHE = 'zahed-app-shell-v8';
 const CHUNKS_CACHE = 'zahed-route-chunks-v6';
 const DEV_MODULES_CACHE = 'zahed-dev-modules-v6';
 const MEDIA_CACHE = 'zahed-media-cache-v1';
@@ -30,28 +30,48 @@ const OBSOLETE_SHELL_PREFIXES = [
 ];
 const CURRENT_SHELL_CACHES = new Set([SHELL_CACHE, CHUNKS_CACHE, DEV_MODULES_CACHE]);
 
+function getScopeBasePath(): string {
+  try {
+    const scopeUrl = new URL(sw.registration?.scope || '/', sw.location.origin);
+    return scopeUrl.pathname.endsWith('/') ? scopeUrl.pathname : `${scopeUrl.pathname}/`;
+  } catch {
+    return '/';
+  }
+}
+
+function toScopeUrl(relativePath: string): string {
+  const base = getScopeBasePath();
+  const clean = relativePath.replace(/^\/+/, '');
+  return `${sw.location.origin}${base}${clean}`;
+}
+
 // Injected at build time by vite-plugin-pwa (injectManifest). Empty array in dev mode.
 const RAW_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIFEST || [];
 
-const MANIFEST_URLS: string[] = Array.from(
-  new Set(
-    RAW_MANIFEST.map((entry) => {
-      const raw = typeof entry === 'string' ? entry : entry.url;
-      if (!raw) return '';
-      return raw.startsWith('/') ? raw : `/${raw}`;
-    }).filter(Boolean)
-  )
-);
+function getManifestUrls(): string[] {
+  const base = getScopeBasePath();
+  return Array.from(
+    new Set(
+      RAW_MANIFEST.map((entry) => {
+        const raw = typeof entry === 'string' ? entry : entry.url;
+        if (!raw) return '';
+        if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+        if (raw.startsWith(base)) return `${sw.location.origin}${raw}`;
+        return toScopeUrl(raw);
+      }).filter(Boolean)
+    )
+  );
+}
 
-const CORE_STATIC_URLS = [
-  '/manifest.webmanifest',
-  '/favicon.ico',
-  '/apple-touch-icon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-512x512.png',
-  '/assets/brand/logo-ar.webp',
-  '/assets/brand/logo-en.webp',
+const CORE_STATIC_RELATIVE = [
+  'manifest.webmanifest',
+  'favicon.ico',
+  'apple-touch-icon.png',
+  'pwa-192x192.png',
+  'pwa-512x512.png',
+  'pwa-maskable-512x512.png',
+  'assets/brand/logo-ar.webp',
+  'assets/brand/logo-en.webp',
 ];
 
 function isValidAppHtml(res: Response, bodyText: string): boolean {
@@ -91,10 +111,17 @@ function buildCleanHtmlResponse(htmlText: string, sourceRes?: Response): Respons
 
 function extractEntryAssetUrlsFromHtml(html: string): string[] {
   const urls = new Set<string>();
-  const regex = /(?:src|href)=["'](\/(?:assets|fonts|src)\/[^"'?#]+(?:\?[^"']*)?)["']/gi;
+  const baseHref = toScopeUrl('');
+  const regex = /(?:src|href)=["']((?:\.?\/|\/[^"'?#]*\/)?(?:assets|fonts|src)\/[^"'?#]+(?:\?[^"']*)?)["']/gi;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(html)) !== null) {
-    if (match[1]) urls.add(match[1]);
+    if (match[1]) {
+      try {
+        urls.add(new URL(match[1], baseHref).href);
+      } catch {
+        // ignore invalid URL
+      }
+    }
   }
   return Array.from(urls);
 }
@@ -147,10 +174,13 @@ async function cacheUrlsInBatches(
  */
 async function warmAppShellAndBootAssets(): Promise<void> {
   const shellCache = await caches.open(SHELL_CACHE);
+  const scopeRoot = toScopeUrl('');
+  const scopeIndex = toScopeUrl('index.html');
+  const coreStaticUrls = CORE_STATIC_RELATIVE.map(toScopeUrl);
   let htmlText = '';
   let sourceRes: Response | undefined;
 
-  for (const candidate of ['/', '/index.html']) {
+  for (const candidate of [scopeRoot, scopeIndex]) {
     try {
       const res = await fetch(candidate, { credentials: 'same-origin', cache: 'no-cache' });
       const text = await res.clone().text();
@@ -167,13 +197,13 @@ async function warmAppShellAndBootAssets(): Promise<void> {
   if (htmlText) {
     const cleanRootRes = buildCleanHtmlResponse(htmlText, sourceRes);
     await Promise.allSettled([
-      shellCache.put(`${sw.location.origin}/`, cleanRootRes.clone()),
-      shellCache.put(`${sw.location.origin}/index.html`, cleanRootRes.clone()),
+      shellCache.put(scopeRoot, cleanRootRes.clone()),
+      shellCache.put(scopeIndex, cleanRootRes.clone()),
     ]);
 
     const entryAssets = extractEntryAssetUrlsFromHtml(htmlText);
-    const prodChunks = entryAssets.filter((u) => u.startsWith('/assets/') && /\.(?:js|css)$/i.test(u));
-    const devAssets = entryAssets.filter((u) => u.startsWith('/src/'));
+    const prodChunks = entryAssets.filter((u) => /\/assets\/.*\.(?:js|css)$/i.test(u));
+    const devAssets = entryAssets.filter((u) => u.includes('/src/'));
     const otherAssets = entryAssets.filter(
       (u) => !prodChunks.includes(u) && !devAssets.includes(u)
     );
@@ -181,10 +211,10 @@ async function warmAppShellAndBootAssets(): Promise<void> {
     await Promise.allSettled([
       cacheUrlsInBatches(CHUNKS_CACHE, prodChunks, 6, true),
       cacheUrlsInBatches(DEV_MODULES_CACHE, devAssets, 6, false),
-      cacheUrlsInBatches(MEDIA_CACHE, [...CORE_STATIC_URLS, ...otherAssets], 6, true),
+      cacheUrlsInBatches(MEDIA_CACHE, [...coreStaticUrls, ...otherAssets], 6, true),
     ]);
   } else {
-    await cacheUrlsInBatches(MEDIA_CACHE, CORE_STATIC_URLS, 6, true);
+    await cacheUrlsInBatches(MEDIA_CACHE, coreStaticUrls, 6, true);
   }
 }
 
@@ -193,11 +223,11 @@ async function warmAppShellAndBootAssets(): Promise<void> {
  * Grandpa's Stories, Adhkar, Tazkiyah, Wisdom, etc.) quietly in the background after activation.
  */
 async function warmRemainingManifestChunks(): Promise<void> {
-  if (MANIFEST_URLS.length === 0) return;
-  const jsCss = MANIFEST_URLS.filter((u) => u.startsWith('/assets/') && /\.(?:js|css)$/i.test(u));
-  const media = MANIFEST_URLS.filter(
-    (u) => u !== '/index.html' && !jsCss.includes(u)
-  );
+  const manifestUrls = getManifestUrls();
+  if (manifestUrls.length === 0) return;
+  const scopeIndex = toScopeUrl('index.html');
+  const jsCss = manifestUrls.filter((u) => /\/assets\/.*\.(?:js|css)$/i.test(u));
+  const media = manifestUrls.filter((u) => u !== scopeIndex && !jsCss.includes(u));
   await cacheUrlsInBatches(CHUNKS_CACHE, jsCss, 4, true);
   await cacheUrlsInBatches(MEDIA_CACHE, media, 4, true);
 }
@@ -293,14 +323,17 @@ sw.addEventListener('message', (event) => {
 
 async function getCachedShellFallback(): Promise<Response | undefined> {
   const shellCache = await caches.open(SHELL_CACHE);
-  const fromRoot = await shellCache.match(`${sw.location.origin}/`, { ignoreSearch: true });
+  const scopeRoot = toScopeUrl('');
+  const scopeIndex = toScopeUrl('index.html');
+
+  const fromRoot = await shellCache.match(scopeRoot, { ignoreSearch: true });
   if (fromRoot) return fromRoot;
 
-  const fromIndex = await shellCache.match(`${sw.location.origin}/index.html`, { ignoreSearch: true });
+  const fromIndex = await shellCache.match(scopeIndex, { ignoreSearch: true });
   if (fromIndex) return fromIndex;
 
   // Fallback check across all caches (e.g. legacy Workbox precache if present)
-  const anyIndex = await caches.match('/index.html', { ignoreSearch: true });
+  const anyIndex = await caches.match(scopeIndex, { ignoreSearch: true });
   if (anyIndex) {
     try {
       const txt = await anyIndex.clone().text();
@@ -311,7 +344,7 @@ async function getCachedShellFallback(): Promise<Response | undefined> {
       // ignore
     }
   }
-  const anyRoot = await caches.match('/', { ignoreSearch: true });
+  const anyRoot = await caches.match(scopeRoot, { ignoreSearch: true });
   if (anyRoot) {
     try {
       const txt = await anyRoot.clone().text();
@@ -339,8 +372,8 @@ async function handleNavigateRequest(request: Request): Promise<Response> {
       const cleanRes = buildCleanHtmlResponse(bodyText, networkRes);
       const shellCache = await caches.open(SHELL_CACHE);
       void Promise.allSettled([
-        shellCache.put(`${sw.location.origin}/`, cleanRes.clone()),
-        shellCache.put(`${sw.location.origin}/index.html`, cleanRes.clone()),
+        shellCache.put(toScopeUrl(''), cleanRes.clone()),
+        shellCache.put(toScopeUrl('index.html'), cleanRes.clone()),
       ]);
       return cleanRes;
     }
@@ -501,13 +534,48 @@ sw.addEventListener('fetch', (event) => {
   if (
     url.hostname === 'everyayah.com' ||
     url.hostname === 'verses.quran.foundation' ||
-    url.hostname === 'cdn.islamic.network'
+    url.hostname === 'cdn.islamic.network' ||
+    url.hostname === 'server8.mp3quran.net' ||
+    url.hostname === 'www.hisnmuslim.com'
   ) {
     event.respondWith(cacheFirst(request, QURAN_AUDIO_CACHE));
     return;
   }
-  if (url.hostname === 'cdn.aladhan.com' && url.pathname.startsWith('/audio/adhans/')) {
+  if (
+    (url.hostname === 'cdn.aladhan.com' && url.pathname.startsWith('/audio/adhans/')) ||
+    (url.hostname === 'archive.org' && /\.mp3$/i.test(url.pathname))
+  ) {
     event.respondWith(cacheFirst(request, ADHAN_AUDIO_CACHE));
     return;
   }
 });
+
+sw.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = (event.notification.data || {}) as { url?: string };
+  const targetPath = typeof data.url === 'string' && data.url ? data.url : '/adhkar/prayer';
+
+  event.waitUntil(
+    (async () => {
+      const targetUrl = new URL(targetPath, sw.location.origin).href;
+      const allClients = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of allClients) {
+        if ('focus' in client) {
+          await client.focus();
+          if ('navigate' in client && client.url !== targetUrl) {
+            try {
+              await client.navigate(targetUrl);
+            } catch {
+              // ignore navigation restrictions
+            }
+          }
+          return;
+        }
+      }
+      if (sw.clients.openWindow) {
+        await sw.clients.openWindow(targetUrl);
+      }
+    })()
+  );
+});
+

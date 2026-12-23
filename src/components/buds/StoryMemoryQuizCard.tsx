@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, HelpCircle, RotateCcw, Sparkles, Star, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, HelpCircle, RotateCcw, Star, XCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { GRANDPA_HEAD_ICON_URL } from '../../data/budsBedtimeTalesData';
 import { formatDigits } from '../../lib/arabicDigits';
@@ -1184,7 +1184,7 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
             onClick={() => setStarted(true)}
             className="min-h-[40px] px-4 py-2 rounded-xl bg-[#2D5A27] hover:bg-[#23471E] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shrink-0 transition-colors"
           >
-            <Sparkles className="w-4 h-4 shrink-0" />
+            <Star className="w-4 h-4 shrink-0" />
             <span>{alreadyRewarded ? (isAr ? 'العب التحدي مرة تانية' : 'Play Again') : isAr ? 'ابدأ التحدي الآن' : 'Start Challenge'}</span>
           </button>
         </div>

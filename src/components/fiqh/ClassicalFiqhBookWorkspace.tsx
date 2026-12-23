@@ -11,7 +11,6 @@ import {
   Scale,
   Search,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -1172,7 +1171,7 @@ export const ClassicalFiqhBookWorkspace: React.FC<ClassicalFiqhBookWorkspaceProp
         {/* Sahih Hadith Proof */}
         <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2.5">
           <div className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 shrink-0" />
+            <BookOpen className="w-4 h-4 shrink-0" />
             <span>{ui.hadithEvidenceHeading}</span>
           </div>
           <p

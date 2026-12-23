@@ -17,7 +17,6 @@ import {
   MoonStar,
   Palette,
   ShieldCheck,
-  Sparkles,
   Star,
   Tv,
   Unlock,
@@ -723,7 +722,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
       subtitle: isAr
         ? 'بطاقات مصوّرة بصوت هادئ لأذكار النوم والاستيقاظ والأكل والخروج'
         : 'Illustrated cards with calm audio for daily kids remembrances',
-      icon: <Sparkles className="w-6 h-6" />,
+      icon: <Star className="w-6 h-6" />,
       accentClass: 'from-[#1F5140] to-[#133529]',
     },
     {

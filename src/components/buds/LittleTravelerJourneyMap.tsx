@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Check, Compass, Sparkles, Star } from 'lucide-react';
+import { Award, Check, Compass, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { BraaemStoryBook } from '../../data/braaemAlZahidStories';
 import { formatDigits } from '../../lib/arabicDigits';
@@ -137,7 +137,7 @@ export const LittleTravelerJourneyMap: React.FC<LittleTravelerJourneyMapProps> =
                     {isDone ? (
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     ) : isNext ? (
-                      <Sparkles className="w-3 h-3" />
+                      <Star className="w-3 h-3" />
                     ) : (
                       formatDigits(story.order, isAr)
                     )}
