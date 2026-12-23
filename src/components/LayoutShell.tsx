@@ -273,8 +273,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   // Global subtle tactile click sound across interactive buttons when sound is enabled
   useEffect(() => {
     const onGlobalPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
+      const target = e.target as Element | null;
+      if (!target || typeof target.closest !== 'function') return;
       const btn = target.closest('button');
       if (!btn || btn.disabled) return;
       if (btn.hasAttribute('data-no-global-tick')) return;

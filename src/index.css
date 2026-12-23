@@ -591,4 +591,11 @@ html[data-reading-scale="large"] {
   }
 }
 
+/* Keep SVG icons inside buttons/links from intercepting click targets as SVGElement */
+button svg,
+a svg {
+  pointer-events: none;
+}
+
+
 

@@ -70,14 +70,24 @@
           window.addEventListener(
             'error',
             function (ev) {
+              if (!ev) return;
               if (
-                ev &&
                 ev.message === 'Script error.' &&
                 !ev.filename &&
                 !ev.lineno &&
                 !ev.colno &&
                 !ev.error
               ) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                return;
+              }
+              var stack = ev.error && typeof ev.error.stack === 'string' ? ev.error.stack : '';
+              var isAnonymousInjected =
+                (!ev.filename || ev.filename === '<anonymous>') &&
+                stack.indexOf('HTMLDocument.<anonymous>') !== -1 &&
+                stack.indexOf(window.location.origin) === -1;
+              if (isAnonymousInjected) {
                 ev.preventDefault();
                 ev.stopImmediatePropagation();
               }

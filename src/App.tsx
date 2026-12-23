@@ -184,8 +184,8 @@ const AppRouter: React.FC = () => {
   // Lightweight click interaction tracking (batched, never writes per click)
   useEffect(() => {
     const onGlobalClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('button, a')) {
+      const target = e.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest('button, a')) {
         trackClickEvent(routePathKey);
       }
     };

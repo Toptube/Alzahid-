@@ -268,8 +268,9 @@ const KNOWN_SURAHS_AR = [
  * Extracts crisp ultra-short Surah or concise track label for the vintage radio dial
  * (e.g. "سورة يس" -> "يس", "تلاوة نادرة من سورة البقرة..." -> "البقرة").
  */
-function shortenTrackTitleAr(raw: string): string {
-  const cleaned = raw.trim();
+function shortenTrackTitleAr(raw: string | undefined | null): string {
+  const cleaned = String(raw ?? '').trim();
+  if (!cleaned) return '';
   for (const surah of KNOWN_SURAHS_AR) {
     if (cleaned.includes(`سورة ${surah}`) || cleaned.includes(`سوره ${surah}`)) {
       return surah === 'ياسين' ? 'يس' : surah;
@@ -289,15 +290,17 @@ function shortenTrackTitleAr(raw: string): string {
   return `${stripped.slice(0, 20)}…`;
 }
 
-function shortenTrackTitleEn(raw: string): string {
-  const surahMatch = raw.match(/Surah\s+([A-Za-z'’-]+(?:\s+[A-Za-z'’-]+)?)/i);
+function shortenTrackTitleEn(raw: string | undefined | null): string {
+  const safe = String(raw ?? '').trim();
+  if (!safe) return '';
+  const surahMatch = safe.match(/Surah\s+([A-Za-z'’-]+(?:\s+[A-Za-z'’-]+)?)/i);
   if (surahMatch?.[1]) return surahMatch[1];
-  const base = raw.split(/[—–-]/)[0]?.trim() || raw;
+  const base = safe.split(/[—–-]/)[0]?.trim() || safe;
   return base.length <= 20 ? base : `${base.slice(0, 18)}…`;
 }
 
-function shortenPersonName(name: string): string {
-  return name
+function shortenPersonName(name: string | undefined | null): string {
+  return String(name ?? '')
     .replace(/^الشيخ\s+/g, '')
     .replace(/^الإمام\s+/g, '')
     .replace(/^Sheikh\s+/i, '')
@@ -306,7 +309,8 @@ function shortenPersonName(name: string): string {
 }
 
 function shortenStationDialLabel(st: RadioStation, lang: LangCode): string {
-  const full = st.names[lang] || st.names.ar;
+  const full = String(st?.names?.[lang] || st?.names?.ar || '').trim();
+  if (!full) return '';
   if (lang === 'ar') {
     if (full.includes('القاهرة')) return 'القاهرة';
     if (full.includes('الحرمين') || full.includes('مكة')) return 'الحرمين';
@@ -1522,27 +1526,27 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
   }, [allAudioDuas, showFavsOnly, audioFavs, duaGroupFilter, searchQuery]);
 
   // ============================================================================
-  // DYNAMIC CONTEXT-AWARE DIAL PRESETS (Shown directly on the Radio Glass Dial!)
+  // DYNAMIC CONTEXT-AWARE DIAL PRESETS (Sliding 5-Slot Tape on the Glass Dial!)
   // ============================================================================
   const dialStations = useMemo(() => {
     const resolved = pinnedStationIds
       .map((id) => ALL_STATIONS.find((s) => s.id === id))
       .filter((s): s is RadioStation => Boolean(s));
-    return resolved.length > 0 ? resolved.slice(0, 6) : ALL_STATIONS.slice(0, 5);
+    return resolved.length > 0 ? resolved.slice(0, 12) : ALL_STATIONS.slice(0, 5);
   }, [pinnedStationIds]);
 
   const dialRareMasters = useMemo(() => {
     const resolved = pinnedRareIds
       .map((id) => RARE_MASTER_PROFILES.find((m) => m.id === id))
       .filter((m): m is (typeof RARE_MASTER_PROFILES)[number] => Boolean(m));
-    return resolved.length > 0 ? resolved.slice(0, 6) : RARE_MASTER_PROFILES.slice(0, 5);
+    return resolved.length > 0 ? resolved.slice(0, 12) : RARE_MASTER_PROFILES.slice(0, 5);
   }, [pinnedRareIds]);
 
   const dialIbtihalMasters = useMemo(() => {
     const resolved = pinnedIbtihalIds
       .map((id) => ibtihalatProfiles.find((m) => m.id === id))
       .filter((m): m is (typeof ibtihalatProfiles)[number] => Boolean(m));
-    return resolved.length > 0 ? resolved.slice(0, 6) : ibtihalatProfiles.slice(0, 5);
+    return resolved.length > 0 ? resolved.slice(0, 12) : ibtihalatProfiles.slice(0, 5);
   }, [pinnedIbtihalIds, ibtihalatProfiles]);
 
   const dialDuaGroups = useMemo(() => {
@@ -1572,7 +1576,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [volume, setVolume] = useState(0.85);
+  const [volume, setVolume] = useState(1.0);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -1906,10 +1910,13 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     ]
   );
 
-  // Build Context-Aware Dial Slots for Glass Screen & Right Waveband Knob!
+  // Build Context-Aware Sliding-Tape Dial Slots (ALWAYS contains the real active item!)
   const dialSlots: DialSlot[] = useMemo(() => {
     if (activeTab === 'radio') {
-      return dialStations.map((st) => ({
+      const list = dialStations.some((s) => s.id === activeStation.id)
+        ? dialStations
+        : [activeStation, ...dialStations];
+      return list.map((st) => ({
         id: st.id,
         label: shortenStationDialLabel(st, lang),
         active: st.id === activeStation.id,
@@ -1917,19 +1924,27 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
       }));
     }
     if (activeTab === 'rare') {
-      // If a specific Sheikh is chosen, show their concise Surahs on the dial!
-      if (selectedRareMaster !== 'all' && filteredRareTracks.length > 1) {
-        return filteredRareTracks.slice(0, 6).map((tr) => ({
+      // If a specific Sheikh is chosen, put ALL their Surahs on the sliding glass tape!
+      if (selectedRareMaster !== 'all' && filteredRareTracks.length > 0) {
+        return filteredRareTracks.map((tr) => ({
           id: tr.id,
           label: isRtl ? tr.shortTitleAr : tr.shortTitleEn,
           active: displayedTrack?.id === tr.id,
           onSelect: () => void playAudioTrack(tr),
         }));
       }
-      return dialRareMasters.map((m) => ({
+      const activeMasterProfile =
+        displayedTrack?.masterKey
+          ? RARE_MASTER_PROFILES.find((m) => m.id === displayedTrack.masterKey)
+          : null;
+      const masters =
+        activeMasterProfile && !dialRareMasters.some((m) => m.id === activeMasterProfile.id)
+          ? [activeMasterProfile, ...dialRareMasters]
+          : dialRareMasters;
+      return masters.map((m) => ({
         id: m.id,
         label: shortenPersonName(isRtl ? m.ar : m.en),
-        active: selectedRareMaster === m.id || displayedTrack?.masterKey === m.id,
+        active: displayedTrack?.masterKey === m.id,
         onSelect: () => {
           setSelectedRareMaster(m.id);
           const first = staticRareTracks.find((x) => x.masterKey === m.id);
@@ -1938,23 +1953,48 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
       }));
     }
     if (activeTab === 'ibtihalat') {
-      if (selectedMunshid !== 'all' && filteredIbtihalTracks.length > 1) {
-        return filteredIbtihalTracks.slice(0, 6).map((tr) => ({
+      if (selectedMunshid !== 'all' && filteredIbtihalTracks.length > 0) {
+        return filteredIbtihalTracks.map((tr) => ({
           id: tr.id,
           label: isRtl ? tr.shortTitleAr : tr.shortTitleEn,
           active: displayedTrack?.id === tr.id,
           onSelect: () => void playAudioTrack(tr),
         }));
       }
-      return dialIbtihalMasters.map((m) => ({
+      const activeMunshidProfile =
+        displayedTrack?.masterKey
+          ? ibtihalatProfiles.find((m) => m.id === displayedTrack.masterKey)
+          : null;
+      const masters =
+        activeMunshidProfile && !dialIbtihalMasters.some((m) => m.id === activeMunshidProfile.id)
+          ? [activeMunshidProfile, ...dialIbtihalMasters]
+          : dialIbtihalMasters;
+      return masters.map((m) => ({
         id: m.id,
         label: shortenPersonName(isRtl ? m.ar : m.en),
-        active: selectedMunshid === m.id || displayedTrack?.masterKey === m.id,
+        active: displayedTrack?.masterKey === m.id,
         onSelect: () => {
           setSelectedMunshid(m.id as MunshidId);
           const first = staticIbtihalTracks.find((x) => x.masterKey === m.id);
           if (first) void playAudioTrack(first);
         },
+      }));
+    }
+    // Duas tab: show the actual concise Audio Duas on the sliding glass tape (filtered by pinned Gear collections)
+    const allowedDuas = filteredDuas.filter(
+      (d) => !d.duaGroup || dialDuaGroups.includes(d.duaGroup)
+    );
+    const duaList = allowedDuas.length > 0 ? allowedDuas : filteredDuas;
+    if (duaList.length > 0) {
+      const list =
+        displayedTrack && !duaList.some((d) => d.id === displayedTrack.id)
+          ? [displayedTrack, ...duaList]
+          : duaList;
+      return list.map((tr) => ({
+        id: tr.id,
+        label: isRtl ? tr.shortTitleAr : tr.shortTitleEn,
+        active: displayedTrack?.id === tr.id,
+        onSelect: () => void playAudioTrack(tr),
       }));
     }
     return dialDuaGroups.map((grp) => ({
@@ -1971,21 +2011,21 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     activeTab,
     dialStations,
     lang,
-    activeStation.id,
+    activeStation,
     playRadioStation,
     selectedRareMaster,
     filteredRareTracks,
     isRtl,
-    displayedTrack?.id,
-    displayedTrack?.masterKey,
-    displayedTrack?.duaGroup,
+    displayedTrack,
     playAudioTrack,
     dialRareMasters,
     staticRareTracks,
     selectedMunshid,
     filteredIbtihalTracks,
+    ibtihalatProfiles,
     dialIbtihalMasters,
     staticIbtihalTracks,
+    filteredDuas,
     dialDuaGroups,
     ui.duaGroups,
     duaGroupFilter,
@@ -1996,6 +2036,38 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     const idx = dialSlots.findIndex((s) => s.active);
     return idx >= 0 ? idx : 0;
   }, [dialSlots]);
+
+  // Sliding 5-Slot Vintage Dial Tape Window (moves smoothly from RIGHT to LEFT in Arabic!)
+  const VISIBLE_DIAL_SLOTS = 5;
+  const visibleDialCount = Math.min(VISIBLE_DIAL_SLOTS, Math.max(1, dialSlots.length));
+  const dialWindowStart = useMemo(() => {
+    if (dialSlots.length <= VISIBLE_DIAL_SLOTS) return 0;
+    if (activeDialIndex < VISIBLE_DIAL_SLOTS) return 0;
+    return Math.min(
+      dialSlots.length - VISIBLE_DIAL_SLOTS,
+      activeDialIndex - VISIBLE_DIAL_SLOTS + 1
+    );
+  }, [dialSlots.length, activeDialIndex]);
+
+  const visibleDialSlots = useMemo(
+    () => dialSlots.slice(dialWindowStart, dialWindowStart + visibleDialCount),
+    [dialSlots, dialWindowStart, visibleDialCount]
+  );
+
+  const activeVisibleIndex = Math.max(
+    0,
+    Math.min(visibleDialCount - 1, activeDialIndex - dialWindowStart)
+  );
+
+  // Exact mathematical center of the active column on the glass dial (NEVER moves with playback time!)
+  // Arabic RTL: slot 0 is FAR RIGHT -> leftPct = 90%, 70%, 50%, 30%, 10%
+  // English LTR: slot 0 is FAR LEFT -> leftPct = 10%, 30%, 50%, 70%, 90%
+  const dialNeedleLeftPct = useMemo(() => {
+    if (visibleDialCount <= 1) return 50;
+    return isRtl
+      ? ((visibleDialCount - 1 - activeVisibleIndex + 0.5) / visibleDialCount) * 100
+      : ((activeVisibleIndex + 0.5) / visibleDialCount) * 100;
+  }, [visibleDialCount, activeVisibleIndex, isRtl]);
 
   const stepWaveKnob = useCallback(
     (delta: 1 | -1) => {
@@ -2016,6 +2088,18 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     null
   );
 
+  const stepVolumeLevel = useCallback(() => {
+    const cur = isMutedRef.current ? 0 : volumeRef.current;
+    let nextVol: number;
+    if (cur > 0.87) nextVol = 0.75;
+    else if (cur > 0.62) nextVol = 0.5;
+    else if (cur > 0.37) nextVol = 0.25;
+    else if (cur > 0.12) nextVol = 0;
+    else nextVol = 1;
+    setVolume(nextVol);
+    setIsMuted(nextVol === 0);
+  }, []);
+
   const onVolumePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     volDragRef.current = {
@@ -2032,7 +2116,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     const dy = drag.startY - e.clientY;
     const dx = e.clientX - drag.startX;
     const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-    if (Math.abs(delta) > 4) {
+    if (Math.abs(delta) > 6) {
       drag.moved = true;
       const next = Math.min(1, Math.max(0, Number((drag.startVol + delta / 110).toFixed(2))));
       setIsMuted(next === 0);
@@ -2046,8 +2130,9 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    // Tap cycles 4 clear levels + Mute: 100% -> 75% -> 50% -> 25% -> 0% -> 100%
     if (drag && !drag.moved) {
-      setIsMuted((m) => !m);
+      stepVolumeLevel();
     }
   };
 
@@ -2234,7 +2319,9 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     const blob = new Blob([merged], { type: 'audio/mpeg' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const safeTitle = recordTargetTitleRef.current.replace(/[^\w\u0600-\u06FF-]+/g, '_').slice(0, 40);
+    const safeTitle = String(recordTargetTitleRef.current || 'stream')
+      .replace(/[^\w\u0600-\u06FF-]+/g, '_')
+      .slice(0, 40);
     a.href = url;
     a.download = `alzahed_radio_${safeTitle || 'stream'}.mp3`;
     document.body.appendChild(a);
@@ -2458,21 +2545,33 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
         ? displayedTrack?.subtitleAr || ''
         : displayedTrack?.subtitleEn || '';
 
-  // Tuning Needle Position (0..100%) synced cleanly to Dial Slots OR Track Seek!
-  const tuningPercent = useMemo(() => {
-    if (activeTab !== 'radio' && duration > 0 && playingMode === activeTab) {
-      return Math.min(100, Math.max(0, (currentTime / duration) * 100));
+  // Bottom Brass Mechanical Slider Value:
+  // - On Track tabs (rare/ibtihalat/duas): TRUE audio playback progress (0% -> 100%, moves Right->Left in Arabic!)
+  // - On Live Radio tab: smooth station tuning index across dialSlots (0% -> 100%, moves Right->Left in Arabic!)
+  const bottomSliderPercent = useMemo(() => {
+    if (activeTab !== 'radio') {
+      if (duration > 0 && playingMode === activeTab) {
+        return Math.min(100, Math.max(0, (currentTime / duration) * 100));
+      }
+      return 0;
     }
-    if (dialSlots.length <= 1) return 50;
-    return Math.min(96, Math.max(4, 8 + (activeDialIndex / (dialSlots.length - 1)) * 84));
+    if (dialSlots.length <= 1) return 0;
+    return Math.min(100, Math.max(0, (activeDialIndex / (dialSlots.length - 1)) * 100));
   }, [activeTab, duration, currentTime, playingMode, dialSlots.length, activeDialIndex]);
 
-  const handleDialSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const trackRemainingSec =
+    activeTab !== 'radio' && duration > 0 && playingMode === activeTab
+      ? Math.max(0, duration - currentTime)
+      : 0;
+
+  const handleBottomSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = Number(e.target.value);
-    if (activeTab !== 'radio' && audioRef.current && duration > 0 && playingMode === activeTab) {
-      const nextTime = (val / 100) * duration;
-      audioRef.current.currentTime = nextTime;
-      setCurrentTime(nextTime);
+    if (activeTab !== 'radio') {
+      if (audioRef.current && duration > 0 && playingMode === activeTab) {
+        const nextTime = (val / 100) * duration;
+        audioRef.current.currentTime = nextTime;
+        setCurrentTime(nextTime);
+      }
       return;
     }
     if (dialSlots.length === 0) return;
@@ -2505,14 +2604,14 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     { id: 'seerah', label: tRadio.catSeerah },
   ];
 
-  // Gear Customizer Toggle Helpers
+  // Gear Customizer Toggle Helpers (supports up to 12 pinned items with smooth 5-slot sliding tape!)
   const togglePinnedStation = (id: string) => {
     setPinnedStationIds((prev) =>
       prev.includes(id)
         ? prev.length > 1
           ? prev.filter((x) => x !== id)
           : prev
-        : [...prev, id].slice(-6)
+        : [...prev, id].slice(-12)
     );
   };
   const togglePinnedRare = (id: string) => {
@@ -2521,7 +2620,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
         ? prev.length > 1
           ? prev.filter((x) => x !== id)
           : prev
-        : [...prev, id].slice(-6)
+        : [...prev, id].slice(-12)
     );
   };
   const togglePinnedIbtihal = (id: string) => {
@@ -2530,7 +2629,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
         ? prev.length > 1
           ? prev.filter((x) => x !== id)
           : prev
-        : [...prev, id].slice(-6)
+        : [...prev, id].slice(-12)
     );
   };
   const togglePinnedDua = (id: DuaGroupId) => {
@@ -2764,33 +2863,43 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         </p>
                       </div>
 
-                      {/* Green "البث المباشر" + Blinking Red Indicator Lamp */}
+                      {/* Blinking Red Live Lamp + Emerald Status Text on ALL 4 Screens when Audio Plays */}
                       <div className="shrink-0">
-                        {activeTab === 'radio' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[#4ade80]/35 bg-[#091e14]/85 text-[10.5px] sm:text-[11.5px] font-extrabold whitespace-nowrap">
-                            <span
-                              className={`zahed-red-led w-2 h-2 rounded-full ${
-                                isCurrentTabActivelyPlaying
-                                  ? 'bg-[#ff3b30]'
-                                  : isCurrentTabBuffering
-                                    ? 'bg-[#f4c057]'
-                                    : 'bg-[#6b2a27]'
-                              }`}
-                              style={{
-                                animation: isCurrentTabActivelyPlaying
-                                  ? 'zahedRedLiveBlink 1.1s ease-in-out infinite'
-                                  : 'none',
-                              }}
-                            />
-                            <span className="text-[#4ade80] drop-shadow-[0_0_6px_rgba(74,222,128,0.4)]">
-                              {isCurrentTabBuffering ? ui.bufferingBadge : ui.liveLabel}
-                            </span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10.5px] sm:text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                            isCurrentTabActivelyPlaying || activeTab === 'radio'
+                              ? 'border-[#4ade80]/35 bg-[#091e14]/85'
+                              : 'border-[#d6ae5a]/45 bg-[#292011]/85'
+                          }`}
+                        >
+                          <span
+                            className={`zahed-red-led w-2 h-2 rounded-full shrink-0 ${
+                              isCurrentTabActivelyPlaying
+                                ? 'bg-[#ff3b30]'
+                                : isCurrentTabBuffering
+                                  ? 'bg-[#f4c057]'
+                                  : 'bg-[#6b2a27]'
+                            }`}
+                            style={{
+                              animation: isCurrentTabActivelyPlaying
+                                ? 'zahedRedLiveBlink 1.1s ease-in-out infinite'
+                                : 'none',
+                            }}
+                          />
+                          <span
+                            className={
+                              isCurrentTabActivelyPlaying || activeTab === 'radio'
+                                ? 'text-[#4ade80] drop-shadow-[0_0_6px_rgba(74,222,128,0.4)]'
+                                : 'text-[#f3d485]'
+                            }
+                          >
+                            {isCurrentTabBuffering
+                              ? ui.bufferingBadge
+                              : activeTab === 'radio'
+                                ? ui.liveLabel
+                                : ui.tabs[activeTab]}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[#d6ae5a]/45 bg-[#292011]/85 text-[#f3d485] text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
-                            {isCurrentTabBuffering ? ui.bufferingBadge : ui.tabs[activeTab]}
-                          </span>
-                        )}
+                        </span>
                       </div>
                     </div>
 
@@ -2825,19 +2934,25 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                       ))}
                     </div>
 
-                    {/* Dynamic Context-Aware Frequency Dial + Glowing Needle + Beloved Emerald Magic Eye */}
+                    {/* Dynamic Sliding-Tape Frequency Dial (RTL Right->Left!) + Dead-Center Glowing Needle + Magic Eye */}
                     <div className="relative z-10 mt-1 flex items-center gap-2 sm:gap-3">
                       <div className="flex-1 min-w-0">
-                        {/* Interactive Pinned Stations / Sheikhs / Surahs right on the glass dial! */}
-                        <div className="flex items-center justify-between gap-1 px-0.5 mb-0.5">
-                          {dialSlots.map((slot) => (
+                        {/* Equal-Column Sliding 5-Slot Tape (Slot 0 = Far Right in Arabic RTL!) */}
+                        <div
+                          dir={isRtl ? 'rtl' : 'ltr'}
+                          className="grid items-center mb-0.5"
+                          style={{
+                            gridTemplateColumns: `repeat(${visibleDialCount}, minmax(0, 1fr))`,
+                          }}
+                        >
+                          {visibleDialSlots.map((slot) => (
                             <button
                               key={slot.id}
                               type="button"
                               onClick={slot.onSelect}
-                              className={`text-[8.5px] sm:text-[10px] font-bold truncate transition-colors cursor-pointer px-1 rounded ${
+                              className={`text-[8.5px] sm:text-[10px] font-bold truncate text-center transition-colors cursor-pointer px-0.5 py-0.5 rounded ${
                                 slot.active
-                                  ? 'text-[#ffe699] bg-[#f4c057]/20 shadow-[0_0_6px_rgba(244,192,87,0.3)]'
+                                  ? 'text-[#ffe699] bg-[#f4c057]/22 shadow-[0_0_6px_rgba(244,192,87,0.32)]'
                                   : 'text-[#cdb47b] hover:text-[#ffe699]'
                               }`}
                             >
@@ -2846,25 +2961,29 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           ))}
                         </div>
 
-                        <div className="relative h-4 sm:h-5 flex flex-col justify-center">
+                        {/* Frequency Scale & Dead-Center Orange Tuning Needle (ONLY moves with Wave/Selection!) */}
+                        <div dir="ltr" className="relative h-4 sm:h-5 flex flex-col justify-center">
                           <div className="h-[1px] w-full bg-[#c6a152]/60" />
-                          <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono text-[#bfa060] select-none">
-                            <span>M2</span>
+                          <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono text-[#bfa060] select-none px-0.5">
+                            <span>{dialWindowStart + visibleDialCount < dialSlots.length ? '◀' : 'M2'}</span>
                             <span>80</span>
                             <span>90</span>
                             <span>100</span>
                             <span>110</span>
                             <span>120</span>
                             <span>140</span>
-                            <span>MHz</span>
+                            <span>{dialWindowStart > 0 ? '▶' : 'MHz'}</span>
                           </div>
                           <div className="h-[1px] w-full bg-[#c6a152]/35" />
 
-                          {/* Glowing Amber Tuning Needle */}
+                          {/* Glowing Amber Tuning Needle — Pixel-Exact Center under Active Slot! */}
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute top-0 bottom-0 w-[2.5px] rounded-full bg-[#ffae38] shadow-[0_0_10px_#ffae38,0_0_4px_#fff1b8] transition-all duration-300"
-                            style={{ left: `${Math.min(97, Math.max(3, tuningPercent))}%` }}
+                            className="pointer-events-none absolute top-0 bottom-0 w-[3px] rounded-full bg-[#ffae38] shadow-[0_0_10px_#ffae38,0_0_4px_#fff1b8] transition-all duration-300"
+                            style={{
+                              left: `${dialNeedleLeftPct}%`,
+                              transform: 'translateX(-50%)',
+                            }}
                           />
                         </div>
                       </div>
@@ -2944,6 +3063,26 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         onPointerDown={onVolumePointerDown}
                         onPointerMove={onVolumePointerMove}
                         onPointerUp={onVolumePointerUp}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            stepVolumeLevel();
+                          } else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                            e.preventDefault();
+                            setVolume((v) => {
+                              const next = Math.min(1, Number((v + 0.25).toFixed(2)));
+                              setIsMuted(next === 0);
+                              return next;
+                            });
+                          } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+                            e.preventDefault();
+                            setVolume((v) => {
+                              const next = Math.max(0, Number((v - 0.25).toFixed(2)));
+                              setIsMuted(next === 0);
+                              return next;
+                            });
+                          }
+                        }}
                         onWheel={(e) => {
                           e.preventDefault();
                           const delta = e.deltaY < 0 ? 0.08 : -0.08;
@@ -2953,7 +3092,11 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             return next;
                           });
                         }}
-                        title={isRtl ? 'اسحب لتعلية أو خفض الصوت، أو اضغط للكتم' : 'Drag to rotate volume, tap to mute'}
+                        title={
+                          isRtl
+                            ? 'اضغط للتنقل بين مستويات الصوت (100% ← 75% ← 50% ← 25% ← كتم) أو اسحب للدوران'
+                            : 'Tap to step volume (100/75/50/25/0%) or drag to rotate'
+                        }
                         className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full p-[3px] touch-none cursor-grab active:cursor-grabbing shadow-[0_5px_12px_rgba(0,0,0,0.7)]"
                         style={{
                           background: `conic-gradient(from 225deg, #f5d684 0deg ${(isMuted ? 0 : volume) * 270}deg, #3c2b12 ${(isMuted ? 0 : volume) * 270}deg 270deg, transparent 270deg)`,
@@ -3144,11 +3287,39 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                     </div>
                   </div>
 
-                  {/* Calibrated Brass Horizontal Tuning / Seek Slider */}
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span className="hidden sm:inline text-[10px] font-bold text-[#dec385] whitespace-nowrap">
-                      {ui.dial}
-                    </span>
+                  {/* Calibrated Brass Horizontal Timeline / Tuning Slider (RTL Right->Left + Vintage Lamp Timers!) */}
+                  <div
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                    className="mt-1.5 flex items-center gap-1.5 sm:gap-2"
+                  >
+                    {/* Start Side (Right in Arabic): Total Duration Lamp Counter (Tracks) OR Dial Label (Radio) */}
+                    {activeTab !== 'radio' ? (
+                      <div
+                        title={isRtl ? 'المدة الإجمالية' : 'Total Duration'}
+                        className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-[#d6ae5a]/55 bg-[#121912] shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)]"
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isCurrentTabActivelyPlaying
+                              ? 'bg-[#ffbe3b] shadow-[0_0_6px_#ffbe3b]'
+                              : 'bg-[#7c5b22]'
+                          }`}
+                        />
+                        <span className="font-mono text-[9.5px] sm:text-[10.5px] font-bold text-[#fbe2a0] tabular-nums">
+                          {duration > 0 && playingMode === activeTab
+                            ? formatDurationSec(duration)
+                            : displayedTrack?.duration && displayedTrack.duration !== 'MP3'
+                              ? displayedTrack.duration
+                              : '00:00'}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="hidden sm:inline text-[10px] font-bold text-[#dec385] whitespace-nowrap">
+                        {ui.dial}
+                      </span>
+                    )}
+
+                    {/* Brass Mechanical Track Rail — Moves smoothly RIGHT -> LEFT in Arabic! */}
                     <div className="relative flex-1 h-5 sm:h-6 rounded-full border border-[#dfb864]/75 bg-gradient-to-b from-[#9c7838] via-[#705120] to-[#4b3412] px-2.5 flex items-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
                       <div
                         aria-hidden="true"
@@ -3158,17 +3329,60 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             'repeating-linear-gradient(to right, #f9e2a4 0px, #f9e2a4 1px, transparent 1px, transparent 8px)',
                         }}
                       />
+                      {/* Glowing Golden Progress Fill from Start Edge (Right in Arabic!) */}
+                      {activeTab !== 'radio' && bottomSliderPercent > 0 && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-gradient-to-l from-[#ffe8a3] via-[#f2b84b] to-[#d98a26] shadow-[0_0_8px_rgba(255,220,120,0.6)] transition-all duration-200"
+                          style={
+                            isRtl
+                              ? { right: '10px', width: `calc(${bottomSliderPercent}% * 0.92)` }
+                              : { left: '10px', width: `calc(${bottomSliderPercent}% * 0.92)` }
+                          }
+                        />
+                      )}
                       <input
                         type="range"
+                        dir={isRtl ? 'rtl' : 'ltr'}
                         min={0}
                         max={100}
                         step={1}
-                        value={Math.round(tuningPercent)}
-                        onChange={handleDialSliderChange}
-                        aria-label={ui.dial}
+                        value={Math.round(bottomSliderPercent)}
+                        onChange={handleBottomSliderChange}
+                        aria-label={activeTab !== 'radio' ? (isRtl ? 'شريط وقت التلاوة' : 'Track timeline') : ui.dial}
                         className="relative z-10 w-full h-4 appearance-none bg-transparent cursor-pointer accent-[#f7d889]"
                       />
                     </div>
+
+                    {/* End Side (Left in Arabic): Live Remaining Countdown Lamp Counter (Tracks) OR Dial Counter (Radio) */}
+                    {activeTab !== 'radio' ? (
+                      <div
+                        title={isRtl ? 'الوقت المتبقي (عد تنازلي)' : 'Remaining Countdown'}
+                        className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-[#4ade80]/40 bg-[#0b1b13] shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)]"
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isCurrentTabActivelyPlaying
+                              ? 'bg-[#4ade80] shadow-[0_0_6px_#4ade80]'
+                              : 'bg-[#2a5c3d]'
+                          }`}
+                        />
+                        <span dir="ltr" className="font-mono text-[9.5px] sm:text-[10.5px] font-bold text-[#9ff7c0] tabular-nums">
+                          {duration > 0 && playingMode === activeTab
+                            ? `-${formatDurationSec(trackRemainingSec)}`
+                            : '-00:00'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div
+                        title={isRtl ? 'رقم المحطة على الشاشة' : 'Dial Channel'}
+                        className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-[#d6ae5a]/45 bg-[#121912] shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)]"
+                      >
+                        <span className="font-mono text-[9px] sm:text-[10px] font-bold text-[#fbe2a0] tabular-nums">
+                          {activeDialIndex + 1}/{dialSlots.length}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
