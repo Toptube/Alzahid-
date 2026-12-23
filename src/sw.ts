@@ -550,6 +550,46 @@ sw.addEventListener('fetch', (event) => {
   }
 });
 
+sw.addEventListener('push', (event) => {
+  const pushEvent = event as PushEvent;
+  let title = 'موسوعة الزاهد الإسلامية';
+  let body = 'تنبيه جديد من موسوعة الزاهد الإسلامية';
+  let url = '/';
+  try {
+    const payload = pushEvent.data?.json() as {
+      notification?: { title?: string; body?: string };
+      data?: { title?: string; body?: string; url?: string };
+      title?: string;
+      body?: string;
+      url?: string;
+    };
+    title = payload?.notification?.title || payload?.data?.title || payload?.title || title;
+    body = payload?.notification?.body || payload?.data?.body || payload?.body || body;
+    url = payload?.data?.url || payload?.url || url;
+  } catch {
+    const text = pushEvent.data?.text();
+    if (text) body = text;
+  }
+
+  pushEvent.waitUntil(
+    sw.registration.showNotification(title, {
+      body,
+      icon: toScopeUrl('pwa-192x192.png'),
+      badge: toScopeUrl('pwa-192x192.png'),
+      dir: 'rtl',
+      lang: 'ar',
+      data: { url },
+    })
+  );
+});
+
+sw.addEventListener('periodicsync', (event) => {
+  const syncEvent = event as ExtendableEvent & { tag?: string };
+  if (syncEvent.tag === 'zahed-prayer-sync') {
+    syncEvent.waitUntil(warmAppShellAndBootAssets());
+  }
+});
+
 sw.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification.data || {}) as { url?: string };
@@ -578,4 +618,5 @@ sw.addEventListener('notificationclick', (event) => {
     })()
   );
 });
+
 

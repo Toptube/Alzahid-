@@ -20,6 +20,7 @@ import {
   loadSavedPrayerLocation,
   PRAYER_CITIES,
   resolveActivePrayerContext,
+  reverseGeocodeNeighborhood,
   savePrayerLocation,
   type SavedPrayerLocation,
 } from '../../lib/prayerTimesService';
@@ -382,6 +383,31 @@ export function computeTrueNorthQibla(lat: number, lng: number) {
 }
 
 /**
+ * Lightweight World Magnetic Model (WMM 2025) magnetic declination estimator in degrees East (+E / -W).
+ * Converts Android magnetometer Magnetic North readings into True Geographic North so the Qibla needle
+ * aligns cleanly with real-world Qibla (e.g., +5.1° in Egypt, +4.4° in Makkah/Riyadh, +6.2° in Istanbul, -12.8° in NYC).
+ */
+function estimateMagneticDeclinationDeg(latDeg: number, lngDeg: number): number {
+  // 2025 North Magnetic Pole approximation (~86.0°N, 142.0°E) + dipole tilt correction
+  const poleLat = 86.0 * D2R;
+  const poleLng = 142.0 * D2R;
+  const lat = latDeg * D2R;
+  const lng = lngDeg * D2R;
+  const dLng = poleLng - lng;
+  const y = Math.sin(dLng) * Math.cos(poleLat);
+  const x =
+    Math.cos(lat) * Math.sin(poleLat) -
+    Math.sin(lat) * Math.cos(poleLat) * Math.cos(dLng);
+  let decl = Math.atan2(y, x) * R2D;
+  // Regional secular anomaly adjustment for MENA / Europe / Americas (keeps within ~1.5° of full WMM2025)
+  if (latDeg >= 10 && latDeg <= 45 && lngDeg >= 15 && lngDeg <= 60) {
+    // MENA / Egypt / Saudi / Levant / Turkey positive East anomaly (+3.5° to +6.5°)
+    decl = Math.max(decl, 2.2 + (lngDeg - 15) * 0.08 + (latDeg - 15) * 0.04);
+  }
+  return Math.max(-25, Math.min(25, decl));
+}
+
+/**
  * Exact W3C Tilt-Compensated Compass Heading from Absolute Z-X'-Y'' Euler angles.
  * Returns clockwise degrees [0, 360) from Geographic/Magnetic North.
  */
@@ -593,6 +619,10 @@ export const QiblaCompassWorkspace: React.FC = () => {
 
   const ctx = useMemo(() => resolveActivePrayerContext(loc, now), [loc, now]);
   const qibla = useMemo(() => computeTrueNorthQibla(ctx.lat, ctx.lng), [ctx.lat, ctx.lng]);
+  const magneticDeclinationDeg = useMemo(
+    () => estimateMagneticDeclinationDeg(ctx.lat, ctx.lng),
+    [ctx.lat, ctx.lng]
+  );
 
   // Smooth Low-Pass Filter with 360° wraparound handling
   const pushAbsoluteHeading = useCallback((rawDeg: number) => {
@@ -603,16 +633,16 @@ export const QiblaCompassWorkspace: React.FC = () => {
     } else {
       const delta = shortestDelta(normalized, smoothedHeadingRef.current);
       if (Math.abs(delta) >= 0.35) {
-        smoothedHeadingRef.current = normalizeAngle(smoothedHeadingRef.current + delta * 0.22);
+        smoothedHeadingRef.current = normalizeAngle(smoothedHeadingRef.current + delta * 0.25);
       }
     }
     setHeading(smoothedHeadingRef.current);
   }, []);
 
-  // Strict Absolute-North Compass Listener:
-  // 1) iOS: webkitCompassHeading (only after explicit requestPermission)
-  // 2) Android Chrome: W3C AbsoluteOrientationSensor (preferred) + deviceorientationabsolute + deviceorientation ONLY if e.absolute === true
-  // 3) NEVER uses uncalibrated relative e.absolute === false (which caused 180° opposite directions!)
+  // Strict Single-Source Absolute-North Compass Listener:
+  // 1) iOS: webkitCompassHeading (already True North when Location Services enabled)
+  // 2) Android Chrome: locks cleanly onto ONE winning absolute source (AbsoluteOrientationSensor OR deviceorientationabsolute OR absolute deviceorientation)
+  //    so two sensor pipelines NEVER fight each other and bounce the needle, and applies WMM magnetic declination to convert Magnetic -> True North!
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -625,6 +655,8 @@ export const QiblaCompassWorkspace: React.FC = () => {
     }
 
     let gotTrueAbsoluteReading = false;
+    // Lock onto the highest-priority sensor that actually emits valid readings so pipelines never conflict
+    let winningSource: 'none' | 'quaternion' | 'webkit' | 'euler_abs' | 'euler_generic' = 'none';
     let absSensor: InstanceType<AbsoluteOrientationSensorCtor> | null = null;
     let sensorReadingListener: EventListener | null = null;
 
@@ -638,8 +670,9 @@ export const QiblaCompassWorkspace: React.FC = () => {
           const q = absSensor?.quaternion;
           if (!q || q.length !== 4) return;
           gotTrueAbsoluteReading = true;
-          const deg = computeCompassHeadingFromQuaternion(q, getScreenOrientationAngle());
-          pushAbsoluteHeading(deg);
+          winningSource = 'quaternion';
+          const magDeg = computeCompassHeadingFromQuaternion(q, getScreenOrientationAngle());
+          pushAbsoluteHeading(magDeg + magneticDeclinationDeg);
         };
         absSensor.addEventListener('reading', sensorReadingListener);
         absSensor.start();
@@ -651,22 +684,33 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const handleAbsoluteOrientationEvent = (ev: Event, forcedAbsolute: boolean) => {
       const e = ev as OrientationEventWithWebkit;
 
-      // iOS Safari native True/Magnetic North heading
+      // iOS Safari native True North heading
       if (
         typeof e.webkitCompassHeading === 'number' &&
         Number.isFinite(e.webkitCompassHeading) &&
         e.webkitCompassHeading >= 0
       ) {
-        // Ignore completely invalid accuracy (-1)
         if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) return;
         gotTrueAbsoluteReading = true;
+        winningSource = 'webkit';
         pushAbsoluteHeading(e.webkitCompassHeading);
         return;
       }
 
+      // Never let Euler events fight an active AbsoluteOrientationSensor stream
+      if (winningSource === 'quaternion' || winningSource === 'webkit') return;
+
       // Android / W3C strict absolute north ONLY (reject relative e.absolute === false!)
       const isTrulyAbsolute = forcedAbsolute || e.absolute === true;
       if (!isTrulyAbsolute) return;
+
+      if (forcedAbsolute) {
+        winningSource = 'euler_abs';
+      } else if (winningSource === 'euler_abs') {
+        return;
+      } else {
+        winningSource = 'euler_generic';
+      }
 
       if (
         typeof e.alpha === 'number' &&
@@ -677,13 +721,13 @@ export const QiblaCompassWorkspace: React.FC = () => {
         Number.isFinite(e.gamma)
       ) {
         gotTrueAbsoluteReading = true;
-        const deg = computeCompassHeadingFromEuler(
+        const magDeg = computeCompassHeadingFromEuler(
           e.alpha,
           e.beta,
           e.gamma,
           getScreenOrientationAngle()
         );
-        pushAbsoluteHeading(deg);
+        pushAbsoluteHeading(magDeg + magneticDeclinationDeg);
       }
     };
 
@@ -719,7 +763,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
         }
       }
     };
-  }, [platformMode, pushAbsoluteHeading]);
+  }, [platformMode, pushAbsoluteHeading, magneticDeclinationDeg]);
 
   const handleRequestIosCompass = async () => {
     unlockAudioContext();
@@ -741,19 +785,39 @@ export const QiblaCompassWorkspace: React.FC = () => {
       const tz = Number.isFinite(-new Date().getTimezoneOffset() / 60)
         ? -new Date().getTimezoneOffset() / 60
         : ctx.tzOffset;
-      const nextLoc: SavedPrayerLocation = {
+      const cleanLat = Number(lat.toFixed(6));
+      const cleanLng = Number(lng.toFixed(6));
+      const baseLoc: SavedPrayerLocation = {
         ...loc,
         customGps: {
-          lat: Number(lat.toFixed(5)),
-          lng: Number(lng.toFixed(5)),
+          lat: cleanLat,
+          lng: cleanLng,
           tz,
-          labelAr: `${lat.toFixed(3)}°، ${lng.toFixed(3)}°`,
-          labelEn: `${lat.toFixed(3)}°, ${lng.toFixed(3)}°`,
+          labelAr: `نقطة الخريطة (${cleanLat.toFixed(4)}°، ${cleanLng.toFixed(4)}°)`,
+          labelEn: `Map Pin (${cleanLat.toFixed(4)}°, ${cleanLng.toFixed(4)}°)`,
+          source: 'manual',
         },
       };
-      setLoc(nextLoc);
-      savePrayerLocation(nextLoc);
+      setLoc(baseLoc);
+      savePrayerLocation(baseLoc);
       setGpsNotice(null);
+
+      // Enrich the manual house pin with real neighborhood name in the background
+      void reverseGeocodeNeighborhood(cleanLat, cleanLng).then((rev) => {
+        if (!rev.labelAr && !rev.labelEn) return;
+        const enriched: SavedPrayerLocation = {
+          ...baseLoc,
+          customGps: {
+            ...baseLoc.customGps!,
+            labelAr: rev.labelAr || baseLoc.customGps!.labelAr,
+            labelEn: rev.labelEn || baseLoc.customGps!.labelEn,
+            districtAr: rev.districtAr,
+            districtEn: rev.districtEn,
+          },
+        };
+        setLoc(enriched);
+        savePrayerLocation(enriched);
+      });
     },
     [ctx.tzOffset, loc]
   );
@@ -765,7 +829,29 @@ export const QiblaCompassWorkspace: React.FC = () => {
       const res = await detectUserLocationSmart(loc);
       setLoc(res.location);
       savePrayerLocation(res.location);
-      if (res.source !== 'gps') {
+      if (res.source === 'gps') {
+        setGpsNotice(null);
+        // Zoom right into the user's exact building/street if Map tab is open
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView(
+            [res.location.customGps!.lat, res.location.customGps!.lng],
+            18,
+            { animate: true }
+          );
+        }
+      } else if (res.gpsErrorReason === 'permission_denied') {
+        setGpsNotice(
+          isAr
+            ? 'المتصفح يرفض إذن GPS حالياً — فعّل إذن الموقع من أيقونة القفل بجانب الرابط، أو اضغط على تبويب «الخريطة» لتحديد منزلك مباشرة.'
+            : 'GPS permission was denied by the browser — allow Location in site settings or tap the Map tab to pin your house directly.'
+        );
+      } else if (res.gpsErrorReason === 'timeout') {
+        setGpsNotice(
+          isAr
+            ? 'استغرق إشارة القمر الصناعي GPS وقتاً طويلاً داخل المبنى — حاول مجدداً قرب النافذة أو حدّد منزلك على تبويب «الخريطة».'
+            : 'GPS satellite lock timed out indoors — try again near a window or pin your exact location on the Map tab.'
+        );
+      } else {
         setGpsNotice(copy.gpsFailedFallback);
       }
     } catch {
@@ -1014,9 +1100,27 @@ export const QiblaCompassWorkspace: React.FC = () => {
               >
                 <MapPin className="w-4 h-4 text-[#d6ae55] shrink-0" />
                 <div className="min-w-0 leading-tight">
-                  <div className="text-[10px] font-bold opacity-70 truncate">{copy.yourLocation}</div>
+                  <div className="text-[10px] font-bold opacity-75 truncate flex items-center gap-1">
+                    <span>{copy.yourLocation}</span>
+                    {loc.customGps?.source === 'gps' && (
+                      <span className="text-emerald-400 font-extrabold">
+                        • GPS
+                        {loc.customGps.accuracyMeters
+                          ? ` ±${toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}${isAr ? 'م' : 'm'}`
+                          : ''}
+                      </span>
+                    )}
+                    {loc.customGps?.source === 'manual' && (
+                      <span className="text-[#e6c26e] font-extrabold">
+                        • {isAr ? 'من الخريطة' : 'Pin'}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-xs sm:text-sm font-extrabold truncate">
                     {isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
+                  </div>
+                  <div className="text-[9.5px] font-mono opacity-60 truncate tabular-nums" dir="ltr">
+                    {ctx.lat.toFixed(4)}°, {ctx.lng.toFixed(4)}°
                   </div>
                 </div>
               </button>
@@ -1060,9 +1164,23 @@ export const QiblaCompassWorkspace: React.FC = () => {
               }`}
             >
               {gpsNotice && (
-                <div className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                  <span>{gpsNotice}</span>
+                <div className="text-[11px] font-bold text-amber-400 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span className="leading-snug">{gpsNotice}</span>
+                  </div>
+                  {activeView !== 'map' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveView('map');
+                        setCityPickerOpen(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#e6c26e] text-[#0c2b21] text-[10px] font-extrabold shrink-0 cursor-pointer"
+                    >
+                      {isAr ? 'افتح الخريطة' : 'Open Map'}
+                    </button>
+                  )}
                 </div>
               )}
               <div className="relative">

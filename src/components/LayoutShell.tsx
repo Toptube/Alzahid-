@@ -427,30 +427,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 const isActive =
                   (route.view === 'encyclopedia' &&
                     (route.slug === enc.id || (route.slug === 'scholars' && enc.id === 'library'))) ||
+                  (route.view === 'radio' && enc.id === 'audio') ||
                   (route.view === 'scholar' && enc.id === 'library') ||
                   (route.view === 'search' && enc.id === 'global-search');
                 const isExpanded = openAccordionId === enc.id;
                 const hasBranches =
                   enc.branches.length > 0 || enc.id === 'library' || enc.id === 'yaqeen';
-
-                const radioLabel =
-                  locale === 'ar'
-                    ? 'الراديو الإسلامي'
-                    : locale === 'es'
-                      ? 'Radio Islámica'
-                      : locale === 'fr'
-                        ? 'Radio Islamique'
-                        : locale === 'nl'
-                          ? 'Islamitische Radio'
-                          : locale === 'de'
-                            ? 'Islamisches Radio'
-                            : locale === 'tr'
-                              ? 'İslami Radyo'
-                              : locale === 'id'
-                                ? 'Radio Islami'
-                                : locale === 'it'
-                                  ? 'Radio Islamica'
-                                  : 'Islamic Radio';
 
                 const inheritanceLabel =
                   locale === 'ar'
@@ -1222,6 +1204,50 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                   id: 'Portal Orang Tua',
                                   it: 'Area Genitori',
                                 },
+                                radio: {
+                                  ar: 'الراديو الإسلامي المباشر',
+                                  en: 'Live Islamic Radio',
+                                  es: 'Radio Islámica en Vivo',
+                                  fr: 'Radio Islamique en Direct',
+                                  nl: 'Live Islamitische Radio',
+                                  de: 'Live Islamisches Radio',
+                                  tr: 'Canlı İslami Radyo',
+                                  id: 'Radio Islami Langsung',
+                                  it: 'Radio Islamica in Diretta',
+                                },
+                                'audio-recitations': {
+                                  ar: 'التلاوات النادرة (مجود ومرتّل)',
+                                  en: 'Rare Recitations (Mujawwad & Murattal)',
+                                  es: 'Recitaciones Raras',
+                                  fr: 'Récitations Rares',
+                                  nl: 'Zeldzame Recitaties',
+                                  de: 'Seltene Rezitationen',
+                                  tr: 'Nadir Tilavetler',
+                                  id: 'Tilawah Langka',
+                                  it: 'Recitazioni Rare',
+                                },
+                                'audio-tawashih': {
+                                  ar: 'الابتهالات والتواشيح',
+                                  en: 'Ibtihalat & Tawashih',
+                                  es: 'Ibtihalat y Tawashih',
+                                  fr: 'Ibtihalat & Tawashih',
+                                  nl: 'Ibtihalat & Tawashih',
+                                  de: 'Ibtihalat & Tawashih',
+                                  tr: 'İbtihal ve Tevşih',
+                                  id: 'Ibtihal & Tawasyih',
+                                  it: 'Ibtihalat e Tawashih',
+                                },
+                                'audio-duas': {
+                                  ar: 'أدعية القرآن والأدعية الصوتية',
+                                  en: 'Quranic & Audio Duas',
+                                  es: 'Súplicas del Corán (Audio)',
+                                  fr: 'Invocations du Coran (Audio)',
+                                  nl: 'Koran-smeekbeden (Audio)',
+                                  de: 'Koran-Bittgebete (Audio)',
+                                  tr: 'Kur’an Duaları (Sesli)',
+                                  id: 'Doa Al-Qur’an (Audio)',
+                                  it: 'Suppliche del Corano (Audio)',
+                                },
                               };
 
                               const localizedBranchTitle =
@@ -1238,7 +1264,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                         : branch.id === 'khatmah'
                                           ? <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
                                           : null
-                                  : null;
+                                  : enc.id === 'audio' && branch.id === 'radio'
+                                    ? <Radio className="w-3.5 h-3.5 shrink-0" />
+                                    : null;
 
                               return (
                                 <React.Fragment key={branch.id}>
@@ -1328,23 +1356,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                       nl: 'Groeps-Khatmah via link',
                                     }[locale] || 'Group Khatmah by Link')}
                                   </span>
-                                </button>
-                              </li>
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigate({ view: 'radio' });
-                                    setMobileDrawerOpen(false);
-                                  }}
-                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-semibold ${
-                                    route.view === 'radio'
-                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
-                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/70'
-                                  }`}
-                                >
-                                  <Radio className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{radioLabel}</span>
                                 </button>
                               </li>
                               <li className="pt-1 mt-1 border-t border-[var(--border-hairline)]/70">

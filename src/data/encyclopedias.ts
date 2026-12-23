@@ -1359,40 +1359,53 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
   },
   {
     id: 'audio',
-    order: 2.4,
+    order: 1.5,
     group: 'islamic',
     iconKey: 'headphones',
     title: {
-      ar: 'التلاوات النادرة والابتهالات والتواشيح',
-      en: 'Rare Recitations, Ibtihalat & Tawashih',
+      ar: 'تلاوات نادرة وابتهالات وراديو',
+      en: 'Rare Recitations, Ibtihalat & Radio',
     },
     shortTitle: {
-      ar: 'التلاوات النادرة والابتهالات',
-      en: 'Rare Recitations & Ibtihalat',
+      ar: 'تلاوات نادرة وابتهالات وراديو',
+      en: 'Rare Recitations, Ibtihalat & Radio',
     },
     subtitle: {
-      ar: 'مكتبة التلاوات النادرة (مجود ومرتّل) وحفلات الزمن الجميل والابتهالات والتواشيح التراثية — مستقلة عن المصحف الإذاعي',
-      en: 'Curated archive of rare Quran recitations (Mujawwad & Murattal), Golden-Age live concerts, and classical Ibtihalat & Tawashih',
+      ar: 'الراديو الإسلامي المباشر، والتلاوات النادرة (مجود ومرتّل)، والابتهالات والتواشيح، وأدعية القرآن الصوتية في واجهة راديو كلاسيكية واحدة',
+      en: 'Live Islamic Radio, Rare Recitations (Mujawwad & Murattal), Classical Ibtihalat & Tawashih, and Audio Quranic Duas in one vintage radio sanctuary',
     },
     mission: {
-      ar: 'جمع أندر التلاوات القرآنية المجوّدة والمرتّلة من حفلات ومحافل الزمن الجميل، إلى جانب روائع الابتهالات والتواشيح والأدعية المأثورة بجودة نقية وتنظيم يسير حسب القارئ والمبتهل والمدرسة.',
-      en: 'Preserve rare Mujawwad and Murattal Quran recitations from Golden-Age live gatherings alongside classical Ibtihalat, Tawashih, and authentic prayers organized clearly by master and school.',
+      ar: 'جمع الراديو الإسلامي المباشر مع أندر التلاوات القرآنية المجوّدة والمرتّلة من حفلات الزمن الجميل، وروائع الابتهالات والتواشيح والأدعية القرآنية الصوتية في شاشة واحدة هادئة وأصيلة.',
+      en: 'Unite Live Islamic Radio with rare Golden-Age Mujawwad & Murattal recitations, classical Ibtihalat & Tawashih, and audio-only Quranic duas in one serene vintage sanctuary.',
     },
     whatYouWillFind: {
       ar: [
-        'التلاوات النادرة (مجود ومرتّل) وحفلات وأسطوانات الزمن الجميل لكبار أعلام دولة التلاوة — منفصلة عن المصحف العادي.',
+        'الراديو الإسلامي المباشر بأكثر من ١٥٧ إذاعة قرآنية وإسلامية مع التسجيل المباشر والترجمة الفورية.',
+        'التلاوات النادرة (مجود ومرتّل) وحفلات وأسطوانات الزمن الجميل لكبار أعلام دولة التلاوة.',
         'ابتهالات وتواشيح تراثية مختارة بذوق رفيع لكبار المبتهلين مع بيان المؤدي والمصدر.',
-        'مكتبة صوتية نادرة منظّمة حسب القارئ والمبتهل والرواية والسورة.',
-        'مشغّل صوتي مريح مع حفظ الاستماع أوفلاين ومؤقت النوم وإدارة القوائم في مكتبتي.',
+        'أدعية القرآن والأدعية الصوتية بأصوات كبار القراء والمشايخ بدون أي صوت آلي.',
       ],
       en: [
-        'Rare Mujawwad & Murattal live recitations and vintage records of Golden-Age masters — distinct from the standard Mushaf.',
+        'Live Islamic Radio with 157+ Quran & Islamic stations, live recording, and instant captions.',
+        'Rare Mujawwad & Murattal live recitations and vintage records of Golden-Age masters.',
         'Curated classical Ibtihalat & Tawashih with full performer and archival credits.',
-        'Rare listening library organized cleanly by master reciter, mubtahil, style, and Surah.',
-        'Calm audio player with offline caching, sleep timer, and saved playlists in My Library.',
+        'Audio-only Quranic and authentic Sheikh duas in real human voices.',
       ],
     },
     branches: [
+      {
+        id: 'radio',
+        title: { ar: 'الراديو الإسلامي المباشر', en: 'Live Islamic Radio' },
+        summary: {
+          ar: 'بث مباشر متواصل لإذاعة القرآن الكريم من القاهرة والحرمين وأكثر من ١٥٧ محطة إسلامية موثوقة.',
+          en: 'Continuous live broadcast of Cairo Quran Radio, Haramain, and 157+ trusted Islamic stations.',
+        },
+        focusTopics: {
+          ar: ['إذاعة القرآن الكريم من القاهرة', 'إذاعات الحرمين الشريفين', 'تسجيل البث المباشر'],
+          en: ['Cairo Quran Radio', 'Haramain Live', 'Live Broadcast Recording'],
+        },
+        requiredLayers: ['scripture'],
+      },
       {
         id: 'audio-recitations',
         title: { ar: 'التلاوات النادرة (مجود ومرتّل)', en: 'Rare Recitations (Mujawwad & Murattal)' },
@@ -1408,9 +1421,9 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
       },
       {
         id: 'audio-tawashih',
-        title: { ar: 'الابتهالات والتواشيح التراثية', en: 'Classical Ibtihalat & Tawashih' },
+        title: { ar: 'الابتهالات والتواشيح', en: 'Ibtihalat & Tawashih' },
         summary: {
-          ar: 'مختارات صوتية أصيلة لأعلام الابتهال والتواشيح في مصر والعالم الإسلامي مع الأدعية المأثورة.',
+          ar: 'مختارات صوتية أصيلة لأعلام الابتهال والتواشيح في مصر والعالم الإسلامي.',
           en: 'Authentic vocal heritage of master mubtahilin and classical devotional Tawashih.',
         },
         focusTopics: {
@@ -1420,17 +1433,17 @@ export const ENCYCLOPEDIAS: EncyclopediaDefinition[] = [
         requiredLayers: ['editorial_summary'],
       },
       {
-        id: 'unified-library',
-        title: { ar: 'المكتبة الصوتية الموحّدة للموسوعات والكتب', en: 'Unified Scholarly Audio Library' },
+        id: 'audio-duas',
+        title: { ar: 'أدعية القرآن والأدعية الصوتية', en: 'Quranic & Audio Duas' },
         summary: {
-          ar: 'الاستماع المباشر لمجلدات كتاب الأم، وإحياء علوم الدين والبسيط والوسيط والوجيز، ومكانة المرأة والأم، وأدعية الشعراوي.',
-          en: 'Direct audio playback for Kitab al-Umm, Ghazali’s Ihya’ & Fiqh trilogy, Status of Women & Mothers, and Shaarawi duas.',
+          ar: 'استماع مباشر خالص لأدعية القرآن الكريم وأدعية الختم والشيخ محمد جبريل والشيخ الشعراوي.',
+          en: 'Pure audio listening to Quranic duas, Khatm supplications, Sheikh Jibril, and Sheikh Al-Shaarawi.',
         },
         focusTopics: {
-          ar: ['كتاب الأم مسموعاً', 'إحياء علوم الدين والفقه الشافعي', 'أدعية الشعراوي الأصلية', 'مكانة المرأة والأم'],
-          en: ['Kitab al-Umm Audio', 'Ihya’ & Shafi‘i Fiqh Audio', 'Shaarawi Voice Duas', 'Women & Mothers Audio'],
+          ar: ['أدعية القرآن الكريم', 'أدعية الشيخ محمد جبريل', 'أدعية الشيخ الشعراوي'],
+          en: ['Quranic Duas', 'Sheikh Muhammad Jibril Duas', 'Sheikh Al-Shaarawi Duas'],
         },
-        requiredLayers: ['editorial_summary'],
+        requiredLayers: ['scripture'],
       },
     ],
     specialNotice: {

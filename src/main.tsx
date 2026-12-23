@@ -3,6 +3,7 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 import {initAutoAppUpdater} from './lib/appUpdateManager';
+import {initBackgroundWorkersOnBoot} from './lib/backgroundWorkerService';
 
 try {
   registerSW({
@@ -18,6 +19,7 @@ try {
 }
 
 initAutoAppUpdater();
+initBackgroundWorkersOnBoot();
 
 (window as unknown as { __ZAHED_BOOTED__?: boolean }).__ZAHED_BOOTED__ = true;
 createRoot(document.getElementById('root')!).render(<App />);

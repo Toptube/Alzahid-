@@ -42,15 +42,9 @@ const AlZahidStudioWorkspace = lazyWithRetry(() =>
 const AlZahidCommunityWorkspace = lazyWithRetry(() =>
   import('../components/community/AlZahidCommunityWorkspace').then((m) => ({ default: m.AlZahidCommunityWorkspace }))
 );
-const IbtihalatTawashihStudio = lazyWithRetry(() =>
-  import('../components/audio/IbtihalatTawashihStudio').then((m) => ({ default: m.IbtihalatTawashihStudio }))
-);
-const RareConcertsWorkspace = lazyWithRetry(() =>
-  import('../components/audio/RareConcertsWorkspace').then((m) => ({ default: m.RareConcertsWorkspace }))
-);
-const UnifiedAudioLibraryWorkspace = lazyWithRetry(() =>
-  import('../components/audio/UnifiedAudioLibraryWorkspace').then((m) => ({
-    default: m.UnifiedAudioLibraryWorkspace,
+const VintageIslamicRadioSanctuary = lazyWithRetry(() =>
+  import('../components/radio/VintageIslamicRadioSanctuary').then((m) => ({
+    default: m.VintageIslamicRadioSanctuary,
   }))
 );
 const FiqhEncyclopediaWorkspace = lazyWithRetry(() =>
@@ -145,9 +139,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     slug === 'scholars' ? 'library' : slug === 'quran-engineering' ? 'miracles' : slug;
   const effectiveInitialBranchId =
     slug === 'quran-engineering' ? initialBranchId || 'miracles-quran-engineering' : initialBranchId;
-  const [audioSubTab, setAudioSubTab] = useState<'unified-library' | 'rare-concerts' | 'ibtihalat'>(
-    'unified-library'
-  );
   const [hubResetKey, setHubResetKey] = useState(0);
   const [justSavedEnc, setJustSavedEnc] = useState(false);
 
@@ -158,23 +149,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setSelectedBranchId(initialBranchId || 'all');
     setEntrySearch('');
     setShowOverviewDrawer(false);
-    if (effectiveSlug === 'audio') {
-      if (
-        initialBranchId === 'ibtihalat' ||
-        initialBranchId === 'audio-tawashih' ||
-        initialBranchId?.startsWith('munshid:')
-      ) {
-        setAudioSubTab('ibtihalat');
-      } else if (
-        initialBranchId === 'rare-concerts' ||
-        initialBranchId === 'audio-rare' ||
-        initialBranchId?.startsWith('rare:')
-      ) {
-        setAudioSubTab('rare-concerts');
-      } else {
-        setAudioSubTab('unified-library');
-      }
-    }
     if (encyclopedia?.ageTracks && encyclopedia.ageTracks.length > 0) {
       setSelectedAgeTrackId(encyclopedia.ageTracks[0].id);
     } else {
@@ -258,6 +232,41 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     );
   }
 
+  // Unified Full-Screen Vintage Golden-Age Wooden Radio Sanctuary (Radio + Rare Recitations + Ibtihalat + Audio Duas)
+  if (effectiveSlug === 'audio') {
+    const resolvedTab =
+      initialBranchId === 'audio-recitations' ||
+      initialBranchId === 'rare-concerts' ||
+      initialBranchId === 'audio-rare' ||
+      initialBranchId?.startsWith('rare:')
+        ? 'rare'
+        : initialBranchId === 'audio-tawashih' ||
+            initialBranchId === 'ibtihalat' ||
+            initialBranchId?.startsWith('munshid:')
+          ? 'ibtihalat'
+          : initialBranchId === 'audio-duas' || initialBranchId === 'duas'
+            ? 'duas'
+            : 'radio';
+    const initialMasterId = initialBranchId?.startsWith('rare:')
+      ? initialBranchId.slice('rare:'.length)
+      : undefined;
+    const initialMunshidId = initialBranchId?.startsWith('munshid:')
+      ? initialBranchId.slice('munshid:'.length)
+      : undefined;
+
+    return (
+      <RouteChunkBoundary resetKey={`vintage-radio-${resolvedTab}-${initialBranchId || 'default'}`}>
+        <Suspense fallback={<WorkspaceLoadingFallback />}>
+          <VintageIslamicRadioSanctuary
+            initialTab={resolvedTab}
+            initialMasterId={initialMasterId}
+            initialMunshidId={initialMunshidId}
+          />
+        </Suspense>
+      </RouteChunkBoundary>
+    );
+  }
+
   if (!encyclopedia) {
     return (
       <div className="max-w-3xl mx-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center space-y-4">
@@ -294,7 +303,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
     setSelectedBranchId('all');
     setEntrySearch('');
     setShowOverviewDrawer(false);
-    if (effectiveSlug === 'audio') setAudioSubTab('rare-concerts');
     setHubResetKey((k) => k + 1);
     navigate({ view: 'encyclopedia', slug: effectiveSlug });
     if (typeof window !== 'undefined') {
@@ -356,14 +364,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             route={{
               view: 'encyclopedia',
               slug: effectiveSlug,
-              branchId:
-                effectiveSlug === 'audio'
-                  ? audioSubTab === 'rare-concerts'
-                    ? undefined
-                    : audioSubTab
-                  : selectedBranchId !== 'all'
-                    ? selectedBranchId
-                    : undefined,
+              branchId: selectedBranchId !== 'all' ? selectedBranchId : undefined,
             }}
             title={
               isAr
@@ -416,114 +417,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
           key={`tafsir_${hubResetKey}`}
           initialBranchId={initialBranchId}
         />
-      )}
-
-      {slug === 'audio' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setAudioSubTab('unified-library')}
-              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
-                audioSubTab === 'unified-library'
-                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {locale === 'ar'
-                ? 'المكتبة الصوتية الموحّدة'
-                : locale === 'es'
-                  ? 'Biblioteca de Audio'
-                  : locale === 'fr'
-                    ? 'Bibliothèque Audio'
-                    : locale === 'nl'
-                      ? 'Audiobibliotheek'
-                      : locale === 'de'
-                        ? 'Audiobibliothek'
-                        : locale === 'tr'
-                          ? 'Birleşik Sesli Kütüphane'
-                          : locale === 'id'
-                            ? 'Perpustakaan Audio'
-                            : locale === 'it'
-                              ? 'Biblioteca Audio'
-                              : 'Unified Audio Library'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAudioSubTab('rare-concerts')}
-              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
-                audioSubTab === 'rare-concerts'
-                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {locale === 'ar'
-                ? 'التلاوات النادرة'
-                : locale === 'es'
-                  ? 'Recitaciones Raras'
-                  : locale === 'fr'
-                    ? 'Récitations Rares'
-                    : locale === 'nl'
-                      ? 'Zeldzame Recitaties'
-                      : locale === 'de'
-                        ? 'Seltene Rezitationen'
-                        : locale === 'tr'
-                          ? 'Nadir Tilavetler'
-                          : locale === 'id'
-                            ? 'Tilawah Langka'
-                            : locale === 'it'
-                              ? 'Recitazioni Rare'
-                              : 'Rare Recitations'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAudioSubTab('ibtihalat')}
-              className={`min-h-[46px] min-w-0 px-3 py-2.5 rounded-lg text-sm sm:text-base font-bold text-center leading-tight cursor-pointer transition-colors ${
-                audioSubTab === 'ibtihalat'
-                  ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {locale === 'ar'
-                ? 'التواشيح والابتهالات'
-                : locale === 'es'
-                  ? 'Ibtihalat y Tawashih'
-                  : locale === 'fr'
-                    ? 'Ibtihalat & Tawashih'
-                    : locale === 'nl'
-                      ? 'Ibtihalat & Tawashih'
-                      : locale === 'de'
-                        ? 'Ibtihalat & Tawashih'
-                        : locale === 'tr'
-                          ? 'İbtihal ve Tevşih'
-                          : locale === 'id'
-                            ? 'Ibtihal & Tawasyih'
-                            : locale === 'it'
-                              ? 'Ibtihalat e Tawashih'
-                              : 'Ibtihalat & Tawashih'}
-            </button>
-          </div>
-
-          {audioSubTab === 'unified-library' ? (
-            <UnifiedAudioLibraryWorkspace />
-          ) : audioSubTab === 'rare-concerts' ? (
-            <RareConcertsWorkspace
-              initialMasterId={
-                initialBranchId?.startsWith('rare:')
-                  ? (initialBranchId.slice('rare:'.length) as any)
-                  : undefined
-              }
-            />
-          ) : (
-            <IbtihalatTawashihStudio
-              initialMunshidId={
-                initialBranchId?.startsWith('munshid:')
-                  ? (initialBranchId.slice('munshid:'.length) as any)
-                  : undefined
-              }
-            />
-          )}
-        </div>
       )}
 
       {slug === 'fiqh' && (
@@ -724,13 +617,6 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                   type="button"
                   onClick={() => {
                     setSelectedBranchId(branch.id);
-                    if (effectiveSlug === 'audio') {
-                      if (branch.id === 'ibtihalat' || branch.id === 'audio-tawashih') {
-                        setAudioSubTab('ibtihalat');
-                      } else {
-                        setAudioSubTab('rare-concerts');
-                      }
-                    }
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                     active

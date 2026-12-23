@@ -67,7 +67,10 @@ export interface SavedPrayerLocation {
     ianaTz?: string;
     labelAr?: string;
     labelEn?: string;
-    source?: 'gps' | 'network' | 'timezone';
+    districtAr?: string;
+    districtEn?: string;
+    accuracyMeters?: number;
+    source?: 'gps' | 'network' | 'timezone' | 'manual';
   } | null;
   methodOverride: CalcMethodId | 'auto';
   asrSchool: AsrSchoolId;
@@ -551,6 +554,12 @@ export function resolveActivePrayerContext(
   };
 }
 
+export type GpsErrorReason =
+  | 'permission_denied'
+  | 'position_unavailable'
+  | 'timeout'
+  | 'unsupported';
+
 export interface SmartLocationResult {
   location: SavedPrayerLocation;
   source: 'gps' | 'network' | 'timezone';
@@ -558,6 +567,8 @@ export interface SmartLocationResult {
   labelEn: string;
   noteAr: string;
   noteEn: string;
+  accuracyMeters?: number;
+  gpsErrorReason?: GpsErrorReason;
 }
 
 async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T | null> {
@@ -574,11 +585,93 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T
   }
 }
 
+interface BigDataCloudGeoResp {
+  locality?: string;
+  city?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+}
+
 /**
- * 3-Tier Smart Location Detection:
- * 1. Hardware GPS (navigator.geolocation) when permitted.
- * 2. CORS IP Geolocation (get.geojs.io -> ipwho.is) when iframe Permissions-Policy blocks GPS.
- * 3. 100% Offline IANA Timezone City Match so location detection NEVER fails.
+ * CORS-safe free client-side reverse geocoding (exact neighborhood/district + city)
+ * so GPS displays e.g. "مدينة نصر، القاهرة" instead of overwriting with generic "القاهرة".
+ */
+export async function reverseGeocodeNeighborhood(
+  lat: number,
+  lng: number
+): Promise<{ labelAr: string | null; labelEn: string | null; districtAr?: string; districtEn?: string }> {
+  if (typeof window === 'undefined' || !navigator.onLine) {
+    return { labelAr: null, labelEn: null };
+  }
+  const [arData, enData] = await Promise.all([
+    fetchJsonWithTimeout<BigDataCloudGeoResp>(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat.toFixed(5)
+      )}&longitude=${encodeURIComponent(lng.toFixed(5))}&localityLanguage=ar`,
+      3800
+    ),
+    fetchJsonWithTimeout<BigDataCloudGeoResp>(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat.toFixed(5)
+      )}&longitude=${encodeURIComponent(lng.toFixed(5))}&localityLanguage=en`,
+      3800
+    ),
+  ]);
+
+  const buildLabel = (d: BigDataCloudGeoResp | null, sep: string) => {
+    if (!d) return { label: null as string | null, district: undefined as string | undefined };
+    const locality = (d.locality || '').trim();
+    const city = (d.city || d.principalSubdivision || '').trim();
+    const country = (d.countryName || '').trim();
+    const parts: string[] = [];
+    if (locality) parts.push(locality);
+    if (city && city !== locality) parts.push(city);
+    if (parts.length === 0 && country) parts.push(country);
+    return {
+      label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
+      district: locality || city || undefined,
+    };
+  };
+
+  const ar = buildLabel(arData, '، ');
+  const en = buildLabel(enData, ', ');
+  return {
+    labelAr: ar.label,
+    labelEn: en.label,
+    districtAr: ar.district,
+    districtEn: en.district,
+  };
+}
+
+function requestGeolocationOnce(
+  options: PositionOptions
+): Promise<{ pos: GeolocationPosition | null; errorCode: number | null }> {
+  return new Promise((resolve) => {
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ pos, errorCode: null }),
+        (err) => resolve({ pos: null, errorCode: err?.code ?? 2 }),
+        options
+      );
+    } catch {
+      resolve({ pos: null, errorCode: 2 });
+    }
+  });
+}
+
+function mapGeolocationErrorCode(code: number | null): GpsErrorReason {
+  if (code === 1) return 'permission_denied';
+  if (code === 3) return 'timeout';
+  return 'position_unavailable';
+}
+
+/**
+ * 3-Tier Pinpoint Location Detection:
+ * 1A. True High-Accuracy Satellite GPS (enableHighAccuracy: true, maximumAge: 0, 15s timeout)
+ * 1B. Fast Network-Assisted GPS retry ONLY if 1A times out indoors
+ * 1C. Reverse-geocodes exact neighborhood/district (never overwrites with generic Cairo!)
+ * 2. CORS IP Geolocation fallback (records honest gpsErrorReason so UI never fakes GPS)
+ * 3. 100% Offline IANA Timezone City Match
  */
 export async function detectUserLocationSmart(
   baseLoc?: SavedPrayerLocation
@@ -589,30 +682,46 @@ export async function detectUserLocationSmart(
     typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
   const deviceTzOffset = -now.getTimezoneOffset() / 60;
 
-  // Tier 1: Hardware GPS
+  let gpsErrorReason: GpsErrorReason | undefined;
+
+  // Tier 1: True High-Accuracy Hardware GPS
   if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
-    const gpsPos = await new Promise<GeolocationPosition | null>((resolve) => {
-      try {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve(pos),
-          () => resolve(null),
-          { enableHighAccuracy: false, maximumAge: 300000, timeout: 5000 }
-        );
-      } catch {
-        resolve(null);
-      }
+    let attempt = await requestGeolocationOnce({
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 15000,
     });
 
+    // If cold high-accuracy GPS timed out indoors, try a quick fallback fix
+    if (!attempt.pos && attempt.errorCode === 3) {
+      attempt = await requestGeolocationOnce({
+        enableHighAccuracy: false,
+        maximumAge: 25000,
+        timeout: 6500,
+      });
+    }
+
+    const gpsPos = attempt.pos;
     if (gpsPos && Number.isFinite(gpsPos.coords.latitude) && Number.isFinite(gpsPos.coords.longitude)) {
-      const lat = gpsPos.coords.latitude;
-      const lng = gpsPos.coords.longitude;
-      const nearest = findNearestCityPreset(lat, lng, 65);
-      const labelAr = nearest
-        ? `${nearest.nameAr} (GPS)`
-        : `موقعي الحالي (${lat.toFixed(2)}°، ${lng.toFixed(2)}°)`;
-      const labelEn = nearest
-        ? `${nearest.nameEn} (GPS)`
-        : `My Location (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+      const lat = Number(gpsPos.coords.latitude.toFixed(6));
+      const lng = Number(gpsPos.coords.longitude.toFixed(6));
+      const accuracyMeters = Number.isFinite(gpsPos.coords.accuracy)
+        ? Math.max(1, Math.round(gpsPos.coords.accuracy))
+        : undefined;
+      const nearest = findNearestCityPreset(lat, lng, 75);
+      const rev = await reverseGeocodeNeighborhood(lat, lng);
+
+      const labelAr =
+        rev.labelAr ||
+        (nearest
+          ? `${nearest.nameAr.split(' — ')[0]} (${lat.toFixed(3)}°، ${lng.toFixed(3)}°)`
+          : `موقعي الدقيق (${lat.toFixed(4)}°، ${lng.toFixed(4)}°)`);
+      const labelEn =
+        rev.labelEn ||
+        (nearest
+          ? `${nearest.nameEn.split(',')[0]} (${lat.toFixed(3)}°, ${lng.toFixed(3)}°)`
+          : `Exact GPS (${lat.toFixed(4)}°, ${lng.toFixed(4)}°)`);
+
       const tz = deviceTzName
         ? getDynamicTzOffsetHours(now, deviceTzName, deviceTzOffset)
         : deviceTzOffset;
@@ -627,18 +736,30 @@ export async function detectUserLocationSmart(
           ianaTz: deviceTzName,
           labelAr,
           labelEn,
+          districtAr: rev.districtAr,
+          districtEn: rev.districtEn,
+          accuracyMeters,
           source: 'gps',
         },
       };
+
+      const accTextAr = accuracyMeters ? ` (دقة ±${accuracyMeters}م)` : '';
+      const accTextEn = accuracyMeters ? ` (±${accuracyMeters}m)` : '';
+
       return {
         location,
         source: 'gps',
         labelAr,
         labelEn,
-        noteAr: `تم تحديد موقعك بدقة عبر GPS: ${labelAr}`,
-        noteEn: `Exact location detected via GPS: ${labelEn}`,
+        accuracyMeters,
+        noteAr: `تم تحديد موقعك الدقيق عبر GPS${accTextAr}: ${labelAr}`,
+        noteEn: `Exact location locked via GPS${accTextEn}: ${labelEn}`,
       };
     }
+
+    gpsErrorReason = mapGeolocationErrorCode(attempt.errorCode);
+  } else {
+    gpsErrorReason = 'unsupported';
   }
 
   // Tier 2: Network / IP Geolocation (bypasses preview iframe GPS Permissions-Policy)
@@ -727,8 +848,9 @@ export async function detectUserLocationSmart(
         source: 'network',
         labelAr,
         labelEn,
-        noteAr: `تم تحديد موقعك تلقائياً عبر الشبكة: ${nearest ? nearest.nameAr : placeStr || labelAr}`,
-        noteEn: `Location detected automatically via network: ${labelEn}`,
+        gpsErrorReason,
+        noteAr: `تعذّر الوصول لـ GPS الدقيق — تم التحديد التقريبي عبر الشبكة: ${nearest ? nearest.nameAr : placeStr || labelAr}`,
+        noteEn: `GPS unavailable — approximate network location used: ${labelEn}`,
       };
     }
   }
@@ -751,8 +873,9 @@ export async function detectUserLocationSmart(
     source: 'timezone',
     labelAr: tzMatch.nameAr,
     labelEn: tzMatch.nameEn,
-    noteAr: `تم ضبط موقعك تلقائياً حسب المنطقة الزمنية لجهازك: ${tzMatch.nameAr}`,
-    noteEn: `Location set automatically from your device timezone: ${tzMatch.nameEn}`,
+    gpsErrorReason,
+    noteAr: `تعذّر الوصول لـ GPS — تم ضبط المدينة حسب المنطقة الزمنية: ${tzMatch.nameAr}`,
+    noteEn: `GPS unavailable — timezone city used: ${tzMatch.nameEn}`,
   };
 }
 

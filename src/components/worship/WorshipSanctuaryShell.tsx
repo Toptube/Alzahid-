@@ -55,6 +55,7 @@ import {
   type WorshipNotificationPermission,
   type WorshipPreferences,
 } from '../../lib/worshipAudioEngine';
+import { enableBackgroundWorkerAndNotifications } from '../../lib/backgroundWorkerService';
 import { WorshipBottomNavBar, type WorshipNavTab } from './WorshipBottomNavBar';
 
 const HOME_ARIA: Record<AppLocale, string> = {
@@ -353,6 +354,7 @@ export const WorshipCitySettingsModal: React.FC<{
   const [openSection, setOpenSection] = useState<SettingsSectionId | null>('adhan');
   const [cityQuery, setCityQuery] = useState('');
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsFeedback, setGpsFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [audioState, setAudioState] = useState<WorshipAudioUiState>({
     activeKind: null,
     loadingKind: null,
@@ -391,9 +393,14 @@ export const WorshipCitySettingsModal: React.FC<{
 
   const handleDetectGps = async () => {
     setGpsLoading(true);
+    setGpsFeedback(null);
     try {
       const res = await detectUserLocationSmart(loc);
       applyLocation(res.location);
+      setGpsFeedback({
+        ok: res.source === 'gps',
+        text: isAr ? res.noteAr : res.noteEn,
+      });
     } finally {
       setGpsLoading(false);
     }
@@ -412,13 +419,15 @@ export const WorshipCitySettingsModal: React.FC<{
   const handleRequestNotifications = async () => {
     const res = await requestWorshipNotificationPermission();
     setNotifPerm(res);
+    // Register Firebase Cloud Messaging background worker + Periodic Background Sync
+    void enableBackgroundWorkerAndNotifications();
     if (res === 'granted') {
       updatePrefs({ backgroundNotificationsEnabled: true });
       void showWorshipBackgroundNotification(
         isAr ? 'تم تفعيل تنبيهات الزاهد' : 'Al-Zahid Alerts Enabled',
         isAr
-          ? 'ستصلك تنبيهات الأذان والإقامة وأذكار الصباح والمساء بإذن الله.'
-          : 'You will receive Adhan, Iqamah, and Adhkar alerts.',
+          ? 'ستصلك تنبيهات الأذان والإقامة وأذكار الصباح والمساء بإذن الله عبر خدمة الخلفية.'
+          : 'You will receive Adhan, Iqamah, and Adhkar alerts via background worker.',
         '/adhkar/prayer'
       );
     }
@@ -964,9 +973,20 @@ export const WorshipCitySettingsModal: React.FC<{
                       : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
                   }`}
                 >
-                  <LocateFixed className="w-4 h-4" />
+                  <LocateFixed className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
                   <span>{gpsLoading ? ui.detectingGps : ui.detectGpsBtn}</span>
                 </button>
+                {gpsFeedback && (
+                  <p
+                    className={`text-[11px] font-bold leading-snug px-2.5 py-1.5 rounded-xl border ${
+                      gpsFeedback.ok
+                        ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                        : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+                    }`}
+                  >
+                    {gpsFeedback.text}
+                  </p>
+                )}
 
                 <div className="relative">
                   <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 opacity-65 pointer-events-none" />
@@ -1197,6 +1217,7 @@ export const WorshipCitySettingsModal: React.FC<{
                     onClick={async () => {
                       unlockAudioContext();
                       const ok = await requestWorshipWakeLock();
+                      void enableBackgroundWorkerAndNotifications();
                       setWakeLockActive(ok || true);
                       updatePrefs({ backgroundAudioKeepAlive: true });
                     }}
