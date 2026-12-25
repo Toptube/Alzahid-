@@ -781,71 +781,45 @@ export const WorshipOnboardingModal: React.FC = () => {
             <label className="flex items-start justify-between gap-3 cursor-pointer">
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                  {isAr ? 'تفعيل «جوهرة الزاهد» العائمة' : 'Enable Al-Zahid Floating Orb'}
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                   {isAr
-                    ? 'الأيقونة الدائرية السريعة للمصحف والأذكار والسبحة والراديو والصوت الخلفي.'
-                    : 'Quick floating orb for Mushaf, Adhkar, Tasbih, Radio & background audio.'}
-                </p>
+                    ? 'ظهور «جوهرة الزاهد» بالخلفية بعد التصغير / الإغلاق لضمان الإشعارات'
+                    : 'Keep Al-Zahid Orb active in background for reliable alerts'}
+                </div>
               </div>
               <input
                 type="checkbox"
                 checked={orbPrefs.enabled}
-                onChange={(e) => updateOrbPrefs({ enabled: e.target.checked })}
-                className="mt-1 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+                onChange={(e) =>
+                  updateOrbPrefs({
+                    enabled: e.target.checked,
+                    minimizeToOrbOnClose: e.target.checked,
+                  })
+                }
+                className="mt-0.5 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
               />
             </label>
 
             {orbPrefs.enabled && (
-              <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]/70">
-                <label className="flex items-start justify-between gap-2.5 px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 cursor-pointer">
-                  <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] leading-snug">
-                    {isAr
-                      ? 'تفعيل التصغير داخل «جوهرة الزاهد» عبر زر (—) أعلى الشاشة مع بقاء الصوت والتنبيهات بالخلفية'
-                      : 'Minimize into Al-Zahid Orb via top (—) button while keeping audio & alerts active'}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={orbPrefs.minimizeToOrbOnClose}
-                    onChange={(e) => updateOrbPrefs({ minimizeToOrbOnClose: e.target.checked })}
-                    className="mt-0.5 w-4 h-4 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
-                  />
-                </label>
-
-                <label className="flex items-start justify-between gap-2.5 px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 cursor-pointer">
-                  <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] leading-snug">
-                    {isAr
-                      ? 'إبقاء الوضع الدائم بالخلفية (شريط التحكم على شاشة القفل والإشعارات + النافذة العائمة)'
-                      : 'Keep persistent background mode (Lock-screen media bar & notifications)'}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={orbPrefs.persistentBackgroundMode}
-                    onChange={(e) => updateOrbPrefs({ persistentBackgroundMode: e.target.checked })}
-                    className="mt-0.5 w-4 h-4 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
-                  />
-                </label>
-
-                <div className="text-[11px] font-bold text-[var(--text-secondary)] pt-0.5">
-                  {isAr ? 'وضع ظهور الجوهرة:' : 'Orb Visibility Mode:'}
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]/70">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  {isAr ? 'وضع الظهور:' : 'Visibility Mode:'}
                 </div>
                 {(
                   [
                     {
                       id: 'always' as ZahidOrbVisibilityMode,
-                      ar: 'إظهار دائم (أثناء التصفح + وضع التصغير السريع)',
-                      en: 'Always visible (while browsing + minimized standby)',
-                    },
-                    {
-                      id: 'in_app_only' as ZahidOrbVisibilityMode,
-                      ar: 'إظهار أثناء فتح التطبيق فقط',
-                      en: 'Show only while inside the app',
+                      ar: 'في الحالتين (أثناء التطبيق + بعد التصغير / الإغلاق)',
+                      en: 'Both (in-app + after minimize / close)',
                     },
                     {
                       id: 'background_only' as ZahidOrbVisibilityMode,
-                      ar: 'إخفاء أثناء القراءة وإظهارها فقط عند التصغير أو تشغيل الصوت الخلفي',
-                      en: 'Hide while browsing; show only when minimized or playing background audio',
+                      ar: 'بعد التصغير أو الإغلاق فقط (مخفية أثناء تصفح التطبيق)',
+                      en: 'After minimize / close only (hidden while browsing)',
+                    },
+                    {
+                      id: 'in_app_only' as ZahidOrbVisibilityMode,
+                      ar: 'أثناء فتح التطبيق فقط',
+                      en: 'While inside the app only',
                     },
                   ] as const
                 ).map((opt) => (
@@ -892,20 +866,18 @@ export const WorshipOnboardingModal: React.FC = () => {
                         setDesktopPipNote(
                           ok
                             ? isAr
-                              ? 'تم فتح نافذة «جوهرة الزاهد» المصغّرة فوق سطح المكتب ✓'
-                              : 'Al-Zahid floating desktop mini window opened ✓'
+                              ? 'تم فتح النافذة العائمة فوق سطح المكتب ✓'
+                              : 'Floating desktop window opened ✓'
                             : isAr
-                              ? 'تعذّر فتح النافذة المصغّرة على هذا المتصفح.'
-                              : 'Could not open floating mini window on this browser.'
+                              ? 'غير مدعومة على هذا المتصفح.'
+                              : 'Unsupported on this browser.'
                         );
                       }}
                       className="w-full min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <PictureInPicture2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
                       <span>
-                        {isAr
-                          ? 'فتح «جوهرة الزاهد» كنافذة عائمة فوق سطح المكتب'
-                          : 'Open Al-Zahid Floating Mini Window (Desktop)'}
+                        {isAr ? 'فتح كنافذة عائمة على سطح المكتب' : 'Open Desktop Floating Window'}
                       </span>
                     </button>
                     {desktopPipNote && (
@@ -915,12 +887,6 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                 )}
-
-                <p className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed pt-0.5">
-                  {isAr
-                    ? 'توضيح تقني مهم: التثبيت من متصفح كروم ينشئ تطبيق ويب (PWA) يعمل داخل حماية المتصفح، فيستمر الصوت على شاشة القفل وتصلك إشعارات الأذان بالخلفية، وتعمل «جوهرة الزاهد» داخل التطبيق ووضع التصغير (—) وفوق سطح المكتب. أما رسم أيقونة عائمة فوق تطبيقات أندرويد الأخرى بعد إغلاق التطبيق بالكامل فيتطلب إذن أندرويد الخاص (الظهور فوق التطبيقات) المتاح فقط في نسخة Android APK الأصلية.'
-                    : 'Technical note: Installing from Chrome creates a sandboxed PWA (WebAPK) where background audio, lock-screen controls, external Push alerts, in-app Minimize-to-Orb (—), and Desktop PiP all work natively. Drawing a floating bubble on top of other Android apps after closing Chrome requires Android’s native SYSTEM_ALERT_WINDOW permission in a compiled native Android APK.'}
-                </p>
               </div>
             )}
           </div>

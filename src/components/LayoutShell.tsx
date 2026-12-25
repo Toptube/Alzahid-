@@ -55,7 +55,10 @@ import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { loadSavedPrayerLocation } from '../lib/prayerTimesService';
-import { subscribeDeviceToPrayerWebPush } from '../lib/offlinePrayerScheduleSync';
+import {
+  autoMaintainMonthlyPrayerSchedule,
+  subscribeDeviceToPrayerWebPush,
+} from '../lib/offlinePrayerScheduleSync';
 import { syncExistingFcmTokenIfGranted } from '../lib/fcmNotificationService';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
@@ -171,11 +174,31 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   useEffect(() => {
     const unsubLock = subscribeParentLock(setParentLock);
     const unsubOrb = subscribeZahidOrbPrefs(setOrbPrefs);
+    // Silently auto-clean expired monthly schedule & keep a single fresh 30-day cache
+    const timer = window.setTimeout(() => {
+      void autoMaintainMonthlyPrayerSchedule(
+        loadSavedPrayerLocation(),
+        loadWorshipPrefs(),
+        locale === 'ar',
+        false
+      );
+    }, 3000);
     return () => {
+      window.clearTimeout(timer);
       unsubLock();
       unsubOrb();
     };
-  }, []);
+  }, [locale]);
+
+  const handleMinimizeToOrb = () => {
+    void autoMaintainMonthlyPrayerSchedule(
+      loadSavedPrayerLocation(),
+      loadWorshipPrefs(),
+      locale === 'ar',
+      true
+    );
+    enterMinimizedOrbMode();
+  };
 
   // Enforce Parent PIN Lock: keep child safely inside Al-Zahid Buds until unlocked
   useEffect(() => {
@@ -439,7 +462,48 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+      {/* Quick Profile & Admin Hub cleanly placed at the top of the Sidebar */}
+      <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60">
+        <div className={`grid gap-2 ${isStaff ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <button
+            type="button"
+            onClick={() => {
+              navigate({ view: 'account' });
+              setMobileDrawerOpen(false);
+            }}
+            className={`min-h-[40px] px-2.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              route.view === 'account'
+                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+            }`}
+          >
+            <User className="w-4 h-4 shrink-0 text-[var(--zahed-gold)]" />
+            <span className="whitespace-nowrap">
+              {user ? uiStrings.navAccount : uiStrings.navSignIn}
+            </span>
+          </button>
+
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                navigate({ view: 'admin', tab: 'overview' });
+                setMobileDrawerOpen(false);
+              }}
+              className={`min-h-[40px] px-2.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                route.view === 'admin'
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                  : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span className="whitespace-nowrap">{uiStrings.navAdmin}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[var(--text-muted)]">
           {uiStrings.sidebarTitle}
         </span>
@@ -1988,8 +2052,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             </button>
           </nav>
 
-          {/* Zone 3: Sleek Compact Action Controls (Zero Overflow at Every Viewport Width) */}
-          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [X] [—] [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleForceRefreshApp}
@@ -2016,26 +2080,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            {orbPrefs.minimizeToOrbOnClose && (
-              <button
-                type="button"
-                onClick={() => enterMinimizedOrbMode()}
-                aria-label={
-                  lang === 'ar'
-                    ? 'تصغير التطبيق إلى جوهرة الزاهد مع إبقاء الصوت بالخلفية'
-                    : 'Minimize app to Al-Zahid Orb'
-                }
-                title={
-                  lang === 'ar'
-                    ? 'تصغير إلى جوهرة الزاهد (يبقى الصوت والتنبيهات بالخلفية)'
-                    : 'Minimize to Al-Zahid Orb'
-                }
-                className="w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 transition-all shrink-0 cursor-pointer"
-              >
-                <Minus className="w-4 h-4 shrink-0" />
-              </button>
-            )}
-
             <NotificationBellPopover />
 
             <button
@@ -2055,39 +2099,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                   {bookmarks.length}
                 </span>
               )}
-            </button>
-
-            {isStaff && (
-              <button
-                type="button"
-                onClick={() => navigate({ view: 'admin', tab: 'overview' })}
-                aria-label={uiStrings.navAdmin}
-                title={uiStrings.navAdmin}
-                className={`w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer ${
-                  route.view === 'admin'
-                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    : 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--accent-gold)]'
-                }`}
-              >
-                <LayoutDashboard className="w-4 h-4 shrink-0" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'account' })}
-              aria-label={user ? uiStrings.navAccount : uiStrings.navSignIn}
-              title={user ? uiStrings.navAccount : uiStrings.navSignIn}
-              className={`h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                route.view === 'account'
-                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
-              }`}
-            >
-              <User className="w-4 h-4 shrink-0" />
-              <span className="hidden xl:inline">
-                {user ? uiStrings.navAccount : uiStrings.navSignIn}
-              </span>
             </button>
 
             <button
@@ -2131,7 +2142,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            {/* Globe 9-Language Selector Dropdown */}
+            {/* Globe 9-Language Selector Dropdown (3rd from far-left in RTL) */}
             <div ref={langMenuRef} className="relative shrink-0">
               <button
                 type="button"
@@ -2199,6 +2210,30 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 </div>
               )}
             </div>
+
+            {/* Window Controls: Minimize (—) 2nd from far-left, Close (X) 1st on far-left */}
+            {orbPrefs.minimizeToOrbOnClose && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleMinimizeToOrb}
+                  aria-label={lang === 'ar' ? 'تصغير' : 'Minimize'}
+                  title={lang === 'ar' ? 'تصغير إلى جوهرة الزاهد' : 'Minimize'}
+                  className="w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] active:scale-95 transition-all shrink-0 cursor-pointer"
+                >
+                  <Minus className="w-4 h-4 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMinimizeToOrb}
+                  aria-label={lang === 'ar' ? 'إغلاق للخلفية' : 'Close to Orb'}
+                  title={lang === 'ar' ? 'إغلاق للخلفية (جوهرة الزاهد)' : 'Minimize to Orb'}
+                  className="w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/8 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/60 active:scale-95 transition-all shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4 shrink-0" />
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>

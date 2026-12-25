@@ -3,11 +3,11 @@ import {
   Bell,
   BookOpen,
   CalendarHeart,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
-  Headphones,
   Home,
   Loader2,
-  Maximize2,
   MoonStar,
   Pause,
   Play,
@@ -203,14 +203,14 @@ function loadSavedOrbPos(defaultSide: 'left' | 'right'): OrbPosition {
       const side = parsed.side === 'left' || parsed.side === 'right' ? parsed.side : defaultSide;
       const yRatio =
         typeof parsed.yRatio === 'number' && Number.isFinite(parsed.yRatio)
-          ? Math.max(0.14, Math.min(0.84, parsed.yRatio))
-          : 0.78;
+          ? Math.max(0.07, Math.min(0.95, parsed.yRatio))
+          : 0.86;
       return { side, yRatio };
     }
   } catch {
     // ignore
   }
-  return { side: defaultSide, yRatio: 0.78 };
+  return { side: defaultSide, yRatio: 0.86 };
 }
 
 function loadRecentNotifications(): LoggedNotificationItem[] {
@@ -278,7 +278,7 @@ export const FloatingQuickDock: React.FC = () => {
   });
   const [expanded, setExpanded] = useState(false);
   const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts'>('none');
-  const [audioSourceTab, setAudioSourceTab] = useState<'quran' | 'adhkar' | 'radio'>('quran');
+  const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
   const [showSleepRow, setShowSleepRow] = useState(false);
 
   const [orbPos, setOrbPos] = useState<OrbPosition>(() => loadSavedOrbPos(defaultSide));
@@ -410,11 +410,11 @@ export const FloatingQuickDock: React.FC = () => {
     [reciterChoices, selectedReciterId]
   );
 
-  // Verified live radio stations (Cairo Official + Makkah + top verified)
+  // Curated 12 live stations for smooth vintage dial tuning (Cairo 98.2 first!)
   const topStations = useMemo(() => {
     const cairo = ALL_STATIONS.find((s) => s.id === 'cairo-quran-official');
-    const rest = ALL_STATIONS.filter((s) => s.id !== 'cairo-quran-official').slice(0, 3);
-    return cairo ? [cairo, ...rest] : ALL_STATIONS.slice(0, 4);
+    const rest = ALL_STATIONS.filter((s) => s.id !== 'cairo-quran-official').slice(0, 11);
+    return cairo ? [cairo, ...rest] : ALL_STATIONS.slice(0, 12);
   }, []);
 
   useEffect(() => {
@@ -545,7 +545,8 @@ export const FloatingQuickDock: React.FC = () => {
     const vh = window.innerHeight;
     const orbSize = 40;
     const x = orbPos.side === 'left' ? 6 : Math.max(6, vw - orbSize - 6);
-    const y = Math.max(76, Math.min(vh - 96, Math.round(orbPos.yRatio * vh)));
+    // Allow dragging all the way from just under header down to bottom edge!
+    const y = Math.max(58, Math.min(vh - 50, Math.round(orbPos.yRatio * vh)));
     return { x, y };
   }, [orbPos]);
 
@@ -657,7 +658,7 @@ export const FloatingQuickDock: React.FC = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const nextX = Math.max(4, Math.min(vw - 44, info.originX + dx));
-      const nextY = Math.max(72, Math.min(vh - 88, info.originY + dy));
+      const nextY = Math.max(58, Math.min(vh - 50, info.originY + dy));
       setDragCoords({ x: nextX, y: nextY });
     }
   };
@@ -678,7 +679,7 @@ export const FloatingQuickDock: React.FC = () => {
       const finalX = dragCoords ? dragCoords.x : info.originX;
       const finalY = dragCoords ? dragCoords.y : info.originY;
       const snappedSide: 'left' | 'right' = finalX + 20 < vw / 2 ? 'left' : 'right';
-      const clampedRatio = Math.max(0.14, Math.min(0.84, finalY / Math.max(1, vh)));
+      const clampedRatio = Math.max(0.07, Math.min(0.95, finalY / Math.max(1, vh)));
       const nextPos: OrbPosition = { side: snappedSide, yRatio: clampedRatio };
       setOrbPos(nextPos);
       setDragCoords(null);
@@ -727,88 +728,76 @@ export const FloatingQuickDock: React.FC = () => {
   const standbySuffix = isAr ? (standbyHours >= 12 ? 'م' : 'ص') : standbyHours >= 12 ? 'PM' : 'AM';
   const standbyTimeLabel = `${String(standbyHour12).padStart(2, '0')}:${String(standbyMinutes).padStart(2, '0')} ${standbySuffix}`;
 
-  // Keep the expanded toolbar strictly clear of «جوهرة الزاهد» on narrow phones (zero overlap!).
-  const isOrbNearBottom =
-    typeof window !== 'undefined' && displayY > window.innerHeight - 108;
-  const dockClearanceClass =
+  // Active radio station index & vintage FM frequency calculation (88.0 - 108.0 MHz, Cairo = 98.2)
+  const activeStationIdx = Math.max(
+    0,
+    topStations.findIndex((s) => s.id === radioTrack?.stationId)
+  );
+  const currentStation = topStations[activeStationIdx] || topStations[0];
+  const dialRatio =
+    topStations.length > 1 ? activeStationIdx / (topStations.length - 1) : 0.5;
+  const displayMhz =
+    currentStation?.id === 'cairo-quran-official'
+      ? '98.2'
+      : (88.4 + dialRatio * 19.2).toFixed(1);
+  const needlePercent =
+    currentStation?.id === 'cairo-quran-official'
+      ? 51
+      : Math.round(8 + dialRatio * 84);
+
+  const handleTuneStationStep = (delta: -1 | 1) => {
+    if (topStations.length === 0) return;
+    const nextIdx = (activeStationIdx + delta + topStations.length) % topStations.length;
+    handlePlayRadioStation(topStations[nextIdx].id);
+  };
+
+  // Position the 6-icon capsule snugly RIGHT beside «جوهرة الزاهد» (exact 8px breathing gap, zero overlap!)
+  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 760;
+  const capsuleTop = Math.max(62, Math.min(viewportH - 58, displayY - 4));
+  const capsuleSideStyle: React.CSSProperties =
     orbPos.side === 'right'
-      ? 'pr-[58px] pl-2.5 items-start sm:px-4 sm:items-center'
-      : 'pl-[58px] pr-2.5 items-end sm:px-4 sm:items-center';
+      ? { right: '54px', top: `${capsuleTop}px` }
+      : { left: '54px', top: `${capsuleTop}px` };
+
+  // Place expanded sub-card (Mini Vintage Radio / Alerts) right above the capsule (or below if orb is near top)
+  const showSubCardBelow = capsuleTop < 320;
+  const subCardStyle: React.CSSProperties = showSubCardBelow
+    ? { top: `${Math.min(viewportH - 260, capsuleTop + 56)}px` }
+    : { bottom: `${Math.max(16, viewportH - capsuleTop + 10)}px` };
 
   return (
     <>
       {/* ====================================================================
-          MINIMIZED-TO-ORB STANDBY SANCTUARY (Triggered via top header «—» button)
-          Keeps audio & alerts alive while letting «جوهرة الزاهد» float cleanly.
-          Tapping the orb opens its quick-icon toolbar WITHOUT restoring full screen.
+          MINIMALIST STANDBY SCREEN (Zero instructional walls — pure calm!)
+          Home icon inside «جوهرة الزاهد» or tapping the calm emblem restores.
          ==================================================================== */}
       {minimizedToOrb && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={isAr ? 'وضع السكون — جوهرة الزاهد' : 'Al-Zahid Standby Mode'}
-          className="fixed inset-0 z-[45] bg-[radial-gradient(circle_at_50%_22%,#103e32_0%,#061c16_62%,#030e0b_100%)] text-white flex flex-col items-center justify-center p-6 text-center select-none"
+          aria-label={isAr ? 'الزاهد' : 'Al-Zahid'}
+          className="fixed inset-0 z-[45] bg-[radial-gradient(circle_at_50%_30%,#0c3127_0%,#051612_66%,#020907_100%)] text-white flex flex-col items-center justify-center p-6 select-none"
         >
-          <div className="max-w-xs w-full space-y-5">
-            <div className="mx-auto w-20 h-20 rounded-full border border-[#d4af37]/50 bg-[#0b2e25]/80 p-3 shadow-[0_0_40px_rgba(212,175,55,0.18)] flex items-center justify-center">
+          <button
+            type="button"
+            onClick={() => exitMinimizedOrbMode()}
+            aria-label={isAr ? 'العودة للتطبيق' : 'Return to app'}
+            className="flex flex-col items-center gap-3 opacity-85 hover:opacity-100 transition-opacity cursor-pointer focus:outline-none"
+          >
+            <div className="w-16 h-16 rounded-full border border-[#d4af37]/40 bg-[#0b2e25]/70 p-2.5 shadow-[0_0_32px_rgba(212,175,55,0.14)] flex items-center justify-center">
               <img
                 src={logoSrc}
-                alt={isAr ? 'موسوعة الزاهد' : 'Al-Zahid'}
+                alt={isAr ? 'الزاهد' : 'Al-Zahid'}
                 className="w-full h-full object-contain"
               />
             </div>
-
-            <div className="space-y-1.5">
-              <div
-                dir="ltr"
-                className="text-4xl font-extrabold tracking-tight text-[#f3dca0] tabular-nums"
-              >
-                {standbyTimeLabel}
-              </div>
-              <p className="text-xs font-bold text-emerald-100/90">
-                {isAr
-                  ? 'التطبيق مصغّر في «جوهرة الزاهد» — الصوت والتنبيهات يعملان بالخلفية'
-                  : 'Minimized to Al-Zahid Orb — audio & alerts stay active'}
-              </p>
-              <p className="text-[11px] text-white/60 leading-relaxed">
-                {isAr
-                  ? 'اضغط على الجوهرة العائمة لفتح الاختصارات السريعة دون توسيع الشاشة، أو اضغط الزر أدناه للعودة للتطبيق.'
-                  : 'Tap the floating orb for quick shortcuts without leaving standby, or restore the full app below.'}
-              </p>
-            </div>
-
-            {activeMode && (
-              <div className="rounded-2xl border border-[#d4af37]/35 bg-white/8 backdrop-blur-sm px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start">
-                <button
-                  type="button"
-                  onClick={handlePrimaryPlayToggle}
-                  aria-label={isAnyPlaying ? 'Pause' : 'Play'}
-                  className="w-9 h-9 rounded-full bg-[#d4af37] text-[#0c1d18] inline-flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  {isAnyLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : isAnyPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current" />
-                  )}
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-white truncate">{activeTitle}</div>
-                  <div className="text-[10.5px] text-[#ecd084] truncate">{activeSubtitle}</div>
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => exitMinimizedOrbMode()}
-              className="w-full min-h-[44px] px-4 rounded-xl bg-[#d4af37] hover:bg-[#e1be52] text-[#0b1f19] text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-colors"
+            <div
+              dir="ltr"
+              className="text-3xl font-extrabold tracking-tight text-[#f3dca0]/90 tabular-nums"
             >
-              <Maximize2 className="w-4 h-4" />
-              <span>{isAr ? 'توسيع والعودة للتطبيق' : 'Restore Full App'}</span>
-            </button>
-          </div>
+              {standbyTimeLabel}
+            </div>
+          </button>
         </div>
       )}
 
@@ -825,202 +814,298 @@ export const FloatingQuickDock: React.FC = () => {
       )}
 
       {/* ====================================================================
-          ULTRA-LIGHT COMPACT ICON-FIRST DOCK + ON-DEMAND SUB-CARDS
-          (Opens small & nimble — strictly cleared from the orb on all screens!)
+          SUB-CARDS: CUTE COMPACT VINTAGE RADIO RECEIVER / ALERTS
+          Opens neatly right above (or below) the quick capsule on screen!
          ==================================================================== */}
-      {expanded && (
+      {expanded && subPanel !== 'none' && (
         <div
-          className={`fixed inset-x-0 z-50 flex flex-col gap-2 pointer-events-none ${
-            isOrbNearBottom ? 'bottom-[70px]' : 'bottom-4'
-          } ${dockClearanceClass}`}
+          style={subCardStyle}
+          className="fixed inset-x-3 z-50 flex justify-center pointer-events-none"
         >
-          {/* OPTIONAL SUB-CARD A: AUDIO CONTROLLER (Only shown when Headphones icon tapped) */}
+          {/* SUB-CARD A: CHARMING COMPACT VINTAGE MINI RADIO + QURAN & ADHKAR TABS */}
           {subPanel === 'audio' && (
             <div
               role="region"
-              aria-label={isAr ? 'التحكم الصوتي في الخلفية' : 'Background Audio'}
-              className="pointer-events-auto w-full max-w-[336px] rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_20px_44px_rgba(0,0,0,0.34)] overflow-hidden"
+              aria-label={isAr ? 'راديو الزاهد المصغّر' : 'Al-Zahid Mini Radio'}
+              className="pointer-events-auto w-full max-w-[318px] rounded-2xl border-2 border-[#c89f3c]/80 bg-gradient-to-b from-[#3d2314] via-[#2b170c] to-[#1d0f07] text-[#fdf6e3] shadow-[0_20px_48px_rgba(0,0,0,0.52)] overflow-hidden"
             >
-              {/* Active Track Mini Header (only if something is playing/loaded) */}
-              {activeMode && (
-                <div className="p-3 bg-gradient-to-br from-[#0e3f32] via-[#0b3127] to-[#08221b] text-white space-y-2.5 border-b border-white/10">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={handlePrimaryPlayToggle}
-                      aria-label={isAnyPlaying ? 'Pause' : 'Play'}
-                      className="w-9 h-9 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] inline-flex items-center justify-center shrink-0 cursor-pointer"
-                    >
-                      {isAnyLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : isAnyPlaying ? (
-                        <Pause className="w-4 h-4 fill-current" />
-                      ) : (
-                        <Play className="w-4 h-4 fill-current" />
-                      )}
-                    </button>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{activeTitle}</div>
-                      <div className="text-[10.5px] text-[var(--zahed-gold)] truncate">
-                        {activeSubtitle}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {(activeMode === 'quran' || activeMode === 'adhkar') && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={
-                              activeMode === 'quran' ? playPrevSurah : skipWorshipAudioPrev
-                            }
-                            aria-label={isAr ? 'السابق' : 'Prev'}
-                            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
-                          >
-                            <SkipForward className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={
-                              activeMode === 'quran' ? playNextSurah : skipWorshipAudioNext
-                            }
-                            aria-label={isAr ? 'التالي' : 'Next'}
-                            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
-                          >
-                            <SkipBack className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                      {activeMode !== 'adhkar' && (
-                        <button
-                          type="button"
-                          onClick={() => setShowSleepRow((v) => !v)}
-                          aria-label={isAr ? 'مؤقت النوم' : 'Sleep timer'}
-                          className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer ${
-                            sleepTimerMode !== 'off'
-                              ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                              : 'bg-white/10 hover:bg-white/20 text-white'
-                          }`}
-                        >
-                          <Timer className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+              {/* Classic Vintage Radio Top Wood & Brass Faceplate */}
+              <div className="p-2.5 space-y-2">
+                {/* Tiny Brass Brand Header + Speaker Grille Dots + Action Icons */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        isAnyPlaying
+                          ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                          : 'bg-amber-400/60'
+                      }`}
+                    />
+                    <span className="text-[11px] font-extrabold text-[#f2d68a] truncate">
+                      {activeMode
+                        ? activeTitle
+                        : isAr
+                          ? currentStation?.names.ar || 'راديو الزاهد'
+                          : currentStation?.names.en || 'Al-Zahid Radio'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {activeMode !== 'adhkar' && (
                       <button
                         type="button"
-                        onClick={handleOpenSourceScreen}
-                        aria-label={isAr ? 'فتح الصفحة' : 'Open'}
-                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+                        onClick={() => setShowSleepRow((v) => !v)}
+                        aria-label={isAr ? 'مؤقت النوم' : 'Sleep timer'}
+                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer ${
+                          sleepTimerMode !== 'off'
+                            ? 'bg-[#d4af37] text-[#1c1108]'
+                            : 'bg-white/10 hover:bg-white/20 text-[#f2d68a]'
+                        }`}
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <Timer className="w-3 h-3" />
                       </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeMode) {
+                          handleOpenSourceScreen();
+                        } else {
+                          setExpanded(false);
+                          setSubPanel('none');
+                          exitMinimizedOrbMode();
+                          navigate({ view: 'encyclopedia', slug: 'audio' });
+                        }
+                      }}
+                      title={isAr ? 'فتح الصفحة الكاملة' : 'Open Full Page'}
+                      aria-label={isAr ? 'فتح الصفحة الكاملة' : 'Open Full Page'}
+                      className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                    {activeMode && (
                       <button
                         type="button"
                         onClick={handleStopActiveAudio}
                         aria-label={isAr ? 'إيقاف' : 'Stop'}
-                        className="w-7 h-7 rounded-lg bg-rose-500/30 hover:bg-rose-500/45 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                        className="w-6 h-6 rounded-md bg-rose-500/30 hover:bg-rose-500/50 text-rose-100 inline-flex items-center justify-center cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Glowing Backlit Vintage Frequency Dial Window */}
+                <div
+                  dir="ltr"
+                  className="relative rounded-xl border border-[#d4af37]/60 bg-gradient-to-b from-[#0b2a21] via-[#0e392d] to-[#081f18] px-2.5 py-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)] overflow-hidden"
+                >
+                  {/* Frequency Scale Numbers */}
+                  <div className="flex items-center justify-between text-[8.5px] font-mono font-bold text-[#ecd084]/80 tabular-nums">
+                    <span>88</span>
+                    <span>92</span>
+                    <span className="text-[#fde68a]">98.2</span>
+                    <span>102</span>
+                    <span>108</span>
+                  </div>
+
+                  {/* Tick Marks + Sliding Glowing Tuning Needle */}
+                  <div className="relative h-4 mt-1 flex items-center">
+                    <div className="w-full h-[1.5px] bg-[#d4af37]/40" />
+                    <div className="absolute inset-x-0 flex justify-between px-0.5 pointer-events-none">
+                      {Array.from({ length: 17 }).map((_, i) => (
+                        <span
+                          key={i}
+                          className={`w-[1px] ${
+                            i % 4 === 0 ? 'h-2.5 bg-[#f2d68a]/80' : 'h-1.5 bg-[#d4af37]/40'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {/* Animated Crimson-Gold Tuning Pointer */}
+                    <span
+                      style={{ left: `${needlePercent}%` }}
+                      className="absolute top-0 bottom-0 w-[2.5px] -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-300 via-rose-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.95)] transition-[left] duration-300 ease-out"
+                    />
+                  </div>
+
+                  {/* Live Frequency Readout + Brass Tuning Knobs */}
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono font-bold text-amber-200 tabular-nums">
+                      {activeMode === 'quran'
+                        ? `${formatAudioClock(currentTime)} / ${formatAudioClock(duration)}`
+                        : activeMode === 'adhkar'
+                          ? 'ADHKAR'
+                          : `FM ${displayMhz} MHz`}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeMode === 'quran') {
+                            playPrevSurah();
+                          } else if (activeMode === 'adhkar') {
+                            skipWorshipAudioPrev();
+                          } else {
+                            handleTuneStationStep(-1);
+                          }
+                        }}
+                        aria-label={isAr ? 'الموجة السابقة' : 'Previous'}
+                        className="w-7 h-7 rounded-full border border-[#d4af37]/70 bg-[#1a1008]/90 hover:bg-[#2d1b0e] text-[#f2d68a] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeMode) {
+                            handlePrimaryPlayToggle();
+                          } else if (audioSourceTab === 'radio' && currentStation) {
+                            handlePlayRadioStation(currentStation.id);
+                          } else if (audioSourceTab === 'adhkar') {
+                            handlePlayAdhkarCategory('morning');
+                          } else {
+                            playSelectedQuran(selectedSurah, activeReciterChoice);
+                          }
+                        }}
+                        aria-label={isAnyPlaying ? 'Pause' : 'Play'}
+                        className="w-8 h-8 rounded-full bg-gradient-to-b from-[#f5da8b] to-[#c59624] text-[#1b1006] shadow-[0_2px_10px_rgba(212,175,55,0.45)] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                      >
+                        {isAnyLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : isAnyPlaying ? (
+                          <Pause className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-current" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeMode === 'quran') {
+                            playNextSurah();
+                          } else if (activeMode === 'adhkar') {
+                            skipWorshipAudioNext();
+                          } else {
+                            handleTuneStationStep(1);
+                          }
+                        }}
+                        aria-label={isAr ? 'الموجة التالية' : 'Next'}
+                        className="w-7 h-7 rounded-full border border-[#d4af37]/70 bg-[#1a1008]/90 hover:bg-[#2d1b0e] text-[#f2d68a] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                      >
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
+                  {/* Quran Seek Bar when playing a Surah */}
                   {activeMode === 'quran' && (
-                    <div className="space-y-0.5">
-                      <input
-                        type="range"
-                        min={0}
-                        max={duration || 100}
-                        value={currentTime}
-                        onChange={(e) => seekTo(Number(e.target.value))}
-                        aria-label={isAr ? 'شريط التلاوة' : 'Seek'}
-                        className="w-full h-1 rounded-full accent-[var(--zahed-gold)] cursor-pointer bg-white/20"
-                        style={{
-                          background: `linear-gradient(to right, #d4af37 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`,
-                        }}
-                      />
-                      <div
-                        dir="ltr"
-                        className="flex justify-between text-[9.5px] text-white/75 tabular-nums"
-                      >
-                        <span>{formatAudioClock(currentTime)}</span>
-                        <span>
-                          {sleepRemainingSec !== null
-                            ? `⏱ ${formatAudioClock(sleepRemainingSec)}`
-                            : formatAudioClock(duration)}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {errorMsg && activeMode !== 'adhkar' && (
-                    <p className="text-[10.5px] text-amber-200">{errorMsg}</p>
-                  )}
-
-                  {showSleepRow && activeMode !== 'adhkar' && (
-                    <div className="grid grid-cols-4 gap-1 pt-1">
-                      {SLEEP_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.mode}
-                          type="button"
-                          onClick={() => {
-                            setSleepTimer(opt.mode);
-                            setShowSleepRow(false);
-                          }}
-                          className={`min-h-[28px] rounded-lg text-[10px] font-bold cursor-pointer ${
-                            sleepTimerMode === opt.mode
-                              ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                              : 'bg-white/10 text-white/85'
-                          }`}
-                        >
-                          {isAr ? opt.ar : opt.en}
-                        </button>
-                      ))}
-                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={duration || 100}
+                      value={currentTime}
+                      onChange={(e) => seekTo(Number(e.target.value))}
+                      aria-label={isAr ? 'شريط التلاوة' : 'Seek'}
+                      className="w-full h-1 mt-1.5 rounded-full accent-[#d4af37] cursor-pointer bg-white/20"
+                      style={{
+                        background: `linear-gradient(to right, #d4af37 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`,
+                      }}
+                    />
                   )}
                 </div>
-              )}
 
-              {/* Compact 3-Icon Audio Source Selector */}
-              <div className="p-2.5 space-y-2">
-                <div className="grid grid-cols-3 gap-1">
+                {errorMsg && activeMode !== 'adhkar' && (
+                  <p className="text-[10px] text-amber-200 px-1">{errorMsg}</p>
+                )}
+
+                {showSleepRow && activeMode !== 'adhkar' && (
+                  <div className="grid grid-cols-4 gap-1">
+                    {SLEEP_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() => {
+                          setSleepTimer(opt.mode);
+                          setShowSleepRow(false);
+                        }}
+                        className={`min-h-[26px] rounded-lg text-[10px] font-bold cursor-pointer ${
+                          sleepTimerMode === opt.mode
+                            ? 'bg-[#d4af37] text-[#1a1006]'
+                            : 'bg-white/10 text-amber-100/85'
+                        }`}
+                      >
+                        {isAr ? opt.ar : opt.en}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* DIRECTLY UNDERNEATH THE MINI RADIO: 3-Mode Strip (الراديو | القرآن | الأذكار) */}
+                <div className="grid grid-cols-3 gap-1 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAudioSourceTab('radio')}
+                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      audioSourceTab === 'radio'
+                        ? 'bg-[#d4af37] text-[#1a1006]'
+                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
+                    }`}
+                  >
+                    <Radio className="w-3 h-3" />
+                    <span>{isAr ? 'الراديو' : 'Radio'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setAudioSourceTab('quran')}
-                    className={`min-h-[34px] rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       audioSourceTab === 'quran'
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
                     }`}
                   >
-                    <BookOpen className="w-3.5 h-3.5" />
+                    <BookOpen className="w-3 h-3" />
                     <span>{isAr ? 'القرآن' : 'Quran'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setAudioSourceTab('adhkar')}
-                    className={`min-h-[34px] rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       audioSourceTab === 'adhkar'
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                        ? 'bg-teal-600 text-white'
+                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
                     }`}
                   >
-                    <MoonStar className="w-3.5 h-3.5" />
+                    <MoonStar className="w-3 h-3" />
                     <span>{isAr ? 'الأذكار' : 'Adhkar'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAudioSourceTab('radio')}
-                    className={`min-h-[34px] rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                      audioSourceTab === 'radio'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    <Radio className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'الراديو' : 'Radio'}</span>
-                  </button>
                 </div>
+
+                {/* Compact Content Switcher Underneath */}
+                {audioSourceTab === 'radio' && (
+                  <div className="grid grid-cols-2 gap-1 max-h-[112px] overflow-y-auto pr-0.5">
+                    {topStations.map((st) => {
+                      const selected = radioTrack?.stationId === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => handlePlayRadioStation(st.id)}
+                          className={`min-h-[32px] px-2 rounded-lg border text-[10.5px] font-bold text-start truncate cursor-pointer transition-colors ${
+                            selected
+                              ? 'border-[#f2d68a] bg-[#0e3f32] text-[#fde68a]'
+                              : 'border-white/12 bg-black/25 hover:border-[#d4af37]/60 text-amber-50/90'
+                          }`}
+                        >
+                          {isAr ? st.names.ar : st.names.en}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {audioSourceTab === 'quran' && (
                   <div className="space-y-1.5">
@@ -1035,7 +1120,7 @@ export const FloatingQuickDock: React.FC = () => {
                             playSelectedQuran(nextNum, activeReciterChoice);
                           }
                         }}
-                        className="w-full min-h-[34px] px-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] font-bold text-[var(--text-primary)]"
+                        className="w-full min-h-[32px] px-2 rounded-lg border border-white/15 bg-[#1a0f08] text-[11px] font-bold text-amber-50"
                       >
                         {QURAN_SURAHS.map((s) => (
                           <option key={s.number} value={s.number}>
@@ -1058,7 +1143,7 @@ export const FloatingQuickDock: React.FC = () => {
                             playSelectedQuran(selectedSurah, found);
                           }
                         }}
-                        className="w-full min-h-[34px] px-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] font-bold text-[var(--text-primary)]"
+                        className="w-full min-h-[32px] px-2 rounded-lg border border-white/15 bg-[#1a0f08] text-[11px] font-bold text-amber-50"
                       >
                         {reciterChoices.map((r) => (
                           <option key={r.id} value={r.id}>
@@ -1072,9 +1157,9 @@ export const FloatingQuickDock: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => playSelectedQuran(selectedSurah, activeReciterChoice)}
-                      className="w-full min-h-[36px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full min-h-[34px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <Play className="w-3 h-3 fill-current" />
                       <span>
                         {isAr ? `تشغيل سورة ${surahMeta.nameAr}` : `Play ${surahMeta.nameEn}`}
                       </span>
@@ -1090,51 +1175,36 @@ export const FloatingQuickDock: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handlePlayAdhkarCategory('morning')}
-                      className="min-h-[36px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold cursor-pointer"
+                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
                     >
                       {isAr ? 'الصباح' : 'Morning'}
                     </button>
                     <button
                       type="button"
                       onClick={() => handlePlayAdhkarCategory('evening')}
-                      className="min-h-[36px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold cursor-pointer"
+                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
                     >
                       {isAr ? 'المساء' : 'Evening'}
                     </button>
                     <button
                       type="button"
                       onClick={() => handlePlayAdhkarCategory('after_prayer')}
-                      className="min-h-[36px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold cursor-pointer"
+                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
                     >
                       {isAr ? 'بعد الصلاة' : 'After Prayer'}
                     </button>
-                  </div>
-                )}
-
-                {audioSourceTab === 'radio' && (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {topStations.map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => handlePlayRadioStation(st.id)}
-                        className="min-h-[36px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-start truncate cursor-pointer"
-                      >
-                        {isAr ? st.names.ar : st.names.en}
-                      </button>
-                    ))}
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* OPTIONAL SUB-CARD B: NOTIFICATIONS & DAILY FAITH (Only shown when Bell icon tapped) */}
+          {/* SUB-CARD B: NOTIFICATIONS & DAILY FAITH */}
           {subPanel === 'alerts' && (
             <div
               role="region"
               aria-label={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
-              className="pointer-events-auto w-full max-w-[330px] rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_18px_40px_rgba(0,0,0,0.3)] p-3 space-y-2.5"
+              className="pointer-events-auto w-full max-w-[316px] rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_18px_40px_rgba(0,0,0,0.3)] p-3 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <button
@@ -1148,7 +1218,7 @@ export const FloatingQuickDock: React.FC = () => {
                   className="flex-1 min-h-[36px] px-2.5 rounded-xl bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <CalendarHeart className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'فتح بطاقة يومك الإيماني' : 'Open Daily Faith'}</span>
+                  <span>{isAr ? 'بطاقة يومك الإيماني' : 'Daily Faith Card'}</span>
                 </button>
                 <button
                   type="button"
@@ -1170,7 +1240,7 @@ export const FloatingQuickDock: React.FC = () => {
                   {isAr ? 'لا توجد تنبيهات مسجّلة حالياً' : 'No recent alerts yet'}
                 </p>
               ) : (
-                <div className="divide-y divide-[var(--border-hairline)] max-h-[160px] overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50">
+                <div className="divide-y divide-[var(--border-hairline)] max-h-[150px] overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50">
                   {notifications.slice(0, 6).map((item) => (
                     <div key={item.id} className="p-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -1207,145 +1277,135 @@ export const FloatingQuickDock: React.FC = () => {
               )}
             </div>
           )}
+        </div>
+      )}
 
-          {/* MAIN COMPACT VIBRANT ICON-ONLY CAPSULE (Cleared from orb on all viewports!) */}
-          <div
-            role="toolbar"
-            aria-label={isAr ? 'شريط جوهرة الزاهد السريع' : 'Al-Zahid Quick Bar'}
-            className="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 max-w-full overflow-x-auto no-scrollbar rounded-full border border-[var(--zahed-gold)]/65 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.28)]"
+      {/* ====================================================================
+          COMPACT 6-ICON CAPSULE — SNUG 8px RIGHT BESIDE «جوهرة الزاهد»
+          Follows the orb's height cleanly with ZERO overlap & ZERO chasm!
+         ==================================================================== */}
+      {expanded && (
+        <div
+          role="toolbar"
+          aria-label={isAr ? 'شريط جوهرة الزاهد السريع' : 'Al-Zahid Quick Bar'}
+          style={capsuleSideStyle}
+          className="fixed z-50 inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full border border-[var(--zahed-gold)]/70 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.3)]"
+        >
+          {/* 1. MUSHAF DIRECT — Rich Emerald */}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              setSubPanel('none');
+              exitMinimizedOrbMode();
+              navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+            }}
+            title={isAr ? 'المصحف الشريف' : 'Mushaf'}
+            aria-label={isAr ? 'المصحف الشريف' : 'Mushaf'}
+            className="w-9 h-9 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
           >
-            {/* 1. MUSHAF DIRECT (FIRST!) — Rich Emerald */}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setSubPanel('none');
-                exitMinimizedOrbMode();
-                navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
-              }}
-              title={isAr ? 'المصحف الشريف مباشرة' : 'Open Mushaf'}
-              aria-label={isAr ? 'المصحف الشريف مباشرة' : 'Open Mushaf'}
-              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-            >
-              <BookOpen className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </button>
+            <BookOpen className="w-4 h-4" />
+          </button>
 
-            {/* 2. ADHKAR — Vibrant Teal */}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setSubPanel('none');
-                exitMinimizedOrbMode();
-                navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
-              }}
-              title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-              aria-label={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-            >
-              <MoonStar className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </button>
+          {/* 2. ADHKAR — Vibrant Teal */}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              setSubPanel('none');
+              exitMinimizedOrbMode();
+              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
+            }}
+            title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
+            aria-label={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
+            className="w-9 h-9 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          >
+            <MoonStar className="w-4 h-4" />
+          </button>
 
-            {/* 3. TASBIH & HEART PURIFICATION — Authentic 3-Heart Anatomical + Tasbih Beads */}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setSubPanel('none');
-                exitMinimizedOrbMode();
-                navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-              }}
-              title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-              aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-            >
-              <TriColorHeartBadge className="w-6 h-6 sm:w-7 sm:h-7" />
-            </button>
+          {/* 3. TASBIH & HEART PURIFICATION — Authentic 3-Heart Anatomical + Tasbih Beads */}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              setSubPanel('none');
+              exitMinimizedOrbMode();
+              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+            }}
+            title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
+            aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
+            className="w-9 h-9 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          >
+            <TriColorHeartBadge className="w-6 h-6" />
+          </button>
 
-            {/* 4. RADIO — Warm Amber */}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setSubPanel('none');
-                exitMinimizedOrbMode();
-                navigate({ view: 'encyclopedia', slug: 'audio' });
-              }}
-              title={isAr ? 'راديو الزاهد المباشر' : 'Islamic Radio'}
-              aria-label={isAr ? 'راديو الزاهد المباشر' : 'Islamic Radio'}
-              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-amber-500 hover:bg-amber-400 text-[#1b1204] shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-            >
-              <Radio className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </button>
+          {/* 4. CUTE MINI VINTAGE RADIO (+ QURAN & ADHKAR UNDERNEATH) — Warm Brass/Amber */}
+          <button
+            type="button"
+            onClick={() =>
+              setSubPanel((prev) => (prev === 'audio' ? 'none' : 'audio'))
+            }
+            title={isAr ? 'راديو الزاهد المصغّر والصوتيات' : 'Mini Vintage Radio & Audio'}
+            aria-label={isAr ? 'راديو الزاهد المصغّر والصوتيات' : 'Mini Vintage Radio & Audio'}
+            className={`relative w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'audio' || activeMode
+                ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-[#1b1204] ring-2 ring-[var(--zahed-gold)]'
+                : 'bg-amber-500 hover:bg-amber-400 text-[#1b1204]'
+            }`}
+          >
+            {isAnyLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Radio className="w-4 h-4" />
+            )}
+            {isAnyPlaying && (
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -end-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border border-white flex items-center justify-center"
+              >
+                <Volume2 className="w-2 h-2 text-white" />
+              </span>
+            )}
+          </button>
 
-            {/* 5. BACKGROUND AUDIO TOGGLE — Vibrant Sky Blue */}
-            <button
-              type="button"
-              onClick={() =>
-                setSubPanel((prev) => (prev === 'audio' ? 'none' : 'audio'))
-              }
-              title={isAr ? 'تشغيل الصوت بالخلفية' : 'Background Audio'}
-              aria-label={isAr ? 'تشغيل الصوت بالخلفية' : 'Background Audio'}
-              className={`relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
-                subPanel === 'audio' || activeMode
-                  ? 'bg-sky-600 text-white ring-2 ring-[var(--zahed-gold)]'
-                  : 'bg-sky-500 hover:bg-sky-400 text-white'
-              }`}
-            >
-              {isAnyLoading ? (
-                <Loader2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 animate-spin" />
-              ) : (
-                <Headphones className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-              )}
-              {isAnyPlaying && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -bottom-0.5 -end-0.5 w-3.5 h-3.5 rounded-full bg-[var(--zahed-gold)] border border-white flex items-center justify-center"
-                >
-                  <Volume2 className="w-2 h-2 text-[#111]" />
-                </span>
-              )}
-            </button>
+          {/* 5. NOTIFICATIONS & DAILY FAITH BELL — Vibrant Rose */}
+          <button
+            type="button"
+            onClick={() => {
+              markNotificationsRead();
+              setSubPanel((prev) => (prev === 'alerts' ? 'none' : 'alerts'));
+            }}
+            title={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
+            aria-label={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
+            className={`relative w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'alerts'
+                ? 'bg-rose-600 text-white ring-2 ring-[var(--zahed-gold)]'
+                : 'bg-rose-500 hover:bg-rose-400 text-white'
+            }`}
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -end-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--zahed-gold)] text-[#1a1204] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
 
-            {/* 6. NOTIFICATIONS & DAILY FAITH BELL — Vibrant Rose */}
-            <button
-              type="button"
-              onClick={() => {
-                markNotificationsRead();
-                setSubPanel((prev) => (prev === 'alerts' ? 'none' : 'alerts'));
-              }}
-              title={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
-              aria-label={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
-              className={`relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
-                subPanel === 'alerts'
-                  ? 'bg-rose-600 text-white ring-2 ring-[var(--zahed-gold)]'
-                  : 'bg-rose-500 hover:bg-rose-400 text-white'
-              }`}
-            >
-              <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -end-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--zahed-gold)] text-[#1a1204] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </button>
-
-            {/* 7. HOME — Royal Indigo/Gold */}
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                setSubPanel('none');
-                exitMinimizedOrbMode();
-                navigate({ view: 'home' });
-              }}
-              title={isAr ? 'الصفحة الرئيسية' : 'Home'}
-              aria-label={isAr ? 'الصفحة الرئيسية' : 'Home'}
-              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-            >
-              <Home className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </button>
-          </div>
+          {/* 6. HOME — Restores full app & goes Home */}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              setSubPanel('none');
+              exitMinimizedOrbMode();
+              navigate({ view: 'home' });
+            }}
+            title={isAr ? 'الصفحة الرئيسية' : 'Home'}
+            aria-label={isAr ? 'الصفحة الرئيسية' : 'Home'}
+            className="w-9 h-9 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          >
+            <Home className="w-4 h-4" />
+          </button>
         </div>
       )}
 

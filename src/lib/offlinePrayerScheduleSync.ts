@@ -20,6 +20,7 @@ export interface ScheduledPrayerPushEvent {
 
 const PRAYER_SCHEDULE_CACHE = 'zahed-prayer-schedule-v1';
 const PRAYER_SCHEDULE_KEY = '/__zahed_prayer_schedule_v1.json';
+const PRAYER_SCHEDULE_META_KEY = 'zahed_prayer_schedule_meta_v1';
 const PUSH_ENDPOINT_STORAGE_KEY = 'zahed_web_push_active_v1';
 
 const PRAYER_LABELS: Record<PrayerAlertKey, { ar: string; en: string }> = {
@@ -121,15 +122,34 @@ export async function sync30DayPrayerScheduleToSw(
   if (typeof window === 'undefined') return 0;
   const events = buildUpcomingPrayerEvents(loc, prefs, isAr, 30);
 
+  const nowMs = Date.now();
+  const expiresAt = nowMs + 30 * 24 * 60 * 60 * 1000;
   const payload = {
-    updatedAt: Date.now(),
+    updatedAt: nowMs,
+    expiresAt,
     adhanEnabled: prefs.adhanEnabled,
     events,
   };
 
   try {
     if ('caches' in window) {
+      // Auto-clean any legacy prayer schedule caches so storage never accumulates
+      const cacheNames = await caches.keys();
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('zahed-prayer-schedule-') && name !== PRAYER_SCHEDULE_CACHE)
+          .map((name) => caches.delete(name))
+      );
+
       const cache = await caches.open(PRAYER_SCHEDULE_CACHE);
+      // Remove any old/stale keys inside the active cache before storing the fresh 30-day schedule
+      const existingKeys = await cache.keys();
+      await Promise.all(
+        existingKeys
+          .filter((req) => !req.url.endsWith(PRAYER_SCHEDULE_KEY))
+          .map((req) => cache.delete(req))
+      );
+
       await cache.put(
         PRAYER_SCHEDULE_KEY,
         new Response(JSON.stringify(payload), {
@@ -139,6 +159,15 @@ export async function sync30DayPrayerScheduleToSw(
     }
   } catch {
     // ignore cache errors in private mode
+  }
+
+  try {
+    localStorage.setItem(
+      PRAYER_SCHEDULE_META_KEY,
+      JSON.stringify({ updatedAt: nowMs, expiresAt, count: events.length })
+    );
+  } catch {
+    // ignore storage quota errors
   }
 
   try {
@@ -154,6 +183,47 @@ export async function sync30DayPrayerScheduleToSw(
   }
 
   return events.length;
+}
+
+/**
+ * Automatically rolls over & self-cleans the 30-day offline prayer schedule:
+ * - Removes expired/old month cache entries automatically so files never pile up
+ * - Regenerates a fresh 30-day schedule whenever < 3 days remain or `force` is true (e.g. on minimize)
+ * - Silently updates the active Web Push schedule if notifications are granted
+ */
+export async function autoMaintainMonthlyPrayerSchedule(
+  loc: SavedPrayerLocation,
+  prefs: WorshipPreferences,
+  isAr: boolean,
+  force = false
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const nowMs = Date.now();
+  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+  let needsRefresh = force;
+  try {
+    const raw = localStorage.getItem(PRAYER_SCHEDULE_META_KEY);
+    if (!raw) {
+      needsRefresh = true;
+    } else {
+      const meta = JSON.parse(raw) as { updatedAt?: number; expiresAt?: number };
+      const expiresAt = typeof meta.expiresAt === 'number' ? meta.expiresAt : 0;
+      const updatedAt = typeof meta.updatedAt === 'number' ? meta.updatedAt : 0;
+      // Avoid redundant writes if refreshed within last 6 hours unless expiring soon
+      if (expiresAt - nowMs < THREE_DAYS_MS) {
+        needsRefresh = true;
+      } else if (force && nowMs - updatedAt < SIX_HOURS_MS) {
+        needsRefresh = false;
+      }
+    }
+  } catch {
+    needsRefresh = true;
+  }
+
+  if (!needsRefresh) return;
+  await refreshExistingWebPushScheduleIfSubscribed(loc, prefs, isAr);
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
