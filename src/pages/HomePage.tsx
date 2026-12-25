@@ -30,7 +30,7 @@ import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { AlZahidInteractiveHero } from '../components/home/AlZahidInteractiveHero';
-import { DailyFaithHeroCard } from '../components/home/DailyFaithHeroCard';
+import { ContinueReadingBanner } from '../components/common/ContinueReadingBanner';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
 import { formatDigits } from '../lib/arabicDigits';
 import { getTodayKey, loadDailyTasksState } from '../lib/dailyTasksService';
@@ -468,12 +468,9 @@ export const HomePage: React.FC = () => {
       />
 
       {/* =====================================================================
-          1B. UNIFIED DAILY FAITH HERO CARD («يومك الإيماني»)
+          1B. CLOUD-SYNCED "CONTINUE WHERE YOU LEFT OFF" RESUME BAR
           ===================================================================== */}
-      <DailyFaithHeroCard
-        livePrayer={livePrayer}
-        hijriFormatted={isAr ? hijri.formattedAr : hijri.formattedEn}
-      />
+      <ContinueReadingBanner maxRecent={4} />
 
       {/* =====================================================================
           2. INTERACTIVE DAILY SANCTUARY («وردك التفاعلي اليوم»)

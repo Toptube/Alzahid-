@@ -199,38 +199,44 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     candidatesRef.current = candidates;
     candidateIdxRef.current = 0;
 
-    // Try cached offline blob URL across all audio buckets first for instant 0-byte offline playback
-    let cachedBlob: string | null = null;
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    let srcToPlay = candidates[0];
     let matchedUrl = candidates[0];
-    for (const candidateUrl of candidates) {
-      const hit = await getCachedAudioObjectUrl(candidateUrl);
-      if (hit) {
-        cachedBlob = hit;
-        matchedUrl = candidateUrl;
-        break;
+
+    if (isOffline) {
+      let cachedBlob: string | null = null;
+      for (const candidateUrl of candidates) {
+        const hit = await getCachedAudioObjectUrl(candidateUrl);
+        if (hit) {
+          cachedBlob = hit;
+          matchedUrl = candidateUrl;
+          break;
+        }
       }
+      if (!cachedBlob) {
+        setIsPlaying(false);
+        setIsLoading(false);
+        setErrorMsg(
+          'هذه السورة غير محفوظة أوفلاين بعد — شغّلها مرة واحدة أثناء الاتصال أو حمّلها للاستماع بدون إنترنت.'
+        );
+        return;
+      }
+      srcToPlay = cachedBlob;
     }
 
-    if (!cachedBlob && typeof navigator !== 'undefined' && !navigator.onLine) {
-      setIsPlaying(false);
-      setIsLoading(false);
-      setErrorMsg('هذه السورة غير محفوظة أوفلاين بعد — شغّلها مرة واحدة أثناء الاتصال أو حمّلها للاستماع بدون إنترنت.');
-      return;
-    }
-
-    audio.src = cachedBlob || matchedUrl;
+    audio.src = srcToPlay;
     audio.load();
 
     try {
       await audio.play();
       setIsPlaying(true);
       setIsLoading(false);
-      if (!cachedBlob && !isDataSaverEnabled()) {
+      if (!isOffline && !isDataSaverEnabled()) {
         void cacheAudioUrlInBackground(matchedUrl);
       }
     } catch {
       // Fallback to next candidate if primary fails (only when online)
-      if (typeof navigator !== 'undefined' && navigator.onLine && candidateIdxRef.current + 1 < candidates.length) {
+      if (!isOffline && candidateIdxRef.current + 1 < candidates.length) {
         candidateIdxRef.current += 1;
         const fallbackUrl = candidates[candidateIdxRef.current];
         audio.src = fallbackUrl;

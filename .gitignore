@@ -8,4 +8,4 @@ coverage/
 .env*
 !.env.example
 .zahed-vapid-keys.json
-
+.zahed-push-subscriptions.json

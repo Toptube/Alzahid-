@@ -151,6 +151,42 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       }
     };
 
+    const logAppNotification = (entry: {
+      id: string;
+      title: string;
+      body: string;
+      prayerKey?: string;
+      createdAt?: number;
+    }) => {
+      try {
+        const key = 'zahed_recent_notifications_v1';
+        const prevRaw = localStorage.getItem(key);
+        const prev = prevRaw
+          ? (JSON.parse(prevRaw) as Array<{
+              id: string;
+              title: string;
+              body: string;
+              prayerKey?: string;
+              createdAt: number;
+              read?: boolean;
+            }>)
+          : [];
+        const nextItem = {
+          id: entry.id,
+          title: entry.title,
+          body: entry.body,
+          prayerKey: entry.prayerKey,
+          createdAt: entry.createdAt || Date.now(),
+          read: false,
+        };
+        const merged = [nextItem, ...prev.filter((x) => x.id !== nextItem.id)].slice(0, 20);
+        localStorage.setItem(key, JSON.stringify(merged));
+        window.dispatchEvent(new CustomEvent('zahed:notification-logged', { detail: nextItem }));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
     const triggerAdhanFromNotificationTap = (prayerKeyRaw: string) => {
       const validKeys: PrayerAlertKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
       const prayerKey = validKeys.includes(prayerKeyRaw as PrayerAlertKey)
@@ -164,17 +200,45 @@ export const WorshipBackgroundScheduler: React.FC = () => {
         prayerKey === 'fajr'
           ? 'الصلاة خير من النوم'
           : 'حيّ على الصلاة، حيّ على الفلاح';
-      emitWorshipBanner(`notif_tap_${prayerKey}_${Date.now()}`, title, body);
-      if (prayerKey === 'fajr') {
-        void playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
-          chainPostDua: prefs.postAdhanDuaAuto,
-        });
-      } else {
-        void playAdhanVoice(prefs.adhanVoiceId, {
-          chainPostDua: prefs.postAdhanDuaAuto,
-          prayerLabelAr: prayerAr,
-        });
-      }
+      const id = `notif_tap_${prayerKey}_${Date.now()}`;
+      logAppNotification({ id, title, body, prayerKey });
+      emitWorshipBanner(id, title, body);
+
+      const startPlayback = async () => {
+        const res =
+          prayerKey === 'fajr'
+            ? await playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
+                chainPostDua: prefs.postAdhanDuaAuto,
+              })
+            : await playAdhanVoice(prefs.adhanVoiceId, {
+                chainPostDua: prefs.postAdhanDuaAuto,
+                prayerLabelAr: prayerAr,
+              });
+        // If browser autoplay policy blocked cold-start audio, arm immediate 1-tap play anywhere on screen
+        if (res === 'blocked') {
+          emitWorshipBanner(
+            `${id}_tap`,
+            title,
+            'اضغط في أي مكان على الشاشة لتشغيل صوت الأذان فوراً'
+          );
+          const resumeOnTap = () => {
+            unlockWorshipBackgroundAudio();
+            if (prayerKey === 'fajr') {
+              void playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
+                chainPostDua: prefs.postAdhanDuaAuto,
+              });
+            } else {
+              void playAdhanVoice(prefs.adhanVoiceId, {
+                chainPostDua: prefs.postAdhanDuaAuto,
+                prayerLabelAr: prayerAr,
+              });
+            }
+          };
+          window.addEventListener('pointerdown', resumeOnTap, { once: true, passive: true });
+        }
+      };
+
+      void startPlayback();
     };
 
     const checkSchedule = () => {
@@ -465,9 +529,26 @@ export const WorshipBackgroundScheduler: React.FC = () => {
     };
 
     const handleSwMessage = (ev: MessageEvent) => {
-      const data = ev.data as { type?: string; prayerKey?: string } | null;
+      const data = ev.data as {
+        type?: string;
+        prayerKey?: string;
+        title?: string;
+        body?: string;
+      } | null;
       if (data?.type === 'TRIGGER_ADHAN_NOW' && data.prayerKey) {
         triggerAdhanFromNotificationTap(data.prayerKey);
+        return;
+      }
+      if (data?.type === 'ZAHED_PUSH_RECEIVED') {
+        logAppNotification({
+          id: `push_${Date.now()}`,
+          title: data.title || 'موسوعة الزاهد الإسلامية',
+          body: data.body || 'تنبيه جديد',
+          prayerKey: data.prayerKey,
+        });
+        if (data.prayerKey && loadWorshipPrefs().adhanEnabled) {
+          triggerAdhanFromNotificationTap(data.prayerKey);
+        }
       }
     };
 

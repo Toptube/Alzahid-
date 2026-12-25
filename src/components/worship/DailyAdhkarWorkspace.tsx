@@ -52,7 +52,6 @@ import {
   toggleSavedWorshipItem,
 } from '../../lib/worshipSavedStore';
 import { WorshipCitySettingsModal, WorshipSanctuaryShell } from './WorshipSanctuaryShell';
-import { TriColorHeartBadge } from './HeartPurificationStage';
 import { IslamicShareCardModal } from './IslamicShareCardModal';
 
 function toArabicDigits(input: string, isAr: boolean): string {
@@ -700,16 +699,6 @@ export const DailyAdhkarWorkspace: React.FC = () => {
     }
   };
 
-  const handleOpenHeartPurification = () => {
-    stopAdhkarAudio();
-    try {
-      sessionStorage.setItem('zahed_tasbih_open_heart_mode', '1');
-    } catch {
-      // ignore
-    }
-    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-  };
-
   const handleResetActive = () => {
     if (!currentItem) return;
     const updated = { ...counts, [currentItem.id]: 0 };
@@ -873,22 +862,6 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleOpenHeartPurification}
-                    title={labels.heartMode}
-                    aria-label={labels.heartMode}
-                    className={`zahed-motion-surface h-7 px-1.5 sm:px-2 rounded-lg border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                      isDark
-                        ? 'bg-[#174d3b]/90 border-[#e8c673]/55 text-[#fae3a0] hover:bg-[#1e5f49]'
-                        : 'bg-[#fbf4e1] border-[#b78f3c]/55 text-[#143d2e] hover:bg-[#f2e4c4]'
-                    }`}
-                  >
-                    <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
-                    <span className="text-[10px] font-extrabold whitespace-nowrap">
-                      {isAr ? 'القلب' : 'Heart'}
-                    </span>
-                  </button>
                   <button
                     type="button"
                     onClick={handleOpenInStudio}
@@ -1110,18 +1083,6 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                         >
                           <CircleDot className="w-3.5 h-3.5" />
                           <span>{labels.openMisbaha}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleOpenHeartPurification}
-                          className={`zahed-motion-surface px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
-                            isDark
-                              ? 'bg-[#123f30] border-[#e8c673]/60 text-[#fae6af]'
-                              : 'bg-[#fbf4e1] border-[#b78f3c]/60 text-[#143d2e]'
-                          }`}
-                        >
-                          <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
-                          <span>{labels.heartMode}</span>
                         </button>
                       </div>
                     )}

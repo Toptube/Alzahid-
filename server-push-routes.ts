@@ -23,12 +23,59 @@ interface StoredPushSubscriptionRecord {
 const VALID_PRAYER_KEYS = new Set<PrayerKey>(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
 const MAX_SUBSCRIPTIONS = 2000;
 const MAX_EVENTS_PER_DEVICE = 160;
-const DISPATCH_WINDOW_MS = 3 * 60 * 1000; // 3-minute delivery window
+const DISPATCH_WINDOW_MS = 5 * 60 * 1000; // 5-minute delivery catch-up window
 const SUBSCRIPTIONS = new Map<string, StoredPushSubscriptionRecord>();
 const TEST_PUSH_RATE_LIMIT = new Map<string, number>();
 const TEST_PUSH_COOLDOWN_MS = 8_000;
 
 const LOCAL_VAPID_FILE = path.resolve(process.cwd(), '.zahed-vapid-keys.json');
+const LOCAL_SUBS_FILE = path.resolve(process.cwd(), '.zahed-push-subscriptions.json');
+
+function loadPersistedSubscriptionsFromDisk(): void {
+  try {
+    if (!fs.existsSync(LOCAL_SUBS_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(LOCAL_SUBS_FILE, 'utf8')) as Array<{
+      subscription?: unknown;
+      events?: unknown;
+      firedIds?: unknown;
+      updatedAt?: unknown;
+    }>;
+    if (!Array.isArray(raw)) return;
+    const now = Date.now();
+    for (const item of raw) {
+      const sub = validatePushSubscription(item?.subscription);
+      if (!sub) continue;
+      const updatedAt = typeof item.updatedAt === 'number' ? item.updatedAt : now;
+      if (now - updatedAt > 35 * 24 * 60 * 60 * 1000) continue;
+      const events = validateScheduledEvents(item.events);
+      const firedArr = Array.isArray(item.firedIds)
+        ? item.firedIds.filter((x): x is string => typeof x === 'string').slice(-200)
+        : [];
+      SUBSCRIPTIONS.set(sub.endpoint, {
+        subscription: sub,
+        events,
+        firedIds: new Set(firedArr),
+        updatedAt,
+      });
+    }
+  } catch {
+    // ignore corrupt/unreadable subscription store
+  }
+}
+
+function savePersistedSubscriptionsToDisk(): void {
+  try {
+    const serialized = Array.from(SUBSCRIPTIONS.values()).map((rec) => ({
+      subscription: rec.subscription,
+      events: rec.events,
+      firedIds: Array.from(rec.firedIds).slice(-200),
+      updatedAt: rec.updatedAt,
+    }));
+    fs.writeFileSync(LOCAL_SUBS_FILE, JSON.stringify(serialized), { mode: 0o600 });
+  } catch {
+    // ignore read-only FS errors
+  }
+}
 
 function loadOrCreatePersistentVapidKeys(): {
   publicKey: string;
@@ -192,6 +239,7 @@ export function registerPrayerPushRoutes(app: Express): void {
   try {
     keys = loadOrCreatePersistentVapidKeys();
     webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
+    loadPersistedSubscriptionsFromDisk();
   } catch (err) {
     console.error('[Al-Zahid Push] VAPID setup skipped:', err instanceof Error ? err.message : err);
     return;
@@ -234,6 +282,7 @@ export function registerPrayerPushRoutes(app: Express): void {
       firedIds: existing ? existing.firedIds : new Set<string>(),
       updatedAt: Date.now(),
     });
+    savePersistedSubscriptionsToDisk();
 
     res.json({
       ok: true,
@@ -311,18 +360,21 @@ export function registerPrayerPushRoutes(app: Express): void {
       return;
     }
     SUBSCRIPTIONS.delete(endpoint);
+    savePersistedSubscriptionsToDisk();
     res.json({ ok: true });
   });
 
-  // 5. Lightweight 30-second background dispatcher for due prayer push alerts
+  // 5. Lightweight 15-second background dispatcher for due prayer push alerts
   const dispatchDuePrayerPushes = async () => {
     if (SUBSCRIPTIONS.size === 0) return;
     const now = Date.now();
+    let dirty = false;
 
     for (const [endpoint, record] of SUBSCRIPTIONS.entries()) {
       // Prune stale subscriptions older than 35 days
       if (now - record.updatedAt > 35 * 24 * 60 * 60 * 1000) {
         SUBSCRIPTIONS.delete(endpoint);
+        dirty = true;
         continue;
       }
 
@@ -335,6 +387,7 @@ export function registerPrayerPushRoutes(app: Express): void {
 
       for (const ev of dueEvents) {
         record.firedIds.add(ev.id);
+        dirty = true;
         const payload = JSON.stringify({
           title: ev.title,
           body: ev.body,
@@ -352,6 +405,7 @@ export function registerPrayerPushRoutes(app: Express): void {
           const statusCode = (err as { statusCode?: number })?.statusCode;
           if (statusCode === 404 || statusCode === 410) {
             SUBSCRIPTIONS.delete(endpoint);
+            dirty = true;
             break;
           }
         }
@@ -361,11 +415,16 @@ export function registerPrayerPushRoutes(app: Express): void {
       if (record.firedIds.size > 400) {
         const recent = Array.from(record.firedIds).slice(-150);
         record.firedIds = new Set(recent);
+        dirty = true;
       }
+    }
+
+    if (dirty) {
+      savePersistedSubscriptionsToDisk();
     }
   };
 
   setInterval(() => {
     void dispatchDuePrayerPushes();
-  }, 30_000);
+  }, 15_000);
 }

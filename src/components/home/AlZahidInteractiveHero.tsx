@@ -29,6 +29,7 @@ import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import { CATALOG_STATS } from '../../data/catalogStats';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
+import { openDailyFaithModal } from './DailyFaithHeroCard';
 const openFounderLetterModal = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('zahed:open-founder-letter'));
@@ -2120,6 +2121,49 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
               >
                 <WhiteEnvelopeGreenHeartIcon className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-xs" />
+              </button>
+              <button
+                type="button"
+                onClick={openDailyFaithModal}
+                aria-label={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
+                title={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
+                className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
+              >
+                <svg
+                  viewBox="0 0 36 36"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-xs"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="3.5"
+                    y="6"
+                    width="29"
+                    height="24"
+                    rx="5"
+                    fill="#0F4C3A"
+                    stroke="#D9A84E"
+                    strokeWidth="1.8"
+                  />
+                  <rect
+                    x="6.5"
+                    y="9"
+                    width="23"
+                    height="18"
+                    rx="3"
+                    fill="#145E48"
+                    stroke="#F4D78B"
+                    strokeWidth="0.9"
+                    strokeOpacity="0.65"
+                  />
+                  <path
+                    d="M19.8 12.6C16.8 13 14.8 15.6 15.2 18.6C15.6 21.6 18.3 23.6 21.3 23.2C22.8 23 24.1 22.1 24.9 20.9C23.1 21.1 21.4 19.9 21 18C20.6 16.1 21.6 14.2 23.2 13.4C22.2 12.7 21 12.4 19.8 12.6Z"
+                    fill="#F5D37A"
+                  />
+                  <circle cx="11.5" cy="14" r="1.4" fill="#F5D37A" />
+                  <path d="M10.5 22.5H16.5" stroke="#FAF2DC" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
               </button>
             </div>
 

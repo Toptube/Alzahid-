@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,11 +10,20 @@ import {
   Pause,
   Play,
   Radio,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
 import { ALL_STATIONS } from '../../data/radio/stations';
 import { formatDigits } from '../../lib/arabicDigits';
+import { getHijriDateInfo } from '../../lib/hijriCalendarService';
+import {
+  calculatePrayerTimesOffline,
+  formatPrayerHour,
+  getDatePartsInOffset,
+  loadSavedPrayerLocation,
+  resolveActivePrayerContext,
+} from '../../lib/prayerTimesService';
 import {
   subscribeReadingProgress,
   type ReadingProgressItem,
@@ -30,19 +39,25 @@ import {
 const MUSHAF_KHATMAH_KEY = 'zahid_mushaf_khatmah_v1';
 const MUSHAF_PAGE_KEY = 'zahid_mushaf_page_v1';
 
+export const OPEN_DAILY_FAITH_EVENT = 'zahed:open-daily-faith';
+
+export function openDailyFaithModal(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(OPEN_DAILY_FAITH_EVENT));
+  }
+}
+
 interface DailyWirdSnapshot {
   pagesReadToday: number;
   dailyGoalPages: number;
   lastPage: number;
-  streakDays: number;
 }
 
 function readDailyWirdSnapshot(): DailyWirdSnapshot {
   const today = new Date().toISOString().slice(0, 10);
   let lastPage = 1;
   try {
-    const rawPage = localStorage.getItem(MUSHAF_PAGE_KEY);
-    const parsedPage = Number(rawPage);
+    const parsedPage = Number(localStorage.getItem(MUSHAF_PAGE_KEY));
     if (Number.isFinite(parsedPage) && parsedPage >= 1 && parsedPage <= 604) {
       lastPage = parsedPage;
     }
@@ -58,52 +73,37 @@ function readDailyWirdSnapshot(): DailyWirdSnapshot {
         pagesReadToday: number;
         dailyGoalPages: number;
         lastPage: number;
-        streakDays: number;
       }>;
       const isNewDay = Boolean(parsed.todayDate && parsed.todayDate !== today);
-      const goal = Math.max(1, Number(parsed.dailyGoalPages) || 20);
-      const readToday = isNewDay ? 0 : Math.max(0, Number(parsed.pagesReadToday) || 0);
-      const savedPage =
-        Number.isFinite(parsed.lastPage) && (parsed.lastPage || 0) >= 1
-          ? Number(parsed.lastPage)
-          : lastPage;
-      const streak =
-        isNewDay && (parsed.pagesReadToday || 0) === 0
-          ? 0
-          : Math.max(0, Number(parsed.streakDays) || 0);
       return {
-        pagesReadToday: readToday,
-        dailyGoalPages: goal,
-        lastPage: savedPage,
-        streakDays: streak,
+        pagesReadToday: isNewDay ? 0 : Math.max(0, Number(parsed.pagesReadToday) || 0),
+        dailyGoalPages: Math.max(1, Number(parsed.dailyGoalPages) || 20),
+        lastPage:
+          Number.isFinite(parsed.lastPage) && (parsed.lastPage || 0) >= 1
+            ? Number(parsed.lastPage)
+            : lastPage,
       };
     }
   } catch {
     // ignore
   }
 
-  return {
-    pagesReadToday: 0,
-    dailyGoalPages: 20,
-    lastPage,
-    streakDays: 0,
-  };
+  return { pagesReadToday: 0, dailyGoalPages: 20, lastPage };
 }
 
-export interface DailyFaithHeroCardProps {
-  livePrayer: {
-    cityLabel: string;
-    nextName: string;
-    nextTime: string;
-    countdown: string;
-  };
-  hijriFormatted: string;
-}
+const PRAYER_TITLES: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', { ar: string; en: string }> = {
+  fajr: { ar: 'الفجر', en: 'Fajr' },
+  dhuhr: { ar: 'الظهر', en: 'Dhuhr' },
+  asr: { ar: 'العصر', en: 'Asr' },
+  maghrib: { ar: 'المغرب', en: 'Maghrib' },
+  isha: { ar: 'العشاء', en: 'Isha' },
+};
 
-export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
-  livePrayer,
-  hijriFormatted,
-}) => {
+/**
+ * Dismissible «يومك الإيماني» Modal Card — opened cleanly from the icon next to the
+ * Founder Envelope or from Al-Zahid Floating Orb without cluttering the landing page.
+ */
+export const DailyFaithModal: React.FC = () => {
   const { lang, navigate, navigateByHref } = useApp();
   const isAr = lang === 'ar';
   const DirArrow = isAr ? ArrowLeft : ArrowRight;
@@ -117,6 +117,8 @@ export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
     togglePlayPause,
   } = useBackgroundAudio();
 
+  const [open, setOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(() => new Date());
   const [wird, setWird] = useState<DailyWirdSnapshot>(() => readDailyWirdSnapshot());
   const [recentItems, setRecentItems] = useState<ReadingProgressItem[]>([]);
   const [worshipAudio, setWorshipAudio] = useState<WorshipAudioUiState>({
@@ -125,31 +127,83 @@ export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
   });
 
   useEffect(() => {
+    const handleOpen = () => {
+      setNowTick(new Date());
+      setWird(readDailyWirdSnapshot());
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_DAILY_FAITH_EVENT, handleOpen);
+    return () => window.removeEventListener(OPEN_DAILY_FAITH_EVENT, handleOpen);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
     const unsubProgress = subscribeReadingProgress(setRecentItems);
     const unsubWorship = subscribeWorshipAudioState(setWorshipAudio);
-    const syncWird = () => setWird(readDailyWirdSnapshot());
-    window.addEventListener('focus', syncWird);
-    window.addEventListener('storage', syncWird);
+    const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       unsubProgress();
       unsubWorship();
-      window.removeEventListener('focus', syncWird);
-      window.removeEventListener('storage', syncWird);
+      window.clearInterval(timer);
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [open]);
+
+  const livePrayer = useMemo(() => {
+    const loc = loadSavedPrayerLocation();
+    const ctx = resolveActivePrayerContext(loc, nowTick);
+    const sched = calculatePrayerTimesOffline(
+      nowTick,
+      ctx.lat,
+      ctx.lng,
+      ctx.tzOffset,
+      ctx.method,
+      ctx.asrSchool
+    );
+    const { hoursFloat } = getDatePartsInOffset(nowTick, ctx.tzOffset);
+    const order: Array<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'> = [
+      'fajr',
+      'dhuhr',
+      'asr',
+      'maghrib',
+      'isha',
+    ];
+    let nextKey: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' = 'fajr';
+    let diffH = 24 - hoursFloat + sched.fajr;
+    for (const k of order) {
+      if (sched[k] > hoursFloat) {
+        nextKey = k;
+        diffH = sched[k] - hoursFloat;
+        break;
+      }
+    }
+    const remH = Math.floor(diffH);
+    const remM = Math.floor((diffH - remH) * 60);
+    return {
+      cityLabel: isAr ? ctx.cityLabelAr : ctx.cityLabelEn,
+      nextName: isAr ? PRAYER_TITLES[nextKey].ar : PRAYER_TITLES[nextKey].en,
+      nextTime: formatPrayerHour(sched[nextKey], isAr),
+      countdown: isAr
+        ? `بعد ${formatDigits(remH, true)} س ${formatDigits(remM, true)} د`
+        : `in ${remH}h ${remM}m`,
+    };
+  }, [nowTick, isAr]);
+
+  const hijri = useMemo(() => getHijriDateInfo(nowTick), [nowTick]);
+
+  if (!open) return null;
 
   const primaryResume = recentItems[0] || null;
-  const secondaryResume = recentItems.slice(1, 3);
-
   const wirdPct = Math.min(
     100,
     Math.round((wird.pagesReadToday / Math.max(1, wird.dailyGoalPages)) * 100)
   );
-
-  const isMorningPeriod = (() => {
-    const h = new Date().getHours();
-    return h >= 4 && h < 15;
-  })();
+  const hourNow = nowTick.getHours();
+  const isMorningPeriod = hourNow >= 4 && hourNow < 15;
 
   const isQuranActive = Boolean(bgQuranTrack && bgIsPlaying);
   const isRadioActive = Boolean(bgRadioTrack && bgIsPlaying);
@@ -163,14 +217,14 @@ export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
       togglePlayPause();
       return;
     }
-    const isFriday = new Date().getDay() === 5;
+    const isFriday = nowTick.getDay() === 5;
     startTrack({
       surahNumber: isFriday ? 18 : 67,
       reciterNameAr: 'الشيخ محمود خليل الحصري',
       reciterNameEn: 'Sheikh Mahmoud Khalil Al-Husary',
       baseServers: [
-        'https://server13.mp3quran.net/husr/',
         'https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/',
+        'https://server13.mp3quran.net/husr/',
       ],
     });
   };
@@ -191,78 +245,95 @@ export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
       return;
     }
     const cairoStation =
-      ALL_STATIONS.find((s) => s.id === 'cairo-quran') || ALL_STATIONS[0];
+      ALL_STATIONS.find((s) => s.id === 'cairo-quran-official') || ALL_STATIONS[0];
+    const urls = [cairoStation.url, cairoStation.backupUrl].filter(
+      (u): u is string => Boolean(u)
+    );
     startRadioTrack({
       stationId: cairoStation.id,
       nameAr: cairoStation.names.ar,
       nameEn: cairoStation.names.en,
       subtitleAr: 'بث إذاعي مباشر في الخلفية',
       subtitleEn: 'Live Quran Radio',
-      streamUrls: [cairoStation.url],
+      streamUrls: urls,
       isLive: true,
     });
   };
 
   return (
-    <section
-      aria-label={isAr ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Summary'}
-      className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-xs overflow-hidden"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-xs"
+      onClick={() => setOpen(false)}
     >
-      {/* Top Editorial Header Strip */}
-      <div className="px-4 sm:px-6 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-baseline justify-between gap-2 bg-[var(--bg-canvas)]/55">
-        <h2 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-          {isAr ? 'يومك الإيماني' : 'Your Daily Faith'}
-        </h2>
-        <p className="text-xs font-medium text-[var(--text-secondary)]">
-          {hijriFormatted}
-          <span className="mx-1.5 text-[var(--text-muted)]">·</span>
-          <span>{livePrayer.cityLabel}</span>
-        </p>
-      </div>
-
-      {/* 3-Column Serene Summary Row (Clean Hairline Dividers, Zero Box-in-Box) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:rtl:divide-x-reverse divide-[var(--border-hairline)]">
-        {/* Column 1: Next Prayer & Live Countdown */}
-        <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
-          <div className="space-y-1.5">
-            <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{isAr ? 'الصلاة القادمة' : 'Next Prayer'}</span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2 pt-0.5">
-              <span className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
-                {livePrayer.nextName}
-              </span>
-              <span
-                dir="ltr"
-                className="font-editorial text-xl sm:text-2xl font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums"
-              >
-                {livePrayer.nextTime}
-              </span>
-            </div>
-            <p className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
-              {livePrayer.countdown}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+      >
+        {/* Header */}
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--zahed-petrol)] dark:bg-[#0c2824] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-editorial text-lg sm:text-xl font-bold text-white leading-tight">
+              {isAr ? 'يومك الإيماني' : 'Your Daily Faith'}
+            </h2>
+            <p className="text-[11px] text-[var(--zahed-gold)] truncate mt-0.5">
+              {isAr ? hijri.formattedAr : hijri.formattedEn} · {livePrayer.cityLabel}
             </p>
           </div>
-
           <button
             type="button"
-            onClick={() =>
-              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' })
-            }
-            className="min-h-[36px] self-start text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            onClick={() => setOpen(false)}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
-            <span>{isAr ? 'مواقيت الصلاة والأذان' : 'Prayer Times & Adhan'}</span>
-            <DirArrow className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Column 2: Today's Quran Wird Progress */}
-        <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
-          <div className="space-y-2">
+        {/* Clean Hairline Rows */}
+        <div className="divide-y divide-[var(--border-hairline)]">
+          {/* 1. Next Prayer */}
+          <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{isAr ? 'الصلاة القادمة' : 'Next Prayer'}</span>
+              </div>
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-editorial text-xl font-bold text-[var(--text-primary)]">
+                  {livePrayer.nextName}
+                </span>
+                <span
+                  dir="ltr"
+                  className="font-editorial text-xl font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums"
+                >
+                  {livePrayer.nextTime}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                {livePrayer.countdown}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' });
+              }}
+              className="min-h-[38px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <span>{isAr ? 'المواقيت' : 'Prayers'}</span>
+              <DirArrow className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* 2. Daily Quran Wird */}
+          <div className="p-4 sm:p-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <BookOpen className="w-3.5 h-3.5" />
                 <span>{isAr ? 'وردك القرآني اليوم' : "Today's Quran Wird"}</span>
               </span>
               <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
@@ -271,192 +342,119 @@ export const DailyFaithHeroCard: React.FC<DailyFaithHeroCardProps> = ({
                   : `${wird.pagesReadToday} / ${wird.dailyGoalPages} p`}
               </span>
             </div>
-
             <div className="w-full h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
               <div
                 className="h-full rounded-full bg-[var(--zahed-petrol)] dark:bg-[var(--zahed-gold)] transition-all duration-300"
                 style={{ width: `${wirdPct}%` }}
               />
             </div>
-
-            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {wird.pagesReadToday >= wird.dailyGoalPages
-                ? isAr
-                  ? 'أتممت وردك اليوم — تقبّل الله طاعتك'
-                  : 'Daily goal completed — May Allah accept it'
-                : isAr
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                {isAr
                   ? `آخر صفحة: ${formatDigits(wird.lastPage, true)} · المنجز ${formatDigits(wirdPct, true)}٪`
-                  : `Last page: ${wird.lastPage} · ${wirdPct}% complete`}
-            </p>
+                  : `Last page: ${wird.lastPage} · ${wirdPct}%`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+                }}
+                className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{isAr ? 'افتح المصحف الآن' : 'Open Mushaf'}</span>
+                <DirArrow className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate({ view: 'encyclopedia', slug: 'quran' })}
-            className="min-h-[36px] self-start text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-          >
-            <span>
-              {isAr
-                ? `افتح المصحف (ص ${formatDigits(wird.lastPage, true)})`
-                : `Open Mushaf (p. ${wird.lastPage})`}
-            </span>
-            <DirArrow className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Column 3: Continue Where You Left Off */}
-        <div className="p-4 sm:p-5 flex flex-col justify-between gap-3">
-          {primaryResume ? (
-            <>
-              <div className="space-y-1 min-w-0">
+          {/* 3. Continue Where You Left Off */}
+          {primaryResume && (
+            <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
                 <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 shrink-0" />
+                  <History className="w-3.5 h-3.5" />
                   <span>{isAr ? 'أكمل من حيث توقفت' : 'Continue Reading'}</span>
                 </div>
-                <div className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] truncate pt-0.5">
+                <div className="font-editorial text-base font-bold text-[var(--text-primary)] truncate">
                   {isAr ? primaryResume.titleAr : primaryResume.titleEn}
                 </div>
-                {(isAr ? primaryResume.subtitleAr : primaryResume.subtitleEn) && (
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
-                    {isAr ? primaryResume.subtitleAr : primaryResume.subtitleEn}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigateByHref(primaryResume.routePath)}
-                  className="min-h-[36px] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <span>{isAr ? 'متابعة الآن' : 'Resume Now'}</span>
-                  <DirArrow className="w-3.5 h-3.5" />
-                </button>
-
-                {secondaryResume.length > 0 && (
-                  <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                    {secondaryResume.map((item) => (
-                      <button
-                        key={item.sectionId}
-                        type="button"
-                        onClick={() => navigateByHref(item.routePath)}
-                        className="hover:text-[var(--text-primary)] hover:underline truncate max-w-[115px] cursor-pointer"
-                      >
-                        {isAr ? item.titleAr : item.titleEn}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-1">
-                <div className="text-xs font-bold text-[var(--accent-secondary)] inline-flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isAr ? 'أكمل من حيث توقفت' : 'Continue Reading'}</span>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed pt-0.5">
-                  {isAr
-                    ? 'يُحفظ موضع قراءتك في المصحف والأذكار والمكتبة تلقائياً لتعود إليه بلمسة واحدة.'
-                    : 'Your reading spot across Quran, Adhkar, and Library saves automatically.'}
-                </p>
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' })
-                }
-                className="min-h-[36px] self-start text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => {
+                  setOpen(false);
+                  navigateByHref(primaryResume.routePath);
+                }}
+                className="min-h-[38px] px-3 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
-                <span>
-                  {isAr
-                    ? isMorningPeriod
-                      ? 'ابدأ أذكار الصباح'
-                      : 'ابدأ أذكار المساء'
-                    : isMorningPeriod
-                      ? 'Start Morning Adhkar'
-                      : 'Start Evening Adhkar'}
-                </span>
+                <span>{isAr ? 'متابعة' : 'Resume'}</span>
                 <DirArrow className="w-3.5 h-3.5" />
               </button>
-            </>
+            </div>
           )}
+
+          {/* 4. Quick Background Audio Launchers */}
+          <div className="p-4 sm:p-5 bg-[var(--bg-canvas)]/55 space-y-2.5">
+            <div className="text-xs font-bold text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+              <Headphones className="w-3.5 h-3.5 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
+              <span>{isAr ? 'استماع سريع في الخلفية:' : 'Quick Background Audio:'}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleToggleBgQuran}
+                className={`min-h-[40px] px-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  isQuranActive
+                    ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-white dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                }`}
+              >
+                {isQuranActive ? (
+                  <Pause className="w-3.5 h-3.5 fill-current shrink-0" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-[var(--zahed-gold)]" />
+                )}
+                <span>{isAr ? 'قرآن' : 'Quran'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleBgAdhkar}
+                className={`min-h-[40px] px-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  isAdhkarActive
+                    ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-white dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                }`}
+              >
+                {isAdhkarActive ? (
+                  <Pause className="w-3.5 h-3.5 fill-current shrink-0" />
+                ) : (
+                  <MoonStar className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-[var(--zahed-gold)]" />
+                )}
+                <span>{isAr ? 'الأذكار' : 'Adhkar'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleBgRadio}
+                className={`min-h-[40px] px-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  isRadioActive
+                    ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-white dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
+                }`}
+              >
+                {isRadioActive ? (
+                  <Pause className="w-3.5 h-3.5 fill-current shrink-0" />
+                ) : (
+                  <Radio className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-[var(--zahed-gold)]" />
+                )}
+                <span>{isAr ? 'الراديو' : 'Radio'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-
-      {/* Clean Hairline Footer Strip: 1-Tap Background Audio Launchers */}
-      <div className="px-4 sm:px-6 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="text-xs font-bold text-[var(--text-secondary)] inline-flex items-center gap-1.5 shrink-0">
-          <Headphones className="w-3.5 h-3.5 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
-          <span>
-            {isAr
-              ? 'تشغيل صوتي في الخلفية أثناء التصفح:'
-              : 'Listen in background while browsing:'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleToggleBgQuran}
-            className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
-              isQuranActive
-                ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-            }`}
-          >
-            {isQuranActive ? (
-              <Pause className="w-3.5 h-3.5 shrink-0 fill-current" />
-            ) : (
-              <Play className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
-            )}
-            <span>{isAr ? 'تلاوة قرآن' : 'Quran'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleBgAdhkar}
-            className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
-              isAdhkarActive
-                ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-            }`}
-          >
-            {isAdhkarActive ? (
-              <Pause className="w-3.5 h-3.5 shrink-0 fill-current" />
-            ) : (
-              <MoonStar className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
-            )}
-            <span>
-              {isAr
-                ? isMorningPeriod
-                  ? 'أذكار الصباح'
-                  : 'أذكار المساء'
-                : isMorningPeriod
-                  ? 'Morning Adhkar'
-                  : 'Evening Adhkar'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleBgRadio}
-            className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
-              isRadioActive
-                ? 'border-[var(--zahed-petrol)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:border-[var(--zahed-gold)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-            }`}
-          >
-            {isRadioActive ? (
-              <Pause className="w-3.5 h-3.5 shrink-0 fill-current" />
-            ) : (
-              <Radio className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
-            )}
-            <span>{isAr ? 'راديو القرآن' : 'Quran Radio'}</span>
-          </button>
-        </div>
-      </div>
-    </section>
+    </div>
   );
 };
