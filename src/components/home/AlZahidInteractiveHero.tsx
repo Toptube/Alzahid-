@@ -29,7 +29,6 @@ import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import { CATALOG_STATS } from '../../data/catalogStats';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
-import { openDailyFaithModal } from './DailyFaithHeroCard';
 const openFounderLetterModal = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('zahed:open-founder-letter'));
@@ -2124,7 +2123,10 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               </button>
               <button
                 type="button"
-                onClick={openDailyFaithModal}
+                onClick={() => {
+                  (window as unknown as { __zahedPendingDailyFaithOpen?: boolean }).__zahedPendingDailyFaithOpen = true;
+                  window.dispatchEvent(new Event('zahed:open-daily-faith'));
+                }}
                 aria-label={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
                 title={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
                 className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"

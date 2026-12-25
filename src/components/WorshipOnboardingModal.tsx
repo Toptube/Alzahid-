@@ -64,7 +64,6 @@ import {
   saveZahidOrbPrefs,
   supportsDesktopFloatingOrb,
   type ZahidOrbPrefs,
-  type ZahidOrbVisibilityMode,
 } from '../lib/zahidOrbSettings';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
@@ -782,8 +781,8 @@ export const WorshipOnboardingModal: React.FC = () => {
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
                   {isAr
-                    ? 'ظهور «جوهرة الزاهد» بالخلفية بعد التصغير / الإغلاق لضمان الإشعارات'
-                    : 'Keep Al-Zahid Orb active in background for reliable alerts'}
+                    ? 'تفعيل «جوهرة الزاهد» العائمة (الاختصارات والراديو السريع)'
+                    : 'Enable Al-Zahid Floating Orb (Quick Bar & Mini Radio)'}
                 </div>
               </div>
               <input
@@ -792,56 +791,14 @@ export const WorshipOnboardingModal: React.FC = () => {
                 onChange={(e) =>
                   updateOrbPrefs({
                     enabled: e.target.checked,
-                    minimizeToOrbOnClose: e.target.checked,
                   })
                 }
                 className="mt-0.5 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
               />
             </label>
 
-            {orbPrefs.enabled && (
+            {orbPrefs.enabled && canUseDesktopPip && (
               <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]/70">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
-                  {isAr ? 'وضع الظهور:' : 'Visibility Mode:'}
-                </div>
-                {(
-                  [
-                    {
-                      id: 'always' as ZahidOrbVisibilityMode,
-                      ar: 'في الحالتين (أثناء التطبيق + بعد التصغير / الإغلاق)',
-                      en: 'Both (in-app + after minimize / close)',
-                    },
-                    {
-                      id: 'background_only' as ZahidOrbVisibilityMode,
-                      ar: 'بعد التصغير أو الإغلاق فقط (مخفية أثناء تصفح التطبيق)',
-                      en: 'After minimize / close only (hidden while browsing)',
-                    },
-                    {
-                      id: 'in_app_only' as ZahidOrbVisibilityMode,
-                      ar: 'أثناء فتح التطبيق فقط',
-                      en: 'While inside the app only',
-                    },
-                  ] as const
-                ).map((opt) => (
-                  <label
-                    key={opt.id}
-                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors ${
-                      orbPrefs.visibilityMode === opt.id
-                        ? 'border-[var(--zahed-gold)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="zahed-orb-visibility"
-                      checked={orbPrefs.visibilityMode === opt.id}
-                      onChange={() => updateOrbPrefs({ visibilityMode: opt.id })}
-                      className="w-3.5 h-3.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
-                    />
-                    <span className="leading-snug">{isAr ? opt.ar : opt.en}</span>
-                  </label>
-                ))}
-
                 {canUseDesktopPip && (
                   <div className="pt-1 space-y-1.5">
                     <button

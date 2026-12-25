@@ -28,8 +28,6 @@ import {
 } from './lib/globalAudioCoordinator';
 import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
-import { WorshipBackgroundScheduler } from './components/worship/WorshipBackgroundScheduler';
-import { FcmNotificationsManager } from './components/FcmNotificationsManager';
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
@@ -83,6 +81,20 @@ const FounderMessageModal = lazyWithRetry(
 const WelcomeAuthModal = lazyWithRetry(
   () => import('./components/account/WelcomeAuthModal').then((m) => ({ default: m.WelcomeAuthModal })),
   { retries: 2, silentFallback: true, label: 'WelcomeAuth' }
+);
+const WorshipBackgroundScheduler = lazyWithRetry(
+  () =>
+    import('./components/worship/WorshipBackgroundScheduler').then((m) => ({
+      default: m.WorshipBackgroundScheduler,
+    })),
+  { retries: 2, silentFallback: true, label: 'WorshipBackgroundScheduler' }
+);
+const FcmNotificationsManager = lazyWithRetry(
+  () =>
+    import('./components/FcmNotificationsManager').then((m) => ({
+      default: m.FcmNotificationsManager,
+    })),
+  { retries: 2, silentFallback: true, label: 'FcmNotificationsManager' }
 );
 
 const RouteLoadingFallback: React.FC = () => (
@@ -274,6 +286,8 @@ const DeferredBootModals: React.FC = () => {
   return (
     <SilentWidgetBoundary widgetName="BootModals">
       <Suspense fallback={null}>
+        <WorshipBackgroundScheduler />
+        <FcmNotificationsManager />
         <FounderMessageModal />
         <WelcomeAuthModal />
       </Suspense>
@@ -291,8 +305,6 @@ export default function App() {
               <AppProvider>
                 <BackgroundAudioProvider>
                   <ArabicDigitsGuard />
-                  <WorshipBackgroundScheduler />
-                  <FcmNotificationsManager />
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>

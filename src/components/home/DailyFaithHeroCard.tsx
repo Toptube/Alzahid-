@@ -128,10 +128,16 @@ export const DailyFaithModal: React.FC = () => {
 
   useEffect(() => {
     const handleOpen = () => {
+      delete (window as unknown as { __zahedPendingDailyFaithOpen?: boolean })
+        .__zahedPendingDailyFaithOpen;
       setNowTick(new Date());
       setWird(readDailyWirdSnapshot());
       setOpen(true);
     };
+    const win = window as unknown as { __zahedPendingDailyFaithOpen?: boolean };
+    if (win.__zahedPendingDailyFaithOpen) {
+      handleOpen();
+    }
     window.addEventListener(OPEN_DAILY_FAITH_EVENT, handleOpen);
     return () => window.removeEventListener(OPEN_DAILY_FAITH_EVENT, handleOpen);
   }, []);

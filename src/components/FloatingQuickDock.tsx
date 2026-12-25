@@ -26,9 +26,7 @@ import {
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { ALL_STATIONS } from '../data/radio/stations';
 import { OFFICIAL_LOGO_AR_SRC, OFFICIAL_LOGO_EN_SRC } from './BrandMark';
-import { openDailyFaithModal } from './home/DailyFaithHeroCard';
-import { TriColorHeartBadge } from './worship/HeartPurificationStage';
-import { openPermissionsSetupWizard } from './WorshipOnboardingModal';
+import { TriColorHeartBadge } from './worship/TriColorHeartBadge';
 import {
   getUnifiedRecitersSync,
   hydrateLiveMp3QuranReciters,
@@ -50,10 +48,7 @@ import {
   type WorshipAudioUiState,
 } from '../lib/worshipAudioEngine';
 import {
-  exitMinimizedOrbMode,
-  isMinimizedToOrb,
   loadZahidOrbPrefs,
-  subscribeMinimizedOrbMode,
   subscribeZahidOrbPrefs,
   type ZahidOrbPrefs,
 } from '../lib/zahidOrbSettings';
@@ -314,8 +309,6 @@ export const FloatingQuickDock: React.FC = () => {
   });
 
   const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
-  const [minimizedToOrb, setMinimizedToOrb] = useState<boolean>(() => isMinimizedToOrb());
-  const [orbCatchPulse, setOrbCatchPulse] = useState(false);
 
   const [notifications, setNotifications] = useState<LoggedNotificationItem[]>(() =>
     loadRecentNotifications()
@@ -326,18 +319,6 @@ export const FloatingQuickDock: React.FC = () => {
     const unsubWorship = subscribeWorshipAudioState(setWorshipState);
     const unsubReciters = subscribeReciterCatalog(() => setCatalogTick((t) => t + 1));
     const unsubOrbPrefs = subscribeZahidOrbPrefs(setOrbPrefs);
-    let pulseTimer: number | null = null;
-    const unsubMinimized = subscribeMinimizedOrbMode((val) => {
-      setMinimizedToOrb(val);
-      if (val) {
-        setExpanded(false);
-        setSubPanel('none');
-        setIsIdleTucked(false);
-        setOrbCatchPulse(true);
-        if (pulseTimer !== null) window.clearTimeout(pulseTimer);
-        pulseTimer = window.setTimeout(() => setOrbCatchPulse(false), 650);
-      }
-    });
     void hydrateLiveMp3QuranReciters();
 
     const syncNotifs = () => setNotifications(loadRecentNotifications());
@@ -345,26 +326,13 @@ export const FloatingQuickDock: React.FC = () => {
     window.addEventListener('storage', syncNotifs);
 
     return () => {
-      if (pulseTimer !== null) window.clearTimeout(pulseTimer);
       unsubWorship();
       unsubReciters();
       unsubOrbPrefs();
-      unsubMinimized();
       window.removeEventListener('zahed:notification-logged', syncNotifs);
       window.removeEventListener('storage', syncNotifs);
     };
   }, []);
-
-  useEffect(() => {
-    if (!minimizedToOrb) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        exitMinimizedOrbMode();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [minimizedToOrb]);
 
   const reciterChoices = useMemo<ReciterChoice[]>(() => {
     void catalogTick;
@@ -543,14 +511,11 @@ export const FloatingQuickDock: React.FC = () => {
   }, [orbPos]);
 
   // SAFE conditional returns — strictly AFTER all hooks!
-  if (!minimizedToOrb && !orbPrefs.enabled) {
-    return null;
-  }
-  if (!minimizedToOrb && orbPrefs.visibilityMode === 'background_only' && !activeMode) {
+  if (!orbPrefs.enabled) {
     return null;
   }
   const isInsideQuranMushaf = route.view === 'encyclopedia' && route.slug === 'quran';
-  if (!minimizedToOrb && isInsideQuranMushaf && !activeMode) {
+  if (isInsideQuranMushaf && !activeMode) {
     return null;
   }
 
@@ -606,7 +571,6 @@ export const FloatingQuickDock: React.FC = () => {
   const handleOpenSourceScreen = () => {
     setExpanded(false);
     setSubPanel('none');
-    exitMinimizedOrbMode();
     if (activeMode === 'quran') {
       navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
     } else if (activeMode === 'radio') {
@@ -700,12 +664,12 @@ export const FloatingQuickDock: React.FC = () => {
   // When idle, tuck 50% of the 40px orb outside the screen edge (6px margin + 20px half-orb = 26px shift)
   // so only its glowing rotating golden rim peeks out cleanly without obstructing any content.
   const tuckShiftPx =
-    !minimizedToOrb && !isDragging && !expanded && isIdleTucked
+    !isDragging && !expanded && isIdleTucked
       ? orbPos.side === 'left'
         ? -26
         : 26
       : 0;
-  const orbOpacity = !minimizedToOrb && !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -825,7 +789,6 @@ export const FloatingQuickDock: React.FC = () => {
                         } else {
                           setExpanded(false);
                           setSubPanel('none');
-                          exitMinimizedOrbMode();
                           navigate({ view: 'encyclopedia', slug: 'audio' });
                         }
                       }}
@@ -1165,8 +1128,8 @@ export const FloatingQuickDock: React.FC = () => {
                   onClick={() => {
                     setExpanded(false);
                     setSubPanel('none');
-                    exitMinimizedOrbMode();
-                    openDailyFaithModal();
+                    (window as unknown as { __zahedPendingDailyFaithOpen?: boolean }).__zahedPendingDailyFaithOpen = true;
+                    window.dispatchEvent(new Event('zahed:open-daily-faith'));
                   }}
                   className="flex-1 min-h-[36px] px-2.5 rounded-xl bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
@@ -1178,7 +1141,8 @@ export const FloatingQuickDock: React.FC = () => {
                   onClick={() => {
                     setExpanded(false);
                     setSubPanel('none');
-                    openPermissionsSetupWizard();
+                    (window as unknown as { __zahedPendingPermissionsOpen?: boolean }).__zahedPendingPermissionsOpen = true;
+                    window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
                   }}
                   title={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
                   aria-label={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
@@ -1250,7 +1214,6 @@ export const FloatingQuickDock: React.FC = () => {
             onClick={() => {
               setExpanded(false);
               setSubPanel('none');
-              exitMinimizedOrbMode();
               navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
             }}
             title={isAr ? 'المصحف الشريف' : 'Mushaf'}
@@ -1266,7 +1229,6 @@ export const FloatingQuickDock: React.FC = () => {
             onClick={() => {
               setExpanded(false);
               setSubPanel('none');
-              exitMinimizedOrbMode();
               navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
             }}
             title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
@@ -1282,7 +1244,6 @@ export const FloatingQuickDock: React.FC = () => {
             onClick={() => {
               setExpanded(false);
               setSubPanel('none');
-              exitMinimizedOrbMode();
               navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
             }}
             title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
@@ -1344,13 +1305,12 @@ export const FloatingQuickDock: React.FC = () => {
             )}
           </button>
 
-          {/* 6. HOME — Restores full app & goes Home */}
+          {/* 6. HOME */}
           <button
             type="button"
             onClick={() => {
               setExpanded(false);
               setSubPanel('none');
-              exitMinimizedOrbMode();
               navigate({ view: 'home' });
             }}
             title={isAr ? 'الصفحة الرئيسية' : 'Home'}
@@ -1387,9 +1347,7 @@ export const FloatingQuickDock: React.FC = () => {
         className={`fixed z-50 w-10 h-10 rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
           isDragging
             ? 'scale-105 shadow-[0_12px_28px_rgba(0,0,0,0.42)]'
-            : orbCatchPulse
-              ? 'scale-125 ring-4 ring-[#d4af37]/75 transition-[left,top,transform,opacity] duration-300 ease-out shadow-[0_0_26px_rgba(212,175,55,0.65)]'
-              : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
+            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
         }`}
       >
         <span
