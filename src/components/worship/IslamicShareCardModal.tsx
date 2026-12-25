@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Download, Share2, Sparkles, X } from 'lucide-react';
+import { BookOpen, Check, Download, Share2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export interface IslamicShareCardPayload {
@@ -422,7 +422,7 @@ export const IslamicShareCardModal: React.FC<IslamicShareCardModalProps> = ({
               }`}
             >
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                <BookOpen className="w-4 h-4 text-[#D4AF37]" />
                 <h3 className="font-editorial text-sm sm:text-base font-extrabold">
                   {isAr ? 'بطاقة مشاركة — موسوعة الزاهد' : 'Al-Zahid Shareable Card'}
                 </h3>

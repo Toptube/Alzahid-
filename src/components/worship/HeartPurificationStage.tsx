@@ -9,7 +9,6 @@ import {
   HeartPulse,
   RotateCcw,
   Settings,
-  Sparkles,
   Vibrate,
   Volume2,
   VolumeX,
@@ -1559,7 +1558,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 </button>
 
                 <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold tracking-wide text-emerald-500 dark:text-emerald-300 mb-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Droplets className="w-3.5 h-3.5" />
                   <span>{isAr ? 'أتممت ورد التطهير بحمد الله' : 'Purification Wird Complete'}</span>
                 </div>
 

@@ -10,6 +10,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
 import { callTaygosJsonFallback, registerRafiqiAiRoutes } from './server-rafiqi-ai.ts';
+import { registerPrayerPushRoutes } from './server-push-routes.ts';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
@@ -1872,8 +1873,12 @@ async function startServer() {
     })
   );
 
-  // Cache content-hashed Vite pre-bundled deps so reloads stay instant
+  // Cache content-hashed Vite pre-bundled deps & explicitly allow GPS + Compass sensors
   app.use((req, res, next) => {
+    res.setHeader(
+      'Permissions-Policy',
+      'geolocation=*, accelerometer=*, gyroscope=*, magnetometer=*'
+    );
     if (req.path.startsWith('/node_modules/.vite/deps/') && req.query.v) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     }
@@ -1970,11 +1975,11 @@ async function startServer() {
       }
     };
 
-    const formatAddr = (data: NominatimResp | null, sep: string) => {
+    const formatAddr = (data: NominatimResp | null, sep: string, isArabic: boolean) => {
       const a = data?.address;
       if (!a) return { label: null as string | null, district: undefined, street: undefined };
-      const street = (a.road || a.pedestrian || a.residential || a.footway || '').trim();
-      const district = (
+      const rawStreet = (a.road || a.residential || '').trim();
+      const rawDistrict = (
         a.neighbourhood ||
         a.quarter ||
         a.suburb ||
@@ -1983,33 +1988,54 @@ async function startServer() {
         a.town ||
         ''
       ).trim();
-      const city = (a.city || a.state || a.county || '').trim();
-      const country = (a.country || '').trim();
+      const rawCity = (a.city || a.state || a.county || '').trim();
+      const rawCountry = (a.country || '').trim();
+
+      const cleanAdmin = (val: string) => {
+        if (!val) return '';
+        let cleaned = val
+          .replace(/^محافظة\s+/, '')
+          .replace(/^قسم\s+(?:أول|ثان|ثاني|ثالث|رابع)\s+/, '')
+          .replace(/^قسم\s+/, '')
+          .replace(/^مركز\s+/, '')
+          .replace(/^شياخة\s+/, '')
+          .replace(/^ناحية\s+/, '')
+          .replace(/\s+Governorate$/i, '')
+          .trim();
+        if (isArabic && !/[\u0600-\u06FF]/.test(cleaned)) {
+          return '';
+        }
+        return cleaned;
+      };
+
+      const district = cleanAdmin(rawDistrict);
+      const city = cleanAdmin(rawCity);
+      const street = cleanAdmin(rawStreet);
+      const country = cleanAdmin(rawCountry);
 
       const parts: string[] = [];
       const pushUnique = (val: string) => {
         if (!val) return;
-        const clean = val.replace(/^محافظة\s+/, '').trim();
-        if (!clean) return;
-        if (parts.some((p) => p === clean || p.includes(clean) || clean.includes(p))) return;
-        parts.push(clean);
+        if (parts.some((p) => p === val || p.includes(val) || val.includes(p))) return;
+        parts.push(val);
       };
 
-      pushUnique(street);
+      // Always lead with clear District + City so mobile UI never truncates the real area name
       pushUnique(district);
       pushUnique(city);
+      if (parts.length === 0) pushUnique(street);
       if (parts.length === 0) pushUnique(country);
 
       return {
-        label: parts.length > 0 ? parts.slice(0, 3).join(sep) : null,
+        label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
         district: district || city || undefined,
         street: street || undefined,
       };
     };
 
     const [arData, enData] = await Promise.all([fetchNom('ar'), fetchNom('en')]);
-    const ar = formatAddr(arData, '، ');
-    const en = formatAddr(enData, ', ');
+    const ar = formatAddr(arData, '، ', true);
+    const en = formatAddr(enData, ', ', false);
 
     const payload = {
       labelAr: ar.label,
@@ -3438,6 +3464,9 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
 
   // 9. Yaqeen & Al-Azhar Live Encyclopedias, Book Reader (Turath/Bayan/Archive/Rushdy/Itqan) & Quran Audio Stream
   registerYaqeenAtlasRoutes(app);
+
+  // 9B. Closed-App PWA Web Push Prayer Notifications (VAPID)
+  registerPrayerPushRoutes(app);
 
   // 10. Verbatim Transcripts Bundle Fallback (for browsers without DecompressionStream)
   app.get('/api/signs-transcripts/bundle', (_req, res) => {

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -12,6 +13,7 @@ import {
   Pause,
   Play,
   Repeat,
+  Search,
   Settings,
   Share2,
   SkipBack,
@@ -417,13 +419,18 @@ interface MiniAudioBarProps {
   isPlaying: boolean;
   playingVerse?: QuranVerse | null;
   reciterId: string;
+  currentPage?: number;
   favoriteReciterIds?: string[];
+  onToggleFavoriteReciter?: (id: string) => void;
   playbackRate: number;
   repeatVerse: boolean;
   ayahRepeatCount?: number;
+  echoPauseEnabled?: boolean;
   onCycleAyahRepeat?: () => void;
+  onDisableRepeatAndEcho?: () => void;
   echoPauseStatus?: EchoPauseStatus | null;
   isSurahModeReciter?: boolean;
+  surahTimingsVerified?: boolean;
   audioLoop?: AudioLoopRange | null;
   onClearLoop?: () => void;
   onOpenHifz?: () => void;
@@ -443,16 +450,21 @@ interface MiniAudioBarProps {
 export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   open,
   theme,
+  currentPage,
   isPlaying,
   playingVerse = null,
   reciterId,
   favoriteReciterIds = [],
+  onToggleFavoriteReciter,
   playbackRate,
   repeatVerse,
   ayahRepeatCount = 1,
+  echoPauseEnabled = false,
   onCycleAyahRepeat,
+  onDisableRepeatAndEcho,
   echoPauseStatus,
   isSurahModeReciter = false,
+  surahTimingsVerified = true,
   audioLoop,
   onClearLoop,
   onOpenHifz,
@@ -474,7 +486,7 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
     getUnifiedRecitersSync(),
   );
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
-  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const [reciterSearch, setReciterSearch] = useState<string>('');
 
   useEffect(() => {
     const unsub = subscribeReciterCatalog(() =>
@@ -486,18 +498,11 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
 
   useEffect(() => {
     if (!pickerOpen) return;
-    const onOutside = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
-        setPickerOpen(false);
-      }
-    };
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPickerOpen(false);
     };
-    document.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onEsc);
     return () => {
-      document.removeEventListener('mousedown', onOutside);
       window.removeEventListener('keydown', onEsc);
     };
   }, [pickerOpen]);
@@ -505,6 +510,11 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   const activeReciter = useMemo(
     () => reciters.find((r) => r.id === reciterId) || reciters[0],
     [reciters, reciterId],
+  );
+
+  const favoriteSet = useMemo(
+    () => new Set(favoriteReciterIds),
+    [favoriteReciterIds],
   );
 
   const favoriteRecitersList = useMemo(() => {
@@ -515,12 +525,38 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
       const found = map.get(id);
       if (found) picked.push(found);
     }
-    // Keep currently active reciter visible if temporarily switched (e.g. Husary Muallim in Hifz)
-    if (activeReciter && !picked.some((r) => r.id === activeReciter.id)) {
-      picked.unshift(activeReciter);
-    }
     return picked;
-  }, [reciters, favoriteReciterIds, activeReciter]);
+  }, [reciters, favoriteReciterIds]);
+
+  const normalizedQuery = reciterSearch.trim().toLowerCase();
+
+  const filteredFavorites = useMemo(() => {
+    if (!normalizedQuery) return favoriteRecitersList;
+    return favoriteRecitersList.filter(
+      (r) =>
+        r.nameAr.toLowerCase().includes(normalizedQuery) ||
+        r.styleAr.toLowerCase().includes(normalizedQuery) ||
+        r.id.toLowerCase().includes(normalizedQuery),
+    );
+  }, [favoriteRecitersList, normalizedQuery]);
+
+  const browsableReciters = useMemo(() => {
+    if (normalizedQuery) {
+      return reciters
+        .filter(
+          (r) =>
+            !favoriteSet.has(r.id) &&
+            (r.nameAr.toLowerCase().includes(normalizedQuery) ||
+              r.styleAr.toLowerCase().includes(normalizedQuery) ||
+              r.id.toLowerCase().includes(normalizedQuery)),
+        )
+        .slice(0, 45);
+    }
+    // When not searching, show exact ayah-by-ayah reciters below Favorites for instant 1-tap precise sync
+    return reciters.filter(
+      (r) => r.playbackMode === 'ayah' && !favoriteSet.has(r.id),
+    );
+  }, [reciters, favoriteSet, normalizedQuery]);
 
   const playingSurahMeta = useMemo(
     () => (playingVerse ? SURAHS.find((s) => s.id === playingVerse.surahId) : null),
@@ -528,12 +564,14 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   );
 
   const effectiveRepeat = repeatVerse ? 0 : ayahRepeatCount;
-  const isRepeatActive = effectiveRepeat !== 1;
+  const isRepeatActive = effectiveRepeat !== 1 || Boolean(echoPauseEnabled);
   const repeatLabel =
     effectiveRepeat === 0
       ? '∞'
       : effectiveRepeat === 1
-        ? '1×'
+        ? echoPauseEnabled
+          ? (isAr ? 'ترديد' : 'Echo')
+          : '1×'
         : `${formatNum(effectiveRepeat)}×`;
 
   return (
@@ -572,14 +610,26 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
                 ? `دورك للترديد خلف القارئ (${formatNum(echoPauseStatus.currentRep)}/${echoPauseStatus.totalReps === 0 ? '∞' : formatNum(echoPauseStatus.totalReps)}) · ${formatNum(echoPauseStatus.remainingSec)} ث`
                 : `Your turn to repeat (${echoPauseStatus.currentRep}/${echoPauseStatus.totalReps === 0 ? '∞' : echoPauseStatus.totalReps}) · ${echoPauseStatus.remainingSec}s`}
             </span>
-            <button
-              type="button"
-              onClick={onNextAyah}
-              className="text-[10px] underline cursor-pointer shrink-0"
-              style={{ color: theme.accent }}
-            >
-              {isAr ? 'تخطي' : 'Skip'}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {onDisableRepeatAndEcho && (
+                <button
+                  type="button"
+                  onClick={onDisableRepeatAndEcho}
+                  className="text-[10px] font-extrabold px-1.5 py-0.5 rounded border cursor-pointer"
+                  style={{ borderColor: theme.accent, color: theme.accent }}
+                >
+                  {isAr ? 'إيقاف الترديد' : 'Stop Echo'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onNextAyah}
+                className="text-[10px] underline cursor-pointer"
+                style={{ color: theme.accent }}
+              >
+                {isAr ? 'تخطي' : 'Skip'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -614,10 +664,14 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
 
         {isSurahModeReciter && (
           <div
-            className="mb-1 text-center text-[10px] font-semibold"
-            style={{ color: theme.mutedText }}
+            className="mb-1 text-center text-[10px] font-semibold px-2"
+            style={{ color: surahTimingsVerified ? theme.mutedText : theme.goldAccent }}
           >
-            {recUi.audioFullSurahHint}
+            {surahTimingsVerified
+              ? recUi.audioFullSurahHint
+              : isAr
+                ? 'تلاوة سورة كاملة متصلة — اختر قارئ «آية بآية» لتزامن الآيات وتقليب الصفحات بدقة'
+                : 'Continuous full-surah recitation — pick an Ayah-by-Ayah reciter for exact verse sync'}
           </div>
         )}
 
@@ -637,11 +691,14 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
             <X className="w-3.5 h-3.5" />
           </button>
 
-          {/* Smart Favorite Reciter Selector (No 369-item native dump!) */}
-          <div ref={pickerRef} className="relative flex-1 max-w-[270px] min-w-0">
+          {/* Smart Reciter Selector Button — opens viewport-safe Portal Modal Sheet (never clipped!) */}
+          <div className="relative flex-1 max-w-[290px] min-w-0">
             <button
               type="button"
-              onClick={() => setPickerOpen((v) => !v)}
+              onClick={() => {
+                setReciterSearch('');
+                setPickerOpen(true);
+              }}
               aria-expanded={pickerOpen}
               className="zahed-motion-surface w-full h-7 px-2.5 rounded-full border text-[11px] font-bold flex items-center justify-between gap-1.5 cursor-pointer transition-colors"
               style={{
@@ -681,111 +738,6 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
                 style={{ color: theme.accent }}
               />
             </button>
-
-            {pickerOpen && (
-              <div
-                dir={dir}
-                className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 w-[min(300px,88vw)] rounded-2xl border shadow-2xl p-2 z-50"
-                style={{
-                  backgroundColor: theme.surfaceBg,
-                  borderColor: theme.goldAccent,
-                  color: theme.uiText,
-                }}
-              >
-                {favoriteReciterIds.length === 0 ? (
-                  <div className="p-2 text-center space-y-2">
-                    <p
-                      className="text-xs font-semibold leading-5"
-                      style={{ color: theme.uiText }}
-                    >
-                      {recUi.audioPickFavoritesTitle}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPickerOpen(false);
-                        onOpenAudioSettings();
-                      }}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98]"
-                      style={{
-                        backgroundColor: theme.accent,
-                        color: theme.pageBg,
-                      }}
-                    >
-                      <Star className="w-3.5 h-3.5" />
-                      <span>{recUi.audioPickFavoritesAction}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div
-                      className="flex items-center justify-between px-2 pb-1.5 border-b"
-                      style={{ borderColor: theme.surfaceBorder }}
-                    >
-                      <span
-                        className="text-[11px] font-bold inline-flex items-center gap-1"
-                        style={{ color: theme.accent }}
-                      >
-                        <Star
-                          className="w-3 h-3"
-                          fill={theme.goldAccent}
-                          style={{ color: theme.goldAccent }}
-                        />
-                        <span>
-                          {recUi.audioFavoritesHeader} (
-                          {formatNum(favoriteReciterIds.length)})
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPickerOpen(false);
-                          onOpenAudioSettings();
-                        }}
-                        className="text-[11px] font-bold underline cursor-pointer"
-                        style={{ color: theme.secondaryAccent }}
-                      >
-                        {recUi.audioManageFavorites}
-                      </button>
-                    </div>
-
-                    <div className="max-h-[220px] overflow-y-auto space-y-1">
-                      {favoriteRecitersList.map((r) => {
-                        const isSelected = r.id === reciterId;
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => {
-                              onChangeReciter(r.id);
-                              setPickerOpen(false);
-                            }}
-                            className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-colors"
-                            style={{
-                              backgroundColor: isSelected
-                                ? theme.ayahHighlight
-                                : theme.pageBg,
-                              borderColor: isSelected
-                                ? theme.accent
-                                : theme.surfaceBorder,
-                              color: theme.uiText,
-                            }}
-                          >
-                            <span className="truncate">{r.nameAr}</span>
-                            {isSelected && (
-                              <Check
-                                className="w-3.5 h-3.5 shrink-0"
-                                style={{ color: theme.accent }}
-                              />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -837,19 +789,33 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
 
         {/* Ultra-compact Row 2: Speed | Page Prev · Ayah Prev · Play/Pause · Ayah Next · Page Next | Repeat */}
         <div className="flex items-center justify-between gap-1.5 mt-1.5 px-0.5">
-          <button
-            type="button"
-            onClick={onCycleSpeed}
-            title={t.audioSpeedTip}
-            className="px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums cursor-pointer shrink-0"
-            style={{
-              backgroundColor: theme.pageBg,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
-            }}
-          >
-            {playbackRate}x
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onCycleSpeed}
+              title={t.audioSpeedTip}
+              className="px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums cursor-pointer shrink-0"
+              style={{
+                backgroundColor: theme.pageBg,
+                borderColor: theme.goldAccent,
+                color: theme.accent,
+              }}
+            >
+              {playbackRate}x
+            </button>
+            {typeof currentPage === 'number' && (
+              <span
+                className="px-1.5 py-0.5 rounded-full border text-[10px] font-bold tabular-nums shrink-0"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.surfaceBorder,
+                  color: theme.mutedText,
+                }}
+              >
+                {isAr ? `ص ${formatNum(currentPage)}` : `P.${formatNum(currentPage)}`}
+              </span>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
@@ -947,6 +913,308 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
       </div>
         </motion.div>
       )}
+      {open &&
+        pickerOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            dir={dir}
+            className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-[2px]"
+            onClick={() => setPickerOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[440px] max-h-[82dvh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+              style={{
+                backgroundColor: theme.surfaceBg,
+                borderColor: theme.goldAccent,
+                color: theme.uiText,
+              }}
+            >
+              {/* Modal Header */}
+              <div
+                className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0"
+                style={{ borderColor: theme.surfaceBorder }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Volume2 className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+                  <h3 className="text-sm font-extrabold truncate" style={{ color: theme.uiText }}>
+                    {isAr ? 'اختر القارئ' : 'Select Reciter'}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerOpen(false);
+                      onOpenAudioSettings();
+                    }}
+                    className="px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer"
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.accent,
+                    }}
+                  >
+                    {recUi.audioManageFavorites}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(false)}
+                    aria-label={t.close}
+                    className="w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer"
+                    style={{
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.surfaceBorder,
+                      color: theme.uiText,
+                    }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Search */}
+              <div className="px-3.5 pt-3 pb-2 shrink-0">
+                <div
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border"
+                  style={{
+                    backgroundColor: theme.pageBg,
+                    borderColor: theme.surfaceBorder,
+                  }}
+                >
+                  <Search className="w-4 h-4 shrink-0" style={{ color: theme.mutedText }} />
+                  <input
+                    type="text"
+                    value={reciterSearch}
+                    onChange={(e) => setReciterSearch(e.target.value)}
+                    placeholder={isAr ? 'ابحث باسم القارئ...' : 'Search reciter name...'}
+                    className="w-full bg-transparent text-xs font-semibold outline-none"
+                    style={{ color: theme.uiText }}
+                  />
+                  {reciterSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setReciterSearch('')}
+                      className="cursor-pointer"
+                      style={{ color: theme.mutedText }}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Scrollable Reciters List */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-4 space-y-3">
+                {/* Pinned Favorites Section */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5 px-1">
+                    <span
+                      className="text-[11px] font-extrabold inline-flex items-center gap-1"
+                      style={{ color: theme.accent }}
+                    >
+                      <Star
+                        className="w-3.5 h-3.5"
+                        fill={theme.goldAccent}
+                        style={{ color: theme.goldAccent }}
+                      />
+                      <span>
+                        {recUi.audioFavoritesHeader} ({formatNum(filteredFavorites.length)})
+                      </span>
+                    </span>
+                  </div>
+
+                  {filteredFavorites.length === 0 ? (
+                    <div
+                      className="rounded-xl border px-3 py-2.5 text-center text-[11px]"
+                      style={{
+                        backgroundColor: theme.pageBg,
+                        borderColor: theme.surfaceBorder,
+                        color: theme.mutedText,
+                      }}
+                    >
+                      {normalizedQuery
+                        ? isAr
+                          ? 'لا يوجد قارئ مطابق في المفضلة.'
+                          : 'No matching favorite reciter.'
+                        : isAr
+                          ? 'اضغط على النجمة بجانب أي قارئ لإضافته إلى المفضلة السريعة.'
+                          : 'Tap the star next to any reciter to pin them here.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {filteredFavorites.map((r) => {
+                        const isSelected = r.id === reciterId;
+                        const isAyahSync = r.playbackMode === 'ayah';
+                        return (
+                          <div
+                            key={r.id}
+                            className="rounded-xl border flex items-center gap-1.5 px-2.5 py-2 transition-colors"
+                            style={{
+                              backgroundColor: isSelected
+                                ? theme.ayahHighlight
+                                : theme.pageBg,
+                              borderColor: isSelected
+                                ? theme.accent
+                                : theme.surfaceBorder,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onChangeReciter(r.id);
+                                setPickerOpen(false);
+                              }}
+                              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div
+                                  className="text-xs font-extrabold truncate"
+                                  style={{ color: theme.uiText }}
+                                >
+                                  {r.nameAr}
+                                </div>
+                                <div
+                                  className="text-[10px] font-semibold mt-0.5"
+                                  style={{
+                                    color: isAyahSync ? theme.accent : theme.mutedText,
+                                  }}
+                                >
+                                  {isAyahSync
+                                    ? isAr
+                                      ? 'تزامن دقيق آية بآية'
+                                      : 'Exact Ayah-by-Ayah Sync'
+                                    : isAr
+                                      ? 'تلاوة سورة كاملة'
+                                      : 'Full Surah Recitation'}
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <Check
+                                  className="w-4 h-4 shrink-0"
+                                  style={{ color: theme.accent }}
+                                />
+                              )}
+                            </button>
+                            {onToggleFavoriteReciter && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleFavoriteReciter(r.id)}
+                                aria-label={isAr ? 'إزالة من المفضلة' : 'Remove favorite'}
+                                className="p-1.5 rounded-lg cursor-pointer shrink-0"
+                              >
+                                <Star
+                                  className="w-4 h-4"
+                                  fill={theme.goldAccent}
+                                  style={{ color: theme.goldAccent }}
+                                />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Curated Exact-Sync Reciters or Full Search Matches */}
+                {browsableReciters.length > 0 && (
+                  <div>
+                    <div
+                      className="text-[11px] font-extrabold mb-1.5 px-1"
+                      style={{ color: theme.mutedText }}
+                    >
+                      {normalizedQuery
+                        ? isAr
+                          ? `نتائج البحث (${formatNum(browsableReciters.length)})`
+                          : `Search Results (${browsableReciters.length})`
+                        : isAr
+                          ? 'قراء التزامن الدقيق (آية بآية)'
+                          : 'Exact Ayah-by-Ayah Reciters'}
+                    </div>
+                    <div className="space-y-1.5">
+                      {browsableReciters.map((r) => {
+                        const isSelected = r.id === reciterId;
+                        const isAyahSync = r.playbackMode === 'ayah';
+                        const isFav = favoriteSet.has(r.id);
+                        return (
+                          <div
+                            key={r.id}
+                            className="rounded-xl border flex items-center gap-1.5 px-2.5 py-2 transition-colors"
+                            style={{
+                              backgroundColor: isSelected
+                                ? theme.ayahHighlight
+                                : theme.pageBg,
+                              borderColor: isSelected
+                                ? theme.accent
+                                : theme.surfaceBorder,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onChangeReciter(r.id);
+                                setPickerOpen(false);
+                              }}
+                              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div
+                                  className="text-xs font-bold truncate"
+                                  style={{ color: theme.uiText }}
+                                >
+                                  {r.nameAr}
+                                </div>
+                                <div
+                                  className="text-[10px] font-semibold mt-0.5"
+                                  style={{
+                                    color: isAyahSync ? theme.accent : theme.mutedText,
+                                  }}
+                                >
+                                  {isAyahSync
+                                    ? isAr
+                                      ? 'تزامن دقيق آية بآية'
+                                      : 'Exact Ayah-by-Ayah Sync'
+                                    : isAr
+                                      ? 'تلاوة سورة كاملة'
+                                      : 'Full Surah Recitation'}
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <Check
+                                  className="w-4 h-4 shrink-0"
+                                  style={{ color: theme.accent }}
+                                />
+                              )}
+                            </button>
+                            {onToggleFavoriteReciter && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleFavoriteReciter(r.id)}
+                                aria-label={isAr ? 'إضافة للمفضلة' : 'Add to favorites'}
+                                className="p-1.5 rounded-lg cursor-pointer shrink-0"
+                              >
+                                <Star
+                                  className="w-4 h-4"
+                                  fill={isFav ? theme.goldAccent : 'none'}
+                                  style={{
+                                    color: isFav ? theme.goldAccent : theme.mutedText,
+                                  }}
+                                />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </AnimatePresence>
   );
 };

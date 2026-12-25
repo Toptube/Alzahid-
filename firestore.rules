@@ -955,6 +955,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFcmToken(data, tokenId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'token',
+          'platform',
+          'locale',
+          'userAgentShort',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'token',
+          'platform',
+          'locale',
+          'userAgentShort',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id.size() >= 10
+        && data.id.size() <= 128
+        && data.id == tokenId
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.token is string
+        && data.token.size() >= 20
+        && data.token.size() <= 512
+        && data.platform in ['android', 'ios', 'desktop', 'web']
+        && data.locale is string
+        && data.locale.size() >= 2
+        && data.locale.size() <= 10
+        && data.userAgentShort is string
+        && data.userAgentShort.size() >= 1
+        && data.userAgentShort.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // CONNECTIVITY HEALTH CHECK (READ-ONLY SINGLE DOC)
     // =========================================================================
@@ -1634,6 +1676,50 @@ service cloud.firestore {
       allow delete: if isValidId(inviteId)
         && isVerified()
         && (existing().senderUid == request.auth.uid || isSuperAdmin());
+    }
+
+    // =========================================================================
+    // FIREBASE CLOUD MESSAGING (FCM) PUSH TOKENS (OWNER & SUPER ADMIN ONLY)
+    // =========================================================================
+
+    match /fcm_tokens/{tokenId} {
+      allow get: if isValidId(tokenId)
+        && tokenId.size() >= 10
+        && (
+          isSuperAdmin()
+          || (isVerified() && (resource == null || existing().userId == request.auth.uid))
+        );
+
+      allow list: if isSuperAdmin()
+        || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(tokenId)
+        && tokenId.size() >= 10
+        && isVerified()
+        && isValidFcmToken(incoming(), tokenId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(tokenId)
+        && tokenId.size() >= 10
+        && isVerified()
+        && isValidFcmToken(incoming(), tokenId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'token',
+          'platform',
+          'locale',
+          'userAgentShort',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(tokenId)
+        && (isSuperAdmin() || (isVerified() && existing().userId == request.auth.uid));
     }
   }
 }

@@ -9,6 +9,7 @@ import {
   Map as MapIcon,
   MapPin,
   Navigation,
+  RefreshCw,
   Satellite,
   Search,
   ShieldAlert,
@@ -584,7 +585,8 @@ export const QiblaCompassWorkspace: React.FC = () => {
   const [activeView, setActiveView] = useState<QiblaActiveTab>('compass');
   const [mapLayer, setMapLayer] = useState<'satellite' | 'streets'>('satellite');
 
-  // Strict Absolute-North Sensor State (NEVER rotates from fake/relative Android alpha!)
+  // Live Compass Sensor State — ALWAYS attempts real absolute-north sensors on all devices
+  // (never locked out by UA detection such as iPadOS or Android "Desktop site" mode!)
   const [platformMode, setPlatformMode] = useState<CompassPlatformMode>(() => {
     if (typeof window === 'undefined') return 'desktop_static';
     if ('DeviceOrientationEvent' in window) {
@@ -593,8 +595,19 @@ export const QiblaCompassWorkspace: React.FC = () => {
         return 'ios_needs_permission';
       }
     }
-    return isLikelyMobileDevice() ? 'android_live' : 'desktop_static';
+    return 'android_live';
   });
+  const [sensorEpoch, setSensorEpoch] = useState(0);
+  const [sensorWaitingTimedOut, setSensorWaitingTimedOut] = useState(false);
+  const [gotRelativeOnlySensor, setGotRelativeOnlySensor] = useState(false);
+  const [sensorErrorHint, setSensorErrorHint] = useState<string | null>(null);
+  const isEmbeddedIframe = useMemo(() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  }, []);
 
   const [heading, setHeading] = useState<number | null>(null);
   // Continuous unwrapped angles prevent ugly 359° -> 0° reverse-spin jumps
@@ -640,10 +653,44 @@ export const QiblaCompassWorkspace: React.FC = () => {
     setHeading(smoothedHeadingRef.current);
   }, []);
 
-  // Strict Single-Source Absolute-North Compass Listener:
-  // 1) iOS: webkitCompassHeading (already True North when Location Services enabled)
-  // 2) Android Chrome: locks cleanly onto ONE winning absolute source (AbsoluteOrientationSensor OR deviceorientationabsolute OR absolute deviceorientation)
-  //    so two sensor pipelines NEVER fight each other and bounce the needle, and applies WMM magnetic declination to convert Magnetic -> True North!
+  // Auto-clean previously cached non-Arabic GPS labels (e.g., raw English OSM tags) in the background
+  useEffect(() => {
+    const cg = loc.customGps;
+    if (!cg || !isAr) return;
+    const currentAr = (cg.labelAr || '').trim();
+    const looksWrongAr =
+      !currentAr ||
+      !/[\u0600-\u06FF]/.test(currentAr) ||
+      /^قسم\s|^شياخة\s|^محافظة\s/.test(currentAr);
+    if (!looksWrongAr) return;
+
+    let cancelled = false;
+    void reverseGeocodeNeighborhood(cg.lat, cg.lng).then((rev) => {
+      if (cancelled || !rev.labelAr || rev.labelAr === cg.labelAr) return;
+      const updated: SavedPrayerLocation = {
+        ...loc,
+        customGps: {
+          ...cg,
+          labelAr: rev.labelAr,
+          labelEn: rev.labelEn || cg.labelEn,
+          districtAr: rev.districtAr || cg.districtAr,
+          districtEn: rev.districtEn || cg.districtEn,
+        },
+      };
+      setLoc(updated);
+      savePrayerLocation(updated);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loc, isAr]);
+
+  // Resilient Continuous True-North Compass Listener:
+  // 1) NEVER kills listeners after a short timeout — stays awake so the instant the phone moves or
+  //    magnetometer calibrates, the dial rotates smoothly in real time!
+  // 2) Supports iOS webkitCompassHeading, Android AbsoluteOrientationSensor (with safe error handler),
+  //    deviceorientationabsolute, and absolute deviceorientation — locking cleanly onto ONE winning source.
+  // 3) Applies WMM magnetic declination to convert Magnetic North -> True North.
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -651,31 +698,49 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const isIosPermissionModel = Boolean(ctor && typeof ctor.requestPermission === 'function');
 
     if (isIosPermissionModel && platformMode !== 'ios_live') return;
-    if (platformMode === 'desktop_static' || platformMode === 'ios_denied' || platformMode === 'no_absolute_sensor') {
-      return;
-    }
+    if (platformMode === 'ios_denied') return;
 
     let gotTrueAbsoluteReading = false;
-    // Lock onto the highest-priority sensor that actually emits valid readings so pipelines never conflict
     let winningSource: 'none' | 'quaternion' | 'webkit' | 'euler_abs' | 'euler_generic' = 'none';
     let absSensor: InstanceType<AbsoluteOrientationSensorCtor> | null = null;
     let sensorReadingListener: EventListener | null = null;
+    let sensorErrorListener: EventListener | null = null;
 
-    // Try W3C AbsoluteOrientationSensor first on Android Chrome (tilt-compensated magnetometer fusion)
+    setSensorWaitingTimedOut(false);
+    setGotRelativeOnlySensor(false);
+    setSensorErrorHint(null);
+
+    // 1. Try W3C AbsoluteOrientationSensor (tilt-compensated magnetometer fusion on Android Chrome)
     const SensorCtor = (window as unknown as { AbsoluteOrientationSensor?: AbsoluteOrientationSensorCtor })
       .AbsoluteOrientationSensor;
     if (platformMode === 'android_live' && typeof SensorCtor === 'function') {
       try {
-        absSensor = new SensorCtor({ frequency: 25, referenceFrame: 'device' });
+        absSensor = new SensorCtor({ frequency: 30, referenceFrame: 'device' });
         sensorReadingListener = () => {
           const q = absSensor?.quaternion;
           if (!q || q.length !== 4) return;
           gotTrueAbsoluteReading = true;
           winningSource = 'quaternion';
+          setSensorWaitingTimedOut(false);
+          setGotRelativeOnlySensor(false);
+          setSensorErrorHint(null);
           const magDeg = computeCompassHeadingFromQuaternion(q, getScreenOrientationAngle());
           pushAbsoluteHeading(magDeg + magneticDeclinationDeg);
         };
+        sensorErrorListener = (ev: Event) => {
+          const errName = (ev as { error?: { name?: string } })?.error?.name || '';
+          if (errName === 'SecurityError' || errName === 'NotAllowedError') {
+            setSensorErrorHint(errName);
+          }
+          try {
+            absSensor?.stop();
+          } catch {
+            // ignore
+          }
+          absSensor = null;
+        };
         absSensor.addEventListener('reading', sensorReadingListener);
+        absSensor.addEventListener('error', sensorErrorListener);
         absSensor.start();
       } catch {
         absSensor = null;
@@ -685,7 +750,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const handleAbsoluteOrientationEvent = (ev: Event, forcedAbsolute: boolean) => {
       const e = ev as OrientationEventWithWebkit;
 
-      // iOS Safari native True North heading
+      // iOS Safari / Chrome iOS native True North heading
       if (
         typeof e.webkitCompassHeading === 'number' &&
         Number.isFinite(e.webkitCompassHeading) &&
@@ -694,16 +759,35 @@ export const QiblaCompassWorkspace: React.FC = () => {
         if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) return;
         gotTrueAbsoluteReading = true;
         winningSource = 'webkit';
+        setSensorWaitingTimedOut(false);
+        setGotRelativeOnlySensor(false);
+        setSensorErrorHint(null);
         pushAbsoluteHeading(e.webkitCompassHeading);
         return;
       }
 
-      // Never let Euler events fight an active AbsoluteOrientationSensor stream
+      // Never let Euler events fight an active AbsoluteOrientationSensor or iOS webkit stream
       if (winningSource === 'quaternion' || winningSource === 'webkit') return;
 
-      // Android / W3C strict absolute north ONLY (reject relative e.absolute === false!)
+      // Check if event has real numeric Euler angles
+      const hasEuler =
+        typeof e.alpha === 'number' &&
+        Number.isFinite(e.alpha) &&
+        typeof e.beta === 'number' &&
+        Number.isFinite(e.beta) &&
+        typeof e.gamma === 'number' &&
+        Number.isFinite(e.gamma);
+
+      if (!hasEuler) return;
+
       const isTrulyAbsolute = forcedAbsolute || e.absolute === true;
-      if (!isTrulyAbsolute) return;
+      if (!isTrulyAbsolute) {
+        // Track that device emits relative-only orientation (gyroscope works, but no magnetic North!)
+        if (!gotTrueAbsoluteReading) {
+          setGotRelativeOnlySensor(true);
+        }
+        return;
+      }
 
       if (forcedAbsolute) {
         winningSource = 'euler_abs';
@@ -713,72 +797,75 @@ export const QiblaCompassWorkspace: React.FC = () => {
         winningSource = 'euler_generic';
       }
 
-      if (
-        typeof e.alpha === 'number' &&
-        Number.isFinite(e.alpha) &&
-        typeof e.beta === 'number' &&
-        Number.isFinite(e.beta) &&
-        typeof e.gamma === 'number' &&
-        Number.isFinite(e.gamma)
-      ) {
-        gotTrueAbsoluteReading = true;
-        const magDeg = computeCompassHeadingFromEuler(
-          e.alpha,
-          e.beta,
-          e.gamma,
-          getScreenOrientationAngle()
-        );
-        pushAbsoluteHeading(magDeg + magneticDeclinationDeg);
-      }
+      gotTrueAbsoluteReading = true;
+      setSensorWaitingTimedOut(false);
+      setGotRelativeOnlySensor(false);
+      setSensorErrorHint(null);
+      const magDeg = computeCompassHeadingFromEuler(
+        e.alpha as number,
+        e.beta as number,
+        e.gamma as number,
+        getScreenOrientationAngle()
+      );
+      pushAbsoluteHeading(magDeg + magneticDeclinationDeg);
     };
 
     const onAbsolute = (ev: Event) => handleAbsoluteOrientationEvent(ev, true);
     const onOrientationIfAbsolute = (ev: Event) => handleAbsoluteOrientationEvent(ev, false);
 
-    if (platformMode === 'ios_live') {
-      window.addEventListener('deviceorientation', onOrientationIfAbsolute, true);
-    } else {
-      window.addEventListener('deviceorientationabsolute', onAbsolute, true);
-      window.addEventListener('deviceorientation', onOrientationIfAbsolute, true);
-    }
+    // Always listen to BOTH events — keep them alive permanently (never tear down on timeout!)
+    window.addEventListener('deviceorientationabsolute', onAbsolute, true);
+    window.addEventListener('deviceorientation', onOrientationIfAbsolute, true);
 
-    // 2.8-second watchdog: if no genuine absolute magnetometer reading arrives, lock safely to True North
-    const watchdog = window.setTimeout(() => {
+    // Soft 3.5-second status timer ONLY updates the UI hint — NEVER unsubscribes sensors!
+    const statusTimer = window.setTimeout(() => {
       if (!gotTrueAbsoluteReading) {
-        setHeading(null);
-        smoothedHeadingRef.current = null;
-        setPlatformMode(isLikelyMobileDevice() ? 'no_absolute_sensor' : 'desktop_static');
+        setSensorWaitingTimedOut(true);
       }
-    }, 2800);
+    }, 3500);
 
     return () => {
-      window.clearTimeout(watchdog);
+      window.clearTimeout(statusTimer);
       window.removeEventListener('deviceorientationabsolute', onAbsolute, true);
       window.removeEventListener('deviceorientation', onOrientationIfAbsolute, true);
       if (absSensor) {
         try {
           if (sensorReadingListener) absSensor.removeEventListener('reading', sensorReadingListener);
+          if (sensorErrorListener) absSensor.removeEventListener('error', sensorErrorListener);
           absSensor.stop();
         } catch {
           // ignore
         }
       }
     };
-  }, [platformMode, pushAbsoluteHeading, magneticDeclinationDeg]);
+  }, [platformMode, sensorEpoch, pushAbsoluteHeading, magneticDeclinationDeg]);
 
-  const handleRequestIosCompass = async () => {
+  const handleRequestOrReactivateCompass = async () => {
     unlockAudioContext();
+    smoothedHeadingRef.current = null;
+    setHeading(null);
+    setSensorWaitingTimedOut(false);
+    setSensorErrorHint(null);
+
     const ctor = window.DeviceOrientationEvent as DeviceOrientationCtorWithPermission | undefined;
-    if (!ctor || typeof ctor.requestPermission !== 'function') {
-      setPlatformMode(isLikelyMobileDevice() ? 'android_live' : 'desktop_static');
+    if (ctor && typeof ctor.requestPermission === 'function') {
+      try {
+        const res = await ctor.requestPermission();
+        if (res === 'granted') {
+          setPlatformMode('ios_live');
+          setSensorEpoch((n) => n + 1);
+        } else {
+          setPlatformMode('ios_denied');
+        }
+      } catch {
+        setPlatformMode('ios_denied');
+      }
       return;
     }
-    try {
-      const res = await ctor.requestPermission();
-      setPlatformMode(res === 'granted' ? 'ios_live' : 'ios_denied');
-    } catch {
-      setPlatformMode('ios_denied');
-    }
+
+    // Android / Chromium user-gesture re-activation (also clears any suspended sensor state)
+    setPlatformMode('android_live');
+    setSensorEpoch((n) => n + 1);
   };
 
   const applyManualCoords = useCallback(
@@ -1118,7 +1205,10 @@ export const QiblaCompassWorkspace: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs sm:text-sm font-extrabold truncate">
+                  <div
+                    dir="auto"
+                    className="text-xs sm:text-sm font-extrabold line-clamp-2 leading-snug break-words"
+                  >
                     {isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
                   </div>
                   <div className="text-[9.5px] font-mono opacity-60 truncate tabular-nums" dir="ltr">
@@ -1291,7 +1381,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
               {platformMode === 'ios_needs_permission' ? (
                 <button
                   type="button"
-                  onClick={() => void handleRequestIosCompass()}
+                  onClick={() => void handleRequestOrReactivateCompass()}
                   className="px-4 py-2 rounded-xl bg-gradient-to-b from-[#e8c673] to-[#b98d35] border border-[#fff0be] text-[#0c2b21] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer"
                 >
                   <Smartphone className="w-4 h-4" />
@@ -1329,17 +1419,47 @@ export const QiblaCompassWorkspace: React.FC = () => {
               {/* Large Precision True-North Compass Dial with Radiant Alignment Halo */}
               <div className="relative w-full max-w-[290px] sm:max-w-[340px] aspect-square mx-auto my-auto select-none">
                 {isAligned && (
-                  <motion.div
-                    aria-hidden="true"
-                    initial={{ opacity: 0, scale: 0.92 }}
-                    animate={{ opacity: [0.45, 0.85, 0.45], scale: [0.98, 1.04, 0.98] }}
-                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                    className="pointer-events-none absolute -inset-3 rounded-full blur-xl"
-                    style={{
-                      background:
-                        'radial-gradient(circle, rgba(16,185,129,0.42) 0%, rgba(212,175,55,0.28) 55%, transparent 76%)',
-                    }}
-                  />
+                  <>
+                    {/* Soft Breathing Emerald-Gold Ambient Aura */}
+                    <motion.div
+                      aria-hidden="true"
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: [0.45, 0.88, 0.45], scale: [0.98, 1.05, 0.98] }}
+                      transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                      className="pointer-events-none absolute -inset-4 rounded-full blur-xl"
+                      style={{
+                        background:
+                          'radial-gradient(circle, rgba(16,185,129,0.44) 0%, rgba(212,175,55,0.32) 52%, transparent 76%)',
+                      }}
+                    />
+                    {/* Expanding Concentric Luminous Pulse Ripple */}
+                    <motion.div
+                      aria-hidden="true"
+                      initial={{ opacity: 0.72, scale: 0.96 }}
+                      animate={{ opacity: [0.72, 0], scale: [0.96, 1.15] }}
+                      transition={{ duration: 2.0, repeat: Infinity, ease: 'easeOut' }}
+                      className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#34d399]/75 shadow-[0_0_24px_rgba(52,211,153,0.55)]"
+                    />
+                    {/* Softly Rotating Golden-Emerald Luminous Corona Ring */}
+                    <motion.div
+                      aria-hidden="true"
+                      initial={{ opacity: 0, rotate: 0 }}
+                      animate={{ opacity: [0.78, 1, 0.78], rotate: 360 }}
+                      transition={{
+                        rotate: { duration: 14, repeat: Infinity, ease: 'linear' },
+                        opacity: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' },
+                      }}
+                      className="pointer-events-none absolute -inset-[5px] rounded-full p-[2.5px]"
+                      style={{
+                        background:
+                          'conic-gradient(from 0deg, rgba(52,211,153,0.95), rgba(245,200,91,0.95), rgba(16,185,129,0.35), rgba(250,231,172,0.95), rgba(52,211,153,0.95))',
+                        WebkitMask:
+                          'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                        WebkitMaskComposite: 'xor',
+                        maskComposite: 'exclude',
+                      }}
+                    />
+                  </>
                 )}
                 <svg
                   viewBox="0 0 420 420"
@@ -1375,11 +1495,8 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   {/* Fixed Top Reference Triangle (Phone Heading Indicator) */}
                   <polygon points="210,4 219,20 201,20" fill={isAligned ? '#34d399' : '#f5c85b'} />
 
-                  {/* Rotating Compass Rose (True North aligned) */}
-                  <g
-                    transform={`rotate(${smoothDialDeg.toFixed(2)} 210 210)`}
-                    style={{ transition: 'transform 110ms linear' }}
-                  >
+                  {/* Rotating Compass Rose (True North aligned — silky smooth via low-pass filter) */}
+                  <g transform={`rotate(${smoothDialDeg.toFixed(2)} 210 210)`}>
                     {Array.from({ length: 72 }).map((_, i) => {
                       const deg = i * 5;
                       const major = deg % 30 === 0;
@@ -1441,10 +1558,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   </g>
 
                   {/* Gold Qibla Pointer + Holy Kaaba Icon */}
-                  <g
-                    transform={`rotate(${smoothPointerDeg.toFixed(2)} 210 210)`}
-                    style={{ transition: 'transform 110ms linear' }}
-                  >
+                  <g transform={`rotate(${smoothPointerDeg.toFixed(2)} 210 210)`}>
                     <polygon
                       points="210,26 226,144 210,126 194,144"
                       fill="url(#qibla-rim-gold)"
@@ -1499,31 +1613,57 @@ export const QiblaCompassWorkspace: React.FC = () => {
                 </svg>
               </div>
 
-              {/* Helpful Guidance + Quick Action to Open Satellite Map when Sensor Unavailable */}
+              {/* Helpful Guidance + Sensor Reactivation + Quick Action to Open Satellite Map */}
               <div className="w-full flex flex-col items-center gap-2">
                 <p className="text-[11px] sm:text-xs leading-snug text-center opacity-85 px-2 max-w-md">
-                  {platformMode === 'ios_denied'
+                  {hasLiveSensor
+                    ? copy.calibrateHint
+                    : platformMode === 'ios_denied'
                     ? copy.iosDeniedMsg
-                    : platformMode === 'no_absolute_sensor'
-                    ? copy.noAbsoluteSensorMsg
-                    : platformMode === 'desktop_static'
-                    ? copy.desktopModeMsg
-                    : copy.calibrateHint}
+                    : (isEmbeddedIframe && (sensorWaitingTimedOut || sensorErrorHint))
+                    ? isAr
+                      ? 'متصفح المعاينة المضمّنة يمنع مستشعر البوصلة المغناطيسي — افتح رابط التطبيق مباشرة في Chrome أو Safari أو ثبّته كتطبيق PWA لعمل الحساسات الحية، أو افتح «الخريطة» الآن لمطابقة القبلة بالمباني بدقة ١٠٠٪.'
+                      : 'Embedded preview frames restrict the magnetic compass sensor — open the app directly in Chrome/Safari or install as PWA for live sensors, or use the Map tab now for 100% accuracy.'
+                    : gotRelativeOnlySensor
+                    ? isAr
+                      ? 'الهاتف يرسل حركة نسبية فقط بدون الشمال المغناطيسي المطلق (تأكد من تفعيل «إذن المستشعرات والحركة» في المتصفح وحرّك الهاتف على شكل 8)، أو استخدم «الخريطة» لمطابقة القبلة بالمباني.'
+                      : 'Device is reporting relative motion without Magnetic North — allow Motion Sensors in browser settings and move in a Figure-8, or use the Map tab.'
+                    : sensorWaitingTimedOut
+                    ? isLikelyMobileDevice()
+                      ? copy.noAbsoluteSensorMsg
+                      : copy.desktopModeMsg
+                    : isAr
+                    ? 'جاري قراءة مستشعر البوصلة المغناطيسي — حرّك الهاتف بلطف على شكل 8...'
+                    : 'Reading magnetic compass sensor — gently move phone in a Figure-8...'}
                 </p>
 
                 {!hasLiveSensor && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('map')}
-                    className={`px-4 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                      isDark
-                        ? 'bg-[#174d3b] border-[#f0cf80]/60 text-[#fef3d1] hover:bg-[#1e604a]'
-                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
-                    }`}
-                  >
-                    <MapIcon className="w-3.5 h-3.5" />
-                    <span>{copy.openMapToAlign}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleRequestOrReactivateCompass()}
+                      className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        isDark
+                          ? 'bg-[#0c3126] border-[#d6ae55]/55 text-[#fae5a7] hover:bg-[#144435]'
+                          : 'bg-[#f4e9cf] border-[#a88233]/55 text-[#143d2e] hover:bg-[#e8d7b2]'
+                      }`}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'تفعيل المستشعرات' : 'Activate Sensors'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('map')}
+                      className={`px-4 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        isDark
+                          ? 'bg-[#174d3b] border-[#f0cf80]/60 text-[#fef3d1] hover:bg-[#1e604a]'
+                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
+                      }`}
+                    >
+                      <MapIcon className="w-3.5 h-3.5" />
+                      <span>{copy.openMapToAlign}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

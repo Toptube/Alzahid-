@@ -8,7 +8,6 @@ import {
   Loader2,
   Moon,
   Radio,
-  Sparkles,
   Square,
   Star,
   Sunrise,
@@ -315,7 +314,7 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
                   {/* Left/Start Info */}
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#F3D485]/45 text-[#FFE7A3] text-[10.5px] font-extrabold">
-                      <Sparkles className="w-3 h-3 shrink-0" />
+                      <Moon className="w-3 h-3 shrink-0" />
                       <span className="truncate">
                         {isAr ? fastingStatus.occasionTitleAr : fastingStatus.occasionTitleEn}
                       </span>

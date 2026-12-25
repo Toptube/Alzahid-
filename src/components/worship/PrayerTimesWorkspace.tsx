@@ -410,6 +410,14 @@ export const PrayerTimesWorkspace: React.FC = () => {
 
   const isMorningWindow = nowHours >= schedule.fajr - 0.5 && nowHours < schedule.dhuhr + 1.5;
 
+  const skyAtmosphere = useMemo<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'>(() => {
+    if (nowHours >= schedule.fajr && nowHours < schedule.sunrise + 0.75) return 'fajr';
+    if (nowHours >= schedule.sunrise + 0.75 && nowHours < schedule.asr) return 'dhuhr';
+    if (nowHours >= schedule.asr && nowHours < schedule.maghrib - 0.35) return 'asr';
+    if (nowHours >= schedule.maghrib - 0.35 && nowHours < schedule.isha) return 'maghrib';
+    return 'isha';
+  }, [nowHours, schedule.fajr, schedule.sunrise, schedule.asr, schedule.maghrib, schedule.isha]);
+
   const handleToggleQuickAdhkar = (category: 'morning' | 'evening') => {
     if (
       activeQuickAdhkar === category &&
@@ -486,6 +494,7 @@ export const PrayerTimesWorkspace: React.FC = () => {
       <WorshipSanctuaryShell
         activeTab="prayerTimes"
         title={ui.prayerTimesTitle}
+        skyAtmosphere={skyAtmosphere}
         subtitlePill={
           <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">

@@ -26,6 +26,7 @@ import {
   unlockWorshipBackgroundAudio,
   type PrayerAlertKey,
 } from '../../lib/worshipAudioEngine';
+import { refreshExistingWebPushScheduleIfSubscribed } from '../../lib/offlinePrayerScheduleSync';
 
 const FIRED_EVENTS_KEY = 'zahed_fired_worship_events_v1';
 
@@ -123,6 +124,7 @@ export const WorshipBackgroundScheduler: React.FC = () => {
     const warmOfficialTimings = () => {
       const now = new Date();
       const loc = loadSavedPrayerLocation();
+      const prefs = loadWorshipPrefs();
       const ctx = resolveActivePrayerContext(loc, now);
       void syncOfficialPrayerTimesIfOnline(
         now,
@@ -132,15 +134,46 @@ export const WorshipBackgroundScheduler: React.FC = () => {
         ctx.method,
         ctx.asrSchool
       );
+      const isArLang = (document.documentElement.lang || 'ar').startsWith('ar');
+      void refreshExistingWebPushScheduleIfSubscribed(loc, prefs, isArLang);
     };
 
     const syncKeepAlivePreference = () => {
       const prefs = loadWorshipPrefs();
+      const loc = loadSavedPrayerLocation();
+      const isArLang = (document.documentElement.lang || 'ar').startsWith('ar');
+      void refreshExistingWebPushScheduleIfSubscribed(loc, prefs, isArLang);
       if (!userHasInteracted) return;
       if (prefs.backgroundAudioKeepAlive) {
         void startBackgroundKeepAlive();
       } else {
         stopBackgroundKeepAlive();
+      }
+    };
+
+    const triggerAdhanFromNotificationTap = (prayerKeyRaw: string) => {
+      const validKeys: PrayerAlertKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+      const prayerKey = validKeys.includes(prayerKeyRaw as PrayerAlertKey)
+        ? (prayerKeyRaw as PrayerAlertKey)
+        : 'fajr';
+      const prefs = loadWorshipPrefs();
+      const prayerAr = PRAYER_NAMES_AR[prayerKey];
+      const title =
+        prayerKey === 'fajr' ? 'حان الآن أذان الفجر' : `حان الآن أذان صلاة ${prayerAr}`;
+      const body =
+        prayerKey === 'fajr'
+          ? 'الصلاة خير من النوم'
+          : 'حيّ على الصلاة، حيّ على الفلاح';
+      emitWorshipBanner(`notif_tap_${prayerKey}_${Date.now()}`, title, body);
+      if (prayerKey === 'fajr') {
+        void playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
+          chainPostDua: prefs.postAdhanDuaAuto,
+        });
+      } else {
+        void playAdhanVoice(prefs.adhanVoiceId, {
+          chainPostDua: prefs.postAdhanDuaAuto,
+          prayerLabelAr: prayerAr,
+        });
       }
     };
 
@@ -431,12 +464,37 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       }
     };
 
+    const handleSwMessage = (ev: MessageEvent) => {
+      const data = ev.data as { type?: string; prayerKey?: string } | null;
+      if (data?.type === 'TRIGGER_ADHAN_NOW' && data.prayerKey) {
+        triggerAdhanFromNotificationTap(data.prayerKey);
+      }
+    };
+
+    // If user opened the PWA by tapping a background Prayer Notification (?triggerAdhan=...)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tappedPrayer = params.get('triggerAdhan');
+      if (tappedPrayer) {
+        params.delete('triggerAdhan');
+        const nextSearch = params.toString();
+        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+        window.setTimeout(() => triggerAdhanFromNotificationTap(tappedPrayer), 450);
+      }
+    } catch {
+      // ignore
+    }
+
     warmOfficialTimings();
     window.addEventListener('pointerdown', handleUserGestureUnlock, { once: true, passive: true });
     window.addEventListener('keydown', handleUserGestureUnlock, { once: true, passive: true });
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('zahed:prayer-location-changed', warmOfficialTimings);
     window.addEventListener('zahed:worship-prefs-changed', syncKeepAlivePreference);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
 
     // Inline Blob Web Worker 1-second heartbeat (immune to main-thread background tab throttling!)
     try {
@@ -477,6 +535,9 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       window.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('zahed:prayer-location-changed', warmOfficialTimings);
       window.removeEventListener('zahed:worship-prefs-changed', syncKeepAlivePreference);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
     };
   }, []);
 

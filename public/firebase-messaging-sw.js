@@ -1,9 +1,10 @@
 /* eslint-disable no-undef */
 /**
- * Firebase Cloud Messaging Background Service Worker for Al-Zahid
- * ----------------------------------------------------------------
- * Handles push notifications delivered via Firebase Cloud Messaging (FCM)
- * when the app is closed or running in the background.
+ * Firebase Cloud Messaging Background Service Worker — Al-Zahid Islamic Encyclopedia
+ * -----------------------------------------------------------------------------------
+ * Receives FCM background push notifications when the app is closed or backgrounded,
+ * displays dignified RTL Arabic notifications with vibration & custom click actions,
+ * and focuses/navigates directly to the target route on click.
  */
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
@@ -24,40 +25,74 @@ try {
     const title =
       payload?.notification?.title ||
       payload?.data?.title ||
-      'موسوعة الزاهد الإسلامية';
+      'موسوعة الزاهد الإسلامية الشاملة';
     const body =
       payload?.notification?.body ||
       payload?.data?.body ||
       'تنبيه جديد من موسوعة الزاهد الإسلامية';
-    const targetUrl = payload?.data?.url || '/';
+    const targetUrl = payload?.data?.url || payload?.fcmOptions?.link || '/';
+    const prayerKey = payload?.data?.prayerKey || '';
+    const tag = payload?.data?.tag || 'zahed-fcm-notification';
+    const icon = payload?.notification?.icon || '/pwa-192x192.png';
 
-    self.registration.showNotification(title, {
+    const options = {
       body,
-      icon: '/pwa-192x192.png',
+      icon,
       badge: '/pwa-192x192.png',
+      tag,
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200, 100, 280],
       dir: 'rtl',
       lang: 'ar',
-      data: { url: targetUrl },
-    });
+      data: {
+        url: targetUrl,
+        prayerKey,
+      },
+    };
+
+    return self.registration.showNotification(title, options);
   });
 } catch {
-  // Graceful fallback if Firebase CDN is unavailable offline
+  // Graceful fallback if Firebase compat CDN is unavailable offline
 }
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification?.data && event.notification.data.url) || '/';
+  const data = (event.notification && event.notification.data) || {};
+  const rawUrl = typeof data.url === 'string' && data.url ? data.url : '/';
+  const prayerKey = typeof data.prayerKey === 'string' ? data.prayerKey : '';
+
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+    (async () => {
+      const targetUrl = new URL(rawUrl, self.location.origin).href;
+      const clientsList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
       for (const client of clientsList) {
         if ('focus' in client) {
-          return client.focus();
+          await client.focus();
+          if (prayerKey) {
+            try {
+              client.postMessage({ type: 'TRIGGER_ADHAN_NOW', prayerKey });
+            } catch {
+              // ignore postMessage restrictions
+            }
+          }
+          if ('navigate' in client && client.url !== targetUrl) {
+            try {
+              await client.navigate(targetUrl);
+            } catch {
+              // ignore cross-origin or browser navigation restrictions
+            }
+          }
+          return;
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow(url);
+        await self.clients.openWindow(targetUrl);
       }
-      return undefined;
-    })
+    })()
   );
 });

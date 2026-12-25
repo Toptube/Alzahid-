@@ -14,13 +14,16 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@firebase/messaging": "^0.13.4",
     "@google/genai": "^3.9.0",
     "@types/leaflet": "^1.9.23",
+    "@types/web-push": "^3.6.4",
     "compression": "^1.8.2",
     "express": "^4.21.2",
     "framer-motion": "^15.0.3",
     "leaflet": "^1.9.4",
-    "msedge-tts": "^2.1.1"
+    "msedge-tts": "^2.1.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@firebase/app": "^0.16.7",

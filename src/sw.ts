@@ -22,6 +22,82 @@ const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
 const QURAN_API_CACHE = 'zahed-quran-api-v1';
 const QURAN_AUDIO_CACHE = 'zahed-quran-audio-v1';
 const ADHAN_AUDIO_CACHE = 'zahed-adhan-audio-v1';
+const PRAYER_SCHEDULE_CACHE = 'zahed-prayer-schedule-v1';
+const PRAYER_SCHEDULE_KEY = '/__zahed_prayer_schedule_v1.json';
+const PRAYER_FIRED_KEY = '/__zahed_prayer_fired_v1.json';
+
+interface SwPrayerEvent {
+  id: string;
+  fireAtMs: number;
+  prayerKey: string;
+  title: string;
+  body: string;
+}
+
+interface SwPrayerSchedulePayload {
+  updatedAt: number;
+  adhanEnabled: boolean;
+  events: SwPrayerEvent[];
+}
+
+async function checkCachedPrayerScheduleAndNotify(): Promise<void> {
+  try {
+    const cache = await caches.open(PRAYER_SCHEDULE_CACHE);
+    const schedRes = await cache.match(PRAYER_SCHEDULE_KEY);
+    if (!schedRes) return;
+    const payload = (await schedRes.json()) as SwPrayerSchedulePayload;
+    if (!payload?.adhanEnabled || !Array.isArray(payload.events)) return;
+
+    const firedRes = await cache.match(PRAYER_FIRED_KEY);
+    const firedIds = new Set<string>(
+      firedRes ? (((await firedRes.json()) as string[]) || []) : []
+    );
+
+    const now = Date.now();
+    // Notify for any prayer that entered within the last 12 minutes (handles OS periodicSync drift cleanly)
+    const CATCHUP_WINDOW_MS = 12 * 60 * 1000;
+    let changed = false;
+
+    for (const ev of payload.events) {
+      if (!ev?.id || firedIds.has(ev.id)) continue;
+      const elapsed = now - ev.fireAtMs;
+      if (elapsed >= -30_000 && elapsed <= CATCHUP_WINDOW_MS) {
+        firedIds.add(ev.id);
+        changed = true;
+        await sw.registration.showNotification(ev.title, {
+          body: ev.body,
+          icon: toScopeUrl('pwa-192x192.png'),
+          badge: toScopeUrl('pwa-192x192.png'),
+          tag: `zahed-prayer-${ev.id}`,
+          dir: 'rtl',
+          lang: 'ar',
+          requireInteraction: true,
+          vibrate: [220, 100, 220, 100, 320],
+          data: {
+            url: `/adhkar/prayer?triggerAdhan=${encodeURIComponent(ev.prayerKey || 'fajr')}`,
+            prayerKey: ev.prayerKey || 'fajr',
+          },
+          actions: [
+            { action: 'play-adhan', title: 'تشغيل الأذان الآن' },
+            { action: 'open-prayers', title: 'مواقيت الصلاة' },
+          ],
+        } as NotificationOptions);
+      }
+    }
+
+    if (changed) {
+      const trimmed = Array.from(firedIds).slice(-250);
+      await cache.put(
+        PRAYER_FIRED_KEY,
+        new Response(JSON.stringify(trimmed), {
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        })
+      );
+    }
+  } catch {
+    // ignore storage/notification errors
+  }
+}
 
 const OBSOLETE_SHELL_PREFIXES = [
   'zahed-app-shell-',
@@ -50,7 +126,7 @@ const _SW_SHELL_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIF
 void _SW_SHELL_MANIFEST;
 
 const CORE_STATIC_RELATIVE = [
-  'manifest.webmanifest',
+  'manifest.json',
   'favicon.ico',
   'apple-touch-icon.png',
   'pwa-192x192.png',
@@ -233,7 +309,11 @@ sw.addEventListener('activate', (event) => {
 });
 
 sw.addEventListener('message', (event) => {
-  const data = event.data as { type?: string; urls?: string[] } | null;
+  const data = event.data as {
+    type?: string;
+    urls?: string[];
+    payload?: SwPrayerSchedulePayload;
+  } | null;
   if (!data || !data.type) return;
 
   if (data.type === 'SKIP_WAITING') {
@@ -243,6 +323,31 @@ sw.addEventListener('message', (event) => {
 
   if (data.type === 'WARM_SHELL') {
     event.waitUntil(warmAppShellAndBootAssets());
+    return;
+  }
+
+  if (data.type === 'SYNC_PRAYER_SCHEDULE' && data.payload) {
+    const payload = data.payload;
+    event.waitUntil(
+      (async () => {
+        try {
+          const cache = await caches.open(PRAYER_SCHEDULE_CACHE);
+          await cache.put(
+            PRAYER_SCHEDULE_KEY,
+            new Response(JSON.stringify(payload), {
+              headers: { 'content-type': 'application/json; charset=utf-8' },
+            })
+          );
+        } catch {
+          // ignore
+        }
+      })()
+    );
+    return;
+  }
+
+  if (data.type === 'BACKGROUND_KEEPALIVE_SYNC' || data.type === 'CHECK_PRAYER_SCHEDULE_NOW') {
+    event.waitUntil(checkCachedPrayerScheduleAndNotify());
     return;
   }
 
@@ -450,6 +555,7 @@ sw.addEventListener('fetch', (event) => {
     url.searchParams.has('_ping') ||
     url.pathname.endsWith('/sw.js') ||
     url.pathname.endsWith('/dev-sw.js') ||
+    url.pathname.endsWith('/firebase-messaging-sw.js') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/__/')
   ) {
@@ -484,6 +590,7 @@ sw.addEventListener('fetch', (event) => {
 
     // Manifest, icons, brand images, story WebPs, fonts -> CacheFirst
     if (
+      url.pathname.endsWith('/manifest.json') ||
       url.pathname.endsWith('/manifest.webmanifest') ||
       /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf|json)$/i.test(url.pathname)
     ) {
@@ -530,46 +637,89 @@ sw.addEventListener('push', (event) => {
   const pushEvent = event as PushEvent;
   let title = 'موسوعة الزاهد الإسلامية';
   let body = 'تنبيه جديد من موسوعة الزاهد الإسلامية';
-  let url = '/';
+  let url = '/adhkar/prayer';
+  let tag = 'zahed-push-alert';
+  let prayerKey = '';
   try {
     const payload = pushEvent.data?.json() as {
       notification?: { title?: string; body?: string };
-      data?: { title?: string; body?: string; url?: string };
+      data?: { title?: string; body?: string; url?: string; tag?: string; prayerKey?: string };
       title?: string;
       body?: string;
       url?: string;
+      tag?: string;
+      prayerKey?: string;
     };
     title = payload?.notification?.title || payload?.data?.title || payload?.title || title;
     body = payload?.notification?.body || payload?.data?.body || payload?.body || body;
     url = payload?.data?.url || payload?.url || url;
+    tag = payload?.data?.tag || payload?.tag || tag;
+    prayerKey = payload?.data?.prayerKey || payload?.prayerKey || '';
   } catch {
     const text = pushEvent.data?.text();
     if (text) body = text;
   }
 
+  const notifOptions: NotificationOptions & {
+    vibrate?: number[];
+    renotify?: boolean;
+    actions?: Array<{ action: string; title: string }>;
+  } = {
+    body,
+    icon: toScopeUrl('pwa-192x192.png'),
+    badge: toScopeUrl('pwa-192x192.png'),
+    tag,
+    dir: 'rtl',
+    lang: 'ar',
+    requireInteraction: true,
+    renotify: true,
+    vibrate: [220, 100, 220, 100, 320],
+    data: { url, prayerKey },
+    ...(prayerKey
+      ? {
+          actions: [
+            { action: 'play-adhan', title: 'تشغيل الأذان الآن' },
+            { action: 'open-prayers', title: 'مواقيت الصلاة' },
+          ],
+        }
+      : {}),
+  };
+
   pushEvent.waitUntil(
-    sw.registration.showNotification(title, {
-      body,
-      icon: toScopeUrl('pwa-192x192.png'),
-      badge: toScopeUrl('pwa-192x192.png'),
-      dir: 'rtl',
-      lang: 'ar',
-      data: { url },
-    })
+    (async () => {
+      await sw.registration.showNotification(title, notifOptions);
+      try {
+        const clients = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+          client.postMessage({
+            type: 'ZAHED_PUSH_RECEIVED',
+            title,
+            body,
+            url,
+            prayerKey,
+          });
+        }
+      } catch {
+        // ignore client messaging errors
+      }
+    })()
   );
 });
 
 sw.addEventListener('periodicsync', (event) => {
   const syncEvent = event as ExtendableEvent & { tag?: string };
   if (syncEvent.tag === 'zahed-prayer-sync') {
-    syncEvent.waitUntil(warmAppShellAndBootAssets());
+    syncEvent.waitUntil(
+      Promise.allSettled([warmAppShellAndBootAssets(), checkCachedPrayerScheduleAndNotify()])
+    );
   }
 });
 
 sw.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const data = (event.notification.data || {}) as { url?: string };
+  const data = (event.notification.data || {}) as { url?: string; prayerKey?: string };
   const targetPath = typeof data.url === 'string' && data.url ? data.url : '/adhkar/prayer';
+  const prayerKey = typeof data.prayerKey === 'string' ? data.prayerKey : '';
 
   event.waitUntil(
     (async () => {
@@ -578,6 +728,13 @@ sw.addEventListener('notificationclick', (event) => {
       for (const client of allClients) {
         if ('focus' in client) {
           await client.focus();
+          if (prayerKey) {
+            try {
+              client.postMessage({ type: 'TRIGGER_ADHAN_NOW', prayerKey });
+            } catch {
+              // ignore
+            }
+          }
           if ('navigate' in client && client.url !== targetUrl) {
             try {
               await client.navigate(targetUrl);

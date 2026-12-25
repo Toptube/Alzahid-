@@ -378,7 +378,7 @@ export function resolveFullAdhkarSet(
     segments.push({ kind: 'quran', ref: { surah: 114, fromAyah: 1, toAyah: 6 } });
   }
 
-  const displayLines: string[] = [isAr ? `✨ ${headingAr}` : `✨ ${headingEn}`];
+  const displayLines: string[] = [isAr ? `◈ ${headingAr}` : `◈ ${headingEn}`];
 
   const items = (entry?.items || []).slice(0, 12);
   items.forEach((item, idx) => {
@@ -469,7 +469,7 @@ export function resolveFullBedtimeTale(
     segments.push({ kind: 'tts', text: spark, lang: locale, style: 'kids' });
   }
   if (question) {
-    displayParts.push(`\n✨ ${question}`);
+    displayParts.push(`\n◈ ${question}`);
     segments.push({ kind: 'tts', text: question, lang: locale, style: 'kids' });
   }
 
@@ -1099,7 +1099,7 @@ export function resolveFullContentFromFinding(
       const summary = isAr ? ch.editorialSummaryAr : ch.editorialSummaryEn;
       return {
         title,
-        displayText: `✨ ${title}\n\n${summary}\n\n${body}`,
+        displayText: `◈ ${title}\n\n${summary}\n\n${body}`,
         segments: splitLongNarration(`${title}. ${summary}. ${body}`, locale, 'scholar'),
         route,
       };
@@ -1348,7 +1348,7 @@ export function resolveFullContentForRoute(
         const body = (isAr ? ch.rationalProofParagraphsAr : ch.rationalProofParagraphsEn).join('\n\n');
         return {
           title,
-          displayText: `✨ ${title}\n\n${isAr ? ch.editorialSummaryAr : ch.editorialSummaryEn}\n\n${body}`,
+          displayText: `◈ ${title}\n\n${isAr ? ch.editorialSummaryAr : ch.editorialSummaryEn}\n\n${body}`,
           segments: splitLongNarration(
             `${title}. ${isAr ? ch.editorialSummaryAr : ch.editorialSummaryEn}. ${body}`,
             locale,

@@ -21,7 +21,6 @@ import {
 import { HifzModal } from './components/HifzModal';
 import { IndexSearchModal } from './components/IndexSearchModal';
 import { KhatmahModal } from './components/KhatmahModal';
-import { MushafFlipBook3D } from './components/MushafFlipBook3D';
 import { MushafGuidedTourModal } from './components/MushafGuidedTourModal';
 import { MushafLocaleWrapper } from './components/MushafLocaleWrapper';
 import { MushafPage2D } from './components/MushafPage2D';
@@ -55,9 +54,7 @@ import {
   saveOfflineConfig,
 } from './services/offlineStorage';
 import {
-  computeQuranWordAcousticWeight,
   fetchMp3QuranAyahTimings,
-  fetchWeightedSurahAyahTimings,
   findUnifiedReciter,
   isQuranPauseOnlyToken,
   loadFavoriteReciterIds,
@@ -150,7 +147,7 @@ function loadStoredSettings(): MushafSettings {
       const themeId: ThemeId = MUSHAF_THEMES[parsed.themeId as ThemeId]
         ? parsed.themeId
         : DEFAULT_MUSHAF_SETTINGS.themeId;
-      const validModes: ViewMode[] = ['2d-single', '3d-flip', '2d-study'];
+      const validModes: ViewMode[] = ['2d-single', '2d-study'];
       const viewMode: ViewMode = validModes.includes(parsed.viewMode)
         ? parsed.viewMode
         : DEFAULT_MUSHAF_SETTINGS.viewMode;
@@ -303,21 +300,8 @@ export default function App({
   );
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(loadStoredBookmarks);
 
-  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
-  );
-
-  useEffect(() => {
-    const onResize = () => setIsDesktopViewport(window.innerWidth >= 1024);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
   const [primaryPageData, setPrimaryPageData] = useState<MushafPageData | null>(
     () => FALLBACK_PAGES[currentPage] || FALLBACK_PAGES[1] || null,
-  );
-  const [partnerPageData, setPartnerPageData] = useState<MushafPageData | null>(
-    null,
   );
   const [riwayahTexts, setRiwayahTexts] = useState<Record<string, string>>({});
   const [loadingPage, setLoadingPage] = useState<boolean>(false);
@@ -366,6 +350,7 @@ export default function App({
   const [playingVerse, setPlayingVerse] = useState<QuranVerse | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeWordPosition, setActiveWordPosition] = useState<number | null>(null);
+  const [surahTimingsVerified, setSurahTimingsVerified] = useState<boolean>(true);
   const [audioBarOpen, setAudioBarOpen] = useState<boolean>(false);
   const [repeatVerse, setRepeatVerse] = useState<boolean>(false);
   const [ayahRepeatCount, setAyahRepeatCount] = useState<number>(1);
@@ -428,6 +413,7 @@ export default function App({
   const hifzAutoSwitchedRef = useRef<boolean>(false);
   const wordTimingsMapRef = useRef<Record<string, VerseWordTimingData>>({});
   const pageChangeFromAudioRef = useRef<boolean>(false);
+  const resumeAfterManualPageFlipRef = useRef<boolean>(false);
   const pendingHighlightVerseRef = useRef<string | null>(null);
   const surahTimingsRef = useRef<{
     reciterId: string;
@@ -472,6 +458,35 @@ export default function App({
     pendingTafsirSpeechRef.current = null;
     setPendingTafsirSpeech(null);
   }, []);
+
+  const abortActiveAudio = useCallback(
+    (clearSurahCache = false) => {
+      playSeqRef.current += 1;
+      clearEchoPause();
+      clearPendingTafsirSpeech();
+      pendingSurahSeekVerseRef.current = null;
+      lastSurahSyncAyahRef.current = '';
+      surahEchoBoundaryRef.current = '';
+      setActiveWordPosition(null);
+      if (clearSurahCache) {
+        surahTimingsRef.current = null;
+        loadedSurahUrlRef.current = '';
+      }
+      const audio = audioRef.current;
+      if (audio) {
+        try {
+          audio.pause();
+          if (clearSurahCache) {
+            audio.removeAttribute('src');
+            audio.load();
+          }
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [clearEchoPause, clearPendingTafsirSpeech],
+  );
 
   const triggerQueuedTafsirSpeechIfAny = useCallback((): boolean => {
     const queued = pendingTafsirSpeechRef.current;
@@ -667,7 +682,9 @@ export default function App({
   useEffect(() => {
     try {
       if (locale !== 'ar') {
-        const manualIntl = localStorage.getItem(VIEWMODE_MANUAL_INTL_KEY) as ViewMode | null;
+        const rawIntl = localStorage.getItem(VIEWMODE_MANUAL_INTL_KEY);
+        const manualIntl: ViewMode | null =
+          rawIntl === '2d-single' || rawIntl === '2d-study' ? rawIntl : null;
         if (manualIntl) {
           setSettings((prev) =>
             prev.viewMode === manualIntl
@@ -686,7 +703,9 @@ export default function App({
           );
         }
       } else {
-        const manualAr = localStorage.getItem(VIEWMODE_MANUAL_AR_KEY) as ViewMode | null;
+        const rawAr = localStorage.getItem(VIEWMODE_MANUAL_AR_KEY);
+        const manualAr: ViewMode | null =
+          rawAr === '2d-single' || rawAr === '2d-study' ? rawAr : null;
         if (!manualAr) {
           setSettings((prev) =>
             prev.viewMode === '2d-study'
@@ -934,35 +953,17 @@ export default function App({
     });
   }, []);
 
-  const isFlipSpread = settings.viewMode === '3d-flip' && isDesktopViewport;
-  const rightSpreadPageNum = useMemo(() => {
-    if (!isFlipSpread) return currentPage;
-    return currentPage % 2 === 1 ? currentPage : Math.max(1, currentPage - 1);
-  }, [currentPage, isFlipSpread]);
-
-  const leftSpreadPageNum = useMemo(() => {
-    if (!isFlipSpread) return null;
-    const candidate = rightSpreadPageNum + 1;
-    return candidate <= 604 ? candidate : null;
-  }, [rightSpreadPageNum, isFlipSpread]);
-
   useEffect(() => {
     let cancelled = false;
     setLoadingPage(true);
     setPageError(null);
 
-    const targetPrimary = isFlipSpread ? rightSpreadPageNum : currentPage;
-
-    Promise.all([
-      fetchMushafPage(targetPrimary),
-      leftSpreadPageNum ? fetchMushafPage(leftSpreadPageNum) : Promise.resolve(null),
-    ])
-      .then(([p1, p2]) => {
+    fetchMushafPage(currentPage)
+      .then((p1) => {
         if (cancelled) return;
         setPrimaryPageData(p1);
-        setPartnerPageData(p2);
         setLoadingPage(false);
-        prefetchAdjacentPages(targetPrimary);
+        prefetchAdjacentPages(currentPage);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -977,47 +978,81 @@ export default function App({
     return () => {
       cancelled = true;
     };
-  }, [currentPage, isFlipSpread, rightSpreadPageNum, leftSpreadPageNum]);
+  }, [currentPage]);
 
-  const goToPage = useCallback((page: number, highlightVerseKey?: string) => {
-    const safe = Math.max(1, Math.min(604, page));
-    pageChangeFromAudioRef.current = false;
-    pendingHighlightVerseRef.current = highlightVerseKey || null;
-    setCurrentPage(safe);
-    setPopoverVerseKey(null);
-    if (highlightVerseKey) {
-      fetchMushafPage(safe)
-        .then((pData) => {
-          const found = pData.verses.find(
-            (v) => v.verseKey === highlightVerseKey,
-          );
-          if (found) setSelectedVerse(found);
-        })
-        .catch(() => {});
-    }
-  }, []);
+  const goToPage = useCallback(
+    (page: number, highlightVerseKey?: string) => {
+      const safe = Math.max(1, Math.min(604, page));
+      const wasPlaying = isPlaying || Boolean(echoPauseStatus);
+      pageChangeFromAudioRef.current = false;
+      pendingHighlightVerseRef.current = highlightVerseKey || null;
+      if (safe !== currentPage) {
+        abortActiveAudio(false);
+        resumeAfterManualPageFlipRef.current = wasPlaying;
+        setPlayingVerse(null);
+        setIsPlaying(false);
+      }
+      setCurrentPage(safe);
+      setPopoverVerseKey(null);
+      if (highlightVerseKey) {
+        fetchMushafPage(safe)
+          .then((pData) => {
+            const found = pData.verses.find(
+              (v) => v.verseKey === highlightVerseKey,
+            );
+            if (found) setSelectedVerse(found);
+          })
+          .catch(() => {});
+      }
+    },
+    [isPlaying, echoPauseStatus, currentPage, abortActiveAudio],
+  );
 
   const handleNextPage = useCallback(() => {
-    const step = isFlipSpread ? 2 : 1;
+    const nextPage = Math.min(604, currentPage + 1);
+    if (nextPage === currentPage) return;
+    const wasPlaying = isPlaying || Boolean(echoPauseStatus);
     pageChangeFromAudioRef.current = false;
     pendingHighlightVerseRef.current = null;
+    abortActiveAudio(false);
+    resumeAfterManualPageFlipRef.current = wasPlaying;
+    setPlayingVerse(null);
+    setIsPlaying(false);
     setPopoverVerseKey(null);
-    if (settings.viewMode !== '3d-flip' && settings.pageFlipSound) {
+    if (settings.pageFlipSound) {
       playPageFlipSound();
     }
-    setCurrentPage((p) => Math.min(604, p + step));
-  }, [isFlipSpread, settings.viewMode, settings.pageFlipSound]);
+    setCurrentPage(nextPage);
+  }, [
+    currentPage,
+    isPlaying,
+    echoPauseStatus,
+    abortActiveAudio,
+    settings.pageFlipSound,
+  ]);
 
   const handlePrevPage = useCallback(() => {
-    const step = isFlipSpread ? 2 : 1;
+    const prevPage = Math.max(1, currentPage - 1);
+    if (prevPage === currentPage) return;
+    const wasPlaying = isPlaying || Boolean(echoPauseStatus);
     pageChangeFromAudioRef.current = false;
     pendingHighlightVerseRef.current = null;
+    abortActiveAudio(false);
+    resumeAfterManualPageFlipRef.current = wasPlaying;
+    setPlayingVerse(null);
+    setIsPlaying(false);
     setPopoverVerseKey(null);
-    if (settings.viewMode !== '3d-flip' && settings.pageFlipSound) {
+    if (settings.pageFlipSound) {
       playPageFlipSound();
     }
-    setCurrentPage((p) => Math.max(1, p - step));
-  }, [isFlipSpread, settings.viewMode, settings.pageFlipSound]);
+    setCurrentPage(prevPage);
+  }, [
+    currentPage,
+    isPlaying,
+    echoPauseStatus,
+    abortActiveAudio,
+    settings.pageFlipSound,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1082,12 +1117,10 @@ export default function App({
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
   }, []);
 
-  const allVisibleVerses = useMemo(() => {
-    const list: QuranVerse[] = [];
-    if (primaryPageData) list.push(...primaryPageData.verses);
-    if (isFlipSpread && partnerPageData) list.push(...partnerPageData.verses);
-    return list;
-  }, [primaryPageData, partnerPageData, isFlipSpread]);
+  const allVisibleVerses = useMemo(
+    () => (primaryPageData ? primaryPageData.verses : []),
+    [primaryPageData],
+  );
 
   // Keep playingVerse enriched with full verse object once new page data arrives
   useEffect(() => {
@@ -1124,9 +1157,11 @@ export default function App({
     };
   }, [settings.riwayah, allVisibleVerses]);
 
-  // Fetch & sync active word position during live recitation (supports BOTH ayah-mode & surah-mode reciters!)
+  // Strict Sacred Precision Word Sync: ONLY highlight individual words when real verified
+  // Quran.com timing segments exist AND genuinely match the loaded audio duration.
+  // NEVER invent/guess word positions by linear math — whole-ayah highlight stays 100% locked instead!
   useEffect(() => {
-    if (!playingVerse || !isPlaying || !settings.wordSyncEnabled) {
+    if (!playingVerse || !isPlaying || !settings.wordSyncEnabled || isSurahModeReciter) {
       setActiveWordPosition(null);
       return;
     }
@@ -1134,118 +1169,66 @@ export default function App({
     let rafId = 0;
     const activeReciterId = settings.reciterId;
 
-    if (!isSurahModeReciter) {
-      fetchChapterWordSegments(activeReciterId, playingVerse.surahId).then(
-        (map) => {
-          if (cancelled || Object.keys(map).length === 0) return;
-          const keyed: Record<string, VerseWordTimingData> = {};
-          for (const [vKey, timing] of Object.entries(map)) {
-            keyed[`${activeReciterId}:${vKey}`] = timing;
-          }
-          wordTimingsMapRef.current = { ...wordTimingsMapRef.current, ...keyed };
-        },
-      );
-    }
+    fetchChapterWordSegments(activeReciterId, playingVerse.surahId).then((map) => {
+      if (cancelled || Object.keys(map).length === 0) return;
+      const keyed: Record<string, VerseWordTimingData> = {};
+      for (const [vKey, timing] of Object.entries(map)) {
+        keyed[`${activeReciterId}:${vKey}`] = timing;
+      }
+      wordTimingsMapRef.current = { ...wordTimingsMapRef.current, ...keyed };
+    });
 
-    // Build spoken-word acoustic weights (skipping Waqf/pause-only signs & ayah-end markers)
-    // so index (1..N) matches MushafPage2D's spoken word numbering 1-to-1!
-    const spokenWords = playingVerse.words.filter((w) => {
+    const spokenCount = playingVerse.words.filter((w) => {
       if (w.charTypeName === 'end' || w.charTypeName === 'pause') return false;
       const txt = (w.textUthmani || w.textImlaei || '').trim();
       return Boolean(txt) && !isQuranPauseOnlyToken(txt);
-    });
-    const fallbackTokens =
-      spokenWords.length === 0
-        ? (playingVerse.textUthmani || '')
-            .trim()
-            .split(/\s+/)
-            .filter((tok) => Boolean(tok) && !isQuranPauseOnlyToken(tok))
-        : [];
-    const wordWeights =
-      spokenWords.length > 0
-        ? spokenWords.map((w) =>
-            computeQuranWordAcousticWeight(w.textUthmani || w.textImlaei || ''),
-          )
-        : fallbackTokens.map((tok) => computeQuranWordAcousticWeight(tok));
-    const spokenCount = wordWeights.length;
-    const totalWordWeight = wordWeights.reduce((sum, n) => sum + n, 0) || 1;
-
-    const computeWordPositionFromProgress = (progress01: number): number | null => {
-      if (spokenCount === 0) return null;
-      const clamped = Math.max(0, Math.min(0.9999, progress01));
-      const target = clamped * totalWordWeight;
-      let acc = 0;
-      for (let i = 0; i < spokenCount; i += 1) {
-        acc += wordWeights[i];
-        if (target <= acc) return i + 1;
-      }
-      return spokenCount;
-    };
+    }).length;
 
     const tick = () => {
       if (cancelled) return;
       const audio = audioRef.current;
-      if (audio && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.paused) {
+      if (
+        audio &&
+        loadedReciterRef.current === activeReciterId &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0 &&
+        !audio.paused
+      ) {
         const audioCurrentMs = audio.currentTime * 1000;
         const audioDurationMs = audio.duration * 1000;
+        const timing =
+          wordTimingsMapRef.current[`${activeReciterId}:${playingVerse.verseKey}`];
 
-        if (isSurahModeReciter) {
-          const timingData = surahTimingsRef.current;
-          const ayahSlice =
-            timingData && timingData.surahId === playingVerse.surahId
-              ? timingData.timings.find((t) => t.ayah === playingVerse.verseNumber)
-              : undefined;
-          let progress = 0;
-          if (ayahSlice && ayahSlice.endMs > ayahSlice.startMs) {
-            const sliceDur = ayahSlice.endMs - ayahSlice.startMs;
-            const margin = Math.min(140, sliceDur * 0.05);
-            progress =
-              (audioCurrentMs - (ayahSlice.startMs + margin)) /
-              Math.max(300, sliceDur - margin * 2);
-          } else {
-            const surah = SURAHS.find((s) => s.id === playingVerse.surahId);
-            const totalVerses = Math.max(1, surah?.versesCount || 1);
-            const sliceMs = audioDurationMs / totalVerses;
-            const startMs = (playingVerse.verseNumber - 1) * sliceMs;
-            progress = (audioCurrentMs - startMs) / Math.max(350, sliceMs);
-          }
-          const pos = computeWordPositionFromProgress(progress);
-          if (pos !== null) setActiveWordPosition(pos);
-        } else {
-          const timing =
-            wordTimingsMapRef.current[`${activeReciterId}:${playingVerse.verseKey}`];
-          if (timing && timing.segments.length > 0) {
-            const scale = timing.totalMs / audioDurationMs;
-            const mappedMs = audioCurrentMs * scale;
-            let matched = timing.segments.find(
-              (s) => mappedMs >= s.fromMs && mappedMs <= s.toMs,
-            );
-            if (!matched) {
-              // Hold the most recent spoken word smoothly across brief inter-word breath gaps
-              for (let i = timing.segments.length - 1; i >= 0; i -= 1) {
-                if (mappedMs >= timing.segments[i].fromMs) {
-                  matched = timing.segments[i];
-                  break;
-                }
+        // Verify that Quran.com timing duration genuinely matches this MP3 recording (±14% tolerance)
+        const durationDiffMs = timing ? Math.abs(timing.totalMs - audioDurationMs) : Infinity;
+        const durationMatches =
+          Boolean(timing && timing.segments.length > 0 && timing.totalMs > 0) &&
+          durationDiffMs <= Math.max(900, audioDurationMs * 0.14);
+
+        if (timing && durationMatches) {
+          const scale = timing.totalMs / audioDurationMs;
+          const mappedMs = audioCurrentMs * scale;
+          let matched = timing.segments.find(
+            (s) => mappedMs >= s.fromMs && mappedMs <= s.toMs,
+          );
+          if (!matched) {
+            for (let i = timing.segments.length - 1; i >= 0; i -= 1) {
+              if (mappedMs >= timing.segments[i].fromMs) {
+                matched = timing.segments[i];
+                break;
               }
-              if (!matched) matched = timing.segments[0];
             }
-            if (matched) {
-              const clampedPos =
-                spokenCount > 0
-                  ? Math.max(1, Math.min(spokenCount, matched.pos))
-                  : matched.pos;
-              setActiveWordPosition(clampedPos);
-            }
-          } else {
-            // Trim leading & trailing silence from per-ayah MP3 before acoustic word interpolation
-            const leadMs = Math.min(260, audioDurationMs * 0.045);
-            const tailMs = Math.min(420, audioDurationMs * 0.09);
-            const effectiveDur = Math.max(300, audioDurationMs - leadMs - tailMs);
-            const progress = (audioCurrentMs - leadMs) / effectiveDur;
-            const pos = computeWordPositionFromProgress(progress);
-            if (pos !== null) setActiveWordPosition(pos);
+            if (!matched) matched = timing.segments[0];
           }
+          if (matched) {
+            const clampedPos =
+              spokenCount > 0
+                ? Math.max(1, Math.min(spokenCount, matched.pos))
+                : matched.pos;
+            setActiveWordPosition(clampedPos);
+          }
+        } else {
+          setActiveWordPosition(null);
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -1329,7 +1312,12 @@ export default function App({
         return;
       }
       const timingData = surahTimingsRef.current;
-      if (timingData && timingData.surahId === surahId && timingData.timings.length > 0) {
+      if (
+        timingData &&
+        timingData.reciterId === loadedReciterRef.current &&
+        timingData.surahId === surahId &&
+        timingData.timings.length > 0
+      ) {
         const match = timingData.timings.find((item) => item.ayah === verseNumber);
         if (match) {
           const targetSec = Math.max(
@@ -1341,17 +1329,9 @@ export default function App({
           } catch {
             // ignore
           }
-          return;
         }
       }
-      const surah = SURAHS.find((s) => s.id === surahId);
-      const totalVerses = Math.max(1, surah?.versesCount || 1);
-      const ratio = Math.min(0.98, Math.max(0, (verseNumber - 1) / totalVerses));
-      try {
-        audio.currentTime = ratio * audio.duration;
-      } catch {
-        // ignore
-      }
+      // Without verified timestamps, NEVER seek by crude verse-count ratio into the middle of a random word!
     },
     [],
   );
@@ -1361,6 +1341,14 @@ export default function App({
       const seq = ++playSeqRef.current;
       const audio = audioRef.current;
       if (!audio) return;
+
+      // Immediately pause previous audio before any async fetch to prevent overlap/desync
+      try {
+        audio.pause();
+      } catch {
+        // ignore
+      }
+      setActiveWordPosition(null);
 
       const quality = offlineConfig.audioQuality;
       const resolved = resolveMushafReciterAudio(
@@ -1379,23 +1367,30 @@ export default function App({
         };
         lastSurahSyncAyahRef.current = verse.verseKey;
 
-        // Fetch exact MP3Quran ayah timings when moshafId is available
-        if (
-          resolved.reciter.mp3QuranMoshafId &&
-          (!surahTimingsRef.current ||
+        // Fetch ONLY real verified MP3Quran ayah timings when moshafId is available (NEVER invent fake timings!)
+        if (resolved.reciter.mp3QuranMoshafId) {
+          if (
+            !surahTimingsRef.current ||
             surahTimingsRef.current.reciterId !== reciterId ||
-            surahTimingsRef.current.surahId !== verse.surahId)
-        ) {
-          const fetchedTimings = await fetchMp3QuranAyahTimings(
-            verse.surahId,
-            resolved.reciter.mp3QuranMoshafId,
-          );
-          if (seq !== playSeqRef.current) return;
-          surahTimingsRef.current = {
-            reciterId,
-            surahId: verse.surahId,
-            timings: fetchedTimings,
-          };
+            surahTimingsRef.current.surahId !== verse.surahId
+          ) {
+            const fetchedTimings = await fetchMp3QuranAyahTimings(
+              verse.surahId,
+              resolved.reciter.mp3QuranMoshafId,
+            );
+            if (seq !== playSeqRef.current) return;
+            surahTimingsRef.current = {
+              reciterId,
+              surahId: verse.surahId,
+              timings: fetchedTimings,
+            };
+            setSurahTimingsVerified(fetchedTimings.length > 0);
+          } else {
+            setSurahTimingsVerified(surahTimingsRef.current.timings.length > 0);
+          }
+        } else {
+          surahTimingsRef.current = null;
+          setSurahTimingsVerified(false);
         }
 
         // If the exact same surah MP3 is already loaded, seek directly to the target verse!
@@ -1417,7 +1412,9 @@ export default function App({
         }
       } else {
         loadedSurahUrlRef.current = '';
+        surahTimingsRef.current = null;
         pendingSurahSeekVerseRef.current = null;
+        setSurahTimingsVerified(true);
       }
 
       let blobUrl =
@@ -1520,6 +1517,7 @@ export default function App({
 
     if (pageChangeFromAudioRef.current) {
       pageChangeFromAudioRef.current = false;
+      resumeAfterManualPageFlipRef.current = false;
       return;
     }
 
@@ -1538,42 +1536,38 @@ export default function App({
       setSelectedVerse(targetVerse);
     }
 
+    const shouldResumeOnNewPage = resumeAfterManualPageFlipRef.current;
+    resumeAfterManualPageFlipRef.current = false;
+
     const playingOnPage = playingVerse
       ? allVisibleVerses.some((v) => v.verseKey === playingVerse.verseKey)
       : false;
 
-    if (playingVerse && !playingOnPage) {
+    if (shouldResumeOnNewPage) {
+      // User turned pages while listening: immediately start reciting the first/target verse on THIS page!
+      startPlayingVerse(targetVerse);
+    } else if (playingVerse && !playingOnPage) {
       if (isPlaying) {
-        // User turned pages while listening: immediately jump recitation to the new visible page!
         startPlayingVerse(targetVerse);
       } else {
-        // Paused on an earlier page: clear stale playingVerse so pressing Play starts on THIS page!
-        clearEchoPause();
-        clearPendingTafsirSpeech();
+        abortActiveAudio(true);
         setPlayingVerse(null);
-        loadedSurahUrlRef.current = '';
-        pendingSurahSeekVerseRef.current = null;
-        if (audioRef.current) {
-          try {
-            audioRef.current.pause();
-            audioRef.current.removeAttribute('src');
-            audioRef.current.load();
-          } catch {
-            // ignore
-          }
-        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primaryPageData?.pageNumber, partnerPageData?.pageNumber]);
+  }, [primaryPageData?.pageNumber]);
 
-  // Immediately reload audio whenever reciter changes
+  // Atomic reciter switch: immediately abort old audio/timings and restart strictly on the visible page!
   useEffect(() => {
     if (loadedReciterRef.current === settings.reciterId) return;
+    const shouldKeepPlaying =
+      (isPlaying || Boolean(echoPauseStatus) || audioBarOpen) &&
+      settings.hifzMode !== 'live-recite';
+
+    abortActiveAudio(true);
     loadedReciterRef.current = settings.reciterId;
     triedBackupCdnRef.current = false;
-    loadedSurahUrlRef.current = '';
-    clearEchoPause();
+    setSurahTimingsVerified(true);
 
     const target =
       (playingVerse &&
@@ -1585,27 +1579,22 @@ export default function App({
         ? selectedVerse
         : null) ||
       allVisibleVerses[0];
-    if (!target) return;
 
-    if ((isPlaying || audioBarOpen) && settings.hifzMode !== 'live-recite') {
-      setPlayingVerse(target);
-      setSelectedVerse(target);
-      setIsPlaying(true);
-      loadAndPlayVerseAudio(target, settings.reciterId, false);
+    if (!target) {
+      setPlayingVerse(null);
+      setIsPlaying(false);
+      return;
     }
-    preloadNextAyahAudio(target.surahId, target.verseNumber, settings.reciterId);
-  }, [
-    settings.reciterId,
-    settings.hifzMode,
-    playingVerse,
-    selectedVerse,
-    allVisibleVerses,
-    isPlaying,
-    audioBarOpen,
-    clearEchoPause,
-    loadAndPlayVerseAudio,
-    preloadNextAyahAudio,
-  ]);
+
+    if (shouldKeepPlaying) {
+      startPlayingVerse(target, settings.reciterId);
+    } else {
+      setPlayingVerse(null);
+      setIsPlaying(false);
+      preloadNextAyahAudio(target.surahId, target.verseNumber, settings.reciterId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.reciterId]);
 
   const handleTogglePlay = useCallback(() => {
     const audio = audioRef.current;
@@ -1681,8 +1670,10 @@ export default function App({
       } else {
         setSelectedVerse(placeholder);
       }
+      const seq = playSeqRef.current;
       fetchMushafPage(targetPage)
         .then((pData) => {
+          if (seq !== playSeqRef.current) return;
           const match =
             pData.verses.find((v) => v.verseKey === `${clamped}:1`) ||
             pData.verses[0];
@@ -1722,13 +1713,17 @@ export default function App({
           loopIterationRef.current += 1;
           const [fromS, fromA] = audioLoop.fromVerseKey.split(':').map(Number);
           const targetVerse = buildFallbackVerse(fromS, fromA, currentPage);
+          const seq = playSeqRef.current;
           resolveVersePage(audioLoop.fromVerseKey)
             .then((p) => {
+              if (seq !== playSeqRef.current) return;
               pageChangeFromAudioRef.current = true;
               setCurrentPage(p);
               startPlayingVerse({ ...targetVerse, pageNumber: p });
             })
-            .catch(() => startPlayingVerse(targetVerse));
+            .catch(() => {
+              if (seq === playSeqRef.current) startPlayingVerse(targetVerse);
+            });
           return;
         }
         setAudioLoop(null);
@@ -1740,14 +1735,10 @@ export default function App({
         (v) => v.verseKey === active.verseKey,
       );
 
-      // Next Ayah is already visible on current page/spread
+      // Next Ayah is already visible on current page
       if (currentIdx >= 0 && currentIdx + 1 < allVisibleVerses.length) {
         const nextVerse = allVisibleVerses[currentIdx + 1];
-        if (
-          !isFlipSpread &&
-          nextVerse.pageNumber &&
-          nextVerse.pageNumber !== currentPage
-        ) {
+        if (nextVerse.pageNumber && nextVerse.pageNumber !== currentPage) {
           pageChangeFromAudioRef.current = true;
           setCurrentPage(nextVerse.pageNumber);
         }
@@ -1766,9 +1757,7 @@ export default function App({
         return;
       }
 
-      const targetPageNum = isFlipSpread
-        ? Math.min(604, rightSpreadPageNum + 2)
-        : Math.min(604, currentPage + 1);
+      const targetPageNum = Math.min(604, currentPage + 1);
 
       if (targetPageNum !== currentPage && settings.pageFlipSound) {
         playPageFlipSound();
@@ -1787,8 +1776,10 @@ export default function App({
       }
       setCurrentPage(targetPageNum);
 
+      const seq = playSeqRef.current;
       fetchMushafPage(targetPageNum)
         .then((pData) => {
+          if (seq !== playSeqRef.current) return;
           const match = pData.verses.find(
             (v) => v.verseKey === nextCoords.verseKey,
           );
@@ -1798,6 +1789,7 @@ export default function App({
           } else {
             resolveVersePage(nextCoords.verseKey)
               .then((resolvedPage) => {
+                if (seq !== playSeqRef.current) return;
                 if (resolvedPage !== targetPageNum) {
                   pageChangeFromAudioRef.current = true;
                   setCurrentPage(resolvedPage);
@@ -1810,15 +1802,11 @@ export default function App({
     },
     [
       clearEchoPause,
-      isSurahModeReciter,
-      jumpToSurahStart,
       audioLoop,
       playingVerse,
       selectedVerse,
       allVisibleVerses,
       currentPage,
-      isFlipSpread,
-      rightSpreadPageNum,
       settings.pageFlipSound,
       startPlayingVerse,
     ],
@@ -1970,7 +1958,7 @@ export default function App({
     const prevCoords = getPreviousAyahCoordinates(active.surahId, active.verseNumber);
     if (!prevCoords) return;
 
-    const targetPageNum = Math.max(1, currentPage - (isFlipSpread ? 2 : 1));
+    const targetPageNum = Math.max(1, currentPage - 1);
     const placeholder = buildFallbackVerse(
       prevCoords.surahId,
       prevCoords.verseNumber,
@@ -1984,8 +1972,10 @@ export default function App({
     }
     setCurrentPage(targetPageNum);
 
+    const seq = playSeqRef.current;
     fetchMushafPage(targetPageNum)
       .then((pData) => {
+        if (seq !== playSeqRef.current) return;
         const match = pData.verses.find(
           (v) => v.verseKey === prevCoords.verseKey,
         );
@@ -1995,6 +1985,7 @@ export default function App({
         } else {
           resolveVersePage(prevCoords.verseKey)
             .then((resolvedPage) => {
+              if (seq !== playSeqRef.current) return;
               if (resolvedPage !== targetPageNum) {
                 pageChangeFromAudioRef.current = true;
                 setCurrentPage(resolvedPage);
@@ -2013,7 +2004,6 @@ export default function App({
     selectedVerse,
     allVisibleVerses,
     currentPage,
-    isFlipSpread,
     startPlayingVerse,
   ]);
 
@@ -2021,57 +2011,18 @@ export default function App({
     const audio = audioRef.current;
     if (!audio || !isSurahModeReciter) return;
     const pending = pendingSurahSeekVerseRef.current;
-    const targetSurahId = pending?.surahId ?? playingVerse?.surahId;
-    const targetVerseNum = pending?.verseNumber ?? playingVerse?.verseNumber ?? 1;
-
+    const timingData = surahTimingsRef.current;
     if (
-      targetSurahId &&
-      Number.isFinite(audio.duration) &&
-      audio.duration > 0 &&
-      (!surahTimingsRef.current ||
-        surahTimingsRef.current.reciterId !== settings.reciterId ||
-        surahTimingsRef.current.surahId !== targetSurahId ||
-        surahTimingsRef.current.timings.length === 0)
+      pending &&
+      timingData &&
+      timingData.reciterId === loadedReciterRef.current &&
+      timingData.surahId === pending.surahId &&
+      timingData.timings.length > 0
     ) {
-      const reciterIdSnapshot = settings.reciterId;
-      const moshafIdSnapshot = activeReciterMeta.mp3QuranMoshafId;
-      const durationSnapshot = audio.duration;
-      fetchWeightedSurahAyahTimings(
-        targetSurahId,
-        durationSnapshot,
-        moshafIdSnapshot,
-      )
-        .then((timings) => {
-          if (timings.length === 0) return;
-          surahTimingsRef.current = {
-            reciterId: reciterIdSnapshot,
-            surahId: targetSurahId,
-            timings,
-          };
-          if (pendingSurahSeekVerseRef.current?.surahId === targetSurahId) {
-            applySurahSeekForVerse(
-              audio,
-              targetSurahId,
-              pendingSurahSeekVerseRef.current.verseNumber,
-            );
-            pendingSurahSeekVerseRef.current = null;
-          }
-        })
-        .catch(() => {});
-    }
-
-    if (pending && surahTimingsRef.current?.timings.length) {
-      applySurahSeekForVerse(audio, pending.surahId, targetVerseNum);
+      applySurahSeekForVerse(audio, pending.surahId, pending.verseNumber);
       pendingSurahSeekVerseRef.current = null;
     }
-  }, [
-    isSurahModeReciter,
-    playingVerse?.surahId,
-    playingVerse?.verseNumber,
-    settings.reciterId,
-    activeReciterMeta.mp3QuranMoshafId,
-    applySurahSeekForVerse,
-  ]);
+  }, [isSurahModeReciter, applySurahSeekForVerse]);
 
   const handleAudioTimeUpdate = useCallback(() => {
     const audio = audioRef.current;
@@ -2176,6 +2127,7 @@ export default function App({
 
     const hasVerifiedTimings = Boolean(
       timingData &&
+        timingData.reciterId === loadedReciterRef.current &&
         timingData.surahId === playingVerse.surahId &&
         timingData.timings.length > 0,
     );
@@ -2194,8 +2146,7 @@ export default function App({
       computedAyah = matchedItem.ayah;
       matchedStartMs = matchedItem.startMs;
     } else {
-      // Without real verified per-ayah timings, NEVER guess page flips using crude linear division!
-      // Keep highlighting steady on the current verse until timings load or audio ends naturally.
+      // Without real verified per-ayah timings, NEVER guess page flips or verse highlights!
       return;
     }
 
@@ -2228,13 +2179,16 @@ export default function App({
     ayahRepeatDoneRef.current = 1;
     surahEchoBoundaryRef.current = '';
 
-    // Recitation crossed onto the next Mushaf page: sync visible page automatically!
+    // Recitation crossed onto the next Mushaf page: sync visible page automatically (guarded by playSeqRef)!
+    const seq = playSeqRef.current;
     resolveVersePage(nextKey)
       .then((resolvedPage) => {
+        if (seq !== playSeqRef.current) return;
         pageChangeFromAudioRef.current = true;
         setCurrentPage(resolvedPage);
         fetchMushafPage(resolvedPage)
           .then((pData) => {
+            if (seq !== playSeqRef.current) return;
             const match = pData.verses.find((v) => v.verseKey === nextKey);
             if (match) {
               setPlayingVerse(match);
@@ -2265,20 +2219,25 @@ export default function App({
       loadAndPlayVerseAudio(playingVerse, settings.reciterId, true);
       return;
     }
-    // If a surah-mode reciter lacks a specific surah (e.g. a reciter with 109/114 surahs),
-    // seamlessly fall back to Sheikh Muhammad Jibril ayah-by-ayah audio so recitation never breaks!
+    // If a surah-mode reciter lacks a specific surah, switch settings.reciterId cleanly to
+    // Sheikh Muhammad Jibril (ayah-by-ayah) so audio mode, UI, and highlight stay 100% in sync!
     if (
       playingVerse &&
       isSurahModeReciter &&
-      loadedReciterRef.current !== 'muhammad-jibreel'
+      settings.reciterId !== 'muhammad-jibreel'
     ) {
-      loadedReciterRef.current = 'muhammad-jibreel';
       triedBackupCdnRef.current = false;
-      loadAndPlayVerseAudio(playingVerse, 'muhammad-jibreel', false);
+      updateSettings({ reciterId: 'muhammad-jibreel' });
       return;
     }
     setIsPlaying(false);
-  }, [playingVerse, settings.reciterId, isSurahModeReciter, loadAndPlayVerseAudio]);
+  }, [
+    playingVerse,
+    settings.reciterId,
+    isSurahModeReciter,
+    loadAndPlayVerseAudio,
+    updateSettings,
+  ]);
 
   const handleStartAudioLoop = useCallback(
     (loop: AudioLoopRange | null) => {
@@ -2311,31 +2270,78 @@ export default function App({
     [clearEchoPause, ensureHusaryMuallimForHifz, currentPage, settings.reciterId, startPlayingVerse],
   );
 
+  const handleDisableRepeatAndEcho = useCallback(() => {
+    const wasWaitingInEcho = Boolean(echoPauseStatus || echoPauseTimerRef.current !== null);
+    clearEchoPause();
+    setAyahRepeatCount(1);
+    setRepeatVerse(false);
+    setEchoPauseEnabled(false);
+    ayahRepeatDoneRef.current = 1;
+    surahEchoBoundaryRef.current = '';
+    setAudioLoop((prev) =>
+      prev ? { ...prev, ayahRepeatCount: 1, echoPauseEnabled: false } : prev,
+    );
+    if (wasWaitingInEcho) {
+      if (isSurahModeReciter) {
+        const audio = audioRef.current;
+        if (audio && audio.src) {
+          audio.playbackRate = settings.playbackRate || 1;
+          setIsPlaying(true);
+          audio.play().catch(() => setIsPlaying(false));
+        }
+      } else {
+        advanceToNextAyah(true);
+      }
+    }
+  }, [
+    echoPauseStatus,
+    clearEchoPause,
+    isSurahModeReciter,
+    settings.playbackRate,
+    advanceToNextAyah,
+  ]);
+
   const handleCycleAyahRepeat = useCallback(() => {
-    const cycle = [1, 2, 3, 4, 5, 7, 0];
+    const cycle = [1, 2, 3, 5, 0];
     const current = repeatVerse ? 0 : ayahRepeatCount;
+    // If echo pause was left enabled while repeat count is already 1×, 1 tap disables it immediately
+    if (current === 1 && echoPauseEnabled) {
+      handleDisableRepeatAndEcho();
+      return;
+    }
     const idx = cycle.indexOf(current);
     const next = cycle[(idx + 1) % cycle.length];
+    if (next === 1) {
+      handleDisableRepeatAndEcho();
+      return;
+    }
     setAyahRepeatCount(next);
     setRepeatVerse(next === 0);
     ayahRepeatDoneRef.current = 1;
-    if (next !== 1) {
-      setEchoPauseEnabled(true);
-    }
-  }, [repeatVerse, ayahRepeatCount]);
+    surahEchoBoundaryRef.current = '';
+    setEchoPauseEnabled(true);
+    setAudioLoop((prev) =>
+      prev ? { ...prev, ayahRepeatCount: next, echoPauseEnabled: true } : prev,
+    );
+  }, [repeatVerse, ayahRepeatCount, echoPauseEnabled, handleDisableRepeatAndEcho]);
 
   const handleChangeAyahRepeatCount = useCallback(
     (count: number) => {
+      if (count === 1) {
+        handleDisableRepeatAndEcho();
+        return;
+      }
       setAyahRepeatCount(count);
       setRepeatVerse(count === 0);
       ayahRepeatDoneRef.current = 1;
-      if (count !== 1) {
-        ensureHusaryMuallimForHifz();
-        setEchoPauseEnabled(true);
-      }
-      setAudioLoop((prev) => (prev ? { ...prev, ayahRepeatCount: count } : prev));
+      surahEchoBoundaryRef.current = '';
+      ensureHusaryMuallimForHifz();
+      setEchoPauseEnabled(true);
+      setAudioLoop((prev) =>
+        prev ? { ...prev, ayahRepeatCount: count, echoPauseEnabled: true } : prev,
+      );
     },
-    [ensureHusaryMuallimForHifz],
+    [ensureHusaryMuallimForHifz, handleDisableRepeatAndEcho],
   );
 
   const handleChangeReciter = (reciterId: string) => {
@@ -2734,6 +2740,8 @@ export default function App({
           setSettings((prev) => ({
             ...prev,
             ...data.settings,
+            viewMode:
+              data.settings.viewMode === '2d-study' ? '2d-study' : '2d-single',
             themeId: MUSHAF_THEMES[data.settings.themeId as ThemeId]
               ? data.settings.themeId
               : prev.themeId,
@@ -2769,10 +2777,6 @@ export default function App({
     prevPageRef.current = currentPage;
   }, [currentPage]);
 
-  const dailyGoal = Math.max(1, khatmah.dailyGoalPages || 20);
-  const dailyRead = Math.max(0, khatmah.pagesReadToday || 0);
-  const dailyWirdPct = Math.min(100, Math.round((dailyRead / dailyGoal) * 100));
-
   return (
     <div
       className={`zahid-mushaf-shell ${isEmbeddedContainer ? 'h-full min-h-[540px]' : 'h-[100dvh]'} w-full max-w-full overflow-hidden flex flex-col transition-colors duration-300 ${className}`}
@@ -2790,7 +2794,7 @@ export default function App({
         onError={handleAudioError}
       />
 
-      {/* Minimalist Full-Screen Top Return Strip with Live Daily Wird Progress (visible on mobile, tablet & desktop) */}
+      {/* Clean Compact Top Strip (No duplicate page number, no bulky Wird progress bar) */}
       {onBack && !isFullScreen && (
         <div
           dir={dir}
@@ -2805,9 +2809,7 @@ export default function App({
               type="button"
               data-tour-id="mushaf-back-btn"
               onClick={() => {
-                if (audioRef.current) {
-                  audioRef.current.pause();
-                }
+                abortActiveAudio(false);
                 setIsPlaying(false);
                 onBack();
               }}
@@ -2828,22 +2830,12 @@ export default function App({
               </span>
             </button>
 
-            <div className="min-w-0 flex items-center justify-center gap-1.5">
+            <div className="min-w-0 flex items-center justify-center">
               <span
                 className="text-[11px] sm:text-xs font-extrabold truncate"
                 style={{ color: theme.uiText }}
               >
                 {t.appTitle}
-              </span>
-              <span
-                className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums shrink-0 border"
-                style={{
-                  backgroundColor: theme.pageBg,
-                  borderColor: theme.surfaceBorder,
-                  color: theme.accent,
-                }}
-              >
-                {isAr ? `ص ${formatNum(currentPage)}` : `P.${formatNum(currentPage)}`}
               </span>
             </div>
 
@@ -2853,21 +2845,22 @@ export default function App({
                 onClick={() => setRoyalCardOpen(true)}
                 title={isAr ? 'مشاركة بطاقة آية من هذه الصفحة' : 'Share Verse Card'}
                 aria-label={isAr ? 'بطاقة آية' : 'Share Verse Card'}
-                className="zahed-motion-surface inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10.5px] font-extrabold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+                className="zahed-motion-surface inline-flex items-center justify-center gap-1 h-7 px-2 rounded-full border text-[10.5px] font-extrabold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
                 style={{
                   backgroundColor: theme.pageBg,
-                  borderColor: theme.goldAccent,
+                  borderColor: theme.surfaceBorder,
                   color: theme.accent,
                 }}
               >
-                <Share2 className="w-3 h-3 shrink-0" />
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">{isAr ? 'بطاقة آية' : 'Card'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setKhatmahModalOpen(true)}
                 title={isAr ? 'ختمة القرآن الكريم والورد اليومي' : 'Quran Khatmah & Daily Wird'}
-                className="zahed-motion-surface inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+                aria-label={isAr ? 'الختمة والورد' : 'Khatmah & Daily Wird'}
+                className="zahed-motion-surface inline-flex items-center justify-center gap-1 h-7 px-2 rounded-full border text-[10.5px] font-extrabold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
                 style={{
                   backgroundColor: theme.pageBg,
                   borderColor: theme.goldAccent,
@@ -2875,46 +2868,9 @@ export default function App({
                 }}
               >
                 <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-[10.5px] font-extrabold">
-                  {isAr ? 'الورد' : 'Wird'}
-                </span>
-                <span className="tabular-nums text-[10.5px] font-extrabold">
-                  {formatNum(dailyRead)}/{formatNum(dailyGoal)}
-                </span>
-                <span
-                  className="w-10 sm:w-12 h-1.5 rounded-full overflow-hidden shrink-0 inline-block"
-                  style={{ backgroundColor: theme.surfaceBorder }}
-                >
-                  <span
-                    className="block h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${Math.max(dailyRead > 0 ? 8 : 0, dailyWirdPct)}%`,
-                      background:
-                        dailyWirdPct >= 100
-                          ? 'linear-gradient(90deg, #10b981, #34d399)'
-                          : `linear-gradient(90deg, ${theme.goldAccent}, ${theme.accent})`,
-                    }}
-                  />
-                </span>
+                <span className="hidden sm:inline">{isAr ? 'الختمة' : 'Khatmah'}</span>
               </button>
             </div>
-          </div>
-
-          {/* Continuous 2.5px Illuminated Daily Wird Progress Thread across full width */}
-          <div
-            className="w-full h-[2.5px] overflow-hidden"
-            style={{ backgroundColor: theme.surfaceBorder }}
-          >
-            <div
-              className="h-full transition-all duration-500"
-              style={{
-                width: `${dailyWirdPct}%`,
-                background:
-                  dailyWirdPct >= 100
-                    ? 'linear-gradient(90deg, #059669, #34d399)'
-                    : `linear-gradient(90deg, ${theme.goldAccent}, ${theme.accent})`,
-              }}
-            />
           </div>
         </div>
       )}
@@ -3002,61 +2958,6 @@ export default function App({
               {t.loadingPage} {formatNum(currentPage)}...
             </p>
           </div>
-        ) : settings.viewMode === '3d-flip' ? (
-          <MushafFlipBook3D
-            rightPageData={primaryPageData}
-            leftPageData={partnerPageData}
-            rightPageNumber={rightSpreadPageNum}
-            leftPageNumber={leftSpreadPageNum}
-            isDesktopSpread={isDesktopViewport}
-            theme={theme}
-            settings={settings}
-            activeVerseKey={selectedVerse?.verseKey || null}
-            playingVerseKey={playingVerse?.verseKey || null}
-            activeWordPosition={activeWordPosition}
-            popoverVerseKey={popoverVerseKey}
-            bookmarkedKeys={bookmarkedKeys}
-            riwayahTexts={riwayahTexts}
-            hideFooterControls={audioBarOpen}
-            onSelectVerse={handleSelectVerse}
-            onDismissPopover={() => setPopoverVerseKey(null)}
-            onOpenTafsir={handleOpenTafsir}
-            onPlayVerse={(v) => startPlayingVerse(v)}
-            onToggleBookmark={toggleBookmark}
-            onInspectWord={(w, v) => setInspectedTarget({ word: w, verse: v })}
-            onOpenMutashabihat={(v) => {
-              setMutashabihatVerse(v);
-              setMutashabihatOpen(true);
-            }}
-            onOpenStudio={(v) => {
-              setStudioVerse(v);
-              setStudioOpen(true);
-            }}
-            onOpenTajweedRules={(tab = 'tajweed') => setTajweedModalTab(tab)}
-            onCycleAutoScroll={handleCycleAutoScroll}
-            onResetRiwayah={() => updateSettings({ riwayah: 'hafs' })}
-            onNextSpread={handleNextPage}
-            onPrevSpread={handlePrevPage}
-            onOpenSearch={handleOpenSearch}
-            onOpenJuz={handleOpenJuz}
-            onOpenMenu={handleOpenMenu}
-            onOpenHifz={() => {
-              ensureHusaryMuallimForHifz();
-              setHifzModalOpen(true);
-            }}
-            onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
-            onToggleFocus={() =>
-              updateSettings({ pureFocusMode: !settings.pureFocusMode })
-            }
-            isFullScreen={isFullScreen}
-            onToggleFullScreen={() => setIsFullScreen((f) => !f)}
-            activeUnifiedMode={activeUnifiedMode}
-            onSelectUnifiedMode={handleSelectUnifiedMode}
-            onZoomIn={() => adjustZoom(0.1)}
-            onZoomOut={() => adjustZoom(-0.1)}
-            isAudioPlaying={isPlaying}
-            onQuickToggleAudio={handleQuickToggleAudio}
-          />
         ) : (
           <div
             className="mx-auto transition-all duration-200 w-full h-full min-h-0"
@@ -3144,16 +3045,21 @@ export default function App({
       <MiniAudioBar
         open={audioBarOpen}
         theme={theme}
+        currentPage={currentPage}
         isPlaying={isPlaying}
         playingVerse={playingVerse}
         reciterId={settings.reciterId}
         favoriteReciterIds={favoriteReciterIds}
+        onToggleFavoriteReciter={handleToggleFavoriteReciter}
         playbackRate={settings.playbackRate}
         repeatVerse={repeatVerse}
         ayahRepeatCount={ayahRepeatCount}
+        echoPauseEnabled={echoPauseEnabled}
         onCycleAyahRepeat={handleCycleAyahRepeat}
+        onDisableRepeatAndEcho={handleDisableRepeatAndEcho}
         echoPauseStatus={echoPauseStatus}
         isSurahModeReciter={isSurahModeReciter}
+        surahTimingsVerified={surahTimingsVerified}
         audioLoop={audioLoop}
         onClearLoop={() => {
           clearEchoPause();
@@ -3169,7 +3075,15 @@ export default function App({
         }}
         onChangeReciter={handleChangeReciter}
         onCycleSpeed={handleCycleSpeed}
-        onToggleRepeat={() => setRepeatVerse((r) => !r)}
+        onToggleRepeat={() => {
+          if (repeatVerse || echoPauseEnabled || ayahRepeatCount !== 1) {
+            handleDisableRepeatAndEcho();
+          } else {
+            setRepeatVerse(true);
+            setAyahRepeatCount(0);
+            setEchoPauseEnabled(true);
+          }
+        }}
         onTogglePlay={handleTogglePlay}
         onNextAyah={handleNextAyah}
         onPrevAyah={handlePrevAyah}
@@ -3180,8 +3094,7 @@ export default function App({
           setDrawerOpen(true);
         }}
         onClose={() => {
-          clearEchoPause();
-          if (audioRef.current) audioRef.current.pause();
+          abortActiveAudio(false);
           setIsPlaying(false);
           setAudioBarOpen(false);
         }}

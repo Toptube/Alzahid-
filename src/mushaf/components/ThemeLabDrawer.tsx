@@ -345,7 +345,7 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {tab === 'appearance' && (
             <>
-              {/* View / 3D Modes (3 clean modes, no 2D side-by-side spread) */}
+              {/* Clean 2-Mode Mushaf Layout Selector */}
               <section>
                 <h3
                   className="text-xs font-bold mb-2 flex items-center gap-1.5"
@@ -354,23 +354,18 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>طريقة عرض المصحف</span>
                 </h3>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {(
                     [
                       {
                         id: '2d-single',
                         label: 'صفحة واحدة',
-                        desc: 'تملأ الشاشة',
-                      },
-                      {
-                        id: '3d-flip',
-                        label: 'مصحف 3D',
-                        desc: 'تقليب ثلاثي',
+                        desc: 'عرض المصحف الكامل',
                       },
                       {
                         id: '2d-study',
                         label: 'آية بآية',
-                        desc: 'مع التفسير',
+                        desc: 'مع التفسير والترجمة',
                       },
                     ] as { id: ViewMode; label: string; desc: string }[]
                   ).map((m) => {

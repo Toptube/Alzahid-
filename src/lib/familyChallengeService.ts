@@ -212,7 +212,7 @@ export function buildWeeklyChallengeWhatsAppText(
   if (isAr) {
     return [
       `${challenge.emoji} تحدي الأسبوع في «${title}» — عالم الزاهد`,
-      `✨ ${challenge.titleAr}`,
+      `🌙 ${challenge.titleAr}`,
       `${challenge.descAr}`,
       `📊 أتمّه حتى الآن: ${completedCount} من ${totalCount} فرد`,
       `شاركونا الأجر والبركة هذا الأسبوع 🌿`,
@@ -220,7 +220,7 @@ export function buildWeeklyChallengeWhatsAppText(
   }
   return [
     `${challenge.emoji} Weekly Challenge in "${title}" — Al-Zahid`,
-    `✨ ${challenge.titleEn}`,
+    `🌙 ${challenge.titleEn}`,
     `${challenge.descEn}`,
     `📊 Completed so far: ${completedCount} / ${totalCount} members`,
     `Join us in this week's family blessing 🌿`,

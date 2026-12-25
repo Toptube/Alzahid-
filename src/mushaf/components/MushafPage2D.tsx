@@ -2059,15 +2059,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                             : undefined,
                           backgroundColor: isWordSpoken
                             ? theme.isDark
-                              ? 'rgba(52, 211, 153, 0.14)'
-                              : 'rgba(5, 150, 105, 0.12)'
-                            : playingVerseKey === verse.verseKey && settings.wordSyncEnabled
-                              ? 'transparent'
-                              : isHovered
-                                ? theme.wordHighlight
-                                : isActive
-                                  ? theme.ayahHighlight
-                                  : 'transparent',
+                              ? 'rgba(52, 211, 153, 0.22)'
+                              : 'rgba(5, 150, 105, 0.16)'
+                            : isHovered
+                              ? theme.wordHighlight
+                              : isActive
+                                ? theme.ayahHighlight
+                                : 'transparent',
                           ...liveWordStyle,
                         }}
                       >
@@ -2156,8 +2154,6 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                   const isActive =
                     activeVerseKey === verse.verseKey ||
                     playingVerseKey === verse.verseKey;
-                  const suppressWholeAyahBg =
-                    playingVerseKey === verse.verseKey && settings.wordSyncEnabled;
                   const hasMutashabih =
                     settings.showMutashabihat &&
                     getMutashabihatForVerse(verse.verseKey).length > 0;
@@ -2177,20 +2173,15 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
                         onContextMenu={(e) => handleVerseContextMenu(e, verse)}
                         className="cursor-pointer ayah-highlight-glow transition-all duration-300 select-none sm:select-text"
                         style={{
-                          backgroundColor:
-                            isActive && !suppressWholeAyahBg
-                              ? theme.ayahHighlight
-                              : 'transparent',
-                          boxShadow:
-                            isActive && !suppressWholeAyahBg
-                              ? theme.ayahGlow
-                              : 'none',
-                          textShadow:
-                            isActive && !suppressWholeAyahBg
-                              ? theme.isDark
-                                ? '0 0 10px rgba(255, 240, 195, 0.34)'
-                                : '0 0 8px rgba(197, 155, 56, 0.28)'
-                              : 'none',
+                          backgroundColor: isActive
+                            ? theme.ayahHighlight
+                            : 'transparent',
+                          boxShadow: isActive ? theme.ayahGlow : 'none',
+                          textShadow: isActive
+                            ? theme.isDark
+                              ? '0 0 10px rgba(255, 240, 195, 0.34)'
+                              : '0 0 8px rgba(197, 155, 56, 0.28)'
+                            : 'none',
                         }}
                       >
                         {renderVerseText(verse)}

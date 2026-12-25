@@ -8,7 +8,6 @@ import {VitePWA} from 'vite-plugin-pwa';
 export default defineConfig(({command}) => {
   const rawBase = (process.env.VITE_BASE_PATH || '/').trim();
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  const pwaIconPrefix = basePath === './' ? '' : basePath;
 
   return {
     base: basePath,
@@ -21,50 +20,20 @@ export default defineConfig(({command}) => {
         filename: 'sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
+          'manifest.json',
           'favicon.ico',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
         ],
-        manifest: {
-          id: basePath,
-          name: 'الزاهد — موسوعة المعرفة الإسلامية',
-          short_name: 'الزاهد',
-          description: 'القرآن الكريم والتفاسير والسنة النبوية والأذكار ومواقيت الصلاة أوفلاين.',
-          theme_color: '#0d2331',
-          background_color: '#102a3a',
-          display: 'standalone',
-          start_url: basePath,
-          scope: basePath,
-          lang: 'ar',
-          dir: 'rtl',
-          icons: [
-            {
-              src: `${pwaIconPrefix}pwa-192x192.png`,
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: `${pwaIconPrefix}pwa-512x512.png`,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: `${pwaIconPrefix}pwa-maskable-512x512.png`,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
+        // Use public/manifest.json linked in index.html as the single authoritative manifest
+        manifest: false,
         injectManifest: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: [
             'index.html',
-            'manifest.webmanifest',
+            'manifest.json',
             '*.{ico,png,svg}',
             'assets/brand/*.{webp,png,svg}',
           ],
@@ -147,6 +116,7 @@ export default defineConfig(({command}) => {
         'firebase/app': '@firebase/app',
         'firebase/auth': '@firebase/auth',
         'firebase/firestore': '@firebase/firestore',
+        'firebase/messaging': '@firebase/messaging',
         'firebase/storage': '@firebase/storage',
       },
     },

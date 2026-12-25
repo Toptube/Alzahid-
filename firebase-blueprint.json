@@ -1133,6 +1133,60 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FcmToken": {
+      "title": "FcmToken",
+      "description": "Device Firebase Cloud Messaging (FCM) push registration token linked to a verified member.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 512
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "desktop", "web"]
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10
+        },
+        "userAgentShort": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "token",
+        "platform",
+        "locale",
+        "userAgentShort",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1207,6 +1261,10 @@
     "/family_link_invites/{inviteId}": {
       "schema": { "$ref": "#/entities/FamilyLinkInvite" },
       "description": "Bidirectional family link invitations scoped strictly to sender and invited recipient."
+    },
+    "/fcm_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmToken" },
+      "description": "Per-device Firebase Cloud Messaging push tokens scoped strictly to the owning member and Super Admins."
     }
   }
 }

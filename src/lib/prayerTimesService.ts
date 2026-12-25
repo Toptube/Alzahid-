@@ -618,36 +618,61 @@ interface NominatimClientResp {
   };
 }
 
-function formatNominatimClient(data: NominatimClientResp | null, sep: string) {
+function formatNominatimClient(
+  data: NominatimClientResp | null,
+  sep: string,
+  isArabic: boolean
+) {
   const a = data?.address;
-  if (!a) return { label: null as string | null, district: undefined as string | undefined, street: undefined as string | undefined };
-  const street = (a.road || a.pedestrian || a.residential || '').trim();
-  const district = (
-    a.neighbourhood ||
-    a.quarter ||
-    a.suburb ||
-    a.city_district ||
-    a.village ||
-    a.town ||
-    ''
-  ).trim();
-  const city = (a.city || a.state || '').trim();
-  const country = (a.country || '').trim();
+  if (!a) {
+    return {
+      label: null as string | null,
+      district: undefined as string | undefined,
+      street: undefined as string | undefined,
+    };
+  }
+  const cleanAdmin = (val: string) => {
+    if (!val) return '';
+    const cleaned = val
+      .replace(/^محافظة\s+/, '')
+      .replace(/^قسم\s+(?:أول|ثان|ثاني|ثالث|رابع)\s+/, '')
+      .replace(/^قسم\s+/, '')
+      .replace(/^مركز\s+/, '')
+      .replace(/^شياخة\s+/, '')
+      .replace(/^ناحية\s+/, '')
+      .replace(/\s+Governorate$/i, '')
+      .trim();
+    if (isArabic && !/[\u0600-\u06FF]/.test(cleaned)) return '';
+    return cleaned;
+  };
+
+  const street = cleanAdmin((a.road || a.residential || '').trim());
+  const district = cleanAdmin(
+    (
+      a.neighbourhood ||
+      a.quarter ||
+      a.suburb ||
+      a.city_district ||
+      a.village ||
+      a.town ||
+      ''
+    ).trim()
+  );
+  const city = cleanAdmin((a.city || a.state || '').trim());
+  const country = cleanAdmin((a.country || '').trim());
 
   const parts: string[] = [];
   const pushUnique = (val: string) => {
     if (!val) return;
-    const clean = val.replace(/^محافظة\s+/, '').trim();
-    if (!clean) return;
-    if (parts.some((p) => p === clean || p.includes(clean) || clean.includes(p))) return;
-    parts.push(clean);
+    if (parts.some((p) => p === val || p.includes(val) || val.includes(p))) return;
+    parts.push(val);
   };
-  pushUnique(street);
   pushUnique(district);
   pushUnique(city);
+  if (parts.length === 0) pushUnique(street);
   if (parts.length === 0) pushUnique(country);
   return {
-    label: parts.length > 0 ? parts.slice(0, 3).join(sep) : null,
+    label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
     district: district || city || undefined,
     street: street || undefined,
   };
@@ -655,7 +680,7 @@ function formatNominatimClient(data: NominatimClientResp | null, sep: string) {
 
 /**
  * Pinpoint Street-Level Reverse Geocoding (like Uber / DiDi / Careem):
- * 1. Express server proxy `/api/reverse-geocode` -> OpenStreetMap Nominatim zoom=18 (Street + District + City)
+ * 1. Express server proxy `/api/reverse-geocode` -> OpenStreetMap Nominatim zoom=18 (District + City)
  * 2. Direct client-side OpenStreetMap Nominatim fallback (for static GitHub Pages builds)
  * 3. BigDataCloud fallback if Nominatim is unreachable
  */
@@ -667,7 +692,7 @@ export async function reverseGeocodeNeighborhood(
     return { labelAr: null, labelEn: null };
   }
 
-  // Tier A: Our Express server reverse-geocode proxy (exact street + neighborhood + city)
+  // Tier A: Our Express server reverse-geocode proxy (clean district + city)
   try {
     const serverGeo = await fetchJsonWithTimeout<ReverseGeoResult>(
       `/api/reverse-geocode?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(
@@ -682,7 +707,7 @@ export async function reverseGeocodeNeighborhood(
     // fall through to direct client Nominatim
   }
 
-  // Tier B: Direct OpenStreetMap Nominatim (zoom=18 street-level)
+  // Tier B: Direct OpenStreetMap Nominatim (zoom=18)
   try {
     const [nomAr, nomEn] = await Promise.all([
       fetchJsonWithTimeout<NominatimClientResp>(
@@ -698,8 +723,8 @@ export async function reverseGeocodeNeighborhood(
         4200
       ),
     ]);
-    const ar = formatNominatimClient(nomAr, '، ');
-    const en = formatNominatimClient(nomEn, ', ');
+    const ar = formatNominatimClient(nomAr, '، ', true);
+    const en = formatNominatimClient(nomEn, ', ', false);
     if (ar.label || en.label) {
       return {
         labelAr: ar.label,

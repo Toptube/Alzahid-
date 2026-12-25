@@ -29,6 +29,9 @@
       "firebase/firestore": [
         "./node_modules/@firebase/firestore"
       ],
+      "firebase/messaging": [
+        "./node_modules/@firebase/messaging"
+      ],
       "firebase/storage": [
         "./node_modules/@firebase/storage"
       ]

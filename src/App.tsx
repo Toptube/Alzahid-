@@ -29,6 +29,7 @@ import {
 import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
 import { WorshipBackgroundScheduler } from './components/worship/WorshipBackgroundScheduler';
+import { FcmNotificationsManager } from './components/FcmNotificationsManager';
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
@@ -291,6 +292,7 @@ export default function App() {
                 <BackgroundAudioProvider>
                   <ArabicDigitsGuard />
                   <WorshipBackgroundScheduler />
+                  <FcmNotificationsManager />
                   <LayoutShell>
                     <AppRouter />
                   </LayoutShell>

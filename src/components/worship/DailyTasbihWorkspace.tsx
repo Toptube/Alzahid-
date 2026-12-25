@@ -15,7 +15,6 @@ import {
   Plus,
   RotateCcw,
   Settings,
-  Sparkles,
   Sun,
   Sunrise,
   Sunset,
@@ -1850,7 +1849,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                             : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
                         }`}
                       >
-                        <Sparkles className="w-3 h-3 text-[#C8A24A]" />
+                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
                         <span>{compactHeaderCopy.changeFormula}</span>
                       </button>
                     )}

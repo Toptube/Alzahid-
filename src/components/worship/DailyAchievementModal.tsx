@@ -11,7 +11,6 @@ import {
   Image as ImageIcon,
   MoonStar,
   Share2,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -326,7 +325,7 @@ export const DailyAchievementModal: React.FC<DailyAchievementModalProps> = ({
       value: `${toLocalizedDigits(stats.adhkarDoneCount, isAr)} ${isAr ? 'ذكر' : 'done'}`,
       pct: Math.min(100, Math.round((stats.adhkarDoneCount / 12) * 100)),
       sub: isAr ? 'الصباح، المساء، وبعد الصلاة' : 'Morning, Evening & Post-Prayer',
-      icon: Sparkles,
+      icon: MoonStar,
       onClick: () => {
         onClose();
         navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });

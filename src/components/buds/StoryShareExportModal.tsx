@@ -79,8 +79,8 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
   if (!open) return null;
 
   const shareText = isAr
-    ? `📖 ${payload.title}\n${payload.subtitle}\n✨ من عالم براعم الزاهد — ${payload.motto}\n${payload.shareUrl}`
-    : `📖 ${payload.title}\n${payload.subtitle}\n✨ Al-Zahid Buds — ${payload.motto}\n${payload.shareUrl}`;
+    ? `📖 ${payload.title}\n${payload.subtitle}\n🌿 من عالم براعم الزاهد — ${payload.motto}\n${payload.shareUrl}`
+    : `📖 ${payload.title}\n${payload.subtitle}\n🌿 Al-Zahid Buds — ${payload.motto}\n${payload.shareUrl}`;
 
   const encodedUrl = encodeURIComponent(payload.shareUrl);
   const encodedText = encodeURIComponent(shareText);
