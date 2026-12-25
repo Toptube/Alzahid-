@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useBackgroundAudio } from '../../context/BackgroundAudioContext';
 import type { AppLocale } from '../../i18n/languages';
 import { ALL_STATIONS, type RadioStation } from '../../data/radio/stations';
 import hisnAzkarTexts from '../../data/radio/hisnAzkarTexts.json';
@@ -1063,6 +1064,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
   initialMunshidId,
 }) => {
   const { locale, theme, toggleTheme, navigate } = useApp();
+  const bgAudio = useBackgroundAudio();
   const isDark = theme === 'dark';
   const lang: LangCode = (locale in RADIO_TRANSLATIONS ? locale : 'ar') as LangCode;
   const isRtl = locale === 'ar';
@@ -1878,6 +1880,49 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     filteredDuas,
     allAudioDuas,
   ]);
+
+  const handleMinimizeToBackground = useCallback(() => {
+    // Pause local radio audio element and hand off the active stream to persistent BackgroundAudioContext
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setIsPlaying(false);
+    setIsBuffering(false);
+
+    if (activeTab === 'radio') {
+      const urls = buildStationCandidateUrls(activeStation).filter(
+        (u) => !u.startsWith('/api/stream-proxy')
+      );
+      bgAudio.startRadioTrack({
+        stationId: activeStation.id,
+        nameAr: activeStation.names.ar,
+        nameEn: activeStation.names.en,
+        subtitleAr: 'بث إذاعي مباشر في الخلفية',
+        subtitleEn: 'Live radio playing in background',
+        streamUrls: urls.length > 0 ? urls : [activeStation.url],
+        isLive: true,
+      });
+    } else {
+      const target = displayedTrack;
+      if (target && target.urls.length > 0) {
+        bgAudio.startRadioTrack({
+          stationId: target.id,
+          nameAr: target.titleAr,
+          nameEn: target.titleEn,
+          subtitleAr: target.performerAr || target.subtitleAr,
+          subtitleEn: target.performerEn || target.subtitleEn,
+          streamUrls: target.urls,
+          isLive: false,
+        });
+      }
+    }
+    showToast(
+      locale === 'ar'
+        ? 'يعمل البث الآن في الخلفية — يمكنك تصفح أي صفحة بحرية'
+        : 'Playing in background — browse any page freely'
+    );
+    navigate({ view: 'home' });
+  }, [activeTab, activeStation, buildStationCandidateUrls, bgAudio, displayedTrack, showToast, locale, navigate]);
 
   const handleTogglePlayPause = useCallback(() => {
     const audio = audioRef.current;
@@ -3403,6 +3448,27 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             <span className="hidden sm:inline">{ui.saveOffline}</span>
                           </>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleMinimizeToBackground}
+                        title={
+                          locale === 'ar'
+                            ? 'تصغير للاستماع في الخلفية أثناء التصفح'
+                            : 'Listen in background while browsing'
+                        }
+                        aria-label={
+                          locale === 'ar'
+                            ? 'الاستماع في الخلفية'
+                            : 'Listen in background'
+                        }
+                        className="h-8 sm:h-9 px-2.5 rounded-lg border border-[#73d49b]/60 bg-[#12462e] hover:bg-[#17583a] text-[#cdfae0] text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-95 whitespace-nowrap transition-all"
+                      >
+                        <Headphones className="w-3.5 h-3.5 text-[#f0c76b]" />
+                        <span className="hidden sm:inline">
+                          {locale === 'ar' ? 'استماع بالخلفية' : 'Background'}
+                        </span>
                       </button>
                     </div>
 

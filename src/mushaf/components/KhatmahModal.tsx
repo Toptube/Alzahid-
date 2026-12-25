@@ -126,7 +126,7 @@ export const KhatmahModal: React.FC<KhatmahModalProps> = ({
 
         {/* Three Clean Top Tabs: Daily Wird | Personal Khatmah | Group Khatmah */}
         <div
-          className="grid grid-cols-3 gap-1 p-2 border-b"
+          className="grid grid-cols-3 gap-1 p-1.5 sm:p-2 border-b"
           style={{
             borderColor: theme.surfaceBorder,
             backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)',
@@ -135,38 +135,38 @@ export const KhatmahModal: React.FC<KhatmahModalProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('wird')}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition"
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1 rounded-xl text-[10px] sm:text-xs font-bold leading-tight text-center transition"
             style={{
               backgroundColor: subTab === 'wird' ? theme.accent : 'transparent',
               color: subTab === 'wird' ? '#fff' : theme.uiText,
             }}
           >
-            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">{c.dailyWird}</span>
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">{c.dailyWird}</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab('personal')}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition"
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1 rounded-xl text-[10px] sm:text-xs font-bold leading-tight text-center transition"
             style={{
               backgroundColor: subTab === 'personal' ? theme.accent : 'transparent',
               color: subTab === 'personal' ? '#fff' : theme.uiText,
             }}
           >
-            <BookCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">{c.tabPersonalKhatmah}</span>
+            <BookCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">{c.tabPersonalKhatmah}</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab('group')}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition"
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1 rounded-xl text-[10px] sm:text-xs font-bold leading-tight text-center transition"
             style={{
               backgroundColor: subTab === 'group' ? theme.accent : 'transparent',
               color: subTab === 'group' ? '#fff' : theme.uiText,
             }}
           >
-            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">{c.tabGroupKhatmah}</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">{c.tabGroupKhatmah}</span>
           </button>
         </div>
 

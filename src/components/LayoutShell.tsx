@@ -64,7 +64,7 @@ const ZahedChatbotWidget = lazyWithRetry(
 );
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { PWAInstallButton } from './PWAInstallButton';
-import { BackgroundQuranBar } from './BackgroundQuranBar';
+import { FloatingQuickDock } from './FloatingQuickDock';
 import { FamilyInviteWelcomeBanner } from './account/FamilyInviteWelcomeBanner';
 import {
   loadActiveChildMode,
@@ -2433,7 +2433,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </div>
       </div>
 
-      <BackgroundQuranBar />
+      <FloatingQuickDock />
       {refreshNotice && (
         <div
           role="status"

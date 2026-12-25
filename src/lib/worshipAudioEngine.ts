@@ -6,6 +6,8 @@
  * - Verified authentic Adhan MP3 voices with Cache API offline storage + fallback chime.
  */
 
+import { claimExclusiveAudio, releaseAudioOwner } from './globalAudioCoordinator';
+
 export type AdhanVoiceId =
   | 'refaat'
   | 'mustafa_ismail'
@@ -112,6 +114,9 @@ export type WorshipAudioKind =
 export interface WorshipAudioUiState {
   activeKind: WorshipAudioKind | null;
   loadingKind: WorshipAudioKind | null;
+  title?: string;
+  subtitle?: string;
+  isPaused?: boolean;
 }
 
 export const FAJR_ADHAN_VOICES: ReadonlyArray<{
@@ -762,6 +767,8 @@ let keepAliveEnabled = false;
 let keepAliveWavUrl: string | null = null;
 let activeAdhanObjectUrl: string | null = null;
 let worshipAudioSessionToken = 0;
+let activeWorshipNextHandler: (() => void) | null = null;
+let activeWorshipPrevHandler: (() => void) | null = null;
 let worshipAudioState: WorshipAudioUiState = { activeKind: null, loadingKind: null };
 const adhanStateListeners = new Set<(playing: boolean) => void>();
 const worshipAudioStateListeners = new Set<(state: WorshipAudioUiState) => void>();
@@ -812,6 +819,7 @@ function getSharedWorshipAudio(): HTMLAudioElement {
   if (!sharedWorshipAudioEl) {
     const el = new Audio();
     el.preload = 'auto';
+    el.dataset.zahedBgAudio = 'true';
     (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
     sharedWorshipAudioEl = el;
   }
@@ -951,6 +959,9 @@ export function isAdhanCurrentlyPlaying(): boolean {
 
 export function stopAdhanAudio(): void {
   worshipAudioSessionToken += 1;
+  activeWorshipNextHandler = null;
+  activeWorshipPrevHandler = null;
+  releaseAudioOwner('worship-bg-audio');
   if (activeAdhanAudio) {
     try {
       activeAdhanAudio.onended = null;
@@ -978,8 +989,38 @@ export function stopAdhanAudio(): void {
     }
   }
   setMediaSessionPlaybackState('none');
-  emitWorshipAudioState({ activeKind: null, loadingKind: null });
+  emitWorshipAudioState({ activeKind: null, loadingKind: null, title: undefined, subtitle: undefined, isPaused: false });
   resumeKeepAliveIfDesired();
+}
+
+export function togglePauseWorshipAudio(): void {
+  const audio = activeAdhanAudio;
+  if (!audio || !worshipAudioState.activeKind) return;
+  if (!audio.paused) {
+    try {
+      audio.pause();
+      setMediaSessionPlaybackState('paused');
+      emitWorshipAudioState({ ...worshipAudioState, isPaused: true });
+    } catch {
+      // ignore
+    }
+  } else {
+    audio
+      .play()
+      .then(() => {
+        setMediaSessionPlaybackState('playing');
+        emitWorshipAudioState({ ...worshipAudioState, isPaused: false });
+      })
+      .catch(() => {});
+  }
+}
+
+export function skipWorshipAudioNext(): void {
+  activeWorshipNextHandler?.();
+}
+
+export function skipWorshipAudioPrev(): void {
+  activeWorshipPrevHandler?.();
 }
 
 export async function isAdhanCachedOffline(voiceId: AdhanVoiceId): Promise<boolean> {
@@ -1187,10 +1228,25 @@ async function tryPlaySingleSrcOnSharedAudio(
           finish('failed');
           return;
         }
-        emitWorshipAudioState({ activeKind: kind, loadingKind: null });
+        activeWorshipNextHandler = mediaHandlers?.onNext || null;
+        activeWorshipPrevHandler = mediaHandlers?.onPrev || null;
+        claimExclusiveAudio('worship-bg-audio', () => stopAdhanAudio(), {
+          keepAcrossRoutes: true,
+          element: audio,
+        });
+        emitWorshipAudioState({
+          activeKind: kind,
+          loadingKind: null,
+          title: meta.title,
+          subtitle: meta.artist,
+          isPaused: false,
+        });
         setMediaSessionPlaybackState('playing');
         updateWorshipMediaSession(meta, {
-          onPause: () => stopAdhanAudio(),
+          onPlay: () => {
+            if (activeAdhanAudio?.paused) togglePauseWorshipAudio();
+          },
+          onPause: () => togglePauseWorshipAudio(),
           onStop: () => stopAdhanAudio(),
           onNext: mediaHandlers?.onNext,
           onPrev: mediaHandlers?.onPrev,

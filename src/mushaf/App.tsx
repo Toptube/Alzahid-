@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { IslamicShareCardModal } from '../components/worship/IslamicShareCardModal';
+import { useBackgroundAudio } from '../context/BackgroundAudioContext';
 import { HANDSFREE_PAGE_CONTROL_EVENT } from '../lib/accessibleVoiceMode';
 import {
   getOfflineSpeechSnapshot,
@@ -436,6 +437,7 @@ export default function App({
 
   // Separate Hifz & Khatmah modals — handled directly via initialOpenHifz + initialHifzTab below
 
+  const bgAudio = useBackgroundAudio();
   const activeReciterMeta = useMemo(
     () => findUnifiedReciter(settings.reciterId),
     [settings.reciterId],
@@ -3092,6 +3094,44 @@ export default function App({
         onOpenAudioSettings={() => {
           setDrawerInitialTab('audio');
           setDrawerOpen(true);
+        }}
+        onMinimizeToBackground={() => {
+          const targetSurah =
+            playingVerse?.surahId ||
+            selectedVerse?.surahId ||
+            allVisibleVerses[0]?.surahId ||
+            1;
+          const baseServers: string[] = [];
+          if (activeReciterMeta.mp3QuranServer) {
+            baseServers.push(activeReciterMeta.mp3QuranServer);
+          }
+          // Reliable full-surah servers by reciter family + Al-Husary fallback
+          const recKey = activeReciterMeta.id.toLowerCase();
+          if (recKey.includes('afasy')) {
+            baseServers.push('https://server8.mp3quran.net/afs/');
+          } else if (recKey.includes('minshawi')) {
+            baseServers.push('https://server10.mp3quran.net/minsh/');
+          } else if (recKey.includes('abdulbasit') || recKey.includes('basit')) {
+            baseServers.push('https://server7.mp3quran.net/basit/');
+          } else if (recKey.includes('sudais')) {
+            baseServers.push('https://server11.mp3quran.net/sds/');
+          } else if (recKey.includes('maher')) {
+            baseServers.push('https://server12.mp3quran.net/maher/');
+          } else if (recKey.includes('husary')) {
+            baseServers.push('https://server13.mp3quran.net/husr/');
+          }
+          abortActiveAudio(false);
+          setIsPlaying(false);
+          setAudioBarOpen(false);
+          bgAudio.startTrack({
+            surahNumber: targetSurah,
+            reciterNameAr: activeReciterMeta.nameAr,
+            reciterNameEn: activeReciterMeta.nameAr,
+            baseServers,
+          });
+          if (onBack) {
+            onBack();
+          }
         }}
         onClose={() => {
           abortActiveAudio(false);

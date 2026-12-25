@@ -32,10 +32,21 @@ export interface BackgroundQuranTrack {
   availableSurahs?: number[];
 }
 
+export interface BackgroundRadioTrack {
+  stationId: string;
+  nameAr: string;
+  nameEn: string;
+  subtitleAr?: string;
+  subtitleEn?: string;
+  streamUrls: string[];
+  isLive?: boolean;
+}
+
 export type SleepTimerMode = 'off' | '15' | '30' | '45' | '60' | 'end_of_surah';
 
 interface BackgroundAudioContextValue {
   track: BackgroundQuranTrack | null;
+  radioTrack: BackgroundRadioTrack | null;
   isPlaying: boolean;
   isLoading: boolean;
   autoContinue: boolean;
@@ -47,6 +58,7 @@ interface BackgroundAudioContextValue {
   setSleepTimer: (mode: SleepTimerMode) => void;
   setAutoContinue: (next: boolean) => void;
   startTrack: (track: BackgroundQuranTrack) => void;
+  startRadioTrack: (radio: BackgroundRadioTrack) => void;
   togglePlayPause: () => void;
   playNextSurah: () => void;
   playPrevSurah: () => void;
@@ -77,9 +89,25 @@ function buildCandidatesForSurah(track: BackgroundQuranTrack): string[] {
   return Array.from(new Set(list));
 }
 
+function buildCandidatesForRadio(radio: BackgroundRadioTrack): string[] {
+  const list: string[] = [];
+  const canUseProxy =
+    typeof window !== 'undefined' && !window.location.hostname.endsWith('github.io');
+  for (const raw of radio.streamUrls) {
+    const clean = raw?.trim();
+    if (!clean) continue;
+    list.push(clean);
+    if (canUseProxy && /^https?:\/\//i.test(clean)) {
+      list.push(`/api/stream-proxy?url=${encodeURIComponent(clean)}`);
+    }
+  }
+  return Array.from(new Set(list));
+}
+
 export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [track, setTrack] = useState<BackgroundQuranTrack | null>(null);
+  const [radioTrack, setRadioTrack] = useState<BackgroundRadioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [autoContinue, setAutoContinue] = useState(true);
@@ -90,6 +118,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
 
   const trackRef = useRef<BackgroundQuranTrack | null>(null);
+  const radioTrackRef = useRef<BackgroundRadioTrack | null>(null);
   const autoContinueRef = useRef<boolean>(true);
   const sleepModeRef = useRef<SleepTimerMode>('off');
   const candidatesRef = useRef<string[]>([]);
@@ -98,6 +127,10 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   useEffect(() => {
     trackRef.current = track;
   }, [track]);
+
+  useEffect(() => {
+    radioTrackRef.current = radioTrack;
+  }, [radioTrack]);
 
   useEffect(() => {
     autoContinueRef.current = autoContinue;
@@ -153,6 +186,8 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     const audio = audioRef.current;
     if (!audio) return;
 
+    setRadioTrack(null);
+    radioTrackRef.current = null;
     setTrack(nextTrack);
     trackRef.current = nextTrack;
     setErrorMsg(null);
@@ -214,6 +249,62 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     }
   }, []);
 
+  const loadAndPlayRadio = useCallback(async (nextRadio: BackgroundRadioTrack) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    setTrack(null);
+    trackRef.current = null;
+    setRadioTrack(nextRadio);
+    radioTrackRef.current = nextRadio;
+    setErrorMsg(null);
+    setIsLoading(true);
+    setCurrentTime(0);
+    setDuration(0);
+
+    const candidates = buildCandidatesForRadio(nextRadio);
+    candidatesRef.current = candidates;
+    candidateIdxRef.current = 0;
+
+    if (candidates.length === 0) {
+      setIsPlaying(false);
+      setIsLoading(false);
+      setErrorMsg('رابط البث غير متوفر حالياً.');
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setIsPlaying(false);
+      setIsLoading(false);
+      setErrorMsg('البث المباشر يتطلب اتصالاً بالإنترنت.');
+      return;
+    }
+
+    audio.src = candidates[0];
+    audio.load();
+    try {
+      await audio.play();
+      setIsPlaying(true);
+      setIsLoading(false);
+    } catch {
+      if (candidateIdxRef.current + 1 < candidates.length) {
+        candidateIdxRef.current += 1;
+        audio.src = candidates[candidateIdxRef.current];
+        audio.load();
+        try {
+          await audio.play();
+          setIsPlaying(true);
+          setIsLoading(false);
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      setIsPlaying(false);
+      setIsLoading(false);
+    }
+  }, []);
+
   const stepSurah = useCallback(
     (delta: 1 | -1) => {
       const current = trackRef.current;
@@ -241,7 +332,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
 
   const togglePlayPause = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio || !trackRef.current) return;
+    if (!audio || (!trackRef.current && !radioTrackRef.current)) return;
     if (!audio.paused) {
       audio.pause();
       setIsPlaying(false);
@@ -275,6 +366,8 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     }
     setTrack(null);
     trackRef.current = null;
+    setRadioTrack(null);
+    radioTrackRef.current = null;
     setIsPlaying(false);
     setIsLoading(false);
     setCurrentTime(0);
@@ -293,28 +386,49 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
 
   // Keep OS Lock-Screen & Notification Center Media Session in sync!
   useEffect(() => {
-    if (!track) return;
-    const surahMeta = QURAN_SURAHS.find((s) => s.number === track.surahNumber) || QURAN_SURAHS[0];
-    updateQuranMediaSession({
-      title: `سورة ${surahMeta.nameAr} — Surah ${surahMeta.nameEn}`,
-      artist: track.reciterNameAr,
-      album: 'المصحف الصوتي المتواصل · الزاهد',
-      playbackState: isPlaying ? 'playing' : 'paused',
-      onPlay: () => {
-        const audio = audioRef.current;
-        if (audio) {
-          audio.play().then(() => setIsPlaying(true)).catch(() => {});
-        }
-      },
-      onPause: () => {
-        audioRef.current?.pause();
-        setIsPlaying(false);
-      },
-      onStop: stopAndClose,
-      onPreviousTrack: playPrevSurah,
-      onNextTrack: playNextSurah,
-    });
-  }, [track, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
+    if (track) {
+      const surahMeta = QURAN_SURAHS.find((s) => s.number === track.surahNumber) || QURAN_SURAHS[0];
+      updateQuranMediaSession({
+        title: `سورة ${surahMeta.nameAr} — Surah ${surahMeta.nameEn}`,
+        artist: track.reciterNameAr,
+        album: 'المصحف الصوتي المتواصل · الزاهد',
+        playbackState: isPlaying ? 'playing' : 'paused',
+        onPlay: () => {
+          const audio = audioRef.current;
+          if (audio) {
+            audio.play().then(() => setIsPlaying(true)).catch(() => {});
+          }
+        },
+        onPause: () => {
+          audioRef.current?.pause();
+          setIsPlaying(false);
+        },
+        onStop: stopAndClose,
+        onPreviousTrack: playPrevSurah,
+        onNextTrack: playNextSurah,
+      });
+      return;
+    }
+    if (radioTrack) {
+      updateQuranMediaSession({
+        title: radioTrack.nameAr,
+        artist: radioTrack.subtitleAr || 'إذاعة القرآن المباشرة · الزاهد',
+        album: 'راديو الزاهد الإسلامي',
+        playbackState: isPlaying ? 'playing' : 'paused',
+        onPlay: () => {
+          const audio = audioRef.current;
+          if (audio) {
+            audio.play().then(() => setIsPlaying(true)).catch(() => {});
+          }
+        },
+        onPause: () => {
+          audioRef.current?.pause();
+          setIsPlaying(false);
+        },
+        onStop: stopAndClose,
+      });
+    }
+  }, [track, radioTrack, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
 
   // Pause background audio automatically if ANY other audio starts (zero overlapping voices)
   useEffect(() => {
@@ -334,6 +448,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     <BackgroundAudioContext.Provider
       value={{
         track,
+        radioTrack,
         isPlaying,
         isLoading,
         autoContinue,
@@ -345,6 +460,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         setSleepTimer,
         setAutoContinue,
         startTrack: (t) => void loadAndPlayTrack(t),
+        startRadioTrack: (r) => void loadAndPlayRadio(r),
         togglePlayPause,
         playNextSurah,
         playPrevSurah,

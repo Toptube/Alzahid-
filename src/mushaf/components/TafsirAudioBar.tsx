@@ -9,6 +9,7 @@ import {
   Clock,
   Film,
   GraduationCap,
+  Headphones,
   Loader2,
   Pause,
   Play,
@@ -444,6 +445,7 @@ interface MiniAudioBarProps {
   onNextPage: () => void;
   onPrevPage: () => void;
   onOpenAudioSettings: () => void;
+  onMinimizeToBackground?: () => void;
   onClose: () => void;
 }
 
@@ -478,6 +480,7 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   onNextPage,
   onPrevPage,
   onOpenAudioSettings,
+  onMinimizeToBackground,
   onClose,
 }) => {
   const { locale, isAr, dir, t, formatNum } = useMushafI18n();
@@ -769,6 +772,30 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
                 }}
               >
                 <GraduationCap className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onMinimizeToBackground && (
+              <button
+                type="button"
+                onClick={onMinimizeToBackground}
+                title={
+                  isAr
+                    ? 'تصغير للاستماع في الخلفية أثناء التصفح'
+                    : 'Listen in background while browsing'
+                }
+                aria-label={
+                  isAr
+                    ? 'الاستماع في الخلفية أثناء التصفح'
+                    : 'Listen in background while browsing'
+                }
+                className="w-6 h-6 rounded-full border flex items-center justify-center cursor-pointer"
+                style={{
+                  backgroundColor: theme.accent,
+                  borderColor: theme.goldAccent,
+                  color: theme.pageBg,
+                }}
+              >
+                <Headphones className="w-3.5 h-3.5" />
               </button>
             )}
             <button
