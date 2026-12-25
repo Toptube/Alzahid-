@@ -328,13 +328,13 @@ export const ThemeLabDrawer: React.FC<ThemeLabDrawerProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                className="py-1.5 px-1 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold whitespace-nowrap inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 style={{
                   backgroundColor: active ? theme.accent : 'transparent',
                   color: active ? theme.pageBg : theme.mutedText,
                 }}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                 <span>{item.label}</span>
               </button>
             );

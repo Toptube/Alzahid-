@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
-  BellRing,
   CalendarPlus,
   CheckCircle2,
   ChevronDown,
@@ -56,7 +55,6 @@ import {
 import { showSystemNotification } from './WorshipGlobalScheduler';
 import {
   download30DayPrayerCalendarIcs,
-  sendSelfTestWebPush,
   subscribeDeviceToPrayerWebPush,
 } from '../lib/offlinePrayerScheduleSync';
 import { requestFcmPermissionAndSyncToken } from '../lib/fcmNotificationService';
@@ -122,8 +120,7 @@ export const WorshipOnboardingModal: React.FC = () => {
   // 2. Unified Notifications + Adhan/Iqamah/Adhkar + External Web Push + Background Keep-Alive Audio
   const [bgStatus, setBgStatus] = useState<StepStatus>('idle');
   const [bgDetail, setBgDetail] = useState<string>('');
-  const [pushTestBusy, setPushTestBusy] = useState(false);
-  const [pushTestNote, setPushTestNote] = useState<string | null>(null);
+  const [calendarExportNote, setCalendarExportNote] = useState<string | null>(null);
 
   // 3. Microphone
   const [micStatus, setMicStatus] = useState<StepStatus>('idle');
@@ -335,7 +332,7 @@ export const WorshipOnboardingModal: React.FC = () => {
   /** Unified Action 2: Notifications + External Web Push (30-Day Prayer Sync) + Background Keep-Alive + Offline Cache */
   const activateAlertsAndBackground = async () => {
     setBgStatus('working');
-    setPushTestNote(null);
+    setCalendarExportNote(null);
     unlockWorshipBackgroundAudio();
 
     const currentPrefs = loadWorshipPrefs();
@@ -404,47 +401,11 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
   };
 
-  /** Live External Web Push Test directly inside the unified Notifications permission card */
-  const handleSendTestExternalPush = async () => {
-    if (pushTestBusy) return;
-    setPushTestBusy(true);
-    setPushTestNote(null);
-    try {
-      const testRes = await sendSelfTestWebPush(lang);
-      if (testRes.ok) {
-        setBgStatus('done');
-        setPushTestNote(
-          isAr
-            ? 'تم إرسال إشعار خارجي تجريبي لجهازك الآن ✓'
-            : 'Live external test push delivered to your device ✓'
-        );
-      } else if (testRes.reason === 'rate_limited') {
-        setPushTestNote(
-          isAr ? 'انتظر بضع ثوانٍ ثم جرّب مرة أخرى.' : 'Wait a few seconds before testing again.'
-        );
-      } else if (testRes.reason === 'permission_denied') {
-        setPushTestNote(
-          isAr
-            ? 'يرجى السماح بالإشعارات من إعدادات المتصفح أولاً.'
-            : 'Please allow Notifications in browser settings first.'
-        );
-      } else {
-        setPushTestNote(
-          isAr
-            ? 'تعذّر الإرسال التجريبي — اضغط «تفعيل» أولاً وتأكد من اتصالك بالإنترنت.'
-            : 'Test push failed — tap Enable first and verify your internet connection.'
-        );
-      }
-    } finally {
-      setPushTestBusy(false);
-    }
-  };
-
   const handleExport30DayCalendar = () => {
     const savedLoc = loadSavedPrayerLocation();
     const prefs = loadWorshipPrefs();
     const count = download30DayPrayerCalendarIcs(savedLoc, prefs, isAr);
-    setPushTestNote(
+    setCalendarExportNote(
       isAr
         ? `تم تنزيل ملف التقويم (${count} تنبيه لـ ٣٠ يوماً) — افتحه لإضافته لمنبّه الهاتف بدون إنترنت ✓`
         : `Downloaded calendar file (${count} alerts for 30 days) — open for 100% offline alarms ✓`
@@ -789,39 +750,24 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                 )}
-                {/* Unified External Push Test & 30-Day Offline Calendar inside the Notifications Card */}
+                {/* 30-Day Offline Calendar Export inside the Notifications Card */}
                 {row.id === 'alerts_bg' && (
                   <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2.5 space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={pushTestBusy}
-                        onClick={() => void handleSendTestExternalPush()}
-                        className="px-2.5 py-2 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
-                      >
-                        {pushTestBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                        ) : (
-                          <BellRing className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
-                        )}
-                        <span>
-                          {isAr ? 'تجربة إشعار خارجي الآن' : 'Send Test External Push'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExport30DayCalendar}
-                        className="px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
-                        <span>
-                          {isAr ? 'تصدير ٣٠ يوماً للتقويم' : 'Export 30-Day Calendar (.ics)'}
-                        </span>
-                      </button>
-                    </div>
-                    {pushTestNote && (
+                    <button
+                      type="button"
+                      onClick={handleExport30DayCalendar}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                      <span>
+                        {isAr
+                          ? 'تصدير مواقيت ٣٠ يوماً لتقويم الهاتف (تعمل بدون إنترنت)'
+                          : 'Export 30-Day Prayer Calendar (.ics — 100% offline)'}
+                      </span>
+                    </button>
+                    {calendarExportNote && (
                       <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
-                        {pushTestNote}
+                        {calendarExportNote}
                       </p>
                     )}
                   </div>
@@ -852,16 +798,44 @@ export const WorshipOnboardingModal: React.FC = () => {
             </label>
 
             {orbPrefs.enabled && (
-              <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]/70">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
-                  {isAr ? 'وضع الظهور:' : 'Visibility Mode:'}
+              <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]/70">
+                <label className="flex items-start justify-between gap-2.5 px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 cursor-pointer">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] leading-snug">
+                    {isAr
+                      ? 'تفعيل التصغير داخل «جوهرة الزاهد» عبر زر (—) أعلى الشاشة مع بقاء الصوت والتنبيهات بالخلفية'
+                      : 'Minimize into Al-Zahid Orb via top (—) button while keeping audio & alerts active'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={orbPrefs.minimizeToOrbOnClose}
+                    onChange={(e) => updateOrbPrefs({ minimizeToOrbOnClose: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-start justify-between gap-2.5 px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 cursor-pointer">
+                  <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] leading-snug">
+                    {isAr
+                      ? 'إبقاء الوضع الدائم بالخلفية (شريط التحكم على شاشة القفل والإشعارات + النافذة العائمة)'
+                      : 'Keep persistent background mode (Lock-screen media bar & notifications)'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={orbPrefs.persistentBackgroundMode}
+                    onChange={(e) => updateOrbPrefs({ persistentBackgroundMode: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <div className="text-[11px] font-bold text-[var(--text-secondary)] pt-0.5">
+                  {isAr ? 'وضع ظهور الجوهرة:' : 'Orb Visibility Mode:'}
                 </div>
                 {(
                   [
                     {
                       id: 'always' as ZahidOrbVisibilityMode,
-                      ar: 'إظهار دائم (أثناء التصفح + اختصار عائم سريع)',
-                      en: 'Always visible (while browsing + quick floating dock)',
+                      ar: 'إظهار دائم (أثناء التصفح + وضع التصغير السريع)',
+                      en: 'Always visible (while browsing + minimized standby)',
                     },
                     {
                       id: 'in_app_only' as ZahidOrbVisibilityMode,
@@ -870,8 +844,8 @@ export const WorshipOnboardingModal: React.FC = () => {
                     },
                     {
                       id: 'background_only' as ZahidOrbVisibilityMode,
-                      ar: 'إخفاء أثناء التصفح وإظهارها فقط مع الصوت الخلفي / النافذة المصغّرة',
-                      en: 'Hide while browsing; show only with background audio / mini window',
+                      ar: 'إخفاء أثناء القراءة وإظهارها فقط عند التصغير أو تشغيل الصوت الخلفي',
+                      en: 'Hide while browsing; show only when minimized or playing background audio',
                     },
                   ] as const
                 ).map((opt) => (
@@ -944,8 +918,8 @@ export const WorshipOnboardingModal: React.FC = () => {
 
                 <p className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed pt-0.5">
                   {isAr
-                    ? 'ملحوظة: على الهاتف يستمر شريط التشغيل السريع على شاشة القفل والإشعارات عند تصغير التطبيق، أما ظهور الدائرة العائمة فوق تطبيقات أندرويد الأخرى بعد إغلاق المتصفح بالكامل فيتفعّل عند إصدار نسخة Android APK.'
-                    : 'Note: On mobile browsers, the OS lock-screen media bar keeps audio shortcuts active when minimized; drawing a floating bubble over other Android apps requires a native Android APK build.'}
+                    ? 'توضيح تقني مهم: التثبيت من متصفح كروم ينشئ تطبيق ويب (PWA) يعمل داخل حماية المتصفح، فيستمر الصوت على شاشة القفل وتصلك إشعارات الأذان بالخلفية، وتعمل «جوهرة الزاهد» داخل التطبيق ووضع التصغير (—) وفوق سطح المكتب. أما رسم أيقونة عائمة فوق تطبيقات أندرويد الأخرى بعد إغلاق التطبيق بالكامل فيتطلب إذن أندرويد الخاص (الظهور فوق التطبيقات) المتاح فقط في نسخة Android APK الأصلية.'
+                    : 'Technical note: Installing from Chrome creates a sandboxed PWA (WebAPK) where background audio, lock-screen controls, external Push alerts, in-app Minimize-to-Orb (—), and Desktop PiP all work natively. Drawing a floating bubble on top of other Android apps after closing Chrome requires Android’s native SYSTEM_ALERT_WINDOW permission in a compiled native Android APK.'}
                 </p>
               </div>
             )}

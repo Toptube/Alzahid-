@@ -269,10 +269,114 @@ export async function ensureActiveWebPushSubscription(): Promise<{
   }
 }
 
+export interface BroadcastLogItem {
+  id: string;
+  title: string;
+  body: string;
+  url: string;
+  targetScope: 'all' | 'self_only';
+  sentByEmail: string;
+  sentCount: number;
+  failedCount: number;
+  totalTargets: number;
+  createdAt: number;
+}
+
+/**
+ * Super Admin Only: Fetches active push subscriber count + recent broadcast history.
+ */
+export async function fetchSuperAdminPushStats(
+  idToken: string
+): Promise<{ ok: boolean; subscriberCount: number; recentBroadcasts: BroadcastLogItem[]; error?: string }> {
+  try {
+    const res = await fetch('/api/push/broadcast-stats', {
+      headers: { Authorization: `Bearer ${idToken}` },
+      cache: 'no-store',
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      subscriberCount?: number;
+      recentBroadcasts?: BroadcastLogItem[];
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, subscriberCount: 0, recentBroadcasts: [], error: data.error || 'unauthorized' };
+    }
+    return {
+      ok: true,
+      subscriberCount: data.subscriberCount || 0,
+      recentBroadcasts: Array.isArray(data.recentBroadcasts) ? data.recentBroadcasts : [],
+    };
+  } catch {
+    return { ok: false, subscriberCount: 0, recentBroadcasts: [], error: 'network_error' };
+  }
+}
+
+/**
+ * Super Admin Only: Broadcasts a real external Web Push notification to ALL subscribed devices
+ * (automatically ensuring the Super Admin's own device is subscribed too so they receive it live!)
+ * or strictly to the Super Admin's own device (`self_only`).
+ */
+export async function sendSuperAdminPushBroadcast(params: {
+  idToken: string;
+  title: string;
+  body: string;
+  url: string;
+  targetScope: 'all' | 'self_only';
+}): Promise<{
+  ok: boolean;
+  broadcast?: BroadcastLogItem;
+  subscriberCount?: number;
+  error?: string;
+}> {
+  // Always try to register/refresh the Super Admin's own device so they receive their own live broadcast too!
+  let selfSubscriptionJson: PushSubscriptionJSON | undefined;
+  try {
+    const ensured = await ensureActiveWebPushSubscription();
+    if (ensured.ok && ensured.subscription) {
+      selfSubscriptionJson = ensured.subscription.toJSON();
+    }
+  } catch {
+    // Continue broadcasting to existing subscribers even if admin browser blocks notifications
+  }
+
+  try {
+    const res = await fetch('/api/push/broadcast', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify({
+        title: params.title,
+        body: params.body,
+        url: params.url,
+        targetScope: params.targetScope,
+        selfSubscription: selfSubscriptionJson,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      broadcast?: BroadcastLogItem;
+      subscriberCount?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'broadcast_failed' };
+    }
+    return {
+      ok: Boolean(data.ok),
+      broadcast: data.broadcast,
+      subscriberCount: data.subscriberCount,
+      error: data.ok ? undefined : data.error || 'delivery_failed',
+    };
+  } catch {
+    return { ok: false, error: 'network_error' };
+  }
+}
+
 /**
  * Triggers a REAL external server-sent Web Push notification directly to the current device.
- * If the browser push service rejects a stale subscription (502), automatically rotates the
- * PushSubscription against the server's current VAPID key and retries once cleanly.
  */
 export async function sendSelfTestWebPush(
   locale: string
@@ -297,7 +401,6 @@ export async function sendSelfTestWebPush(
   try {
     let res = await sendOnce(ensured.subscription);
     if (res.status === 502) {
-      // Rotate stale browser push subscription and retry once
       await ensured.subscription.unsubscribe().catch(() => false);
       const refreshed = await ensureActiveWebPushSubscription();
       if (refreshed.ok && refreshed.subscription) {

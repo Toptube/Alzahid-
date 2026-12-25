@@ -504,6 +504,7 @@ export type AccountTab = 'profile' | 'family' | 'auth' | 'roles' | 'audit' | 'se
 
 export type AdminTab =
   | 'overview'
+  | 'broadcasts'
   | 'entries'
   | 'import'
   | 'chatbot'

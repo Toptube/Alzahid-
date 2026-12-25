@@ -30,6 +30,7 @@ const VALID_ACCOUNT_TABS = new Set<AccountTab>([
 ]);
 const VALID_ADMIN_TABS = new Set<AdminTab>([
   'overview',
+  'broadcasts',
   'entries',
   'import',
   'chatbot',

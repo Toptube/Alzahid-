@@ -3,15 +3,54 @@ export type ZahidOrbVisibilityMode = 'always' | 'in_app_only' | 'background_only
 export interface ZahidOrbPrefs {
   enabled: boolean;
   visibilityMode: ZahidOrbVisibilityMode;
+  /** Minimize header button (—) collapses the app into «جوهرة الزاهد» standby mode while keeping background audio & alerts alive */
+  minimizeToOrbOnClose: boolean;
+  /** Keeps Media Session lock-screen controls, background notifications & Desktop mini window ready */
+  persistentBackgroundMode: boolean;
 }
 
 const STORAGE_KEY = 'zahed_orb_prefs_v1';
 export const ZAHID_ORB_PREFS_EVENT = 'zahed:orb-prefs-changed';
+export const ZAHID_ORB_MINIMIZED_EVENT = 'zahed:orb-minimized-changed';
 
 export const DEFAULT_ZAHID_ORB_PREFS: ZahidOrbPrefs = {
   enabled: true,
   visibilityMode: 'always',
+  minimizeToOrbOnClose: true,
+  persistentBackgroundMode: true,
 };
+
+let minimizedToOrbState = false;
+
+export function isMinimizedToOrb(): boolean {
+  return minimizedToOrbState;
+}
+
+export function enterMinimizedOrbMode(): void {
+  if (typeof window === 'undefined') return;
+  const prefs = loadZahidOrbPrefs();
+  if (!prefs.enabled) {
+    saveZahidOrbPrefs({ ...prefs, enabled: true });
+  }
+  minimizedToOrbState = true;
+  window.dispatchEvent(new CustomEvent(ZAHID_ORB_MINIMIZED_EVENT, { detail: true }));
+}
+
+export function exitMinimizedOrbMode(): void {
+  if (typeof window === 'undefined') return;
+  if (!minimizedToOrbState) return;
+  minimizedToOrbState = false;
+  window.dispatchEvent(new CustomEvent(ZAHID_ORB_MINIMIZED_EVENT, { detail: false }));
+}
+
+export function subscribeMinimizedOrbMode(listener: (minimized: boolean) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onUpdate = () => listener(minimizedToOrbState);
+  window.addEventListener(ZAHID_ORB_MINIMIZED_EVENT, onUpdate);
+  return () => {
+    window.removeEventListener(ZAHID_ORB_MINIMIZED_EVENT, onUpdate);
+  };
+}
 
 export function loadZahidOrbPrefs(): ZahidOrbPrefs {
   if (typeof window === 'undefined') return DEFAULT_ZAHID_ORB_PREFS;
@@ -26,7 +65,16 @@ export function loadZahidOrbPrefs(): ZahidOrbPrefs {
       parsed.visibilityMode === 'background_only'
         ? parsed.visibilityMode
         : 'always';
-    return { enabled, visibilityMode };
+    const minimizeToOrbOnClose =
+      typeof parsed.minimizeToOrbOnClose === 'boolean' ? parsed.minimizeToOrbOnClose : true;
+    const persistentBackgroundMode =
+      typeof parsed.persistentBackgroundMode === 'boolean' ? parsed.persistentBackgroundMode : true;
+    return {
+      enabled,
+      visibilityMode,
+      minimizeToOrbOnClose,
+      persistentBackgroundMode,
+    };
   } catch {
     return DEFAULT_ZAHID_ORB_PREFS;
   }
@@ -114,6 +162,7 @@ export async function openZahidDesktopMiniWindow(options: {
     focusBtn.style.cursor = 'pointer';
     focusBtn.addEventListener('click', () => {
       window.focus();
+      exitMinimizedOrbMode();
       options.onNavigateShortcut('home');
     });
 
@@ -148,6 +197,7 @@ export async function openZahidDesktopMiniWindow(options: {
       btn.style.cursor = 'pointer';
       btn.addEventListener('click', () => {
         window.focus();
+        exitMinimizedOrbMode();
         options.onNavigateShortcut(item.id);
       });
       grid.appendChild(btn);

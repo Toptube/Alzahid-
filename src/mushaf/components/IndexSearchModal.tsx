@@ -171,18 +171,19 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
           </form>
         </div>
 
-        {/* Fixed 4-Button Grid (No Horizontal Scrollbar / No Cut-Off) */}
+        {/* Fixed 4-Button Grid (No Horizontal Scrollbar / Zero Truncation) */}
         <div
-          className="px-3 sm:px-5 py-2 border-b grid grid-cols-4 gap-1.5 shrink-0"
+          className="px-2.5 sm:px-5 py-2 border-b grid grid-cols-4 gap-1 sm:gap-1.5 shrink-0"
           style={{ borderColor: theme.surfaceBorder, backgroundColor: theme.pageBg }}
         >
           {(
             [
-              { id: 'surahs', label: 'السور', icon: BookOpen },
-              { id: 'juz', label: 'الأجزاء والأرباع', icon: Layers },
-              { id: 'search', label: 'البحث', icon: Search },
+              { id: 'surahs', shortLabel: 'السور', label: 'السور', icon: BookOpen },
+              { id: 'juz', shortLabel: 'الأجزاء', label: 'الأجزاء والأرباع', icon: Layers },
+              { id: 'search', shortLabel: 'البحث', label: 'البحث', icon: Search },
               {
                 id: 'bookmarks',
+                shortLabel: `العلامات (${toArabicIndicDigits(bookmarks.length)})`,
                 label: `العلامات (${toArabicIndicDigits(bookmarks.length)})`,
                 icon: Bookmark,
               },
@@ -195,7 +196,7 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors cursor-pointer border"
+                className="inline-flex items-center justify-center gap-1 px-1 sm:px-1.5 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer border"
                 style={{
                   backgroundColor: active ? theme.accent : theme.surfaceBg,
                   color: active ? theme.pageBg : theme.uiText,
@@ -203,7 +204,8 @@ export const IndexSearchModal: React.FC<IndexSearchModalProps> = ({
                 }}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-                <span className="truncate">{item.label}</span>
+                <span className="sm:hidden">{item.shortLabel}</span>
+                <span className="hidden sm:inline">{item.label}</span>
               </button>
             );
           })}

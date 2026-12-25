@@ -76,70 +76,93 @@ export const DEFAULT_TASBIH_SENSORY: HeartSensorySettings = {
 };
 
 /**
- * Radiant Silver & Gold Heart badge for "تطهير القلب" (Tasbih mode bar & «جوهرة الزاهد» dock):
- * Lustrous brushed silver (#F8FAFC -> #CBD5E1 -> #94A3B8) paired with royal gold (#FDE68A -> #D4AF37 -> #A67916)
- * so it shines unmistakably on both dark emerald and light ivory surfaces.
+ * Authentic Anatomical 3-Tone Heart Purification & Tasbih Emblem:
+ * Uses the exact sculpted anatomical hearts (Gold + Silver + subtle Obsidian Black contour)
+ * encircled by a circular golden Tasbih prayer-bead ring (حبات السبحة) with a top Imamah bead,
+ * making it immediately recognizable as Tasbih & Heart Purification across both the Tasbih bar
+ * and «جوهرة الزاهد».
  */
-export const TriColorHeartBadge: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => {
+const TASBIH_RING_BEADS: Array<{ cx: number; cy: number }> = Array.from({ length: 14 }, (_, i) => {
+  const angle = ((i * 360) / 14 - 90) * (Math.PI / 180);
+  const r = 16.6;
+  return {
+    cx: Number((20 + r * Math.cos(angle)).toFixed(2)),
+    cy: Number((20 + r * Math.sin(angle)).toFixed(2)),
+  };
+});
+
+export const TriColorHeartBadge: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => {
   const uid = React.useId().replace(/:/g, '');
-  const clipId = `zahed-sg-heart-clip-${uid}`;
-  const goldId = `zahed-sg-gold-${uid}`;
-  const silverId = `zahed-sg-silver-${uid}`;
-  const rimId = `zahed-sg-rim-${uid}`;
+  const beadGradId = `zahed-tasbih-bead-${uid}`;
+  const cordGradId = `zahed-tasbih-cord-${uid}`;
 
   return (
-    <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <path d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z" />
-        </clipPath>
-        <linearGradient id={goldId} x1="2" y1="3" x2="22" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFF2B2" />
-          <stop offset="45%" stopColor="#E5C158" />
-          <stop offset="78%" stopColor="#C89B26" />
-          <stop offset="100%" stopColor="#9A6F10" />
-        </linearGradient>
-        <linearGradient id={silverId} x1="6" y1="6" x2="26" y2="25" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="42%" stopColor="#E2E8F0" />
-          <stop offset="76%" stopColor="#B8C2CC" />
-          <stop offset="100%" stopColor="#8A96A3" />
-        </linearGradient>
-        <linearGradient id={rimId} x1="3" y1="4" x2="25" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFF4C2" />
-          <stop offset="50%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#CBD5E1" />
-        </linearGradient>
-      </defs>
+    <span
+      aria-hidden="true"
+      className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
+    >
+      {/* Circular Golden Tasbih Prayer Beads Ring + Top Imamah Bead */}
+      <svg
+        viewBox="0 0 40 40"
+        fill="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+      >
+        <defs>
+          <radialGradient id={beadGradId} cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#FFF7CC" />
+            <stop offset="48%" stopColor="#E6C25A" />
+            <stop offset="100%" stopColor="#9A6D12" />
+          </radialGradient>
+          <linearGradient id={cordGradId} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#F5D77F" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#B88922" stopOpacity="0.65" />
+          </linearGradient>
+        </defs>
 
-      <g clipPath={`url(#${clipId})`}>
-        {/* Radiant Royal Gold base */}
-        <rect x="0" y="0" width="28" height="28" fill={`url(#${goldId})`} />
-        {/* Sweeping Brushed Silver diagonal facet */}
-        <path d="M28 0 L28 28 L5.5 28 C11 19.5 16.5 13 28 5.2 Z" fill={`url(#${silverId})`} />
-        {/* Delicate luminous sheen seam between Gold & Silver */}
-        <path
-          d="M5.5 28 C11 19.5 16.5 13 28 5.2"
-          stroke="rgba(255,255,255,0.72)"
-          strokeWidth="1.05"
-          strokeLinecap="round"
+        {/* Fine circular silk thread connecting the Tasbih beads */}
+        <circle cx="20" cy="20" r="16.6" stroke={`url(#${cordGradId})`} strokeWidth="0.9" />
+
+        {/* 14 glistening golden Tasbih beads */}
+        {TASBIH_RING_BEADS.map((pt, idx) => (
+          <circle
+            key={idx}
+            cx={pt.cx}
+            cy={pt.cy}
+            r={idx === 0 ? 2.15 : 1.65}
+            fill={`url(#${beadGradId})`}
+            stroke="#593B04"
+            strokeWidth="0.35"
+          />
+        ))}
+      </svg>
+
+      {/* Authentic Sculpted Anatomical Heart blending Gold + Silver + subtle Obsidian Black */}
+      <span className="relative w-[64%] h-[64%] flex items-center justify-center">
+        {/* Base: Sculpted Obsidian Black contour (visible on lower-right rim for authentic 3-stage purification) */}
+        <img
+          src={HEART_PURIFICATION_ASSETS.heartBlack}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]"
         />
-        {/* Upper lobe pearl highlight */}
-        <ellipse
-          cx="9.4"
-          cy="8.4"
-          rx="2.8"
-          ry="1.35"
-          transform="rotate(-24 9.4 8.4)"
-          fill="rgba(255,255,255,0.62)"
+        {/* Mid-layer: Sculpted Brushed Silver Heart (upper-left & center-left sweep) */}
+        <img
+          src={HEART_PURIFICATION_ASSETS.heartSilver}
+          alt=""
+          draggable={false}
+          style={{ clipPath: 'polygon(0 0, 86% 0, 62% 100%, 0 100%)' }}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none brightness-110"
         />
-      </g>
-      <path
-        d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z"
-        stroke={`url(#${rimId})`}
-        strokeWidth="1.2"
-      />
-    </svg>
+        {/* Crown layer: Sculpted Royal Gold Heart (bright golden upper-left crest) */}
+        <img
+          src={HEART_PURIFICATION_ASSETS.heartGold}
+          alt=""
+          draggable={false}
+          style={{ clipPath: 'polygon(0 0, 56% 0, 34% 100%, 0 100%)' }}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none brightness-105 contrast-105"
+        />
+      </span>
+    </span>
   );
 };
 

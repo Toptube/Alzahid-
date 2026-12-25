@@ -1272,7 +1272,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                         setDuaFilter(mode);
                         setDuaMenuOpen(false);
                       }}
-                      className={`py-1 px-2 rounded-xl border text-[11px] font-extrabold transition-all cursor-pointer truncate ${
+                      className={`py-1 px-1.5 sm:px-2 rounded-xl border text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap transition-all cursor-pointer ${
                         active
                           ? isDark
                             ? 'bg-[#1d5e48] border-[#f0cf80] text-[#fae6af]'

@@ -7,6 +7,7 @@ import {
   Headphones,
   Home,
   Loader2,
+  Maximize2,
   MoonStar,
   Pause,
   Play,
@@ -51,7 +52,10 @@ import {
   type WorshipAudioUiState,
 } from '../lib/worshipAudioEngine';
 import {
+  exitMinimizedOrbMode,
+  isMinimizedToOrb,
   loadZahidOrbPrefs,
+  subscribeMinimizedOrbMode,
   subscribeZahidOrbPrefs,
   type ZahidOrbPrefs,
 } from '../lib/zahidOrbSettings';
@@ -313,6 +317,8 @@ export const FloatingQuickDock: React.FC = () => {
   });
 
   const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
+  const [minimizedToOrb, setMinimizedToOrb] = useState<boolean>(() => isMinimizedToOrb());
+  const [standbyClock, setStandbyClock] = useState<Date>(() => new Date());
 
   const [notifications, setNotifications] = useState<LoggedNotificationItem[]>(() =>
     loadRecentNotifications()
@@ -323,6 +329,13 @@ export const FloatingQuickDock: React.FC = () => {
     const unsubWorship = subscribeWorshipAudioState(setWorshipState);
     const unsubReciters = subscribeReciterCatalog(() => setCatalogTick((t) => t + 1));
     const unsubOrbPrefs = subscribeZahidOrbPrefs(setOrbPrefs);
+    const unsubMinimized = subscribeMinimizedOrbMode((val) => {
+      setMinimizedToOrb(val);
+      if (val) {
+        setExpanded(false);
+        setSubPanel('none');
+      }
+    });
     void hydrateLiveMp3QuranReciters();
 
     const syncNotifs = () => setNotifications(loadRecentNotifications());
@@ -333,10 +346,18 @@ export const FloatingQuickDock: React.FC = () => {
       unsubWorship();
       unsubReciters();
       unsubOrbPrefs();
+      unsubMinimized();
       window.removeEventListener('zahed:notification-logged', syncNotifs);
       window.removeEventListener('storage', syncNotifs);
     };
   }, []);
+
+  useEffect(() => {
+    if (!minimizedToOrb) return;
+    setStandbyClock(new Date());
+    const id = window.setInterval(() => setStandbyClock(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, [minimizedToOrb]);
 
   const reciterChoices = useMemo<ReciterChoice[]>(() => {
     void catalogTick;
@@ -529,14 +550,14 @@ export const FloatingQuickDock: React.FC = () => {
   }, [orbPos]);
 
   // SAFE conditional returns — strictly AFTER all hooks!
-  if (!orbPrefs.enabled) {
+  if (!minimizedToOrb && !orbPrefs.enabled) {
     return null;
   }
-  if (orbPrefs.visibilityMode === 'background_only' && !activeMode) {
+  if (!minimizedToOrb && orbPrefs.visibilityMode === 'background_only' && !activeMode) {
     return null;
   }
   const isInsideQuranMushaf = route.view === 'encyclopedia' && route.slug === 'quran';
-  if (isInsideQuranMushaf && !activeMode) {
+  if (!minimizedToOrb && isInsideQuranMushaf && !activeMode) {
     return null;
   }
 
@@ -592,6 +613,7 @@ export const FloatingQuickDock: React.FC = () => {
   const handleOpenSourceScreen = () => {
     setExpanded(false);
     setSubPanel('none');
+    exitMinimizedOrbMode();
     if (activeMode === 'quran') {
       navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
     } else if (activeMode === 'radio') {
@@ -699,8 +721,97 @@ export const FloatingQuickDock: React.FC = () => {
 
   const logoSrc = isAr ? OFFICIAL_LOGO_AR_SRC : OFFICIAL_LOGO_EN_SRC;
 
+  const standbyHours = standbyClock.getHours();
+  const standbyMinutes = standbyClock.getMinutes();
+  const standbyHour12 = standbyHours % 12 || 12;
+  const standbySuffix = isAr ? (standbyHours >= 12 ? 'م' : 'ص') : standbyHours >= 12 ? 'PM' : 'AM';
+  const standbyTimeLabel = `${String(standbyHour12).padStart(2, '0')}:${String(standbyMinutes).padStart(2, '0')} ${standbySuffix}`;
+
+  // Keep the expanded toolbar strictly clear of «جوهرة الزاهد» on narrow phones (zero overlap!).
+  const isOrbNearBottom =
+    typeof window !== 'undefined' && displayY > window.innerHeight - 108;
+  const dockClearanceClass =
+    orbPos.side === 'right'
+      ? 'pr-[58px] pl-2.5 items-start sm:px-4 sm:items-center'
+      : 'pl-[58px] pr-2.5 items-end sm:px-4 sm:items-center';
+
   return (
     <>
+      {/* ====================================================================
+          MINIMIZED-TO-ORB STANDBY SANCTUARY (Triggered via top header «—» button)
+          Keeps audio & alerts alive while letting «جوهرة الزاهد» float cleanly.
+          Tapping the orb opens its quick-icon toolbar WITHOUT restoring full screen.
+         ==================================================================== */}
+      {minimizedToOrb && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'وضع السكون — جوهرة الزاهد' : 'Al-Zahid Standby Mode'}
+          className="fixed inset-0 z-[45] bg-[radial-gradient(circle_at_50%_22%,#103e32_0%,#061c16_62%,#030e0b_100%)] text-white flex flex-col items-center justify-center p-6 text-center select-none"
+        >
+          <div className="max-w-xs w-full space-y-5">
+            <div className="mx-auto w-20 h-20 rounded-full border border-[#d4af37]/50 bg-[#0b2e25]/80 p-3 shadow-[0_0_40px_rgba(212,175,55,0.18)] flex items-center justify-center">
+              <img
+                src={logoSrc}
+                alt={isAr ? 'موسوعة الزاهد' : 'Al-Zahid'}
+                className="w-full h-full object-contain"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div
+                dir="ltr"
+                className="text-4xl font-extrabold tracking-tight text-[#f3dca0] tabular-nums"
+              >
+                {standbyTimeLabel}
+              </div>
+              <p className="text-xs font-bold text-emerald-100/90">
+                {isAr
+                  ? 'التطبيق مصغّر في «جوهرة الزاهد» — الصوت والتنبيهات يعملان بالخلفية'
+                  : 'Minimized to Al-Zahid Orb — audio & alerts stay active'}
+              </p>
+              <p className="text-[11px] text-white/60 leading-relaxed">
+                {isAr
+                  ? 'اضغط على الجوهرة العائمة لفتح الاختصارات السريعة دون توسيع الشاشة، أو اضغط الزر أدناه للعودة للتطبيق.'
+                  : 'Tap the floating orb for quick shortcuts without leaving standby, or restore the full app below.'}
+              </p>
+            </div>
+
+            {activeMode && (
+              <div className="rounded-2xl border border-[#d4af37]/35 bg-white/8 backdrop-blur-sm px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-start">
+                <button
+                  type="button"
+                  onClick={handlePrimaryPlayToggle}
+                  aria-label={isAnyPlaying ? 'Pause' : 'Play'}
+                  className="w-9 h-9 rounded-full bg-[#d4af37] text-[#0c1d18] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  {isAnyLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isAnyPlaying ? (
+                    <Pause className="w-4 h-4 fill-current" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-current" />
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-white truncate">{activeTitle}</div>
+                  <div className="text-[10.5px] text-[#ecd084] truncate">{activeSubtitle}</div>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => exitMinimizedOrbMode()}
+              className="w-full min-h-[44px] px-4 rounded-xl bg-[#d4af37] hover:bg-[#e1be52] text-[#0b1f19] text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-colors"
+            >
+              <Maximize2 className="w-4 h-4" />
+              <span>{isAr ? 'توسيع والعودة للتطبيق' : 'Restore Full App'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {expanded && (
         <div
           aria-hidden="true"
@@ -709,26 +820,30 @@ export const FloatingQuickDock: React.FC = () => {
             setSubPanel('none');
             setShowSleepRow(false);
           }}
-          className="fixed inset-0 z-40 bg-black/10"
+          className="fixed inset-0 z-[48] bg-black/15"
         />
       )}
 
       {/* ====================================================================
           ULTRA-LIGHT COMPACT ICON-FIRST DOCK + ON-DEMAND SUB-CARDS
-          (Opens small & nimble — Audio & Alerts stay closed until tapped!)
+          (Opens small & nimble — strictly cleared from the orb on all screens!)
          ==================================================================== */}
       {expanded && (
-        <div className="fixed bottom-4 inset-x-3 z-50 flex flex-col items-center gap-2 pointer-events-none">
+        <div
+          className={`fixed inset-x-0 z-50 flex flex-col gap-2 pointer-events-none ${
+            isOrbNearBottom ? 'bottom-[70px]' : 'bottom-4'
+          } ${dockClearanceClass}`}
+        >
           {/* OPTIONAL SUB-CARD A: AUDIO CONTROLLER (Only shown when Headphones icon tapped) */}
           {subPanel === 'audio' && (
             <div
               role="region"
               aria-label={isAr ? 'التحكم الصوتي في الخلفية' : 'Background Audio'}
-              className="pointer-events-auto w-full max-w-[348px] rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_18px_40px_rgba(0,0,0,0.3)] overflow-hidden"
+              className="pointer-events-auto w-full max-w-[336px] rounded-2xl border border-[var(--zahed-gold)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_20px_44px_rgba(0,0,0,0.34)] overflow-hidden"
             >
               {/* Active Track Mini Header (only if something is playing/loaded) */}
               {activeMode && (
-                <div className="p-3 bg-[var(--zahed-petrol)] dark:bg-[#0c2925] text-white space-y-2">
+                <div className="p-3 bg-gradient-to-br from-[#0e3f32] via-[#0b3127] to-[#08221b] text-white space-y-2.5 border-b border-white/10">
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
@@ -1027,6 +1142,7 @@ export const FloatingQuickDock: React.FC = () => {
                   onClick={() => {
                     setExpanded(false);
                     setSubPanel('none');
+                    exitMinimizedOrbMode();
                     openDailyFaithModal();
                   }}
                   className="flex-1 min-h-[36px] px-2.5 rounded-xl bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -1092,11 +1208,11 @@ export const FloatingQuickDock: React.FC = () => {
             </div>
           )}
 
-          {/* MAIN COMPACT VIBRANT ICON-ONLY CAPSULE (Default view on tap — super light & cute!) */}
+          {/* MAIN COMPACT VIBRANT ICON-ONLY CAPSULE (Cleared from orb on all viewports!) */}
           <div
             role="toolbar"
             aria-label={isAr ? 'شريط جوهرة الزاهد السريع' : 'Al-Zahid Quick Bar'}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-2 rounded-full border border-[var(--zahed-gold)]/65 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.28)]"
+            className="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 max-w-full overflow-x-auto no-scrollbar rounded-full border border-[var(--zahed-gold)]/65 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.28)]"
           >
             {/* 1. MUSHAF DIRECT (FIRST!) — Rich Emerald */}
             <button
@@ -1104,13 +1220,14 @@ export const FloatingQuickDock: React.FC = () => {
               onClick={() => {
                 setExpanded(false);
                 setSubPanel('none');
+                exitMinimizedOrbMode();
                 navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
               }}
               title={isAr ? 'المصحف الشريف مباشرة' : 'Open Mushaf'}
               aria-label={isAr ? 'المصحف الشريف مباشرة' : 'Open Mushaf'}
-              className="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <BookOpen className="w-4.5 h-4.5" />
+              <BookOpen className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
 
             {/* 2. ADHKAR — Vibrant Teal */}
@@ -1119,28 +1236,30 @@ export const FloatingQuickDock: React.FC = () => {
               onClick={() => {
                 setExpanded(false);
                 setSubPanel('none');
+                exitMinimizedOrbMode();
                 navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
               }}
               title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
               aria-label={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-              className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <MoonStar className="w-4.5 h-4.5" />
+              <MoonStar className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
 
-            {/* 3. TASBIH & HEART PURIFICATION — Radiant Silver & Gold Heart */}
+            {/* 3. TASBIH & HEART PURIFICATION — Authentic 3-Heart Anatomical + Tasbih Beads */}
             <button
               type="button"
               onClick={() => {
                 setExpanded(false);
                 setSubPanel('none');
+                exitMinimizedOrbMode();
                 navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
               }}
               title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
               aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-              className="w-10 h-10 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/65 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <TriColorHeartBadge className="w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]" />
+              <TriColorHeartBadge className="w-6 h-6 sm:w-7 sm:h-7" />
             </button>
 
             {/* 4. RADIO — Warm Amber */}
@@ -1149,13 +1268,14 @@ export const FloatingQuickDock: React.FC = () => {
               onClick={() => {
                 setExpanded(false);
                 setSubPanel('none');
+                exitMinimizedOrbMode();
                 navigate({ view: 'encyclopedia', slug: 'audio' });
               }}
               title={isAr ? 'راديو الزاهد المباشر' : 'Islamic Radio'}
               aria-label={isAr ? 'راديو الزاهد المباشر' : 'Islamic Radio'}
-              className="w-10 h-10 rounded-full bg-amber-500 hover:bg-amber-400 text-[#1b1204] shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-amber-500 hover:bg-amber-400 text-[#1b1204] shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <Radio className="w-4.5 h-4.5" />
+              <Radio className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
 
             {/* 5. BACKGROUND AUDIO TOGGLE — Vibrant Sky Blue */}
@@ -1166,16 +1286,16 @@ export const FloatingQuickDock: React.FC = () => {
               }
               title={isAr ? 'تشغيل الصوت بالخلفية' : 'Background Audio'}
               aria-label={isAr ? 'تشغيل الصوت بالخلفية' : 'Background Audio'}
-              className={`relative w-10 h-10 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              className={`relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
                 subPanel === 'audio' || activeMode
                   ? 'bg-sky-600 text-white ring-2 ring-[var(--zahed-gold)]'
                   : 'bg-sky-500 hover:bg-sky-400 text-white'
               }`}
             >
               {isAnyLoading ? (
-                <Loader2 className="w-4.5 h-4.5 animate-spin" />
+                <Loader2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 animate-spin" />
               ) : (
-                <Headphones className="w-4.5 h-4.5" />
+                <Headphones className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               )}
               {isAnyPlaying && (
                 <span
@@ -1196,13 +1316,13 @@ export const FloatingQuickDock: React.FC = () => {
               }}
               title={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
               aria-label={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
-              className={`relative w-10 h-10 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              className={`relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
                 subPanel === 'alerts'
                   ? 'bg-rose-600 text-white ring-2 ring-[var(--zahed-gold)]'
                   : 'bg-rose-500 hover:bg-rose-400 text-white'
               }`}
             >
-              <Bell className="w-4.5 h-4.5" />
+              <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               {unreadCount > 0 && (
                 <span className="absolute -top-1 -end-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--zahed-gold)] text-[#1a1204] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
                   {unreadCount > 9 ? '9+' : unreadCount}
@@ -1216,13 +1336,14 @@ export const FloatingQuickDock: React.FC = () => {
               onClick={() => {
                 setExpanded(false);
                 setSubPanel('none');
+                exitMinimizedOrbMode();
                 navigate({ view: 'home' });
               }}
               title={isAr ? 'الصفحة الرئيسية' : 'Home'}
               aria-label={isAr ? 'الصفحة الرئيسية' : 'Home'}
-              className="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <Home className="w-4.5 h-4.5" />
+              <Home className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
           </div>
         </div>

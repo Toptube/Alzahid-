@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
+  BellRing,
   BookOpenCheck,
   CheckCircle2,
   ClipboardList,
@@ -55,6 +56,7 @@ import { AdminContentManager } from '../components/admin/AdminContentManager';
 import { AdminBulkImportPanel } from '../components/admin/AdminBulkImportPanel';
 import { AdminChatbotPanel } from '../components/admin/AdminChatbotPanel';
 import { AdminMenuDragStudio } from '../components/admin/AdminMenuDragStudio';
+import { AdminPushBroadcastPanel } from '../components/admin/AdminPushBroadcastPanel';
 import type {
   AdminTab,
   AuditLogRecord,
@@ -728,7 +730,10 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
       en: 'Home',
       icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
       defaultTab: 'overview',
-      subTabs: [{ id: 'overview', ar: 'نظرة عامة', en: 'Overview', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> }],
+      subTabs: [
+        { id: 'overview', ar: 'نظرة عامة', en: 'Overview', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
+        { id: 'broadcasts', ar: 'بث الإشعارات المباشر', en: 'Live Push Broadcast', icon: <BellRing className="w-4 h-4 shrink-0" />, superOnly: true },
+      ],
     },
     {
       id: 'content',
@@ -809,6 +814,19 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('broadcasts');
+                  setBanner(null);
+                }}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--zahed-gold)]/25 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'بث إشعار مباشر' : 'Live Broadcast'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => loadStaffCmsData()}
@@ -906,6 +924,10 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
         >
           {banner.text}
         </div>
+      )}
+
+      {activeTab === 'broadcasts' && isSuperAdmin && (
+        <AdminPushBroadcastPanel onNotify={notify} />
       )}
 
       {activeTab === 'entries' && <AdminContentManager onNotify={notify} />}

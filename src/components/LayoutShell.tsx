@@ -24,6 +24,7 @@ import {
   Lock,
   Menu,
   Mic,
+  Minus,
   Moon,
   Radio,
   RefreshCw,
@@ -65,6 +66,11 @@ const ZahedChatbotWidget = lazyWithRetry(
 import { CmsActionButton } from './CmsBlocksRenderer';
 import { PWAInstallButton } from './PWAInstallButton';
 import { FloatingQuickDock } from './FloatingQuickDock';
+import {
+  enterMinimizedOrbMode,
+  loadZahidOrbPrefs,
+  subscribeZahidOrbPrefs,
+} from '../lib/zahidOrbSettings';
 import { DailyFaithModal } from './home/DailyFaithHeroCard';
 import { FamilyInviteWelcomeBanner } from './account/FamilyInviteWelcomeBanner';
 import {
@@ -160,9 +166,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   const [parentLock, setParentLock] = useState<ParentLockState>(() => loadParentLockState());
   const [parentUnlockOpen, setParentUnlockOpen] = useState(false);
+  const [orbPrefs, setOrbPrefs] = useState(() => loadZahidOrbPrefs());
 
   useEffect(() => {
-    return subscribeParentLock(setParentLock);
+    const unsubLock = subscribeParentLock(setParentLock);
+    const unsubOrb = subscribeZahidOrbPrefs(setOrbPrefs);
+    return () => {
+      unsubLock();
+      unsubOrb();
+    };
   }, []);
 
   // Enforce Parent PIN Lock: keep child safely inside Al-Zahid Buds until unlocked
@@ -1776,7 +1788,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                       }`}
                     >
                       <FileText className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
-                      <span className="truncate">
+                      <span className="leading-snug">
                         {lang === 'ar' ? cp.titleAr : cp.titleEn || cp.titleAr}
                       </span>
                     </button>
@@ -2003,6 +2015,26 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 />
               )}
             </button>
+
+            {orbPrefs.minimizeToOrbOnClose && (
+              <button
+                type="button"
+                onClick={() => enterMinimizedOrbMode()}
+                aria-label={
+                  lang === 'ar'
+                    ? 'تصغير التطبيق إلى جوهرة الزاهد مع إبقاء الصوت بالخلفية'
+                    : 'Minimize app to Al-Zahid Orb'
+                }
+                title={
+                  lang === 'ar'
+                    ? 'تصغير إلى جوهرة الزاهد (يبقى الصوت والتنبيهات بالخلفية)'
+                    : 'Minimize to Al-Zahid Orb'
+                }
+                className="w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] active:scale-95 transition-all shrink-0 cursor-pointer"
+              >
+                <Minus className="w-4 h-4 shrink-0" />
+              </button>
+            )}
 
             <NotificationBellPopover />
 
