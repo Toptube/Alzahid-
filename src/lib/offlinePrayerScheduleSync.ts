@@ -271,24 +271,39 @@ export async function ensureActiveWebPushSubscription(): Promise<{
 
 /**
  * Triggers a REAL external server-sent Web Push notification directly to the current device.
+ * If the browser push service rejects a stale subscription (502), automatically rotates the
+ * PushSubscription against the server's current VAPID key and retries once cleanly.
  */
 export async function sendSelfTestWebPush(
   locale: string
 ): Promise<{ ok: boolean; reason?: string }> {
+  const sendOnce = async (subscription: PushSubscription) => {
+    const res = await fetch('/api/push/send-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        locale,
+      }),
+    });
+    return res;
+  };
+
   const ensured = await ensureActiveWebPushSubscription();
   if (!ensured.ok || !ensured.subscription) {
     return { ok: false, reason: ensured.reason || 'subscribe_error' };
   }
 
   try {
-    const res = await fetch('/api/push/send-test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subscription: ensured.subscription.toJSON(),
-        locale,
-      }),
-    });
+    let res = await sendOnce(ensured.subscription);
+    if (res.status === 502) {
+      // Rotate stale browser push subscription and retry once
+      await ensured.subscription.unsubscribe().catch(() => false);
+      const refreshed = await ensureActiveWebPushSubscription();
+      if (refreshed.ok && refreshed.subscription) {
+        res = await sendOnce(refreshed.subscription);
+      }
+    }
     if (res.status === 429) return { ok: false, reason: 'rate_limited' };
     if (!res.ok) return { ok: false, reason: 'delivery_failed' };
     return { ok: true };

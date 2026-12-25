@@ -3,8 +3,6 @@ import {
   Award,
   BellRing,
   BookOpen,
-  CalendarPlus,
-  CheckCircle2,
   ChevronDown,
   Clock,
   Home,
@@ -49,14 +47,6 @@ import { DailyAchievementModal } from './DailyAchievementModal';
 import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
 import { FastingRamadanSanctuaryModal } from './FastingRamadanSanctuaryModal';
 import { getHijriFastingStatus } from '../../lib/ramadanFastingEngine';
-import { loadSavedPrayerLocation } from '../../lib/prayerTimesService';
-import {
-  download30DayPrayerCalendarIcs,
-  getPrayerPushSubscriptionStatus,
-  sendSelfTestWebPush,
-  subscribeDeviceToPrayerWebPush,
-} from '../../lib/offlinePrayerScheduleSync';
-import { requestFcmPermissionAndSyncToken } from '../../lib/fcmNotificationService';
 
 const HOME_ARIA: Record<AppLocale, string> = {
   ar: 'الرئيسية',
@@ -651,127 +641,15 @@ export const WorshipCitySettingsModal: React.FC<{
     activeKind: null,
     loadingKind: null,
   });
-  const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [pushSupported, setPushSupported] = useState(true);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushNotice, setPushNotice] = useState<string | null>(null);
-  const [icsNotice, setIcsNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setPrefs(loadWorshipPrefs());
-    let active = true;
-    void getPrayerPushSubscriptionStatus().then((st) => {
-      if (!active) return;
-      setPushSupported(st.supported);
-      setPushSubscribed(st.subscribed);
-    });
     const unsubAudio = subscribeWorshipAudioState(setAudioState);
     return () => {
-      active = false;
       unsubAudio();
     };
   }, [open]);
-
-  const handleEnableBackgroundPush = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushNotice(null);
-    try {
-      const loc = loadSavedPrayerLocation();
-      const [res, fcmRes] = await Promise.all([
-        subscribeDeviceToPrayerWebPush(loc, prefs, isAr),
-        requestFcmPermissionAndSyncToken(locale).catch(() => null),
-      ]);
-      const fcmSyncedNote =
-        fcmRes?.reason === 'synced_to_cloud'
-          ? isAr
-            ? ' + تم ربط Firebase FCM السحابي'
-            : ' + Firebase FCM synced'
-          : '';
-      if (res.ok) {
-        setPushSubscribed(true);
-        setPushNotice(
-          isAr
-            ? `تم التفعيل ومزامنة ${res.scheduledCount} صلاة للـ ٣٠ يوماً القادمة${fcmSyncedNote}`
-            : `Enabled & synced ${res.scheduledCount} prayers for the next 30 days${fcmSyncedNote}`
-        );
-      } else if (fcmRes?.ok) {
-        setPushSubscribed(true);
-        setPushNotice(
-          isAr
-            ? `تم تفعيل إشعارات Firebase على جهازك${fcmSyncedNote}`
-            : `Firebase notifications enabled on your device${fcmSyncedNote}`
-        );
-      } else if (res.reason === 'permission_denied') {
-        setPushNotice(
-          isAr
-            ? 'يرجى السماح بالإشعارات من إعدادات المتصفح أولاً'
-            : 'Please allow Notifications in browser settings first'
-        );
-      } else if (res.reason === 'unsupported') {
-        setPushSupported(false);
-        setPushNotice(
-          isAr
-            ? 'المتصفح الحالي لا يدعم Web Push — استخدم تصدير التقويم أدناه'
-            : 'Web Push is unsupported here — use the 30-day Calendar export below'
-        );
-      } else {
-        setPushNotice(
-          isAr
-            ? 'تم حفظ جدول الـ ٣٠ يوماً محلياً — أعد المحاولة عند توفر الإنترنت لتفعيل الدفع الفوري'
-            : '30-day schedule cached locally — retry when online to finish Push sync'
-        );
-      }
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleSendTestExternalPush = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushNotice(null);
-    try {
-      const testRes = await sendSelfTestWebPush(locale);
-      if (testRes.ok) {
-        setPushSubscribed(true);
-        setPushNotice(
-          isAr
-            ? 'تم إرسال إشعار خارجي تجريبي لجهازك الآن ✓'
-            : 'External test push notification sent to your device ✓'
-        );
-      } else if (testRes.reason === 'rate_limited') {
-        setPushNotice(
-          isAr ? 'انتظر بضع ثوانٍ ثم أعد المحاولة.' : 'Please wait a few seconds before trying again.'
-        );
-      } else if (testRes.reason === 'permission_denied') {
-        setPushNotice(
-          isAr
-            ? 'يرجى السماح بالإشعارات من إعدادات المتصفح أولاً'
-            : 'Please allow Notifications in browser settings first'
-        );
-      } else {
-        setPushNotice(
-          isAr
-            ? 'تعذّر الإرسال التجريبي — تأكد من فتح التطبيق في المتصفح الرئيسي أو تثبيته على الشاشة الرئيسية'
-            : 'Could not send test push — open the app directly in your browser or install as PWA'
-        );
-      }
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleExport30DayCalendar = () => {
-    const loc = loadSavedPrayerLocation();
-    const count = download30DayPrayerCalendarIcs(loc, prefs, isAr);
-    setIcsNotice(
-      isAr
-        ? `تم تنزيل ملف التقويم (${count} تنبيه لـ ٣٠ يوماً) — افتحه لإضافته لمنبّه الهاتف بدون إنترنت`
-        : `Downloaded calendar file (${count} alerts for 30 days) — open to add offline OS alarms`
-    );
-  };
 
   if (!open) return null;
 
@@ -1034,109 +912,6 @@ export const WorshipCitySettingsModal: React.FC<{
                       </span>
                     </button>
                   </div>
-
-                {/* Closed-App Background Notifications (30-Day Web Push + Offline OS Calendar .ics) */}
-                <div
-                  className={`pt-2.5 mt-1 border-t border-[#cfa958]/25 rounded-2xl p-2.5 space-y-2 ${
-                    isDark ? 'bg-[#072119]/85' : 'bg-[#f6eedb]/80'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                      <BellRing className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
-                      <span>
-                        {isAr
-                          ? 'إشعارات الخلفية وإغلاق التطبيق (٣٠ يوماً)'
-                          : 'Closed-App Background Alerts (30 Days)'}
-                      </span>
-                    </span>
-                    {pushSubscribed && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {isAr ? 'مفعّل' : 'Active'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] leading-relaxed opacity-80">
-                    {isAr
-                      ? 'فعّل الدفع الفوري لوصول إشعارات الأذان أثناء إغلاق التطبيق مع الإنترنت، أو صدّر ٣٠ يوماً لتقويم الهاتف لتنبيه مضمون ١٠٠٪ حتى بدون إنترنت.'
-                      : 'Enable Web Push for closed-app alerts while online, or export 30 days to your phone Calendar for 100% guaranteed offline alarms.'}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      disabled={pushBusy || !pushSupported}
-                      onClick={() => void handleEnableBackgroundPush()}
-                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-55 ${
-                        pushSubscribed
-                          ? isDark
-                            ? 'bg-emerald-900/55 border-emerald-400/50 text-emerald-200 hover:bg-emerald-800/60'
-                            : 'bg-emerald-100 border-emerald-600/40 text-emerald-900 hover:bg-emerald-200'
-                          : isDark
-                          ? 'bg-[#154838] border-[#d6ae55]/60 text-[#fae5a7] hover:bg-[#1c5c48]'
-                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
-                      }`}
-                    >
-                      {pushBusy ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                      ) : (
-                        <BellRing className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>
-                        {pushSubscribed
-                          ? isAr
-                            ? 'تحديث مزامنة الإشعارات'
-                            : 'Refresh 30-Day Push'
-                          : isAr
-                          ? 'تفعيل إشعارات الخلفية'
-                          : 'Enable Background Push'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExport30DayCalendar}
-                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                        isDark
-                          ? 'bg-[#0e3529] border-[#cfa958]/45 text-[#efd89b] hover:bg-[#154838]'
-                          : 'bg-white border-[#a88233]/45 text-[#143d2e] hover:bg-[#efe4cc]'
-                      }`}
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[#d6ae55]" />
-                      <span>
-                        {isAr ? 'تصدير ٣٠ يوماً لتقويم الهاتف' : 'Export 30-Day Calendar (.ics)'}
-                      </span>
-                    </button>
-                  </div>
-                  {pushSupported && (
-                    <button
-                      type="button"
-                      disabled={pushBusy}
-                      onClick={() => void handleSendTestExternalPush()}
-                      className={`w-full px-2.5 py-2 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-55 ${
-                        isDark
-                          ? 'bg-[#0b2a20] border-[#cfa958]/35 text-[#f3d485] hover:bg-[#123d30]'
-                          : 'bg-[#fbf5e6] border-[#a88233]/35 text-[#143d2e] hover:bg-[#efe4cc]'
-                      }`}
-                    >
-                      <BellRing className="w-3.5 h-3.5 shrink-0 text-[#d6ae55]" />
-                      <span>
-                        {isAr
-                          ? 'تجربة إرسال إشعار خارجي لجهازي الآن'
-                          : 'Send Live Test Push to My Device'}
-                      </span>
-                    </button>
-                  )}
-                  {pushNotice && (
-                    <div className="text-[11px] font-bold text-emerald-500 dark:text-emerald-300 leading-snug">
-                      {pushNotice}
-                    </div>
-                  )}
-                  {icsNotice && (
-                    <div className="text-[11px] font-bold text-[#9c711f] dark:text-[#f3d485] leading-snug">
-                      {icsNotice}
-                    </div>
-                  )}
-                </div>
               </div>
             )}
           </div>

@@ -1,4 +1,4 @@
-import type { Express, Request, Response } from 'express';
+import express, { type Express, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import * as webpush from 'web-push';
@@ -197,6 +197,8 @@ export function registerPrayerPushRoutes(app: Express): void {
     return;
   }
 
+  const jsonBody = express.json({ limit: '64kb' });
+
   // 1. Public VAPID key for browser PushManager.subscribe (works without Firebase Blaze/Starter FCM)
   app.get('/api/push/vapid-public-key', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -208,7 +210,7 @@ export function registerPrayerPushRoutes(app: Express): void {
   });
 
   // 2. Register or refresh a device push subscription (+ optional upcoming 30-day prayer timestamps)
-  app.post('/api/push/subscribe', (req: Request, res: Response) => {
+  app.post('/api/push/subscribe', jsonBody, (req: Request, res: Response) => {
     const subscription = validatePushSubscription(req.body?.subscription);
     if (!subscription) {
       res.status(400).json({ ok: false, error: 'Invalid push subscription' });
@@ -240,7 +242,7 @@ export function registerPrayerPushRoutes(app: Express): void {
   });
 
   // 3. Send an immediate REAL external Web Push test notification to the caller's own subscribed device
-  app.post('/api/push/send-test', async (req: Request, res: Response) => {
+  app.post('/api/push/send-test', jsonBody, async (req: Request, res: Response) => {
     const subscription = validatePushSubscription(req.body?.subscription);
     if (!subscription) {
       res.status(400).json({ ok: false, error: 'Invalid push subscription' });
@@ -288,6 +290,8 @@ export function registerPrayerPushRoutes(app: Express): void {
       res.json({ ok: true });
     } catch (err: unknown) {
       const statusCode = (err as { statusCode?: number })?.statusCode || 500;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.error('[Al-Zahid Push] send-test failed:', statusCode, errMsg);
       if (statusCode === 404 || statusCode === 410) {
         SUBSCRIPTIONS.delete(subscription.endpoint);
       }
@@ -300,7 +304,7 @@ export function registerPrayerPushRoutes(app: Express): void {
   });
 
   // 4. Unsubscribe a device cleanly
-  app.post('/api/push/unsubscribe', (req: Request, res: Response) => {
+  app.post('/api/push/unsubscribe', jsonBody, (req: Request, res: Response) => {
     const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
     if (!endpoint || endpoint.length > 1000) {
       res.status(400).json({ ok: false });

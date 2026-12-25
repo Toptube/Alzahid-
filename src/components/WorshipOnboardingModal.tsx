@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  BellRing,
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
@@ -50,6 +52,12 @@ import {
   muteSharedMicStream,
 } from '../lib/persistentMic';
 import { showSystemNotification } from './WorshipGlobalScheduler';
+import {
+  download30DayPrayerCalendarIcs,
+  sendSelfTestWebPush,
+  subscribeDeviceToPrayerWebPush,
+} from '../lib/offlinePrayerScheduleSync';
+import { requestFcmPermissionAndSyncToken } from '../lib/fcmNotificationService';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
 
@@ -90,9 +98,11 @@ export const WorshipOnboardingModal: React.FC = () => {
   const [locationDrawerOpen, setLocationDrawerOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState('');
 
-  // 2. Unified Notifications + Adhan/Iqamah/Adhkar + Background Keep-Alive Audio
+  // 2. Unified Notifications + Adhan/Iqamah/Adhkar + External Web Push + Background Keep-Alive Audio
   const [bgStatus, setBgStatus] = useState<StepStatus>('idle');
   const [bgDetail, setBgDetail] = useState<string>('');
+  const [pushTestBusy, setPushTestBusy] = useState(false);
+  const [pushTestNote, setPushTestNote] = useState<string | null>(null);
 
   // 3. Microphone
   const [micStatus, setMicStatus] = useState<StepStatus>('idle');
@@ -296,26 +306,28 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
   };
 
-  /** Unified Action 2: Notifications + Adhan/Iqamah/Adhkar + Background Keep-Alive + Offline Cache */
+  /** Unified Action 2: Notifications + External Web Push (30-Day Prayer Sync) + Background Keep-Alive + Offline Cache */
   const activateAlertsAndBackground = async () => {
     setBgStatus('working');
+    setPushTestNote(null);
     unlockWorshipBackgroundAudio();
 
-    const prefs = loadWorshipPrefs();
-    saveWorshipPrefs({
-      ...prefs,
+    const currentPrefs = loadWorshipPrefs();
+    const nextPrefs = {
+      ...currentPrefs,
       soundEnabled: true,
       adhanEnabled: true,
       postAdhanDuaAuto: true,
       backgroundNotificationsEnabled: true,
       backgroundAudioKeepAlive: true,
-    });
+    };
+    saveWorshipPrefs(nextPrefs);
     playBeadTick('bead');
 
     await startBackgroundKeepAlive();
     void requestWorshipWakeLock();
     void enableBackgroundWorkerAndNotifications();
-    void cacheAdhanVoiceOffline(prefs.adhanVoiceId);
+    void cacheAdhanVoiceOffline(nextPrefs.adhanVoiceId);
 
     let notifPerm: NotificationPermission | 'unsupported' = 'unsupported';
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -327,17 +339,26 @@ export const WorshipOnboardingModal: React.FC = () => {
     }
 
     if (notifPerm === 'granted') {
+      const savedLoc = loadSavedPrayerLocation();
+      const [pushRes] = await Promise.all([
+        subscribeDeviceToPrayerWebPush(savedLoc, nextPrefs, isAr).catch(() => null),
+        requestFcmPermissionAndSyncToken(lang).catch(() => null),
+      ]);
       setBgStatus('done');
       setBgDetail(
-        isAr
-          ? 'تم تفعيل الأذان والإقامة والأذكار والصوت في الخلفية ✓'
-          : 'Adhan, Iqamah, Adhkar & background audio enabled ✓'
+        pushRes?.ok
+          ? isAr
+            ? `تم التفعيل ومزامنة ${pushRes.scheduledCount} صلاة للـ ٣٠ يوماً مع الإشعارات الخارجية ✓`
+            : `Enabled & synced ${pushRes.scheduledCount} prayers (30 days) with external Push ✓`
+          : isAr
+            ? 'تم تفعيل الأذان والإقامة والأذكار والإشعارات والعمل في الخلفية ✓'
+            : 'Adhan, Iqamah, Adhkar & background audio enabled ✓'
       );
       await showSystemNotification(
         isAr ? 'موسوعة الزاهد' : 'Al-Zahid',
         isAr
-          ? 'تم تفعيل تنبيهات الأذان والإقامة وأذكار الصباح والمساء في الخلفية.'
-          : 'Adhan, Iqamah, and Morning/Evening Adhkar alerts are now active.',
+          ? 'تم تفعيل تنبيهات الأذان والإقامة والأذكار والإشعارات الخارجية.'
+          : 'Adhan, Iqamah, Adhkar & external push alerts are now active.',
         'zahed-onboarding-welcome'
       );
     } else if (notifPerm === 'denied') {
@@ -355,6 +376,53 @@ export const WorshipOnboardingModal: React.FC = () => {
           : 'Background audio & offline Adhan enabled ✓'
       );
     }
+  };
+
+  /** Live External Web Push Test directly inside the unified Notifications permission card */
+  const handleSendTestExternalPush = async () => {
+    if (pushTestBusy) return;
+    setPushTestBusy(true);
+    setPushTestNote(null);
+    try {
+      const testRes = await sendSelfTestWebPush(lang);
+      if (testRes.ok) {
+        setBgStatus('done');
+        setPushTestNote(
+          isAr
+            ? 'تم إرسال إشعار خارجي تجريبي لجهازك الآن ✓'
+            : 'Live external test push delivered to your device ✓'
+        );
+      } else if (testRes.reason === 'rate_limited') {
+        setPushTestNote(
+          isAr ? 'انتظر بضع ثوانٍ ثم جرّب مرة أخرى.' : 'Wait a few seconds before testing again.'
+        );
+      } else if (testRes.reason === 'permission_denied') {
+        setPushTestNote(
+          isAr
+            ? 'يرجى السماح بالإشعارات من إعدادات المتصفح أولاً.'
+            : 'Please allow Notifications in browser settings first.'
+        );
+      } else {
+        setPushTestNote(
+          isAr
+            ? 'تعذّر الإرسال التجريبي — اضغط «تفعيل» أولاً وتأكد من اتصالك بالإنترنت.'
+            : 'Test push failed — tap Enable first and verify your internet connection.'
+        );
+      }
+    } finally {
+      setPushTestBusy(false);
+    }
+  };
+
+  const handleExport30DayCalendar = () => {
+    const savedLoc = loadSavedPrayerLocation();
+    const prefs = loadWorshipPrefs();
+    const count = download30DayPrayerCalendarIcs(savedLoc, prefs, isAr);
+    setPushTestNote(
+      isAr
+        ? `تم تنزيل ملف التقويم (${count} تنبيه لـ ٣٠ يوماً) — افتحه لإضافته لمنبّه الهاتف بدون إنترنت ✓`
+        : `Downloaded calendar file (${count} alerts for 30 days) — open for 100% offline alarms ✓`
+    );
   };
 
   /** Unified Action 3: Microphone */
@@ -692,6 +760,43 @@ export const WorshipOnboardingModal: React.FC = () => {
                           </select>
                         </div>
                       </div>
+                    )}
+                  </div>
+                )}
+                {/* Unified External Push Test & 30-Day Offline Calendar inside the Notifications Card */}
+                {row.id === 'alerts_bg' && (
+                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2.5 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={pushTestBusy}
+                        onClick={() => void handleSendTestExternalPush()}
+                        className="px-2.5 py-2 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                      >
+                        {pushTestBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <BellRing className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                        )}
+                        <span>
+                          {isAr ? 'تجربة إشعار خارجي الآن' : 'Send Test External Push'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExport30DayCalendar}
+                        className="px-2.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                        <span>
+                          {isAr ? 'تصدير ٣٠ يوماً للتقويم' : 'Export 30-Day Calendar (.ics)'}
+                        </span>
+                      </button>
+                    </div>
+                    {pushTestNote && (
+                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
+                        {pushTestNote}
+                      </p>
                     )}
                   </div>
                 )}

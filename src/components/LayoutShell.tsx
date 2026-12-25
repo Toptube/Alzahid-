@@ -53,6 +53,9 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
+import { loadSavedPrayerLocation } from '../lib/prayerTimesService';
+import { subscribeDeviceToPrayerWebPush } from '../lib/offlinePrayerScheduleSync';
+import { syncExistingFcmTokenIfGranted } from '../lib/fcmNotificationService';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
 const ZahedChatbotWidget = lazyWithRetry(
@@ -203,6 +206,24 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     if (!isOnline || isRefreshingApp) return;
     setIsRefreshingApp(true);
     setRefreshNotice(null);
+
+    // Automatically re-sync external Web Push (30-day prayer alerts) + Firestore token on Refresh
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const savedLoc = loadSavedPrayerLocation();
+        const worshipPrefs = loadWorshipPrefs();
+        await Promise.race([
+          Promise.allSettled([
+            subscribeDeviceToPrayerWebPush(savedLoc, worshipPrefs, locale === 'ar'),
+            syncExistingFcmTokenIfGranted(locale),
+          ]),
+          new Promise((resolve) => window.setTimeout(resolve, 2400)),
+        ]);
+      } catch {
+        // Never block app refresh on sync errors
+      }
+    }
+
     const result = await forceRefreshAndClearAppCache();
     if (result !== 'reloading') {
       setIsRefreshingApp(false);
