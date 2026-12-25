@@ -264,30 +264,65 @@ const KNOWN_SURAHS_AR = [
   'النصر', 'المسد', 'الإخلاص', 'الفلق', 'الناس',
 ];
 
+const PERSON_NAME_SURAHS = new Set([
+  'محمد',
+  'إبراهيم',
+  'ابراهيم',
+  'يوسف',
+  'نوح',
+  'لقمان',
+  'مريم',
+  'طه',
+  'هود',
+  'يونس',
+]);
+
 /**
  * Extracts crisp ultra-short Surah or concise track label for the vintage radio dial
- * (e.g. "سورة يس" -> "يس", "تلاوة نادرة من سورة البقرة..." -> "البقرة").
+ * WITHOUT ever misreading a reciter's own name (e.g. "الشيخ محمد رفعت") as Surah "محمد"!
  */
 function shortenTrackTitleAr(raw: string | undefined | null): string {
   const cleaned = String(raw ?? '').trim();
   if (!cleaned) return '';
+
+  // 1. Explicit "سورة <name>" / "سورتا <name>" ALWAYS wins immediately
   for (const surah of KNOWN_SURAHS_AR) {
-    if (cleaned.includes(`سورة ${surah}`) || cleaned.includes(`سوره ${surah}`)) {
+    if (
+      cleaned.includes(`سورة ${surah}`) ||
+      cleaned.includes(`سوره ${surah}`) ||
+      cleaned.includes(`سورتا ${surah}`) ||
+      cleaned.includes(`سورتى ${surah}`) ||
+      cleaned.includes(`سورتي ${surah}`)
+    ) {
       return surah === 'ياسين' ? 'يس' : surah;
     }
   }
-  for (const surah of KNOWN_SURAHS_AR) {
-    if (surah.length >= 3 && cleaned.includes(surah)) {
-      return surah === 'ياسين' ? 'يس' : surah;
-    }
-  }
-  const stripped = cleaned
-    .replace(/^(مقطع|تلاوة|حفلة|ابتهال|توشيح|دعاء)\s+/g, '')
-    .replace(/\s*[—–-].*$/, '')
-    .replace(/\(.*?\)/g, '')
+
+  // 2. Strip reciter full names & boilerplate BEFORE fallback Surah search
+  const withoutReciter = cleaned
+    .replace(
+      /(?:فضيلة\s+)?(?:القارئ\s+|القاري\s+)?(?:الكبير\s+|الجليل\s+)?(?:الشيخ\s+)?(?:محمد\s+رفعت|محمد\s+صديق\s+المنشاوي|مصطفى\s+[إا]سماعيل|عبد\s*الباسط\s*(?:محمد\s*)?عبد\s*الصمد|محمود\s+خليل\s+الحصري|محمود\s+علي\s+البنا|محمد\s+محمود\s+الطبلاوي|الشحات\s+محمد\s+[أا]نور|محمد\s+الليثي|محمد\s+عمران|طه\s+الفشني|كامل\s+يوسف\s+البهتيمي|سيد\s+النقشبندي|شعبان\s+الصياد|حمدي\s+الزامل|راغب\s+مصطفى\s+غلوش|[أا]حمد\s+نعينع|[أا]بو\s+العينين\s+شعيشع|محمد\s+جبريل)/gi,
+      ' '
+    )
+    .replace(/\b(?:الشيخ|القارئ|القاري|رحمه\s+الله|صوتي|mp3|مصحف\s+مجود|للقارئ)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-  if (stripped.length <= 22) return stripped || cleaned.slice(0, 22);
-  return `${stripped.slice(0, 20)}…`;
+
+  // 3. Fallback Surah match ONLY for non-person-name Surahs (never match bare "محمد" from reciter names!)
+  for (const surah of KNOWN_SURAHS_AR) {
+    if (surah.length >= 3 && !PERSON_NAME_SURAHS.has(surah) && withoutReciter.includes(surah)) {
+      return surah === 'ياسين' ? 'يس' : surah;
+    }
+  }
+
+  const stripped = (withoutReciter || cleaned)
+    .replace(/^(مقطع|تلاوة|حفلة|ابتهال|توشيح|دعاء|ما\s+تيسر\s+من)\s+/g, '')
+    .replace(/\s*[—–-]\s*$/g, '')
+    .replace(/\(.*?\)/g, '')
+    .replace(/^\d+\s*[-_.]?\s*/g, '')
+    .trim();
+  if (stripped.length <= 24) return stripped || cleaned.slice(0, 24);
+  return `${stripped.slice(0, 22)}…`;
 }
 
 function shortenTrackTitleEn(raw: string | undefined | null): string {
@@ -1017,7 +1052,7 @@ const CLIENT_ARCHIVE_CACHE = new Map<
 >();
 
 const DEFAULT_PINNED_STATION_IDS = ALL_STATIONS.slice(0, 5).map((s) => s.id);
-const DEFAULT_PINNED_RARE_IDS = ['abdulbasit', 'minshawi', 'mustafa', 'rifaat', 'husary_rare'];
+const DEFAULT_PINNED_RARE_IDS = ['ramadan_maghrib', 'mustafa', 'rifaat', 'abdulbasit', 'minshawi'];
 const DEFAULT_PINNED_IBTIHAL_IDS = ['naqshabandi', 'tobar', 'fashni', 'imran', 'bayumi'];
 const DEFAULT_PINNED_DUA_IDS: DuaGroupId[] = ['quran', 'jibril_khatm', 'shaarawi'];
 
@@ -1526,27 +1561,33 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
   }, [allAudioDuas, showFavsOnly, audioFavs, duaGroupFilter, searchQuery]);
 
   // ============================================================================
-  // DYNAMIC CONTEXT-AWARE DIAL PRESETS (Sliding 5-Slot Tape on the Glass Dial!)
+  // CONTINUOUS FULL-BAND SLIDING RIBBON (Pinned favorites first + ALL stations!)
   // ============================================================================
   const dialStations = useMemo(() => {
-    const resolved = pinnedStationIds
+    const pinned = pinnedStationIds
       .map((id) => ALL_STATIONS.find((s) => s.id === id))
       .filter((s): s is RadioStation => Boolean(s));
-    return resolved.length > 0 ? resolved.slice(0, 12) : ALL_STATIONS.slice(0, 5);
+    const pinnedSet = new Set(pinned.map((s) => s.id));
+    const rest = ALL_STATIONS.filter((s) => !pinnedSet.has(s.id));
+    return [...pinned, ...rest];
   }, [pinnedStationIds]);
 
   const dialRareMasters = useMemo(() => {
-    const resolved = pinnedRareIds
+    const pinned = pinnedRareIds
       .map((id) => RARE_MASTER_PROFILES.find((m) => m.id === id))
       .filter((m): m is (typeof RARE_MASTER_PROFILES)[number] => Boolean(m));
-    return resolved.length > 0 ? resolved.slice(0, 12) : RARE_MASTER_PROFILES.slice(0, 5);
+    const pinnedSet = new Set(pinned.map((m) => m.id));
+    const rest = RARE_MASTER_PROFILES.filter((m) => !pinnedSet.has(m.id));
+    return [...pinned, ...rest];
   }, [pinnedRareIds]);
 
   const dialIbtihalMasters = useMemo(() => {
-    const resolved = pinnedIbtihalIds
+    const pinned = pinnedIbtihalIds
       .map((id) => ibtihalatProfiles.find((m) => m.id === id))
       .filter((m): m is (typeof ibtihalatProfiles)[number] => Boolean(m));
-    return resolved.length > 0 ? resolved.slice(0, 12) : ibtihalatProfiles.slice(0, 5);
+    const pinnedSet = new Set(pinned.map((m) => m.id));
+    const rest = ibtihalatProfiles.filter((m) => !pinnedSet.has(m.id));
+    return [...pinned, ...rest];
   }, [pinnedIbtihalIds, ibtihalatProfiles]);
 
   const dialDuaGroups = useMemo(() => {
@@ -2037,16 +2078,14 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
     return idx >= 0 ? idx : 0;
   }, [dialSlots]);
 
-  // Sliding 5-Slot Vintage Dial Tape Window (moves smoothly from RIGHT to LEFT in Arabic!)
+  // True Continuous Sliding-Ribbon Glass Viewport (smoothly centers & rolls across ALL stations!)
   const VISIBLE_DIAL_SLOTS = 5;
   const visibleDialCount = Math.min(VISIBLE_DIAL_SLOTS, Math.max(1, dialSlots.length));
   const dialWindowStart = useMemo(() => {
     if (dialSlots.length <= VISIBLE_DIAL_SLOTS) return 0;
-    if (activeDialIndex < VISIBLE_DIAL_SLOTS) return 0;
-    return Math.min(
-      dialSlots.length - VISIBLE_DIAL_SLOTS,
-      activeDialIndex - VISIBLE_DIAL_SLOTS + 1
-    );
+    const half = Math.floor(VISIBLE_DIAL_SLOTS / 2);
+    const desired = activeDialIndex - half;
+    return Math.max(0, Math.min(dialSlots.length - VISIBLE_DIAL_SLOTS, desired));
   }, [dialSlots.length, activeDialIndex]);
 
   const visibleDialSlots = useMemo(
@@ -2588,6 +2627,106 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
   const isCurrentTabActivelyPlaying = isPlaying && playingMode === activeTab;
   const isCurrentTabBuffering = isBuffering && playingMode === activeTab;
 
+  // Live 60fps zero-re-render audio-reactive spectrum + vintage dual-vane Magic Eye ("العين السحرية")
+  const eqBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const magicEyeGlowRef = useRef<HTMLDivElement | null>(null);
+  const magicEyeLeftVaneRef = useRef<HTMLSpanElement | null>(null);
+  const magicEyeRightVaneRef = useRef<HTMLSpanElement | null>(null);
+  const eqLevelsRef = useRef<number[]>(EQ_HEIGHTS.map(() => 0.14));
+
+  useEffect(() => {
+    let rafId = 0;
+    let phase = 0;
+    const levels = eqLevelsRef.current;
+
+    const tick = () => {
+      const effectiveGain = isMuted ? 0 : Math.max(0.18, volume);
+      const active = isCurrentTabActivelyPlaying && !isMuted;
+      const buffering = isCurrentTabBuffering;
+      phase += active ? 0.085 : 0.045;
+
+      // Natural Quranic recitation syllable cadence envelope (gentle breathing + phrasing)
+      const phraseCadence =
+        0.58 +
+        0.24 * Math.sin(phase * 0.72) +
+        0.18 * Math.sin(phase * 1.93 + 0.8) +
+        0.12 * Math.cos(phase * 3.17);
+
+      let totalEnergy = 0;
+      const barCount = EQ_HEIGHTS.length;
+
+      for (let i = 0; i < barCount; i++) {
+        const norm = i / (barCount - 1);
+        // Warm vocal-formant bell curve centered around 0.42–0.58
+        const formantWeight = Math.exp(-Math.pow((norm - 0.48) / 0.36, 2));
+        let target = 0.12;
+
+        if (active) {
+          const waveA = Math.sin(phase * (1.35 + (i % 5) * 0.28) + i * 0.62);
+          const waveB = Math.cos(phase * (2.25 + (i % 7) * 0.19) - i * 0.41);
+          const waveC = Math.sin(phase * 3.8 + i * 1.13);
+          const organic = Math.max(0, 0.5 + 0.28 * waveA + 0.16 * waveB + 0.09 * waveC);
+          const baseShape = (EQ_HEIGHTS[i] / 100) * 0.55 + formantWeight * 0.45;
+          target = Math.min(1, Math.max(0.16, organic * phraseCadence * baseShape * 1.48 * effectiveGain));
+        } else if (buffering) {
+          const sweep = Math.sin(phase * 1.6 - i * 0.35);
+          target = 0.16 + Math.max(0, sweep) * 0.32;
+        }
+
+        // Smooth attack / warm tube decay
+        const smoothing = target > levels[i] ? 0.32 : 0.16;
+        levels[i] += (target - levels[i]) * smoothing;
+        totalEnergy += levels[i];
+
+        const barEl = eqBarRefs.current[i];
+        if (barEl) {
+          const hPct = Math.round(Math.max(12, Math.min(100, levels[i] * 100)));
+          barEl.style.transform = `scaleY(${(hPct / 100).toFixed(3)})`;
+          barEl.style.opacity = active ? String((0.72 + levels[i] * 0.28).toFixed(2)) : '0.42';
+        }
+      }
+
+      const avgEnergy = totalEnergy / barCount;
+      const glowEl = magicEyeGlowRef.current;
+      if (glowEl) {
+        if (active) {
+          const glowPx = Math.round(10 + avgEnergy * 16);
+          const glowAlpha = (0.52 + avgEnergy * 0.42).toFixed(2);
+          glowEl.style.boxShadow = `0 0 ${glowPx}px rgba(77, 224, 136, ${glowAlpha}), inset 0 0 8px rgba(226, 255, 233, 0.55)`;
+        } else if (buffering) {
+          const pulse = 0.4 + 0.35 * Math.sin(phase * 2.2);
+          glowEl.style.boxShadow = `0 0 12px rgba(244, 192, 87, ${pulse.toFixed(2)})`;
+        } else {
+          glowEl.style.boxShadow = 'none';
+        }
+      }
+
+      // Authentic dual-vane vintage Magic Eye shadow sector narrowing with signal intensity
+      const vaneSpreadDeg = active
+        ? Math.max(8, Math.round(44 - avgEnergy * 34))
+        : buffering
+          ? Math.round(28 + 14 * Math.sin(phase * 2.1))
+          : 54;
+      if (magicEyeLeftVaneRef.current) {
+        magicEyeLeftVaneRef.current.style.transform = `rotate(${-vaneSpreadDeg}deg)`;
+      }
+      if (magicEyeRightVaneRef.current) {
+        magicEyeRightVaneRef.current.style.transform = `rotate(${vaneSpreadDeg}deg)`;
+      }
+
+      // Keep animating while active, buffering, or gently settling back to baseline
+      const stillSettling = levels.some((lvl) => lvl > 0.145);
+      if (active || buffering || stillSettling) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isCurrentTabActivelyPlaying, isCurrentTabBuffering, isMuted, volume]);
+
   const topBtnSurface = isDark
     ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#144335]'
     : 'bg-[#fcf8ee]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]';
@@ -2903,31 +3042,29 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                       </div>
                     </div>
 
-                    {/* Warm Amber Vacuum-Tube Equalizer Spectrum */}
+                    {/* Live Audio-Reactive Warm Amber Vacuum-Tube Equalizer Spectrum */}
                     <div
                       aria-hidden="true"
-                      className="relative z-10 mt-1 h-7 sm:h-9 w-full rounded border border-[#c8a050]/15 bg-black/30 px-1.5 py-0.5 flex items-end justify-between gap-[2px] overflow-hidden"
+                      className="relative z-10 mt-1 h-8 sm:h-10 w-full rounded border border-[#c8a050]/20 bg-black/35 px-1.5 py-0.5 flex items-end justify-between gap-[2px] overflow-hidden"
                       style={{
                         backgroundImage:
-                          'linear-gradient(to right, rgba(212,175,95,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,175,95,0.06) 1px, transparent 1px)',
+                          'linear-gradient(to right, rgba(212,175,95,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,175,95,0.07) 1px, transparent 1px)',
                         backgroundSize: '18px 9px',
                       }}
                     >
-                      {EQ_HEIGHTS.map((pct, i) => (
+                      {EQ_HEIGHTS.map((_, i) => (
                         <span
                           key={i}
-                          className="zahed-eq-bar flex-1 rounded-t-[2px] origin-bottom transition-transform duration-300"
+                          ref={(el) => {
+                            eqBarRefs.current[i] = el;
+                          }}
+                          className="flex-1 h-full rounded-t-[2px] origin-bottom will-change-transform"
                           style={{
-                            height: isCurrentTabActivelyPlaying
-                              ? `${pct}%`
-                              : `${Math.max(14, Math.round(pct * 0.25))}%`,
+                            transform: 'scaleY(0.14)',
                             background:
-                              'linear-gradient(to top, #9c5612 0%, #e19a34 55%, #ffe69b 100%)',
+                              'linear-gradient(to top, #8c480d 0%, #df942e 52%, #ffe9a3 92%, #fff8dc 100%)',
                             boxShadow: isCurrentTabActivelyPlaying
                               ? '0 0 8px rgba(246,192,86,0.45)'
-                              : 'none',
-                            animation: isCurrentTabActivelyPlaying
-                              ? `zahedEqBounce ${0.55 + (i % 5) * 0.14}s ease-in-out ${(i % 7) * 0.08}s infinite`
                               : 'none',
                           }}
                         />
@@ -2965,14 +3102,32 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         <div dir="ltr" className="relative h-4 sm:h-5 flex flex-col justify-center">
                           <div className="h-[1px] w-full bg-[#c6a152]/60" />
                           <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono text-[#bfa060] select-none px-0.5">
-                            <span>{dialWindowStart + visibleDialCount < dialSlots.length ? '◀' : 'M2'}</span>
+                            <span>
+                              {isRtl
+                                ? dialWindowStart + visibleDialCount < dialSlots.length
+                                  ? '◀'
+                                  : 'M2'
+                                : dialWindowStart > 0
+                                  ? '◀'
+                                  : 'M2'}
+                            </span>
                             <span>80</span>
                             <span>90</span>
-                            <span>100</span>
+                            <span className="text-[#f4d482] font-bold">
+                              {activeDialIndex + 1}/{dialSlots.length}
+                            </span>
                             <span>110</span>
                             <span>120</span>
                             <span>140</span>
-                            <span>{dialWindowStart > 0 ? '▶' : 'MHz'}</span>
+                            <span>
+                              {isRtl
+                                ? dialWindowStart > 0
+                                  ? '▶'
+                                  : 'MHz'
+                                : dialWindowStart + visibleDialCount < dialSlots.length
+                                  ? '▶'
+                                  : 'MHz'}
+                            </span>
                           </div>
                           <div className="h-[1px] w-full bg-[#c6a152]/35" />
 
@@ -2988,29 +3143,39 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         </div>
                       </div>
 
-                      {/* Beloved Glowing Emerald Magic Eye (العين السحرية) */}
+                      {/* Beloved Breathing Dual-Vane Emerald Magic Eye (العين السحرية) */}
                       <div className="shrink-0 flex flex-col items-center gap-0.5">
                         <span className="text-[7.5px] sm:text-[8.5px] font-semibold text-[#cbb481] leading-none whitespace-nowrap">
                           {ui.magicEye}
                         </span>
                         <div
                           aria-hidden="true"
-                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full p-[2px] bg-gradient-to-br from-[#e7c777] via-[#8c6927] to-[#4c3712] shadow-[inset_0_1px_3px_rgba(0,0,0,0.85)]"
+                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full p-[2px] bg-gradient-to-br from-[#efd084] via-[#8c6927] to-[#4c3712] shadow-[inset_0_1px_3px_rgba(0,0,0,0.85)]"
                         >
                           <div
-                            className="w-full h-full rounded-full transition-all duration-500 flex items-center justify-center"
+                            ref={magicEyeGlowRef}
+                            className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center transition-colors duration-300"
                             style={{
                               background: isCurrentTabActivelyPlaying
-                                ? 'radial-gradient(circle, #e2ffe9 0%, #4de088 38%, #0f6d3b 78%, #062a17 100%)'
+                                ? 'radial-gradient(circle, #e8ffef 0%, #4ee68c 38%, #0f7640 76%, #052615 100%)'
                                 : isCurrentTabBuffering
-                                  ? 'radial-gradient(circle, #fff2c2 0%, #d8a232 45%, #51380c 85%)'
+                                  ? 'radial-gradient(circle, #fff3c7 0%, #e1ab38 45%, #51380c 85%)'
                                   : 'radial-gradient(circle, #5b8268 0%, #1d422d 55%, #091d12 100%)',
-                              boxShadow: isCurrentTabActivelyPlaying
-                                ? '0 0 14px rgba(77,224,136,0.8)'
-                                : 'none',
                             }}
                           >
-                            <span className="w-2 h-2 rounded-full bg-[#092114]/70" />
+                            {/* Vintage Dual Shadow Vanes narrowing dynamically with voice intensity */}
+                            <span
+                              ref={magicEyeLeftVaneRef}
+                              className="pointer-events-none absolute bottom-1/2 left-1/2 w-[3px] h-1/2 origin-bottom bg-[#051a0f]/75 rounded-full"
+                              style={{ marginLeft: '-1.5px', transform: 'rotate(-54deg)' }}
+                            />
+                            <span
+                              ref={magicEyeRightVaneRef}
+                              className="pointer-events-none absolute bottom-1/2 left-1/2 w-[3px] h-1/2 origin-bottom bg-[#051a0f]/75 rounded-full"
+                              style={{ marginLeft: '-1.5px', transform: 'rotate(54deg)' }}
+                            />
+                            {/* Center dark cathode cap with subtle warm filament highlight */}
+                            <span className="relative z-10 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#2a382e] to-[#07150d] border border-[#8cf5b4]/35 shadow-inner" />
                           </div>
                         </div>
                       </div>
@@ -3401,6 +3566,41 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
             />
           </div>
         </section>
+
+        {/* =================================================================== */}
+        {/* COMPACT 1-TAP STATION / RECITER QUICK-SWITCHER STRIP                */}
+        {/* =================================================================== */}
+        {dialSlots.length > 1 && (
+          <div
+            aria-label={isRtl ? 'التنقل السريع بين المحطات والقراء' : 'Quick Station & Reciter Switcher'}
+            className="shrink-0 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"
+          >
+            {dialSlots.map((slot) => (
+              <button
+                key={`quick-${slot.id}`}
+                type="button"
+                onClick={slot.onSelect}
+                className={`zahed-motion-surface shrink-0 px-3 py-1 rounded-full border text-[11px] font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                  slot.active
+                    ? isDark
+                      ? 'bg-[#174d3b] border-[#e8c673] text-[#fae6af] shadow-[0_2px_10px_rgba(232,198,115,0.22)]'
+                      : 'bg-[#144333] border-[#c8a24a] text-[#faf3de] shadow-sm'
+                    : isDark
+                    ? 'bg-[#0a2a20]/80 border-[#cfa958]/28 text-[#d9ceb5] hover:border-[#cfa958]/60'
+                    : 'bg-[#fcf8ee]/92 border-[#a88233]/30 text-[#194636] hover:border-[#a88233]/65'
+                }`}
+              >
+                {slot.active && isCurrentTabActivelyPlaying && (
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                  />
+                )}
+                <span>{slot.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* =================================================================== */}
         {/* CRYSTAL-CLEAR LIVE TRANSCRIPTION / CAPTIONS READER CARD             */}

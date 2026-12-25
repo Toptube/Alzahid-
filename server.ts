@@ -605,6 +605,7 @@ const ALLOWED_STREAM_HOSTS = new Set([
   'www.hisnmuslim.com',
   'everyayah.com',
   'cdn.islamic.network',
+  'mp3quran.net',
 ]);
 
 function isPrivateOrLoopbackHost(hostname: string): boolean {
@@ -1529,15 +1530,19 @@ const IBTIHAL_RECIPES: Record<string, MasterArchiveRecipe> = {
 };
 
 const RARE_RECITATION_RECIPES: Record<string, MasterArchiveRecipe> = {
+  ramadan_maghrib: {
+    searchQuery: 'title:("قرآن المغرب") AND title:(رمضان) AND mediatype:audio',
+  },
   abdulbasit: {
     searchQuery: 'title:("عبد الباسط" OR "عبدالباسط") AND title:(نادرة OR نادر OR حفلة OR حفلات OR محفل OR الأقصى OR الأموي OR سوريا OR مجود) AND NOT title:("114") AND mediatype:audio',
     excludeTitle: /114|كامل.*مرتل/i,
   },
   rifaat: {
-    searchQuery: 'title:("محمد رفعت") AND mediatype:audio',
+    searchQuery: 'title:("محمد رفعت") AND title:(سورة OR سوره OR تلاوة OR قرآن OR المغرب OR نوادر OR مجود) AND NOT title:("الإمام" OR "دكتور" OR "د." OR "الملعب" OR "حوار" OR "التاءات") AND mediatype:audio',
+    excludeTitle: /الإمام|دكتور|د\.|الملعب|حوار|التاءات|ميادة|نادية|ثورة يوليو/i,
   },
   mustafa: {
-    searchQuery: 'title:("مصطفى إسماعيل" OR "مصطفى اسماعيل") AND title:(نادرة OR نادر OR حفلة OR الأقصى OR الإسكندرية OR محفل OR مجود) AND mediatype:audio',
+    searchQuery: 'title:("مصطفى إسماعيل" OR "مصطفى اسماعيل") AND title:(سورة OR نادرة OR نادر OR حفلة OR الأقصى OR الإسكندرية OR محفل OR مجود OR المغرب) AND mediatype:audio',
   },
   minshawi: {
     searchQuery: 'title:("المنشاوي") AND title:(نادرة OR نادر OR حفلة OR محفل OR سوريا OR الأقصى OR ليبيا OR خارجي) AND mediatype:audio',
@@ -1878,6 +1883,151 @@ async function startServer() {
   // 0. Instant Health Check Endpoint (always responds immediately on port 3000)
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ ok: true });
+  });
+
+  // 0B. Street-Level Reverse Geocoding Proxy (OpenStreetMap Nominatim zoom=18 -> Street + District + City)
+  const reverseGeoCache = new Map<
+    string,
+    {
+      ts: number;
+      payload: {
+        labelAr: string | null;
+        labelEn: string | null;
+        districtAr?: string;
+        districtEn?: string;
+        streetAr?: string;
+        streetEn?: string;
+      };
+    }
+  >();
+
+  app.get('/api/reverse-geocode', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      res.status(400).json({ error: 'Invalid coordinates' });
+      return;
+    }
+
+    const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cached = reverseGeoCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 15 * 60 * 1000) {
+      res.json(cached.payload);
+      return;
+    }
+
+    interface NominatimAddress {
+      road?: string;
+      pedestrian?: string;
+      residential?: string;
+      footway?: string;
+      house_number?: string;
+      neighbourhood?: string;
+      quarter?: string;
+      suburb?: string;
+      village?: string;
+      town?: string;
+      city_district?: string;
+      city?: string;
+      state?: string;
+      county?: string;
+      country?: string;
+    }
+    interface NominatimResp {
+      address?: NominatimAddress;
+      display_name?: string;
+    }
+
+    const fetchNom = async (langCode: 'ar' | 'en'): Promise<NominatimResp | null> => {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 4500);
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          lat.toFixed(6)
+        )}&lon=${encodeURIComponent(
+          lng.toFixed(6)
+        )}&zoom=18&addressdetails=1&accept-language=${langCode}`;
+        const r = await fetch(url, {
+          signal: ac.signal,
+          headers: {
+            'User-Agent': 'AlZahidIslamicEncyclopedia/2.0 (https://al-zahid.app)',
+            Accept: 'application/json',
+          },
+        });
+        if (!r.ok) return null;
+        return (await r.json()) as NominatimResp;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const formatAddr = (data: NominatimResp | null, sep: string) => {
+      const a = data?.address;
+      if (!a) return { label: null as string | null, district: undefined, street: undefined };
+      const street = (a.road || a.pedestrian || a.residential || a.footway || '').trim();
+      const district = (
+        a.neighbourhood ||
+        a.quarter ||
+        a.suburb ||
+        a.city_district ||
+        a.village ||
+        a.town ||
+        ''
+      ).trim();
+      const city = (a.city || a.state || a.county || '').trim();
+      const country = (a.country || '').trim();
+
+      const parts: string[] = [];
+      const pushUnique = (val: string) => {
+        if (!val) return;
+        const clean = val.replace(/^محافظة\s+/, '').trim();
+        if (!clean) return;
+        if (parts.some((p) => p === clean || p.includes(clean) || clean.includes(p))) return;
+        parts.push(clean);
+      };
+
+      pushUnique(street);
+      pushUnique(district);
+      pushUnique(city);
+      if (parts.length === 0) pushUnique(country);
+
+      return {
+        label: parts.length > 0 ? parts.slice(0, 3).join(sep) : null,
+        district: district || city || undefined,
+        street: street || undefined,
+      };
+    };
+
+    const [arData, enData] = await Promise.all([fetchNom('ar'), fetchNom('en')]);
+    const ar = formatAddr(arData, '، ');
+    const en = formatAddr(enData, ', ');
+
+    const payload = {
+      labelAr: ar.label,
+      labelEn: en.label,
+      districtAr: ar.district,
+      districtEn: en.district,
+      streetAr: ar.street,
+      streetEn: en.street,
+    };
+
+    if (payload.labelAr || payload.labelEn) {
+      if (reverseGeoCache.size > 400) {
+        const firstKey = reverseGeoCache.keys().next().value;
+        if (firstKey) reverseGeoCache.delete(firstKey);
+      }
+      reverseGeoCache.set(cacheKey, { ts: Date.now(), payload });
+    }
+    res.json(payload);
   });
 
   // 1. Live ICY Metadata Endpoint (currently playing Surah / program)

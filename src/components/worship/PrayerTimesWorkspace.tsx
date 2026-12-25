@@ -1,24 +1,75 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Clock, MapPin } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  BookOpen,
+  Calendar,
+  Check,
+  Clock,
+  Compass,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Moon,
+  Plane,
+  Square,
+  Sun,
+  Sunset,
+  Volume2,
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
 import {
   calculatePrayerTimesOffline,
+  detectUserLocationSmart,
   formatPrayerHour,
   getDatePartsInOffset,
   getNextPrayerCountdown,
   loadSavedPrayerLocation,
   resolveActivePrayerContext,
+  savePrayerLocation,
   type SavedPrayerLocation,
 } from '../../lib/prayerTimesService';
+import { getHijriFastingStatus } from '../../lib/ramadanFastingEngine';
+import {
+  loadWorshipPrefs,
+  saveWorshipPrefs,
+  startBackgroundAdhkarPlaylist,
+  stopAdhanAudio,
+  subscribeWorshipAudioState,
+  type AdhkarReciterPref,
+  type WorshipAudioUiState,
+  type WorshipPreferences,
+} from '../../lib/worshipAudioEngine';
 import { WorshipCitySettingsModal, WorshipSanctuaryShell } from './WorshipSanctuaryShell';
 
 type PrayerKey6 = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 
 function toArabicDigits(input: string, isAr: boolean): string {
-  if (!isAr) return input;
+  const safe = String(input ?? '');
+  if (!isAr) return safe;
   const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-  return input.replace(/\d/g, (d) => map[Number(d)] ?? d);
+  return safe.replace(/\d/g, (d) => map[Number(d)] ?? d);
+}
+
+const TRAVEL_MODE_KEY = 'zahed_travel_mode_v1';
+const HOME_COORDS_KEY = 'zahed_home_coords_v1';
+
+interface SavedHomeCoords {
+  lat: number;
+  lng: number;
+  labelAr: string;
+  labelEn: string;
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function formatCountdown(totalSec: number, isAr: boolean): string {
@@ -162,14 +213,6 @@ const PrayerSkyIllustration: React.FC<{ id: PrayerKey6; className?: string }> = 
   }
 };
 
-const MosqueBarIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <path d="M12 3C9.6 5.4 7.8 7.5 7.5 11H16.5C16.2 7.5 14.4 5.4 12 3Z" />
-    <path d="M4 9.5L4.8 7L5.6 9.5V20H4V9.5Z" />
-    <path d="M18.4 9.5L19.2 7L20 9.5V20H18.4V9.5Z" />
-    <path d="M6.8 12H17.2V20H14V16.2C14 15 13.1 14 12 14C10.9 14 10 15 10 16.2V20H6.8V12Z" />
-  </svg>
-);
 
 /** 6-petal geometry matching مواقيت الصلاه.jpg */
 const DIAL_SLOTS: Array<{
@@ -218,7 +261,7 @@ function describeAnnularSector(
 }
 
 export const PrayerTimesWorkspace: React.FC = () => {
-  const { locale, theme } = useApp();
+  const { locale, theme, navigate } = useApp();
   const isAr = locale === 'ar';
   const isDark = theme === 'dark';
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
@@ -226,18 +269,102 @@ export const PrayerTimesWorkspace: React.FC = () => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [travelMode, setTravelMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(TRAVEL_MODE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [homeCoords, setHomeCoords] = useState<SavedHomeCoords | null>(() => {
+    try {
+      const raw = localStorage.getItem(HOME_COORDS_KEY);
+      return raw ? (JSON.parse(raw) as SavedHomeCoords) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
+  const [audioState, setAudioState] = useState<WorshipAudioUiState>({
+    activeKind: null,
+    loadingKind: null,
+  });
+  const [activeQuickAdhkar, setActiveQuickAdhkar] = useState<'morning' | 'evening' | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     const onLocChanged = () => setLoc(loadSavedPrayerLocation());
+    const onPrefsChanged = () => setPrefs(loadWorshipPrefs());
+    const unsubAudio = subscribeWorshipAudioState((st) => {
+      setAudioState(st);
+      if (st.activeKind !== 'adhkar_bg' && st.loadingKind !== 'adhkar_bg') {
+        setActiveQuickAdhkar(null);
+      }
+    });
     window.addEventListener('zahed:prayer-location-changed', onLocChanged);
+    window.addEventListener('zahed:worship-prefs-changed', onPrefsChanged);
     return () => {
       window.clearInterval(timer);
+      unsubAudio();
       window.removeEventListener('zahed:prayer-location-changed', onLocChanged);
+      window.removeEventListener('zahed:worship-prefs-changed', onPrefsChanged);
     };
   }, []);
 
   const ctx = useMemo(() => resolveActivePrayerContext(loc, now), [loc, now]);
+
+  // Seed home city coordinates once so moving > 80 km triggers smart travel detection
+  useEffect(() => {
+    if (homeCoords) return;
+    const seeded: SavedHomeCoords = {
+      lat: ctx.lat,
+      lng: ctx.lng,
+      labelAr: ctx.cityLabelAr,
+      labelEn: ctx.cityLabelEn,
+    };
+    setHomeCoords(seeded);
+    try {
+      localStorage.setItem(HOME_COORDS_KEY, JSON.stringify(seeded));
+    } catch {
+      // ignore
+    }
+  }, [homeCoords, ctx.lat, ctx.lng, ctx.cityLabelAr, ctx.cityLabelEn]);
+
+  const toggleTravelMode = (nextVal?: boolean) => {
+    setTravelMode((prev) => {
+      const resolved = typeof nextVal === 'boolean' ? nextVal : !prev;
+      try {
+        localStorage.setItem(TRAVEL_MODE_KEY, resolved ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return resolved;
+    });
+  };
+
+  const updateHomeCityToCurrent = () => {
+    const nextHome: SavedHomeCoords = {
+      lat: ctx.lat,
+      lng: ctx.lng,
+      labelAr: ctx.cityLabelAr,
+      labelEn: ctx.cityLabelEn,
+    };
+    setHomeCoords(nextHome);
+    try {
+      localStorage.setItem(HOME_COORDS_KEY, JSON.stringify(nextHome));
+    } catch {
+      // ignore
+    }
+    toggleTravelMode(false);
+  };
+
+  const travelDistanceKm = useMemo(() => {
+    if (!homeCoords) return 0;
+    return Math.round(haversineKm(homeCoords.lat, homeCoords.lng, ctx.lat, ctx.lng));
+  }, [homeCoords, ctx.lat, ctx.lng]);
+
+  const autoDetectedTravel = travelDistanceKm >= 80;
   const schedule = useMemo(
     () =>
       calculatePrayerTimesOffline(
@@ -261,10 +388,71 @@ export const PrayerTimesWorkspace: React.FC = () => {
     [now, ctx.tzOffset]
   );
 
-  const currentClockFormatted = useMemo(
-    () => toArabicDigits(formatPrayerHour(nowHours, isAr), isAr),
-    [nowHours, isAr]
+  const liveClockParts = useMemo(() => {
+    const formatted = toArabicDigits(formatPrayerHour(nowHours, isAr), isAr).trim();
+    const spaceIdx = formatted.indexOf(' ');
+    const timePart = spaceIdx === -1 ? formatted : formatted.slice(0, spaceIdx);
+    const period = spaceIdx === -1 ? '' : formatted.slice(spaceIdx + 1).trim();
+    const colonIdx = timePart.indexOf(':');
+    if (colonIdx === -1) return { hh: timePart, mm: '', period };
+    return {
+      hh: timePart.slice(0, colonIdx),
+      mm: timePart.slice(colonIdx + 1),
+      period,
+    };
+  }, [nowHours, isAr]);
+  const liveColonVisible = now.getSeconds() % 2 === 0;
+
+  const fastingStatus = useMemo(
+    () => getHijriFastingStatus(now, prefs.manualFastingTodayDate),
+    [now, prefs.manualFastingTodayDate]
   );
+
+  const isMorningWindow = nowHours >= schedule.fajr - 0.5 && nowHours < schedule.dhuhr + 1.5;
+
+  const handleToggleQuickAdhkar = (category: 'morning' | 'evening') => {
+    if (
+      activeQuickAdhkar === category &&
+      (audioState.activeKind === 'adhkar_bg' || audioState.loadingKind === 'adhkar_bg')
+    ) {
+      stopAdhanAudio();
+      setActiveQuickAdhkar(null);
+      return;
+    }
+    setActiveQuickAdhkar(category);
+    void startBackgroundAdhkarPlaylist(category);
+  };
+
+  const handleSelectQuickReciter = (reciter: AdhkarReciterPref) => {
+    const next = { ...prefs, adhkarReciter: reciter };
+    setPrefs(next);
+    saveWorshipPrefs(next);
+    if (activeQuickAdhkar && audioState.activeKind === 'adhkar_bg') {
+      void startBackgroundAdhkarPlaylist(activeQuickAdhkar);
+    }
+  };
+
+  // Live elapsed ratio (0..1) between previous prayer and upcoming next prayer for the circular countdown arc
+  const nextPrayerArcProgress = useMemo(() => {
+    const orderedTimes = [
+      { key: 'fajr' as const, t: schedule.fajr },
+      { key: 'sunrise' as const, t: schedule.sunrise },
+      { key: 'dhuhr' as const, t: schedule.dhuhr },
+      { key: 'asr' as const, t: schedule.asr },
+      { key: 'maghrib' as const, t: schedule.maghrib },
+      { key: 'isha' as const, t: schedule.isha },
+    ];
+    const nextIdx = orderedTimes.findIndex((p) => p.key === nextPrayer.key);
+    if (nextIdx < 0) return 0;
+    const prevIdx = (nextIdx - 1 + orderedTimes.length) % orderedTimes.length;
+    const prevTime = orderedTimes[prevIdx].t;
+    const nextTime = orderedTimes[nextIdx].t;
+    let spanHours = nextTime - prevTime;
+    if (spanHours <= 0) spanHours += 24;
+    const totalSpanSec = Math.max(60, spanHours * 3600);
+    const elapsedSec = Math.max(0, totalSpanSec - nextPrayer.remainingSeconds);
+    return Math.min(1, Math.max(0.04, elapsedSec / totalSpanSec));
+  }, [schedule, nextPrayer.key, nextPrayer.remainingSeconds]);
 
   const dateBanner = useMemo(() => formatDateBanner(now, locale), [now, locale]);
 
@@ -278,6 +466,21 @@ export const PrayerTimesWorkspace: React.FC = () => {
     { key: 'isha', time: schedule.isha },
   ];
 
+  const [gpsDetecting, setGpsDetecting] = useState(false);
+
+  const handleQuickGps = async () => {
+    if (gpsDetecting) return;
+    setGpsDetecting(true);
+    try {
+      const res = await detectUserLocationSmart(loc);
+      setLoc(res.location);
+      savePrayerLocation(res.location);
+      window.dispatchEvent(new Event('zahed:prayer-location-changed'));
+    } finally {
+      setGpsDetecting(false);
+    }
+  };
+
   return (
     <>
       <WorshipSanctuaryShell
@@ -285,28 +488,263 @@ export const PrayerTimesWorkspace: React.FC = () => {
         title={ui.prayerTimesTitle}
         subtitlePill={
           <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-            <Calendar className="w-3 h-3 shrink-0 opacity-85" />
-            <span>{dateBanner}</span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Calendar className="w-3 h-3 shrink-0 opacity-85" />
+              <span>{dateBanner}</span>
+              <span aria-hidden="true" className="opacity-45">•</span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums border ${
+                  isDark
+                    ? 'bg-[#D4AF37]/20 border-[#F3D485]/60 text-[#FFE8A3]'
+                    : 'bg-[#0F3D2E] border-[#C8A24A]/65 text-[#FCE8AE]'
+                }`}
+              >
+                <Clock className="w-2.5 h-2.5 shrink-0 opacity-90" />
+                <span dir="ltr" className="inline-flex items-center">
+                  <span>{liveClockParts.hh}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`mx-[1px] transition-opacity duration-300 ${
+                      liveColonVisible ? 'opacity-100' : 'opacity-35'
+                    }`}
+                  >
+                    :
+                  </span>
+                  <span>{liveClockParts.mm}</span>
+                </span>
+                {liveClockParts.period && (
+                  <span className="text-[10px] font-extrabold opacity-95">
+                    {liveClockParts.period}
+                  </span>
+                )}
+              </span>
+            </span>
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
+              onClick={() => window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'))}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer max-w-[230px] sm:max-w-[320px] ${
                 isDark
                   ? 'bg-[#154839] border-[#cfa958]/45 text-[#f6dfa2] hover:bg-[#1e5c4a]'
                   : 'bg-[#efe4cc] border-[#a88233]/40 text-[#143d2e] hover:bg-[#e5d5b4]'
               }`}
+              title={isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
             >
               <MapPin className="w-2.5 h-2.5 shrink-0" />
-              <span>{isAr ? ctx.cityLabelAr : ctx.cityLabelEn}</span>
+              <span className="truncate">{isAr ? ctx.cityLabelAr : ctx.cityLabelEn}</span>
+              {loc.customGps?.source === 'gps' && loc.customGps.accuracyMeters && (
+                <span className="opacity-75 text-[9px] shrink-0">
+                  ±{toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}
+                  {isAr ? 'م' : 'm'}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleQuickGps()}
+              disabled={gpsDetecting}
+              title={isAr ? 'تحديد عنواني الدقيق الآن (GPS)' : 'Detect Exact Street GPS'}
+              aria-label={isAr ? 'تحديد عنواني الدقيق الآن' : 'Detect Exact GPS'}
+              className={`inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer disabled:opacity-60 ${
+                isDark
+                  ? 'bg-[#1b5643] border-[#e7c46e]/55 text-[#fae5a7] hover:bg-[#246b54]'
+                  : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
+              }`}
+            >
+              <LocateFixed className={`w-2.5 h-2.5 shrink-0 ${gpsDetecting ? 'animate-spin' : ''}`} />
+              <span>{gpsDetecting ? (isAr ? 'جاري التحديد...' : 'Locating...') : 'GPS'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleTravelMode()}
+              title={isAr ? 'وضع السفر والقصر والجمع' : 'Travel Mode (Qasr & Jam)'}
+              className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                travelMode
+                  ? 'bg-[#D4AF37] border-[#FFF1BE] text-[#0A271E] shadow-sm'
+                  : isDark
+                  ? 'bg-[#0e362a] border-[#cfa958]/40 text-[#efd89b] hover:bg-[#15493a]'
+                  : 'bg-[#f4e9cf] border-[#a88233]/40 text-[#143d2e] hover:bg-[#e8d7b2]'
+              }`}
+            >
+              <Plane className="w-2.5 h-2.5 shrink-0" />
+              <span>{isAr ? (travelMode ? 'على سفر' : 'وضع السفر') : travelMode ? 'Traveling' : 'Travel'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('zahed:open-ramadan-sanctuary'))}
+              title={isAr ? 'محراب رمضان وصيام السنة والمدفع' : 'Ramadan & Fasting Sanctuary'}
+              className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition-colors cursor-pointer ${
+                fastingStatus.isFastingDayActive
+                  ? 'bg-[#D4AF37] border-[#FFF1BE] text-[#0A271E] shadow-sm'
+                  : isDark
+                  ? 'bg-[#0e362a] border-[#cfa958]/40 text-[#efd89b] hover:bg-[#15493a]'
+                  : 'bg-[#f4e9cf] border-[#a88233]/40 text-[#143d2e] hover:bg-[#e8d7b2]'
+              }`}
+            >
+              <Moon className="w-2.5 h-2.5 shrink-0" />
+              <span>
+                {isAr
+                  ? fastingStatus.isRamadan
+                    ? `رمضان ${toArabicDigits(String(fastingStatus.hijri.day), true)}`
+                    : fastingStatus.isManualFastingToday
+                    ? 'صائم اليوم'
+                    : 'الصيام ورمضان'
+                  : fastingStatus.isRamadan
+                  ? `Ramadan ${fastingStatus.hijri.day}`
+                  : 'Fasting'}
+              </span>
             </button>
           </span>
         }
         onOpenSettings={() => setSettingsOpen(true)}
       >
         <div className="flex flex-col items-center gap-2 sm:gap-3 max-w-md sm:max-w-2xl mx-auto w-full">
-          {/* Compact 6-Segment Islamic Radial Prayer Dial (fits cleanly in 1 mobile viewport) */}
-          <div className="relative w-full max-w-[272px] sm:max-w-[355px] aspect-square mx-auto select-none">
-            <svg viewBox="0 0 500 500" className="w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.42)]">
+          {/* Smart 80km Auto-Detected Travel Prompt */}
+          {!travelMode && autoDetectedTravel && (
+            <div
+              className={`w-full rounded-2xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${
+                isDark
+                  ? 'bg-[#103b2e]/95 border-[#D4AF37]/50 text-[#f8e4a8]'
+                  : 'bg-[#fbf4e1] border-[#b88f3b]/50 text-[#123d2e]'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Plane className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                <span className="leading-snug">
+                  {isAr
+                    ? `تبتعد ~${toArabicDigits(String(travelDistanceKm), true)} كم عن مدينتك المعتادة — هل أنت على سفر؟`
+                    : `You are ~${travelDistanceKm} km from your usual city — enable Travel Mode?`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleTravelMode(true)}
+                  className="px-2.5 py-1 rounded-lg bg-[#D4AF37] text-[#09231B] text-[11px] font-extrabold cursor-pointer"
+                >
+                  {isAr ? 'تفعيل السفر' : 'Enable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={updateHomeCityToCurrent}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                    isDark ? 'border-white/20 text-[#dcd4be]' : 'border-[#a88233]/35 text-[#375346]'
+                  }`}
+                >
+                  {isAr ? 'أنا مقيم هنا' : 'Home City'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Active Travel Mode (Qasr & Jam' Sanctuary Card) */}
+          {travelMode && (
+            <div
+              className={`w-full rounded-2xl border p-3 space-y-2 shadow-md ${
+                isDark
+                  ? 'bg-gradient-to-br from-[#124234]/95 to-[#09271F]/95 border-[#D4AF37]/55 text-[#FAF2DC]'
+                  : 'bg-gradient-to-br from-[#FFFDF7] to-[#F3E8CE] border-[#B88C32]/55 text-[#0F3D2E]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/55 flex items-center justify-center text-[#D4AF37]">
+                    <Plane className="w-3.5 h-3.5" />
+                  </span>
+                  <div>
+                    <div className="text-xs sm:text-sm font-extrabold leading-tight">
+                      {isAr ? 'وضع السفر مفعل — رخصة القصر والجمع' : 'Travel Mode — Qasr & Jam’ Guide'}
+                    </div>
+                    <div className="text-[10.5px] opacity-80 font-semibold">
+                      {isAr
+                        ? 'تُقصر الرباعية ركعتين، ويجوز الجمع بين (الظهر والعصر) وبين (المغرب والعشاء)'
+                        : 'Shorten 4-rakaat prayers to 2; combining Dhuhr+Asr & Maghrib+Isha is permitted'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleTravelMode(false)}
+                  className={`px-2 py-1 rounded-lg border text-[10.5px] font-extrabold shrink-0 cursor-pointer ${
+                    isDark
+                      ? 'border-[#D4AF37]/40 bg-white/5 text-[#f6dfa2] hover:bg-white/10'
+                      : 'border-[#a88233]/40 bg-white/80 text-[#0F3D2E] hover:bg-white'
+                  }`}
+                >
+                  {isAr ? 'إنهاء السفر' : 'End'}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold">
+                {[
+                  { ar: 'الفجر: ٢', en: 'Fajr: 2', qasr: false },
+                  { ar: 'الظهر: ٢ قصراً', en: 'Dhuhr: 2 (Qasr)', qasr: true },
+                  { ar: 'العصر: ٢ قصراً', en: 'Asr: 2 (Qasr)', qasr: true },
+                  { ar: 'المغرب: ٣', en: 'Maghrib: 3', qasr: false },
+                  { ar: 'العشاء: ٢ قصراً', en: 'Isha: 2 (Qasr)', qasr: true },
+                ].map((r) => (
+                  <span
+                    key={r.en}
+                    className={`px-2 py-0.5 rounded-full border ${
+                      r.qasr
+                        ? isDark
+                          ? 'bg-[#D4AF37]/20 border-[#D4AF37]/55 text-[#FCE7A2]'
+                          : 'bg-[#EFE0B9] border-[#B88C32]/55 text-[#0F3D2E]'
+                        : isDark
+                        ? 'bg-white/5 border-white/15 text-[#d7e2dc]'
+                        : 'bg-white/80 border-[#C8A24A]/30 text-[#294B3E]'
+                    }`}
+                  >
+                    {isAr ? r.ar : r.en}
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('zahed_initial_adhkar_tab', 'travel');
+                    } catch {
+                      // ignore
+                    }
+                    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
+                  }}
+                  className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    isDark
+                      ? 'bg-[#D4AF37] border-[#FFF0BF] text-[#09231B] hover:brightness-105'
+                      : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF3DF] hover:brightness-110'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'أذكار السفر' : 'Travel Adhkar'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'qibla' })}
+                  className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    isDark
+                      ? 'bg-[#0E362A] border-[#D4AF37]/45 text-[#F6E1A4] hover:bg-[#154A3A]'
+                      : 'bg-[#EFE5CC] border-[#C8A24A]/55 text-[#0F3D2E] hover:bg-[#E4D5B2]'
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'القبلة الحية' : 'Live Qibla'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+          {/* Enlarged 6-Segment Islamic Radial Prayer Dial with Live Circular Countdown Arc */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+            className="relative w-full max-w-[330px] sm:max-w-[420px] aspect-square mx-auto select-none"
+          >
+            <svg
+              viewBox="0 0 500 500"
+              className="pointer-events-none w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.42)]"
+            >
               <defs>
                 <radialGradient id="dial-outer-dark" cx="50%" cy="40%" r="60%">
                   <stop offset="0%" stopColor="#1e614c" />
@@ -412,7 +850,7 @@ export const PrayerTimesWorkspace: React.FC = () => {
                 );
               })}
 
-              {/* Luminous Ivory Center Medallion */}
+              {/* Luminous Ivory Center Medallion + Live Circular Countdown Progress Ring */}
               <circle
                 cx="250"
                 cy="250"
@@ -426,10 +864,38 @@ export const PrayerTimesWorkspace: React.FC = () => {
                 cy="250"
                 r="107"
                 fill="none"
-                stroke="rgba(182, 138, 52, 0.55)"
-                strokeWidth="1.3"
-                strokeDasharray="5 3"
+                stroke="rgba(182, 138, 52, 0.28)"
+                strokeWidth="4.5"
               />
+              {/* Animated Live Emerald-to-Gold Countdown Progress Ring */}
+              <motion.circle
+                cx="250"
+                cy="250"
+                r="107"
+                fill="none"
+                stroke="#0F5C43"
+                strokeWidth="4.8"
+                strokeLinecap="round"
+                transform="rotate(-90 250 250)"
+                initial={false}
+                animate={{ pathLength: nextPrayerArcProgress }}
+                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                style={{ filter: 'drop-shadow(0 0 4px rgba(16,185,129,0.45))' }}
+              />
+              {/* Subtle Gold Leading Bead on the Live Arc */}
+              {(() => {
+                const tip = polarToCartesian(250, 250, 107, nextPrayerArcProgress * 360);
+                return (
+                  <circle
+                    cx={tip.x}
+                    cy={tip.y}
+                    r="4.5"
+                    fill="#D4AF37"
+                    stroke="#FFF9E6"
+                    strokeWidth="1.6"
+                  />
+                );
+              })()}
             </svg>
 
             {/* Positioned Sector Labels & Colored Sky Icons (Pure automatic display) */}
@@ -495,65 +961,7 @@ export const PrayerTimesWorkspace: React.FC = () => {
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Compact Ornamental Horizontal Status Bar: Next Prayer | Gold Star | Current Time */}
-          <div
-            className={`w-full rounded-xl border px-3 py-1.5 sm:py-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 ${
-              isDark
-                ? 'bg-gradient-to-r from-[#0a2c22]/95 via-[#103d30]/95 to-[#0a2c22]/95 border-[#dfb967]/50'
-                : 'bg-gradient-to-r from-[#faf3e2] via-[#fffdf7] to-[#faf3e2] border-[#a88233]/48'
-            }`}
-          >
-            <div className="flex items-center justify-start gap-2 min-w-0">
-              <MosqueBarIcon
-                className={`w-5 h-5 shrink-0 ${isDark ? 'text-[#f3d485]' : 'text-[#144333]'}`}
-              />
-              <div className="text-start leading-tight min-w-0">
-                <div className="text-[10px] font-bold opacity-75 whitespace-nowrap">
-                  {ui.nextPrayerLabel}
-                </div>
-                <div
-                  className={`font-editorial text-sm sm:text-base font-extrabold truncate ${
-                    isDark ? 'text-[#f8e4a8]' : 'text-[#123d2e]'
-                  }`}
-                >
-                  {ui.prayers6[nextPrayer.key]}
-                </div>
-              </div>
-            </div>
-
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 36 36"
-              className={`w-6 h-6 shrink-0 ${isDark ? 'text-[#ebd084]' : 'text-[#9d7220]'}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <rect x="8" y="8" width="20" height="20" />
-              <rect x="8" y="8" width="20" height="20" transform="rotate(45 18 18)" />
-              <circle cx="18" cy="18" r="4" fill="currentColor" />
-            </svg>
-
-            <div className="flex items-center justify-end gap-2 min-w-0">
-              <div className="text-end leading-tight min-w-0">
-                <div className="text-[10px] font-bold opacity-75 whitespace-nowrap">
-                  {ui.currentTimeLabel}
-                </div>
-                <div
-                  className={`text-sm sm:text-base font-extrabold tabular-nums whitespace-nowrap ${
-                    isDark ? 'text-[#f8e4a8]' : 'text-[#123d2e]'
-                  }`}
-                >
-                  {currentClockFormatted}
-                </div>
-              </div>
-              <Clock
-                className={`w-5 h-5 shrink-0 ${isDark ? 'text-[#f3d485]' : 'text-[#144333]'}`}
-              />
-            </div>
-          </div>
+          </motion.div>
 
           {/* Exact 2-Column × 3-Row Compact Prayer Cards ALWAYS Side-by-Side (EVEN ON MOBILE!) */}
           <div className="w-full grid grid-cols-2 gap-1.5 sm:gap-2.5">
@@ -564,11 +972,14 @@ export const PrayerTimesWorkspace: React.FC = () => {
               const timeStr = toArabicDigits(formatPrayerHour(row.time, isAr), isAr);
 
               return (
-                <div
+                <motion.div
                   key={row.key}
-                  className={`relative rounded-xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2.5 ${
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className={`relative rounded-xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2.5 transition-shadow ${
                     isNext
-                      ? 'bg-gradient-to-l from-[#fffaf0] via-[#f6e8c2] to-[#ebd292] border-[#fae8ad] text-[#113d2e] shadow-[0_4px_16px_rgba(232,198,115,0.3)]'
+                      ? 'bg-gradient-to-l from-[#fffaf0] via-[#f6e8c2] to-[#ebd292] border-[#fae8ad] text-[#113d2e] shadow-[0_6px_20px_rgba(232,198,115,0.34)]'
                       : isDark
                       ? 'bg-[#0b3126]/92 border-[#cfa958]/38 text-[#f3ebd7]'
                       : 'bg-[#fcf8ee]/96 border-[#a88233]/38 text-[#143d2e]'
@@ -595,6 +1006,11 @@ export const PrayerTimesWorkspace: React.FC = () => {
                         <span className="text-xs sm:text-sm font-extrabold tabular-nums shrink-0">
                           {timeStr}
                         </span>
+                        {travelMode && (row.key === 'dhuhr' || row.key === 'asr' || row.key === 'isha') && (
+                          <span className="px-1.5 py-0.2 rounded-md bg-[#D4AF37]/25 border border-[#D4AF37]/60 text-[9px] font-extrabold text-[#D4AF37] shrink-0">
+                            {isAr ? 'قصر ٢' : '2 R'}
+                          </span>
+                        )}
                       </div>
                       {isNext && (
                         <span className="block text-[9px] sm:text-[11px] font-extrabold text-[#2a5c47] leading-tight">
@@ -612,9 +1028,113 @@ export const PrayerTimesWorkspace: React.FC = () => {
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
+          </div>
+
+          {/* Sleek One-Tap Continuous Adhkar Session Bar (Morning / Evening + Quick Sheikh Switcher) */}
+          <div
+            className={`w-full rounded-2xl border px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm ${
+              isDark
+                ? 'bg-[#0A2E24]/92 border-[#CFA958]/40 text-[#F4ECD8]'
+                : 'bg-[#FCF8EE]/96 border-[#B28A37]/42 text-[#123D2E]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  {
+                    id: 'morning' as const,
+                    labelAr: 'أذكار الصباح',
+                    labelEn: 'Morning Adhkar',
+                    Icon: Sun,
+                    recommended: isMorningWindow,
+                  },
+                  {
+                    id: 'evening' as const,
+                    labelAr: 'أذكار المساء',
+                    labelEn: 'Evening Adhkar',
+                    Icon: Sunset,
+                    recommended: !isMorningWindow,
+                  },
+                ] as const
+              ).map((item) => {
+                const isThisPlaying =
+                  activeQuickAdhkar === item.id && audioState.activeKind === 'adhkar_bg';
+                const isThisLoading =
+                  activeQuickAdhkar === item.id && audioState.loadingKind === 'adhkar_bg';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleToggleQuickAdhkar(item.id)}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                      isThisPlaying
+                        ? 'bg-rose-600 border-rose-400 text-white shadow-sm'
+                        : item.recommended
+                        ? isDark
+                          ? 'bg-[#D4AF37] border-[#FFF1BE] text-[#09241C] hover:brightness-105'
+                          : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF2DC] hover:brightness-110'
+                        : isDark
+                        ? 'bg-[#124234] border-[#CFA958]/40 text-[#F6E1A4] hover:bg-[#195443]'
+                        : 'bg-[#F3E8CE] border-[#B28A37]/40 text-[#123D2E] hover:bg-[#E9D9B5]'
+                    }`}
+                  >
+                    {isThisLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : isThisPlaying ? (
+                      <Square className="w-3 h-3 fill-current shrink-0" />
+                    ) : (
+                      <item.Icon className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>
+                      {isThisPlaying
+                        ? isAr
+                          ? 'إيقاف'
+                          : 'Stop'
+                        : isAr
+                        ? item.labelAr
+                        : item.labelEn}
+                    </span>
+                    {!isThisPlaying && !isThisLoading && (
+                      <Volume2 className="w-3 h-3 opacity-80 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Inline Sheikh Quick Switcher */}
+            <div className="flex items-center gap-1 flex-wrap">
+              {(
+                [
+                  { id: 'afasy' as const, ar: 'العفاسي', en: 'Al-Afasy' },
+                  { id: 'jibril' as const, ar: 'جبريل', en: 'Jibril' },
+                  { id: 'shaarawy' as const, ar: 'الشعراوي', en: 'Al-Shaarawi' },
+                ] as const
+              ).map((rec) => {
+                const selected = (prefs.adhkarReciter || 'afasy') === rec.id;
+                return (
+                  <button
+                    key={rec.id}
+                    type="button"
+                    onClick={() => handleSelectQuickReciter(rec.id)}
+                    className={`px-2 py-1 rounded-lg border text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                      selected
+                        ? isDark
+                          ? 'bg-[#D4AF37]/25 border-[#F3D485]/65 text-[#FFE8A3]'
+                          : 'bg-[#EFE0B9] border-[#B28A37]/60 text-[#0F3D2E]'
+                        : isDark
+                        ? 'bg-white/5 border-white/12 text-[#CFDCD6] hover:bg-white/10'
+                        : 'bg-white/75 border-[#C8A24A]/28 text-[#36594B] hover:bg-white'
+                    }`}
+                  >
+                    {isAr ? rec.ar : rec.en}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </WorshipSanctuaryShell>

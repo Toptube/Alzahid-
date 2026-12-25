@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ListMusic,
   Loader2,
   Moon,
   Palette,
@@ -15,6 +16,7 @@ import {
   Play,
   Plus,
   Radio,
+  Repeat,
   Search,
   SkipBack,
   SkipForward,
@@ -37,6 +39,7 @@ import { isAutoCacheAudioEnabled } from '../../lib/audioAutoCacheService';
 import {
   loadAudioPlaylist,
   toggleAudioPlaylistItem,
+  type CustomPlaylistItem,
 } from '../../lib/audioPlaylistService';
 import { queueStudioCardAndNavigate } from '../../lib/studioBridge';
 import { DrivingAudioModeModal } from './DrivingAudioModeModal';
@@ -331,9 +334,12 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
   const [cachedIds, setCachedIds] = useState<Set<string>>(new Set());
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [sleepMinutes, setSleepMinutes] = useState<number>(0);
-  const [playlistIds, setPlaylistIds] = useState<Set<string>>(
-    () => new Set(loadAudioPlaylist().map((i) => i.id))
+  const [playlistItems, setPlaylistItems] = useState<CustomPlaylistItem[]>(() =>
+    loadAudioPlaylist()
   );
+  const playlistIds = useMemo(() => new Set(playlistItems.map((i) => i.id)), [playlistItems]);
+  const [favoritesQueueMode, setFavoritesQueueMode] = useState(false);
+  const [autoAdvanceContinuous, setAutoAdvanceContinuous] = useState(true);
   const [drivingOpen, setDrivingOpen] = useState(false);
   const [drivingSource, setDrivingSource] = useState<'playlist' | 'concerts' | 'ibtihalat'>('concerts');
 
@@ -354,10 +360,33 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
   }, [initialMasterId]);
 
   useEffect(() => {
-    const sync = () => setPlaylistIds(new Set(loadAudioPlaylist().map((i) => i.id)));
+    const sync = () => setPlaylistItems(loadAudioPlaylist());
     window.addEventListener('zahed:playlist-updated', sync);
     return () => window.removeEventListener('zahed:playlist-updated', sync);
   }, []);
+
+  const favoriteRareTracks: RareConcertTrack[] = useMemo(() => {
+    return playlistItems
+      .filter((item) => item.kind === 'rare_concert')
+      .map((item) => {
+        const staticMatch = RARE_CONCERT_TRACKS.find((t) => t.id === item.id);
+        if (staticMatch) return staticMatch;
+        return {
+          id: item.id,
+          masterId: 'ramadan_maghrib' as const,
+          masterAr: item.artistAr,
+          masterEn: item.artistEn,
+          titleAr: item.titleAr,
+          titleEn: item.titleEn,
+          eraVenueAr: 'قائمة التشغيل المتواصلة المفضّلة',
+          eraVenueEn: 'My Continuous Favorites Queue',
+          duration: item.duration || '—',
+          highlightAr: `${item.titleAr} — ${item.artistAr}`,
+          archiveId: '__direct_url__',
+          fileName: item.url,
+        };
+      });
+  }, [playlistItems]);
 
   const activeMasterProfile: RareMasterProfile | undefined = useMemo(
     () =>
@@ -476,8 +505,8 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
     }
   };
 
-  // Progressive disclosure: hide track list until a Sheikh is clicked or user searches
-  const showTracksView = selectedMaster !== 'all' || searchQuery.trim().length > 0;
+  // Progressive disclosure: hide track list until a Sheikh is clicked, Favorites Queue is opened, or user searches
+  const showTracksView = favoritesQueueMode || selectedMaster !== 'all' || searchQuery.trim().length > 0;
 
   const visibleMasters = useMemo(() => {
     if (!searchQuery.trim()) return RARE_MASTER_PROFILES;
@@ -487,6 +516,15 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
   }, [searchQuery]);
 
   const filteredTracks = useMemo(() => {
+    if (favoritesQueueMode) {
+      if (masterFilterQuery.trim()) {
+        return favoriteRareTracks.filter((t) =>
+          matchesArabicNameSmart(masterFilterQuery, `${t.titleAr} ${t.titleEn} ${t.masterAr}`)
+        );
+      }
+      return favoriteRareTracks;
+    }
+
     if (selectedMaster !== 'all') {
       const curated = RARE_CONCERT_TRACKS.filter((t) => t.masterId === selectedMaster);
       const seenKeys = new Set<string>();
@@ -523,7 +561,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
       );
     }
     return [];
-  }, [selectedMaster, searchQuery, liveMasterTracks, masterFilterQuery]);
+  }, [favoritesQueueMode, favoriteRareTracks, selectedMaster, searchQuery, liveMasterTracks, masterFilterQuery]);
 
   // Check cached rare concerts
   useEffect(() => {
@@ -575,7 +613,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
     if (!isAutoCacheAudioEnabled()) return;
     if (cachedIds.has(track.id)) return;
     try {
-      const url = getRareConcertStreamUrl(track);
+      const url = track.archiveId === '__direct_url__' ? track.fileName : getRareConcertStreamUrl(track);
       const cache = await caches.open(RARE_CACHE_NAME);
       const existing = await cache.match(url);
       if (existing) {
@@ -592,7 +630,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
   };
 
   const resolveSrc = async (track: RareConcertTrack): Promise<string> => {
-    const url = getRareConcertStreamUrl(track);
+    const url = track.archiveId === '__direct_url__' ? track.fileName : getRareConcertStreamUrl(track);
     if (typeof window !== 'undefined' && 'caches' in window) {
       try {
         const cache = await caches.open(RARE_CACHE_NAME);
@@ -665,6 +703,8 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
 
   const handleTogglePlaylist = (track: RareConcertTrack, e: React.MouseEvent) => {
     e.stopPropagation();
+    const streamUrl =
+      track.archiveId === '__direct_url__' ? track.fileName : getRareConcertStreamUrl(track);
     const res = toggleAudioPlaylistItem({
       id: track.id,
       kind: 'rare_concert',
@@ -672,10 +712,10 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
       titleEn: track.titleEn,
       artistAr: track.masterAr,
       artistEn: track.masterEn,
-      url: getRareConcertStreamUrl(track),
+      url: streamUrl,
       duration: track.duration,
     });
-    setPlaylistIds(new Set(res.items.map((i) => i.id)));
+    setPlaylistItems(res.items);
   };
 
   const handleManualDownload = async (track: RareConcertTrack, e: React.MouseEvent) => {
@@ -683,7 +723,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
     if (typeof window === 'undefined' || !('caches' in window)) return;
     setDownloadingId(track.id);
     try {
-      const url = getRareConcertStreamUrl(track);
+      const url = track.archiveId === '__direct_url__' ? track.fileName : getRareConcertStreamUrl(track);
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed');
       const cache = await caches.open(RARE_CACHE_NAME);
@@ -709,6 +749,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
   };
 
   const handleOpenMaster = (masterId: RareMasterId) => {
+    setFavoritesQueueMode(false);
     setSelectedMaster(masterId);
     setMasterFilterQuery('');
     if (masterId !== 'all') {
@@ -719,7 +760,22 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
     }
   };
 
+  const handleOpenFavoritesQueue = (autoStart = false) => {
+    setFavoritesQueueMode(true);
+    setSelectedMaster('all');
+    setMasterFilterQuery('');
+    if (favoriteRareTracks.length > 0) {
+      if (autoStart) {
+        setAutoAdvanceContinuous(true);
+        void playTrack(favoriteRareTracks[0]);
+      } else if (!isPlaying) {
+        setActiveTrack(favoriteRareTracks[0]);
+      }
+    }
+  };
+
   const handleBackToDirectory = () => {
+    setFavoritesQueueMode(false);
     setSelectedMaster('all');
     setMasterFilterQuery('');
     setSearchQuery('');
@@ -742,7 +798,9 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
         }}
         onEnded={() => {
           setIsPlaying(false);
-          playStep(1);
+          if (autoAdvanceContinuous) {
+            playStep(1);
+          }
         }}
         onPause={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}
@@ -817,6 +875,18 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => handleOpenFavoritesQueue(favoriteRareTracks.length > 0)}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--accent-gold)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] hover:opacity-95 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ListMusic className="w-3.5 h-3.5" />
+                <span>
+                  {isAr
+                    ? `قائمة التشغيل المتواصلة (${favoriteRareTracks.length})`
+                    : `Favorites Queue (${favoriteRareTracks.length})`}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   audioRef.current?.pause();
                   setDrivingSource(playlistIds.size > 0 ? 'playlist' : 'concerts');
@@ -825,7 +895,7 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
                 className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Star className="w-3.5 h-3.5 fill-current text-[var(--zahed-gold)]" />
-                <span>{isAr ? `قائمتي (${playlistIds.size})` : `Playlist (${playlistIds.size})`}</span>
+                <span>{isAr ? `وضع القيادة (${playlistIds.size})` : `Car Playlist (${playlistIds.size})`}</span>
               </button>
             </div>
           </div>
@@ -895,7 +965,22 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
               </span>
             </button>
 
-            {activeMasterProfile ? (
+            {favoritesQueueMode ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                  <ListMusic className="w-4 h-4 text-[var(--accent-gold)] shrink-0" />
+                  <span>
+                    {isAr
+                      ? 'قائمة التشغيل المتواصلة المفضّلة (للسفر وقرآن ما قبل المغرب)'
+                      : 'My Continuous Favorites Queue'}
+                  </span>
+                </span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="font-bold text-[var(--accent-primary)] dark:text-[var(--zahed-gold)] tabular-nums">
+                  {copy.countLabel(favoriteRareTracks.length)}
+                </span>
+              </div>
+            ) : activeMasterProfile ? (
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
                   <UserCheck className="w-4 h-4 text-[var(--accent-gold)] shrink-0" />
@@ -1011,8 +1096,8 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
               </div>
             </div>
 
-            {/* Transport */}
-            <div className="flex items-center justify-center gap-3">
+            {/* Transport + Continuous Auto-Advance Toggle */}
+            <div className="flex items-center justify-center gap-3 flex-wrap">
               <button
                 type="button"
                 onClick={() => playStep(-1)}
@@ -1045,6 +1130,19 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
               >
                 <SkipBack className="w-4 h-4" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => setAutoAdvanceContinuous((v) => !v)}
+                className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  autoAdvanceContinuous
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/20 text-[var(--zahed-gold)]'
+                    : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)]/75 hover:bg-white/20'
+                }`}
+              >
+                <Repeat className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تشغيل متواصل تلقائي' : 'Continuous Queue'}</span>
+              </button>
             </div>
 
             {audioError && <p className="text-center text-xs text-amber-300 font-medium">{audioError}</p>}
@@ -1053,7 +1151,18 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
           {/* Sheikh's Full Rare Recordings Catalog */}
           <div className="p-4 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {activeMasterProfile ? (
+              {favoritesQueueMode ? (
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
+                    {isAr ? 'قائمتي المفضّلة للتشغيل المتواصل' : 'My Continuous Favorites Queue'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    {isAr
+                      ? 'تعمل التلاوات متتالية تلقائياً دون انقطاع — كما تُستخدم مباشرةً في قرآن ما قبل المغرب برمضان وأيام الصيام.'
+                      : 'Recitations play continuously one after another — and also power your Auto 10-Min Pre-Maghrib Quran.'}
+                  </p>
+                </div>
+              ) : activeMasterProfile ? (
                 <div className="space-y-0.5 min-w-0">
                   <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
                     {isAr ? activeMasterProfile.ar : activeMasterProfile.en}
@@ -1094,8 +1203,14 @@ export const RareConcertsWorkspace: React.FC<RareConcertsWorkspaceProps> = ({
             )}
 
             {filteredTracks.length === 0 && !liveLoading ? (
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 p-6 text-center text-sm text-[var(--text-secondary)]">
-                {copy.noMatches}
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 p-6 text-center space-y-2 text-sm text-[var(--text-secondary)]">
+                <p>
+                  {favoritesQueueMode
+                    ? isAr
+                      ? 'قائمتك المفضّلة فارغة حالياً — اضغط على أيقونة النجمة ★ بجانب أي تلاوة نادرة لإضافتها إلى قائمة التشغيل المتواصلة.'
+                      : 'Your favorites queue is empty — tap the ★ star on any rare recitation to add it here.'
+                    : copy.noMatches}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

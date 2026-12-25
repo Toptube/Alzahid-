@@ -123,7 +123,7 @@ import { translateTextsForLocale } from '../lib/liveTranslateClient';
 import type { AppLocale } from '../i18n/languages';
 import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed';
 
-const ASSISTANT_AVATAR_URL = '/assets/aistudio/____________________951f89fb.png';
+const ASSISTANT_AVATAR_URL = `${import.meta.env.BASE_URL}assets/aistudio/____________________951f89fb.png`;
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
 const HISTORY_SESSION_DAY_KEY = 'zahed_chatbot_session_day_v1';
 const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';
@@ -1747,15 +1747,23 @@ export const ZahedChatbotWidget: React.FC = () => {
     window.addEventListener('zahed:open-assistant', handleOpenEvent);
     window.addEventListener('zahed:open-rafiqi', handleOpenEvent);
 
-    // Consume any prompt triggered before Rafiqi lazy-mounted
-    const win = window as unknown as { __zahedPendingRafiqiPrompt?: string };
+    // Consume any prompt or open trigger fired before Rafiqi lazy-mounted
+    const win = window as unknown as {
+      __zahedPendingRafiqiPrompt?: string;
+      __zahedAutoOpenRafiqi?: boolean;
+    };
     if (win.__zahedPendingRafiqiPrompt) {
       const pendingPrompt = win.__zahedPendingRafiqiPrompt;
       delete win.__zahedPendingRafiqiPrompt;
+      delete win.__zahedAutoOpenRafiqi;
       setIsOpen(true);
       window.setTimeout(() => {
         void handleSendMessageRef.current(pendingPrompt);
       }, 180);
+    } else if (win.__zahedAutoOpenRafiqi) {
+      delete win.__zahedAutoOpenRafiqi;
+      setIsOpen(true);
+      window.setTimeout(() => inputRef.current?.focus(), 140);
     }
 
     return () => {

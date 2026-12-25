@@ -6,13 +6,24 @@ import {
   syncOfficialPrayerTimesIfOnline,
 } from '../../lib/prayerTimesService';
 import {
+  getHijriFastingStatus,
+  pickPreMaghribTrack,
+  RAMADAN_IFTAR_DUA,
+} from '../../lib/ramadanFastingEngine';
+import {
   loadWorshipPrefs,
   playAdhanVoice,
   playFajrAdhanVoice,
-  playHumanArabicAnnouncement,
+  playIftarCannonAudio,
+  playImsakCannonAudio,
   playIqamahVoice,
+  playPreMaghribQuranTrack,
   showWorshipBackgroundNotification,
-  unlockAudioContext,
+  startBackgroundAdhkarPlaylist,
+  startBackgroundKeepAlive,
+  stopBackgroundKeepAlive,
+  triggerGentleVibration,
+  unlockWorshipBackgroundAudio,
   type PrayerAlertKey,
 } from '../../lib/worshipAudioEngine';
 
@@ -27,7 +38,9 @@ const PRAYER_NAMES_AR: Record<PrayerAlertKey, string> = {
 };
 
 function getDayStamp(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 function loadFiredMap(todayStamp: string): Record<string, boolean> {
@@ -61,16 +74,52 @@ function parseHhMmToMinutes(hhmm: string): number | null {
   return h * 60 + m;
 }
 
+function emitWorshipBanner(id: string, title: string, subtitle: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent('zahed:worship-banner', {
+      detail: { id, kind: 'adhan', title, subtitle },
+    })
+  );
+}
+
 /**
- * High-precision 1-second headless worship scheduler:
- * 1. Syncs exact official Egyptian Survey / Umm al-Qura / MWL / ISNA prayer times when online.
- * 2. Fires Adhan on the EXACT displayed minute (:00 seconds) — zero 1-minute lag!
- * 3. Automatically chains Sheikh Al-Shaarawi's Post-Adhan Dua right after every Adhan finishes!
- * 4. Fires Iqamah (Muezzin / Warm Human Voice / Silent) & Post-Prayer / Morning / Evening Adhkar.
- * 5. Unlocks AudioContext on first user gesture and re-checks on visibilitychange when returning from background.
+ * Launches Morning / Evening / Post-Prayer Adhkar automatically:
+ * - If the user is already inside DailyAdhkarWorkspace, starts playback directly on screen.
+ * - Otherwise (user is on Home/Quran/Radio OR browser is in background/screen locked),
+ *   launches the headless background real-Sheikh Adhkar playlist with Lock-Screen controls!
+ */
+function triggerAutomaticAdhkarPlayback(
+  category: 'morning' | 'evening' | 'after_prayer',
+  prayerKey?: PrayerAlertKey
+): void {
+  const win = window as unknown as { __zahedAdhkarWorkspaceMounted?: boolean };
+  if (win.__zahedAdhkarWorkspaceMounted) {
+    window.dispatchEvent(
+      new CustomEvent('zahed:auto-start-adhkar', {
+        detail: { category, prayer: prayerKey },
+      })
+    );
+  } else {
+    void startBackgroundAdhkarPlaylist(category, prayerKey || 'fajr');
+  }
+}
+
+/**
+ * High-precision background-resilient worship scheduler:
+ * 1. Uses an inline Blob Web Worker 1-second heartbeat (does NOT freeze in background tabs!).
+ * 2. Activates silent background media keep-alive on first user gesture when enabled so Android/iOS
+ *    keeps audio unlocked for Adhan -> Post-Adhan Dua -> Automatic Morning/Evening Adhkar.
+ * 3. Fires Adhan on the exact displayed minute (:00s) and chains Sheikh Al-Shaarawi's Post-Adhan Dua
+ *    immediately inside onended on the SAME unlocked audio element!
+ * 4. Automatically launches Morning, Evening & Post-Prayer Adhkar in the background with real Sheikh voices!
  */
 export const WorshipBackgroundScheduler: React.FC = () => {
   useEffect(() => {
+    let worker: Worker | null = null;
+    let workerUrl: string | null = null;
+    let userHasInteracted = false;
+
     const warmOfficialTimings = () => {
       const now = new Date();
       const loc = loadSavedPrayerLocation();
@@ -83,6 +132,16 @@ export const WorshipBackgroundScheduler: React.FC = () => {
         ctx.method,
         ctx.asrSchool
       );
+    };
+
+    const syncKeepAlivePreference = () => {
+      const prefs = loadWorshipPrefs();
+      if (!userHasInteracted) return;
+      if (prefs.backgroundAudioKeepAlive) {
+        void startBackgroundKeepAlive();
+      } else {
+        stopBackgroundKeepAlive();
+      }
     };
 
     const checkSchedule = () => {
@@ -104,7 +163,7 @@ export const WorshipBackgroundScheduler: React.FC = () => {
 
       // Exact seconds since midnight for sub-second accuracy on the displayed HH:MM (:00s)
       const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      const WINDOW_SEC = 90; // 90s catch-up window if device just woke from sleep
+      const WINDOW_SEC = 180; // 3-minute catch-up window if phone just woke from deep sleep
 
       const prayerMap: Record<PrayerAlertKey, number> = {
         fajr: sched.fajr,
@@ -115,7 +174,6 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       };
 
       (Object.keys(prayerMap) as PrayerAlertKey[]).forEach((prayerKey) => {
-        // Align strictly with the exact displayed rounded minute (HH:MM:00)
         const prayerDisplayMin = Math.round(prayerMap[prayerKey] * 60);
         const prayerTargetSec = prayerDisplayMin * 60;
         const prayerAr = PRAYER_NAMES_AR[prayerKey];
@@ -131,14 +189,18 @@ export const WorshipBackgroundScheduler: React.FC = () => {
           nowSec < prayerTargetSec + WINDOW_SEC
         ) {
           markEventFired(todayStamp, adhanEventId);
+          const title =
+            prayerKey === 'fajr' ? 'حان الآن أذان الفجر' : `حان الآن أذان صلاة ${prayerAr}`;
+          const body =
+            prayerKey === 'fajr'
+              ? `الصلاة خير من النوم — ${ctx.cityLabelAr}`
+              : `حيّ على الصلاة، حيّ على الفلاح — ${ctx.cityLabelAr}`;
+
+          emitWorshipBanner(adhanEventId, title, body);
+          triggerGentleVibration(prefs.vibrateEnabled, [200, 100, 200, 100, 300]);
+
           if (prefs.backgroundNotificationsEnabled) {
-            void showWorshipBackgroundNotification(
-              prayerKey === 'fajr' ? 'حان الآن أذان الفجر' : `حان الآن أذان صلاة ${prayerAr}`,
-              prayerKey === 'fajr'
-                ? 'الصلاة خير من النوم — حيّ على الصلاة'
-                : `حيّ على الصلاة، حيّ على الفلاح (${ctx.cityLabelAr})`,
-              '/adhkar/prayer'
-            );
+            void showWorshipBackgroundNotification(title, body, '/adhkar/prayer');
           }
           if (prayerKey === 'fajr') {
             void playFajrAdhanVoice(prefs.fajrAdhanVoiceId, {
@@ -164,17 +226,17 @@ export const WorshipBackgroundScheduler: React.FC = () => {
           nowSec < iqamahTargetSec + WINDOW_SEC
         ) {
           markEventFired(todayStamp, iqamahEventId);
+          const title = `إقامة صلاة ${prayerAr}`;
+          const body = `حان الآن موعد إقامة صلاة ${prayerAr} — قد قامت الصلاة`;
+          emitWorshipBanner(iqamahEventId, title, body);
+          triggerGentleVibration(prefs.vibrateEnabled, [140, 80, 140]);
           if (prefs.backgroundNotificationsEnabled) {
-            void showWorshipBackgroundNotification(
-              `إقامة صلاة ${prayerAr}`,
-              `حان الآن موعد إقامة صلاة ${prayerAr} — قد قامت الصلاة`,
-              '/adhkar/prayer'
-            );
+            void showWorshipBackgroundNotification(title, body, '/adhkar/prayer');
           }
           void playIqamahVoice(prefs.iqamahVoiceId, prefs.iqamahMode, prayerAr);
         }
 
-        // 1C. Post-Prayer Adhkar alert
+        // 1C. Post-Prayer Adhkar auto-playback (real Sheikh audio in background!)
         const postDelayMin = prefs.postPrayerAdhkarDelayMin ?? 12;
         const postTargetSec = (prayerDisplayMin + iqamahOffsetMin + postDelayMin) * 60;
         const postEventId = `post_prayer_${prayerKey}`;
@@ -189,20 +251,15 @@ export const WorshipBackgroundScheduler: React.FC = () => {
           if (prefs.backgroundNotificationsEnabled) {
             void showWorshipBackgroundNotification(
               `أذكار ما بعد صلاة ${prayerAr}`,
-              `اضغط لفتح أذكار ما بعد صلاة ${prayerAr} والتسبيح`,
+              `بدء التشغيل التلقائي لأذكار ما بعد صلاة ${prayerAr}`,
               '/adhkar/adhkar-daily'
             );
           }
-          void playHumanArabicAnnouncement(`حان الآن وقت أذكار ما بعد صلاة ${prayerAr}.`);
-          window.dispatchEvent(
-            new CustomEvent('zahed:auto-start-adhkar', {
-              detail: { category: 'after_prayer', prayer: prayerKey },
-            })
-          );
+          triggerAutomaticAdhkarPlayback('after_prayer', prayerKey);
         }
       });
 
-      // 2. Scheduled Morning Adhkar
+      // 2. Scheduled Morning Adhkar (automatic real-Sheikh playback in background!)
       if (prefs.morningAdhkarMode !== 'off') {
         const morningTargetMin =
           prefs.morningAdhkarMode === 'auto_after_fajr'
@@ -220,19 +277,16 @@ export const WorshipBackgroundScheduler: React.FC = () => {
             void showWorshipBackgroundNotification(
               'حان الآن وقت أذكار الصباح',
               prefs.includeYasinInMorning
-                ? 'ابدأ يومك بحصن المسلم وأذكار الصباح وسورة يس'
-                : 'ابدأ يومك بحصن المسلم وأذكار الصباح الكاملة',
+                ? 'بدء التشغيل التلقائي لأذكار الصباح وسورة يس في الخلفية'
+                : 'بدء التشغيل التلقائي لأذكار الصباح الكاملة في الخلفية',
               '/adhkar/adhkar-daily'
             );
           }
-          void playHumanArabicAnnouncement('صباح الخير والبركة، حان الآن وقت أذكار الصباح.');
-          window.dispatchEvent(
-            new CustomEvent('zahed:auto-start-adhkar', { detail: { category: 'morning' } })
-          );
+          triggerAutomaticAdhkarPlayback('morning');
         }
       }
 
-      // 3. Scheduled Evening Adhkar
+      // 3. Scheduled Evening Adhkar (automatic real-Sheikh playback in background!)
       if (prefs.eveningAdhkarMode !== 'off') {
         const eveningTargetMin =
           prefs.eveningAdhkarMode === 'auto_after_asr'
@@ -251,21 +305,126 @@ export const WorshipBackgroundScheduler: React.FC = () => {
           if (prefs.backgroundNotificationsEnabled) {
             void showWorshipBackgroundNotification(
               'حان الآن وقت أذكار المساء',
-              'حصّن نفسك وأهلك بأذكار المساء الكاملة',
+              'بدء التشغيل التلقائي لأذكار المساء الكاملة في الخلفية',
               '/adhkar/adhkar-daily'
             );
           }
-          void playHumanArabicAnnouncement('مساء الطمأنينة والسكينة، حان الآن وقت أذكار المساء.');
-          window.dispatchEvent(
-            new CustomEvent('zahed:auto-start-adhkar', { detail: { category: 'evening' } })
+          triggerAutomaticAdhkarPlayback('evening');
+        }
+      }
+
+      // 4. RAMADAN & ACTIVE FASTING DAY AUTOMATION (All 30 days of Ramadan + «أنا صائم اليوم»)
+      const fasting = getHijriFastingStatus(now, prefs.manualFastingTodayDate);
+      if (fasting.isFastingDayActive) {
+        const maghribTargetSec = Math.round(sched.maghrib * 60) * 60;
+        const fajrTargetSec = Math.round(sched.fajr * 60) * 60;
+
+        // 4A. Auto 10-Minute Pre-Maghrib Golden-Age Quran Recitation
+        const preMaghribTargetSec = maghribTargetSec - 600; // 10 minutes before Maghrib
+        const preMaghribEventId = 'ramadan_pre_maghrib_quran';
+        if (
+          prefs.ramadanPreMaghribEnabled &&
+          !fired[preMaghribEventId] &&
+          nowSec >= preMaghribTargetSec &&
+          nowSec < maghribTargetSec - 30
+        ) {
+          markEventFired(todayStamp, preMaghribEventId);
+          const track = pickPreMaghribTrack(prefs.ramadanPreMaghribMode);
+          if (prefs.backgroundNotificationsEnabled) {
+            void showWorshipBackgroundNotification(
+              'قرآن ما قبل المغرب — بقي ١٠ دقائق على الإفطار',
+              `${track.titleAr} — ${track.reciterAr}`,
+              '/adhkar/prayer'
+            );
+          }
+          void playPreMaghribQuranTrack(track);
+        }
+
+        // 4B. Authentic Egyptian Radio «مدفع الإفطار.. اضرب!» right before Maghrib Adhan (-12s)
+        const iftarCannonTargetSec = maghribTargetSec - 12;
+        const iftarCannonEventId = 'ramadan_iftar_cannon';
+        if (
+          prefs.ramadanIftarCannonEnabled &&
+          !fired[iftarCannonEventId] &&
+          nowSec >= iftarCannonTargetSec &&
+          nowSec < maghribTargetSec + 20
+        ) {
+          markEventFired(todayStamp, iftarCannonEventId);
+          emitWorshipBanner(
+            iftarCannonEventId,
+            'مدفع الإفطار.. اضرب! 🌙',
+            RAMADAN_IFTAR_DUA.textAr
           );
+          triggerGentleVibration(prefs.vibrateEnabled, [260, 90, 320]);
+          if (prefs.backgroundNotificationsEnabled) {
+            void showWorshipBackgroundNotification(
+              'مدفع الإفطار.. اضرب! تقبّل الله صيامكم',
+              RAMADAN_IFTAR_DUA.textAr,
+              '/adhkar/prayer'
+            );
+          }
+          void playIftarCannonAudio();
+        }
+
+        // 4C. Suhoor Reminder (45 min before Fajr)
+        const suhoorTargetSec = Math.max(0, fajrTargetSec - 45 * 60);
+        const suhoorEventId = 'ramadan_suhoor_reminder';
+        if (
+          prefs.ramadanSuhoorImsakEnabled &&
+          !fired[suhoorEventId] &&
+          nowSec >= suhoorTargetSec &&
+          nowSec < suhoorTargetSec + WINDOW_SEC
+        ) {
+          markEventFired(todayStamp, suhoorEventId);
+          emitWorshipBanner(
+            suhoorEventId,
+            'وقت السحور المبارك — تسحروا فإن في السحور بركة',
+            'بقي ٤٥ دقيقة على أذان الفجر — لا تنسَ السحور ونية الصيام'
+          );
+          triggerGentleVibration(prefs.vibrateEnabled, [140, 80, 140]);
+          if (prefs.backgroundNotificationsEnabled) {
+            void showWorshipBackgroundNotification(
+              'حان وقت السحور المبارك 🌙',
+              '«تسحروا فإن في السحور بركة» — بقي ٤٥ دقيقة على أذان الفجر',
+              '/adhkar/prayer'
+            );
+          }
+        }
+
+        // 4D. Cairo Citadel «مدفع الإمساك» (10 min before Fajr)
+        const imsakTargetSec = Math.max(0, fajrTargetSec - 10 * 60);
+        const imsakEventId = 'ramadan_imsak_cannon';
+        if (
+          prefs.ramadanSuhoorImsakEnabled &&
+          !fired[imsakEventId] &&
+          nowSec >= imsakTargetSec &&
+          nowSec < imsakTargetSec + WINDOW_SEC
+        ) {
+          markEventFired(todayStamp, imsakEventId);
+          emitWorshipBanner(
+            imsakEventId,
+            'مدفع الإمساك — استعد لصلاة الفجر 🌙',
+            'بقي ١٠ دقائق على أذان الفجر — أعانكم الله على صيام اليوم وقيامه'
+          );
+          triggerGentleVibration(prefs.vibrateEnabled, [220, 90, 220]);
+          if (prefs.backgroundNotificationsEnabled) {
+            void showWorshipBackgroundNotification(
+              'مدفع الإمساك — بقي ١٠ دقائق على الفجر',
+              'استعد للإمساك وصلاة الفجر — تقبّل الله طاعتكم',
+              '/adhkar/prayer'
+            );
+          }
+          void playImsakCannonAudio();
         }
       }
     };
 
     const handleUserGestureUnlock = () => {
-      unlockAudioContext();
+      userHasInteracted = true;
+      unlockWorshipBackgroundAudio();
+      syncKeepAlivePreference();
     };
+
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         checkSchedule();
@@ -274,18 +433,50 @@ export const WorshipBackgroundScheduler: React.FC = () => {
 
     warmOfficialTimings();
     window.addEventListener('pointerdown', handleUserGestureUnlock, { once: true, passive: true });
+    window.addEventListener('keydown', handleUserGestureUnlock, { once: true, passive: true });
     window.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('zahed:prayer-location-changed', warmOfficialTimings);
+    window.addEventListener('zahed:worship-prefs-changed', syncKeepAlivePreference);
 
-    // 1-second exact ticker so Adhan fires right at :00 seconds!
-    const intervalId = window.setInterval(checkSchedule, 1000);
-    const bootTimer = window.setTimeout(checkSchedule, 1500);
+    // Inline Blob Web Worker 1-second heartbeat (immune to main-thread background tab throttling!)
+    try {
+      const workerCode = `
+        let timer = setInterval(() => self.postMessage('tick'), 1000);
+        self.onmessage = (e) => { if (e.data === 'stop') clearInterval(timer); };
+      `;
+      const blob = new Blob([workerCode], { type: 'application/javascript' });
+      workerUrl = URL.createObjectURL(blob);
+      worker = new Worker(workerUrl);
+      worker.onmessage = () => checkSchedule();
+    } catch {
+      worker = null;
+    }
+
+    // Main-thread fallback ticker (runs alongside or if Worker is blocked)
+    const intervalId = window.setInterval(checkSchedule, worker ? 15000 : 1000);
+    const bootTimer = window.setTimeout(checkSchedule, 1200);
 
     return () => {
+      if (worker) {
+        try {
+          worker.postMessage('stop');
+          worker.terminate();
+        } catch {
+          // ignore
+        }
+      }
+      if (workerUrl) {
+        try {
+          URL.revokeObjectURL(workerUrl);
+        } catch {
+          // ignore
+        }
+      }
       window.clearInterval(intervalId);
       window.clearTimeout(bootTimer);
       window.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('zahed:prayer-location-changed', warmOfficialTimings);
+      window.removeEventListener('zahed:worship-prefs-changed', syncKeepAlivePreference);
     };
   }, []);
 

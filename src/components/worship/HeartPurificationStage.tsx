@@ -1,0 +1,1614 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  CircleDot,
+  Droplets,
+  HeartPulse,
+  RotateCcw,
+  Settings,
+  Sparkles,
+  Vibrate,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  formatCountDigits,
+  ISTIGHFAR_FORMULAS,
+  type IstighfarFormulaOption,
+} from '../../data/dailyTasbihWirdData';
+import {
+  playMercyWaterDroplet,
+  playMisbahaBeadClack,
+  playOrganicHeartbeat,
+  triggerGentleVibration,
+  unlockAudioContext,
+  type BeadSoundVoice,
+  type HeartbeatVoice,
+  type WaterDropVoice,
+} from '../../lib/worshipAudioEngine';
+
+const BASE_ASSETS_URL = `${import.meta.env.BASE_URL}assets/worship/heart-purification/`;
+
+export const HEART_PURIFICATION_ASSETS = {
+  cloud: `${BASE_ASSETS_URL}cloud-mercy.webp`,
+  heartBlack: `${BASE_ASSETS_URL}heart-black.webp`,
+  heartSilver: `${BASE_ASSETS_URL}heart-silver.webp`,
+  heartGold: `${BASE_ASSETS_URL}heart-gold.webp`,
+} as const;
+
+/** Shared timing constants (ms) so visual physics and real audio stay locked to the exact millisecond */
+export const HEART_TAP_TIMING = {
+  /** Droplet falls from cloud base (t=0) and strikes heart crown at t=320ms -> play real water drop */
+  DROPLET_IMPACT_MS: 320,
+  /** After water droplet lands and begins washing heart, heart physically beats + plays real lub-dub at t=540ms */
+  HEARTBEAT_START_MS: 540,
+  /** Run-off droplet glides off bottom apex of heart toward the earth at t=620ms */
+  RUNOFF_DROP_MS: 620,
+  /** Earth gently absorbs the falling water drop at t=810ms */
+  EARTH_ABSORB_MS: 810,
+} as const;
+
+export interface HeartSensorySettings {
+  silentMode: boolean;
+  beadSound: boolean;
+  beadVoice: BeadSoundVoice;
+  waterDropSound: boolean;
+  waterDropVoice: WaterDropVoice;
+  heartbeatSound: boolean;
+  heartbeatVoice: HeartbeatVoice;
+  gentleVibrate: boolean;
+  countDirection: 'up' | 'down';
+}
+
+export const DEFAULT_TASBIH_SENSORY: HeartSensorySettings = {
+  silentMode: false,
+  beadSound: true,
+  beadVoice: 'wood',
+  waterDropSound: true,
+  waterDropVoice: 'cavern',
+  heartbeatSound: true,
+  heartbeatVoice: 'natural',
+  gentleVibrate: true,
+  countDirection: 'up',
+};
+
+/**
+ * Miniature tri-color heart badge for the "تطهير القلب" toggle pill:
+ * Gold top (#D4AF37), Polished Silver middle (#C0C4C8), Matte Charcoal Black bottom (#222222).
+ */
+export const TriColorHeartBadge: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <defs>
+      <clipPath id="zahed-tricolor-heart-clip">
+        <path d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z" />
+      </clipPath>
+      <linearGradient id="zahed-tri-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#F5D97E" />
+        <stop offset="55%" stopColor="#D4AF37" />
+        <stop offset="100%" stopColor="#A88220" />
+      </linearGradient>
+      <linearGradient id="zahed-tri-silver" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#F0F3F6" />
+        <stop offset="55%" stopColor="#C0C4C8" />
+        <stop offset="100%" stopColor="#8F969E" />
+      </linearGradient>
+      <linearGradient id="zahed-tri-black" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#464A4F" />
+        <stop offset="50%" stopColor="#222222" />
+        <stop offset="100%" stopColor="#101214" />
+      </linearGradient>
+    </defs>
+
+    <g clipPath="url(#zahed-tricolor-heart-clip)">
+      <rect x="0" y="0" width="28" height="11.2" fill="url(#zahed-tri-gold)" />
+      <rect x="0" y="11.2" width="28" height="6.2" fill="url(#zahed-tri-silver)" />
+      <rect x="0" y="17.4" width="28" height="10.6" fill="url(#zahed-tri-black)" />
+      <ellipse cx="9.6" cy="8.2" rx="2.6" ry="1.3" transform="rotate(-24 9.6 8.2)" fill="rgba(255,255,255,0.45)" />
+    </g>
+    <path
+      d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z"
+      stroke="rgba(168, 130, 32, 0.72)"
+      strokeWidth="1.05"
+    />
+  </svg>
+);
+
+const BEAD_VOICE_OPTIONS: Array<{ id: BeadSoundVoice; labelAr: string; labelEn: string }> = [
+  { id: 'wood', labelAr: 'خشب العود الدافئ', labelEn: 'Warm Oud Wood' },
+  { id: 'crystal', labelAr: 'عقيق وكريستال صافي', labelEn: 'Crisp Agate Crystal' },
+  { id: 'amber', labelAr: 'كهرمان ناعم هادئ', labelEn: 'Soft Serene Amber' },
+];
+
+const WATER_VOICE_OPTIONS: Array<{ id: WaterDropVoice; labelAr: string; labelEn: string }> = [
+  { id: 'cavern', labelAr: 'قطرة نبع طبيعية', labelEn: 'Natural Spring Drop' },
+  { id: 'deep', labelAr: 'قطرة عميقة هادئة', labelEn: 'Deep Calm Raindrop' },
+  { id: 'dew', labelAr: 'ندى فجري رقيق', labelEn: 'Delicate Morning Dew' },
+];
+
+const HEARTBEAT_VOICE_OPTIONS: Array<{ id: HeartbeatVoice; labelAr: string; labelEn: string }> = [
+  { id: 'natural', labelAr: 'نبض بشري واضح', labelEn: 'Clear Human Pulse' },
+  { id: 'deep', labelAr: 'نبض عميق هادئ', labelEn: 'Deep Resonant Pulse' },
+  { id: 'gentle', labelAr: 'نبض خفيف متزن', labelEn: 'Soft Balanced Beat' },
+];
+
+/**
+ * Unified Tasbih & Heart Purification Sensory Settings Modal.
+ * Opened from the compact gear icon next to the "تطهير القلب" mode toggle.
+ */
+export const TasbihSensorySettingsModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  settings: HeartSensorySettings;
+  onChange: (next: HeartSensorySettings) => void;
+  autoAdvance: boolean;
+  onToggleAutoAdvance: () => void;
+  isDark: boolean;
+  isAr: boolean;
+}> = ({
+  open,
+  onClose,
+  settings,
+  onChange,
+  autoAdvance,
+  onToggleAutoAdvance,
+  isDark,
+  isAr,
+}) => {
+  const [expandedGroup, setExpandedGroup] = useState<'bead' | 'water' | 'heart' | null>('water');
+
+  const update = (patch: Partial<HeartSensorySettings>) => {
+    onChange({ ...settings, ...patch });
+  };
+
+  const previewSound = (kind: 'bead' | 'water' | 'heart', voice: string) => {
+    unlockAudioContext();
+    if (kind === 'bead') {
+      playMisbahaBeadClack(1, voice as BeadSoundVoice);
+    } else if (kind === 'water') {
+      playMercyWaterDroplet(0, voice as WaterDropVoice);
+    } else {
+      playOrganicHeartbeat(0, voice as HeartbeatVoice);
+    }
+  };
+
+  const renderSoundAccordion = <T extends string>(opts: {
+    groupId: 'bead' | 'water' | 'heart';
+    title: string;
+    icon: React.ReactNode;
+    enabled: boolean;
+    onToggleEnabled: () => void;
+    selectedVoice: T;
+    voices: Array<{ id: T; labelAr: string; labelEn: string }>;
+    onSelectVoice: (voice: T) => void;
+  }) => {
+    const isExpanded = expandedGroup === opts.groupId && opts.enabled && !settings.silentMode;
+    const isDisabledBySilent = settings.silentMode;
+    return (
+      <div
+        className={`rounded-2xl border overflow-hidden transition-colors ${
+          isDark
+            ? 'bg-[#0B2F25]/80 border-[#C8A24A]/24'
+            : 'bg-[#FFFDF8]/90 border-[#C8A24A]/32'
+        } ${isDisabledBySilent ? 'opacity-55' : ''}`}
+      >
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (settings.silentMode) {
+                update({ silentMode: false });
+              }
+              opts.onToggleEnabled();
+              if (!opts.enabled) {
+                setExpandedGroup(opts.groupId);
+              }
+            }}
+            className="zahed-motion-surface flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer"
+          >
+            <span
+              className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                opts.enabled && !isDisabledBySilent
+                  ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                  : isDark
+                  ? 'border-[#C8A24A]/40 bg-transparent'
+                  : 'border-[#9D7B2F]/45 bg-white'
+              }`}
+            >
+              {opts.enabled && !isDisabledBySilent && <Check className="w-3 h-3 stroke-[3.2]" />}
+            </span>
+            <span className={isDark ? 'text-[#DFC178]' : 'text-[#0F3D2E]'}>{opts.icon}</span>
+            <span className="text-xs sm:text-sm font-bold truncate">{opts.title}</span>
+          </button>
+
+          {opts.enabled && !isDisabledBySilent && (
+            <button
+              type="button"
+              onClick={() => setExpandedGroup(isExpanded ? null : opts.groupId)}
+              aria-expanded={isExpanded}
+              className={`zahed-motion-surface inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                isDark
+                  ? 'bg-[#124536] text-[#F5DE9F] hover:bg-[#175542]'
+                  : 'bg-[#EFE8D5] text-[#0F3D2E] hover:bg-[#E5DAC0]'
+              }`}
+            >
+              <span className="whitespace-nowrap">
+                {isAr
+                  ? opts.voices.find((v) => v.id === opts.selectedVoice)?.labelAr
+                  : opts.voices.find((v) => v.id === opts.selectedVoice)?.labelEn}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <div
+                className={`px-3 pb-2.5 pt-1.5 space-y-1.5 border-t ${
+                  isDark ? 'border-[#C8A24A]/18' : 'border-[#C8A24A]/22'
+                }`}
+              >
+                {opts.voices.map((voice) => {
+                  const active = opts.selectedVoice === voice.id;
+                  return (
+                    <div
+                      key={voice.id}
+                      className={`rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 border transition-colors ${
+                        active
+                          ? isDark
+                            ? 'bg-[#144A39] border-[#D4AF37]/75 text-[#FCF2D4]'
+                            : 'bg-[#F4ECD7] border-[#C8A24A] text-[#0F3D2E]'
+                          : isDark
+                          ? 'bg-[#08221B]/75 border-transparent text-[#CFE0D7] hover:border-[#C8A24A]/30'
+                          : 'bg-[#F8F4EA] border-transparent text-[#2B4B3F] hover:border-[#C8A24A]/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          opts.onSelectVoice(voice.id);
+                          previewSound(opts.groupId, voice.id);
+                        }}
+                        className="zahed-motion-surface flex items-center gap-2 min-w-0 flex-1 text-start cursor-pointer py-0.5"
+                      >
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            active
+                              ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                              : isDark
+                              ? 'border-[#C8A24A]/45'
+                              : 'border-[#9B7A2C]/45'
+                          }`}
+                        >
+                          {active && <Check className="w-2.5 h-2.5 stroke-[3.2]" />}
+                        </span>
+                        <span className="text-xs font-bold truncate">
+                          {isAr ? voice.labelAr : voice.labelEn}
+                        </span>
+                      </button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.88 }}
+                        onClick={() => previewSound(opts.groupId, voice.id)}
+                        aria-label={isAr ? 'استماع للصوت' : 'Preview sound'}
+                        title={isAr ? 'استماع' : 'Preview'}
+                        className={`zahed-motion-surface w-8 h-8 rounded-full flex items-center justify-center border shrink-0 transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-[#0D3529] border-[#C8A24A]/40 text-[#F2D586] hover:bg-[#16503E]'
+                            : 'bg-white border-[#C8A24A]/45 text-[#0F3D2E] hover:bg-[#EFE6CF]'
+                        }`}
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </motion.button>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 22, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            dir={isAr ? 'rtl' : 'ltr'}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md max-h-[84vh] flex flex-col rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
+              isDark
+                ? 'bg-[#09271F] border-[#C8A24A]/50 text-[#FAF2DC]'
+                : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
+            }`}
+          >
+            <div
+              className={`px-4 py-3.5 border-b flex items-center justify-between gap-3 shrink-0 ${
+                isDark
+                  ? 'bg-[#0E372B] border-[#C8A24A]/25'
+                  : 'bg-[#EFE8D5] border-[#C8A24A]/28'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#C8A24A]" />
+                <h3 className="font-editorial text-sm sm:text-base font-bold">
+                  {isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className={`zahed-motion-surface p-1.5 rounded-xl transition-colors cursor-pointer ${
+                  isDark
+                    ? 'text-[#E3C67D] hover:bg-white/10'
+                    : 'text-[#0F3D2E] hover:bg-[#0F3D2E]/10'
+                }`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 space-y-2.5 overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-2 gap-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => update({ silentMode: !settings.silentMode })}
+                  className={`zahed-motion-surface rounded-2xl px-3 py-2.5 border flex items-center justify-center gap-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                    settings.silentMode
+                      ? isDark
+                        ? 'bg-rose-950/60 border-rose-400/55 text-rose-200'
+                        : 'bg-rose-50 border-rose-400/60 text-rose-800'
+                      : isDark
+                      ? 'bg-[#0B2F25]/80 border-[#C8A24A]/28 text-[#E8D7AC]'
+                      : 'bg-[#FFFDF8] border-[#C8A24A]/32 text-[#0F3D2E]'
+                  }`}
+                >
+                  {settings.silentMode ? (
+                    <VolumeX className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Volume2 className="w-4 h-4 shrink-0 text-[#C8A24A]" />
+                  )}
+                  <span className="whitespace-nowrap">
+                    {isAr
+                      ? settings.silentMode
+                        ? 'صامت مفعّل'
+                        : 'الوضع الصامت'
+                      : settings.silentMode
+                      ? 'Muted'
+                      : 'Silent Mode'}
+                  </span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => {
+                    const nextVib = !settings.gentleVibrate;
+                    update({ gentleVibrate: nextVib });
+                    if (nextVib) {
+                      triggerGentleVibration(true, 22);
+                    }
+                  }}
+                  className={`zahed-motion-surface rounded-2xl px-3 py-2.5 border flex items-center justify-center gap-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                    settings.gentleVibrate
+                      ? isDark
+                        ? 'bg-[#144B3A] border-[#D4AF37]/75 text-[#FCF2D4]'
+                        : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF4E3]'
+                      : isDark
+                      ? 'bg-[#0B2F25]/80 border-[#C8A24A]/28 text-[#9EB8AC]'
+                      : 'bg-[#FFFDF8] border-[#C8A24A]/32 text-[#526B60]'
+                  }`}
+                >
+                  <Vibrate className="w-4 h-4 shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {isAr ? 'اهتزاز لطيف' : 'Gentle Haptic'}
+                  </span>
+                </motion.button>
+              </div>
+
+              {renderSoundAccordion({
+                groupId: 'bead',
+                title: isAr ? 'صوت خرز السبحة' : 'Misbaha Bead Sound',
+                icon: <CircleDot className="w-4 h-4 shrink-0" />,
+                enabled: settings.beadSound,
+                onToggleEnabled: () => update({ beadSound: !settings.beadSound }),
+                selectedVoice: settings.beadVoice,
+                voices: BEAD_VOICE_OPTIONS,
+                onSelectVoice: (beadVoice) => update({ beadVoice, beadSound: true, silentMode: false }),
+              })}
+
+              {renderSoundAccordion({
+                groupId: 'water',
+                title: isAr ? 'صوت قطرات الماء' : 'Water Droplet Sound',
+                icon: <Droplets className="w-4 h-4 shrink-0" />,
+                enabled: settings.waterDropSound,
+                onToggleEnabled: () => update({ waterDropSound: !settings.waterDropSound }),
+                selectedVoice: settings.waterDropVoice,
+                voices: WATER_VOICE_OPTIONS,
+                onSelectVoice: (waterDropVoice) =>
+                  update({ waterDropVoice, waterDropSound: true, silentMode: false }),
+              })}
+
+              {renderSoundAccordion({
+                groupId: 'heart',
+                title: isAr ? 'صوت نبض القلب' : 'Heartbeat Sound',
+                icon: <HeartPulse className="w-4 h-4 shrink-0" />,
+                enabled: settings.heartbeatSound,
+                onToggleEnabled: () => update({ heartbeatSound: !settings.heartbeatSound }),
+                selectedVoice: settings.heartbeatVoice,
+                voices: HEARTBEAT_VOICE_OPTIONS,
+                onSelectVoice: (heartbeatVoice) =>
+                  update({ heartbeatVoice, heartbeatSound: true, silentMode: false }),
+              })}
+
+              <div
+                className={`rounded-2xl border p-3 space-y-2.5 ${
+                  isDark
+                    ? 'bg-[#0B2F25]/80 border-[#C8A24A]/24'
+                    : 'bg-[#FFFDF8]/90 border-[#C8A24A]/32'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold">
+                    {isAr ? 'طريقة عرض العداد' : 'Counter Display'}
+                  </span>
+                  <div
+                    className={`inline-flex rounded-xl p-0.5 border ${
+                      isDark
+                        ? 'bg-[#071E17] border-[#C8A24A]/28'
+                        : 'bg-[#EFE8D5] border-[#C8A24A]/32'
+                    }`}
+                  >
+                    {(['up', 'down'] as const).map((dirMode) => {
+                      const active = settings.countDirection === dirMode;
+                      return (
+                        <button
+                          key={dirMode}
+                          type="button"
+                          onClick={() => update({ countDirection: dirMode })}
+                          className={`zahed-motion-surface px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? isDark
+                                ? 'bg-[#16503D] text-[#FCF0C8]'
+                                : 'bg-[#0F3D2E] text-[#FAF4E3]'
+                              : isDark
+                              ? 'text-[#A5BCB1]'
+                              : 'text-[#4B6358]'
+                          }`}
+                        >
+                          {dirMode === 'up'
+                            ? isAr
+                              ? 'تصاعدي'
+                              : 'Count Up'
+                            : isAr
+                            ? 'تنازلي'
+                            : 'Countdown'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onToggleAutoAdvance}
+                  className="zahed-motion-surface w-full flex items-center justify-between gap-2 pt-2 border-t border-[#C8A24A]/18 cursor-pointer"
+                >
+                  <span className="text-xs font-bold">
+                    {isAr ? 'انتقال تلقائي للذكر التالي عند الاكتمال' : 'Auto-advance to next dhikr'}
+                  </span>
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                      autoAdvance
+                        ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                        : isDark
+                        ? 'border-[#C8A24A]/40'
+                        : 'border-[#9D7B2F]/45 bg-white'
+                    }`}
+                  >
+                    {autoAdvance && <Check className="w-3 h-3 stroke-[3.2]" />}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/**
+ * Istighfar Formula Picker Modal — lets the user pick which authentic Istighfar wording
+ * moves their heart most.
+ */
+export const IstighfarFormulaModal: React.FC<{
+  open: boolean;
+  selectedId: IstighfarFormulaOption['id'];
+  onSelect: (id: IstighfarFormulaOption['id']) => void;
+  onClose: () => void;
+  isDark: boolean;
+  isAr: boolean;
+}> = ({ open, selectedId, onSelect, onClose, isDark, isAr }) => {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            dir={isAr ? 'rtl' : 'ltr'}
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
+              isDark
+                ? 'bg-[#09271F] border-[#C8A24A]/50 text-[#FAF2DC]'
+                : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
+            }`}
+          >
+            <div
+              className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+                isDark
+                  ? 'bg-[#0E372B] border-[#C8A24A]/25'
+                  : 'bg-[#EFE8D5] border-[#C8A24A]/28'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <TriColorHeartBadge className="w-6 h-6 shrink-0" />
+                <h3 className="font-editorial text-sm sm:text-base font-bold leading-snug">
+                  {isAr
+                    ? 'اختر صيغة الاستغفار التي يخشع لها قلبك'
+                    : 'Choose the Istighfar wording closest to your heart'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className={`zahed-motion-surface p-1.5 rounded-xl transition-colors cursor-pointer shrink-0 ${
+                  isDark
+                    ? 'text-[#E3C67D] hover:bg-white/10'
+                    : 'text-[#0F3D2E] hover:bg-[#0F3D2E]/10'
+                }`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-2.5">
+              {ISTIGHFAR_FORMULAS.map((formula) => {
+                const isSelected = formula.id === selectedId;
+                return (
+                  <motion.button
+                    key={formula.id}
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => {
+                      onSelect(formula.id);
+                      onClose();
+                    }}
+                    className={`zahed-motion-surface w-full text-start rounded-2xl p-3.5 border transition-colors cursor-pointer flex items-start gap-3 ${
+                      isSelected
+                        ? isDark
+                          ? 'bg-[#124636] border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                          : 'bg-[#FFFDF8] border-[#C8A24A] shadow-[0_6px_18px_rgba(15,61,46,0.12)] ring-1 ring-[#C8A24A]/45'
+                        : isDark
+                        ? 'bg-[#0B2F25]/70 border-[#C8A24A]/22 hover:border-[#C8A24A]/55'
+                        : 'bg-[#F4EFE1]/85 border-[#C8A24A]/28 hover:bg-[#FFFDF8] hover:border-[#C8A24A]/65'
+                    }`}
+                  >
+                    <span
+                      className={`mt-1 w-5 h-5 rounded-full shrink-0 flex items-center justify-center border transition-colors ${
+                        isSelected
+                          ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                          : isDark
+                          ? 'border-[#C8A24A]/45'
+                          : 'border-[#9B7A2C]/45'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        dir="rtl"
+                        className={`font-arabic text-lg sm:text-xl font-bold leading-relaxed ${
+                          isDark ? 'text-[#FCF4DD]' : 'text-[#0F3D2E]'
+                        }`}
+                      >
+                        {formula.textAr}
+                      </p>
+                      {!isAr && (
+                        <>
+                          <p
+                            dir="ltr"
+                            className={`text-[11px] font-medium mt-1 ${
+                              isDark ? 'text-[#D6B86C]' : 'text-[#8C6B23]'
+                            }`}
+                          >
+                            {formula.transliteration}
+                          </p>
+                          <p
+                            className={`text-xs mt-1 leading-snug ${
+                              isDark ? 'text-[#C2D4CB]' : 'text-[#3F574C]'
+                            }`}
+                          >
+                            {formula.meaningEn}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+interface ActiveParticle {
+  id: number;
+}
+
+interface HeartPurificationStageProps {
+  currentCount: number;
+  targetCount: number;
+  remaining: number;
+  countDirection?: 'up' | 'down';
+  tapSeq: number;
+  isDark: boolean;
+  isAr: boolean;
+  ofWord: string;
+  remainingWord: string;
+  completedWord: string;
+  showCompletionBanner: boolean;
+  onTapHeart: () => void;
+  onRepeat: () => void;
+  onNextDhikr: () => void;
+  onDismissCompletion: () => void;
+  tapZonePointerHandlers: {
+    onPointerDown: () => void;
+    onPointerUp: () => void;
+    onPointerLeave: () => void;
+    onPointerCancel: () => void;
+  };
+}
+
+/**
+ * Centerpiece: Cloud of Mercy & 3-Stage Heart Purification Animation Stage.
+ * - Entrance choreography: Heart blooms gently from small in place; Cloud glides smoothly in from the side.
+ * - Zero key-remount flicker (uses useAnimationControls for silky uninterrupted spring motion).
+ * - Exact natural sequence:
+ *   t=0ms   -> Cloud releases crystal droplet (gravity-accelerated fall 0->320ms)
+ *   t=320ms -> Droplet lands on heart crown -> real water drop audio + crown shimmer + liquid wash down heart
+ *   t=540ms -> Heart performs realistic 2-phase lub-dub beat synced to real recorded heartbeat audio
+ *   t=620ms -> Run-off droplet drips off bottom tip of heart toward earth
+ *   t=810ms -> Natural soft sand/earth water absorption bloom (ZERO drawn wireframe circles!)
+ */
+export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
+  currentCount,
+  targetCount,
+  remaining,
+  countDirection = 'up',
+  tapSeq,
+  isDark,
+  isAr,
+  ofWord,
+  remainingWord,
+  completedWord,
+  showCompletionBanner,
+  onTapHeart,
+  onRepeat,
+  onNextDhikr,
+  onDismissCompletion,
+  tapZonePointerHandlers,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+
+  const progress = targetCount > 0 ? Math.min(1, Math.max(0, currentCount / targetCount)) : 0;
+  const isComplete = targetCount > 0 && currentCount >= targetCount;
+
+  // Imperative Framer Motion controls — NEVER unmount/remount DOM nodes on tap!
+  const cloudPulseControls = useAnimationControls();
+  const heartBeatControls = useAnimationControls();
+
+  // Lightweight particle queues
+  const [droplets, setDroplets] = useState<ActiveParticle[]>([]);
+  const [washWaves, setWashWaves] = useState<ActiveParticle[]>([]);
+  const [runoffDrops, setRunoffDrops] = useState<ActiveParticle[]>([]);
+  const [earthSoaks, setEarthSoaks] = useState<ActiveParticle[]>([]);
+
+  const timersRef = useRef<number[]>([]);
+  const prevTapSeqRef = useRef(tapSeq);
+
+  // Preload all 4 optimized WebP assets so stage transitions have zero flash
+  useEffect(() => {
+    Object.values(HEART_PURIFICATION_ASSETS).forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, []);
+
+  // Synchronized Organic Tap Physics Sequence
+  useEffect(() => {
+    if (tapSeq === prevTapSeqRef.current) return;
+    prevTapSeqRef.current = tapSeq;
+    if (tapSeq <= 0) return;
+
+    const id = tapSeq;
+
+    // 1) t = 0ms: Cloud gently ripples & releases a gravity-accelerated crystal droplet
+    if (!prefersReducedMotion) {
+      void cloudPulseControls.start({
+        scale: [1, 1.026, 0.992, 1],
+        y: [0, 2.5, -1, 0],
+        transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+      });
+      setDroplets((prev) => [...prev.slice(-4), { id }]);
+    }
+
+    // 2) t = 320ms: Droplet strikes heart crown -> gentle crown shimmer + liquid wash flowing down heart
+    const tImpact = window.setTimeout(() => {
+      if (!prefersReducedMotion) {
+        setWashWaves((prev) => [...prev.slice(-3), { id }]);
+      }
+    }, HEART_TAP_TIMING.DROPLET_IMPACT_MS);
+
+    // 3) t = 540ms: AFTER water lands & begins washing heart -> authentic 2-stage Lub-Dub beat!
+    // Matches the exact 300ms S1->S2 cadence of heartbeat-real.mp3
+    const tBeat = window.setTimeout(() => {
+      if (!prefersReducedMotion) {
+        void heartBeatControls.start({
+          scale: [1, 1.082, 1.012, 1.052, 0.996, 1],
+          transition: {
+            duration: 0.58,
+            times: [0, 0.14, 0.36, 0.55, 0.8, 1],
+            ease: [0.25, 0.85, 0.35, 1],
+          },
+        });
+      }
+    }, HEART_TAP_TIMING.HEARTBEAT_START_MS);
+
+    // 4) t = 620ms: Tiny glistening run-off drop leaves the bottom apex of the heart
+    const tRunoff = window.setTimeout(() => {
+      if (!prefersReducedMotion) {
+        setRunoffDrops((prev) => [...prev.slice(-3), { id }]);
+      }
+    }, HEART_TAP_TIMING.RUNOFF_DROP_MS);
+
+    // 5) t = 810ms: Earth softly drinks the run-off water drop (natural sand absorption bloom)
+    const tSoak = window.setTimeout(() => {
+      if (!prefersReducedMotion) {
+        setEarthSoaks((prev) => [...prev.slice(-3), { id }]);
+      }
+    }, HEART_TAP_TIMING.EARTH_ABSORB_MS);
+
+    // Cleanups
+    const c1 = window.setTimeout(() => setDroplets((p) => p.filter((x) => x.id !== id)), 560);
+    const c2 = window.setTimeout(() => setWashWaves((p) => p.filter((x) => x.id !== id)), 1120);
+    const c3 = window.setTimeout(() => setRunoffDrops((p) => p.filter((x) => x.id !== id)), 1050);
+    const c4 = window.setTimeout(() => setEarthSoaks((p) => p.filter((x) => x.id !== id)), 2450);
+
+    timersRef.current.push(tImpact, tBeat, tRunoff, tSoak, c1, c2, c3, c4);
+  }, [tapSeq, prefersReducedMotion, cloudPulseControls, heartBeatControls]);
+
+  // =========================================================================
+  // 3-STAGE DYNAMIC COLOR WASH LOGIC (Divided evenly into THIRDS for ANY N)
+  // =========================================================================
+  const washStyles = useMemo(() => {
+    const THIRD = 1 / 3;
+    const TWO_THIRDS = 2 / 3;
+
+    let silverOpacity = 0;
+    let silverMask: string | undefined;
+    if (progress > 0 && progress < THIRD) {
+      const t1 = progress / THIRD;
+      const revealPct = t1 * 108;
+      const solidStop = Math.max(0, revealPct - 20);
+      const fadeStop = Math.min(100, revealPct + 18);
+      silverOpacity = 0.28 + t1 * 0.72;
+      silverMask = `linear-gradient(to bottom, #000 0%, #000 ${solidStop.toFixed(1)}%, transparent ${fadeStop.toFixed(1)}%)`;
+    } else if (progress >= THIRD) {
+      silverOpacity = 1;
+      silverMask = undefined;
+    }
+
+    const isMiddleThird = progress >= THIRD && progress < TWO_THIRDS;
+    const silverPolishStrength = isMiddleThird ? (progress - THIRD) / THIRD : 0;
+
+    let goldOpacity = 0;
+    let goldMask: string | undefined;
+    if (progress >= TWO_THIRDS && progress < 1) {
+      const t3 = (progress - TWO_THIRDS) / (1 - TWO_THIRDS);
+      const revealPct = t3 * 110;
+      const solidStop = Math.max(0, revealPct - 20);
+      const fadeStop = Math.min(100, revealPct + 18);
+      goldOpacity = 0.35 + t3 * 0.65;
+      goldMask = `linear-gradient(to bottom, #000 0%, #000 ${solidStop.toFixed(1)}%, transparent ${fadeStop.toFixed(1)}%)`;
+    } else if (progress >= 1) {
+      goldOpacity = 1;
+      goldMask = undefined;
+    }
+
+    let cloudFilter = 'brightness(0.96) saturate(0.9)';
+    let cloudAuraOpacity = 0.14;
+    if (progress >= TWO_THIRDS) {
+      const t3 = Math.min(1, (progress - TWO_THIRDS) / (1 - TWO_THIRDS));
+      const b = 1.03 + t3 * 0.08;
+      const s = 1.0 + t3 * 0.16;
+      const glowAlpha = (0.22 + t3 * 0.34).toFixed(2);
+      cloudFilter = `brightness(${b.toFixed(2)}) saturate(${s.toFixed(2)}) drop-shadow(0 0 18px rgba(212,175,55,${glowAlpha}))`;
+      cloudAuraOpacity = 0.35 + t3 * 0.45;
+    } else if (progress >= THIRD) {
+      const t2 = (progress - THIRD) / THIRD;
+      const b = 0.98 + t2 * 0.05;
+      cloudFilter = `brightness(${b.toFixed(2)}) saturate(0.98) drop-shadow(0 0 12px rgba(235,240,245,0.28))`;
+      cloudAuraOpacity = 0.22 + t2 * 0.15;
+    }
+
+    return {
+      silverOpacity,
+      silverMask,
+      isMiddleThird,
+      silverPolishStrength,
+      goldOpacity,
+      goldMask,
+      cloudFilter,
+      cloudAuraOpacity,
+    };
+  }, [progress]);
+
+  // Curved golden progress arc geometry
+  const arcMetrics = useMemo(() => {
+    const t = progress;
+    const x0 = isAr ? 250 : 30;
+    const y0 = 14;
+    const cx = 140;
+    const cy = 44;
+    const x2 = isAr ? 30 : 250;
+    const y2 = 14;
+
+    const oneMinusT = 1 - t;
+    const knobX = oneMinusT * oneMinusT * x0 + 2 * oneMinusT * t * cx + t * t * x2;
+    const knobY = oneMinusT * oneMinusT * y0 + 2 * oneMinusT * t * cy + t * t * y2;
+
+    return {
+      pathD: `M ${x0} ${y0} Q ${cx} ${cy} ${x2} ${y2}`,
+      knobX,
+      knobY,
+    };
+  }, [progress, isAr]);
+
+  const silverLayerStyle: React.CSSProperties = {
+    opacity: washStyles.silverOpacity,
+    ...(washStyles.silverMask
+      ? {
+          maskImage: washStyles.silverMask,
+          WebkitMaskImage: washStyles.silverMask,
+        }
+      : {}),
+  };
+
+  const goldLayerStyle: React.CSSProperties = {
+    opacity: washStyles.goldOpacity,
+    ...(washStyles.goldMask
+      ? {
+          maskImage: washStyles.goldMask,
+          WebkitMaskImage: washStyles.goldMask,
+        }
+      : {}),
+  };
+
+  const heartSilhouetteMaskStyle: React.CSSProperties = {
+    maskImage: `url(${HEART_PURIFICATION_ASSETS.heartSilver})`,
+    WebkitMaskImage: `url(${HEART_PURIFICATION_ASSETS.heartSilver})`,
+    maskSize: 'contain',
+    WebkitMaskSize: 'contain',
+    maskRepeat: 'no-repeat',
+    WebkitMaskRepeat: 'no-repeat',
+    maskPosition: 'center',
+    WebkitMaskPosition: 'center',
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.22 } }}
+      transition={{ duration: 0.3 }}
+      className="relative w-full max-w-[390px] mx-auto flex flex-col items-center select-none pt-1 pb-0.5 overflow-visible"
+    >
+      {/* ================================================================= */}
+      {/* 1. CLOUD OF MERCY — Glides gracefully in from side on entrance!   */}
+      {/* ================================================================= */}
+      <motion.div
+        initial={
+          prefersReducedMotion
+            ? { opacity: 1, x: 0, scale: 1 }
+            : { opacity: 0, x: isAr ? 165 : -165, scale: 0.9 }
+        }
+        animate={{ opacity: 1, x: 0, scale: 1 }}
+        transition={{
+          duration: 1.05,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="relative w-[276px] sm:w-[308px] h-[112px] sm:h-[124px] flex items-center justify-center z-20 pointer-events-none"
+      >
+        {/* Progressive atmospheric halo behind the cloud */}
+        <motion.div
+          aria-hidden="true"
+          animate={{
+            opacity: washStyles.cloudAuraOpacity,
+            scale: isComplete && !prefersReducedMotion ? [1, 1.06, 1] : 1,
+          }}
+          transition={
+            isComplete && !prefersReducedMotion
+              ? { duration: 3.8, repeat: Infinity, ease: 'easeInOut' }
+              : { duration: 0.5 }
+          }
+          className="absolute inset-x-4 inset-y-2 rounded-full blur-2xl"
+          style={{
+            background:
+              progress >= 2 / 3
+                ? 'radial-gradient(circle, rgba(212,175,55,0.48) 0%, rgba(244,239,225,0.22) 55%, transparent 78%)'
+                : progress >= 1 / 3
+                ? 'radial-gradient(circle, rgba(236,242,248,0.42) 0%, rgba(200,162,74,0.14) 60%, transparent 80%)'
+                : isDark
+                ? 'radial-gradient(circle, rgba(164,185,175,0.22) 0%, transparent 75%)'
+                : 'radial-gradient(circle, rgba(200,185,150,0.28) 0%, transparent 75%)',
+          }}
+        />
+
+        {/* Continuous serene organic floating drift */}
+        <motion.div
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : {
+                  y: [0, -4.5, 0, -2.5, 0],
+                  x: [0, 2.5, 0, -2.5, 0],
+                }
+          }
+          transition={{ duration: 8.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="relative w-full h-full flex items-center justify-center"
+        >
+          {/* Imperative tap pulse — NEVER remounts DOM node */}
+          <motion.img
+            src={HEART_PURIFICATION_ASSETS.cloud}
+            alt={isAr ? 'غيمة الرحمة — اللهم تب علينا لنتوب' : 'Cloud of Mercy'}
+            draggable={false}
+            animate={cloudPulseControls}
+            className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,61,46,0.12)] transition-[filter] duration-500 will-change-transform"
+            style={{ filter: washStyles.cloudFilter }}
+          />
+        </motion.div>
+
+        {/* Falling Luminous Crystal Mercy Droplets (gravity fall: 0ms -> 320ms) */}
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 -translate-x-1/2 bottom-[6px] w-8 h-[72px] overflow-visible pointer-events-none z-30"
+        >
+          {/* Delicate ambient condensation bead at base of cloud */}
+          {!isComplete && (
+            <motion.div
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { opacity: [0.3, 0.68, 0.3], scale: [0.9, 1.06, 0.9] }
+              }
+              transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute left-1/2 -translate-x-1/2 top-0 w-2 h-2.5 rounded-full"
+              style={{
+                background:
+                  progress >= 2 / 3
+                    ? 'radial-gradient(circle at 35% 30%, #FFFDF5 0%, #F2D27A 65%, rgba(200,162,74,0.22) 100%)'
+                    : 'radial-gradient(circle at 35% 30%, #FFFFFF 0%, #D9E8F2 65%, rgba(192,196,200,0.18) 100%)',
+              }}
+            />
+          )}
+
+          <AnimatePresence>
+            {droplets.map((drop) => (
+              <motion.svg
+                key={drop.id}
+                viewBox="0 0 24 34"
+                initial={{ y: -2, opacity: 0.15, scaleX: 0.7, scaleY: 0.72 }}
+                animate={{
+                  y: [0, 14, 54],
+                  opacity: [0.92, 1, 0.95],
+                  scaleX: [0.88, 0.82, 1.08],
+                  scaleY: [0.92, 1.24, 0.84],
+                }}
+                exit={{ opacity: 0, scale: 0.35, transition: { duration: 0.09 } }}
+                transition={{
+                  duration: HEART_TAP_TIMING.DROPLET_IMPACT_MS / 1000,
+                  ease: [0.42, 0, 0.92, 0.96],
+                }}
+                className="absolute left-1/2 -translate-x-1/2 top-0 w-4 h-6 drop-shadow-[0_4px_8px_rgba(148,186,214,0.45)]"
+              >
+                <defs>
+                  <radialGradient id={`drop-grad-${drop.id}`} cx="38%" cy="32%" r="68%">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+                    <stop
+                      offset="48%"
+                      stopColor={progress >= 2 / 3 ? '#F7E3A8' : '#DCECF7'}
+                      stopOpacity="0.92"
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor={progress >= 2 / 3 ? '#C8A24A' : '#8EB0C9'}
+                      stopOpacity="0.76"
+                    />
+                  </radialGradient>
+                </defs>
+                <path
+                  d="M12 2 C12 2 21 15.2 21 22.2 C21 27.4 16.97 31.6 12 31.6 C7.03 31.6 3 27.4 3 22.2 C3 15.2 12 2 12 2 Z"
+                  fill={`url(#drop-grad-${drop.id})`}
+                  stroke="rgba(255,255,255,0.78)"
+                  strokeWidth="0.9"
+                />
+                <ellipse
+                  cx="9.2"
+                  cy="20.2"
+                  rx="2.2"
+                  ry="4.2"
+                  transform="rotate(-14 9.2 20.2)"
+                  fill="rgba(255,255,255,0.88)"
+                />
+              </motion.svg>
+            ))}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+
+      {/* ================================================================= */}
+      {/* 2. PIXEL-ALIGNED 3-STAGE HEART + NATURAL EARTH ABSORPTION         */}
+      {/* ================================================================= */}
+      <div className="relative w-full flex flex-col items-center -mt-1">
+        {/* Entrance bloom: Heart starts small and grows smoothly into place */}
+        <motion.div
+          initial={
+            prefersReducedMotion
+              ? { scale: 1, opacity: 1, y: 0 }
+              : { scale: 0.34, opacity: 0, y: 18 }
+          }
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{
+            type: 'spring',
+            stiffness: 115,
+            damping: 17,
+            mass: 0.95,
+          }}
+          className="relative z-20"
+        >
+          {/* Pure Framer Motion Interactive Heart Button — ZERO rectangular tap box! */}
+          <button
+            type="button"
+            onClick={onTapHeart}
+            {...tapZonePointerHandlers}
+            aria-label={isAr ? 'عد الاستغفار وتطهير القلب' : 'Count and purify heart'}
+            className="zahed-motion-surface relative w-[146px] h-[184px] sm:w-[160px] sm:h-[202px] flex items-center justify-center cursor-pointer touch-manipulation bg-transparent border-0 p-0"
+          >
+            {/* Radiant golden sanctuary aura behind heart */}
+            <motion.div
+              aria-hidden="true"
+              animate={{
+                opacity: isComplete
+                  ? [0.62, 0.9, 0.62]
+                  : progress >= 2 / 3
+                  ? 0.24 + ((progress - 2 / 3) / (1 / 3)) * 0.44
+                  : progress >= 1 / 3
+                  ? 0.14
+                  : 0,
+                scale: isComplete && !prefersReducedMotion ? [0.97, 1.07, 0.97] : 1,
+              }}
+              transition={
+                isComplete && !prefersReducedMotion
+                  ? { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
+                  : { duration: 0.5 }
+              }
+              className="pointer-events-none absolute -inset-5 rounded-full blur-2xl"
+              style={{
+                background:
+                  progress >= 2 / 3
+                    ? 'radial-gradient(circle, rgba(212,175,55,0.5) 0%, rgba(16,185,129,0.14) 55%, transparent 75%)'
+                    : 'radial-gradient(circle, rgba(210,220,230,0.34) 0%, transparent 72%)',
+              }}
+            />
+
+            {/* Crown impact soft glistening mist (fires at t=320ms right as real water drop plays) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-[12px] w-16 h-10 z-30 overflow-visible"
+            >
+              <AnimatePresence>
+                {washWaves.map((s) => (
+                  <motion.div key={s.id} className="relative w-full h-full">
+                    <motion.span
+                      initial={{ scale: 0.25, opacity: 0.72 }}
+                      animate={{ scale: 1.5, opacity: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.46, ease: 'easeOut' }}
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-4 rounded-full blur-[2px]"
+                      style={{
+                        background:
+                          progress >= 2 / 3
+                            ? 'radial-gradient(circle, rgba(255,244,200,0.85) 0%, transparent 72%)'
+                            : 'radial-gradient(circle, rgba(235,246,255,0.88) 0%, transparent 72%)',
+                      }}
+                    />
+                    {[-11, 0, 11].map((dx, i) => (
+                      <motion.span
+                        key={i}
+                        initial={{ x: 0, y: 0, opacity: 0.9, scale: 0.85 }}
+                        animate={{
+                          x: dx,
+                          y: i === 1 ? -9 : -6,
+                          opacity: 0,
+                          scale: 0.25,
+                        }}
+                        transition={{ duration: 0.38, ease: 'easeOut' }}
+                        className="absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full"
+                        style={{
+                          backgroundColor: progress >= 2 / 3 ? '#F7DD8D' : '#EBF5FC',
+                        }}
+                      />
+                    ))}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+
+            {/* Calm gentle idle breathing */}
+            <motion.div
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { scale: isComplete ? [1, 1.018, 1] : [1, 1.01, 1] }
+              }
+              transition={{ duration: isComplete ? 3.4 : 4.6, repeat: Infinity, ease: 'easeInOut' }}
+              className="relative w-full h-full"
+            >
+              {/* Imperative Lub-Dub Heartbeat Motion Container (synced at t=540ms with real heartbeat audio!) */}
+              <motion.div
+                animate={heartBeatControls}
+                className="relative w-full h-full drop-shadow-[0_14px_22px_rgba(15,35,28,0.22)] will-change-transform"
+              >
+                {/* Layer 1 (Base): Matte Charcoal Black Heart */}
+                <img
+                  src={HEART_PURIFICATION_ASSETS.heartBlack}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+                />
+
+                {/* Layer 2: Polished Metallic Silver Heart (0% -> 33.3%) */}
+                <img
+                  src={HEART_PURIFICATION_ASSETS.heartSilver}
+                  alt=""
+                  draggable={false}
+                  style={silverLayerStyle}
+                  className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-[opacity] duration-500"
+                />
+
+                {/* Layer 3: Radiant Brushed Gold Heart (66.6% -> 100%) */}
+                <img
+                  src={HEART_PURIFICATION_ASSETS.heartGold}
+                  alt=""
+                  draggable={false}
+                  style={goldLayerStyle}
+                  className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-[opacity] duration-500"
+                />
+
+                {/* Liquid Water Wash Veil gliding smoothly down the heart surface on EVERY droplet impact! */}
+                {!prefersReducedMotion && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none overflow-hidden"
+                    style={heartSilhouetteMaskStyle}
+                  >
+                    {/* Middle-third continuous soft silver polish sheen */}
+                    {washStyles.isMiddleThird && (
+                      <motion.div
+                        animate={{ y: ['-110%', '135%'] }}
+                        transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute inset-x-0 top-0 h-1/2"
+                        style={{
+                          opacity: 0.22 + washStyles.silverPolishStrength * 0.24,
+                          background:
+                            'linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.68) 50%, transparent 100%)',
+                        }}
+                      />
+                    )}
+
+                    {/* Per-droplet washing sheen gliding smoothly from crown to tip (320ms -> 760ms) */}
+                    <AnimatePresence>
+                      {washWaves.map((w) => (
+                        <motion.div
+                          key={w.id}
+                          initial={{ y: '-65%', opacity: 0.72 }}
+                          animate={{ y: '125%', opacity: [0.65, 0.55, 0] }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.46, ease: [0.22, 0.65, 0.36, 1] }}
+                          className="absolute inset-x-0 top-0 h-[56%]"
+                          style={{
+                            background:
+                              progress >= 2 / 3
+                                ? 'linear-gradient(180deg, transparent 0%, rgba(255,244,196,0.72) 48%, rgba(212,175,55,0.25) 72%, transparent 100%)'
+                                : 'linear-gradient(180deg, transparent 0%, rgba(240,249,255,0.76) 48%, rgba(190,220,242,0.24) 72%, transparent 100%)',
+                          }}
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+
+            {/* Run-off water drop sliding off bottom apex of heart down to the earth (620ms -> 840ms) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[-18px] w-6 h-10 overflow-visible z-30"
+            >
+              <AnimatePresence>
+                {runoffDrops.map((rd) => (
+                  <motion.span
+                    key={rd.id}
+                    initial={{ y: -8, opacity: 0.85, scaleX: 0.75, scaleY: 1.15 }}
+                    animate={{ y: 20, opacity: [0.88, 0.9, 0], scaleX: [0.75, 0.9, 1.3], scaleY: [1.15, 1.05, 0.45] }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.21, ease: [0.45, 0, 0.95, 0.95] }}
+                    className="absolute left-1/2 -translate-x-1/2 top-0 w-2 h-3 rounded-full"
+                    style={{
+                      background:
+                        progress >= 2 / 3
+                          ? 'radial-gradient(circle at 35% 30%, #FFFDF2, #D4AF37 85%)'
+                          : 'radial-gradient(circle at 35% 30%, #FFFFFF, #9EC1DA 85%)',
+                    }}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
+          </button>
+        </motion.div>
+
+        {/* ================================================================= */}
+        {/* 3. NATURAL EARTH / SAND WATER ABSORPTION (ZERO drawn circles!)    */}
+        {/* Soft organic damp-sand soaking & warm ground shadow               */}
+        {/* ================================================================= */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none relative w-[290px] sm:w-[330px] h-[54px] -mt-[18px] z-10 flex items-center justify-center overflow-visible"
+        >
+          {/* Soft ambient natural contact shadow beneath the floating heart */}
+          <div
+            className="absolute w-[180px] h-[28px] rounded-full blur-xl transition-opacity duration-500"
+            style={{
+              background: isDark
+                ? 'radial-gradient(ellipse at center, rgba(2, 16, 12, 0.72) 0%, rgba(16, 62, 48, 0.22) 55%, transparent 78%)'
+                : 'radial-gradient(ellipse at center, rgba(132, 114, 78, 0.28) 0%, rgba(172, 152, 112, 0.12) 56%, transparent 78%)',
+            }}
+          />
+
+          {/* Natural earth/sand soaking bloom when each water drop lands off the heart tip */}
+          <AnimatePresence>
+            {earthSoaks.map((soak) => (
+              <motion.div
+                key={soak.id}
+                className="absolute inset-0 flex items-center justify-center"
+              >
+                {/* 1) Organic damp-earth absorption patch (softly darkens & drinks water into sand, then dries smoothly) */}
+                <motion.div
+                  initial={{ scaleX: 0.14, scaleY: 0.18, opacity: 0.05 }}
+                  animate={{
+                    scaleX: [0.18, 0.72, 1.08],
+                    scaleY: [0.22, 0.78, 1.04],
+                    opacity: [0.1, 0.72, 0],
+                  }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 1.45, times: [0, 0.34, 1], ease: [0.16, 0.84, 0.44, 1] }}
+                  className="absolute w-[210px] h-[38px] rounded-[50%] blur-[9px]"
+                  style={{
+                    background: isDark
+                      ? progress >= 2 / 3
+                        ? 'radial-gradient(ellipse at center, rgba(212,175,55,0.42) 0%, rgba(16,115,82,0.28) 46%, transparent 76%)'
+                        : 'radial-gradient(ellipse at center, rgba(160,196,184,0.34) 0%, rgba(14,76,58,0.24) 48%, transparent 76%)'
+                      : progress >= 2 / 3
+                      ? 'radial-gradient(ellipse at center, rgba(176,142,66,0.46) 0%, rgba(196,172,118,0.24) 48%, transparent 76%)'
+                      : 'radial-gradient(ellipse at center, rgba(138,120,86,0.44) 0%, rgba(168,150,114,0.22) 48%, transparent 76%)',
+                  }}
+                />
+
+                {/* 2) Subtle wet-sand specular gleam at the impact spot that vanishes as the earth drinks it */}
+                <motion.div
+                  initial={{ scaleX: 0.1, scaleY: 0.14, opacity: 0.78 }}
+                  animate={{
+                    scaleX: [0.12, 0.56, 0.92],
+                    scaleY: [0.16, 0.52, 0.85],
+                    opacity: [0.75, 0.32, 0],
+                  }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.88, ease: [0.2, 0.8, 0.3, 1] }}
+                  className="absolute w-[124px] h-[22px] rounded-[50%] blur-[5px]"
+                  style={{
+                    background:
+                      progress >= 2 / 3
+                        ? 'radial-gradient(ellipse at center, rgba(255,244,205,0.75) 0%, rgba(212,175,55,0.18) 55%, transparent 78%)'
+                        : isDark
+                        ? 'radial-gradient(ellipse at center, rgba(220,242,248,0.52) 0%, transparent 72%)'
+                        : 'radial-gradient(ellipse at center, rgba(255,253,246,0.85) 0%, rgba(212,198,166,0.22) 55%, transparent 78%)',
+                  }}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* 4. SLEEK CURVED GOLDEN PROGRESS ARC & COUNTER                     */}
+      {/* ================================================================= */}
+      <div className="relative w-full max-w-[300px] flex flex-col items-center -mt-0.5 z-20">
+        <div
+          className={`text-base sm:text-lg font-extrabold tracking-tight tabular-nums leading-none mb-0.5 ${
+            isDark ? 'text-[#F7E3AC]' : 'text-[#0F3D2E]'
+          }`}
+        >
+          {countDirection === 'down' ? (
+            <>
+              {formatCountDigits(remaining, isAr)}{' '}
+              <span className="text-xs sm:text-sm font-bold opacity-80">
+                {isAr ? 'متبقي من' : 'left of'}
+              </span>{' '}
+              {formatCountDigits(targetCount, isAr)}
+            </>
+          ) : (
+            <>
+              {formatCountDigits(currentCount, isAr)}{' '}
+              <span className="text-xs sm:text-sm font-bold opacity-80">{ofWord}</span>{' '}
+              {formatCountDigits(targetCount, isAr)}
+            </>
+          )}
+        </div>
+
+        <svg viewBox="0 0 280 42" className="w-[238px] sm:w-[260px] h-[36px] overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="zahed-gold-arc-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#E9CC7A" />
+              <stop offset="50%" stopColor="#C8A24A" />
+              <stop offset="100%" stopColor="#B0862B" />
+            </linearGradient>
+            <radialGradient id="zahed-gold-knob" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#FFF5CC" />
+              <stop offset="55%" stopColor="#D4AF37" />
+              <stop offset="100%" stopColor="#8F691A" />
+            </radialGradient>
+          </defs>
+
+          <path
+            d="M 30 14 Q 140 44 250 14"
+            fill="none"
+            stroke={isDark ? 'rgba(200, 162, 74, 0.24)' : 'rgba(184, 156, 98, 0.30)'}
+            strokeWidth="5.5"
+            strokeLinecap="round"
+          />
+
+          <motion.path
+            d={arcMetrics.pathD}
+            fill="none"
+            stroke="url(#zahed-gold-arc-fill)"
+            strokeWidth="6"
+            strokeLinecap="round"
+            initial={false}
+            animate={{ pathLength: progress }}
+            transition={{ type: 'spring', stiffness: 140, damping: 24 }}
+            style={{
+              filter: isComplete
+                ? 'drop-shadow(0 0 8px rgba(212,175,55,0.65))'
+                : 'drop-shadow(0 2px 4px rgba(176,134,43,0.3))',
+            }}
+          />
+
+          <motion.circle
+            cx={arcMetrics.knobX}
+            cy={arcMetrics.knobY}
+            r="6.2"
+            fill="url(#zahed-gold-knob)"
+            stroke={isDark ? '#0B2B22' : '#FAF5E8'}
+            strokeWidth="2"
+            animate={{ cx: arcMetrics.knobX, cy: arcMetrics.knobY }}
+            transition={{ type: 'spring', stiffness: 140, damping: 24 }}
+            style={{ filter: 'drop-shadow(0 2px 5px rgba(168,125,35,0.55))' }}
+          />
+        </svg>
+
+        <div
+          className={`text-xs font-bold -mt-1 tabular-nums ${
+            isComplete
+              ? isDark
+                ? 'text-emerald-300'
+                : 'text-emerald-700'
+              : isDark
+              ? 'text-[#C8B88C]'
+              : 'text-[#6A5A37]'
+          }`}
+        >
+          {isComplete
+            ? completedWord
+            : countDirection === 'down'
+            ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(currentCount, isAr)}`
+            : `${remainingWord} ${formatCountDigits(remaining, isAr)}`}
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* 5. FLOATING CRYSTALLINE EMERALD-JADE COMPLETION BANNER (At 100%)  */}
+      {/*    Floats centered directly OVER the Cloud & Heart on mobile!     */}
+      {/* ================================================================= */}
+      <AnimatePresence>
+        {isComplete && showCompletionBanner && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-40 flex items-center justify-center px-1.5 py-2"
+          >
+            {/* Soft radial glass veil framing the golden heart glow underneath */}
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 rounded-[28px] backdrop-blur-[3px] ${
+                isDark ? 'bg-[#051B14]/52' : 'bg-[#F4EFE1]/48'
+              }`}
+            />
+
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              dir={isAr ? 'rtl' : 'ltr'}
+              className="relative z-10 w-full max-w-[356px] rounded-3xl p-[1.5px] overflow-hidden"
+              style={{
+                background:
+                  'linear-gradient(135deg, #34D399 0%, #D4AF37 38%, #E5E7EB 65%, #10B981 100%)',
+                boxShadow:
+                  '0 18px 46px rgba(15, 61, 46, 0.38), 0 0 32px rgba(52, 211, 153, 0.34)',
+              }}
+            >
+              <div
+                className={`relative rounded-[22.5px] px-4 py-4 backdrop-blur-xl overflow-hidden text-center ${
+                  isDark
+                    ? 'bg-[#082B21]/95 text-[#FAF4E3]'
+                    : 'bg-[#F8FCF9]/95 text-[#0F3D2E]'
+                }`}
+              >
+                {!prefersReducedMotion && (
+                  <motion.div
+                    aria-hidden="true"
+                    animate={{ x: ['-120%', '140%'] }}
+                    transition={{ duration: 3.6, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.28) 42%, rgba(212,175,55,0.22) 58%, transparent 100%)',
+                    }}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={onDismissCompletion}
+                  aria-label={isAr ? 'إخفاء الرسالة' : 'Dismiss'}
+                  className={`zahed-motion-surface absolute top-2.5 ${isAr ? 'left-2.5' : 'right-2.5'} p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isDark
+                      ? 'text-emerald-200/80 hover:bg-white/10'
+                      : 'text-[#0F3D2E]/65 hover:bg-[#0F3D2E]/10'
+                  }`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold tracking-wide text-emerald-500 dark:text-emerald-300 mb-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'أتممت ورد التطهير بحمد الله' : 'Purification Wird Complete'}</span>
+                </div>
+
+                <p
+                  dir="rtl"
+                  className={`font-arabic text-base sm:text-lg font-bold leading-relaxed ${
+                    isDark ? 'text-[#FFF7DF]' : 'text-[#0F3D2E]'
+                  }`}
+                >
+                  رَبِّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ
+                </p>
+                <p
+                  dir="rtl"
+                  className={`font-arabic text-xs sm:text-sm font-semibold mt-1.5 leading-relaxed ${
+                    isDark ? 'text-[#D6E8DF]' : 'text-[#285A48]'
+                  }`}
+                >
+                  رَبِّ اغْفِرْ وَارْحَمْ وَأَنْتَ خَيْرُ الرَّاحِمِينَ
+                </p>
+
+                <div className="mt-3.5 flex items-center justify-center gap-2.5">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={onRepeat}
+                    className={`zahed-motion-surface inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-[#0F3D2E] border-[#C8A24A]/65 text-[#F6E2A6] hover:bg-[#15503D]'
+                        : 'bg-[#F4EFE1] border-[#C8A24A]/75 text-[#0F3D2E] hover:bg-[#EDE4CD]'
+                    }`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إعادة الورد' : 'Repeat'}</span>
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={onNextDhikr}
+                    className="zahed-motion-surface inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold border border-[#34D399]/70 bg-gradient-to-b from-[#135942] to-[#0F3D2E] text-[#FFF9E6] shadow-[0_6px_16px_rgba(16,185,129,0.3)] hover:brightness-110 transition-all cursor-pointer"
+                  >
+                    <span>{isAr ? 'الذكر التالي' : 'Next Dhikr'}</span>
+                    <ChevronLeft className={`w-3.5 h-3.5 ${isAr ? '' : 'rotate-180'}`} />
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};

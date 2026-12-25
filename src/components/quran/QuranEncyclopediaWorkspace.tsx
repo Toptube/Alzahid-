@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  BookmarkCheck,
   BookOpen,
   CalendarCheck,
   Download,
+  Flame,
   GitBranch,
   GraduationCap,
   Home,
@@ -156,6 +159,56 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
         ? ui.indexTitle
         : ui.thematicTitle;
 
+  const savedReadingSnapshot = useMemo(() => {
+    try {
+      const storedPage = Number(localStorage.getItem('zahid_mushaf_page_v1')) || 1;
+      const clampedPage = storedPage >= 1 && storedPage <= 604 ? storedPage : 1;
+      const rawKhatmah = localStorage.getItem('zahid_mushaf_khatmah_v1');
+      let pagesReadToday = 0;
+      let dailyGoalPages = 20;
+      let totalRead = 0;
+      let streakDays = 0;
+      if (rawKhatmah) {
+        const parsed = JSON.parse(rawKhatmah) as {
+          todayDate?: string;
+          pagesReadToday?: number;
+          dailyGoalPages?: number;
+          pagesRead?: number[];
+          streakDays?: number;
+        };
+        const todayStr = new Date().toISOString().slice(0, 10);
+        pagesReadToday = parsed.todayDate === todayStr ? Number(parsed.pagesReadToday) || 0 : 0;
+        dailyGoalPages = Math.max(1, Number(parsed.dailyGoalPages) || 20);
+        totalRead = Array.isArray(parsed.pagesRead) ? parsed.pagesRead.length : 0;
+        streakDays = Number(parsed.streakDays) || 0;
+      }
+      return {
+        lastPage: clampedPage,
+        pagesReadToday,
+        dailyGoalPages,
+        totalRead,
+        streakDays,
+        dailyPct: Math.min(100, Math.round((pagesReadToday / dailyGoalPages) * 100)),
+      };
+    } catch {
+      return {
+        lastPage: 1,
+        pagesReadToday: 0,
+        dailyGoalPages: 20,
+        totalRead: 0,
+        streakDays: 0,
+        dailyPct: 0,
+      };
+    }
+    // Re-read whenever user returns to the hub from the Mushaf
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
+
+  const toArDigits = (val: number) =>
+    isAr
+      ? String(val).replace(/\d/g, (d) => ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'][Number(d)] ?? d)
+      : String(val);
+
   if (viewMode === 'hub') {
     const gatewayCards = [
       {
@@ -236,6 +289,74 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
             {ui.subtitle}
           </p>
         </section>
+
+        {/* Auto-Saved Reading Position + Daily Wird Progress Strip */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+        >
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1.5 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                <BookmarkCheck className="w-4 h-4 shrink-0" />
+                <span>
+                  {isAr
+                    ? `آخر موضع محفوظ: صفحة ${toArDigits(savedReadingSnapshot.lastPage)} من ٦٠٤`
+                    : `Last saved position: Page ${savedReadingSnapshot.lastPage} of 604`}
+                </span>
+              </span>
+              {savedReadingSnapshot.streakDays > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold tabular-nums">
+                  <Flame className="w-3 h-3 shrink-0" />
+                  <span>
+                    {isAr
+                      ? `${toArDigits(savedReadingSnapshot.streakDays)} يوم متتالي`
+                      : `${savedReadingSnapshot.streakDays}d streak`}
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
+                <span>
+                  {isAr ? 'الورد اليومي للقراءة' : 'Daily Reading Wird'}
+                </span>
+                <span className="tabular-nums text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  {isAr
+                    ? `${toArDigits(savedReadingSnapshot.pagesReadToday)} / ${toArDigits(savedReadingSnapshot.dailyGoalPages)} صفحة`
+                    : `${savedReadingSnapshot.pagesReadToday} / ${savedReadingSnapshot.dailyGoalPages} pages`}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-[var(--border-hairline)] overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${savedReadingSnapshot.dailyPct}%` }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full rounded-full"
+                  style={{
+                    background:
+                      savedReadingSnapshot.dailyPct >= 100
+                        ? 'linear-gradient(90deg, #10b981, #34d399)'
+                        : 'linear-gradient(90deg, #0f3d2e, #c8a24a)',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openMushafAtPage(savedReadingSnapshot.lastPage)}
+            className="zahed-motion-surface shrink-0 px-4 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border border-[var(--zahed-gold)]/70 text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer shadow-sm"
+          >
+            <BookOpen className="w-4 h-4 shrink-0 text-[var(--zahed-gold)]" />
+            <span>{isAr ? 'متابعة القراءة' : 'Continue Reading'}</span>
+            <ForwardArrow className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        </motion.section>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {gatewayCards.map((card) => {

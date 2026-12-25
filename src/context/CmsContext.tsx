@@ -49,8 +49,7 @@ import type {
   RightsStatus,
 } from '../types/zahed';
 
-export const DEFAULT_HERO_MANIFESTO_BG_SRC =
-  '/assets/aistudio/hero_manifesto_bg.webp';
+export const DEFAULT_HERO_MANIFESTO_BG_SRC = `${import.meta.env.BASE_URL}assets/aistudio/hero_manifesto_bg.webp`;
 
 export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   petrol: '#123b46',

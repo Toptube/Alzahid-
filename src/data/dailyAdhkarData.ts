@@ -408,6 +408,16 @@ export const MORNING_YASIN_EXTRAS: HisnAdhkarItem[] = [
 // ============================================================================
 // TAB 2: EVENING ADHKAR (أذكار المساء — 23 أذكار كاملة بالتعديلات الشرعية الدقيقة)
 // ============================================================================
+const LOCAL_AUDIO_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+const makeEveningAudioUrls = (localFile: string): Record<AdhkarReciterId, string> => {
+  const src = `${LOCAL_AUDIO_BASE}${localFile}?v=2`;
+  return {
+    afasy: src,
+    jibril: src,
+    shaarawy: src,
+  };
+};
+
 export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((item) => {
   if (item.id === 'morning-05-mulk') {
     return {
@@ -417,6 +427,7 @@ export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((it
       arabicText:
         'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ',
       textEn: 'We have reached the evening and unto Allah belongs all sovereignty and praise...',
+      audioUrls: makeEveningAudioUrls('evening-05-mulk.mp3'),
     };
   }
   if (item.id === 'morning-06-bika') {
@@ -428,6 +439,7 @@ export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((it
       titleEn: 'By You We Enter the Evening',
       arabicText: 'اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ',
       textEn: 'O Allah, by Your leave we have reached the evening and by Your leave we reach the morning, and unto You is our return.',
+      audioUrls: makeEveningAudioUrls('evening-06-bika.mp3'),
     };
   }
   if (item.id === 'morning-08-ushhiduka') {
@@ -438,6 +450,7 @@ export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((it
       arabicText:
         'اللَّهُمَّ إِنِّي أَمْسَيْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ',
       textEn: 'O Allah, verily I have reached the evening and call on You, the bearers of Your Throne, and all creation to witness...',
+      audioUrls: makeEveningAudioUrls('evening-08-ushhiduka.mp3'),
     };
   }
   if (item.id === 'morning-09-nimah') {
@@ -450,6 +463,7 @@ export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((it
       textEn: 'O Allah, whatever blessing has reached me or any of Your creation this evening is from You alone.',
       virtueAndSource: 'الفضل: من قالها حين يمسي فقد أدى شكر ليلته. (رواه أبو داود والنسائي)',
       virtueAndSourceEn: 'He has fulfilled his gratitude for that night.',
+      audioUrls: makeEveningAudioUrls('evening-09-nimah.mp3'),
     };
   }
   if (item.id === 'morning-17-fitrah') {
@@ -460,6 +474,7 @@ export const EVENING_ADHKAR_DATA: HisnAdhkarItem[] = MORNING_ADHKAR_DATA.map((it
       arabicText:
         'أَمْسَيْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ',
       textEn: 'We have entered the evening upon the natural religion of Islam...',
+      audioUrls: makeEveningAudioUrls('evening-17-fitrah.mp3'),
     };
   }
   if (item.id === 'morning-19-ilman') {

@@ -1,17 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell,
+  Award,
   BookOpen,
   ChevronDown,
   Clock,
-  Compass,
   Home,
   Loader2,
-  LocateFixed,
-  MapPin,
-  Search,
+  Moon,
+  MoonStar,
   Settings,
-  Smartphone,
+  ShieldCheck,
+  Sparkles,
   Square,
   Volume2,
   X,
@@ -20,43 +19,34 @@ import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
 import { ADHKAR_RECITER_META, type AdhkarReciterId } from '../../data/dailyAdhkarData';
-import {
-  CALC_METHODS,
-  detectUserLocationSmart,
-  loadSavedPrayerLocation,
-  PRAYER_CITIES,
-  savePrayerLocation,
-  type CalcMethodId,
-  type SavedPrayerLocation,
-} from '../../lib/prayerTimesService';
+import { openPermissionsSetupWizard } from '../WorshipOnboardingModal';
 import {
   ADHAN_VOICES,
   FAJR_ADHAN_VOICES,
-  getWorshipNotificationPermission,
   IQAMAH_VOICES,
   loadWorshipPrefs,
   playAdhanVoice,
   playFajrAdhanVoice,
   playIqamahVoice,
   playPostAdhanDua,
-  requestWorshipNotificationPermission,
-  requestWorshipWakeLock,
   saveWorshipPrefs,
-  showWorshipBackgroundNotification,
+  startBackgroundAdhkarPlaylist,
   stopAdhanAudio,
   subscribeWorshipAudioState,
-  unlockAudioContext,
+  unlockWorshipBackgroundAudio,
   type AdhanVoiceId,
   type FajrAdhanVoiceId,
   type IqamahAlertMode,
   type IqamahVoiceId,
   type PrayerAlertKey,
   type WorshipAudioUiState,
-  type WorshipNotificationPermission,
   type WorshipPreferences,
 } from '../../lib/worshipAudioEngine';
-import { enableBackgroundWorkerAndNotifications } from '../../lib/backgroundWorkerService';
 import { WorshipBottomNavBar, type WorshipNavTab } from './WorshipBottomNavBar';
+import { DailyAchievementModal } from './DailyAchievementModal';
+import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
+import { FastingRamadanSanctuaryModal } from './FastingRamadanSanctuaryModal';
+import { getHijriFastingStatus } from '../../lib/ramadanFastingEngine';
 
 const HOME_ARIA: Record<AppLocale, string> = {
   ar: 'الرئيسية',
@@ -117,7 +107,7 @@ export const OrnateSanctuaryCartouche: React.FC<{
 
       {/* Main Crisp Emerald-Gold Plaque — strictly single-line & proportional */}
       <div
-        className={`relative inline-flex items-center justify-center px-4 sm:px-7 py-1 sm:py-1.5 rounded-2xl border-[1.5px] min-w-[148px] sm:min-w-[205px] max-w-[calc(100vw-7.25rem)] sm:max-w-[360px] shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
+        className={`relative inline-flex items-center justify-center px-3.5 sm:px-7 py-1 sm:py-1.5 rounded-2xl border-[1.5px] min-w-[132px] sm:min-w-[205px] max-w-[calc(100vw-10.5rem)] sm:max-w-[340px] shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
           isDark
             ? 'bg-gradient-to-b from-[#134636] via-[#0d3428] to-[#08221a] border-[#e6c26e]'
             : 'bg-gradient-to-b from-[#fffdf7] via-[#f7edd6] to-[#eadbc0] border-[#a88233]'
@@ -227,8 +217,166 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
 }) => {
   const { theme, navigate, locale } = useApp();
   const isDark = theme === 'dark';
+  const isAr = locale === 'ar';
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
   const homeLabel = HOME_ARIA[locale] || HOME_ARIA.en;
+
+  const [achievementOpen, setAchievementOpen] = useState(false);
+  const [preSleepOpen, setPreSleepOpen] = useState(false);
+  const [fastingOpen, setFastingOpen] = useState(false);
+  const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
+  const [clockTick, setClockTick] = useState(() => Date.now());
+  const [dismissedReminderId, setDismissedReminderId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('zahed_dismissed_blessed_reminder');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const onPrefsChanged = () => setPrefs(loadWorshipPrefs());
+    const onOpenRamadan = () => setFastingOpen(true);
+    window.addEventListener('zahed:worship-prefs-changed', onPrefsChanged);
+    window.addEventListener('zahed:open-ramadan-sanctuary', onOpenRamadan);
+    const intervalId = window.setInterval(() => setClockTick(Date.now()), 60_000);
+    return () => {
+      window.removeEventListener('zahed:worship-prefs-changed', onPrefsChanged);
+      window.removeEventListener('zahed:open-ramadan-sanctuary', onOpenRamadan);
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const fastingStatus = useMemo(
+    () => getHijriFastingStatus(new Date(clockTick), prefs.manualFastingTodayDate),
+    [clockTick, prefs.manualFastingTodayDate]
+  );
+
+  const activeBlessedReminder = useMemo(() => {
+    const now = new Date(clockTick);
+    const day = now.getDay(); // 5 = Friday
+    const totalMinutes = now.getHours() * 60 + now.getMinutes();
+
+    if (day === 5 && totalMinutes >= 6 * 60 && totalMinutes < 15 * 60 + 30 && prefs.fridayKahfReminder) {
+      return {
+        id: 'friday-kahf',
+        text: isAr
+          ? 'نور ما بين الجمعتين — لا تنسَ قراءة سورة الكهف اليوم'
+          : 'Light between two Fridays — read Surah Al-Kahf today',
+        cta: isAr ? 'اقرأ الكهف' : 'Read Al-Kahf',
+        action: () => {
+          try {
+            localStorage.setItem('zahid_mushaf_page_v1', '293');
+          } catch {
+            // ignore
+          }
+          navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+        },
+      };
+    }
+
+    if (day === 5 && totalMinutes >= 15 * 60 + 30 && totalMinutes <= 19 * 60 && prefs.fridayResponseHourReminder) {
+      return {
+        id: 'friday-response',
+        text: isAr
+          ? 'ساعة الاستجابة قبل مغرب الجمعة — اغتنمها بالدعاء'
+          : 'Hour of Acceptance before Friday Maghrib — make dua now',
+        cta: isAr ? 'الأدعية' : 'Duas',
+        action: () => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' }),
+      };
+    }
+
+    if (
+      activeTab !== 'adhkar' &&
+      totalMinutes >= 4 * 60 + 30 &&
+      totalMinutes <= 9 * 60 &&
+      prefs.smartMorningAdhkarReminder
+    ) {
+      return {
+        id: 'smart-morning',
+        text: isAr
+          ? 'وقت أذكار الصباح — حصّن يومك بذكر الله'
+          : 'Morning Adhkar time — fortify your day with remembrance',
+        cta: isAr ? 'الأذكار' : 'Adhkar',
+        action: () => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' }),
+      };
+    }
+
+    if (
+      activeTab !== 'adhkar' &&
+      totalMinutes >= 15 * 60 + 30 &&
+      totalMinutes <= 19 * 60 + 30 &&
+      prefs.smartEveningAdhkarReminder
+    ) {
+      return {
+        id: 'smart-evening',
+        text: isAr
+          ? 'وقت أذكار المساء — طمئن قلبك بذكر الله'
+          : 'Evening Adhkar time — soothe your heart with remembrance',
+        cta: isAr ? 'الأذكار' : 'Adhkar',
+        action: () => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' }),
+      };
+    }
+
+    if (
+      prefs.sunnahFastingRemindersEnabled &&
+      fastingStatus.isTomorrowSunnahFasting &&
+      totalMinutes >= 19 * 60 &&
+      totalMinutes <= 23 * 60 + 55
+    ) {
+      return {
+        id: 'sunnah-fasting-eve',
+        text: isAr ? fastingStatus.tomorrowSunnahLabelAr : fastingStatus.tomorrowSunnahLabelEn,
+        cta: isAr ? 'محراب الصيام' : 'Fasting',
+        action: () => setFastingOpen(true),
+      };
+    }
+
+    return null;
+  }, [
+    clockTick,
+    activeTab,
+    isAr,
+    navigate,
+    prefs.fridayKahfReminder,
+    prefs.fridayResponseHourReminder,
+    prefs.smartMorningAdhkarReminder,
+    prefs.smartEveningAdhkarReminder,
+    prefs.sunnahFastingRemindersEnabled,
+    fastingStatus.isTomorrowSunnahFasting,
+    fastingStatus.tomorrowSunnahLabelAr,
+    fastingStatus.tomorrowSunnahLabelEn,
+  ]);
+
+  // Trigger a calm browser Notification once per day per active blessed-time reminder
+  useEffect(() => {
+    if (!activeBlessedReminder) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const now = new Date();
+    const dateStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    const notifKey = `zahed_blessed_notif_${dateStamp}_${activeBlessedReminder.id}`;
+    try {
+      if (localStorage.getItem(notifKey)) return;
+      localStorage.setItem(notifKey, '1');
+      new Notification(isAr ? 'موسوعة الزاهد الإسلامية' : 'Al-Zahid Encyclopedia', {
+        body: activeBlessedReminder.text,
+        tag: notifKey,
+      });
+    } catch {
+      // ignore notification errors in restricted contexts
+    }
+  }, [activeBlessedReminder, isAr]);
+
+  const dismissBlessedReminder = (id: string) => {
+    setDismissedReminderId(id);
+    try {
+      sessionStorage.setItem('zahed_dismissed_blessed_reminder', id);
+    } catch {
+      // ignore
+    }
+  };
 
   const btnSurface = isDark
     ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#144335]'
@@ -246,25 +394,64 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
 
       {/* Fixed Top Bar */}
       <header className="relative z-10 shrink-0 w-full max-w-5xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1 flex flex-col items-center gap-1">
-        <div className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-2">
-          {/* Start Side: Compact Home Icon */}
-          <button
-            type="button"
-            onClick={() => navigate({ view: 'home' })}
-            aria-label={homeLabel}
-            title={homeLabel}
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
-          >
-            <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-          </button>
+        <div className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1 sm:gap-2">
+          {/* Start Side: Home + Daily Achievement */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'home' })}
+              aria-label={homeLabel}
+              title={homeLabel}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
+            >
+              <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAchievementOpen(true)}
+              aria-label={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
+              title={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
+            >
+              <Award className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#d6ae55]" />
+            </button>
+          </div>
 
           {/* Center Proportional Mosque Dome Plaque */}
           <div className="min-w-0 flex justify-center">
             <OrnateSanctuaryCartouche title={title} isDark={isDark} />
           </div>
 
-          {/* End Side: Optional Extra + Settings Gear */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* End Side: Ramadan/Fasting Crescent + Pre-Sleep Sanctuary + Optional Extra + Settings Gear */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFastingOpen(true)}
+              aria-label={isAr ? 'محراب رمضان وصيام السنة' : 'Ramadan & Fasting Sanctuary'}
+              title={isAr ? 'محراب رمضان وصيام السنة' : 'Ramadan & Fasting Sanctuary'}
+              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                fastingStatus.isFastingDayActive
+                  ? 'bg-[#D4AF37]/25 border-[#F3D485]/70 text-[#F8E2A0] hover:bg-[#D4AF37]/35'
+                  : btnSurface
+              }`}
+            >
+              <Moon className="w-4 h-4 sm:w-[17px] sm:h-[17px] text-[#d6ae55]" />
+              {fastingStatus.isFastingDayActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -end-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#08241c]"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreSleepOpen(true)}
+              aria-label={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
+              title={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${btnSurface}`}
+            >
+              <MoonStar className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+            </button>
             {leftExtraButton}
             {onOpenSettings ? (
               <button
@@ -272,12 +459,12 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
                 onClick={onOpenSettings}
                 aria-label={ui.settingsTitle}
                 title={ui.settingsTitle}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${btnSurface}`}
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${btnSurface}`}
               >
                 <Settings className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
               </button>
             ) : (
-              <span className="w-9 h-9 shrink-0" aria-hidden="true" />
+              <span className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" aria-hidden="true" />
             )}
           </div>
         </div>
@@ -291,6 +478,43 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
             }`}
           >
             {subtitlePill}
+          </div>
+        )}
+
+        {/* Smart Blessed-Times Live Reminder Strip */}
+        {activeBlessedReminder && dismissedReminderId !== activeBlessedReminder.id && (
+          <div
+            className={`w-full mt-0.5 px-2.5 sm:px-3.5 py-1.5 rounded-2xl border flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold shadow-sm ${
+              isDark
+                ? 'bg-[#0d382b]/95 border-[#dfb967]/45 text-[#f7e2a8]'
+                : 'bg-[#fbf4e1]/95 border-[#b88f3b]/45 text-[#123d2e]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
+              <span className="truncate">{activeBlessedReminder.text}</span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={activeBlessedReminder.action}
+                className={`px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-[#d6ae55] text-[#09231b] hover:bg-[#e5c16c]'
+                    : 'bg-[#0f3d2e] text-[#faf1d6] hover:bg-[#17513e]'
+                }`}
+              >
+                {activeBlessedReminder.cta}
+              </button>
+              <button
+                type="button"
+                onClick={() => dismissBlessedReminder(activeBlessedReminder.id)}
+                aria-label={ui.closeBtn}
+                className="w-6 h-6 rounded-lg flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </header>
@@ -318,11 +542,28 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
       <div className="relative z-10 shrink-0">
         <WorshipBottomNavBar activeTab={activeTab} />
       </div>
+
+      <DailyAchievementModal
+        open={achievementOpen}
+        onClose={() => setAchievementOpen(false)}
+        onOpenPreSleep={() => {
+          setAchievementOpen(false);
+          setPreSleepOpen(true);
+        }}
+      />
+      <PreSleepSanctuaryModal
+        open={preSleepOpen}
+        onClose={() => setPreSleepOpen(false)}
+      />
+      <FastingRamadanSanctuaryModal
+        open={fastingOpen}
+        onClose={() => setFastingOpen(false)}
+      />
     </div>
   );
 };
 
-type SettingsSectionId = 'location' | 'adhan' | 'iqamah' | 'adhkar' | 'background';
+type SettingsSectionId = 'adhan' | 'iqamah' | 'adhkar' | 'blessed';
 
 const PRAYER_LABELS_SETTINGS: ReadonlyArray<{ key: PrayerAlertKey; ar: string; en: string }> = [
   { key: 'fajr', ar: 'الفجر', en: 'Fajr' },
@@ -333,78 +574,35 @@ const PRAYER_LABELS_SETTINGS: ReadonlyArray<{ key: PrayerAlertKey; ar: string; e
 ];
 
 /**
- * Unified Collapsible-Dropdown Worship Settings Modal shared across ALL 6 Worship Screens:
- * 1. الموقع وطريقة الحساب (GPS + City + Calc Method)
- * 2. الأذان وأذان الفجر «الصلاة خير من النوم» (Separate voice + live test)
- * 3. الإقامة ومواعيدها لكل صلاة (Muezzin Iqamah / Human Voice Reminder / Silent + per-prayer minutes)
- * 4. الأذكار والشيخ والمواعيد التلقائية (Reciter + Auto-Play Next + Yasin + Morning/Evening/Post-Prayer schedule)
- * 5. العمل في الخلفية والإشعارات (OS Notification permission + Lock-screen MediaSession info)
+ * Clean Collapsible Worship Settings Modal shared across all Worship Screens:
+ * 1. الأذان وأذان الفجر «الصلاة خير من النوم»
+ * 2. الإقامة ومواعيدها لكل صلاة
+ * 3. الأذكار والشيخ والمواعيد التلقائية
+ * (All permissions, GPS, Compass, City & Calculation Method live exclusively in the unified App Permissions Center)
  */
 export const WorshipCitySettingsModal: React.FC<{
   open: boolean;
   onClose: () => void;
 }> = ({ open, onClose }) => {
-  const { locale, theme } = useApp();
+  const { locale, theme, navigate } = useApp();
   const isAr = locale === 'ar';
   const isDark = theme === 'dark';
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
 
-  const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [openSection, setOpenSection] = useState<SettingsSectionId | null>('adhan');
-  const [cityQuery, setCityQuery] = useState('');
-  const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsFeedback, setGpsFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [audioState, setAudioState] = useState<WorshipAudioUiState>({
     activeKind: null,
     loadingKind: null,
   });
-  const [notifPerm, setNotifPerm] = useState<WorshipNotificationPermission>(() =>
-    getWorshipNotificationPermission()
-  );
-  const [compassStatus, setCompassStatus] = useState<'idle' | 'granted' | 'denied'>('idle');
-  const [wakeLockActive, setWakeLockActive] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setLoc(loadSavedPrayerLocation());
     setPrefs(loadWorshipPrefs());
-    setNotifPerm(getWorshipNotificationPermission());
     return subscribeWorshipAudioState(setAudioState);
   }, [open]);
 
-  const filteredCities = useMemo(() => {
-    const q = cityQuery.trim().toLowerCase();
-    if (!q) return PRAYER_CITIES.slice(0, 18);
-    return PRAYER_CITIES.filter(
-      (c) =>
-        c.nameAr.toLowerCase().includes(q) ||
-        c.nameEn.toLowerCase().includes(q) ||
-        c.id.toLowerCase().includes(q)
-    ).slice(0, 24);
-  }, [cityQuery]);
-
   if (!open) return null;
-
-  const applyLocation = (next: SavedPrayerLocation) => {
-    setLoc(next);
-    savePrayerLocation(next);
-  };
-
-  const handleDetectGps = async () => {
-    setGpsLoading(true);
-    setGpsFeedback(null);
-    try {
-      const res = await detectUserLocationSmart(loc);
-      applyLocation(res.location);
-      setGpsFeedback({
-        ok: res.source === 'gps',
-        text: isAr ? res.noteAr : res.noteEn,
-      });
-    } finally {
-      setGpsLoading(false);
-    }
-  };
 
   const updatePrefs = (patch: Partial<WorshipPreferences>) => {
     const next = { ...prefs, ...patch };
@@ -414,23 +612,6 @@ export const WorshipCitySettingsModal: React.FC<{
 
   const toggleSection = (id: SettingsSectionId) => {
     setOpenSection((prev) => (prev === id ? null : id));
-  };
-
-  const handleRequestNotifications = async () => {
-    const res = await requestWorshipNotificationPermission();
-    setNotifPerm(res);
-    // Register Firebase Cloud Messaging background worker + Periodic Background Sync
-    void enableBackgroundWorkerAndNotifications();
-    if (res === 'granted') {
-      updatePrefs({ backgroundNotificationsEnabled: true });
-      void showWorshipBackgroundNotification(
-        isAr ? 'تم تفعيل تنبيهات الزاهد' : 'Al-Zahid Alerts Enabled',
-        isAr
-          ? 'ستصلك تنبيهات الأذان والإقامة وأذكار الصباح والمساء بإذن الله عبر خدمة الخلفية.'
-          : 'You will receive Adhan, Iqamah, and Adhkar alerts via background worker.',
-        '/adhkar/prayer'
-      );
-    }
   };
 
   const selectClass = `w-full rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none ${
@@ -942,311 +1123,199 @@ export const WorshipCitySettingsModal: React.FC<{
                     )}
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
 
-          {/* 4. LOCATION & CALCULATION METHOD */}
-          <div className={accordionBoxClass}>
-            <button
-              type="button"
-              onClick={() => toggleSection('location')}
-              className={accordionBtnClass(openSection === 'location')}
-            >
-              <span className="inline-flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#d6ae55]" />
-                <span>{isAr ? 'الموقع الجغرافي وطريقة حساب المواقيت' : 'Location & Calculation Method'}</span>
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${openSection === 'location' ? 'rotate-180' : ''}`}
-              />
-            </button>
-            {openSection === 'location' && (
-              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
-                <button
-                  type="button"
-                  onClick={handleDetectGps}
-                  disabled={gpsLoading}
-                  className={`w-full py-2 px-3 rounded-xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
-                    isDark
-                      ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0d2b22]'
-                      : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                  }`}
-                >
-                  <LocateFixed className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
-                  <span>{gpsLoading ? ui.detectingGps : ui.detectGpsBtn}</span>
-                </button>
-                {gpsFeedback && (
-                  <p
-                    className={`text-[11px] font-bold leading-snug px-2.5 py-1.5 rounded-xl border ${
-                      gpsFeedback.ok
-                        ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                        : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+                {/* Instant Test for Automatic Background Morning / Evening Adhkar */}
+                <div className="pt-2 border-t border-[#cfa958]/20 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        audioState.activeKind === 'adhkar_bg' ||
+                        audioState.loadingKind === 'adhkar_bg'
+                      ) {
+                        stopAdhanAudio();
+                      } else {
+                        unlockWorshipBackgroundAudio();
+                        void startBackgroundAdhkarPlaylist('morning');
+                      }
+                    }}
+                    className={`flex-1 py-2 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      audioState.activeKind === 'adhkar_bg'
+                        ? 'bg-rose-600 border-rose-400 text-white'
+                        : isDark
+                        ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
                     }`}
                   >
-                    {gpsFeedback.text}
-                  </p>
-                )}
-
-                <div className="relative">
-                  <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 opacity-65 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={cityQuery}
-                    onChange={(e) => setCityQuery(e.target.value)}
-                    placeholder={ui.citySearchPlaceholder}
-                    className={`w-full rounded-xl border ps-9 pe-3 py-2 text-xs sm:text-sm focus:outline-none ${
-                      isDark
-                        ? 'bg-[#061e17] border-[#cfa958]/40 text-[#f3ebd7] placeholder:text-[#a6b8ae]'
-                        : 'bg-white border-[#a88233]/40 text-[#133d2e]'
-                    }`}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-36 overflow-y-auto">
-                  {filteredCities.map((city) => {
-                    const isSelected = !loc.customGps && loc.cityId === city.id;
-                    return (
-                      <button
-                        key={city.id}
-                        type="button"
-                        onClick={() =>
-                          applyLocation({
-                            ...loc,
-                            cityId: city.id,
-                            customGps: null,
-                            methodOverride: 'auto',
-                          })
-                        }
-                        className={`px-2 py-1.5 rounded-xl border text-start text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          isSelected
-                            ? isDark
-                              ? 'bg-[#1c5743] border-[#f0cf80] text-[#f8e4ae]'
-                              : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                            : isDark
-                            ? 'bg-[#0b2f25] border-[#cfa958]/20 text-[#dcd3bc]'
-                            : 'bg-white border-[#a88233]/25 text-[#224538]'
-                        }`}
-                      >
-                        <MapPin className="w-3 h-3 shrink-0 opacity-75" />
-                        <span className="truncate">{isAr ? city.nameAr : city.nameEn}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold opacity-85 block">{ui.calcMethodLabel}</label>
-                  <select
-                    value={loc.methodOverride}
-                    onChange={(e) =>
-                      applyLocation({
-                        ...loc,
-                        methodOverride: e.target.value as CalcMethodId | 'auto',
-                      })
-                    }
-                    className={selectClass}
-                  >
-                    <option value="auto">{isAr ? 'تلقائي حسب المدينة' : 'Automatic (by City)'}</option>
-                    {CALC_METHODS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {isAr ? m.ar : m.en}
-                      </option>
-                    ))}
-                  </select>
+                    {audioState.loadingKind === 'adhkar_bg' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : audioState.activeKind === 'adhkar_bg' ? (
+                      <Square className="w-3.5 h-3.5" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {audioState.activeKind === 'adhkar_bg'
+                        ? isAr
+                          ? 'إيقاف أذكار الخلفية'
+                          : 'Stop Background Adhkar'
+                        : isAr
+                        ? 'تجربة أذكار الصباح في الخلفية'
+                        : 'Test Morning in Background'}
+                    </span>
+                  </button>
+                  {audioState.activeKind !== 'adhkar_bg' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockWorshipBackgroundAudio();
+                        void startBackgroundAdhkarPlaylist('evening');
+                      }}
+                      className={`flex-1 py-2 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isDark
+                          ? 'bg-[#154838] border-[#cfa958]/50 text-[#f6dfa2]'
+                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                      }`}
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>
+                        {isAr ? 'تجربة أذكار المساء في الخلفية' : 'Test Evening in Background'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* 5. UNIFIED PERMISSIONS & BACKGROUND PLAYBACK CENTER */}
+          {/* 4. SMART BLESSED-TIMES REMINDERS (Morning/Evening Adhkar, Friday Al-Kahf & Response Hour) */}
           <div className={accordionBoxClass}>
             <button
               type="button"
-              onClick={() => toggleSection('background')}
-              className={accordionBtnClass(openSection === 'background')}
+              onClick={() => toggleSection('blessed')}
+              className={accordionBtnClass(openSection === 'blessed')}
             >
               <span className="inline-flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#d6ae55]" />
+                <Sparkles className="w-4 h-4 text-[#d6ae55]" />
                 <span>
-                  {isAr ? 'الأذونات والعمل في الخلفية' : 'Permissions & Background Audio'}
+                  {isAr ? 'التنبيهات الذكية لأوقات الفضل والجمعة' : 'Smart Blessed-Times & Friday Reminders'}
                 </span>
               </span>
               <ChevronDown
-                className={`w-4 h-4 transition-transform ${openSection === 'background' ? 'rotate-180' : ''}`}
+                className={`w-4 h-4 transition-transform ${openSection === 'blessed' ? 'rotate-180' : ''}`}
               />
             </button>
-            {openSection === 'background' && (
-              <div className="p-3.5 space-y-2.5 border-t border-[#cfa958]/20 text-xs">
-                {/* Permission 1: Notifications */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-bold min-w-0">
-                    <Bell className="w-4 h-4 text-[#d6ae55] shrink-0" />
-                    <span className="truncate">
-                      {notifPerm === 'granted'
-                        ? isAr
-                          ? 'إشعارات الأذان والإقامة مفعّلة'
-                          : 'Notifications Active'
-                        : notifPerm === 'denied'
-                        ? isAr
-                          ? 'الإشعارات محظورة من المتصفح'
-                          : 'Notifications Blocked'
-                        : isAr
-                        ? 'إذن إشعارات الأذان والأذكار'
-                        : 'Enable Worship Notifications'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleRequestNotifications()}
-                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
-                      notifPerm === 'granted'
-                        ? 'bg-emerald-600 text-white'
-                        : isDark
-                        ? 'bg-[#e6c26e] text-[#0c2b21]'
-                        : 'bg-[#164a38] text-[#faf3de]'
-                    }`}
-                  >
-                    {notifPerm === 'granted'
-                      ? isAr
-                        ? 'تجربة'
-                        : 'Test'
-                      : isAr
-                      ? 'تفعيل'
-                      : 'Enable'}
-                  </button>
-                </div>
+            {openSection === 'blessed' && (
+              <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>
+                    {isAr
+                      ? 'تنبيه أذكار الصباح الذكي (بعد الفجر وحتى الضحى)'
+                      : 'Smart Morning Adhkar reminder (Fajr to Duha)'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.smartMorningAdhkarReminder}
+                    onChange={(e) => updatePrefs({ smartMorningAdhkarReminder: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                  />
+                </label>
 
-                {/* Permission 2: GPS Location */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
-                  <div className="flex items-center gap-2 font-bold min-w-0">
-                    <LocateFixed className="w-4 h-4 text-[#d6ae55] shrink-0" />
-                    <span className="truncate">
-                      {loc.customGps
-                        ? isAr
-                          ? 'الموقع الجغرافي GPS مفعّل'
-                          : 'GPS Location Active'
-                        : isAr
-                        ? 'إذن الموقع الجغرافي للمواقيت والقبلة'
-                        : 'GPS Permission for Prayer & Qibla'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDetectGps()}
-                    disabled={gpsLoading}
-                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer disabled:opacity-50 ${
-                      loc.customGps
-                        ? 'bg-emerald-600 text-white'
-                        : isDark
-                        ? 'bg-[#e6c26e] text-[#0c2b21]'
-                        : 'bg-[#164a38] text-[#faf3de]'
-                    }`}
-                  >
-                    {gpsLoading ? '...' : isAr ? 'تحديث GPS' : 'Detect'}
-                  </button>
-                </div>
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>
+                    {isAr
+                      ? 'تنبيه أذكار المساء الذكي (بعد العصر وحتى المغرب)'
+                      : 'Smart Evening Adhkar reminder (Asr to Maghrib)'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.smartEveningAdhkarReminder}
+                    onChange={(e) => updatePrefs({ smartEveningAdhkarReminder: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                  />
+                </label>
 
-                {/* Permission 3: Motion / Compass Sensors (iOS/Android) */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
-                  <div className="flex items-center gap-2 font-bold min-w-0">
-                    <Compass className="w-4 h-4 text-[#d6ae55] shrink-0" />
-                    <span className="truncate">
-                      {compassStatus === 'granted'
-                        ? isAr
-                          ? 'مستشعر البوصلة الحية مفعّل'
-                          : 'Compass Sensor Active'
-                        : compassStatus === 'denied'
-                        ? isAr
-                          ? 'مستشعر البوصلة مرفوض (استخدم الخريطة)'
-                          : 'Sensor Denied (Use Map)'
-                        : isAr
-                        ? 'إذن مستشعر البوصلة والحركة'
-                        : 'Motion & Compass Sensor'}
-                    </span>
-                  </div>
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>
+                    {isAr
+                      ? 'تذكير قراءة سورة الكهف كل يوم جمعة'
+                      : 'Friday Surah Al-Kahf weekly reminder'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.fridayKahfReminder}
+                    onChange={(e) => updatePrefs({ fridayKahfReminder: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                  <span>
+                    {isAr
+                      ? 'تنبيه ساعة الاستجابة يوم الجمعة قبل المغرب'
+                      : 'Friday Hour of Acceptance reminder before Maghrib'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={prefs.fridayResponseHourReminder}
+                    onChange={(e) => updatePrefs({ fridayResponseHourReminder: e.target.checked })}
+                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                  />
+                </label>
+
+                <div className="pt-2 border-t border-[#cfa958]/20">
                   <button
                     type="button"
-                    onClick={async () => {
-                      const ctor = window.DeviceOrientationEvent as
-                        | (typeof DeviceOrientationEvent & {
-                            requestPermission?: () => Promise<'granted' | 'denied'>;
-                          })
-                        | undefined;
-                      if (ctor && typeof ctor.requestPermission === 'function') {
-                        try {
-                          const r = await ctor.requestPermission();
-                          setCompassStatus(r === 'granted' ? 'granted' : 'denied');
-                        } catch {
-                          setCompassStatus('denied');
-                        }
-                      } else {
-                        setCompassStatus('granted');
+                    onClick={() => {
+                      try {
+                        localStorage.setItem('zahid_mushaf_page_v1', '293');
+                      } catch {
+                        // ignore
                       }
+                      onClose();
+                      navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
                     }}
-                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
-                      compassStatus === 'granted'
-                        ? 'bg-emerald-600 text-white'
-                        : isDark
-                        ? 'bg-[#e6c26e] text-[#0c2b21]'
-                        : 'bg-[#164a38] text-[#faf3de]'
+                    className={`w-full py-2.5 px-3 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-[#154838] border-[#cfa958]/50 text-[#f8e4a8] hover:bg-[#1b5a46]'
+                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5f48]'
                     }`}
                   >
-                    {compassStatus === 'granted'
-                      ? isAr
-                        ? 'مفعّل'
-                        : 'Active'
-                      : isAr
-                      ? 'تفعيل'
-                      : 'Enable'}
-                  </button>
-                </div>
-
-                {/* Permission 4: Background Audio Keep-Alive & Wake Lock */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#cfa958]/15">
-                  <div className="flex items-center gap-2 font-bold min-w-0">
-                    <Volume2 className="w-4 h-4 text-[#d6ae55] shrink-0" />
-                    <span className="truncate">
-                      {isAr
-                        ? 'استمرار الصوت في الخلفية وشاشة القفل'
-                        : 'Background Audio & Lock-Screen Keep-Alive'}
+                    <BookOpen className="w-4 h-4 text-[#e7c46b]" />
+                    <span>
+                      {isAr ? 'قراءة سورة الكهف الآن (صفحة ٢٩٣)' : 'Read Surah Al-Kahf Now (Page 293)'}
                     </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      unlockAudioContext();
-                      const ok = await requestWorshipWakeLock();
-                      void enableBackgroundWorkerAndNotifications();
-                      setWakeLockActive(ok || true);
-                      updatePrefs({ backgroundAudioKeepAlive: true });
-                    }}
-                    className={`px-3 py-1.5 rounded-xl font-extrabold shrink-0 cursor-pointer ${
-                      wakeLockActive || prefs.backgroundAudioKeepAlive
-                        ? 'bg-emerald-600 text-white'
-                        : isDark
-                        ? 'bg-[#e6c26e] text-[#0c2b21]'
-                        : 'bg-[#164a38] text-[#faf3de]'
-                    }`}
-                  >
-                    {wakeLockActive || prefs.backgroundAudioKeepAlive
-                      ? isAr
-                        ? 'مفعّل'
-                        : 'Active'
-                      : isAr
-                      ? 'تفعيل'
-                      : 'Enable'}
                   </button>
                 </div>
-
-                <p className="leading-relaxed opacity-85 pt-1">
-                  {isAr
-                    ? 'يدعم التطبيق استمرار صوت الأذان ودعاء ما بعد الأذان والإقامة والأذكار في الخلفية وعلى شاشة القفل (أندرويد وآيفون والكمبيوتر). لأعلى استقرار، ثبّت التطبيق على الشاشة الرئيسية (PWA).'
-                    : 'Audio continues playing on lock screen and in background. Install to Home Screen (PWA) for best reliability.'}
-                </p>
               </div>
             )}
           </div>
+
+          {/* Compact 1-Line Redirect to Unified App Permissions Center (Location, GPS, Compass, Calculation & Background) */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              window.setTimeout(() => openPermissionsSetupWizard(), 60);
+            }}
+            className={`w-full px-3.5 py-3 rounded-2xl border flex items-center justify-between gap-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              isDark
+                ? 'border-[#cfa958]/40 bg-[#0d352a] text-[#f6dfa2] hover:bg-[#144739]'
+                : 'border-[#a88233]/40 bg-[#f6ebd3] text-[#133d2e] hover:bg-[#eee0c0]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-[#d6ae55] shrink-0" />
+              <span className="truncate">
+                {isAr
+                  ? 'الموقع الجغرافي، طريقة الحساب، والأذونات والخلفية'
+                  : 'Location, Calculation Method & App Permissions'}
+              </span>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#d6ae55] text-[#0c2b21] text-[11px] font-extrabold shrink-0">
+              {isAr ? 'الأذونات' : 'Permissions'}
+            </span>
+          </button>
         </div>
       </div>
     </div>

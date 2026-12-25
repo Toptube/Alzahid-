@@ -14,6 +14,9 @@ const MIN_CHECK_INTERVAL_MS = 60_000;
 
 // Caches that store app-shell, route chunks & user offline assets — NEVER wiped on refresh!
 const PRESERVED_CACHE_NAMES = new Set<string>([
+  'zahed-app-shell-v9',
+  'zahed-route-chunks-v7',
+  'zahed-dev-modules-v7',
   'zahed-app-shell-v4',
   'zahed-route-chunks-v3',
   'zahed-dev-modules-v3',
@@ -41,13 +44,15 @@ async function sendLoadedResourcesToServiceWorker(): Promise<void> {
     if (!worker) return;
 
     const origin = window.location.origin;
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     const urls = new Set<string>([
-      `${origin}/`,
-      `${origin}/manifest.webmanifest`,
-      `${origin}/assets/brand/logo-ar.webp`,
-      `${origin}/assets/brand/logo-en.webp`,
-      `${origin}/pwa-192x192.png`,
-      `${origin}/pwa-512x512.png`,
+      `${origin}${base}`,
+      `${origin}${base}manifest.webmanifest`,
+      `${origin}${base}assets/brand/logo-ar.webp`,
+      `${origin}${base}assets/brand/logo-en.webp`,
+      `${origin}${base}pwa-192x192.png`,
+      `${origin}${base}pwa-512x512.png`,
     ]);
 
     if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
@@ -256,7 +261,9 @@ async function verifyLiveServerConnectivity(timeoutMs = 4500): Promise<boolean> 
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const probeUrl = `/?_ping=${Date.now()}`;
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+    const probeUrl = `${base}?_ping=${Date.now()}`;
     const res = await fetch(probeUrl, {
       method: 'GET',
       cache: 'no-store',

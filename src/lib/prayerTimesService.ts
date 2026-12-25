@@ -592,17 +592,129 @@ interface BigDataCloudGeoResp {
   countryName?: string;
 }
 
+interface ReverseGeoResult {
+  labelAr: string | null;
+  labelEn: string | null;
+  districtAr?: string;
+  districtEn?: string;
+  streetAr?: string;
+  streetEn?: string;
+}
+
+interface NominatimClientResp {
+  address?: {
+    road?: string;
+    pedestrian?: string;
+    residential?: string;
+    neighbourhood?: string;
+    quarter?: string;
+    suburb?: string;
+    city_district?: string;
+    village?: string;
+    town?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+}
+
+function formatNominatimClient(data: NominatimClientResp | null, sep: string) {
+  const a = data?.address;
+  if (!a) return { label: null as string | null, district: undefined as string | undefined, street: undefined as string | undefined };
+  const street = (a.road || a.pedestrian || a.residential || '').trim();
+  const district = (
+    a.neighbourhood ||
+    a.quarter ||
+    a.suburb ||
+    a.city_district ||
+    a.village ||
+    a.town ||
+    ''
+  ).trim();
+  const city = (a.city || a.state || '').trim();
+  const country = (a.country || '').trim();
+
+  const parts: string[] = [];
+  const pushUnique = (val: string) => {
+    if (!val) return;
+    const clean = val.replace(/^محافظة\s+/, '').trim();
+    if (!clean) return;
+    if (parts.some((p) => p === clean || p.includes(clean) || clean.includes(p))) return;
+    parts.push(clean);
+  };
+  pushUnique(street);
+  pushUnique(district);
+  pushUnique(city);
+  if (parts.length === 0) pushUnique(country);
+  return {
+    label: parts.length > 0 ? parts.slice(0, 3).join(sep) : null,
+    district: district || city || undefined,
+    street: street || undefined,
+  };
+}
+
 /**
- * CORS-safe free client-side reverse geocoding (exact neighborhood/district + city)
- * so GPS displays e.g. "مدينة نصر، القاهرة" instead of overwriting with generic "القاهرة".
+ * Pinpoint Street-Level Reverse Geocoding (like Uber / DiDi / Careem):
+ * 1. Express server proxy `/api/reverse-geocode` -> OpenStreetMap Nominatim zoom=18 (Street + District + City)
+ * 2. Direct client-side OpenStreetMap Nominatim fallback (for static GitHub Pages builds)
+ * 3. BigDataCloud fallback if Nominatim is unreachable
  */
 export async function reverseGeocodeNeighborhood(
   lat: number,
   lng: number
-): Promise<{ labelAr: string | null; labelEn: string | null; districtAr?: string; districtEn?: string }> {
+): Promise<ReverseGeoResult> {
   if (typeof window === 'undefined' || !navigator.onLine) {
     return { labelAr: null, labelEn: null };
   }
+
+  // Tier A: Our Express server reverse-geocode proxy (exact street + neighborhood + city)
+  try {
+    const serverGeo = await fetchJsonWithTimeout<ReverseGeoResult>(
+      `/api/reverse-geocode?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(
+        lng.toFixed(6)
+      )}`,
+      4200
+    );
+    if (serverGeo && (serverGeo.labelAr || serverGeo.labelEn)) {
+      return serverGeo;
+    }
+  } catch {
+    // fall through to direct client Nominatim
+  }
+
+  // Tier B: Direct OpenStreetMap Nominatim (zoom=18 street-level)
+  try {
+    const [nomAr, nomEn] = await Promise.all([
+      fetchJsonWithTimeout<NominatimClientResp>(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          lat.toFixed(6)
+        )}&lon=${encodeURIComponent(lng.toFixed(6))}&zoom=18&addressdetails=1&accept-language=ar`,
+        4200
+      ),
+      fetchJsonWithTimeout<NominatimClientResp>(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          lat.toFixed(6)
+        )}&lon=${encodeURIComponent(lng.toFixed(6))}&zoom=18&addressdetails=1&accept-language=en`,
+        4200
+      ),
+    ]);
+    const ar = formatNominatimClient(nomAr, '، ');
+    const en = formatNominatimClient(nomEn, ', ');
+    if (ar.label || en.label) {
+      return {
+        labelAr: ar.label,
+        labelEn: en.label,
+        districtAr: ar.district,
+        districtEn: en.district,
+        streetAr: ar.street,
+        streetEn: en.street,
+      };
+    }
+  } catch {
+    // fall through to BigDataCloud
+  }
+
+  // Tier C: BigDataCloud neighborhood/locality fallback
   const [arData, enData] = await Promise.all([
     fetchJsonWithTimeout<BigDataCloudGeoResp>(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
@@ -659,6 +771,135 @@ function requestGeolocationOnce(
   });
 }
 
+/**
+ * Resilient Uber/Careem-grade GPS acquisition:
+ * 1. Immediately requests high-accuracy GPS (accepts recent <=60s warm fix for instant lock)
+ *    AND starts a fast A-GPS / Wi-Fi backup after 2.5s if satellites haven't responded yet indoors.
+ * 2. If the first lock is coarse (>80m), briefly watches up to 2.5s to sharpen it — NEVER discarding
+ *    an already-valid fix if the refinement times out!
+ */
+async function requestResilientGpsFix(): Promise<{
+  pos: GeolocationPosition | null;
+  errorCode: number | null;
+}> {
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    return { pos: null, errorCode: 2 };
+  }
+
+  const firstAttempt = await new Promise<{
+    pos: GeolocationPosition | null;
+    errorCode: number | null;
+  }>((resolve) => {
+    let settled = false;
+    let bestPos: GeolocationPosition | null = null;
+    let lastErr: number | null = null;
+    let fallbackTimer: number | null = null;
+    let refineTimer: number | null = null;
+    let watchId: number | null = null;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      if (refineTimer !== null) window.clearTimeout(refineTimer);
+      window.clearTimeout(hardTimer);
+      if (watchId !== null) {
+        try {
+          navigator.geolocation.clearWatch(watchId);
+        } catch {
+          // ignore
+        }
+      }
+      resolve({ pos: bestPos, errorCode: bestPos ? null : lastErr ?? 3 });
+    };
+
+    const acceptPosition = (pos: GeolocationPosition) => {
+      const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 9999;
+      if (!bestPos || acc < (bestPos.coords.accuracy ?? 9999)) {
+        bestPos = pos;
+      }
+      // Lock immediately once we have sharp street-level accuracy (<= 65m)
+      if (acc <= 65) {
+        finish();
+        return;
+      }
+      // Otherwise keep this valid fix safely and allow 2.5s for satellites to sharpen it
+      if (refineTimer === null) {
+        refineTimer = window.setTimeout(finish, 2500);
+      }
+    };
+
+    // Hard cap so UI never hangs forever
+    const hardTimer = window.setTimeout(finish, 9500);
+
+    // Trigger fast indoor Wi-Fi / A-GPS backup after 2.2s if satellite lock hasn't arrived yet
+    fallbackTimer = window.setTimeout(() => {
+      if (settled || bestPos) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => acceptPosition(pos),
+        (err) => {
+          if (lastErr === null) lastErr = err?.code ?? 2;
+        },
+        {
+          enableHighAccuracy: false,
+          maximumAge: 300000, // accept up to 5-min cached OS location indoors
+          timeout: 6500,
+        }
+      );
+    }, 2200);
+
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => acceptPosition(pos),
+        (err) => {
+          lastErr = err?.code ?? 2;
+          // Permission explicitly denied by user -> stop right away
+          if (err?.code === 1) {
+            finish();
+            return;
+          }
+          // If high-accuracy immediately errored (e.g. desktop without GPS chip), run A-GPS immediately
+          if (!bestPos) {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                acceptPosition(pos);
+                finish();
+              },
+              (err2) => {
+                lastErr = err2?.code ?? lastErr;
+                finish();
+              },
+              {
+                enableHighAccuracy: false,
+                maximumAge: 300000,
+                timeout: 6000,
+              }
+            );
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 60000,
+          timeout: 8000,
+        }
+      );
+    } catch {
+      finish();
+    }
+  });
+
+  if (firstAttempt.pos || firstAttempt.errorCode === 1) {
+    return firstAttempt;
+  }
+
+  // Final quick relaxed fallback for browsers that disallow watchPosition but allow getCurrentPosition
+  return requestGeolocationOnce({
+    enableHighAccuracy: false,
+    maximumAge: 600000,
+    timeout: 5500,
+  });
+}
+
 function mapGeolocationErrorCode(code: number | null): GpsErrorReason {
   if (code === 1) return 'permission_denied';
   if (code === 3) return 'timeout';
@@ -666,11 +907,10 @@ function mapGeolocationErrorCode(code: number | null): GpsErrorReason {
 }
 
 /**
- * 3-Tier Pinpoint Location Detection:
- * 1A. True High-Accuracy Satellite GPS (enableHighAccuracy: true, maximumAge: 0, 15s timeout)
- * 1B. Fast Network-Assisted GPS retry ONLY if 1A times out indoors
- * 1C. Reverse-geocodes exact neighborhood/district (never overwrites with generic Cairo!)
- * 2. CORS IP Geolocation fallback (records honest gpsErrorReason so UI never fakes GPS)
+ * 3-Tier Pinpoint Location Detection (Uber / Careem Grade):
+ * 1A. Resilient High-Accuracy Satellite + Indoor A-GPS lock (never drops indoors!)
+ * 1B. Reverse-geocodes exact STREET + NEIGHBORHOOD + CITY via Nominatim zoom=18 (never generic "القاهرة"!)
+ * 2. CORS IP Geolocation fallback (with reverse-geocoding & calm status)
  * 3. 100% Offline IANA Timezone City Match
  */
 export async function detectUserLocationSmart(
@@ -684,22 +924,9 @@ export async function detectUserLocationSmart(
 
   let gpsErrorReason: GpsErrorReason | undefined;
 
-  // Tier 1: True High-Accuracy Hardware GPS
+  // Tier 1: Resilient Hardware GPS + Indoor A-GPS
   if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
-    let attempt = await requestGeolocationOnce({
-      enableHighAccuracy: true,
-      maximumAge: 0,
-      timeout: 15000,
-    });
-
-    // If cold high-accuracy GPS timed out indoors, try a quick fallback fix
-    if (!attempt.pos && attempt.errorCode === 3) {
-      attempt = await requestGeolocationOnce({
-        enableHighAccuracy: false,
-        maximumAge: 25000,
-        timeout: 6500,
-      });
-    }
+    const attempt = await requestResilientGpsFix();
 
     const gpsPos = attempt.pos;
     if (gpsPos && Number.isFinite(gpsPos.coords.latitude) && Number.isFinite(gpsPos.coords.longitude)) {
@@ -714,12 +941,12 @@ export async function detectUserLocationSmart(
       const labelAr =
         rev.labelAr ||
         (nearest
-          ? `${nearest.nameAr.split(' — ')[0]} (${lat.toFixed(3)}°، ${lng.toFixed(3)}°)`
+          ? `${nearest.nameAr.split(' — ')[0]} (${lat.toFixed(4)}°، ${lng.toFixed(4)}°)`
           : `موقعي الدقيق (${lat.toFixed(4)}°، ${lng.toFixed(4)}°)`);
       const labelEn =
         rev.labelEn ||
         (nearest
-          ? `${nearest.nameEn.split(',')[0]} (${lat.toFixed(3)}°, ${lng.toFixed(3)}°)`
+          ? `${nearest.nameEn.split(',')[0]} (${lat.toFixed(4)}°, ${lng.toFixed(4)}°)`
           : `Exact GPS (${lat.toFixed(4)}°, ${lng.toFixed(4)}°)`);
 
       const tz = deviceTzName
@@ -752,8 +979,8 @@ export async function detectUserLocationSmart(
         labelAr,
         labelEn,
         accuracyMeters,
-        noteAr: `تم تحديد موقعك الدقيق عبر GPS${accTextAr}: ${labelAr}`,
-        noteEn: `Exact location locked via GPS${accTextEn}: ${labelEn}`,
+        noteAr: `تم تحديد عنوانك الدقيق عبر GPS${accTextAr}: ${labelAr}`,
+        noteEn: `Exact street address locked via GPS${accTextEn}: ${labelEn}`,
       };
     }
 

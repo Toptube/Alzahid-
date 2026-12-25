@@ -1,4 +1,9 @@
+import type { AppLocale } from '../i18n/languages';
 import type { Localized8, ScholarCategoryId } from '../types/scholars';
+
+export function pickScholarLoc8(map: Localized8, locale: AppLocale): string {
+  return map[locale] || map.en || map.ar;
+}
 
 export interface ScholarSummaryItem {
   id: string;

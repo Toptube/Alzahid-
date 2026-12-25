@@ -99,7 +99,15 @@ export type FajrAdhanVoiceId = 'afasy_fajr' | 'makkah_fajr' | 'egypt_fajr' | 'ch
 export type IqamahVoiceId = 'basnawi_makkah' | 'haram_classic' | 'short_muezzin';
 export type IqamahAlertMode = 'iqamah_voice' | 'reminder_voice' | 'silent';
 export type AdhkarReciterPref = 'afasy' | 'jibril' | 'shaarawy';
-export type WorshipAudioKind = 'adhan' | 'fajr' | 'iqamah' | 'post_dua' | 'announcement';
+export type WorshipAudioKind =
+  | 'adhan'
+  | 'fajr'
+  | 'iqamah'
+  | 'post_dua'
+  | 'announcement'
+  | 'adhkar_bg'
+  | 'ramadan_cannon'
+  | 'pre_maghrib_quran';
 
 export interface WorshipAudioUiState {
   activeKind: WorshipAudioKind | null;
@@ -169,6 +177,7 @@ export const POST_ADHAN_DUA_META = {
   titleEn: 'Post-Adhan Supplication — Imam Al-Shaarawi',
   primaryUrl: 'https://archive.org/download/mhapps_sharawy_doaa/sharawy_doaa_24.mp3',
   backupUrl: 'https://www.hisnmuslim.com/audio/ar/23.mp3',
+  tertiaryUrl: 'https://www.hisnmuslim.com/audio/ar/24.mp3',
   textAr:
     'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ سَيِّدَنَا مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَالدَّرَجَةَ الْعَالِيَةَ الرَّفِيعَةَ، وَابْعَثْهُ اللَّهُمَّ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، وَصَلِّ اللَّهُمَّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ وَسَلِّمْ.',
 };
@@ -204,6 +213,18 @@ export interface WorshipPreferences {
   backgroundAudioKeepAlive: boolean;
   taskRemindersEnabled: boolean;
   dailyReflectionNotifs: boolean;
+  /** Smart Blessed-Times Reminders (التنبيهات الذكية لأوقات الفضل) */
+  smartMorningAdhkarReminder: boolean;
+  smartEveningAdhkarReminder: boolean;
+  fridayKahfReminder: boolean;
+  fridayResponseHourReminder: boolean;
+  /** Ramadan & Sunnah Fasting Sanctuary Preferences (رمضان والصيام) */
+  ramadanPreMaghribEnabled: boolean;
+  ramadanPreMaghribMode: string; // 'auto_random' | 'favorites' | specific track ID
+  ramadanIftarCannonEnabled: boolean;
+  ramadanSuhoorImsakEnabled: boolean;
+  sunnahFastingRemindersEnabled: boolean;
+  manualFastingTodayDate: string | null; // YYYY-MM-DD local stamp when user toggles «أنا صائم اليوم»
 }
 
 const PREFS_STORAGE_KEY = 'zahed_worship_prefs_v1';
@@ -246,6 +267,16 @@ export const DEFAULT_WORSHIP_PREFS: WorshipPreferences = {
   backgroundAudioKeepAlive: true,
   taskRemindersEnabled: true,
   dailyReflectionNotifs: true,
+  smartMorningAdhkarReminder: true,
+  smartEveningAdhkarReminder: true,
+  fridayKahfReminder: true,
+  fridayResponseHourReminder: true,
+  ramadanPreMaghribEnabled: true,
+  ramadanPreMaghribMode: 'auto_random',
+  ramadanIftarCannonEnabled: true,
+  ramadanSuhoorImsakEnabled: true,
+  sunnahFastingRemindersEnabled: true,
+  manualFastingTodayDate: null,
 };
 
 export function loadWorshipPrefs(): WorshipPreferences {
@@ -350,120 +381,175 @@ export function playBeadTick(variant: 'bead' | 'tap' | 'soft' = 'bead'): void {
   }
 }
 
-/**
- * Delicate, silky two-bead Misbaha touch ("لمسة خرزتين ناعمة وهادئة"):
- * Designed to be soothing even across 100+ consecutive tasbihat without any sharp or tiring click:
- * Realistic, natural acoustic prayer-bead (Misbaha) collision synthesizer:
- *  1) Crisp 11ms filtered impact transient (bandpass-shaped micro-noise burst) for the physical contact of two polished wood/amber beads.
- *  2) Primary warm wooden/amber modal body resonance (~920Hz -> 600Hz) + secondary harmonic ring (~1780Hz -> 1340Hz).
- *  3) Subtle organic pitch & timing jitter per bead so every tap feels genuinely physical, never robotic.
- *  4) Soft secondary bead-settle knock ~20ms later as the bead comes to rest against its neighbor on the cord.
- */
-let cachedBeadNoiseBuffer: AudioBuffer | null = null;
+export type BeadSoundVoice = 'wood' | 'crystal' | 'amber';
+export type WaterDropVoice = 'cavern' | 'deep' | 'dew';
+export type HeartbeatVoice = 'natural' | 'deep' | 'gentle';
 
-function getBeadNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (cachedBeadNoiseBuffer && cachedBeadNoiseBuffer.sampleRate === ctx.sampleRate) {
-    return cachedBeadNoiseBuffer;
-  }
-  const length = Math.max(1, Math.floor(ctx.sampleRate * 0.025)); // 25ms buffer
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  // Shaped transient noise with fast natural decay
-  for (let i = 0; i < length; i++) {
-    const env = Math.pow(1 - i / length, 2.2);
-    data[i] = (Math.random() * 2 - 1) * env;
-  }
-  cachedBeadNoiseBuffer = buffer;
-  return buffer;
+const HEART_AUDIO_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+
+const REAL_BEAD_VOICE_URLS: Record<BeadSoundVoice, string> = {
+  wood: `${HEART_AUDIO_BASE}bead-wood.mp3?v=5`,
+  crystal: `${HEART_AUDIO_BASE}bead-crystal.mp3?v=6`,
+  amber: `${HEART_AUDIO_BASE}bead-amber.mp3?v=5`,
+};
+
+const REAL_WATER_DROP_VOICE_URLS: Record<WaterDropVoice, string> = {
+  cavern: `${HEART_AUDIO_BASE}water-drop-1.mp3?v=5`,
+  deep: `${HEART_AUDIO_BASE}water-drop-2.mp3?v=5`,
+  dew: `${HEART_AUDIO_BASE}water-drop-3.mp3?v=5`,
+};
+
+const REAL_HEARTBEAT_VOICE_URLS: Record<HeartbeatVoice, string> = {
+  natural: `${HEART_AUDIO_BASE}heartbeat-natural.mp3?v=6`,
+  deep: `${HEART_AUDIO_BASE}heartbeat-deep.mp3?v=6`,
+  gentle: `${HEART_AUDIO_BASE}heartbeat-gentle.mp3?v=6`,
+};
+
+const RAMADAN_IFTAR_CANNON_URL = `${HEART_AUDIO_BASE}iftar-cannon.mp3?v=1`;
+const RAMADAN_IMSAK_CANNON_URL = `${HEART_AUDIO_BASE}imsak-cannon.mp3?v=1`;
+
+const decodedHeartAudioCache = new Map<string, AudioBuffer>();
+const pendingHeartAudioLoads = new Map<string, Promise<AudioBuffer | null>>();
+
+async function loadDecodedHeartBuffer(url: string): Promise<AudioBuffer | null> {
+  const cached = decodedHeartAudioCache.get(url);
+  if (cached) return cached;
+
+  const inflight = pendingHeartAudioLoads.get(url);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return null;
+      const resp = await fetch(url, { cache: 'default' });
+      if (!resp.ok) return null;
+      const arr = await resp.arrayBuffer();
+      const buf = await ctx.decodeAudioData(arr.slice(0));
+      decodedHeartAudioCache.set(url, buf);
+      return buf;
+    } catch {
+      return null;
+    } finally {
+      pendingHeartAudioLoads.delete(url);
+    }
+  })();
+
+  pendingHeartAudioLoads.set(url, task);
+  return task;
 }
 
-export function playMisbahaBeadClack(beadIndex = 0): void {
+/**
+ * Preload & decode ALL 9 real studio-recorded audio buffers (3 beads, 3 water drops, 3 heartbeats)
+ * so every tap and every preview button responds at 0ms latency with genuinely distinct acoustics.
+ */
+export function preloadHeartPurificationAudio(): void {
+  if (typeof window === 'undefined') return;
+  Object.values(REAL_BEAD_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
+  Object.values(REAL_WATER_DROP_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
+  Object.values(REAL_HEARTBEAT_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
+}
+
+function playDecodedOrFallbackAudio(
+  url: string,
+  gainValue: number,
+  playbackRate: number,
+  profile: 'bead' | 'droplet' | 'heartbeat',
+  filterFreq?: number,
+  eqBoostDb?: number
+): void {
   const ctx = getAudioContext();
-  if (!ctx) return;
+  const cachedBuf = decodedHeartAudioCache.get(url);
 
-  try {
-    const now = ctx.currentTime;
-    const noiseBuf = getBeadNoiseBuffer(ctx);
-    // Natural per-bead acoustic variation (real wood/stone beads vary slightly in density & contact angle)
-    const naturalDrift =
-      1 + (((beadIndex * 37) % 11) - 5) * 0.011 + (Math.random() - 0.5) * 0.026;
+  if (ctx && cachedBuf) {
+    try {
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = cachedBuf;
+      src.playbackRate.setValueAtTime(playbackRate, now);
 
-    const triggerAcousticBeadKnock = (
-      startOffset: number,
-      volumeScale: number,
-      pitchScale: number
-    ) => {
-      const t0 = now + startOffset;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(gainValue, now);
 
-      // Layer 1: Physical bead-surface contact click (bandpass-filtered transient noise)
-      const noiseSrc = ctx.createBufferSource();
-      noiseSrc.buffer = noiseBuf;
+      if (profile === 'heartbeat') {
+        // Gentle chest warmth + soft safety limiter (ZERO digital clipping or speaker buzz)
+        const warmPresence = ctx.createBiquadFilter();
+        warmPresence.type = 'peaking';
+        warmPresence.frequency.setValueAtTime(filterFreq ?? 150, now);
+        warmPresence.Q.setValueAtTime(0.9, now);
+        warmPresence.gain.setValueAtTime(eqBoostDb ?? 1.5, now);
 
-      const clickBP = ctx.createBiquadFilter();
-      clickBP.type = 'bandpass';
-      clickBP.frequency.setValueAtTime(2480 * pitchScale, t0);
-      clickBP.Q.setValueAtTime(2.3, t0);
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-3, now);
+        comp.knee.setValueAtTime(10, now);
+        comp.ratio.setValueAtTime(3.0, now);
+        comp.attack.setValueAtTime(0.004, now);
+        comp.release.setValueAtTime(0.1, now);
 
-      const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(0.0005, t0);
-      clickGain.gain.linearRampToValueAtTime(0.19 * volumeScale, t0 + 0.0012);
-      clickGain.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.014);
+        src.connect(warmPresence);
+        warmPresence.connect(gain);
+        gain.connect(comp);
+        comp.connect(ctx.destination);
+      } else if (profile === 'droplet') {
+        if (filterFreq) {
+          const smoothFilter = ctx.createBiquadFilter();
+          smoothFilter.type = 'lowpass';
+          smoothFilter.frequency.setValueAtTime(filterFreq, now);
+          smoothFilter.Q.setValueAtTime(0.65, now);
+          src.connect(smoothFilter);
+          smoothFilter.connect(gain);
+        } else {
+          src.connect(gain);
+        }
+        gain.connect(ctx.destination);
+      } else {
+        // Pure uncolored real studio bead transient
+        src.connect(gain);
+        gain.connect(ctx.destination);
+      }
 
-      noiseSrc.connect(clickBP);
-      clickBP.connect(clickGain);
-      clickGain.connect(ctx.destination);
-      noiseSrc.start(t0);
-      noiseSrc.stop(t0 + 0.018);
-
-      // Layer 2: Primary warm wooden/amber bead body resonance
-      const bodyOsc = ctx.createOscillator();
-      const bodyFilter = ctx.createBiquadFilter();
-      const bodyGain = ctx.createGain();
-
-      bodyOsc.type = 'triangle';
-      bodyOsc.frequency.setValueAtTime(930 * pitchScale, t0);
-      bodyOsc.frequency.exponentialRampToValueAtTime(590 * pitchScale, t0 + 0.022);
-
-      bodyFilter.type = 'bandpass';
-      bodyFilter.frequency.setValueAtTime(860 * pitchScale, t0);
-      bodyFilter.Q.setValueAtTime(1.5, t0);
-
-      bodyGain.gain.setValueAtTime(0.0005, t0);
-      bodyGain.gain.linearRampToValueAtTime(0.165 * volumeScale, t0 + 0.0018);
-      bodyGain.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.029);
-
-      bodyOsc.connect(bodyFilter);
-      bodyFilter.connect(bodyGain);
-      bodyGain.connect(ctx.destination);
-      bodyOsc.start(t0);
-      bodyOsc.stop(t0 + 0.034);
-
-      // Layer 3: Polished stone/amber upper modal ring ("klak" texture)
-      const ringOsc = ctx.createOscillator();
-      const ringGain = ctx.createGain();
-
-      ringOsc.type = 'sine';
-      ringOsc.frequency.setValueAtTime(1790 * pitchScale, t0);
-      ringOsc.frequency.exponentialRampToValueAtTime(1320 * pitchScale, t0 + 0.014);
-
-      ringGain.gain.setValueAtTime(0.0003, t0);
-      ringGain.gain.linearRampToValueAtTime(0.068 * volumeScale, t0 + 0.0015);
-      ringGain.gain.exponentialRampToValueAtTime(0.0003, t0 + 0.018);
-
-      ringOsc.connect(ringGain);
-      ringGain.connect(ctx.destination);
-      ringOsc.start(t0);
-      ringOsc.stop(t0 + 0.022);
-    };
-
-    // Main bead collision knock
-    triggerAcousticBeadKnock(0, 1.0, naturalDrift);
-    // Natural neighbor-bead settle ~18-24ms later
-    const settleDelay = 0.018 + Math.random() * 0.006;
-    triggerAcousticBeadKnock(settleDelay, 0.36, naturalDrift * 1.08);
-  } catch {
-    // ignore audio playback errors
+      src.start(now);
+      return;
+    } catch {
+      // fall through to HTMLAudioElement
+    }
   }
+
+  // Trigger background decode for subsequent taps while playing real MP3 immediately
+  void loadDecodedHeartBuffer(url);
+  try {
+    const audio = new Audio(url);
+    audio.volume = Math.min(1, Math.max(0.15, gainValue));
+    audio.playbackRate = playbackRate;
+    void audio.play().catch(() => {
+      // ignore autoplay block
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Plays 1 of 3 genuinely distinct real recorded physical bead sounds:
+ * - wood: dry resonant oud hardwood clack
+ * - crystal: crisp glassy agate/crystal bead clink
+ * - amber: smooth muted heavy ceramic/amber resin tap
+ */
+export function playMisbahaBeadClack(beadIndex = 0, voice: BeadSoundVoice = 'wood'): void {
+  const microJitter = (((beadIndex * 29) % 7) - 3) * 0.005;
+  const url = REAL_BEAD_VOICE_URLS[voice] || REAL_BEAD_VOICE_URLS.wood;
+  if (voice === 'crystal') {
+    playDecodedOrFallbackAudio(url, 0.72, 1.0 + microJitter, 'bead');
+    return;
+  }
+  if (voice === 'amber') {
+    playDecodedOrFallbackAudio(url, 0.76, 0.98 + microJitter, 'bead');
+    return;
+  }
+  playDecodedOrFallbackAudio(url, 0.78, 1.0 + microJitter, 'bead');
 }
 
 /**
@@ -489,6 +575,82 @@ export function playCompletionChime(): void {
       gain.connect(ctx.destination);
       osc.start(start);
       osc.stop(start + 0.36);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Plays 1 of 3 genuinely distinct real recorded natural water droplet recordings:
+ * - cavern: resonant cenote spring droplet echo
+ * - deep: heavy deep water plop
+ * - dew: crisp light morning dewdrop glass plink
+ */
+export function playMercyWaterDroplet(
+  tapIndex = 0,
+  voice: WaterDropVoice = 'cavern'
+): void {
+  const jitter = (((tapIndex * 17) % 5) - 2) * 0.006;
+  const url = REAL_WATER_DROP_VOICE_URLS[voice] || REAL_WATER_DROP_VOICE_URLS.cavern;
+  // Balanced gently beneath the louder real human heartbeat so the heartbeat feels unmistakably clear
+  if (voice === 'deep') {
+    playDecodedOrFallbackAudio(url, 0.46, 0.99 + jitter, 'droplet', 3600);
+    return;
+  }
+  if (voice === 'dew') {
+    playDecodedOrFallbackAudio(url, 0.42, 1.01 + jitter, 'droplet', 5200);
+    return;
+  }
+  playDecodedOrFallbackAudio(url, 0.46, 1.0 + jitter, 'droplet', 4600);
+}
+
+/**
+ * Plays 1 of 3 LOUD, COMPLETELY DISTINCT real human lub-dub heartbeat recordings:
+ * - natural: crisp medical stethoscope lub-dub (loud phone-speaker chest harmonics)
+ * - deep: slow wide resonant chest heartbeat thump (distinct recording)
+ * - gentle: warm lively natural heartbeat (distinct recording)
+ */
+export function playOrganicHeartbeat(
+  tapIndex = 0,
+  voice: HeartbeatVoice = 'natural'
+): void {
+  const jitter = (((tapIndex * 13) % 5) - 2) * 0.004;
+  const url = REAL_HEARTBEAT_VOICE_URLS[voice] || REAL_HEARTBEAT_VOICE_URLS.natural;
+  if (voice === 'deep') {
+    playDecodedOrFallbackAudio(url, 1.55, 1.0 + jitter, 'heartbeat', 165, 2.8);
+    return;
+  }
+  if (voice === 'gentle') {
+    playDecodedOrFallbackAudio(url, 1.38, 1.0 + jitter, 'heartbeat', 210, 2.2);
+    return;
+  }
+  playDecodedOrFallbackAudio(url, 1.48, 1.0 + jitter, 'heartbeat', 180, 2.5);
+}
+
+/**
+ * Serene golden crystalline chord when the Heart Purification reaches 100% radiance
+ */
+export function playHeartPurificationCompleteChime(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [440.0, 554.37, 659.25, 880.0]; // A major serene warm uplift
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0006, start);
+      gain.gain.linearRampToValueAtTime(0.105, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.68);
     });
   } catch {
     // ignore
@@ -594,11 +756,169 @@ export function playReminderMelody(): void {
 // =====================================================================
 
 let activeAdhanAudio: HTMLAudioElement | null = null;
+let sharedWorshipAudioEl: HTMLAudioElement | null = null;
+let keepAliveAudioEl: HTMLAudioElement | null = null;
+let keepAliveEnabled = false;
+let keepAliveWavUrl: string | null = null;
 let activeAdhanObjectUrl: string | null = null;
 let worshipAudioSessionToken = 0;
 let worshipAudioState: WorshipAudioUiState = { activeKind: null, loadingKind: null };
 const adhanStateListeners = new Set<(playing: boolean) => void>();
 const worshipAudioStateListeners = new Set<(state: WorshipAudioUiState) => void>();
+
+/**
+ * Generates a tiny 1-second silent PCM WAV Blob URL (zero network, ~16 KB).
+ * Used ONLY to unlock mobile <audio> elements on first tap and maintain
+ * OS background media focus when the user enables Background Keep-Alive.
+ */
+function getSilentWavUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  if (keepAliveWavUrl) return keepAliveWavUrl;
+  try {
+    const sampleRate = 8000;
+    const numSamples = sampleRate; // 1.0 second of pure silence
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off: number, str: string) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // Mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+    const blob = new Blob([buffer], { type: 'audio/wav' });
+    keepAliveWavUrl = URL.createObjectURL(blob);
+    return keepAliveWavUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Single persistent HTMLAudioElement reused across Adhan -> Post-Adhan Dua -> Background Adhkar.
+ * Reusing the SAME unlocked audio element prevents Android Chrome & iOS Safari from
+ * blocking chained playback when the tab is in the background or screen is locked!
+ */
+function getSharedWorshipAudio(): HTMLAudioElement {
+  if (!sharedWorshipAudioEl) {
+    const el = new Audio();
+    el.preload = 'auto';
+    (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    sharedWorshipAudioEl = el;
+  }
+  return sharedWorshipAudioEl;
+}
+
+function pauseKeepAliveTemporarily(): void {
+  if (keepAliveAudioEl && !keepAliveAudioEl.paused) {
+    try {
+      keepAliveAudioEl.pause();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function resumeKeepAliveIfDesired(): void {
+  if (!keepAliveEnabled || worshipAudioState.activeKind !== null) return;
+  if (!keepAliveAudioEl) return;
+  try {
+    if (keepAliveAudioEl.paused) {
+      keepAliveAudioEl.play().catch(() => {});
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Unlocks BOTH Web AudioContext and the persistent HTMLAudioElement on the user's
+ * first tap so scheduled Adhan, Post-Adhan Dua, and Morning/Evening Adhkar can play
+ * cleanly in the background.
+ */
+export function unlockWorshipBackgroundAudio(): void {
+  unlockAudioContext();
+  if (typeof window === 'undefined') return;
+  const silentUrl = getSilentWavUrl();
+  if (!silentUrl) return;
+
+  // Prime the shared worship <audio> element once if idle
+  if (worshipAudioState.activeKind === null && worshipAudioState.loadingKind === null) {
+    try {
+      const el = getSharedWorshipAudio();
+      if (!el.src) {
+        el.src = silentUrl;
+        el.volume = 0.001;
+        el.play()
+          .then(() => {
+            if (worshipAudioState.activeKind === null && worshipAudioState.loadingKind === null) {
+              el.pause();
+              el.currentTime = 0;
+              el.volume = 1;
+            }
+          })
+          .catch(() => {
+            el.volume = 1;
+          });
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Starts the ultra-low-overhead silent background media channel so mobile OSes
+ * keep the PWA scheduler and audio session alive when screen locks or switching apps.
+ */
+export async function startBackgroundKeepAlive(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  keepAliveEnabled = true;
+  unlockWorshipBackgroundAudio();
+  const silentUrl = getSilentWavUrl();
+  if (!silentUrl) return false;
+
+  try {
+    if (!keepAliveAudioEl) {
+      const el = new Audio(silentUrl);
+      el.loop = true;
+      el.volume = 0.001;
+      (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+      keepAliveAudioEl = el;
+    }
+    if (worshipAudioState.activeKind === null) {
+      await keepAliveAudioEl.play();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopBackgroundKeepAlive(): void {
+  keepAliveEnabled = false;
+  if (keepAliveAudioEl) {
+    try {
+      keepAliveAudioEl.pause();
+      keepAliveAudioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function isBackgroundKeepAliveRunning(): boolean {
+  return Boolean(keepAliveEnabled && keepAliveAudioEl && !keepAliveAudioEl.paused);
+}
 
 function emitWorshipAudioState(next: WorshipAudioUiState): void {
   worshipAudioState = next;
@@ -637,8 +957,6 @@ export function stopAdhanAudio(): void {
       activeAdhanAudio.onerror = null;
       activeAdhanAudio.pause();
       activeAdhanAudio.currentTime = 0;
-      activeAdhanAudio.removeAttribute('src');
-      activeAdhanAudio.load();
     } catch {
       // ignore
     }
@@ -661,6 +979,7 @@ export function stopAdhanAudio(): void {
   }
   setMediaSessionPlaybackState('none');
   emitWorshipAudioState({ activeKind: null, loadingKind: null });
+  resumeKeepAliveIfDesired();
 }
 
 export async function isAdhanCachedOffline(voiceId: AdhanVoiceId): Promise<boolean> {
@@ -783,38 +1102,41 @@ function setMediaSessionPlaybackState(state: 'playing' | 'paused' | 'none'): voi
   }
 }
 
-async function playCachedOrDirectWorshipUrl(
-  url: string,
+function buildProxyStreamUrl(url: string): string | null {
+  if (typeof window === 'undefined') return null;
+  if (!/^https?:\/\//i.test(url)) return null;
+  // Skip proxy on static GitHub Pages host where there is no Express backend
+  if (window.location.hostname.endsWith('github.io')) return null;
+  return `/api/stream-proxy?url=${encodeURIComponent(url)}`;
+}
+
+async function tryPlaySingleSrcOnSharedAudio(
+  srcToPlay: string,
+  originalCacheUrl: string | null,
   meta: { title: string; artist: string },
   kind: WorshipAudioKind,
   token: number,
-  onCompleted?: () => void
-): Promise<'mp3' | 'failed'> {
-  if (token !== worshipAudioSessionToken) return 'failed';
-  let srcToPlay = url;
-
-  if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(ADHAN_CACHE_NAME);
-      const cached = await cache.match(url);
-      if (cached && cached.type !== 'opaque') {
-        const blob = await cached.blob();
-        if (blob.size > 0 && token === worshipAudioSessionToken) {
-          activeAdhanObjectUrl = URL.createObjectURL(blob);
-          srcToPlay = activeAdhanObjectUrl;
-        }
-      }
-    } catch {
-      // fallback to direct URL
-    }
+  onCompleted?: () => void,
+  mediaHandlers?: {
+    onNext?: () => void;
+    onPrev?: () => void;
   }
-
+): Promise<'mp3' | 'failed'> {
   if (token !== worshipAudioSessionToken) return 'failed';
 
   return new Promise<'mp3' | 'failed'>((resolve) => {
-    const audio = new Audio(srcToPlay);
-    audio.preload = 'auto';
-    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    pauseKeepAliveTemporarily();
+    const audio = getSharedWorshipAudio();
+    audio.onended = null;
+    audio.onerror = null;
+    try {
+      audio.pause();
+    } catch {
+      // ignore
+    }
+    audio.volume = 1;
+    audio.src = srcToPlay;
+    audio.load();
     activeAdhanAudio = audio;
 
     let settled = false;
@@ -824,7 +1146,6 @@ async function playCachedOrDirectWorshipUrl(
       resolve(status);
     };
 
-    // Guard against hanging external streams (e.g., slow archive mirror)
     const stallTimer = window.setTimeout(() => {
       if (!settled && audio.readyState < 2) {
         try {
@@ -834,7 +1155,7 @@ async function playCachedOrDirectWorshipUrl(
         }
         finish('failed');
       }
-    }, 9000);
+    }, 8000);
 
     audio.onended = () => {
       window.clearTimeout(stallTimer);
@@ -871,9 +1192,12 @@ async function playCachedOrDirectWorshipUrl(
         updateWorshipMediaSession(meta, {
           onPause: () => stopAdhanAudio(),
           onStop: () => stopAdhanAudio(),
+          onNext: mediaHandlers?.onNext,
+          onPrev: mediaHandlers?.onPrev,
         });
         if (
-          srcToPlay === url &&
+          originalCacheUrl &&
+          srcToPlay === originalCacheUrl &&
           typeof navigator !== 'undefined' &&
           navigator.onLine &&
           typeof caches !== 'undefined'
@@ -881,8 +1205,8 @@ async function playCachedOrDirectWorshipUrl(
           caches
             .open(ADHAN_CACHE_NAME)
             .then((cache) =>
-              fetch(url, { mode: 'cors' })
-                .then((res) => (res.ok ? cache.put(url, res.clone()) : undefined))
+              fetch(originalCacheUrl, { mode: 'cors' })
+                .then((res) => (res.ok ? cache.put(originalCacheUrl, res.clone()) : undefined))
                 .catch(() => {})
             )
             .catch(() => {});
@@ -896,34 +1220,128 @@ async function playCachedOrDirectWorshipUrl(
   });
 }
 
+async function playCachedOrDirectWorshipUrl(
+  url: string,
+  meta: { title: string; artist: string },
+  kind: WorshipAudioKind,
+  token: number,
+  onCompleted?: () => void,
+  options?: {
+    preferProxy?: boolean;
+    onNext?: () => void;
+    onPrev?: () => void;
+  }
+): Promise<'mp3' | 'failed'> {
+  if (token !== worshipAudioSessionToken) return 'failed';
+
+  // 1. Offline Cache API check first (instant playback even without internet)
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(ADHAN_CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached && cached.type !== 'opaque') {
+        const blob = await cached.blob();
+        if (blob.size > 0 && token === worshipAudioSessionToken) {
+          if (activeAdhanObjectUrl) {
+            try {
+              URL.revokeObjectURL(activeAdhanObjectUrl);
+            } catch {
+              // ignore
+            }
+          }
+          activeAdhanObjectUrl = URL.createObjectURL(blob);
+          const cachedRes = await tryPlaySingleSrcOnSharedAudio(
+            activeAdhanObjectUrl,
+            null,
+            meta,
+            kind,
+            token,
+            onCompleted,
+            options
+          );
+          if (cachedRes === 'mp3') return 'mp3';
+        }
+      }
+    } catch {
+      // fall through to network
+    }
+  }
+
+  if (token !== worshipAudioSessionToken) return 'failed';
+
+  const proxyUrl = buildProxyStreamUrl(url);
+  const attempts: string[] = options?.preferProxy && proxyUrl
+    ? [proxyUrl, url]
+    : proxyUrl
+    ? [url, proxyUrl]
+    : [url];
+
+  for (const src of attempts) {
+    if (token !== worshipAudioSessionToken) return 'failed';
+    const res = await tryPlaySingleSrcOnSharedAudio(
+      src,
+      src === url ? url : null,
+      meta,
+      kind,
+      token,
+      onCompleted,
+      options
+    );
+    if (res === 'mp3') return 'mp3';
+  }
+
+  return 'failed';
+}
+
 /**
  * Plays Sheikh Muhammad Metwally Al-Shaarawi's authentic Post-Adhan Dua
- * («اللهم رب هذه الدعوة التامة والصلاة القائمة...») automatically after any Adhan,
- * with verified Hisn al-Muslim and warm human Arabic TTS fallbacks.
+ * («اللهم رب هذه الدعوة التامة والصلاة القائمة...») automatically after any Adhan.
+ * Uses server `/api/stream-proxy` FIRST + direct fallback + verified Hisn al-Muslim #23/#24 MP3s
+ * on the SAME unlocked `<audio>` element so it plays 100% reliably even on lock screen!
  */
 export async function playPostAdhanDua(): Promise<'mp3' | 'tts' | 'blocked'> {
   stopAdhanAudio();
   const token = worshipAudioSessionToken;
   emitWorshipAudioState({ activeKind: null, loadingKind: 'post_dua' });
 
-  const candidates = [POST_ADHAN_DUA_META.primaryUrl, POST_ADHAN_DUA_META.backupUrl];
-  for (const url of candidates) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('zahed:worship-banner', {
+        detail: {
+          id: `post_dua_${Date.now()}`,
+          kind: 'adhan',
+          title: 'دعاء ما بعد الأذان',
+          subtitle: POST_ADHAN_DUA_META.titleAr,
+        },
+      })
+    );
+  }
+
+  const candidates = [
+    { url: POST_ADHAN_DUA_META.primaryUrl, artist: POST_ADHAN_DUA_META.titleAr },
+    { url: POST_ADHAN_DUA_META.backupUrl, artist: 'حصن المسلم — دعاء ما بعد الأذان' },
+    { url: POST_ADHAN_DUA_META.tertiaryUrl, artist: 'حصن المسلم — الدعاء بين الأذان والإقامة' },
+  ];
+
+  for (const cand of candidates) {
     if (token !== worshipAudioSessionToken) return 'blocked';
     const res = await playCachedOrDirectWorshipUrl(
-      url,
+      cand.url,
       {
         title: 'دعاء ما بعد الأذان',
-        artist: POST_ADHAN_DUA_META.titleAr,
+        artist: cand.artist,
       },
       'post_dua',
-      token
+      token,
+      undefined,
+      { preferProxy: true }
     );
     if (res === 'mp3') return 'mp3';
   }
 
   if (token !== worshipAudioSessionToken) return 'blocked';
-  const spoken = await playHumanArabicAnnouncement(POST_ADHAN_DUA_META.textAr, 'post_dua');
-  return spoken === 'chime' ? 'blocked' : 'tts';
+  stopAdhanAudio();
+  return 'blocked';
 }
 
 export async function playAdhanVoice(
@@ -934,11 +1352,10 @@ export async function playAdhanVoice(
   const token = worshipAudioSessionToken;
   const voice = ADHAN_VOICES.find((v) => v.id === voiceId) || ADHAN_VOICES[0];
 
+  // Chain IMMEDIATELY inside onended (NO detached setTimeout!) so mobile OS keeps audio focus alive
   const chainHandler = options?.chainPostDua
     ? () => {
-        window.setTimeout(() => {
-          void playPostAdhanDua();
-        }, 450);
+        void playPostAdhanDua();
       }
     : undefined;
 
@@ -946,7 +1363,7 @@ export async function playAdhanVoice(
     ? `حان الآن موعد صلاة ${options.prayerLabelAr}. حيّ على الصلاة، حيّ على الفلاح.`
     : 'حان الآن موعد الصلاة. حيّ على الصلاة، حيّ على الفلاح.';
 
-  // Gentle Voice Mode: warm spoken Arabic call (ZERO music chimes!) -> chains directly to Sheikh Al-Shaarawi Post-Adhan Dua
+  // Gentle Voice Mode: warm spoken Arabic call -> chains directly to Sheikh Al-Shaarawi Post-Adhan Dua
   if (!voice.url) {
     await playHumanArabicAnnouncement(gentlePhrase, 'adhan', chainHandler);
     return 'chime';
@@ -994,9 +1411,7 @@ export async function playFajrAdhanVoice(
 
   const chainHandler = options?.chainPostDua
     ? () => {
-        window.setTimeout(() => {
-          void playPostAdhanDua();
-        }, 450);
+        void playPostAdhanDua();
       }
     : undefined;
 
@@ -1341,8 +1756,15 @@ export async function playAdhkarAudioTrack(options: {
         });
     });
 
-  // Strictly real verified human Sheikh / Reciter MP3 URLs ONLY (ZERO AI TTS!)
+  // Strictly real verified human Sheikh / Reciter MP3 URLs ONLY (ZERO AI TTS!) + server proxy failover
+  const expandedUrls: string[] = [];
   for (const url of options.urls) {
+    if (!url) continue;
+    expandedUrls.push(url);
+    const proxied = buildProxyStreamUrl(url);
+    if (proxied) expandedUrls.push(proxied);
+  }
+  for (const url of expandedUrls) {
     if (!url) continue;
     const ok = await tryDirectUrl(url);
     if (ok) return true;
@@ -1412,4 +1834,237 @@ export async function showWorshipBackgroundNotification(
     return false;
   }
 }
+
+// =====================================================================
+// HEADLESS AUTOMATIC BACKGROUND ADHKAR PLAYLIST ENGINE
+// Plays Morning / Evening / Post-Prayer Adhkar automatically with real
+// Sheikh MP3s even when the user is on another screen or phone is locked!
+// =====================================================================
+
+const BG_CATEGORY_TITLES_AR: Record<'morning' | 'evening' | 'after_prayer', string> = {
+  morning: 'أذكار الصباح (تشغيل تلقائي في الخلفية)',
+  evening: 'أذكار المساء (تشغيل تلقائي في الخلفية)',
+  after_prayer: 'أذكار ما بعد الصلاة (تشغيل تلقائي)',
+};
+
+export async function startBackgroundAdhkarPlaylist(
+  category: 'morning' | 'evening' | 'after_prayer',
+  prayerKey: PrayerAlertKey = 'fajr'
+): Promise<boolean> {
+  stopAdhanAudio();
+  const token = worshipAudioSessionToken;
+  const prefs = loadWorshipPrefs();
+
+  try {
+    const mod = await import('../data/dailyAdhkarData');
+    if (token !== worshipAudioSessionToken) return false;
+
+    const list = mod.getAdhkarListForTab(category, {
+      prayer: prayerKey,
+      includeYasin: prefs.includeYasinInMorning,
+    });
+    const reciterId = prefs.adhkarReciter || 'afasy';
+    const reciterMeta = mod.ADHKAR_RECITER_META[reciterId] || mod.ADHKAR_RECITER_META.afasy;
+
+    const playable = list
+      .map((item) => {
+        const urls = Array.from(
+          new Set(
+            [
+              item.audioUrls?.[reciterId],
+              item.audioUrls?.afasy,
+              item.audioUrls?.jibril,
+              item.audioUrls?.shaarawy,
+              item.audioUrls?.husary,
+              item.audioUrls?.minshawi,
+              item.audioUrls?.hisn,
+            ].filter((u): u is string => Boolean(u && u.trim()))
+          )
+        );
+        return {
+          titleAr: item.title,
+          repeat: Math.max(1, Math.min(item.repeatCount || 1, 7)),
+          urls,
+        };
+      })
+      .filter((x) => x.urls.length > 0);
+
+    if (playable.length === 0) return false;
+
+    emitWorshipAudioState({ activeKind: null, loadingKind: 'adhkar_bg' });
+
+    const playStep = async (idx: number, repDone: number): Promise<void> => {
+      if (token !== worshipAudioSessionToken) return;
+      if (idx >= playable.length) {
+        stopAdhanAudio();
+        return;
+      }
+
+      const current = playable[idx];
+      const stepSubtitle =
+        current.repeat > 1
+          ? `${current.titleAr} (${repDone + 1}/${current.repeat}) — ${reciterMeta.nameAr}`
+          : `${current.titleAr} — ${reciterMeta.nameAr}`;
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('zahed:worship-banner', {
+            detail: {
+              id: `bg_adhkar_${category}_${idx}_${repDone}`,
+              kind: 'adhan',
+              title: BG_CATEGORY_TITLES_AR[category],
+              subtitle: stepSubtitle,
+            },
+          })
+        );
+      }
+
+      const advance = () => {
+        if (token !== worshipAudioSessionToken) return;
+        if (repDone + 1 < current.repeat) {
+          void playStep(idx, repDone + 1);
+        } else {
+          void playStep(idx + 1, 0);
+        }
+      };
+
+      for (const u of current.urls) {
+        if (token !== worshipAudioSessionToken) return;
+        const res = await playCachedOrDirectWorshipUrl(
+          u,
+          {
+            title: current.titleAr,
+            artist: `${reciterMeta.nameAr} · ${BG_CATEGORY_TITLES_AR[category]}`,
+          },
+          'adhkar_bg',
+          token,
+          advance,
+          {
+            preferProxy: u.includes('archive.org') || u.includes('hisnmuslim.com'),
+            onNext: () => {
+              void playStep(idx + 1, 0);
+            },
+            onPrev: () => {
+              void playStep(Math.max(0, idx - 1), 0);
+            },
+          }
+        );
+        if (res === 'mp3') return;
+      }
+
+      // If all mirrors for this single dhikr failed, skip smoothly to the next dhikr
+      if (token === worshipAudioSessionToken) {
+        void playStep(idx + 1, 0);
+      }
+    };
+
+    void playStep(0, 0);
+    return true;
+  } catch {
+    if (token === worshipAudioSessionToken) {
+      stopAdhanAudio();
+    }
+    return false;
+  }
+}
+
+// =====================================================================
+// RAMADAN & FASTING SANCTUARY AUDIO (IFTAR CANNON, IMSAK CANNON &
+// AUTO 10-MIN PRE-MAGHRIB GOLDEN-AGE QURAN RECITATION)
+// =====================================================================
+
+/**
+ * Plays the original authentic Egyptian Radio «مدفع الإفطار.. اضرب!» + Cairo Citadel Cannon Boom.
+ */
+export async function playIftarCannonAudio(onCompleted?: () => void): Promise<'mp3' | 'failed'> {
+  stopAdhanAudio();
+  const token = worshipAudioSessionToken;
+  emitWorshipAudioState({ activeKind: null, loadingKind: 'ramadan_cannon' });
+
+  const res = await playCachedOrDirectWorshipUrl(
+    RAMADAN_IFTAR_CANNON_URL,
+    {
+      title: 'مدفع الإفطار.. اضرب!',
+      artist: 'تراث الإذاعة المصرية — قلعة صلاح الدين بالقاهرة',
+    },
+    'ramadan_cannon',
+    token,
+    onCompleted
+  );
+
+  if (res !== 'mp3' && token === worshipAudioSessionToken) {
+    stopAdhanAudio();
+  }
+  return res;
+}
+
+/**
+ * Plays the pure Cairo Citadel resonant Cannon Boom for «مدفع الإمساك».
+ */
+export async function playImsakCannonAudio(onCompleted?: () => void): Promise<'mp3' | 'failed'> {
+  stopAdhanAudio();
+  const token = worshipAudioSessionToken;
+  emitWorshipAudioState({ activeKind: null, loadingKind: 'ramadan_cannon' });
+
+  const res = await playCachedOrDirectWorshipUrl(
+    RAMADAN_IMSAK_CANNON_URL,
+    {
+      title: 'مدفع الإمساك — استعد لصلاة الفجر',
+      artist: 'تراث الإذاعة المصرية — قلعة صلاح الدين بالقاهرة',
+    },
+    'ramadan_cannon',
+    token,
+    onCompleted
+  );
+
+  if (res !== 'mp3' && token === worshipAudioSessionToken) {
+    stopAdhanAudio();
+  }
+  return res;
+}
+
+/**
+ * Plays a Golden-Age Pre-Maghrib Quran recitation (10 minutes before Maghrib) with
+ * automatic Archive.org proxy failover and Lock-Screen MediaSession controls.
+ */
+export async function playPreMaghribQuranTrack(
+  track: { titleAr: string; reciterAr: string; url: string },
+  onCompleted?: () => void
+): Promise<'mp3' | 'failed'> {
+  stopAdhanAudio();
+  const token = worshipAudioSessionToken;
+  emitWorshipAudioState({ activeKind: null, loadingKind: 'pre_maghrib_quran' });
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('zahed:worship-banner', {
+        detail: {
+          id: `pre_maghrib_${Date.now()}`,
+          kind: 'adhan',
+          title: 'قرآن ما قبل المغرب — الزمن الجميل',
+          subtitle: `${track.titleAr} — ${track.reciterAr}`,
+        },
+      })
+    );
+  }
+
+  const res = await playCachedOrDirectWorshipUrl(
+    track.url,
+    {
+      title: track.titleAr,
+      artist: `${track.reciterAr} · قرآن ما قبل المغرب`,
+    },
+    'pre_maghrib_quran',
+    token,
+    onCompleted,
+    { preferProxy: track.url.includes('archive.org') }
+  );
+
+  if (res !== 'mp3' && token === worshipAudioSessionToken) {
+    stopAdhanAudio();
+  }
+  return res;
+}
+
+
 

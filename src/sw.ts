@@ -13,9 +13,9 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v8';
-const CHUNKS_CACHE = 'zahed-route-chunks-v6';
-const DEV_MODULES_CACHE = 'zahed-dev-modules-v6';
+const SHELL_CACHE = 'zahed-app-shell-v9';
+const CHUNKS_CACHE = 'zahed-route-chunks-v7';
+const DEV_MODULES_CACHE = 'zahed-dev-modules-v7';
 const MEDIA_CACHE = 'zahed-media-cache-v1';
 const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
 const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
@@ -45,23 +45,9 @@ function toScopeUrl(relativePath: string): string {
   return `${sw.location.origin}${base}${clean}`;
 }
 
-// Injected at build time by vite-plugin-pwa (injectManifest). Empty array in dev mode.
-const RAW_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIFEST || [];
-
-function getManifestUrls(): string[] {
-  const base = getScopeBasePath();
-  return Array.from(
-    new Set(
-      RAW_MANIFEST.map((entry) => {
-        const raw = typeof entry === 'string' ? entry : entry.url;
-        if (!raw) return '';
-        if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
-        if (raw.startsWith(base)) return `${sw.location.origin}${raw}`;
-        return toScopeUrl(raw);
-      }).filter(Boolean)
-    )
-  );
-}
+// Referenced so vite-plugin-pwa injectManifest cleanly injects the lightweight shell manifest.
+const _SW_SHELL_MANIFEST: Array<string | PrecacheManifestItem> = self.__WB_MANIFEST || [];
+void _SW_SHELL_MANIFEST;
 
 const CORE_STATIC_RELATIVE = [
   'manifest.webmanifest',
@@ -218,20 +204,6 @@ async function warmAppShellAndBootAssets(): Promise<void> {
   }
 }
 
-/**
- * Phase 2 non-blocking warm-up: caches all remaining built route chunks (Home, Mushaf,
- * Grandpa's Stories, Adhkar, Tazkiyah, Wisdom, etc.) quietly in the background after activation.
- */
-async function warmRemainingManifestChunks(): Promise<void> {
-  const manifestUrls = getManifestUrls();
-  if (manifestUrls.length === 0) return;
-  const scopeIndex = toScopeUrl('index.html');
-  const jsCss = manifestUrls.filter((u) => /\/assets\/.*\.(?:js|css)$/i.test(u));
-  const media = manifestUrls.filter((u) => u !== scopeIndex && !jsCss.includes(u));
-  await cacheUrlsInBatches(CHUNKS_CACHE, jsCss, 4, true);
-  await cacheUrlsInBatches(MEDIA_CACHE, media, 4, true);
-}
-
 sw.addEventListener('install', (event) => {
   sw.skipWaiting();
   event.waitUntil(warmAppShellAndBootAssets());
@@ -256,8 +228,6 @@ sw.addEventListener('activate', (event) => {
         // ignore cleanup errors
       }
       await sw.clients.claim();
-      // Gently warm remaining route chunks without blocking activation
-      void warmRemainingManifestChunks();
     })()
   );
 });
@@ -296,7 +266,8 @@ sw.addEventListener('message', (event) => {
           const p = parsed.pathname;
           if (p.startsWith('/api/') || p.startsWith('/__/')) continue;
 
-          if (/^\/assets\/.*\.(?:js|css)$/i.test(p)) {
+          const scopeBase = getScopeBasePath();
+          if (/\/assets\/.*\.(?:js|css)$/i.test(p)) {
             chunkUrls.push(parsed.href);
           } else if (
             p.startsWith('/src/') ||
@@ -304,7 +275,12 @@ sw.addEventListener('message', (event) => {
             p.startsWith('/@')
           ) {
             devUrls.push(parsed.href);
-          } else if (p === '/' || p === '/index.html') {
+          } else if (
+            p === '/' ||
+            p === '/index.html' ||
+            p === scopeBase ||
+            p === `${scopeBase}index.html`
+          ) {
             await warmAppShellAndBootAssets();
           } else {
             mediaUrls.push(parsed.href);

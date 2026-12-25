@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useAnimationControls } from 'framer-motion';
 import {
   Award,
   Check,
@@ -10,9 +11,11 @@ import {
   Home,
   ListChecks,
   Moon,
+  MoonStar,
   Plus,
   RotateCcw,
   Settings,
+  Sparkles,
   Sun,
   Sunrise,
   Sunset,
@@ -28,23 +31,41 @@ import type { AppLocale } from '../../i18n/languages';
 import {
   formatCountDigits,
   getWirdItemsForPrayer,
+  ISTIGHFAR_FORMULAS,
+  isIstighfarWirdItem,
   PRAYER_ORDER,
   TASBIH_UI_STRINGS,
   type CustomTasbihItem,
+  type IstighfarFormulaOption,
   type PrayerKey,
   type WirdSectionId,
 } from '../../data/dailyTasbihWirdData';
 import {
   loadWorshipPrefs,
   playCompletionChime,
+  playHeartPurificationCompleteChime,
+  playMercyWaterDroplet,
   playMisbahaBeadClack,
+  playOrganicHeartbeat,
   playPrayerWirdCompleteChime,
+  preloadHeartPurificationAudio,
   saveWorshipPrefs,
   triggerGentleVibration,
   unlockAudioContext,
 } from '../../lib/worshipAudioEngine';
+import {
+  DEFAULT_TASBIH_SENSORY,
+  HEART_TAP_TIMING,
+  HeartPurificationStage,
+  IstighfarFormulaModal,
+  TasbihSensorySettingsModal,
+  TriColorHeartBadge,
+  type HeartSensorySettings,
+} from './HeartPurificationStage';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
+import { DailyAchievementModal } from './DailyAchievementModal';
+import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
 
 const WIRD_STORAGE_KEY = 'zahed_tasbih_wird_v3';
 const LEGACY_TASBIH_SYNC_KEY = 'zahed_tasbih_daily_v2';
@@ -235,8 +256,8 @@ function SmallBeadsIcon({ className }: { className?: string }) {
 }
 
 const SECTION_ORDER: WirdSectionId[] = [
-  'after_salam',
   'tasbih_hundred',
+  'after_salam',
   'baqiyat_general',
   'quran_wird',
   'fajr_maghrib_extras',
@@ -256,16 +277,28 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [totalsOpen, setTotalsOpen] = useState(false);
   const [wirdListOpen, setWirdListOpen] = useState(true);
-  const [goalBarHighlight, setGoalBarHighlight] = useState(false);
 
-  // Press-and-release tactile color flash state (strictly on + button, beads ring, and center dial)
-  const [isPressingTap, setIsPressingTap] = useState(false);
+  // Smooth Framer Motion imperative controls for Classic 33-Bead Misbaha (no abrupt CSS snaps)
+  const [, setIsPressingTap] = useState(false);
   const [lastBeadPulse, setLastBeadPulse] = useState<number | null>(null);
   const [completedTapNotice, setCompletedTapNotice] = useState(false);
+  const beadDialControls = useAnimationControls();
+  const beadRingControls = useAnimationControls();
+  const beadCountNumControls = useAnimationControls();
+  const tasselSwayControls = useAnimationControls();
 
-  // Interactive Misbaha Bead Color Themes (6 rich gemstone/wood palettes + auto-cycle mode)
-  type BeadThemeId = 'emerald' | 'amber' | 'ruby' | 'sapphire' | 'oud' | 'amethyst';
+  // Preload real recorded water droplet & heartbeat MP3 buffers for instant 0ms playback
+  useEffect(() => {
+    preloadHeartPurificationAudio();
+  }, []);
+
+  // Interactive Misbaha Bead Color Themes (6 rich gemstone/wood palettes — manual pick only)
+  type BeadThemeId = 'amethyst' | 'oud' | 'sapphire' | 'ruby' | 'amber' | 'emerald';
   const BEAD_THEME_STORAGE_KEY = 'zahed_tasbih_bead_theme_v1';
+  const HEART_SENSORY_STORAGE_KEY = 'zahed_heart_purification_sensory_v1';
+  const ISTIGHFAR_FORMULA_STORAGE_KEY = 'zahed_istighfar_formula_v1';
+  const ISTIGHFAR_PROMPTED_STORAGE_KEY = 'zahed_istighfar_formula_prompted_v1';
+
   const BEAD_THEMES: ReadonlyArray<{
     id: BeadThemeId;
     labelAr: string;
@@ -277,64 +310,64 @@ export const DailyTasbihWorkspace: React.FC = () => {
     strokeLight: string;
   }> = [
     {
-      id: 'emerald',
-      labelAr: 'زمردي',
-      labelEn: 'Emerald',
-      swatch: '#228b54',
-      darkStops: ['#8ce6b0', '#2f8f59', '#125030', '#072917'],
-      lightStops: ['#6ed499', '#227348', '#12472b', '#092818'],
-      strokeDark: 'rgba(182, 245, 207, 0.38)',
-      strokeLight: 'rgba(20, 82, 50, 0.45)',
-    },
-    {
-      id: 'amber',
-      labelAr: 'كهرمان',
-      labelEn: 'Amber',
-      swatch: '#d99126',
-      darkStops: ['#ffe9a6', '#e09d32', '#995b12', '#4a2805'],
-      lightStops: ['#ffd77a', '#c97e1c', '#82490b', '#422204'],
-      strokeDark: 'rgba(255, 232, 166, 0.45)',
-      strokeLight: 'rgba(130, 73, 11, 0.45)',
-    },
-    {
-      id: 'ruby',
-      labelAr: 'عقيق',
-      labelEn: 'Agate',
-      swatch: '#b82942',
-      darkStops: ['#ff9fb0', '#c7334e', '#751529', '#380712'],
-      lightStops: ['#f2798f', '#ab243e', '#691223', '#360711'],
-      strokeDark: 'rgba(255, 179, 193, 0.42)',
-      strokeLight: 'rgba(117, 21, 41, 0.45)',
-    },
-    {
-      id: 'sapphire',
-      labelAr: 'لازورد',
-      labelEn: 'Sapphire',
-      swatch: '#2563b8',
-      darkStops: ['#9ec8ff', '#2e72cf', '#143c7a', '#081b3d'],
-      lightStops: ['#7eb2f5', '#215db0', '#12366b', '#091b3b'],
-      strokeDark: 'rgba(166, 208, 255, 0.42)',
-      strokeLight: 'rgba(20, 60, 122, 0.45)',
+      id: 'amethyst',
+      labelAr: 'جمشت',
+      labelEn: 'Amethyst',
+      swatch: '#8B4BC4',
+      darkStops: ['#E5BFFF', '#9654CC', '#54267A', '#280D3E'],
+      lightStops: ['#CF9AF5', '#7E41AE', '#491E6D', '#230C36'],
+      strokeDark: 'rgba(224, 184, 255, 0.42)',
+      strokeLight: 'rgba(77, 34, 112, 0.45)',
     },
     {
       id: 'oud',
       labelAr: 'خشب العود',
       labelEn: 'Oud Wood',
-      swatch: '#7c4d2b',
-      darkStops: ['#e0b089', '#945d36', '#543118', '#291509'],
-      lightStops: ['#cfa07a', '#824f2c', '#4d2c15', '#261308'],
+      swatch: '#8C5835',
+      darkStops: ['#E4B792', '#9C643C', '#59341A', '#2B1609'],
+      lightStops: ['#D4A580', '#87532F', '#4F2D16', '#261308'],
       strokeDark: 'rgba(232, 189, 152, 0.4)',
       strokeLight: 'rgba(84, 49, 24, 0.48)',
     },
     {
-      id: 'amethyst',
-      labelAr: 'جمشت',
-      labelEn: 'Amethyst',
-      swatch: '#7b3fa8',
-      darkStops: ['#dfb3ff', '#8c4bbd', '#4d2270', '#240c38'],
-      lightStops: ['#c994f0', '#773ca3', '#451d66', '#210b33'],
-      strokeDark: 'rgba(224, 184, 255, 0.42)',
-      strokeLight: 'rgba(77, 34, 112, 0.45)',
+      id: 'sapphire',
+      labelAr: 'لازورد',
+      labelEn: 'Sapphire',
+      swatch: '#276AC7',
+      darkStops: ['#A4CEFF', '#3179D9', '#164285', '#081D42'],
+      lightStops: ['#82B6F7', '#2362B8', '#133970', '#091B3B'],
+      strokeDark: 'rgba(166, 208, 255, 0.42)',
+      strokeLight: 'rgba(20, 60, 122, 0.45)',
+    },
+    {
+      id: 'ruby',
+      labelAr: 'عقيق',
+      labelEn: 'Ruby',
+      swatch: '#D13B57',
+      darkStops: ['#FFA6B7', '#D6415D', '#80192D', '#3D0814'],
+      lightStops: ['#F78197', '#B82A45', '#6E1325', '#360711'],
+      strokeDark: 'rgba(255, 179, 193, 0.42)',
+      strokeLight: 'rgba(117, 21, 41, 0.45)',
+    },
+    {
+      id: 'amber',
+      labelAr: 'كهرمان',
+      labelEn: 'Amber',
+      swatch: '#E5A435',
+      darkStops: ['#FFECA8', '#E6A63A', '#9E6114', '#4D2B06'],
+      lightStops: ['#FFDC82', '#D18621', '#874D0C', '#422204'],
+      strokeDark: 'rgba(255, 232, 166, 0.45)',
+      strokeLight: 'rgba(130, 73, 11, 0.45)',
+    },
+    {
+      id: 'emerald',
+      labelAr: 'زمردي',
+      labelEn: 'Emerald',
+      swatch: '#25995B',
+      darkStops: ['#92EAB5', '#32965E', '#135432', '#072B18'],
+      lightStops: ['#73DA9F', '#247A4C', '#134A2D', '#092818'],
+      strokeDark: 'rgba(182, 245, 207, 0.38)',
+      strokeLight: 'rgba(20, 82, 50, 0.45)',
     },
   ];
 
@@ -353,40 +386,125 @@ export const DailyTasbihWorkspace: React.FC = () => {
     return 'emerald';
   });
 
-  const [autoCycleBeads, setAutoCycleBeads] = useState<boolean>(() => {
+  useEffect(() => {
     try {
-      const raw = localStorage.getItem(BEAD_THEME_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { auto?: boolean };
-        if (typeof parsed.auto === 'boolean') return parsed.auto;
+      localStorage.setItem(BEAD_THEME_STORAGE_KEY, JSON.stringify({ id: beadThemeId }));
+    } catch {
+      // ignore
+    }
+  }, [beadThemeId]);
+
+  const activeBeadTheme =
+    BEAD_THEMES.find((t) => t.id === beadThemeId) || BEAD_THEMES[BEAD_THEMES.length - 1];
+
+  // Visual Mode: Classic 33-Bead Misbaha OR "Cloud of Mercy & Heart Purification" Mode
+  const initialHeartLaunchRef = useRef<boolean | null>(null);
+  if (initialHeartLaunchRef.current === null) {
+    let launchHeart = false;
+    try {
+      if (typeof window !== 'undefined') {
+        if (window.location.search.includes('mode=heart')) {
+          launchHeart = true;
+        }
+        if (sessionStorage.getItem('zahed_tasbih_open_heart_mode') === '1') {
+          launchHeart = true;
+          sessionStorage.removeItem('zahed_tasbih_open_heart_mode');
+        }
       }
     } catch {
       // ignore
     }
-    return true;
+    initialHeartLaunchRef.current = launchHeart;
+  }
+  const [tasbihVisualMode, setTasbihVisualMode] = useState<'beads' | 'heart'>(() =>
+    initialHeartLaunchRef.current ? 'heart' : 'beads'
+  );
+  const manualHeartOverrideRef = useRef<boolean>(Boolean(initialHeartLaunchRef.current));
+  const [heartTapSeq, setHeartTapSeq] = useState(0);
+  const [showHeartCompletionBanner, setShowHeartCompletionBanner] = useState(false);
+  const [sensoryModalOpen, setSensoryModalOpen] = useState(false);
+
+  // Unified Tasbih & Heart Sensory Settings (persisted)
+  const [heartSensory, setHeartSensory] = useState<HeartSensorySettings>(() => {
+    try {
+      const raw = localStorage.getItem(HEART_SENSORY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<HeartSensorySettings>;
+        return {
+          silentMode: typeof parsed.silentMode === 'boolean' ? parsed.silentMode : DEFAULT_TASBIH_SENSORY.silentMode,
+          beadSound: typeof parsed.beadSound === 'boolean' ? parsed.beadSound : DEFAULT_TASBIH_SENSORY.beadSound,
+          beadVoice:
+            parsed.beadVoice === 'wood' || parsed.beadVoice === 'crystal' || parsed.beadVoice === 'amber'
+              ? parsed.beadVoice
+              : DEFAULT_TASBIH_SENSORY.beadVoice,
+          waterDropSound:
+            typeof parsed.waterDropSound === 'boolean'
+              ? parsed.waterDropSound
+              : DEFAULT_TASBIH_SENSORY.waterDropSound,
+          waterDropVoice:
+            parsed.waterDropVoice === 'cavern' || parsed.waterDropVoice === 'deep' || parsed.waterDropVoice === 'dew'
+              ? parsed.waterDropVoice
+              : DEFAULT_TASBIH_SENSORY.waterDropVoice,
+          heartbeatSound:
+            typeof parsed.heartbeatSound === 'boolean'
+              ? parsed.heartbeatSound
+              : DEFAULT_TASBIH_SENSORY.heartbeatSound,
+          heartbeatVoice:
+            parsed.heartbeatVoice === 'natural' ||
+            parsed.heartbeatVoice === 'deep' ||
+            parsed.heartbeatVoice === 'gentle'
+              ? parsed.heartbeatVoice
+              : DEFAULT_TASBIH_SENSORY.heartbeatVoice,
+          gentleVibrate:
+            typeof parsed.gentleVibrate === 'boolean'
+              ? parsed.gentleVibrate
+              : DEFAULT_TASBIH_SENSORY.gentleVibrate,
+          countDirection:
+            parsed.countDirection === 'down' || parsed.countDirection === 'up'
+              ? parsed.countDirection
+              : DEFAULT_TASBIH_SENSORY.countDirection,
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return { ...DEFAULT_TASBIH_SENSORY };
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        BEAD_THEME_STORAGE_KEY,
-        JSON.stringify({ id: beadThemeId, auto: autoCycleBeads })
-      );
+      localStorage.setItem(HEART_SENSORY_STORAGE_KEY, JSON.stringify(heartSensory));
     } catch {
       // ignore
     }
-  }, [beadThemeId, autoCycleBeads]);
+  }, [heartSensory]);
 
-  const activeBeadTheme =
-    BEAD_THEMES.find((t) => t.id === beadThemeId) || BEAD_THEMES[0];
+  // Istighfar Formula Picker state (persisted)
+  const [istighfarFormulaId, setIstighfarFormulaId] = useState<IstighfarFormulaOption['id']>(() => {
+    try {
+      const raw = localStorage.getItem(ISTIGHFAR_FORMULA_STORAGE_KEY);
+      if (raw === 'short' || raw === 'azim' || raw === 'hayy_qayyum') return raw;
+    } catch {
+      // ignore
+    }
+    return 'short';
+  });
+  const [istighfarModalOpen, setIstighfarModalOpen] = useState(false);
 
-  const cycleNextBeadTheme = useCallback(() => {
-    const order: BeadThemeId[] = ['emerald', 'amber', 'ruby', 'sapphire', 'oud', 'amethyst'];
-    setBeadThemeId((prev) => {
-      const idx = order.indexOf(prev);
-      return order[(idx + 1) % order.length];
-    });
+  const handleSelectIstighfarFormula = useCallback((id: IstighfarFormulaOption['id']) => {
+    setIstighfarFormulaId(id);
+    try {
+      localStorage.setItem(ISTIGHFAR_FORMULA_STORAGE_KEY, id);
+      localStorage.setItem(ISTIGHFAR_PROMPTED_STORAGE_KEY, '1');
+    } catch {
+      // ignore
+    }
   }, []);
+
+  const selectedIstighfarFormula = useMemo(
+    () => ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0],
+    [istighfarFormulaId]
+  );
 
   // Custom Goal Modal
   const [customGoalModalOpen, setCustomGoalModalOpen] = useState(false);
@@ -395,33 +513,109 @@ export const DailyTasbihWorkspace: React.FC = () => {
   // Unified Worship Settings Modal
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Quick Tasbih Phrase Dropdown (opened by tapping the active Tasbih phrase pill)
+  // Quick Tasbih Phrase Dropdown (opened by tapping the active Dhikr card)
   const [phraseDropdownOpen, setPhraseDropdownOpen] = useState(false);
 
-  // Short localized labels for the compact side-by-side header row (all 9 locales)
+  // Short localized labels for the compact header & Heart Mode pill (all 9 locales)
   const compactHeaderCopy = useMemo(() => {
-    const map: Record<AppLocale, { shortWird: string; autoColor: string; autoSwitch: string; pickDhikr: string }> = {
-      ar: { shortWird: 'أوراد الصلوات', autoColor: 'تلوين تلقائي', autoSwitch: 'تبديل تلقائي', pickDhikr: 'اختر التسبيح' },
-      en: { shortWird: 'Prayer Wird', autoColor: 'Auto Color', autoSwitch: 'Auto Switch', pickDhikr: 'Choose Tasbih' },
-      fr: { shortWird: 'Wird prières', autoColor: 'Couleur auto', autoSwitch: 'Passage auto', pickDhikr: 'Choisir Tasbih' },
-      es: { shortWird: 'Wird diario', autoColor: 'Color auto', autoSwitch: 'Cambio auto', pickDhikr: 'Elegir Tasbih' },
-      de: { shortWird: 'Gebets-Wird', autoColor: 'Auto-Farbe', autoSwitch: 'Auto-Wechsel', pickDhikr: 'Tasbih wählen' },
-      tr: { shortWird: 'Namaz Virdleri', autoColor: 'Oto Renk', autoSwitch: 'Oto Geçiş', pickDhikr: 'Tesbih Seç' },
-      id: { shortWird: 'Wirid Salat', autoColor: 'Warna Oto', autoSwitch: 'Pindah Oto', pickDhikr: 'Pilih Tasbih' },
-      it: { shortWird: 'Wird preghiere', autoColor: 'Colore auto', autoSwitch: 'Cambio auto', pickDhikr: 'Scegli Tasbih' },
-      nl: { shortWird: 'Gebeds-wird', autoColor: 'Auto kleur', autoSwitch: 'Auto wissel', pickDhikr: 'Kies Tasbih' },
+    const map: Record<
+      AppLocale,
+      {
+        shortWird: string;
+        pickDhikr: string;
+        heartMode: string;
+        istighfarPageTitle: string;
+        dailyWirdBadge: string;
+        changeFormula: string;
+      }
+    > = {
+      ar: {
+        shortWird: 'أوراد الصلوات',
+        pickDhikr: 'اختر التسبيح',
+        heartMode: 'تطهير القلب',
+        istighfarPageTitle: 'ورد الاستغفار اليومي',
+        dailyWirdBadge: 'ورد اليوم',
+        changeFormula: 'تغيير الصيغة',
+      },
+      en: {
+        shortWird: 'Prayer Wird',
+        pickDhikr: 'Choose Tasbih',
+        heartMode: 'Heart Purification',
+        istighfarPageTitle: 'Daily Istighfar Wird',
+        dailyWirdBadge: 'Daily Wird',
+        changeFormula: 'Change Formula',
+      },
+      fr: {
+        shortWird: 'Wird prières',
+        pickDhikr: 'Choisir Tasbih',
+        heartMode: 'Purification du cœur',
+        istighfarPageTitle: 'Wird Istighfar quotidien',
+        dailyWirdBadge: 'Wird du jour',
+        changeFormula: 'Changer formule',
+      },
+      es: {
+        shortWird: 'Wird diario',
+        pickDhikr: 'Elegir Tasbih',
+        heartMode: 'Purificación del corazón',
+        istighfarPageTitle: 'Wird de Istighfar',
+        dailyWirdBadge: 'Wird diario',
+        changeFormula: 'Cambiar fórmula',
+      },
+      de: {
+        shortWird: 'Gebets-Wird',
+        pickDhikr: 'Tasbih wählen',
+        heartMode: 'Herzensreinigung',
+        istighfarPageTitle: 'Tägliches Istighfar',
+        dailyWirdBadge: 'Tages-Wird',
+        changeFormula: 'Formel ändern',
+      },
+      tr: {
+        shortWird: 'Namaz Virdleri',
+        pickDhikr: 'Tesbih Seç',
+        heartMode: 'Kalp Arındırma',
+        istighfarPageTitle: 'Günlük İstiğfar Virdi',
+        dailyWirdBadge: 'Günün Virdi',
+        changeFormula: 'Sîgayı Değiştir',
+      },
+      id: {
+        shortWird: 'Wirid Salat',
+        pickDhikr: 'Pilih Tasbih',
+        heartMode: 'Penyucian Hati',
+        istighfarPageTitle: 'Wirid Istighfar Harian',
+        dailyWirdBadge: 'Wirid Harian',
+        changeFormula: 'Ganti Lafaz',
+      },
+      it: {
+        shortWird: 'Wird preghiere',
+        pickDhikr: 'Scegli Tasbih',
+        heartMode: 'Purificazione del cuore',
+        istighfarPageTitle: 'Wird Istighfar',
+        dailyWirdBadge: 'Wird di oggi',
+        changeFormula: 'Cambia formula',
+      },
+      nl: {
+        shortWird: 'Gebeds-wird',
+        pickDhikr: 'Kies Tasbih',
+        heartMode: 'Hartzuivering',
+        istighfarPageTitle: 'Dagelijkse Istighfar',
+        dailyWirdBadge: 'Dagwird',
+        changeFormula: 'Wijzig formule',
+      },
     };
     return map[locale] || map.en;
   }, [locale]);
 
-  // Custom Tasbih Modal
+  // Custom Tasbih Modal & Unified Sanctuary Modals
   const [customTasbihModalOpen, setCustomTasbihModalOpen] = useState(false);
+  const [achievementOpen, setAchievementOpen] = useState(false);
+  const [preSleepOpen, setPreSleepOpen] = useState(false);
   const [newTasbihText, setNewTasbihText] = useState('');
   const [newTasbihTarget, setNewTasbihTarget] = useState('33');
   const [newTasbihPrayers, setNewTasbihPrayers] = useState<PrayerKey[]>([...PRAYER_ORDER]);
 
   const autoAdvanceTimerRef = useRef<number | null>(null);
   const completedNoticeTimerRef = useRef<number | null>(null);
+  const heartTimersRef = useRef<number[]>([]);
 
   // Sync worship prefs across app
   useEffect(() => {
@@ -430,12 +624,17 @@ export const DailyTasbihWorkspace: React.FC = () => {
     return () => window.removeEventListener('zahed:worship-prefs-changed', onPrefs);
   }, []);
 
-  // Cleanup auto-advance timer on unmount
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (autoAdvanceTimerRef.current !== null) {
         window.clearTimeout(autoAdvanceTimerRef.current);
       }
+      if (completedNoticeTimerRef.current !== null) {
+        window.clearTimeout(completedNoticeTimerRef.current);
+      }
+      heartTimersRef.current.forEach((id) => window.clearTimeout(id));
+      heartTimersRef.current = [];
     };
   }, []);
 
@@ -469,6 +668,34 @@ export const DailyTasbihWorkspace: React.FC = () => {
   ]);
 
   const activeItem = activePrayerItems[activeItemIndex] || activePrayerItems[0];
+  const activeIsIstighfar = useMemo(() => isIstighfarWirdItem(activeItem), [activeItem]);
+
+  // Automatically activate Heart Purification Mode whenever an Istighfar dhikr is selected
+  useEffect(() => {
+    setShowHeartCompletionBanner(false);
+    if (activeIsIstighfar) {
+      setTasbihVisualMode('heart');
+      try {
+        const alreadyPrompted = localStorage.getItem(ISTIGHFAR_PROMPTED_STORAGE_KEY);
+        if (!alreadyPrompted) {
+          setIstighfarModalOpen(true);
+          localStorage.setItem(ISTIGHFAR_PROMPTED_STORAGE_KEY, '1');
+        }
+      } catch {
+        // ignore
+      }
+    } else if (!manualHeartOverrideRef.current) {
+      setTasbihVisualMode('beads');
+    }
+  }, [activeItem?.id, activeIsIstighfar]);
+
+  const displayDhikrText = activeIsIstighfar
+    ? selectedIstighfarFormula.textAr
+    : activeItem?.textAr || 'سُبْحَانَ اللَّهِ';
+
+  const displayTransliteration = activeIsIstighfar
+    ? selectedIstighfarFormula.transliteration
+    : activeItem?.transliteration || '';
 
   const getItemTarget = useCallback(
     (prayer: PrayerKey, itemId: string, defaultTarget: number) => {
@@ -619,7 +846,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
     }));
   }, []);
 
-  // Core Tap Handler — strictly called ONLY from + button, beads ring, or center dial
+  // Core Tap Handler — called from + button, beads ring, center dial, or Heart Purification centerpiece
   const handleIncrementCount = useCallback(() => {
     if (!activeItem) return;
     unlockAudioContext();
@@ -629,10 +856,20 @@ export const DailyTasbihWorkspace: React.FC = () => {
     const rawVal = state.countsByPrayer[prayer]?.[itemId] ?? 0;
     const targetVal = getItemTarget(prayer, itemId, activeItem.effectiveTarget);
     const currentVal = Math.min(rawVal, targetVal);
+    const inHeartMode = tasbihVisualMode === 'heart';
 
-    // STRICT LIMIT GUARD: Never increment past the target (e.g. never count 2, 38, 45 on a 1-time dhikr!)
+    const canPlaySound = prefs.soundEnabled && !heartSensory.silentMode;
+
+    // STRICT LIMIT GUARD: Never increment past the target
     if (currentVal >= targetVal) {
-      // If autoAdvance is enabled and another dhikr in this prayer is still pending, jump directly to it
+      if (inHeartMode) {
+        setShowHeartCompletionBanner(true);
+        if (canPlaySound) playHeartPurificationCompleteChime();
+        if (heartSensory.gentleVibrate) triggerGentleVibration(true, [18, 40, 18]);
+        return;
+      }
+
+      // Classic Beads: if autoAdvance is enabled and another dhikr is pending, jump directly to it
       if (state.autoAdvance) {
         const afterCurrent = activePrayerItems.slice(activeItemIndex + 1);
         const beforeCurrent = activePrayerItems.slice(0, activeItemIndex);
@@ -642,8 +879,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
           return c < t;
         });
         if (nextPending) {
-          if (prefs.soundEnabled) playMisbahaBeadClack(1);
-          if (autoCycleBeads) cycleNextBeadTheme();
+          if (canPlaySound && heartSensory.beadSound) {
+            playMisbahaBeadClack(1, heartSensory.beadVoice);
+          }
           setState((prev) => ({
             ...prev,
             activeItemByPrayer: {
@@ -656,14 +894,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
       }
 
       // Already complete (and no pending item to jump to): gently notify without exceeding target
-      if (prefs.soundEnabled) playCompletionChime();
-      triggerGentleVibration(prefs.vibrateEnabled, [15, 35, 15]);
+      if (canPlaySound) playCompletionChime();
+      triggerGentleVibration(heartSensory.gentleVibrate, [15, 35, 15]);
       setCompletedTapNotice(true);
       if (completedNoticeTimerRef.current !== null) {
         window.clearTimeout(completedNoticeTimerRef.current);
       }
       completedNoticeTimerRef.current = window.setTimeout(() => setCompletedTapNotice(false), 1800);
-      // Also sanitize legacy over-counted storage value back to targetVal if needed
       if (rawVal > targetVal) {
         setState((prev) => ({
           ...prev,
@@ -681,13 +918,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
     const nextVal = Math.min(targetVal, currentVal + 1);
 
-    // Pulse animation on the newly flipped bead
-    setLastBeadPulse(nextVal);
-    window.setTimeout(() => setLastBeadPulse(null), 190);
-
     // Check if this tap completes the current dhikr or the entire prayer's wird
     const justCompletedItem = currentVal < targetVal && nextVal >= targetVal;
-    const completedCycleOf33 = nextVal > 0 && nextVal % 33 === 0 && nextVal < targetVal;
 
     // Compute if this tap finishes all items of this prayer
     let willCompleteWholePrayer = false;
@@ -700,21 +932,78 @@ export const DailyTasbihWorkspace: React.FC = () => {
       });
     }
 
-    if (prefs.soundEnabled) {
-      if (willCompleteWholePrayer) {
-        playPrayerWirdCompleteChime();
-      } else if (justCompletedItem) {
-        playCompletionChime();
-      } else {
-        playMisbahaBeadClack(nextVal);
+    if (inHeartMode) {
+      // Trigger synchronized Framer Motion droplet -> wash -> lub-dub beat -> run-off -> earth absorption
+      setHeartTapSeq((s) => s + 1);
+
+      // IMPORTANT: Invoke navigator.vibrate SYNCHRONOUSLY inside the tap gesture
+      // (Android Chrome blocks vibrate() inside setTimeout). The pattern fires a gentle
+      // micro-touch immediately, pauses while the droplet falls, then pulses lub-dub at ~535ms!
+      if (heartSensory.gentleVibrate) {
+        triggerGentleVibration(
+          true,
+          justCompletedItem ? [18, 515, 42, 110, 32] : [14, 520, 34, 115, 26]
+        );
       }
-    }
 
-    triggerGentleVibration(prefs.vibrateEnabled, justCompletedItem ? [20, 45, 25] : 14);
+      // t = 320ms: Droplet actually lands on the heart crown -> play REAL natural water droplet!
+      if (canPlaySound && heartSensory.waterDropSound) {
+        const tDrop = window.setTimeout(() => {
+          playMercyWaterDroplet(nextVal, heartSensory.waterDropVoice);
+        }, HEART_TAP_TIMING.DROPLET_IMPACT_MS);
+        heartTimersRef.current.push(tDrop);
+      }
 
-    // Auto-cycle bead gemstone color smoothly on completing a 33-bead round
-    if (autoCycleBeads && completedCycleOf33) {
-      cycleNextBeadTheme();
+      // t = 540ms: AFTER the water lands and begins washing the heart -> play REAL loud human lub-dub heartbeat!
+      if (canPlaySound && heartSensory.heartbeatSound) {
+        const tHeartbeat = window.setTimeout(() => {
+          playOrganicHeartbeat(nextVal, heartSensory.heartbeatVoice);
+        }, HEART_TAP_TIMING.HEARTBEAT_START_MS);
+        heartTimersRef.current.push(tHeartbeat);
+      }
+
+      if (justCompletedItem) {
+        // Reveal golden completion banner smoothly after final water drop + lub-dub completes
+        const tComplete = window.setTimeout(() => {
+          if (canPlaySound) {
+            if (willCompleteWholePrayer) {
+              playPrayerWirdCompleteChime();
+            } else {
+              playHeartPurificationCompleteChime();
+            }
+          }
+          setShowHeartCompletionBanner(true);
+        }, 960);
+        heartTimersRef.current.push(tComplete);
+      }
+    } else {
+      // Classic 33-Bead Misbaha: silky Framer Motion spring pulse (zero jarring flash!)
+      setLastBeadPulse(nextVal);
+      window.setTimeout(() => setLastBeadPulse(null), 260);
+
+      void beadDialControls.start({
+        scale: [1, 0.968, 1.015, 1],
+        transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+      });
+      void beadCountNumControls.start({
+        scale: [1, 1.11, 1],
+        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+      });
+      void tasselSwayControls.start({
+        rotate: [0, 5.8, -3.6, 1.9, 0],
+        transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] },
+      });
+
+      if (canPlaySound) {
+        if (willCompleteWholePrayer) {
+          playPrayerWirdCompleteChime();
+        } else if (justCompletedItem) {
+          playCompletionChime();
+        } else if (heartSensory.beadSound) {
+          playMisbahaBeadClack(nextVal, heartSensory.beadVoice);
+        }
+      }
+      triggerGentleVibration(heartSensory.gentleVibrate, justCompletedItem ? [20, 45, 25] : 14);
     }
 
     setState((prev) => {
@@ -731,15 +1020,15 @@ export const DailyTasbihWorkspace: React.FC = () => {
           ...prev.countsByPrayer,
           [prayer]: nextPrayerCounts,
         },
-        // Completing a prayer's post-prayer wird naturally marks that prayer as prayed
         prayedMap: willCompleteWholePrayer
           ? { ...prev.prayedMap, [prayer]: true }
           : prev.prayedMap,
       };
     });
 
-    // Auto-advance smoothly to the next uncompleted dhikr in this prayer's wird
-    if (justCompletedItem && state.autoAdvance) {
+    // Classic Beads only: auto-advance smoothly to the next uncompleted dhikr
+    // (In Heart Mode, keep the user on the radiant golden heart & Completion Banner until they click Repeat or Next Dhikr)
+    if (justCompletedItem && state.autoAdvance && !inHeartMode) {
       if (autoAdvanceTimerRef.current !== null) {
         window.clearTimeout(autoAdvanceTimerRef.current);
       }
@@ -754,7 +1043,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
         });
 
         if (nextPending) {
-          if (autoCycleBeads) cycleNextBeadTheme();
           setState((prev) => ({
             ...prev,
             activeItemByPrayer: {
@@ -769,19 +1057,30 @@ export const DailyTasbihWorkspace: React.FC = () => {
     activeItem,
     activeItemIndex,
     activePrayerItems,
-    autoCycleBeads,
-    cycleNextBeadTheme,
+    beadCountNumControls,
+    beadDialControls,
     getItemTarget,
+    heartSensory.beadSound,
+    heartSensory.beadVoice,
+    heartSensory.gentleVibrate,
+    heartSensory.heartbeatSound,
+    heartSensory.heartbeatVoice,
+    heartSensory.silentMode,
+    heartSensory.waterDropSound,
+    heartSensory.waterDropVoice,
     prefs.soundEnabled,
     prefs.vibrateEnabled,
     state.activePrayer,
     state.autoAdvance,
     state.countsByPrayer,
+    tasbihVisualMode,
+    tasselSwayControls,
   ]);
 
   // Reset current dhikr count
   const handleResetCurrent = useCallback(() => {
     if (!activeItem) return;
+    setShowHeartCompletionBanner(false);
     setState((prev) => ({
       ...prev,
       countsByPrayer: {
@@ -895,23 +1194,19 @@ export const DailyTasbihWorkspace: React.FC = () => {
     return mod === 0 ? 33 : mod;
   }, [activeCount, activeTarget]);
 
-  // 33 circular bead coordinates around center (200, 200), starting from top-right (near the gold Imam) and flowing clockwise
-  const beadsGeometry = useMemo(() => {
-    const cx = 200;
-    const cy = 200;
-    const radius = 156;
-    const startAngleDeg = -56; // Start right next to the ornate Imam & tassel at upper-right
-    return Array.from({ length: BEAD_COUNT }, (_, idx) => {
-      const angleDeg = startAngleDeg + (idx * 360) / BEAD_COUNT;
-      const rad = (angleDeg * Math.PI) / 180;
-      return {
-        index: idx,
-        x: cx + radius * Math.cos(rad),
-        y: cy + radius * Math.sin(rad),
-        angleDeg,
-      };
-    });
-  }, []);
+  // 33 full circular Misbaha beads — positioned symmetrically around the braided cord (cx=200, cy=184, r=146)
+  // with a subtle 16° sliding space so each bead gently glides ("تنسدل") along the cord without leaving the ring.
+  const MISBAHA_CX = 200;
+  const MISBAHA_CY = 184;
+  const MISBAHA_R = 146;
+  const MISBAHA_START_DEG = 103; // Symmetrical just past the bottom Imam at 6 o'clock (90°)
+  const MISBAHA_OPEN_GAP_DEG = 16; // Natural 1-bead sliding space along the cord
+  const MISBAHA_BEAD_STEP_DEG = (360 - 26 - MISBAHA_OPEN_GAP_DEG) / (BEAD_COUNT - 1); // 9.9375°
+
+  const beadsGeometry = useMemo(
+    () => Array.from({ length: BEAD_COUNT }, (_, idx) => ({ index: idx })),
+    []
+  );
 
   const formatTargetBadge = (target: number) => {
     if (target === 1) return ui.onceUnit;
@@ -1268,29 +1563,18 @@ export const DailyTasbihWorkspace: React.FC = () => {
     </aside>
   );
 
-  // Tactile Press-and-Release surface classes (Olive/Emerald <-> Warm Sand/Gold)
-  const centerDialSurfaceStyle = isPressingTap
-    ? isDark
-      ? 'bg-gradient-to-b from-[#d8b464] via-[#c49b46] to-[#9b762a] border-[#fff0be] shadow-[0_0_38px_rgba(232,197,114,0.65)] scale-[0.985]'
-      : 'bg-gradient-to-b from-[#174d3b] via-[#134031] to-[#0c2d22] border-[#e8c673] shadow-[0_0_28px_rgba(20,74,56,0.45)] scale-[0.985]'
-    : isDark
-    ? 'bg-gradient-to-b from-[#123d31] via-[#0c2e24] to-[#08221a] border-[#d9b667] shadow-[inset_0_2px_20px_rgba(0,0,0,0.5),0_12px_30px_rgba(0,0,0,0.45)]'
-    : 'bg-gradient-to-b from-[#fcf8ee] via-[#f4ebd6] to-[#e8dcbf] border-[#9e7724] shadow-[inset_0_2px_14px_rgba(158,119,36,0.12),0_10px_28px_rgba(20,66,51,0.16)]';
+  // Steady luxury primary '+' button surface
 
-  const plusButtonStyle = isPressingTap
-    ? isDark
-      ? 'bg-gradient-to-b from-[#1f6b47] to-[#12452d] border-[#6ee7b7] text-[#ecfdf5] shadow-[0_0_26px_rgba(52,211,153,0.55)] scale-95'
-      : 'bg-gradient-to-b from-[#e4c274] to-[#be943d] border-[#8b6318] text-[#102d22] shadow-[0_0_24px_rgba(190,148,61,0.5)] scale-95'
-    : isDark
+  const plusButtonStyle = isDark
     ? 'bg-gradient-to-b from-[#f3d997] via-[#d7b05c] to-[#9b7427] border-[#fff1c7] text-[#113126] shadow-[0_8px_28px_rgba(218,180,94,0.42)] hover:brightness-105'
-    : 'bg-gradient-to-b from-[#1d5c45] via-[#154836] to-[#0f3427] border-[#cfa752] text-[#faf1d6] shadow-[0_8px_24px_rgba(21,72,54,0.32)] hover:brightness-105';
+    : 'bg-gradient-to-b from-[#15523D] via-[#0F3D2E] to-[#0A2C21] border-[#C8A24A] text-[#FAF1D6] shadow-[0_8px_24px_rgba(15,61,46,0.34)] hover:brightness-105';
 
   return (
     <div
       className={`relative w-full h-[100dvh] rounded-none overflow-hidden flex flex-col justify-between transition-colors ${
         isDark
           ? 'bg-[radial-gradient(ellipse_at_top,_#144335_0%,_#0a2a21_48%,_#061c16_100%)] text-[#f3ebd7]'
-          : 'bg-[radial-gradient(ellipse_at_top,_#fdfaf2_0%,_#f3ead6_55%,_#e8dcbf_100%)] text-[#14372b]'
+          : 'bg-[radial-gradient(ellipse_at_top,_#F9F6EC_0%,_#F4EFE1_55%,_#EAE2CE_100%)] text-[#0F3D2E]'
       }`}
     >
       <ArabesquePatternBg isDark={isDark} />
@@ -1298,30 +1582,43 @@ export const DailyTasbihWorkspace: React.FC = () => {
       {/* Fixed Single-Row Top Header */}
       <div className="relative z-10 shrink-0 w-full max-w-6xl mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 pb-1">
         <header className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-3">
-          {/* Start Side: Home + Prev */}
+          {/* Start Side: Home + Daily Achievement + Prev */}
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => navigate({ view: 'home' })}
               aria-label={isAr ? 'الرئيسية' : 'Home'}
               title={isAr ? 'الرئيسية' : 'Home'}
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
+                  : 'bg-[#0F3D2E] border-[#C8A24A]/55 text-[#F6E6B8] hover:brightness-110'
               }`}
             >
-              <Home className="w-4 h-4" />
+              <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAchievementOpen(true)}
+              aria-label={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
+              title={isAr ? 'إنجازي اليومي' : 'Daily Achievement'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#f2d382] hover:bg-[#134234]'
+                  : 'bg-[#faf4e4]/92 border-[#C8A24A]/45 text-[#9a7220] hover:bg-[#efe4ca]'
+              }`}
+            >
+              <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               type="button"
               onClick={() => handleStepItem(-1)}
               title={ui.prevBtn}
               aria-label={ui.prevBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                 isDark
                   ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
-                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
+                  : 'bg-[#faf4e4]/92 border-[#C8A24A]/40 text-[#0F3D2E] hover:bg-[#efe4ca]'
               }`}
             >
               {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
@@ -1329,13 +1626,30 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
 
-          {/* Center Proportional Mosque Dome Plaque (NO redundant موسوعة الزاهد subtitle) */}
+          {/* Center Proportional Mosque Dome Plaque — reflects Istighfar Wird when active */}
           <div className="min-w-0 flex justify-center">
-            <OrnateSanctuaryCartouche title={ui.pageTitle} isDark={isDark} />
+            <OrnateSanctuaryCartouche
+              title={activeIsIstighfar ? compactHeaderCopy.istighfarPageTitle : ui.pageTitle}
+              isDark={isDark}
+            />
           </div>
 
-          {/* End Side: Sound/Vibrate + Next */}
+          {/* End Side: Pre-Sleep + Sound/Vibrate + Next */}
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPreSleepOpen(true)}
+              title={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
+              aria-label={isAr ? 'الخشوع قبل النوم' : 'Pre-Sleep Sanctuary'}
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
+                  : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
+              }`}
+            >
+              <MoonStar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+
             <button
               type="button"
               onClick={toggleSound}
@@ -1381,7 +1695,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
               onClick={() => handleStepItem(1)}
               title={ui.nextBtn}
               aria-label={ui.nextBtn}
-              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1.5 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+              className={`h-8 sm:h-9 flex items-center gap-0.5 px-1 sm:px-2.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                 isDark
                   ? 'bg-[#0c3026]/85 border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#134234]'
                   : 'bg-[#faf4e4]/92 border-[#a88233]/35 text-[#144333] hover:bg-[#efe4ca]'
@@ -1433,101 +1747,150 @@ export const DailyTasbihWorkspace: React.FC = () => {
           {/* Desktop Permanent Side Panel */}
           <div className="hidden lg:block">{renderWirdSidePanel()}</div>
 
-          {/* Center Interactive Circular 33-Bead Misbaha Stage */}
-          <section className="flex flex-col items-center justify-center gap-2 sm:gap-3 py-0">
-            {/* COMPACT SIDE-BY-SIDE TOP ROW: Active Tasbih Phrase Dropdown (Start) + Shortened "أوراد الصلوات" Button (End) */}
+          {/* Center Interactive Tasbih / Heart Purification Stage */}
+          <section className="flex flex-col items-center justify-center gap-2 sm:gap-2.5 py-0">
+            {/* ===============================================================
+                SLEEK ORNATE DHIKR CARD (with Gold Filigree Corners) + Mobile Wird Drawer Trigger
+               =============================================================== */}
             <div className="relative w-full max-w-xl">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-stretch">
-                {/* Active Tasbih Phrase Button — ALWAYS clickable to show & pick from all Tasbihat */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPhraseDropdownOpen((v) => !v);
-                    setMobilePanelOpen(false);
-                  }}
-                  aria-expanded={phraseDropdownOpen}
-                  className={`min-w-0 rounded-2xl border px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-start transition-all cursor-pointer ${
-                    phraseDropdownOpen
-                      ? isDark
-                        ? 'bg-[#124536] border-[#f2d382] shadow-[0_6px_22px_rgba(0,0,0,0.4)]'
-                        : 'bg-[#f4ebd4] border-[#164a38] shadow-md'
-                      : isDark
-                      ? 'bg-[#0d352a]/90 border-[#dfb967]/55 hover:border-[#f2d382] shadow-[0_6px_18px_rgba(0,0,0,0.3)]'
-                      : 'bg-[#fcf8ee]/95 border-[#a88233]/50 hover:border-[#164a38] shadow-[0_4px_14px_rgba(20,66,51,0.10)]'
+              <div
+                className={`relative rounded-3xl border overflow-hidden transition-all ${
+                  isDark
+                    ? 'bg-[#0B2E24]/92 border-[#C8A24A]/50 shadow-[0_10px_28px_rgba(0,0,0,0.38)]'
+                    : 'bg-[#FAF6EB]/95 border-[#C8A24A]/55 shadow-[0_8px_24px_rgba(15,61,46,0.09)]'
+                }`}
+              >
+                {/* Inner Delicate Filigree Border Frame */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-[5px] rounded-[19px] border ${
+                    isDark ? 'border-[#C8A24A]/22' : 'border-[#C8A24A]/32'
                   }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <SmallBeadsIcon
-                      className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${isDark ? 'text-[#e8c673]' : 'text-[#8f691d]'}`}
-                    />
-                    <span
-                      className={`font-editorial text-sm sm:text-xl font-bold truncate ${
-                        isDark ? 'text-[#f8e4ae]' : 'text-[#134232]'
-                      }`}
-                    >
-                      {activeItem?.textAr || 'سبحان الله'}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
-                        isDark
-                          ? 'bg-[#07211a]/80 text-[#e8c673] border border-[#cfa958]/30'
-                          : 'bg-[#ebe0c6] text-[#144333]'
-                      }`}
-                    >
-                      {formatCountDigits(activeCount, isAr)}/{formatCountDigits(activeTarget, isAr)}
-                    </span>
-                    {phraseDropdownOpen ? (
-                      <ChevronUp className={`w-4 h-4 ${isDark ? 'text-[#e8c673]' : 'text-[#144333]'}`} />
-                    ) : (
-                      <ChevronDown className={`w-4 h-4 ${isDark ? 'text-[#e8c673]' : 'text-[#144333]'}`} />
-                    )}
-                  </span>
-                </button>
+                />
+                {/* Side Geometric Rosette Accents (echoing mockup gold stars) */}
+                <RosetteIcon
+                  className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-1.5 w-4 h-4 opacity-50 ${
+                    isDark ? 'text-[#DFC178]' : 'text-[#C8A24A]'
+                  }`}
+                />
+                <RosetteIcon
+                  className={`pointer-events-none absolute top-1/2 -translate-y-1/2 end-1.5 w-4 h-4 opacity-50 ${
+                    isDark ? 'text-[#DFC178]' : 'text-[#C8A24A]'
+                  }`}
+                />
 
-                {/* Compact Shortened "أوراد الصلوات" Button (Side-by-side on mobile/tablet) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobilePanelOpen((v) => !v);
-                    setPhraseDropdownOpen(false);
-                  }}
-                  aria-expanded={mobilePanelOpen}
-                  className={`lg:hidden rounded-2xl px-2.5 sm:px-3.5 py-2 border flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all ${
-                    mobilePanelOpen
-                      ? isDark
-                        ? 'bg-[#195340] border-[#f2d382] text-[#fef3d1]'
-                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                      : isDark
-                      ? 'bg-[#0d352a]/90 border-[#cfa958]/45 text-[#f3dc9d] hover:border-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#a88233]/45 text-[#144333] hover:bg-[#f2e8d2]'
-                  }`}
-                >
-                  <ListChecks className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
-                  <span>{compactHeaderCopy.shortWird}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
-                      mobilePanelOpen
-                        ? 'bg-black/20 text-[#fef3d1]'
-                        : isDark
-                        ? 'bg-[#07211a] text-[#e8c673]'
-                        : 'bg-[#ebe0c6] text-[#144333]'
-                    }`}
+                {/* Main Clickable Dhikr Area -> Opens Quick Dhikr Switcher Dropdown */}
+                <div className="relative z-10 px-6 sm:px-8 pt-3 pb-2.5 flex flex-col items-center text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhraseDropdownOpen((v) => !v);
+                      setMobilePanelOpen(false);
+                    }}
+                    aria-expanded={phraseDropdownOpen}
+                    className="w-full flex flex-col items-center justify-center gap-1 cursor-pointer focus:outline-none group"
                   >
-                    {formatCountDigits(prayerStats[state.activePrayer].completedItems, isAr)}/
-                    {formatCountDigits(prayerStats[state.activePrayer].totalItems, isAr)}
-                  </span>
-                </button>
+                    <span
+                      dir="rtl"
+                      className={`font-arabic font-bold leading-snug transition-colors ${
+                        displayDhikrText.length > 42
+                          ? 'text-base sm:text-xl'
+                          : displayDhikrText.length > 24
+                          ? 'text-xl sm:text-2xl'
+                          : 'text-2xl sm:text-3xl'
+                      } ${isDark ? 'text-[#FCF3DA] group-hover:text-[#FFF9E8]' : 'text-[#0F3D2E] group-hover:text-[#15523D]'}`}
+                    >
+                      {displayDhikrText}
+                    </span>
+
+                    {!isAr && displayTransliteration && (
+                      <span
+                        dir="ltr"
+                        className={`text-xs sm:text-[13px] font-medium tracking-wide truncate max-w-full ${
+                          isDark ? 'text-[#DFC278]' : 'text-[#B08A38]'
+                        }`}
+                      >
+                        {displayTransliteration}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Sub-row: Daily Wird Count + Formula Picker (on Istighfar) + Mobile Prayer Wird button */}
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhraseDropdownOpen((v) => !v);
+                        setMobilePanelOpen(false);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-[#08211A]/85 text-[#DFC278] border border-[#C8A24A]/30 hover:border-[#DFC278]'
+                          : 'bg-[#F0E8D4] text-[#6B5422] border border-[#C8A24A]/35 hover:bg-[#E7DCBF]'
+                      }`}
+                    >
+                      <span>
+                        {compactHeaderCopy.dailyWirdBadge} • {formatCountDigits(activeCount, isAr)}/
+                        {formatCountDigits(activeTarget, isAr)}
+                      </span>
+                      {phraseDropdownOpen ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {activeIsIstighfar && (
+                      <button
+                        type="button"
+                        onClick={() => setIstighfarModalOpen(true)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
+                          isDark
+                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
+                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3 text-[#C8A24A]" />
+                        <span>{compactHeaderCopy.changeFormula}</span>
+                      </button>
+                    )}
+
+                    {/* Mobile Prayer Wird Drawer Button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobilePanelOpen((v) => !v);
+                        setPhraseDropdownOpen(false);
+                      }}
+                      aria-expanded={mobilePanelOpen}
+                      className={`lg:hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                        mobilePanelOpen
+                          ? isDark
+                            ? 'bg-[#195340] border-[#f2d382] text-[#fef3d1]'
+                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF4E3]'
+                          : isDark
+                          ? 'bg-[#08211A]/85 border-[#C8A24A]/35 text-[#F0D693]'
+                          : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#0F3D2E]'
+                      }`}
+                    >
+                      <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                      <span>{compactHeaderCopy.shortWird}</span>
+                      <span className="tabular-nums opacity-85">
+                        {formatCountDigits(prayerStats[state.activePrayer].completedItems, isAr)}/
+                        {formatCountDigits(prayerStats[state.activePrayer].totalItems, isAr)}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              {/* Interactive Active Tasbih Quick-Switch Dropdown (Works whether Auto-Switch is ON or OFF) */}
+              {/* Interactive Active Tasbih Quick-Switch Dropdown */}
               {phraseDropdownOpen && (
                 <div
                   className={`mt-1.5 rounded-2xl border p-2 shadow-2xl space-y-1.5 max-h-[46vh] overflow-y-auto custom-scrollbar ${
                     isDark
                       ? 'bg-[#08241d]/98 border-[#dfb967]/55'
-                      : 'bg-[#fffdf8] border-[#a88233]/50'
+                      : 'bg-[#fffdf8] border-[#C8A24A]/55'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 px-2 py-1 border-b border-[#cfa958]/20">
@@ -1536,21 +1899,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
-                      }
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
-                        state.autoAdvance
-                          ? isDark
-                            ? 'bg-emerald-900/70 border-emerald-400/50 text-emerald-200'
-                            : 'bg-emerald-700 border-emerald-700 text-white'
-                          : isDark
-                          ? 'bg-[#0c3127] border-white/15 text-[#9eb4a8]'
-                          : 'bg-[#f4ebd8] border-[#a88233]/30 text-[#55665d]'
+                      onClick={() => setPhraseDropdownOpen(false)}
+                      className={`p-1 rounded-lg cursor-pointer ${
+                        isDark ? 'text-[#e8c673] hover:bg-white/10' : 'text-[#0F3D2E] hover:bg-black/5'
                       }`}
+                      aria-label={isAr ? 'إغلاق' : 'Close'}
                     >
-                      <Check className={`w-3 h-3 ${state.autoAdvance ? 'opacity-100' : 'opacity-30'}`} />
-                      <span>{compactHeaderCopy.autoSwitch}</span>
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
@@ -1563,6 +1918,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       const t = getItemTarget(state.activePrayer, item.id, item.effectiveTarget);
                       const isDone = c >= t;
                       const isSelected = activeItem?.id === item.id;
+                      const itemIsIstighfar = isIstighfarWirdItem(item);
                       return (
                         <button
                           key={item.id}
@@ -1575,14 +1931,17 @@ export const DailyTasbihWorkspace: React.FC = () => {
                             isSelected
                               ? isDark
                                 ? 'bg-[#16503d] border-[#f2d382] text-[#fef3d1]'
-                                : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                                : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#faf3de]'
                               : isDark
                               ? 'bg-[#0b2f25]/85 border-[#cfa958]/20 text-[#ece3cb] hover:border-[#cfa958]/50'
                               : 'bg-[#fcf8ee] border-[#a88233]/20 text-[#143d2e] hover:bg-[#f2e8d2]'
                           }`}
                         >
-                          <span className="font-editorial text-xs sm:text-sm font-bold leading-snug line-clamp-2">
-                            {item.textAr}
+                          <span className="flex items-center gap-2 min-w-0">
+                            {itemIsIstighfar && <TriColorHeartBadge className="w-4 h-4 shrink-0" />}
+                            <span className="font-editorial text-xs sm:text-sm font-bold leading-snug line-clamp-2">
+                              {itemIsIstighfar ? selectedIstighfarFormula.textAr : item.textAr}
+                            </span>
                           </span>
                           <span
                             className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold tabular-nums ${
@@ -1611,11 +1970,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 </div>
               )}
 
-              {/* Mobile Prayer Wird Drawer directly below compact top bar */}
+              {/* Mobile Prayer Wird Drawer directly below Dhikr card */}
               {mobilePanelOpen && <div className="lg:hidden mt-2">{renderWirdSidePanel()}</div>}
 
-              {/* Subtle status / non-Arabic meaning line without taking extra height */}
-              {completedTapNotice && (
+              {/* Subtle status notice in classic beads mode */}
+              {completedTapNotice && tasbihVisualMode === 'beads' && (
                 <p
                   role="status"
                   className={`mt-1 text-center text-[11px] font-bold ${
@@ -1627,96 +1986,150 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     : '✓ Completed! Tap Reset or pick another dhikr above.'}
                 </p>
               )}
-              {!isAr && activeItem && !phraseDropdownOpen && !mobilePanelOpen && (
-                <p
-                  className={`mt-1 text-center text-[11px] truncate ${
-                    isDark ? 'text-[#cdd8d0]' : 'text-[#3c5448]'
-                  }`}
-                >
-                  {activeItem.transliteration ? `${activeItem.transliteration} — ` : ''}
-                  {activeItem.meaningEn}
-                </p>
-              )}
-            </div>
-
-            {/* Compact Interactive Gemstone Bead Color Swatch Picker + Auto-Switch Tasbih Pill */}
-            <div
-              className={`flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border ${
-                isDark
-                  ? 'bg-[#092820]/85 border-[#cfa958]/30'
-                  : 'bg-[#faf4e5]/90 border-[#a88233]/30'
-              }`}
-            >
-              {BEAD_THEMES.map((themeItem) => {
-                const selected = beadThemeId === themeItem.id;
-                return (
-                  <button
-                    key={themeItem.id}
-                    type="button"
-                    onClick={() => setBeadThemeId(themeItem.id)}
-                    title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
-                    aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
-                    aria-pressed={selected}
-                    className={`w-5 h-5 rounded-full transition-transform cursor-pointer border ${
-                      selected
-                        ? 'scale-115 ring-2 ring-[#f3d485] border-white'
-                        : 'opacity-80 hover:opacity-100 hover:scale-105 border-white/30'
-                    }`}
-                    style={{
-                      background: `radial-gradient(circle at 32% 28%, ${themeItem.darkStops[0]}, ${themeItem.swatch} 55%, ${themeItem.darkStops[3]})`,
-                    }}
-                  />
-                );
-              })}
-              <span
-                aria-hidden="true"
-                className={`w-px h-3.5 mx-0.5 ${isDark ? 'bg-[#cfa958]/30' : 'bg-[#a88233]/30'}`}
-              />
-              <button
-                type="button"
-                onClick={() => setAutoCycleBeads((v) => !v)}
-                className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
-                  autoCycleBeads
-                    ? isDark
-                      ? 'bg-[#d8b464]/25 text-[#f8e4a8] border border-[#f0cf80]/55'
-                      : 'bg-[#164a38] text-[#faf3de] border border-[#164a38]'
-                    : isDark
-                    ? 'text-[#a8b8af] hover:text-[#f3dc9d]'
-                    : 'text-[#5a6c62] hover:text-[#144333]'
-                }`}
-              >
-                {compactHeaderCopy.autoColor}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
-                }
-                className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 ${
-                  state.autoAdvance
-                    ? isDark
-                      ? 'bg-emerald-800/60 text-emerald-200 border border-emerald-400/50'
-                      : 'bg-emerald-700 text-white border border-emerald-700'
-                    : isDark
-                    ? 'text-[#a8b8af] hover:text-[#f3dc9d]'
-                    : 'text-[#5a6c62] hover:text-[#144333]'
-                }`}
-              >
-                <Check className={`w-3 h-3 ${state.autoAdvance ? 'opacity-100' : 'opacity-35'}`} />
-                <span>{compactHeaderCopy.autoSwitch}</span>
-              </button>
             </div>
 
             {/* ===============================================================
-                CIRCULAR 33-BEAD INTERACTIVE MISBAHA + GOLD TASSEL & CENTER DIAL
-                STRICT TAP ZONES: Beads Ring + Center Dial ONLY
-                ENLARGED LUXURY PROPORTIONS
+                STRICT SINGLE-ROW COMPACT CONTROLS (Mobile, Tablet & Desktop):
+                [6 Bead Color Swatches] + [«تطهير القلب» Pill] + [Gear Icon]
                =============================================================== */}
-            <div className="relative w-[316px] h-[316px] sm:w-[398px] sm:h-[398px] flex items-center justify-center select-none -mt-0.5">
-              <svg
-                viewBox="0 0 400 400"
-                className="w-full h-full drop-shadow-[0_16px_30px_rgba(0,0,0,0.42)]"
-                aria-label={ui.pageTitle}
+            <div className="w-full max-w-xl flex items-center justify-center px-0.5">
+              <div className="w-full flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5">
+                {/* 6 Circular Bead Color Swatches (tapping switches cleanly to Classic Beads in that color) */}
+                <div
+                  className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full border shrink-0 ${
+                    isDark
+                      ? 'bg-[#092820]/88 border-[#C8A24A]/32'
+                      : 'bg-[#FAF6EB]/92 border-[#C8A24A]/38 shadow-[0_3px_10px_rgba(15,61,46,0.06)]'
+                  }`}
+                >
+                  {BEAD_THEMES.map((themeItem) => {
+                    const selected = tasbihVisualMode === 'beads' && beadThemeId === themeItem.id;
+                    return (
+                      <motion.button
+                        key={themeItem.id}
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        onClick={() => {
+                          setBeadThemeId(themeItem.id);
+                          manualHeartOverrideRef.current = false;
+                          setTasbihVisualMode('beads');
+                        }}
+                        title={isAr ? `لون الخرز: ${themeItem.labelAr}` : `Bead color: ${themeItem.labelEn}`}
+                        aria-label={isAr ? themeItem.labelAr : themeItem.labelEn}
+                        aria-pressed={selected}
+                        className={`zahed-motion-surface w-[21px] h-[21px] sm:w-6 sm:h-6 rounded-full transition-transform cursor-pointer border shrink-0 ${
+                          selected
+                            ? 'scale-110 ring-2 ring-[#C8A24A] border-white shadow-sm'
+                            : 'opacity-85 hover:opacity-100 hover:scale-105 border-white/40'
+                        }`}
+                        style={{
+                          background: `radial-gradient(circle at 32% 28%, ${themeItem.darkStops[0]}, ${themeItem.swatch} 55%, ${themeItem.darkStops[3]})`,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* Compact "تطهير القلب" Toggle Pill */}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    if (tasbihVisualMode === 'heart') {
+                      manualHeartOverrideRef.current = false;
+                      setTasbihVisualMode('beads');
+                    } else {
+                      manualHeartOverrideRef.current = true;
+                      setTasbihVisualMode('heart');
+                    }
+                  }}
+                  aria-pressed={tasbihVisualMode === 'heart'}
+                  className={`zahed-motion-surface inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    tasbihVisualMode === 'heart'
+                      ? isDark
+                        ? 'bg-gradient-to-b from-[#164E3B] to-[#0F382A] border-[#D4AF37] text-[#FCF0C8] shadow-[0_0_18px_rgba(212,175,55,0.28)]'
+                        : 'bg-gradient-to-b from-[#FAF3DF] to-[#EFE2BC] border-[#C8A24A] text-[#0F3D2E] shadow-[0_4px_14px_rgba(200,162,74,0.28)] ring-1 ring-[#D4AF37]/40'
+                      : isDark
+                      ? 'bg-[#092820]/85 border-[#C8A24A]/35 text-[#D8CFAF] hover:border-[#D4AF37]/70'
+                      : 'bg-[#FAF6EB]/92 border-[#C8A24A]/38 text-[#244A3C] hover:border-[#C8A24A]'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center border shrink-0 ${
+                      isDark
+                        ? 'bg-[#082019] border-[#C8A24A]/50'
+                        : 'bg-white border-[#C8A24A]/55 shadow-xs'
+                    }`}
+                  >
+                    <TriColorHeartBadge className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  </span>
+                  <span>{compactHeaderCopy.heartMode}</span>
+                </motion.button>
+
+                {/* Unified Audio, Voices, Haptics & Countdown Settings Gear */}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.92 }}
+                  onClick={() => setSensoryModalOpen(true)}
+                  aria-label={isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
+                  title={isAr ? 'إعدادات الأصوات والسبحة' : 'Tasbih & Audio Settings'}
+                  className={`zahed-motion-surface relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                    heartSensory.silentMode
+                      ? isDark
+                        ? 'bg-rose-950/60 border-rose-400/50 text-rose-200'
+                        : 'bg-rose-50 border-rose-400/55 text-rose-700'
+                      : isDark
+                      ? 'bg-[#092820]/90 border-[#C8A24A]/40 text-[#E7C97E] hover:border-[#F0CF80]'
+                      : 'bg-[#FAF6EB]/95 border-[#C8A24A]/45 text-[#0F3D2E] hover:bg-[#EFE5CC]'
+                  }`}
+                >
+                  <Settings className="w-4 h-4" />
+                </motion.button>
+              </div>
+            </div>
+
+            {/* ===============================================================
+                CENTERPIECE: CLOUD OF MERCY & HEART PURIFICATION  OR  SLIDING 33-BEAD MISBAHA
+                Smooth Framer Motion AnimatePresence transition between both modes
+               =============================================================== */}
+            <AnimatePresence mode="wait" initial={false}>
+            {tasbihVisualMode === 'heart' ? (
+              <HeartPurificationStage
+                key="heart-purification-stage"
+                currentCount={activeCount}
+                targetCount={activeTarget}
+                remaining={remaining}
+                countDirection={heartSensory.countDirection}
+                tapSeq={heartTapSeq}
+                isDark={isDark}
+                isAr={isAr}
+                ofWord={ui.ofWord}
+                remainingWord={ui.remainingWord}
+                completedWord={ui.completedWord}
+                showCompletionBanner={showHeartCompletionBanner}
+                onTapHeart={handleIncrementCount}
+                onRepeat={handleResetCurrent}
+                onNextDhikr={() => {
+                  setShowHeartCompletionBanner(false);
+                  handleStepItem(1);
+                }}
+                onDismissCompletion={() => setShowHeartCompletionBanner(false)}
+                tapZonePointerHandlers={tapZonePointerHandlers}
+              />
+            ) : (
+            <motion.div
+              key="classic-beads-stage"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 210, damping: 24 }}
+              className="relative w-[308px] h-[354px] sm:w-[374px] sm:h-[428px] flex items-start justify-center select-none -mt-1"
+            >
+              <motion.svg
+                viewBox="0 0 400 462"
+                animate={beadRingControls}
+                className="pointer-events-none w-full h-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.34)] will-change-transform overflow-visible"
+                aria-hidden="true"
               >
                 <defs>
                   {/* Dynamic Active Gemstone/Wood Counted Bead Gradient */}
@@ -1749,7 +2162,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     <stop offset="100%" stopColor="#8e7340" />
                   </radialGradient>
 
-                  {/* Antique Gold Metallic Gradient for Imam & Tassel */}
+                  {/* Antique Gold Metallic Gradient for Imam & Woven Silk Tassel */}
                   <linearGradient id="gold-tassel" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#fff1bf" />
                     <stop offset="35%" stopColor="#e3bd66" />
@@ -1757,52 +2170,50 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     <stop offset="100%" stopColor="#7a5717" />
                   </linearGradient>
 
-                  {/* Cord subtle gold line */}
+                  {/* Braided Silk Cord Gradient */}
                   <linearGradient id="cord-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#e4c271" stopOpacity="0.65" />
-                    <stop offset="100%" stopColor="#8f6b24" stopOpacity="0.45" />
+                    <stop offset="0%" stopColor="#f0d384" stopOpacity="0.82" />
+                    <stop offset="50%" stopColor="#c89e44" stopOpacity="0.68" />
+                    <stop offset="100%" stopColor="#8f6b24" stopOpacity="0.55" />
                   </linearGradient>
                 </defs>
 
-                {/* Subtle inner filigree halo behind the dial */}
+                {/* Visible Braided Silk String Loop (clearly visible across the 32° open counting gap!) */}
                 <circle
-                  cx="200"
-                  cy="200"
-                  r="156"
+                  cx={MISBAHA_CX}
+                  cy={MISBAHA_CY}
+                  r={MISBAHA_R}
                   fill="none"
                   stroke="url(#cord-gold)"
-                  strokeWidth="3.2"
+                  strokeWidth="4.2"
+                />
+                <circle
+                  cx={MISBAHA_CX}
+                  cy={MISBAHA_CY}
+                  r={MISBAHA_R}
+                  fill="none"
+                  stroke={isDark ? 'rgba(255, 241, 194, 0.52)' : 'rgba(138, 100, 26, 0.42)'}
+                  strokeWidth="1.6"
+                  strokeDasharray="4.5 3.5"
                 />
 
-                {/* CLICKABLE BEADS RING GROUP (Strict Tap Zone #1) */}
-                <g
-                  role="button"
-                  tabIndex={0}
-                  aria-label={ui.countBtn}
-                  onClick={handleIncrementCount}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleIncrementCount();
-                    }
-                  }}
-                  {...tapZonePointerHandlers}
-                  className="cursor-pointer focus:outline-none"
-                >
-                  {/* Transparent ring hit-target strictly around the beads */}
-                  <circle
-                    cx="200"
-                    cy="200"
-                    r="156"
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth="36"
-                  />
+                {/* 33-BEAD RING — Each bead glides smoothly along the exact circular cord */}
+                <g className="pointer-events-none">
 
                   {beadsGeometry.map((bead) => {
                     const isCounted = bead.index < filledBeads;
                     const isJustPulsed =
                       lastBeadPulse !== null && bead.index === filledBeads - 1;
+                    // Counted beads sit snugly on the counted side; uncounted beads wait across a gentle 16° sliding gap.
+                    // Compute explicit (bx, by) on the circle so ALL 33 beads always render cleanly around the full ring!
+                    const targetAngleDeg =
+                      MISBAHA_START_DEG +
+                      bead.index * MISBAHA_BEAD_STEP_DEG +
+                      (isCounted ? 0 : MISBAHA_OPEN_GAP_DEG);
+                    const targetRad = (targetAngleDeg * Math.PI) / 180;
+                    const bx = MISBAHA_CX + MISBAHA_R * Math.cos(targetRad);
+                    const by = MISBAHA_CY + MISBAHA_R * Math.sin(targetRad);
+
                     const fillId = isCounted
                       ? isDark
                         ? 'url(#bead-active-dark)'
@@ -1812,138 +2223,205 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       : 'url(#bead-pearl-light)';
 
                     return (
-                      <g
+                      <motion.g
                         key={bead.index}
-                        style={{
-                          transformOrigin: `${bead.x}px ${bead.y}px`,
-                          transform: isJustPulsed ? 'scale(1.18)' : 'scale(1)',
-                          transition: 'transform 160ms ease-out',
+                        initial={false}
+                        animate={{
+                          x: bx,
+                          y: by,
+                          scale: isJustPulsed ? 1.05 : 1,
+                        }}
+                        transition={{
+                          type: 'spring',
+                          stiffness: 210,
+                          damping: 24,
+                          mass: 0.78,
                         }}
                       >
+                        {/* Subtle drop shadow under each bead */}
                         <circle
-                          cx={bead.x}
-                          cy={bead.y}
-                          r={14.8}
+                          cx={1.2}
+                          cy={1.8}
+                          r={12.0}
+                          fill="rgba(0,0,0,0.24)"
+                        />
+                        {/* Rich 3D Gemstone / Wood / Pearl Bead */}
+                        <circle
+                          cx={0}
+                          cy={0}
+                          r={12.2}
                           fill={fillId}
                           stroke={
                             isCounted
                               ? isDark
                                 ? activeBeadTheme.strokeDark
                                 : activeBeadTheme.strokeLight
-                              : 'rgba(228, 195, 114, 0.65)'
+                              : isDark
+                              ? activeBeadTheme.strokeDark
+                              : 'rgba(200, 162, 74, 0.72)'
                           }
-                          strokeWidth="1.25"
+                          strokeOpacity={isCounted ? 0.95 : 0.45}
+                          strokeWidth={isCounted ? 1.25 : 0.95}
                         />
-                        {/* Luxurious 3D Specular Gloss Highlight */}
+                        {/* 3D Specular Gloss Highlight */}
                         <ellipse
-                          cx={bead.x - 4.6}
-                          cy={bead.y - 5.0}
-                          rx="4.2"
-                          ry="2.6"
-                          transform={`rotate(-30 ${bead.x - 4.6} ${bead.y - 5.0})`}
-                          fill="rgba(255,255,255,0.56)"
+                          cx={-3.5}
+                          cy={-3.9}
+                          rx="3.5"
+                          ry="2.1"
+                          transform="rotate(-28 -3.5 -3.9)"
+                          fill="rgba(255,255,255,0.6)"
                         />
                         {/* Subtle warm rim reflection */}
                         <circle
-                          cx={bead.x + 3.6}
-                          cy={bead.y + 4.4}
-                          r="1.4"
-                          fill="rgba(255,244,210,0.28)"
+                          cx={2.9}
+                          cy={3.6}
+                          r="1.2"
+                          fill="rgba(255,244,210,0.34)"
                         />
-                      </g>
+                      </motion.g>
                     );
                   })}
                 </g>
 
-                {/* Ornate Golden Imam Separator & Silk Tassel ("الشاهد والشرابة") at top-right */}
+                {/* NATURAL HANGING IMAM CAP & WOVEN SILK TASSEL («الشاهد والشرابة») — Straight down from 6 o'clock with gentle sway */}
                 <g
-                  transform="translate(274 74) rotate(-32)"
+                  transform={`translate(${MISBAHA_CX} ${MISBAHA_CY + MISBAHA_R})`}
                   className="pointer-events-none"
                   aria-hidden="true"
                 >
-                  {/* Top gold cap & Imam bead */}
-                  <ellipse cx="0" cy="0" rx="11" ry="14" fill="url(#gold-tassel)" stroke="#fff0bf" strokeWidth="0.9" />
-                  <circle cx="0" cy="18" r="7.5" fill="url(#gold-tassel)" stroke="#8c6419" strokeWidth="0.8" />
-                  <rect x="-5.5" y="25" width="11" height="10" rx="4" fill="url(#bead-active-dark)" stroke="#f0cf80" strokeWidth="1" />
-                  <circle cx="0" cy="39" r="5" fill="url(#gold-tassel)" />
-                  {/* Braided gold silk tassel threads */}
-                  <path
-                    d="M-3 43 L-16 102 C-8 106, 8 106, 16 102 L3 43 Z"
-                    fill="url(#gold-tassel)"
-                    opacity="0.94"
-                  />
-                  <line x1="-1.5" y1="45" x2="-9" y2="103" stroke="#7d5916" strokeWidth="0.7" opacity="0.65" />
-                  <line x1="0" y1="45" x2="0" y2="104" stroke="#fff2c2" strokeWidth="0.8" opacity="0.7" />
-                  <line x1="1.5" y1="45" x2="9" y2="103" stroke="#7d5916" strokeWidth="0.7" opacity="0.65" />
-                  <line x1="-2.5" y1="45" x2="-13" y2="101" stroke="#fff2c2" strokeWidth="0.6" opacity="0.55" />
-                  <line x1="2.5" y1="45" x2="13" y2="101" stroke="#fff2c2" strokeWidth="0.6" opacity="0.55" />
-                </g>
-              </svg>
+                  {/* Top gold knot ring joining both ends of the braided cord */}
+                  <circle cx="0" cy="0" r="6.5" fill="url(#gold-tassel)" stroke="#fff0bf" strokeWidth="0.9" />
+                  <motion.g
+                    animate={tasselSwayControls}
+                    style={{ originX: 0.5, originY: 0 }}
+                  >
+                    {/* Ornate Imam Separator Bead (الشاهد) */}
+                    <ellipse
+                      cx="0"
+                      cy="14"
+                      rx="8.2"
+                      ry="12.5"
+                      fill="url(#gold-tassel)"
+                      stroke="#fff0bf"
+                      strokeWidth="0.95"
+                    />
+                    {/* Gemstone Collar Bead matching selected bead theme */}
+                    <circle
+                      cx="0"
+                      cy="31"
+                      r="6.2"
+                      fill={isDark ? 'url(#bead-active-dark)' : 'url(#bead-active-light)'}
+                      stroke="#f0cf80"
+                      strokeWidth="0.9"
+                    />
+                    {/* Braided Gold Tassel Cuff */}
+                    <rect
+                      x="-5.8"
+                      y="38"
+                      width="11.6"
+                      height="9.5"
+                      rx="3.5"
+                      fill="url(#gold-tassel)"
+                      stroke="#7a5717"
+                      strokeWidth="0.7"
+                    />
+                    <line x1="-5.2" y1="41" x2="5.2" y2="41" stroke="#fff3c8" strokeWidth="0.7" opacity="0.75" />
+                    <line x1="-5.2" y1="44.5" x2="5.2" y2="44.5" stroke="#7a5717" strokeWidth="0.7" opacity="0.65" />
 
-              {/* CLICKABLE CENTER COUNTER DIAL (Strict Tap Zone #2 — Press-and-Release Flash!) */}
-              <button
+                    {/* Flowing Woven Silk Tassel Strands (Straight down naturally) */}
+                    <path
+                      d="M-4.2 47.5 L-17.5 112 C-9 117.5, 9 117.5, 17.5 112 L4.2 47.5 Z"
+                      fill="url(#gold-tassel)"
+                      opacity="0.95"
+                    />
+                    {/* Individual Silk Thread Highlights */}
+                    <line x1="-3.2" y1="49" x2="-13.5" y2="111" stroke="#fff2c2" strokeWidth="0.7" opacity="0.62" />
+                    <line x1="-1.6" y1="49" x2="-7.5" y2="114" stroke="#7d5916" strokeWidth="0.75" opacity="0.65" />
+                    <line x1="0" y1="49" x2="0" y2="115" stroke="#fff7d6" strokeWidth="0.95" opacity="0.82" />
+                    <line x1="1.6" y1="49" x2="7.5" y2="114" stroke="#7d5916" strokeWidth="0.75" opacity="0.65" />
+                    <line x1="3.2" y1="49" x2="13.5" y2="111" stroke="#fff2c2" strokeWidth="0.7" opacity="0.62" />
+
+                    {/* Subtle Ambient Silky Golden Sparkle Pulse */}
+                    <motion.ellipse
+                      cx="0"
+                      cy="74"
+                      rx="7"
+                      ry="20"
+                      fill="rgba(255, 246, 212, 0.26)"
+                      animate={{ opacity: [0.14, 0.36, 0.14] }}
+                      transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+                    />
+                  </motion.g>
+                </g>
+              </motion.svg>
+
+              {/* CLEAN FULL-RING & CENTER HTML BUTTON — Captures taps on all 33 beads & center numerals cleanly */}
+              <motion.button
                 type="button"
+                animate={beadDialControls}
+                whileTap={{ scale: 0.985 }}
                 onClick={handleIncrementCount}
                 {...tapZonePointerHandlers}
                 aria-label={`${ui.countBtn}: ${activeCount} ${ui.ofWord} ${activeTarget}`}
-                className={`absolute w-[180px] h-[180px] sm:w-[230px] sm:h-[230px] rounded-full border-[3px] flex flex-col items-center justify-center gap-1 px-4 transition-all duration-100 cursor-pointer focus:outline-none ${centerDialSurfaceStyle}`}
+                className="zahed-motion-surface absolute inset-0 w-full h-full rounded-full bg-transparent border-0 flex flex-col items-center justify-start pt-[20%] sm:pt-[21%] gap-1 px-4 cursor-pointer touch-manipulation will-change-transform"
               >
-                {/* Giant Gold/Emerald Numeral */}
-                <span
-                  className={`font-editorial text-5xl sm:text-6xl font-extrabold leading-none tabular-nums transition-colors ${
-                    isPressingTap
-                      ? isDark
-                        ? 'text-[#0c2920]'
-                        : 'text-[#faf1d4]'
-                      : isDark
-                      ? 'text-[#f3d485] drop-shadow-[0_2px_10px_rgba(243,212,133,0.32)]'
-                      : 'text-[#144333]'
+                {/* Giant Gold/Emerald Numeral with subtle spring pop */}
+                <motion.span
+                  animate={beadCountNumControls}
+                  className={`font-editorial text-6xl sm:text-7xl font-extrabold leading-none tabular-nums ${
+                    isDark
+                      ? 'text-[#f5da8c] drop-shadow-[0_3px_14px_rgba(243,212,133,0.34)]'
+                      : 'text-[#0F3D2E] drop-shadow-[0_2px_10px_rgba(15,61,46,0.12)]'
                   }`}
                 >
-                  {formatCountDigits(activeCount, isAr)}
-                </span>
+                  {formatCountDigits(
+                    heartSensory.countDirection === 'down' ? remaining : activeCount,
+                    isAr
+                  )}
+                </motion.span>
 
                 {/* "من ٣٣" */}
                 <span
                   className={`text-sm sm:text-base font-bold tabular-nums ${
-                    isPressingTap
-                      ? isDark
-                        ? 'text-[#13382c]'
-                        : 'text-[#f5dfa0]'
-                      : isDark
-                      ? 'text-[#e9dcba]'
-                      : 'text-[#395548]'
+                    isDark ? 'text-[#e9dcba]' : 'text-[#395548]'
                   }`}
                 >
-                  {ui.ofWord} {formatCountDigits(activeTarget, isAr)}
+                  {heartSensory.countDirection === 'down'
+                    ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(activeTarget, isAr)}`
+                    : `${ui.ofWord} ${formatCountDigits(activeTarget, isAr)}`}
                 </span>
 
-                {/* Glowing Gold Progress Bar + Circular Knob */}
+                {/* Glowing Gold Progress Bar + Smooth Framer Motion Circular Knob */}
                 <div
-                  className={`relative w-28 sm:w-36 h-2.5 rounded-full overflow-visible border ${
+                  className={`relative w-28 sm:w-36 h-2 rounded-full overflow-visible border mt-0.5 ${
                     isDark
-                      ? 'bg-[#071f18] border-[#cfa958]/45'
-                      : 'bg-[#dfd3b5] border-[#a88233]/45'
+                      ? 'bg-[#071f18]/80 border-[#cfa958]/45'
+                      : 'bg-[#dfd3b5]/85 border-[#C8A24A]/45'
                   }`}
                 >
-                  <div
-                    className={`h-full rounded-full transition-all duration-150 ${
+                  <motion.div
+                    className={`h-full rounded-full ${
                       isDark
                         ? 'bg-gradient-to-r from-[#b88930] via-[#e7c470] to-[#fff1be]'
                         : 'bg-gradient-to-r from-[#174d3b] via-[#247052] to-[#39996f]'
                     }`}
-                    style={{ width: `${Math.round(progressRatio * 100)}%` }}
+                    initial={false}
+                    animate={{ width: `${Math.round(progressRatio * 100)}%` }}
+                    transition={{ type: 'spring', stiffness: 170, damping: 24 }}
                   />
-                  <span
+                  <motion.span
                     aria-hidden="true"
-                    className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border shadow-sm transition-all duration-150 ${
+                    className={`absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border shadow-sm ${
                       isDark
                         ? 'bg-[#f8e4ae] border-[#8c6419]'
-                        : 'bg-[#154836] border-[#f3dc9d]'
+                        : 'bg-[#0F3D2E] border-[#f3dc9d]'
                     }`}
-                    style={{
+                    initial={false}
+                    animate={{
                       [isAr ? 'right' : 'left']: `calc(${Math.round(progressRatio * 100)}% - 7px)`,
                     }}
+                    transition={{ type: 'spring', stiffness: 170, damping: 24 }}
                   />
                 </div>
 
@@ -1951,17 +2429,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 <span
                   className={`text-xs sm:text-sm font-bold tabular-nums ${
                     remaining === 0
-                      ? isPressingTap
-                        ? isDark
-                          ? 'text-[#0c2920]'
-                          : 'text-emerald-200'
-                        : isDark
+                      ? isDark
                         ? 'text-emerald-300'
                         : 'text-emerald-700'
-                      : isPressingTap
-                      ? isDark
-                        ? 'text-[#13382c]'
-                        : 'text-[#f5dfa0]'
                       : isDark
                       ? 'text-[#e5cfa0]'
                       : 'text-[#6e5218]'
@@ -1969,75 +2439,86 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 >
                   {remaining === 0
                     ? ui.completedWord
+                    : heartSensory.countDirection === 'down'
+                    ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(activeCount, isAr)}`
                     : `${ui.remainingWord} ${formatCountDigits(remaining, isAr)}`}
                 </span>
-              </button>
-            </div>
+              </motion.button>
+            </motion.div>
+            )}
+            </AnimatePresence>
 
             {/* ===============================================================
-                PRIMARY CONTROLS: Goal | + Count (Strict Tap Zone #3) | Reset
+                PRIMARY CONTROLS: Goal (Unified Target Sheet) | + Count | Reset
                =============================================================== */}
-            <div className="flex items-center justify-center gap-6 sm:gap-10">
-              {/* Goal Button */}
-              <button
+            <div className="flex items-center justify-center gap-6 sm:gap-10 pb-0.5">
+              {/* Goal Button — opens Unified Presets (33/100/1000/10000) + Custom Target Modal */}
+              <motion.button
                 type="button"
-                onClick={() => setGoalBarHighlight((v) => !v)}
-                className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                whileTap={{ scale: 0.93 }}
+                onClick={() => {
+                  setCustomGoalInput(String(activeTarget));
+                  setCustomGoalModalOpen(true);
+                }}
+                className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
               >
                 <span
-                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-all ${
-                    goalBarHighlight
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                    customGoalModalOpen
                       ? isDark
                         ? 'bg-[#195340] border-[#f0cf80] text-[#f8e4ae]'
-                        : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                        : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#faf3de]'
                       : isDark
                       ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#a88233]/40 text-[#154836] group-hover:bg-[#f0e5cb]'
+                      : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
                   }`}
                 >
                   <Target className="w-5 h-5 sm:w-6 sm:h-6" />
                 </span>
                 <span
-                  className={`text-xs sm:text-sm font-bold ${
+                  className={`text-xs sm:text-sm font-bold tabular-nums ${
                     isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
                   }`}
                 >
-                  {ui.goalBtn}
+                  {ui.goalBtn} ({formatCountDigits(activeTarget, isAr)})
                 </span>
-              </button>
+              </motion.button>
 
-              {/* Main + Count Button (Strict Tap Zone #3 — Press-and-Release Color Flash!) */}
-              <button
+              {/* Main + Count Button (Silky Framer Motion Spring Tap, ZERO Square Outline!) */}
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
                 onClick={handleIncrementCount}
                 {...tapZonePointerHandlers}
-                className="flex flex-col items-center gap-1.5 cursor-pointer focus:outline-none select-none"
+                className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
               >
                 <span
-                  className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-all duration-100 ${plusButtonStyle}`}
+                  className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
                 >
                   <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
                 </span>
                 <span
                   className={`text-sm font-extrabold ${
-                    isDark ? 'text-[#f6dfa2]' : 'text-[#134232]'
+                    isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
                   }`}
                 >
                   {ui.countBtn}
                 </span>
-              </button>
+              </motion.button>
 
               {/* Reset Button */}
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.93 }}
                 onClick={handleResetCurrent}
-                className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
               >
                 <span
-                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-all ${
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
                     isDark
                       ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#a88233]/40 text-[#154836] group-hover:bg-[#f0e5cb]'
+                      : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
                   }`}
                 >
                   <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -2049,88 +2530,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 >
                   {ui.resetBtn}
                 </span>
-              </button>
-            </div>
-
-            {/* Quick Goal Preset Strip (٣٣ · ١٠٠ · ١٠٠٠ · ١٠٠٠٠) + Custom Goal */}
-            <div className="w-full max-w-md flex flex-col items-center gap-2.5">
-              <div
-                className={`w-full rounded-2xl border p-1 grid grid-cols-4 items-center transition-all ${
-                  goalBarHighlight
-                    ? isDark
-                      ? 'bg-[#0e392d] border-[#f0cf80] shadow-[0_0_20px_rgba(240,207,128,0.22)]'
-                      : 'bg-[#f4ebd6] border-[#164a38] shadow-md'
-                    : isDark
-                    ? 'bg-[#0a2b22]/90 border-[#cfa958]/35'
-                    : 'bg-[#fcf8ee]/90 border-[#a88233]/35'
-                }`}
-              >
-                {QUICK_TARGET_PRESETS.map((preset) => {
-                  const isCurrent = activeTarget === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => handleSetTarget(preset)}
-                      className={`py-2 rounded-xl text-sm sm:text-base font-extrabold tabular-nums transition-all cursor-pointer ${
-                        isCurrent
-                          ? isDark
-                            ? 'bg-gradient-to-b from-[#1e5e48] to-[#134233] text-[#f8e4ae] border border-[#e3c172]/55 shadow-sm'
-                            : 'bg-[#164a38] text-[#faf3de] shadow-sm'
-                          : isDark
-                          ? 'text-[#d9c79b] hover:text-[#f8e4ae] hover:bg-white/5'
-                          : 'text-[#315044] hover:text-[#123d2e] hover:bg-[#164a38]/5'
-                      }`}
-                    >
-                      {formatCountDigits(preset, isAr)}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomGoalInput(String(activeTarget));
-                    setCustomGoalModalOpen(true);
-                  }}
-                  className={`rounded-full px-5 py-2 border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                    isDark
-                      ? 'bg-[#0e362a]/90 border-[#dfb967]/65 text-[#f3dc9d] hover:bg-[#164a3a]'
-                      : 'bg-[#fcf8ee] border-[#9e7724]/60 text-[#144333] hover:bg-[#efe4ca]'
-                  }`}
-                >
-                  <span>{ui.customGoalBtn}</span>
-                  <span
-                    className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                      isDark ? 'border-[#dfb967]/70' : 'border-[#9e7724]/60'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </span>
-                </button>
-
-                {/* Auto-advance subtle toggle */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
-                  }
-                  className={`rounded-full px-3.5 py-2 border text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    state.autoAdvance
-                      ? isDark
-                        ? 'bg-emerald-950/70 border-emerald-500/45 text-emerald-200'
-                        : 'bg-emerald-50 border-emerald-600/35 text-emerald-800'
-                      : isDark
-                      ? 'bg-[#0a261e]/70 border-white/15 text-[#9eb4a8]'
-                      : 'bg-[#f5eee0] border-[#a88233]/25 text-[#5a6c62]'
-                  }`}
-                >
-                  <Check className={`w-3.5 h-3.5 ${state.autoAdvance ? 'opacity-100' : 'opacity-30'}`} />
-                  <span>{ui.autoAdvanceLabel}</span>
-                </button>
-              </div>
+              </motion.button>
             </div>
           </section>
         </div>
@@ -2282,79 +2682,173 @@ export const DailyTasbihWorkspace: React.FC = () => {
       </div>
 
       {/* =================================================================
-          MODAL 1: CUSTOM GOAL TARGET FOR ACTIVE DHIKR
+          MODAL 1: UNIFIED GOAL PRESETS (٣٣ · ١٠٠ · ١٠٠٠ · ١٠٠٠٠) + CUSTOM TARGET
          ================================================================= */}
-      {customGoalModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setCustomGoalModalOpen(false)}
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const parsed = parseInt(customGoalInput, 10);
-              if (Number.isFinite(parsed) && parsed >= 1) {
-                handleSetTarget(parsed);
-                setCustomGoalModalOpen(false);
-              }
-            }}
-            className={`w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl ${
-              isDark
-                ? 'bg-[#0b2d24] border-[#dfb967]/50 text-[#f6ebd1]'
-                : 'bg-[#fcf8ee] border-[#a88233]/50 text-[#133d2e]'
-            }`}
+      <AnimatePresence>
+        {customGoalModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+            onClick={() => setCustomGoalModalOpen(false)}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="font-editorial text-lg font-bold">{ui.customGoalTitle}</h3>
-              <button
-                type="button"
-                onClick={() => setCustomGoalModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-black/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <input
-              type="number"
-              min={1}
-              max={100000}
-              value={customGoalInput}
-              onChange={(e) => setCustomGoalInput(e.target.value)}
-              placeholder={ui.customGoalPlaceholder}
-              autoFocus
-              className={`w-full rounded-xl border px-3.5 py-2.5 text-base font-bold tabular-nums focus:outline-none ${
+            <motion.form
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 18, scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              dir={isAr ? 'rtl' : 'ltr'}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = parseInt(customGoalInput, 10);
+                if (Number.isFinite(parsed) && parsed >= 1) {
+                  handleSetTarget(parsed);
+                  setCustomGoalModalOpen(false);
+                }
+              }}
+              className={`w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl ${
                 isDark
-                  ? 'bg-[#071f18] border-[#cfa958]/45 text-[#f6dfa2] focus:border-[#f3d485]'
-                  : 'bg-white border-[#a88233]/45 text-[#133d2e] focus:border-[#164a38]'
+                  ? 'bg-[#0b2d24] border-[#dfb967]/50 text-[#f6ebd1]'
+                  : 'bg-[#fcf8ee] border-[#a88233]/50 text-[#133d2e]'
               }`}
-            />
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Target className="w-4 h-4 text-[#C8A24A]" />
+                  <h3 className="font-editorial text-base sm:text-lg font-bold">
+                    {isAr ? 'تحديد هدف التسبيح' : ui.customGoalTitle}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCustomGoalModalOpen(false)}
+                  className="zahed-motion-surface p-1.5 rounded-lg hover:bg-black/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCustomGoalModalOpen(false)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer ${
-                  isDark ? 'bg-white/10 hover:bg-white/15' : 'bg-black/5 hover:bg-black/10'
+              {/* 4 Quick Presets */}
+              <div className="grid grid-cols-4 gap-2">
+                {QUICK_TARGET_PRESETS.map((preset) => {
+                  const isCurrent = activeTarget === preset;
+                  return (
+                    <motion.button
+                      key={preset}
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => {
+                        handleSetTarget(preset);
+                        setCustomGoalModalOpen(false);
+                      }}
+                      className={`zahed-motion-surface py-2.5 rounded-2xl text-sm font-extrabold tabular-nums border transition-colors cursor-pointer ${
+                        isCurrent
+                          ? isDark
+                            ? 'bg-[#175340] border-[#e7c572] text-[#fcf1d2] shadow-sm'
+                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF4E3] shadow-sm'
+                          : isDark
+                          ? 'bg-[#071f18] border-[#cfa958]/30 text-[#d9c79b] hover:border-[#e7c572]'
+                          : 'bg-white border-[#C8A24A]/35 text-[#0F3D2E] hover:bg-[#f2e8d2]'
+                      }`}
+                    >
+                      {formatCountDigits(preset, isAr)}
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Goal Number Input */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold opacity-80">
+                  {isAr ? 'أو أدخل عدداً مخصصاً:' : ui.customGoalPlaceholder}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={100000}
+                    value={customGoalInput}
+                    onChange={(e) => setCustomGoalInput(e.target.value)}
+                    placeholder={ui.customGoalPlaceholder}
+                    className={`flex-1 rounded-xl border px-3.5 py-2 text-base font-bold tabular-nums focus:outline-none ${
+                      isDark
+                        ? 'bg-[#071f18] border-[#cfa958]/45 text-[#f6dfa2] focus:border-[#f3d485]'
+                        : 'bg-white border-[#a88233]/45 text-[#133d2e] focus:border-[#164a38]'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    className={`zahed-motion-surface px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer shrink-0 ${
+                      isDark
+                        ? 'bg-[#dfc070] text-[#0b271f] hover:brightness-105'
+                        : 'bg-[#0F3D2E] text-[#faf3de] hover:bg-[#17513D]'
+                    }`}
+                  >
+                    {ui.applyBtn}
+                  </button>
+                </div>
+              </div>
+
+              {/* Counting Mode + Auto-Advance inside Goal Modal too */}
+              <div
+                className={`pt-3 border-t space-y-2 ${
+                  isDark ? 'border-[#cfa958]/22' : 'border-[#C8A24A]/28'
                 }`}
               >
-                {ui.cancelBtn}
-              </button>
-              <button
-                type="submit"
-                className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#dfc070] text-[#0b271f] hover:brightness-105'
-                    : 'bg-[#164a38] text-[#faf3de] hover:bg-[#1e5f48]'
-                }`}
-              >
-                {ui.applyBtn}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHeartSensory((prev) => ({
+                      ...prev,
+                      countDirection: prev.countDirection === 'down' ? 'up' : 'down',
+                    }))
+                  }
+                  className="zahed-motion-surface w-full flex items-center justify-between gap-2 text-xs font-bold cursor-pointer py-1"
+                >
+                  <span>{isAr ? 'العد التنازلي نحو الصفر' : 'Countdown mode'}</span>
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                      heartSensory.countDirection === 'down'
+                        ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                        : isDark
+                        ? 'border-[#C8A24A]/40'
+                        : 'border-[#9D7B2F]/45 bg-white'
+                    }`}
+                  >
+                    {heartSensory.countDirection === 'down' && (
+                      <Check className="w-3 h-3 stroke-[3.2]" />
+                    )}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
+                  }
+                  className="zahed-motion-surface w-full flex items-center justify-between gap-2 text-xs font-bold cursor-pointer py-1"
+                >
+                  <span>{ui.autoAdvanceLabel}</span>
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                      state.autoAdvance
+                        ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                        : isDark
+                        ? 'border-[#C8A24A]/40'
+                        : 'border-[#9D7B2F]/45 bg-white'
+                    }`}
+                  >
+                    {state.autoAdvance && <Check className="w-3 h-3 stroke-[3.2]" />}
+                  </span>
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* =================================================================
           MODAL 2: ADD CUSTOM TASBIH & ASSIGN TO SPECIFIC OR ALL 5 PRAYERS
@@ -2489,7 +2983,36 @@ export const DailyTasbihWorkspace: React.FC = () => {
           </form>
         </div>
       )}
+      <TasbihSensorySettingsModal
+        open={sensoryModalOpen}
+        onClose={() => setSensoryModalOpen(false)}
+        settings={heartSensory}
+        onChange={setHeartSensory}
+        autoAdvance={state.autoAdvance}
+        onToggleAutoAdvance={() =>
+          setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))
+        }
+        isDark={isDark}
+        isAr={isAr}
+      />
+      <IstighfarFormulaModal
+        open={istighfarModalOpen}
+        selectedId={istighfarFormulaId}
+        onSelect={handleSelectIstighfarFormula}
+        onClose={() => setIstighfarModalOpen(false)}
+        isDark={isDark}
+        isAr={isAr}
+      />
       <WorshipCitySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <DailyAchievementModal
+        open={achievementOpen}
+        onClose={() => setAchievementOpen(false)}
+        onOpenPreSleep={() => {
+          setAchievementOpen(false);
+          setPreSleepOpen(true);
+        }}
+      />
+      <PreSleepSanctuaryModal open={preSleepOpen} onClose={() => setPreSleepOpen(false)} />
     </div>
   );
 };

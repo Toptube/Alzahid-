@@ -109,8 +109,10 @@ export async function enableBackgroundWorkerAndNotifications(): Promise<Backgrou
 
   // 2) Register dedicated Firebase Cloud Messaging background worker on its own clean scope
   try {
-    await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-      scope: '/firebase-cloud-messaging-push-scope',
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+    await navigator.serviceWorker.register(`${base}firebase-messaging-sw.js`, {
+      scope: `${base}firebase-cloud-messaging-push-scope`,
     });
   } catch {
     // ignore in restricted environments
@@ -164,11 +166,13 @@ export function initBackgroundWorkersOnBoot(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (!isBackgroundModePreferred()) return;
   window.setTimeout(() => {
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     void navigator.serviceWorker
-      .register('/firebase-messaging-sw.js', {
-        scope: '/firebase-cloud-messaging-push-scope',
+      .register(`${base}firebase-messaging-sw.js`, {
+        scope: `${base}firebase-cloud-messaging-push-scope`,
       })
       .catch(() => {});
-  }, 1800);
+  }, 4500);
 }
 

@@ -61,14 +61,12 @@ export default defineConfig(({command}) => {
           ],
         },
         injectManifest: {
-          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: [
             'index.html',
             'manifest.webmanifest',
             '*.{ico,png,svg}',
-            'assets/*.{js,css}',
             'assets/brand/*.{webp,png,svg}',
-            'fonts/*.{woff,woff2}',
           ],
           globIgnores: ['**/vendor-xlsx-*.js'],
         },
@@ -117,11 +115,13 @@ export default defineConfig(({command}) => {
               return 'vendor-react';
             }
             if (
-              (id.includes('/src/data/scholars') || id.includes('/src/data/scholar13_')) &&
-              !id.includes('scholarsSummary') &&
-              !id.includes('scholarsHelpers') &&
-              !id.includes('scholarsUiI18n')
+              id.includes('scholarsSummary') ||
+              id.includes('scholarsHelpers') ||
+              id.includes('scholarsUiI18n')
             ) {
+              return 'scholars-lite';
+            }
+            if (id.includes('/src/data/scholars') || id.includes('/src/data/scholar13_')) {
               return 'data-scholars';
             }
             if (id.includes('/src/data/yaqeen')) {

@@ -242,8 +242,8 @@ html[data-reading-scale="senior"] .font-scripture {
 }
 
 /* Global Tactile Press Feedback: immediate visual & color shift on press, crisp return on release */
-button:not(:disabled):not(.zahed-floating-avatar),
-a[role="button"] {
+button:not(:disabled):not(.zahed-floating-avatar):not(.zahed-motion-surface),
+a[role="button"]:not(.zahed-motion-surface) {
   transition:
     background-color 130ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 130ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -254,8 +254,8 @@ a[role="button"] {
   -webkit-tap-highlight-color: rgba(198, 161, 91, 0.25);
 }
 
-button:not(:disabled):not(.zahed-floating-avatar):active,
-a[role="button"]:active {
+button:not(:disabled):not(.zahed-floating-avatar):not(.zahed-motion-surface):active,
+a[role="button"]:not(.zahed-motion-surface):active {
   transform: scale(0.96);
   filter: brightness(0.88) saturate(1.18);
   border-color: var(--zahed-gold) !important;
@@ -264,13 +264,25 @@ a[role="button"]:active {
     0 0 0 2px rgba(198, 161, 91, 0.38);
 }
 
-.dark button:not(:disabled):not(.zahed-floating-avatar):active,
-.dark a[role="button"]:active {
+.dark button:not(:disabled):not(.zahed-floating-avatar):not(.zahed-motion-surface):active,
+.dark a[role="button"]:not(.zahed-motion-surface):active {
   filter: brightness(1.18) saturate(1.15);
   border-color: var(--zahed-gold) !important;
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.38),
     0 0 0 2px rgba(198, 161, 91, 0.45);
+}
+
+/* Pure Framer Motion interactive surfaces (Heart Purification & Classic Misbaha):
+   ZERO rectangular tap highlight, ZERO focus box, ZERO CSS active override fighting Framer Motion */
+.zahed-motion-surface,
+.zahed-motion-surface:active,
+.zahed-motion-surface:focus,
+.zahed-motion-surface:focus-visible {
+  -webkit-tap-highlight-color: transparent !important;
+  outline: none !important;
+  box-shadow: none;
+  filter: none;
 }
 
 /* Subtle architectural geometric backdrop (restrained, low-contrast) */

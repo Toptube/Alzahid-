@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -1039,8 +1040,9 @@ export const QiblaCompassWorkspace: React.FC = () => {
     (platformMode === 'ios_live' || platformMode === 'android_live');
   const effectiveHeading = hasLiveSensor ? heading : 0;
   const qiblaPointerDeg = normalizeAngle(qibla.bearingDeg - effectiveHeading);
-  const angularError = Math.abs(shortestDelta(effectiveHeading, qibla.bearingDeg));
-  const isAligned = hasLiveSensor && angularError <= 3;
+  const signedDeltaToQibla = shortestDelta(qibla.bearingDeg, effectiveHeading);
+  const angularError = Math.abs(signedDeltaToQibla);
+  const isAligned = hasLiveSensor && angularError <= 4;
 
   // Unwrap continuous SVG angles so rotating across 0°/360° stays silky smooth
   const targetDial = -effectiveHeading;
@@ -1050,16 +1052,16 @@ export const QiblaCompassWorkspace: React.FC = () => {
   continuousPointerRef.current += shortestDelta(qiblaPointerDeg, continuousPointerRef.current);
   const smoothPointerDeg = continuousPointerRef.current;
 
-  // ±3° Aligned Lock Feedback
+  // ±4° Aligned Lock Feedback (radiant chime + gentle double-pulse haptic once per lock)
   useEffect(() => {
     if (isAligned && !alignedPlayedRef.current) {
       alignedPlayedRef.current = true;
       playQiblaAlignedChime();
-      triggerGentleVibration(true, 50);
-    } else if (!isAligned) {
+      triggerGentleVibration(true, [28, 70, 42]);
+    } else if (!isAligned && angularError > 7) {
       alignedPlayedRef.current = false;
     }
-  }, [isAligned]);
+  }, [isAligned, angularError]);
 
   const filteredCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -1296,28 +1298,49 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   <span>{copy.enableLiveCompass}</span>
                 </button>
               ) : (
-                <div
-                  className={`px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 ${
+                <motion.div
+                  animate={isAligned ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className={`px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-colors ${
                     isAligned
-                      ? 'bg-emerald-600 border-emerald-300 text-white'
+                      ? 'bg-emerald-600 border-emerald-300 text-white shadow-[0_6px_20px_rgba(16,185,129,0.42)]'
                       : isDark
                       ? 'bg-[#08241c] border-[#cfa958]/35 text-[#f0cf80]'
                       : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333]'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>
+                  <span className="tabular-nums">
                     {hasLiveSensor
                       ? isAligned
                         ? copy.alignedNow
-                        : copy.rotateTowardKaaba
+                        : isAr
+                        ? signedDeltaToQibla > 0
+                          ? `أدِر الهاتف لليمين ${toArabicDigits(String(Math.round(angularError)), true)}°`
+                          : `أدِر الهاتف لليسار ${toArabicDigits(String(Math.round(angularError)), true)}°`
+                        : signedDeltaToQibla > 0
+                        ? `Turn right ${Math.round(angularError)}°`
+                        : `Turn left ${Math.round(angularError)}°`
                       : `${bearingDisplay} ${copy.fromTrueNorth}`}
                   </span>
-                </div>
+                </motion.div>
               )}
 
-              {/* Large Precision True-North Compass Dial */}
+              {/* Large Precision True-North Compass Dial with Radiant Alignment Halo */}
               <div className="relative w-full max-w-[290px] sm:max-w-[340px] aspect-square mx-auto my-auto select-none">
+                {isAligned && (
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: [0.45, 0.85, 0.45], scale: [0.98, 1.04, 0.98] }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute -inset-3 rounded-full blur-xl"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(16,185,129,0.42) 0%, rgba(212,175,55,0.28) 55%, transparent 76%)',
+                    }}
+                  />
+                )}
                 <svg
                   viewBox="0 0 420 420"
                   className="w-full h-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.42)]"

@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   CheckCircle2,
-  Compass,
+  ChevronDown,
   ExternalLink,
   Fingerprint,
   Loader2,
+  LocateFixed,
   MapPin,
   Mic,
+  Search,
   ShieldCheck,
-  Volume2,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -22,20 +23,26 @@ import {
   registerBiometricForAccount,
   setBiometricWantedPreference,
 } from '../lib/biometricAuthService';
+import { enableBackgroundWorkerAndNotifications } from '../lib/backgroundWorkerService';
 import {
+  CALC_METHODS,
   detectUserLocationSmart,
   loadSavedPrayerLocation,
+  PRAYER_CITIES,
   resolveActivePrayerContext,
   savePrayerLocation,
+  type CalcMethodId,
+  type SavedPrayerLocation,
 } from '../lib/prayerTimesService';
 import {
   cacheAdhanVoiceOffline,
-  isAdhanCachedOffline,
   loadWorshipPrefs,
   playBeadTick,
   playCompletionChime,
+  requestWorshipWakeLock,
   saveWorshipPrefs,
-  unlockAudioContext,
+  startBackgroundKeepAlive,
+  unlockWorshipBackgroundAudio,
 } from '../lib/worshipAudioEngine';
 import {
   acquireSharedMicStream,
@@ -54,10 +61,19 @@ interface DeviceOrientationWithPermission {
 
 export function openPermissionsSetupWizard(): void {
   if (typeof window !== 'undefined') {
+    (window as unknown as { __zahedPendingPermissionsOpen?: boolean }).__zahedPendingPermissionsOpen = true;
     window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
   }
 }
 
+/**
+ * Single Unified App Permissions Center ("الأذونات"):
+ * Consolidates ALL app permissions cleanly into 4 sleek cards (zero clutter, zero duplicate settings):
+ * 1. Location, GPS Auto-Lock, Live Qibla Compass & Prayer Calculation Method
+ * 2. Adhan, Iqamah, Morning/Evening Adhkar Alerts & Background / Lock-Screen Audio
+ * 3. Microphone (Quran Recitation & Voice Recording)
+ * 4. Biometric Quick Sign-In
+ */
 export const WorshipOnboardingModal: React.FC = () => {
   const { lang } = useApp();
   const { user, profile } = useAuth();
@@ -67,97 +83,108 @@ export const WorshipOnboardingModal: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
 
+  // 1. Unified Location + GPS + Compass + Calculation Method
+  const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [locStatus, setLocStatus] = useState<StepStatus>('idle');
   const [locDetail, setLocDetail] = useState<string>('');
+  const [locationDrawerOpen, setLocationDrawerOpen] = useState(false);
+  const [cityQuery, setCityQuery] = useState('');
 
-  const [notifStatus, setNotifStatus] = useState<StepStatus>('idle');
-  const [notifDetail, setNotifDetail] = useState<string>('');
+  // 2. Unified Notifications + Adhan/Iqamah/Adhkar + Background Keep-Alive Audio
+  const [bgStatus, setBgStatus] = useState<StepStatus>('idle');
+  const [bgDetail, setBgDetail] = useState<string>('');
 
-  const [audioStatus, setAudioStatus] = useState<StepStatus>('idle');
-  const [audioDetail, setAudioDetail] = useState<string>('');
-
-  const [compassStatus, setCompassStatus] = useState<StepStatus>('idle');
-  const [compassDetail, setCompassDetail] = useState<string>('');
-
+  // 3. Microphone
   const [micStatus, setMicStatus] = useState<StepStatus>('idle');
   const [micDetail, setMicDetail] = useState<string>('');
 
+  // 4. Biometrics
   const [bioStatus, setBioStatus] = useState<StepStatus>('idle');
   const [bioDetail, setBioDetail] = useState<string>('');
 
-  // Sync current permissions whenever the modal opens
+  const filteredCities = useMemo(() => {
+    const q = cityQuery.trim().toLowerCase();
+    if (!q) return PRAYER_CITIES.slice(0, 12);
+    return PRAYER_CITIES.filter(
+      (c) =>
+        c.nameAr.toLowerCase().includes(q) ||
+        c.nameEn.toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q)
+    ).slice(0, 18);
+  }, [cityQuery]);
+
+  const applyLocation = (next: SavedPrayerLocation) => {
+    setLoc(next);
+    savePrayerLocation(next);
+    window.dispatchEvent(new Event('zahed:prayer-location-changed'));
+  };
+
   const refreshStatuses = () => {
     const savedLoc = loadSavedPrayerLocation();
+    setLoc(savedLoc);
+    const ctx = resolveActivePrayerContext(savedLoc, new Date());
     if (savedLoc.customGps) {
-      const ctx = resolveActivePrayerContext(savedLoc, new Date());
       setLocStatus('done');
-      setLocDetail(isAr ? ctx.cityLabelAr : ctx.cityLabelEn);
+      const acc = savedLoc.customGps.accuracyMeters
+        ? isAr
+          ? ` (±${savedLoc.customGps.accuracyMeters}م)`
+          : ` (±${savedLoc.customGps.accuracyMeters}m)`
+        : '';
+      setLocDetail(`${isAr ? ctx.cityLabelAr : ctx.cityLabelEn}${acc}`);
     } else {
       setLocStatus('idle');
-      setLocDetail('');
-    }
-
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'granted') {
-        setNotifStatus('done');
-        setNotifDetail(isAr ? 'مفعّلة وجاهزة للتنبيه' : 'Enabled and ready');
-      } else if (Notification.permission === 'denied') {
-        setNotifStatus('limited');
-        setNotifDetail(
-          isAr ? 'محظورة من المتصفح — فعّلها من إعدادات الموقع' : 'Blocked in browser site settings'
-        );
-      } else {
-        setNotifStatus('idle');
-        setNotifDetail('');
-      }
-    } else {
-      setNotifStatus('limited');
-      setNotifDetail(isAr ? 'غير مدعومة في هذا العرض' : 'Unavailable in this view');
+      setLocDetail(isAr ? `الحالي: ${ctx.cityLabelAr}` : `Current: ${ctx.cityLabelEn}`);
     }
 
     const prefs = loadWorshipPrefs();
-    isAdhanCachedOffline(prefs.adhanVoiceId)
-      .then((cached) => {
-        if (cached && prefs.soundEnabled) {
-          setAudioStatus('done');
-          setAudioDetail(isAr ? 'الأصوات والأذان محفوظان أوفلاين' : 'Audio & Adhan ready offline');
-        }
-      })
-      .catch(() => {});
+    const notifPerm =
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported';
 
-    if (inIframe) {
-      setCompassStatus('limited');
-      setCompassDetail(
+    if (notifPerm === 'granted' && prefs.backgroundAudioKeepAlive) {
+      setBgStatus('done');
+      setBgDetail(
         isAr
-          ? 'تحتاج فتح التطبيق في المتصفح الكامل'
-          : 'Requires opening in the full mobile browser'
+          ? 'الأذان والأذكار والإشعارات والعمل في الخلفية مفعّلة ✓'
+          : 'Adhan, Adhkar alerts & background audio active ✓'
       );
+    } else if (notifPerm === 'denied') {
+      setBgStatus('limited');
+      setBgDetail(
+        isAr
+          ? 'الإشعارات محظورة من المتصفح — الصوت الخلفي يعمل عند التفعيل'
+          : 'Notifications blocked in browser — background audio still works'
+      );
+    } else if (prefs.backgroundAudioKeepAlive && prefs.adhanEnabled) {
+      setBgStatus('idle');
+      setBgDetail(
+        isAr ? 'اضغط لتفعيل الإشعارات والعمل في الخلفية' : 'Tap to activate alerts & background audio'
+      );
+    } else {
+      setBgStatus('idle');
+      setBgDetail('');
     }
 
     void getMicrophonePermissionState().then((permState) => {
       if (permState === 'granted') {
         setMicStatus('done');
-        setMicDetail(
-          isAr ? 'الميكروفون مفعّل للتسميع والتسجيل الصوتي ✓' : 'Microphone ready for recitation ✓'
-        );
+        setMicDetail(isAr ? 'جاهز للتسميع والتسجيل الصوتي ✓' : 'Ready for recitation ✓');
       } else if (permState === 'denied') {
         setMicStatus('limited');
-        setMicDetail(
-          isAr ? 'محجوب من المتصفح — فعّله من إعدادات الموقع' : 'Blocked in browser site settings'
-        );
+        setMicDetail(isAr ? 'محجوب — فعّله من إعدادات المتصفح' : 'Blocked in browser settings');
       } else {
         setMicStatus('idle');
         setMicDetail('');
       }
     });
+
     if (isBiometricEnabledOnDevice()) {
       setBioStatus('done');
-      setBioDetail(isAr ? 'البصمة مفعّلة للدخول السريع ✓' : 'Biometric quick sign-in active ✓');
+      setBioDetail(isAr ? 'البصمة مفعّلة ✓' : 'Biometrics active ✓');
     } else if (getBiometricWantedPreference()) {
       setBioStatus('done');
-      setBioDetail(
-        isAr ? 'مفعّلة — سترتبط تلقائياً فور تسجيل الدخول ✓' : 'Ready — links automatically on sign-in ✓'
-      );
+      setBioDetail(isAr ? 'سترتبط تلقائياً عند تسجيل الدخول ✓' : 'Links automatically on sign-in ✓');
     } else {
       isBiometricSupported()
         .then((supported) => {
@@ -166,8 +193,8 @@ export const WorshipOnboardingModal: React.FC = () => {
             setBioDetail(
               inIframe
                 ? isAr
-                  ? 'افتح التطبيق في المتصفح الكامل لتفعيل البصمة'
-                  : 'Open in full browser to enable biometrics'
+                  ? 'تتطلب فتح التطبيق في المتصفح الكامل'
+                  : 'Open in full browser to enable'
                 : isAr
                   ? 'غير مدعومة على هذا المتصفح'
                   : 'Unsupported on this browser'
@@ -183,12 +210,18 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   useEffect(() => {
     const onOpenManual = () => {
+      delete (window as unknown as { __zahedPendingPermissionsOpen?: boolean }).__zahedPendingPermissionsOpen;
       refreshStatuses();
       setOpen(true);
     };
+    const win = window as unknown as { __zahedPendingPermissionsOpen?: boolean };
+    if (win.__zahedPendingPermissionsOpen) {
+      delete win.__zahedPendingPermissionsOpen;
+      refreshStatuses();
+      setOpen(true);
+    }
     window.addEventListener('zahed:open-permissions-setup', onOpenManual);
 
-    // First-launch auto-prompt (only when Founder dedication modal has already been seen and no other modal is open)
     let timer: number | undefined;
     try {
       const done = localStorage.getItem(ONBOARDING_STORAGE_KEY);
@@ -199,14 +232,13 @@ export const WorshipOnboardingModal: React.FC = () => {
         sessionStorage.getItem('zahed_founder_letter_seen_v1') === '1';
       if (!done && (!isHomeRoot || founderSeen)) {
         timer = window.setTimeout(() => {
-          // Never overlap with another open dialog (e.g., Founder Letter or Sign-In modal)
           if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
           refreshStatuses();
           setOpen(true);
-        }, 900);
+        }, 1200);
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
 
     return () => {
@@ -225,144 +257,126 @@ export const WorshipOnboardingModal: React.FC = () => {
     setOpen(false);
   };
 
-  const activateLocation = async () => {
+  /** Unified Action 1: Auto GPS Pinpoint + Live Compass Sensor */
+  const activateLocationAndCompass = async () => {
     setLocStatus('working');
-    const result = await detectUserLocationSmart(loadSavedPrayerLocation());
-    savePrayerLocation(result.location);
-    setLocStatus('done');
-    setLocDetail(isAr ? result.noteAr : result.noteEn);
-  };
 
-  const activateNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotifStatus('limited');
-      setNotifDetail(isAr ? 'الإشعارات غير متاحة في هذا الإطار' : 'Notifications unavailable here');
-      return;
-    }
-    setNotifStatus('working');
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        setNotifStatus('done');
-        setNotifDetail(isAr ? 'تم تفعيل تنبيهات الأذان والمهام ✓' : 'Prayer & task alerts active ✓');
-        await showSystemNotification(
-          isAr ? 'مرحباً بك في الزاهد' : 'Welcome to Al-Zahid',
-          isAr
-            ? 'تم تفعيل إشعارات الأذان والمهام اليومية بنجاح.'
-            : 'Adhan and daily worship notifications are now active.',
-          'zahed-onboarding-welcome'
-        );
-      } else {
-        setNotifStatus('limited');
-        setNotifDetail(
-          inIframe
-            ? isAr
-              ? 'افتح التطبيق في المتصفح الكامل لتفعيل الإشعارات'
-              : 'Open in full browser to allow notifications'
-            : isAr
-              ? 'لم يُمنح الإذن — يمكنك تفعيله من إعدادات المتصفح'
-              : 'Permission not granted — enable in browser settings'
-        );
-      }
-    } catch {
-      setNotifStatus('limited');
-      setNotifDetail(
-        isAr ? 'افتح التطبيق في المتصفح الكامل لتفعيل الإشعارات' : 'Open in full browser for alerts'
-      );
-    }
-  };
-
-  const activateAudioAndAdhan = async () => {
-    setAudioStatus('working');
-    unlockAudioContext();
-    const prefs = loadWorshipPrefs();
-    saveWorshipPrefs({ ...prefs, soundEnabled: true, adhanEnabled: true });
-    playBeadTick('bead');
-    const cached = await cacheAdhanVoiceOffline(prefs.adhanVoiceId);
-    setAudioStatus('done');
-    setAudioDetail(
-      cached
-        ? isAr
-          ? 'الأصوات مفعّلة وصوت الأذان محفوظ للعمل أوفلاين ✓'
-          : 'Sounds active & Adhan cached offline ✓'
-        : isAr
-          ? 'تم تفعيل أصوات التكات والتنبيهات ✓'
-          : 'Tactile clicks & chimes active ✓'
-    );
-  };
-
-  const activateCompass = async () => {
-    if (inIframe) {
-      setCompassStatus('limited');
-      setCompassDetail(
-        isAr
-          ? 'إطار المعاينة يمنع حساس البوصلة — افتح التطبيق في المتصفح الكامل'
-          : 'Preview frame blocks compass sensor — open in full browser'
-      );
-      return;
-    }
-    if (typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') {
-      setCompassStatus('limited');
-      setCompassDetail(isAr ? 'هذا الجهاز لا يحتوي على حساس بوصلة' : 'No compass sensor on device');
-      return;
-    }
-    setCompassStatus('working');
-    const DOStatic = DeviceOrientationEvent as unknown as DeviceOrientationWithPermission;
-    if (typeof DOStatic.requestPermission === 'function') {
-      try {
-        const res = await DOStatic.requestPermission();
-        if (res === 'granted') {
-          setCompassStatus('done');
-          setCompassDetail(isAr ? 'حساس البوصلة الحية مفعّل ✓' : 'Live compass sensor enabled ✓');
-        } else {
-          setCompassStatus('limited');
-          setCompassDetail(isAr ? 'تم رفض إذن الحساس' : 'Sensor permission denied');
+    // Request iOS compass sensor permission synchronously inside user gesture when present
+    if (!inIframe && typeof window !== 'undefined' && typeof DeviceOrientationEvent !== 'undefined') {
+      const DOStatic = DeviceOrientationEvent as unknown as DeviceOrientationWithPermission;
+      if (typeof DOStatic.requestPermission === 'function') {
+        try {
+          await DOStatic.requestPermission();
+        } catch {
+          // ignore
         }
-      } catch {
-        setCompassStatus('limited');
-        setCompassDetail(isAr ? 'تعذّر تفعيل الحساس في هذا الإطار' : 'Could not enable sensor here');
       }
+    }
+
+    const result = await detectUserLocationSmart(loadSavedPrayerLocation());
+    applyLocation(result.location);
+
+    if (result.source === 'gps') {
+      setLocStatus('done');
+      setLocDetail(isAr ? result.noteAr : result.noteEn);
+    } else if (result.gpsErrorReason === 'permission_denied') {
+      setLocStatus('limited');
+      setLocDetail(
+        isAr
+          ? `تم ضبط الموقع عبر الشبكة (${result.labelAr}). لفتح GPS الدقيق اسمح للموقع من أيقونة القفل بجانب الرابط.`
+          : `Network location set (${result.labelEn}). Allow Location in browser site settings for exact GPS.`
+      );
     } else {
-      setCompassStatus('done');
-      setCompassDetail(isAr ? 'حساس البوصلة جاهز للعمل تلقائياً ✓' : 'Compass sensor ready ✓');
+      setLocStatus('done');
+      setLocDetail(
+        isAr
+          ? `تم الضبط تلقائياً: ${result.labelAr} — ويمكنك تعديل المدينة أدناه`
+          : `Auto-set: ${result.labelEn} — adjustable below`
+      );
     }
   };
 
+  /** Unified Action 2: Notifications + Adhan/Iqamah/Adhkar + Background Keep-Alive + Offline Cache */
+  const activateAlertsAndBackground = async () => {
+    setBgStatus('working');
+    unlockWorshipBackgroundAudio();
+
+    const prefs = loadWorshipPrefs();
+    saveWorshipPrefs({
+      ...prefs,
+      soundEnabled: true,
+      adhanEnabled: true,
+      postAdhanDuaAuto: true,
+      backgroundNotificationsEnabled: true,
+      backgroundAudioKeepAlive: true,
+    });
+    playBeadTick('bead');
+
+    await startBackgroundKeepAlive();
+    void requestWorshipWakeLock();
+    void enableBackgroundWorkerAndNotifications();
+    void cacheAdhanVoiceOffline(prefs.adhanVoiceId);
+
+    let notifPerm: NotificationPermission | 'unsupported' = 'unsupported';
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        notifPerm = await Notification.requestPermission();
+      } catch {
+        notifPerm = Notification.permission;
+      }
+    }
+
+    if (notifPerm === 'granted') {
+      setBgStatus('done');
+      setBgDetail(
+        isAr
+          ? 'تم تفعيل الأذان والإقامة والأذكار والصوت في الخلفية ✓'
+          : 'Adhan, Iqamah, Adhkar & background audio enabled ✓'
+      );
+      await showSystemNotification(
+        isAr ? 'موسوعة الزاهد' : 'Al-Zahid',
+        isAr
+          ? 'تم تفعيل تنبيهات الأذان والإقامة وأذكار الصباح والمساء في الخلفية.'
+          : 'Adhan, Iqamah, and Morning/Evening Adhkar alerts are now active.',
+        'zahed-onboarding-welcome'
+      );
+    } else if (notifPerm === 'denied') {
+      setBgStatus('limited');
+      setBgDetail(
+        isAr
+          ? 'تم تفعيل الصوت الخلفي ✓ — الإشعارات محظورة من إعدادات المتصفح'
+          : 'Background audio active ✓ — allow notifications in browser settings'
+      );
+    } else {
+      setBgStatus('done');
+      setBgDetail(
+        isAr
+          ? 'تم تفعيل الصوت في الخلفية وحفظ الأذان أوفلاين ✓'
+          : 'Background audio & offline Adhan enabled ✓'
+      );
+    }
+  };
+
+  /** Unified Action 3: Microphone */
   const activateMicrophone = async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setMicStatus('limited');
-      setMicDetail(
-        isAr
-          ? 'الميكروفون غير متاح في هذا العرض — افتح التطبيق في المتصفح الكامل'
-          : 'Microphone unavailable here — open in full browser'
-      );
+      setMicDetail(isAr ? 'افتح التطبيق في المتصفح الكامل' : 'Open in full browser');
       return;
     }
     setMicStatus('working');
     try {
-      // Acquire via the shared session mic manager and mute immediately (keeps permission warm across Hifz, Mushaf & Voice Recording with ZERO second prompt!)
       await acquireSharedMicStream();
       muteSharedMicStream();
       setMicStatus('done');
-      setMicDetail(
-        isAr
-          ? 'تم تفعيل الميكروفون للتسميع الصوتي والتسجيل (لن يطلب الإذن مجدداً) ✓'
-          : 'Microphone enabled for recitation & voice recording (no repeat prompt) ✓'
-      );
+      setMicDetail(isAr ? 'الميكروفون مفعّل للتسميع والتسجيل ✓' : 'Microphone enabled ✓');
     } catch {
       setMicStatus('limited');
-      setMicDetail(
-        inIframe
-          ? isAr
-            ? 'افتح التطبيق في المتصفح الكامل لمنح إذن الميكروفون'
-            : 'Open in full browser to grant microphone access'
-          : isAr
-            ? 'لم يُمنح إذن الميكروفون — فعّله من إعدادات الموقع في المتصفح'
-            : 'Microphone permission denied — enable in site settings'
-      );
+      setMicDetail(isAr ? 'لم يُمنح الإذن — فعّله من إعدادات الموقع' : 'Permission not granted');
     }
   };
 
+  /** Unified Action 4: Biometrics */
   const activateBiometrics = async () => {
     setBioStatus('working');
     const supported = await isBiometricSupported();
@@ -371,11 +385,11 @@ export const WorshipOnboardingModal: React.FC = () => {
       setBioDetail(
         inIframe
           ? isAr
-            ? 'افتح التطبيق في المتصفح الكامل لتفعيل البصمة'
-            : 'Open in full browser to enable biometrics'
+            ? 'افتح التطبيق في المتصفح الكامل'
+            : 'Open in full browser'
           : isAr
-            ? 'هذا المتصفح لا يدعم البصمة حالياً'
-            : 'Biometrics unavailable on this browser'
+            ? 'غير مدعومة على هذا المتصفح'
+            : 'Unsupported on this browser'
       );
       return;
     }
@@ -387,50 +401,31 @@ export const WorshipOnboardingModal: React.FC = () => {
         displayName: profile?.displayName || user.displayName || user.email,
         provider: providerId === 'google.com' ? 'google' : 'password',
       });
-      if (res.ok) {
-        setBioStatus('done');
-        setBioDetail(isAr ? res.messageAr : res.messageEn);
-      } else {
-        setBioStatus('limited');
-        setBioDetail(isAr ? res.messageAr : res.messageEn);
-      }
+      setBioStatus(res.ok ? 'done' : 'limited');
+      setBioDetail(isAr ? res.messageAr : res.messageEn);
       return;
     }
 
-    // Guest user: arm biometric preference so it auto-enables on sign-in / sign-up
     setBiometricWantedPreference(true);
     setBioStatus('done');
-    setBioDetail(
-      isAr ? 'مفعّلة — سترتبط تلقائياً فور تسجيل الدخول ✓' : 'Enabled — links automatically on sign-in ✓'
-    );
+    setBioDetail(isAr ? 'سترتبط تلقائياً عند تسجيل الدخول ✓' : 'Links automatically on sign-in ✓');
   };
 
   const handleEnableAll = async () => {
     setBusyAll(true);
-    // Step 1: Synchronous audio unlock & offline Adhan preparation (no OS popup collision)
-    unlockAudioContext();
-    if (audioStatus !== 'done') {
-      await activateAudioAndAdhan();
-    }
-
-    // Step 2: Request browser permissions SEQUENTIALLY one-by-one (skipping already-granted ones)
-    // so browsers NEVER collide, drop, or double-prompt permissions!
-    if (micStatus !== 'done') {
-      await activateMicrophone();
+    unlockWorshipBackgroundAudio();
+    if (bgStatus !== 'done') {
+      await activateAlertsAndBackground();
     }
     if (locStatus !== 'done') {
-      await activateLocation();
+      await activateLocationAndCompass();
     }
-    if (notifStatus !== 'done') {
-      await activateNotifications();
-    }
-    if (compassStatus !== 'done' && !inIframe) {
-      await activateCompass();
+    if (micStatus !== 'done') {
+      await activateMicrophone();
     }
     if (bioStatus !== 'done') {
       await activateBiometrics();
     }
-
     playCompletionChime();
     setBusyAll(false);
     try {
@@ -444,224 +439,303 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '/';
 
-  const rows = [
+  const compactRows = [
     {
-      id: 'loc',
+      id: 'loc_compass',
       icon: MapPin,
-      title: isAr ? 'تحديد الموقع ومواقيت الصلاة' : 'Location & Accurate Prayer Times',
+      title: isAr
+        ? 'الموقع الجغرافي (GPS)، القبلة، والمواقيت'
+        : 'Location (GPS), Qibla Compass & Prayer Times',
       desc: isAr
-        ? 'لضبط مواقيت الصلاة الخمس واتجاه القبلة حسب مدينتك تلقائياً.'
-        : 'Sets your local prayer schedule and exact Qibla angle automatically.',
+        ? 'تحديد عنوانك تلقائياً، ضبط المواقيت، وتشغيل البوصلة الحية.'
+        : 'Auto street-level GPS, prayer schedule, and live Qibla sensor.',
       status: locStatus,
       detail: locDetail,
-      onRun: activateLocation,
+      onRun: activateLocationAndCompass,
+      hasDrawer: true,
     },
     {
-      id: 'notif',
+      id: 'alerts_bg',
       icon: Bell,
-      title: isAr ? 'الإشعارات والتشغيل في الخلفية والأذان' : 'Background Alerts, Adhan & Adhkar',
+      title: isAr
+        ? 'الأذان والأذكار والعمل في الخلفية'
+        : 'Adhan, Adhkar & Background Playback',
       desc: isAr
-        ? 'لتنبيهك بالأذان والأذكار ومهامك اليومية وأيام الصيام الفعلية حتى والتطبيق في الخلفية بعد التثبيت.'
-        : 'Delivers Adhan, Adhkar, daily tasks, and fasting reminders in the background after install.',
-      status: notifStatus,
-      detail: notifDetail,
-      onRun: activateNotifications,
+        ? 'إشعارات الأذان والإقامة وأذكار الصباح والمساء مع استمرار الصوت عند قفل الشاشة.'
+        : 'Adhan, Iqamah, Morning/Evening Adhkar alerts + lock-screen audio.',
+      status: bgStatus,
+      detail: bgDetail,
+      onRun: activateAlertsAndBackground,
+      hasDrawer: false,
     },
     {
       id: 'mic',
       icon: Mic,
-      title: isAr ? 'الميكروفون والتسميع الصوتي والتسجيل' : 'Microphone & Voice Recitation',
-      desc: isAr
-        ? 'لتشغيل مدرّب الحفظ والتسميع الصوتي والتسجيل الصوتي الداخلي بسلاسة.'
-        : 'Enables Quran voice recitation checking and audio recording smoothly.',
+      title: isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation',
+      desc: isAr ? 'لمدرّب الحفظ والتسميع والتسجيل الصوتي.' : 'For Hifz recitation & voice notes.',
       status: micStatus,
       detail: micDetail,
       onRun: activateMicrophone,
+      hasDrawer: false,
     },
     {
-      id: 'audio',
-      icon: Volume2,
-      title: isAr ? 'الأصوات وتجهيز الأذان أوفلاين' : 'Sounds & Offline Adhan Cache',
-      desc: isAr
-        ? 'لتفعيل تكة السبحة وحفظ صوت الأذان على جهازك ليعمل بدون إنترنت.'
-        : 'Enables tactile clicks and saves the Adhan voice for offline playback.',
-      status: audioStatus,
-      detail: audioDetail,
-      onRun: activateAudioAndAdhan,
-    },
-    {
-      id: 'compass',
-      icon: Compass,
-      title: isAr ? 'حساس البوصلة الحية للقبلة' : 'Live Qibla Compass Sensor',
-      desc: isAr
-        ? 'لتوجيه مؤشر الكعبة مباشرة مع حركة هاتفك في أي اتجاه.'
-        : 'Rotates the Kaaba pointer smoothly as you turn your phone.',
-      status: compassStatus,
-      detail: compassDetail,
-      onRun: activateCompass,
-    },
-    {
-      id: 'biometric',
+      id: 'bio',
       icon: Fingerprint,
-      title: isAr ? 'تسجيل الدخول بالبصمة' : 'Biometric Quick Sign-In',
-      desc: isAr
-        ? 'لتسجيل دخولك السريع ببصمة الإصبع أو الوجه بكل أمان.'
-        : 'Sign in quickly and securely with Fingerprint or Face ID.',
+      title: isAr ? 'الدخول السريع بالبصمة' : 'Biometric Quick Sign-In',
+      desc: isAr ? 'دخول آمن ببصمة الإصبع أو الوجه.' : 'Fast sign-in with Fingerprint or Face ID.',
       status: bioStatus,
       detail: bioDetail,
       onRun: activateBiometrics,
+      hasDrawer: false,
     },
   ];
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={isAr ? 'تجهيز أذونات تطبيق الزاهد' : 'Al-Zahid Permissions Setup'}
+      aria-label={isAr ? 'أذونات تطبيق الزاهد' : 'Al-Zahid Permissions'}
     >
       <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/50 flex items-center justify-center shrink-0 mt-0.5">
+        {/* Compact Header */}
+        <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/50 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5 text-[var(--zahed-gold)]" />
             </div>
-            <div>
-              <h2 className="font-editorial text-lg sm:text-xl font-bold leading-snug">
-                {isAr ? 'تجهيز أذونات الزاهد' : 'Set Up Al-Zahid Permissions'}
+            <div className="min-w-0">
+              <h2 className="font-editorial text-base sm:text-lg font-bold leading-tight">
+                {isAr ? 'أذونات الزاهد' : 'Al-Zahid Permissions'}
               </h2>
-              <p className="text-xs text-[var(--zahed-ivory)]/80 mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
                 {isAr
-                  ? 'فعّل الموقع والميكروفون والإشعارات بالخلفية والأصوات والبوصلة من البداية ليعمل الأذان والتسميع والقبلة بأعلى دقة.'
-                  : 'Enable location, microphone, background alerts, audio, and compass upfront for accurate Adhan, recitation, and Qibla.'}
+                  ? 'كل أذونات الموقع والأذان والخلفية في مكان واحد'
+                  : 'Location, Adhan, background audio & sensors in one place'}
               </p>
             </div>
           </div>
-
           <button
             type="button"
             onClick={dismissModal}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[var(--zahed-ivory)]/80 hover:bg-white/10 cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--zahed-ivory)]/80 hover:bg-white/10 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="p-4 sm:p-5 space-y-3">
-          {rows.map((row) => {
+        {/* 4 Compact Consolidated Cards */}
+        <div className="p-3.5 sm:p-4 space-y-2.5">
+          {compactRows.map((row) => {
             const Icon = row.icon;
             return (
               <div
                 key={row.id}
-                className={`rounded-xl border p-3.5 flex items-start justify-between gap-3 transition-colors ${
+                className={`rounded-xl border transition-colors ${
                   row.status === 'done'
-                    ? 'border-emerald-500/45 bg-emerald-500/10'
+                    ? 'border-emerald-500/45 bg-emerald-500/8'
                     : row.status === 'limited'
                       ? 'border-amber-500/40 bg-amber-500/5'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70'
                 }`}
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                <div className="p-3 flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                        row.status === 'done'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                      }`}
+                    >
+                      {row.status === 'working' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : row.status === 'done' ? (
+                        <CheckCircle2 className="w-4 h-4" />
+                      ) : (
+                        <Icon className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                        {row.title}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                        {row.desc}
+                      </p>
+                      {row.detail && (
+                        <p
+                          className={`text-[11px] font-semibold mt-1 leading-snug ${
+                            row.status === 'done'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-700 dark:text-amber-400'
+                          }`}
+                        >
+                          {row.detail}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={row.status === 'working'}
+                    onClick={row.onRun}
+                    className={`h-8 px-3 rounded-lg text-xs font-bold shrink-0 cursor-pointer transition-colors disabled:opacity-60 inline-flex items-center gap-1 ${
                       row.status === 'done'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                        ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                        : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
                     }`}
                   >
-                    {row.status === 'working' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : row.status === 'done' ? (
-                      <CheckCircle2 className="w-4 h-4" />
-                    ) : (
-                      <Icon className="w-4 h-4" />
+                    {row.id === 'loc_compass' && (
+                      <LocateFixed
+                        className={`w-3.5 h-3.5 ${row.status === 'working' ? 'animate-spin' : ''}`}
+                      />
                     )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[var(--text-primary)]">{row.title}</div>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                      {row.desc}
-                    </p>
-                    {row.detail && (
-                      <p
-                        className={`text-[11px] font-semibold mt-1 ${
-                          row.status === 'done'
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-amber-700 dark:text-amber-400'
-                        }`}
-                      >
-                        {row.detail}
-                      </p>
-                    )}
-                  </div>
+                    <span>
+                      {row.status === 'done'
+                        ? isAr
+                          ? 'تحديث'
+                          : 'Refresh'
+                        : isAr
+                          ? 'تفعيل'
+                          : 'Enable'}
+                    </span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={row.status === 'working'}
-                  onClick={row.onRun}
-                  className={`h-8 px-3 rounded-lg text-xs font-bold shrink-0 cursor-pointer transition-colors disabled:opacity-60 ${
-                    row.status === 'done'
-                      ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                      : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                  }`}
-                >
-                  {row.status === 'done'
-                    ? isAr
-                      ? 'تم ✓'
-                      : 'Done ✓'
-                    : isAr
-                      ? 'تفعيل'
-                      : 'Enable'}
-                </button>
+                {/* Inline Compact City & Calculation Method Selector inside the Location Card */}
+                {row.hasDrawer && (
+                  <div className="border-t border-[var(--border-hairline)]/60">
+                    <button
+                      type="button"
+                      onClick={() => setLocationDrawerOpen((v) => !v)}
+                      className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <span>
+                        {isAr
+                          ? 'تغيير المدينة يدوياً أو طريقة حساب المواقيت'
+                          : 'Manual City & Prayer Calculation Method'}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          locationDrawerOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {locationDrawerOpen && (
+                      <div className="px-3 pb-3 space-y-2.5">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-2.5 opacity-60 pointer-events-none" />
+                          <input
+                            type="search"
+                            value={cityQuery}
+                            onChange={(e) => setCityQuery(e.target.value)}
+                            placeholder={isAr ? 'ابحث عن مدينتك...' : 'Search city...'}
+                            className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] ps-8 pe-3 py-1.5 text-xs focus:outline-none focus:border-[var(--zahed-gold)]"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto">
+                          {filteredCities.map((city) => {
+                            const isSelected = !loc.customGps && loc.cityId === city.id;
+                            return (
+                              <button
+                                key={city.id}
+                                type="button"
+                                onClick={() => {
+                                  applyLocation({
+                                    ...loc,
+                                    cityId: city.id,
+                                    customGps: null,
+                                    methodOverride: 'auto',
+                                  });
+                                  setLocStatus('done');
+                                  setLocDetail(isAr ? city.nameAr : city.nameEn);
+                                }}
+                                className={`px-2 py-1.5 rounded-lg border text-start text-[11px] font-bold truncate cursor-pointer transition-colors ${
+                                  isSelected
+                                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-gold)]'
+                                    : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]/60'
+                                }`}
+                              >
+                                {isAr ? city.nameAr : city.nameEn}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] font-bold text-[var(--text-secondary)] shrink-0">
+                            {isAr ? 'طريقة الحساب:' : 'Method:'}
+                          </label>
+                          <select
+                            value={loc.methodOverride}
+                            onChange={(e) =>
+                              applyLocation({
+                                ...loc,
+                                methodOverride: e.target.value as CalcMethodId | 'auto',
+                              })
+                            }
+                            className="flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold focus:outline-none"
+                          >
+                            <option value="auto">
+                              {isAr ? 'تلقائي حسب الموقع' : 'Auto by Location'}
+                            </option>
+                            {CALC_METHODS.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {isAr ? m.ar : m.en}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
 
-          {/* Clear note + one-tap breakout link when previewing inside an iframe */}
           {inIframe && (
-            <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-3.5 space-y-2.5">
-              <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+            <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-2.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[var(--text-primary)] leading-snug">
                 {isAr
-                  ? 'ملاحظة مهمة: أنت تتصفح التطبيق حالياً داخل إطار معاينة مُقيّد، والمتصفح يمنع حساس البوصلة وGPS المباشر والإشعارات في الخلفية داخل الإطارات. للحصول على البوصلة الحية وتثبيت التطبيق على هاتفك، افتحه في المتصفح الكامل:'
-                  : 'Important: You are viewing inside an embedded preview frame, which restricts live compass sensors, native GPS, and background notifications. Open in your full mobile browser for full hardware access and app install:'}
-              </p>
+                  ? 'لتشغيل GPS والبوصلة والخلفية بالكامل افتح في المتصفح:'
+                  : 'Open in full browser for full GPS & sensors:'}
+              </span>
               <a
                 href={currentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full h-10 px-4 rounded-xl border border-[var(--zahed-gold)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-[var(--zahed-gold)]/10 transition-colors"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
               >
-                <ExternalLink className="w-4 h-4 shrink-0" />
-                <span>
-                  {isAr ? 'فتح التطبيق في المتصفح الكامل' : 'Open App in Full Browser'}
-                </span>
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>{isAr ? 'فتح' : 'Open'}</span>
               </a>
             </div>
           )}
         </div>
 
         {/* Footer Actions */}
-        <div className="px-4 sm:px-5 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 flex items-center gap-2">
           <button
             type="button"
             disabled={busyAll}
             onClick={handleEnableAll}
-            className="flex-1 h-11 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-60"
+            className="flex-1 h-10 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 disabled:opacity-60"
           >
             {busyAll ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{isAr ? 'جارٍ تفعيل الأذونات...' : 'Enabling permissions...'}</span>
+                <span>{isAr ? 'جارٍ التفعيل...' : 'Enabling...'}</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>{isAr ? 'تفعيل جميع الأذونات الآن' : 'Enable All Permissions Now'}</span>
+                <span>{isAr ? 'تفعيل الكل الآن' : 'Enable All Now'}</span>
               </>
             )}
           </button>
@@ -669,15 +743,9 @@ export const WorshipOnboardingModal: React.FC = () => {
           <button
             type="button"
             onClick={dismissModal}
-            className="h-11 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs sm:text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="h-10 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
-            {locStatus === 'done' || audioStatus === 'done'
-              ? isAr
-                ? 'المتابعة للتطبيق'
-                : 'Continue to App'
-              : isAr
-                ? 'لاحقاً'
-                : 'Later'}
+            {isAr ? 'تم' : 'Done'}
           </button>
         </div>
       </div>

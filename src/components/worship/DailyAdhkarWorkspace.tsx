@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BedDouble,
   BookOpen,
@@ -51,11 +52,14 @@ import {
   toggleSavedWorshipItem,
 } from '../../lib/worshipSavedStore';
 import { WorshipCitySettingsModal, WorshipSanctuaryShell } from './WorshipSanctuaryShell';
+import { TriColorHeartBadge } from './HeartPurificationStage';
+import { IslamicShareCardModal } from './IslamicShareCardModal';
 
 function toArabicDigits(input: string, isAr: boolean): string {
-  if (!isAr) return input;
+  const safe = String(input ?? '');
+  if (!isAr) return safe;
   const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-  return input.replace(/\d/g, (d) => map[Number(d)] ?? d);
+  return safe.replace(/\d/g, (d) => map[Number(d)] ?? d);
 }
 
 interface AdhkarUiLabels {
@@ -68,6 +72,8 @@ interface AdhkarUiLabels {
   bookmark: string;
   reset: string;
   openMisbaha: string;
+  heartMode: string;
+  sequentialListening: string;
   asrReminder: string;
   goEvening: string;
   target: string;
@@ -88,6 +94,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'حفظ',
     reset: 'تصفير',
     openMisbaha: 'السبحة (٣٣)',
+    heartMode: 'تطهير القلب',
+    sequentialListening: 'استماع متتابع',
     asrReminder: 'دخل وقت أذكار المساء بعد العصر',
     goEvening: 'المساء',
     target: 'التكرار:',
@@ -115,6 +123,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Save',
     reset: 'Reset',
     openMisbaha: 'Misbaha (33)',
+    heartMode: 'Heart Purification',
+    sequentialListening: 'Sequential audio',
     asrReminder: 'Evening Adhkar begins after Asr',
     goEvening: 'Evening',
     target: 'Count:',
@@ -142,6 +152,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Enregistrer',
     reset: 'Réinit.',
     openMisbaha: 'Chapelet (33)',
+    heartMode: 'Purification',
+    sequentialListening: 'Lecture continue',
     asrReminder: 'Les invocations du soir commencent après Asr',
     goEvening: 'Soir',
     target: 'Fois:',
@@ -169,6 +181,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Guardar',
     reset: 'Reiniciar',
     openMisbaha: 'Tasbih (33)',
+    heartMode: 'Purificación',
+    sequentialListening: 'Lectura continua',
     asrReminder: 'El Adhkar de la tarde inicia tras Asr',
     goEvening: 'Tarde',
     target: 'Veces:',
@@ -196,6 +210,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Speichern',
     reset: 'Reset',
     openMisbaha: 'Tasbih (33)',
+    heartMode: 'Herzensreinigung',
+    sequentialListening: 'Fortlaufend hören',
     asrReminder: 'Abend-Adhkar beginnt nach Asr',
     goEvening: 'Abend',
     target: 'Mal:',
@@ -223,6 +239,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Kaydet',
     reset: 'Sıfırla',
     openMisbaha: 'Tesbih (33)',
+    heartMode: 'Kalp Arındırma',
+    sequentialListening: 'Sıralı dinleme',
     asrReminder: 'Akşam zikirleri İkindi sonrası başlar',
     goEvening: 'Akşam',
     target: 'Sayı:',
@@ -250,6 +268,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Simpan',
     reset: 'Ulang',
     openMisbaha: 'Tasbih (33)',
+    heartMode: 'Penyucian Hati',
+    sequentialListening: 'Putar berurutan',
     asrReminder: 'Waktu Dzikir Petang dimulai setelah Ashar',
     goEvening: 'Petang',
     target: 'Ulang:',
@@ -277,6 +297,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Salva',
     reset: 'Reset',
     openMisbaha: 'Tasbih (33)',
+    heartMode: 'Purificazione',
+    sequentialListening: 'Ascolto continuo',
     asrReminder: 'Gli Adhkar serali iniziano dopo Asr',
     goEvening: 'Sera',
     target: 'Volte:',
@@ -304,6 +326,8 @@ const ADHKAR_LOCALIZED: Record<AppLocale, AdhkarUiLabels> = {
     bookmark: 'Bewaar',
     reset: 'Reset',
     openMisbaha: 'Tasbih (33)',
+    heartMode: 'Hartzuivering',
+    sequentialListening: 'Doorlopend lezen',
     asrReminder: 'Avond-Adhkar begint na Asr',
     goEvening: 'Avond',
     target: 'Keer:',
@@ -416,6 +440,15 @@ export const DailyAdhkarWorkspace: React.FC = () => {
 
   const [prefs, setPrefs] = useState<WorshipPreferences>(() => loadWorshipPrefs());
   const [category, setCategory] = useState<AdhkarCategoryId>(() => {
+    try {
+      const requested = sessionStorage.getItem('zahed_initial_adhkar_tab') as AdhkarCategoryId | null;
+      if (requested) {
+        sessionStorage.removeItem('zahed_initial_adhkar_tab');
+        if (COMPACT_TABS.some((t) => t.id === requested)) return requested;
+      }
+    } catch {
+      // ignore
+    }
     const h = new Date().getHours();
     if (h >= 4 && h < 13) return 'morning';
     if (h >= 15 && h < 21) return 'evening';
@@ -426,6 +459,8 @@ export const DailyAdhkarWorkspace: React.FC = () => {
   const [duaFilter, setDuaFilter] = useState<DuaFilterMode>('all');
   const [duaMenuOpen, setDuaMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [navDir, setNavDir] = useState<1 | -1>(1);
+  const [tapPulse, setTapPulse] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>(() => loadDailyCounts());
   const [customRepeatMap, setCustomRepeatMap] = useState<Record<string, number>>({});
   const [fontScale, setFontScale] = useState<number>(() => {
@@ -441,6 +476,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedTick, setSavedTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
 
   useEffect(() => {
     const onPrefs = () => setPrefs(loadWorshipPrefs());
@@ -482,6 +518,16 @@ export const DailyAdhkarWorkspace: React.FC = () => {
   const activeTarget = currentItem ? getTargetCount(currentItem) : 1;
   const activeCount = currentItem ? counts[currentItem.id] || 0 : 0;
   const isCurrentDone = activeCount >= activeTarget;
+  const currentDhikrProgress = activeTarget > 0 ? Math.min(1, activeCount / activeTarget) : 0;
+
+  const categoryCompletedCount = useMemo(() => {
+    let done = 0;
+    for (const item of items) {
+      const t = customRepeatMap[item.id] ?? item.repeatCount;
+      if ((counts[item.id] || 0) >= t) done++;
+    }
+    return done;
+  }, [items, counts, customRepeatMap]);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -584,6 +630,8 @@ export const DailyAdhkarWorkspace: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const win = window as unknown as { __zahedAdhkarWorkspaceMounted?: boolean };
+    win.__zahedAdhkarWorkspaceMounted = true;
     const onAutoStart = (e: Event) => {
       const detail = (e as CustomEvent<{ category?: AdhkarCategoryId; prayer?: PrayerSubCategoryId }>).detail;
       if (detail?.category) {
@@ -595,7 +643,10 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       }
     };
     window.addEventListener('zahed:auto-start-adhkar', onAutoStart);
-    return () => window.removeEventListener('zahed:auto-start-adhkar', onAutoStart);
+    return () => {
+      win.__zahedAdhkarWorkspaceMounted = false;
+      window.removeEventListener('zahed:auto-start-adhkar', onAutoStart);
+    };
   }, [playItemAt]);
 
   // Single clean Play / Stop toggle button (clicking Play starts; clicking again stops cleanly!)
@@ -617,8 +668,10 @@ export const DailyAdhkarWorkspace: React.FC = () => {
 
   const handleManualCountTap = () => {
     if (!currentItem) return;
+    setTapPulse((p) => p + 1);
     if (activeCount >= activeTarget) {
       if (activeIndex < items.length - 1) {
+        setNavDir(1);
         setActiveIndex((i) => i + 1);
       }
       return;
@@ -635,6 +688,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       triggerGentleVibration(prefs.vibrateEnabled, [18, 40, 24]);
       if (activeIndex < items.length - 1) {
         window.setTimeout(() => {
+          setNavDir(1);
           setActiveIndex((prev) =>
             prev === activeIndex ? Math.min(items.length - 1, prev + 1) : prev
           );
@@ -644,6 +698,16 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       if (prefs.soundEnabled) playMisbahaBeadClack(1);
       triggerGentleVibration(prefs.vibrateEnabled, 12);
     }
+  };
+
+  const handleOpenHeartPurification = () => {
+    stopAdhkarAudio();
+    try {
+      sessionStorage.setItem('zahed_tasbih_open_heart_mode', '1');
+    } catch {
+      // ignore
+    }
+    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
   };
 
   const handleResetActive = () => {
@@ -666,18 +730,9 @@ export const DailyAdhkarWorkspace: React.FC = () => {
     }
   };
 
-  const handleShare = async () => {
+  const handleShare = () => {
     if (!currentItem) return;
-    const txt = `${currentItem.title}\n\n${currentItem.arabicText}\n\n${currentItem.virtueAndSource}\n— موسوعة الزاهد الإسلامية الشاملة`;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ title: currentItem.title, text: txt });
-        return;
-      } catch {
-        // fallback to copy
-      }
-    }
-    void handleCopy();
+    setShareCardOpen(true);
   };
 
   const isSaved = useMemo(
@@ -747,17 +802,21 @@ export const DailyAdhkarWorkspace: React.FC = () => {
           {/* 1. IMMEDIATELY BELOW HEADER: Full-Height Illuminated Dhikr/Dua Card (ZERO top blank gap, ZERO clipping!) */}
           {currentItem && (
             <div
-              className={`flex-1 min-h-0 flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-colors ${
+              className={`flex-1 min-h-0 flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-all duration-300 ${
                 isCurrentDone
                   ? isDark
-                    ? 'bg-gradient-to-b from-[#0f4432] via-[#0c3527] to-[#08261c] border-emerald-400/65'
-                    : 'bg-gradient-to-b from-[#eefaf2] via-[#e2f5e9] to-[#d6eedf] border-emerald-600/55'
+                    ? 'bg-gradient-to-b from-[#0f4432] via-[#0c3527] to-[#08261c] border-emerald-400/75 shadow-[0_0_28px_rgba(16,185,129,0.22)]'
+                    : 'bg-gradient-to-b from-[#eefaf2] via-[#e2f5e9] to-[#d6eedf] border-emerald-600/60 shadow-[0_10px_28px_rgba(16,185,129,0.14)]'
+                  : isAudioActive
+                  ? isDark
+                    ? 'bg-gradient-to-b from-[#104233] via-[#0a2f24] to-[#07211a] border-[#f0cf7b]/85 shadow-[0_0_26px_rgba(230,194,110,0.22)]'
+                    : 'bg-gradient-to-b from-[#fffef9] via-[#fbf4e1] to-[#f2e6cb] border-[#c8a24a] shadow-[0_10px_28px_rgba(200,162,74,0.22)]'
                   : isDark
                   ? 'bg-gradient-to-b from-[#0d382b] via-[#092b21] to-[#072019] border-[#e2be6c]/55'
                   : 'bg-gradient-to-b from-[#fffef9] via-[#fbf5e6] to-[#f3e9d3] border-[#a88233]/50'
               }`}
             >
-              {/* Clean Card Top Row: Title + Compact Action Icons (Studio/Heart/Copy/Share/Reset/A-/A+) */}
+              {/* Clean Card Top Row: Title + Compact Action Icons (Heart Mode/Studio/Heart/Copy/Share/Reset/A-/A+) */}
               <div
                 className={`shrink-0 px-2.5 sm:px-4 py-1.5 sm:py-2 border-b flex items-center justify-between gap-1.5 ${
                   isDark ? 'border-[#cfa958]/22 bg-black/15' : 'border-[#a88233]/20 bg-[#f6ecd7]/75'
@@ -773,18 +832,69 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                   >
                     {toArabicDigits(String(activeIndex + 1), isAr)}/{toArabicDigits(String(items.length), isAr)}
                   </span>
+                  <span
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold tabular-nums shrink-0 ${
+                      categoryCompletedCount >= items.length && items.length > 0
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : isDark
+                        ? 'bg-[#0b2f24] text-[#9de6c4] border border-emerald-400/30'
+                        : 'bg-emerald-700/12 text-emerald-800 border border-emerald-700/25'
+                    }`}
+                    title={isAr ? 'الأذكار المنجزة في هذا القسم' : 'Completed in this section'}
+                  >
+                    <Check className="w-2.5 h-2.5" />
+                    {toArabicDigits(String(categoryCompletedCount), isAr)}
+                  </span>
                   <h2 className="font-editorial text-xs sm:text-sm font-extrabold truncate">
                     {isAr ? currentItem.title : currentItem.titleEn}
                   </h2>
+                  {audioStatus === 'playing' && (
+                    <span
+                      className="inline-flex items-end gap-[2px] h-3 shrink-0 px-1"
+                      aria-hidden="true"
+                    >
+                      {[0, 1, 2].map((bar) => (
+                        <motion.span
+                          key={bar}
+                          className={`w-[2.5px] rounded-full ${
+                            isDark ? 'bg-[#f1cd78]' : 'bg-[#164a38]'
+                          }`}
+                          animate={{ height: ['35%', '100%', '45%'] }}
+                          transition={{
+                            duration: 0.72 + bar * 0.14,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: bar * 0.12,
+                          }}
+                        />
+                      ))}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
+                    onClick={handleOpenHeartPurification}
+                    title={labels.heartMode}
+                    aria-label={labels.heartMode}
+                    className={`zahed-motion-surface h-7 px-1.5 sm:px-2 rounded-lg border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      isDark
+                        ? 'bg-[#174d3b]/90 border-[#e8c673]/55 text-[#fae3a0] hover:bg-[#1e5f49]'
+                        : 'bg-[#fbf4e1] border-[#b78f3c]/55 text-[#143d2e] hover:bg-[#f2e4c4]'
+                    }`}
+                  >
+                    <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-[10px] font-extrabold whitespace-nowrap">
+                      {isAr ? 'القلب' : 'Heart'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleOpenInStudio}
                     title={labels.studioBtn}
                     aria-label={labels.studioBtn}
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                       isDark
                         ? 'bg-[#174d3b] border-[#e8c673]/55 text-[#fae3a0] hover:bg-[#1e5f49]'
                         : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1f5e48]'
@@ -796,7 +906,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={() => adjustFont(-0.1)}
                     aria-label="A-"
-                    className={`w-7 h-7 rounded-lg border text-[10px] font-extrabold flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border text-[10px] font-extrabold flex items-center justify-center cursor-pointer ${
                       isDark
                         ? 'bg-[#08241c] border-[#cfa958]/30 text-[#e8d297]'
                         : 'bg-white border-[#a88233]/30 text-[#164a38]'
@@ -808,7 +918,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={() => adjustFont(0.1)}
                     aria-label="A+"
-                    className={`w-7 h-7 rounded-lg border text-[10px] font-extrabold flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border text-[10px] font-extrabold flex items-center justify-center cursor-pointer ${
                       isDark
                         ? 'bg-[#08241c] border-[#cfa958]/30 text-[#e8d297]'
                         : 'bg-white border-[#a88233]/30 text-[#164a38]'
@@ -820,7 +930,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={handleToggleSave}
                     aria-label={labels.bookmark}
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
                       isSaved
                         ? 'bg-rose-600/90 border-rose-400 text-white'
                         : isDark
@@ -834,7 +944,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={handleCopy}
                     aria-label={labels.copy}
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
                       isDark
                         ? 'bg-[#08241c] border-[#cfa958]/30 text-[#e8d297]'
                         : 'bg-white border-[#a88233]/30 text-[#164a38]'
@@ -850,7 +960,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={handleShare}
                     aria-label={labels.share}
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
                       isDark
                         ? 'bg-[#08241c] border-[#cfa958]/30 text-[#e8d297]'
                         : 'bg-white border-[#a88233]/30 text-[#164a38]'
@@ -862,7 +972,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     type="button"
                     onClick={handleResetActive}
                     aria-label={labels.reset}
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                    className={`zahed-motion-surface w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
                       isDark
                         ? 'bg-[#08241c] border-[#cfa958]/30 text-[#e8d297]'
                         : 'bg-white border-[#a88233]/30 text-[#164a38]'
@@ -873,7 +983,33 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Tap-to-Count Full-Height Dhikr Body (NEVER clips top line when scrolling!) */}
+              {/* Illuminated Golden Per-Dhikr Progress Strip (transitions to radiant emerald on 100%) */}
+              <div
+                className={`shrink-0 h-2 w-full overflow-hidden ${
+                  isDark ? 'bg-[#061c16]' : 'bg-[#eadec5]'
+                }`}
+                role="progressbar"
+                aria-valuenow={Math.round(currentDhikrProgress * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <motion.div
+                  className="h-full rounded-full"
+                  initial={false}
+                  animate={{ width: `${Math.max(4, Math.min(100, currentDhikrProgress * 100))}%` }}
+                  transition={{ type: 'spring', stiffness: 210, damping: 26 }}
+                  style={{
+                    background: isCurrentDone
+                      ? 'linear-gradient(90deg, #059669, #34d399, #10b981)'
+                      : 'linear-gradient(90deg, #b88b32, #f5da88, #c8a24a)',
+                    boxShadow: isCurrentDone
+                      ? '0 0 10px rgba(52, 211, 153, 0.55)'
+                      : '0 0 10px rgba(233, 199, 112, 0.48)',
+                  }}
+                />
+              </div>
+
+              {/* Tap-to-Count Full-Height Dhikr Body with Smooth Directional Card Transitions */}
               <div
                 onClick={handleManualCountTap}
                 role="button"
@@ -884,85 +1020,113 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     handleManualCountTap();
                   }
                 }}
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-4 sm:py-6 flex flex-col cursor-pointer select-none"
+                className="zahed-motion-surface flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-4 sm:py-6 flex flex-col cursor-pointer select-none"
               >
-                <div className="my-auto w-full flex flex-col items-center">
-                  {currentItem.repeatOptions && currentItem.repeatOptions.length > 1 && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="mb-3 flex items-center justify-center gap-1.5"
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={currentItem.id}
+                    initial={{ opacity: 0, x: (isAr ? -1 : 1) * navDir * 22 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: (isAr ? 1 : -1) * navDir * 22 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="my-auto w-full flex flex-col items-center"
+                  >
+                    {currentItem.repeatOptions && currentItem.repeatOptions.length > 1 && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mb-3 flex items-center justify-center gap-1.5"
+                      >
+                        <span className="text-[11px] font-bold opacity-75">{labels.target}</span>
+                        {currentItem.repeatOptions.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() =>
+                              setCustomRepeatMap((prev) => ({ ...prev, [currentItem.id]: opt }))
+                            }
+                            className={`zahed-motion-surface px-2 py-0.5 rounded-lg border text-xs font-extrabold tabular-nums cursor-pointer ${
+                              activeTarget === opt
+                                ? isDark
+                                  ? 'bg-[#e6c26e] border-[#fff0be] text-[#0c2b21]'
+                                  : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
+                                : isDark
+                                ? 'bg-[#08241c] border-[#cfa958]/35 text-[#dfd5bf]'
+                                : 'bg-white border-[#a88233]/35 text-[#164a38]'
+                            }`}
+                          >
+                            {toArabicDigits(String(opt), isAr)}×
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <motion.p
+                      key={`txt-${currentItem.id}-${tapPulse}`}
+                      initial={tapPulse > 0 ? { scale: 0.992 } : false}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 0.16, ease: 'easeOut' }}
+                      dir="rtl"
+                      style={{ fontSize: `${(1.36 * fontScale).toFixed(2)}rem`, lineHeight: 2.05 }}
+                      className={`font-editorial text-center font-bold tracking-normal w-full ${
+                        isDark ? 'text-[#fbf5e6]' : 'text-[#102f24]'
+                      }`}
                     >
-                      <span className="text-[11px] font-bold opacity-75">{labels.target}</span>
-                      {currentItem.repeatOptions.map((opt) => (
+                      {currentItem.arabicText}
+                    </motion.p>
+
+                    {!isAr && currentItem.textEn && (
+                      <p className="mt-3 text-center text-xs sm:text-sm opacity-85 leading-relaxed">
+                        {currentItem.textEn}
+                      </p>
+                    )}
+
+                    <div
+                      className={`mt-4 pt-2.5 border-t text-center text-[11px] sm:text-xs leading-snug font-semibold flex items-center justify-center gap-1.5 w-full ${
+                        isDark
+                          ? 'border-[#cfa958]/20 text-[#e6cf93]'
+                          : 'border-[#a88233]/20 text-[#235644]'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                      <span>{isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn}</span>
+                    </div>
+
+                    {currentItem.isTasbihLink && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-3 flex flex-wrap items-center justify-center gap-2"
+                      >
                         <button
-                          key={opt}
                           type="button"
-                          onClick={() =>
-                            setCustomRepeatMap((prev) => ({ ...prev, [currentItem.id]: opt }))
-                          }
-                          className={`px-2 py-0.5 rounded-lg border text-xs font-extrabold tabular-nums cursor-pointer ${
-                            activeTarget === opt
-                              ? isDark
-                                ? 'bg-[#e6c26e] border-[#fff0be] text-[#0c2b21]'
-                                : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                              : isDark
-                              ? 'bg-[#08241c] border-[#cfa958]/35 text-[#dfd5bf]'
-                              : 'bg-white border-[#a88233]/35 text-[#164a38]'
+                          onClick={() => {
+                            stopAdhkarAudio();
+                            navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                          }}
+                          className={`zahed-motion-surface px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
+                            isDark
+                              ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
+                              : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
                           }`}
                         >
-                          {toArabicDigits(String(opt), isAr)}×
+                          <CircleDot className="w-3.5 h-3.5" />
+                          <span>{labels.openMisbaha}</span>
                         </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <p
-                    dir="rtl"
-                    style={{ fontSize: `${(1.36 * fontScale).toFixed(2)}rem`, lineHeight: 2.05 }}
-                    className={`font-editorial text-center font-bold tracking-normal w-full ${
-                      isDark ? 'text-[#fbf5e6]' : 'text-[#102f24]'
-                    }`}
-                  >
-                    {currentItem.arabicText}
-                  </p>
-
-                  {!isAr && currentItem.textEn && (
-                    <p className="mt-3 text-center text-xs sm:text-sm opacity-85 leading-relaxed">
-                      {currentItem.textEn}
-                    </p>
-                  )}
-
-                  <div
-                    className={`mt-4 pt-2.5 border-t text-center text-[11px] sm:text-xs leading-snug font-semibold flex items-center justify-center gap-1.5 w-full ${
-                      isDark
-                        ? 'border-[#cfa958]/20 text-[#e6cf93]'
-                        : 'border-[#a88233]/20 text-[#235644]'
-                    }`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                    <span>{isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn}</span>
-                  </div>
-
-                  {currentItem.isTasbihLink && (
-                    <div onClick={(e) => e.stopPropagation()} className="mt-3 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopAdhkarAudio();
-                          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-                        }}
-                        className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
-                          isDark
-                            ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
-                            : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                        }`}
-                      >
-                        <CircleDot className="w-3.5 h-3.5" />
-                        <span>{labels.openMisbaha}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          onClick={handleOpenHeartPurification}
+                          className={`zahed-motion-surface px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer ${
+                            isDark
+                              ? 'bg-[#123f30] border-[#e8c673]/60 text-[#fae6af]'
+                              : 'bg-[#fbf4e1] border-[#b78f3c]/60 text-[#143d2e]'
+                          }`}
+                        >
+                          <TriColorHeartBadge className="w-3.5 h-3.5 shrink-0" />
+                          <span>{labels.heartMode}</span>
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           )}
@@ -980,12 +1144,13 @@ export const DailyAdhkarWorkspace: React.FC = () => {
               type="button"
               disabled={activeIndex <= 0}
               onClick={() => {
+                setNavDir(-1);
                 const prev = Math.max(0, activeIndex - 1);
                 if (audioStatus === 'playing') playItemAt(prev, continuousMode);
                 else setActiveIndex(prev);
               }}
               aria-label={labels.prev}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
+              className={`zahed-motion-surface px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
                 isDark
                   ? 'bg-[#061e17] border-[#cfa958]/35 text-[#f2db9d]'
                   : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#143d2e]'
@@ -995,14 +1160,14 @@ export const DailyAdhkarWorkspace: React.FC = () => {
               <span>{labels.prev}</span>
             </button>
 
-            {/* Center Unified Controls: Play/Stop Toggle (Auto Real Sheikh) | Counter Chip | Auto-Play */}
+            {/* Center Unified Controls: Play/Stop Toggle (Auto Real Sheikh) | Counter Chip | Sequential Auto-Play */}
             <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
               {/* Single Play / Stop Toggle */}
               <button
                 type="button"
                 onClick={handleTogglePlayStop}
                 aria-label={isAudioActive ? 'Stop' : 'Play'}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-sm ${
+                className={`zahed-motion-surface w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-sm ${
                   isAudioActive
                     ? 'bg-rose-600 border-rose-400 text-white'
                     : isDark
@@ -1020,10 +1185,11 @@ export const DailyAdhkarWorkspace: React.FC = () => {
               </button>
 
               {/* Compact Interactive Counter Chip (e.g. ١ / ٧) */}
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={handleManualCountTap}
-                className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0 transition-all active:scale-95 cursor-pointer ${
+                className={`zahed-motion-surface px-3.5 py-1.5 rounded-xl border text-xs font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
                   isCurrentDone
                     ? 'bg-emerald-600 border-emerald-400 text-white'
                     : isDark
@@ -1035,25 +1201,28 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                 <span>
                   {toArabicDigits(String(activeCount), isAr)} / {toArabicDigits(String(activeTarget), isAr)}
                 </span>
-              </button>
+              </motion.button>
 
-              {/* Auto-Play Toggle Icon */}
+              {/* Sequential Auto-Play Toggle */}
               <button
                 type="button"
                 onClick={() => updatePrefsPatch({ adhkarAutoPlayNext: !prefs.adhkarAutoPlayNext })}
-                title={labels.auto}
-                aria-label={labels.auto}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer ${
+                title={labels.sequentialListening}
+                aria-label={labels.sequentialListening}
+                className={`zahed-motion-surface h-9 px-2.5 rounded-xl border flex items-center justify-center gap-1 shrink-0 cursor-pointer transition-colors ${
                   prefs.adhkarAutoPlayNext
                     ? isDark
-                      ? 'bg-[#184f3d] border-[#e6c26e]/65 text-[#f7e2a4]'
-                      : 'bg-[#e7dac0] border-[#a88233]/65 text-[#143d2e]'
+                      ? 'bg-[#184f3d] border-[#e6c26e]/70 text-[#f7e2a4]'
+                      : 'bg-[#e7dac0] border-[#a88233]/70 text-[#143d2e]'
                     : isDark
                     ? 'bg-[#061e17] border-[#cfa958]/20 text-[#9db1a7]'
                     : 'bg-white border-[#a88233]/25 text-[#5c7267]'
                 }`}
               >
-                <Repeat className="w-3.5 h-3.5" />
+                <Repeat className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline text-[10px] font-extrabold whitespace-nowrap">
+                  {labels.sequentialListening}
+                </span>
               </button>
             </div>
 
@@ -1062,12 +1231,13 @@ export const DailyAdhkarWorkspace: React.FC = () => {
               type="button"
               disabled={activeIndex >= items.length - 1}
               onClick={() => {
+                setNavDir(1);
                 const next = Math.min(items.length - 1, activeIndex + 1);
                 if (audioStatus === 'playing') playItemAt(next, continuousMode);
                 else setActiveIndex(next);
               }}
               aria-label={labels.next}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
+              className={`zahed-motion-surface px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-35 ${
                 isDark
                   ? 'bg-[#061e17] border-[#cfa958]/35 text-[#f2db9d]'
                   : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#143d2e]'
@@ -1212,6 +1382,21 @@ export const DailyAdhkarWorkspace: React.FC = () => {
       </WorshipSanctuaryShell>
 
       <WorshipCitySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <IslamicShareCardModal
+        open={shareCardOpen}
+        onClose={() => setShareCardOpen(false)}
+        payload={
+          currentItem
+            ? {
+                badge: isAr
+                  ? `${labels.tabs[category]} • ${currentItem.title}`
+                  : `${labels.tabs[category]} • ${currentItem.titleEn}`,
+                mainText: currentItem.arabicText,
+                sourceText: isAr ? currentItem.virtueAndSource : currentItem.virtueAndSourceEn,
+              }
+            : null
+        }
+      />
     </>
   );
 };

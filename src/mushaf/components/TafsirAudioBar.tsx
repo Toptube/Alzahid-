@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -414,6 +415,7 @@ interface MiniAudioBarProps {
   open: boolean;
   theme: MushafTheme;
   isPlaying: boolean;
+  playingVerse?: QuranVerse | null;
   reciterId: string;
   favoriteReciterIds?: string[];
   playbackRate: number;
@@ -442,6 +444,7 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
   open,
   theme,
   isPlaying,
+  playingVerse = null,
   reciterId,
   favoriteReciterIds = [],
   playbackRate,
@@ -519,7 +522,10 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
     return picked;
   }, [reciters, favoriteReciterIds, activeReciter]);
 
-  if (!open) return null;
+  const playingSurahMeta = useMemo(
+    () => (playingVerse ? SURAHS.find((s) => s.id === playingVerse.surahId) : null),
+    [playingVerse],
+  );
 
   const effectiveRepeat = repeatVerse ? 0 : ayahRepeatCount;
   const isRepeatActive = effectiveRepeat !== 1;
@@ -531,15 +537,27 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
         : `${formatNum(effectiveRepeat)}×`;
 
   return (
-    <div className="w-full shrink-0 px-2 pb-1.5 pt-0.5 flex justify-center">
-      <div
-        className="w-full max-w-[760px] rounded-2xl border px-3 py-1.5 shadow-lg relative"
-        style={{
-          backgroundColor: theme.surfaceBg,
-          borderColor: theme.goldAccent,
-          color: theme.uiText,
-        }}
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="mushaf-mini-audio-bar"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 18 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full shrink-0 px-2 pb-1.5 pt-0.5 flex justify-center"
+        >
+          <div
+            className="w-full max-w-[760px] rounded-2xl border px-3 py-1.5 shadow-xl relative backdrop-blur-md"
+            style={{
+              backgroundColor: theme.surfaceBg,
+              borderColor: theme.goldAccent,
+              color: theme.uiText,
+              boxShadow: isPlaying
+                ? `0 10px 26px -8px rgba(15, 61, 46, 0.38), 0 0 0 1px ${theme.goldAccent}55`
+                : undefined,
+            }}
+          >
         {echoPauseStatus && (
           <div
             className="mb-1 px-2.5 py-1 rounded-lg border flex items-center justify-between gap-2 text-[11px] font-bold"
@@ -625,15 +643,36 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
               type="button"
               onClick={() => setPickerOpen((v) => !v)}
               aria-expanded={pickerOpen}
-              className="w-full h-7 px-2.5 rounded-full border text-[11px] font-bold flex items-center justify-between gap-1.5 cursor-pointer transition-colors"
+              className="zahed-motion-surface w-full h-7 px-2.5 rounded-full border text-[11px] font-bold flex items-center justify-between gap-1.5 cursor-pointer transition-colors"
               style={{
                 backgroundColor: theme.pageBg,
                 borderColor: pickerOpen ? theme.goldAccent : theme.accent,
                 color: theme.uiText,
               }}
             >
+              {isPlaying && (
+                <span className="inline-flex items-end gap-[2px] h-3 shrink-0" aria-hidden="true">
+                  {[0, 1, 2].map((bar) => (
+                    <motion.span
+                      key={bar}
+                      className="w-[2px] rounded-full"
+                      style={{ backgroundColor: theme.goldAccent }}
+                      animate={{ height: ['30%', '100%', '40%'] }}
+                      transition={{
+                        duration: 0.68 + bar * 0.14,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                        delay: bar * 0.1,
+                      }}
+                    />
+                  ))}
+                </span>
+              )}
               <span className="truncate flex-1 text-center">
                 {activeReciter?.nameAr || 'محمد جبريل'}
+                {playingVerse && playingSurahMeta
+                  ? ` · ${isAr ? playingSurahMeta.nameArabic : playingSurahMeta.nameSimple} (${formatNum(playingVerse.verseNumber)})`
+                  : ''}
               </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 shrink-0 transition-transform ${
@@ -906,6 +945,8 @@ export const MiniAudioBar: React.FC<MiniAudioBarProps> = ({
           </button>
         </div>
       </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

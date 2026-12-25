@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -6,8 +7,10 @@ import {
   Compass,
   Heart,
   Layers,
+  Share2,
   X,
 } from 'lucide-react';
+import { IslamicShareCardModal } from '../components/worship/IslamicShareCardModal';
 import { HANDSFREE_PAGE_CONTROL_EVENT } from '../lib/accessibleVoiceMode';
 import {
   getOfflineSpeechSnapshot,
@@ -400,6 +403,7 @@ export default function App({
   } | null>(null);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioVerse, setStudioVerse] = useState<QuranVerse | null>(null);
+  const [royalCardOpen, setRoyalCardOpen] = useState(false);
   const [tajweedModalTab, setTajweedModalTab] = useState<
     'tajweed' | 'waqf' | 'sajdah' | null
   >(null);
@@ -2759,6 +2763,16 @@ export default function App({
   const currentSurahId = primaryPageData?.verses[0]?.surahId || 1;
   const singlePageMaxWidth = Math.round(760 * Math.max(0.85, settings.pageZoom));
 
+  const prevPageRef = useRef<number>(currentPage);
+  const pageTurnDir = currentPage >= prevPageRef.current ? 1 : -1;
+  useEffect(() => {
+    prevPageRef.current = currentPage;
+  }, [currentPage]);
+
+  const dailyGoal = Math.max(1, khatmah.dailyGoalPages || 20);
+  const dailyRead = Math.max(0, khatmah.pagesReadToday || 0);
+  const dailyWirdPct = Math.min(100, Math.round((dailyRead / dailyGoal) * 100));
+
   return (
     <div
       className={`zahid-mushaf-shell ${isEmbeddedContainer ? 'h-full min-h-[540px]' : 'h-[100dvh]'} w-full max-w-full overflow-hidden flex flex-col transition-colors duration-300 ${className}`}
@@ -2776,66 +2790,132 @@ export default function App({
         onError={handleAudioError}
       />
 
-      {/* Minimalist Full-Screen Top Return Strip (hidden when user expands Mushaf to full screen) */}
+      {/* Minimalist Full-Screen Top Return Strip with Live Daily Wird Progress (visible on mobile, tablet & desktop) */}
       {onBack && !isFullScreen && (
         <div
           dir={dir}
-          className="px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 shrink-0 border-b"
+          className="relative shrink-0 border-b"
           style={{
             backgroundColor: theme.surfaceBg,
             borderColor: theme.surfaceBorder,
           }}
         >
-          <button
-            type="button"
-            data-tour-id="mushaf-back-btn"
-            onClick={() => {
-              if (audioRef.current) {
-                audioRef.current.pause();
-              }
-              setIsPlaying(false);
-              onBack();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold cursor-pointer transition-transform hover:scale-[1.02] shrink-0"
-            style={{
-              backgroundColor: theme.pageBg,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
-            }}
+          <div className="px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-tour-id="mushaf-back-btn"
+              onClick={() => {
+                if (audioRef.current) {
+                  audioRef.current.pause();
+                }
+                setIsPlaying(false);
+                onBack();
+              }}
+              className="zahed-motion-surface inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-xs font-bold cursor-pointer transition-transform hover:scale-[1.02] shrink-0"
+              style={{
+                backgroundColor: theme.pageBg,
+                borderColor: theme.goldAccent,
+                color: theme.accent,
+              }}
+            >
+              <ArrowRight
+                className={`w-3.5 h-3.5 shrink-0 ${isAr ? '' : 'rotate-180'}`}
+              />
+              <span>
+                {backLabel && (isAr || backLabel !== 'رجوع للموسوعة')
+                  ? backLabel
+                  : t.backToEncyclopedia}
+              </span>
+            </button>
+
+            <div className="min-w-0 flex items-center justify-center gap-1.5">
+              <span
+                className="text-[11px] sm:text-xs font-extrabold truncate"
+                style={{ color: theme.uiText }}
+              >
+                {t.appTitle}
+              </span>
+              <span
+                className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums shrink-0 border"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.surfaceBorder,
+                  color: theme.accent,
+                }}
+              >
+                {isAr ? `ص ${formatNum(currentPage)}` : `P.${formatNum(currentPage)}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setRoyalCardOpen(true)}
+                title={isAr ? 'مشاركة بطاقة آية من هذه الصفحة' : 'Share Verse Card'}
+                aria-label={isAr ? 'بطاقة آية' : 'Share Verse Card'}
+                className="zahed-motion-surface inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10.5px] font-extrabold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                }}
+              >
+                <Share2 className="w-3 h-3 shrink-0" />
+                <span className="hidden sm:inline">{isAr ? 'بطاقة آية' : 'Card'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setKhatmahModalOpen(true)}
+                title={isAr ? 'ختمة القرآن الكريم والورد اليومي' : 'Quran Khatmah & Daily Wird'}
+                className="zahed-motion-surface inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
+                style={{
+                  backgroundColor: theme.pageBg,
+                  borderColor: theme.goldAccent,
+                  color: theme.accent,
+                }}
+              >
+                <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[10.5px] font-extrabold">
+                  {isAr ? 'الورد' : 'Wird'}
+                </span>
+                <span className="tabular-nums text-[10.5px] font-extrabold">
+                  {formatNum(dailyRead)}/{formatNum(dailyGoal)}
+                </span>
+                <span
+                  className="w-10 sm:w-12 h-1.5 rounded-full overflow-hidden shrink-0 inline-block"
+                  style={{ backgroundColor: theme.surfaceBorder }}
+                >
+                  <span
+                    className="block h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${Math.max(dailyRead > 0 ? 8 : 0, dailyWirdPct)}%`,
+                      background:
+                        dailyWirdPct >= 100
+                          ? 'linear-gradient(90deg, #10b981, #34d399)'
+                          : `linear-gradient(90deg, ${theme.goldAccent}, ${theme.accent})`,
+                    }}
+                  />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Continuous 2.5px Illuminated Daily Wird Progress Thread across full width */}
+          <div
+            className="w-full h-[2.5px] overflow-hidden"
+            style={{ backgroundColor: theme.surfaceBorder }}
           >
-            <ArrowRight
-              className={`w-3.5 h-3.5 shrink-0 ${isAr ? '' : 'rotate-180'}`}
+            <div
+              className="h-full transition-all duration-500"
+              style={{
+                width: `${dailyWirdPct}%`,
+                background:
+                  dailyWirdPct >= 100
+                    ? 'linear-gradient(90deg, #059669, #34d399)'
+                    : `linear-gradient(90deg, ${theme.goldAccent}, ${theme.accent})`,
+              }}
             />
-            <span>
-              {backLabel && (isAr || backLabel !== 'رجوع للموسوعة')
-                ? backLabel
-                : t.backToEncyclopedia}
-            </span>
-          </button>
-
-          <span
-            className="text-[11px] sm:text-xs font-bold truncate"
-            style={{ color: theme.mutedText }}
-          >
-            {t.appTitle}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setKhatmahModalOpen(true)}
-            title={isAr ? 'ختمة القرآن الكريم' : 'Quran Khatmah'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-transform hover:scale-[1.03] shrink-0"
-            style={{
-              backgroundColor: theme.pageBg,
-              borderColor: theme.goldAccent,
-              color: theme.accent,
-            }}
-          >
-            <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">
-              {isAr ? 'ختمة القرآن' : 'Khatmah'}
-            </span>
-          </button>
+          </div>
         </div>
       )}
 
@@ -2987,73 +3067,85 @@ export default function App({
             }}
           >
             {primaryPageData && (
-              <MushafPage2D
-                pageData={primaryPageData}
-                theme={theme}
-                settings={settings}
-                activeVerseKey={selectedVerse?.verseKey || null}
-                playingVerseKey={playingVerse?.verseKey || null}
-                activeWordPosition={activeWordPosition}
-                popoverVerseKey={popoverVerseKey}
-                bookmarkedKeys={bookmarkedKeys}
-                riwayahTexts={riwayahTexts}
-                hideFooterControls={audioBarOpen}
-                onSelectVerse={handleSelectVerse}
-                onDismissPopover={() => setPopoverVerseKey(null)}
-                onOpenTafsir={handleOpenTafsir}
-                onPlayVerse={(v) => startPlayingVerse(v)}
-                onToggleBookmark={toggleBookmark}
-                onInspectWord={(w, v) => setInspectedTarget({ word: w, verse: v })}
-                onOpenMutashabihat={(v) => {
-                  setMutashabihatVerse(v);
-                  setMutashabihatOpen(true);
-                }}
-                onOpenStudio={(v) => {
-                  setStudioVerse(v);
-                  setStudioOpen(true);
-                }}
-                onOpenTajweedRules={(tab = 'tajweed') => setTajweedModalTab(tab)}
-                onCycleAutoScroll={handleCycleAutoScroll}
-                onResetRiwayah={() => updateSettings({ riwayah: 'hafs' })}
-                onOpenSearch={handleOpenSearch}
-                onOpenJuz={handleOpenJuz}
-                onOpenMenu={handleOpenMenu}
-                onOpenHifz={() => {
-                  ensureHusaryMuallimForHifz();
-                  setHifzModalOpen(true);
-                }}
-                onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
-                onPrevPage={handlePrevPage}
-                onNextPage={handleNextPage}
-                onToggleFocus={() =>
-                  updateSettings({ pureFocusMode: !settings.pureFocusMode })
-                }
-                isFullScreen={isFullScreen}
-                onToggleFullScreen={() => setIsFullScreen((f) => !f)}
-                activeUnifiedMode={activeUnifiedMode}
-                onSelectUnifiedMode={handleSelectUnifiedMode}
-                onZoomIn={() => adjustZoom(0.1)}
-                onZoomOut={() => adjustZoom(-0.1)}
-                isAudioPlaying={isPlaying}
-                onQuickToggleAudio={handleQuickToggleAudio}
-                onPrevAyah={handlePrevAyah}
-                onNextAyah={handleNextAyah}
-                onSwitchToPageView={() =>
-                  updateSettings({ viewMode: '2d-single', layoutStyle: 'flowing' })
-                }
-                pendingTafsirSpeechId={pendingTafsirSpeech?.id || null}
-                onRequestTafsirSpeech={handleRequestTafsirSpeech}
-              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`mushaf-page-${primaryPageData.pageNumber}-${settings.viewMode}`}
+                  initial={{ opacity: 0.35, x: (isAr ? -1 : 1) * pageTurnDir * 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0.25, x: (isAr ? 1 : -1) * pageTurnDir * 16 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-full h-full min-h-0"
+                >
+                  <MushafPage2D
+                    pageData={primaryPageData}
+                    theme={theme}
+                    settings={settings}
+                    activeVerseKey={selectedVerse?.verseKey || null}
+                    playingVerseKey={playingVerse?.verseKey || null}
+                    activeWordPosition={activeWordPosition}
+                    popoverVerseKey={popoverVerseKey}
+                    bookmarkedKeys={bookmarkedKeys}
+                    riwayahTexts={riwayahTexts}
+                    hideFooterControls={audioBarOpen}
+                    onSelectVerse={handleSelectVerse}
+                    onDismissPopover={() => setPopoverVerseKey(null)}
+                    onOpenTafsir={handleOpenTafsir}
+                    onPlayVerse={(v) => startPlayingVerse(v)}
+                    onToggleBookmark={toggleBookmark}
+                    onInspectWord={(w, v) => setInspectedTarget({ word: w, verse: v })}
+                    onOpenMutashabihat={(v) => {
+                      setMutashabihatVerse(v);
+                      setMutashabihatOpen(true);
+                    }}
+                    onOpenStudio={(v) => {
+                      setStudioVerse(v);
+                      setStudioOpen(true);
+                    }}
+                    onOpenTajweedRules={(tab = 'tajweed') => setTajweedModalTab(tab)}
+                    onCycleAutoScroll={handleCycleAutoScroll}
+                    onResetRiwayah={() => updateSettings({ riwayah: 'hafs' })}
+                    onOpenSearch={handleOpenSearch}
+                    onOpenJuz={handleOpenJuz}
+                    onOpenMenu={handleOpenMenu}
+                    onOpenHifz={() => {
+                      ensureHusaryMuallimForHifz();
+                      setHifzModalOpen(true);
+                    }}
+                    onDisableHifz={() => updateSettings({ hifzMode: 'off' })}
+                    onPrevPage={handlePrevPage}
+                    onNextPage={handleNextPage}
+                    onToggleFocus={() =>
+                      updateSettings({ pureFocusMode: !settings.pureFocusMode })
+                    }
+                    isFullScreen={isFullScreen}
+                    onToggleFullScreen={() => setIsFullScreen((f) => !f)}
+                    activeUnifiedMode={activeUnifiedMode}
+                    onSelectUnifiedMode={handleSelectUnifiedMode}
+                    onZoomIn={() => adjustZoom(0.1)}
+                    onZoomOut={() => adjustZoom(-0.1)}
+                    isAudioPlaying={isPlaying}
+                    onQuickToggleAudio={handleQuickToggleAudio}
+                    onPrevAyah={handlePrevAyah}
+                    onNextAyah={handleNextAyah}
+                    onSwitchToPageView={() =>
+                      updateSettings({ viewMode: '2d-single', layoutStyle: 'flowing' })
+                    }
+                    pendingTafsirSpeechId={pendingTafsirSpeech?.id || null}
+                    onRequestTafsirSpeech={handleRequestTafsirSpeech}
+                  />
+                </motion.div>
+              </AnimatePresence>
             )}
           </div>
         )}
       </main>
 
-      {/* Docked Compact Audio Player */}
+      {/* Docked Compact Floating Audio Player */}
       <MiniAudioBar
         open={audioBarOpen}
         theme={theme}
         isPlaying={isPlaying}
+        playingVerse={playingVerse}
         reciterId={settings.reciterId}
         favoriteReciterIds={favoriteReciterIds}
         playbackRate={settings.playbackRate}
@@ -3339,6 +3431,28 @@ export default function App({
             </div>
           </div>
         )}
+        <IslamicShareCardModal
+          open={royalCardOpen}
+          onClose={() => setRoyalCardOpen(false)}
+          payload={(() => {
+            const targetVerse =
+              playingVerse || primaryPageData?.verses[0] || null;
+            const surahMeta = SURAHS.find(
+              (s) => s.id === (targetVerse?.surahId || currentSurahId)
+            );
+            const surahLabel = surahMeta ? `سورة ${surahMeta.nameArabic}` : 'القرآن الكريم';
+            const ayahNum = targetVerse?.verseNumber
+              ? toArabicIndicDigits(targetVerse.verseNumber)
+              : '';
+            return {
+              badge: `${surahLabel} • صفحة ${toArabicIndicDigits(currentPage)}`,
+              mainText: targetVerse?.textUthmani
+                ? `﴿ ${targetVerse.textUthmani} ﴾`
+                : '﴿ إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ ﴾',
+              sourceText: ayahNum ? `${surahLabel} — الآية ${ayahNum}` : surahLabel,
+            };
+          })()}
+        />
       </MushafLocaleWrapper>
     </div>
   );

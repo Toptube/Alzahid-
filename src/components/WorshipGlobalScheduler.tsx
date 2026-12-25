@@ -234,10 +234,18 @@ export const WorshipGlobalScheduler: React.FC = () => {
       }
     };
 
+    const onWorshipBanner = (ev: Event) => {
+      const detail = (ev as CustomEvent<ActiveBanner>).detail;
+      if (detail?.title) {
+        setBanner(detail);
+      }
+    };
+
     window.addEventListener('zahed:worship-prefs-changed', onPrefs);
     window.addEventListener('zahed:prayer-location-changed', onLoc);
     window.addEventListener('zahed:tasks-changed', onTasks);
     window.addEventListener('zahed:daily-reflection-banner', onReflectionBanner);
+    window.addEventListener('zahed:worship-banner', onWorshipBanner);
     window.addEventListener('storage', onPrefs);
     window.addEventListener('storage', onLoc);
     window.addEventListener('storage', onTasks);
@@ -248,6 +256,7 @@ export const WorshipGlobalScheduler: React.FC = () => {
       window.removeEventListener('zahed:prayer-location-changed', onLoc);
       window.removeEventListener('zahed:tasks-changed', onTasks);
       window.removeEventListener('zahed:daily-reflection-banner', onReflectionBanner);
+      window.removeEventListener('zahed:worship-banner', onWorshipBanner);
       window.removeEventListener('storage', onPrefs);
       window.removeEventListener('storage', onLoc);
       window.removeEventListener('storage', onTasks);
@@ -265,8 +274,8 @@ export const WorshipGlobalScheduler: React.FC = () => {
     const curLoc = locRef.current;
     const curTasks = tasksRef.current;
 
-    // 1. Check Prayer Adhan & Pre-Prayer Reminders
-    if (curPrefs.adhanEnabled) {
+    // 1. Check Pre-Prayer Reminders (Exact Adhan + Post-Adhan Dua + Auto Adhkar are owned exclusively by WorshipBackgroundScheduler so they never collide!)
+    if (curPrefs.adhanEnabled && curPrefs.prePrayerMinutes > 0) {
       const ctx = resolveActivePrayerContext(curLoc, now);
       const schedule = calculatePrayerTimesOffline(
         now,
@@ -281,25 +290,6 @@ export const WorshipGlobalScheduler: React.FC = () => {
 
       for (const k of keys) {
         if (!curPrefs.enabledPrayers[k]) continue;
-
-        const diffMinutes = (nowHours - schedule[k]) * 60;
-        // Exact Adhan window: within 0 .. +1.5 minutes of prayer time
-        if (diffMinutes >= 0 && diffMinutes < 1.5) {
-          const alertId = `adhan_${k}`;
-          if (!hasAlertFired(alertId)) {
-            markAlertFired(alertId);
-            const label = isAr ? PRAYER_LABELS[k].ar : PRAYER_LABELS[k].en;
-            const title = isAr ? `حان الآن موعد أذان ${label}` : `Time for ${label} Adhan`;
-            const subtitle = isAr
-              ? `حيّ على الصلاة — ${ctx.cityLabelAr}`
-              : `Prayer time in ${ctx.cityLabelEn}`;
-
-            setBanner({ id: alertId, kind: 'adhan', title, subtitle });
-            triggerGentleVibration(curPrefs.vibrateEnabled, [200, 100, 200, 100, 300]);
-            playAdhanVoice(curPrefs.adhanVoiceId).catch(() => {});
-            showSystemNotification(title, subtitle, `zahed-adhan-${k}`).catch(() => {});
-          }
-        }
 
         // Pre-prayer reminder window
         if (curPrefs.prePrayerMinutes > 0) {

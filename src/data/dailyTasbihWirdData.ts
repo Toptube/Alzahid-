@@ -36,9 +36,109 @@ export interface CustomTasbihItem {
   createdAt: string;
 }
 
+export interface IstighfarFormulaOption {
+  id: 'short' | 'azim' | 'hayy_qayyum';
+  textAr: string;
+  transliteration: string;
+  meaningEn: string;
+}
+
+export const ISTIGHFAR_FORMULAS: ReadonlyArray<IstighfarFormulaOption> = [
+  {
+    id: 'short',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ',
+    transliteration: 'Astaghfirullah',
+    meaningEn: 'I seek the forgiveness of Allah.',
+  },
+  {
+    id: 'azim',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ',
+    transliteration: 'Astaghfirullahal-Azim wa atubu ilayh',
+    meaningEn: 'I seek the forgiveness of Allah the Almighty and turn to Him in repentance.',
+  },
+  {
+    id: 'hayy_qayyum',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ',
+    transliteration: 'Astaghfirullahal-Azim alladhi la ilaha illa Huwal-Hayyul-Qayyumu wa atubu ilayh',
+    meaningEn:
+      'I seek the forgiveness of Allah the Almighty, besides Whom there is no deity, the Ever-Living, the Sustainer of all existence, and I turn to Him in repentance.',
+  },
+];
+
+export function isIstighfarWirdItem(item: { id: string; textAr?: string; shortTitleAr?: string } | null | undefined): boolean {
+  if (!item) return false;
+  if (
+    item.id === 'wird-istighfar-daily' ||
+    item.id === 'wird-istighfar-salam' ||
+    item.id === 'wird-istighfar-hayy'
+  ) {
+    return true;
+  }
+  const combined = `${item.textAr || ''} ${item.shortTitleAr || ''}`;
+  return /أَسْتَغْفِر|أستغفر|استغفر/i.test(combined);
+}
+
 export const VERIFIED_POST_PRAYER_WIRD: PostPrayerWirdItem[] = [
   // =========================================================================
-  // أولاً: ما بعد السلام
+  // أولاً: أوراد الصلوات الأساسية (التسبيح المائة وورد الاستغفار)
+  // =========================================================================
+  {
+    id: 'wird-subhanallah',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'سُبْحَانَ اللَّهِ',
+    textAr: 'سُبْحَانَ اللَّهِ',
+    transliteration: 'SubhanAllah',
+    meaningEn: 'Glory be to Allah (33 times).',
+    defaultTarget: 33,
+  },
+  {
+    id: 'wird-alhamdulillah',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'الْحَمْدُ لِلَّهِ',
+    textAr: 'الْحَمْدُ لِلَّهِ',
+    transliteration: 'Alhamdulillah',
+    meaningEn: 'All praise and thanks be to Allah (33 times).',
+    defaultTarget: 33,
+  },
+  {
+    id: 'wird-allahuakbar',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'اللَّهُ أَكْبَرُ',
+    textAr: 'اللَّهُ أَكْبَرُ',
+    transliteration: 'Allahu Akbar',
+    meaningEn: 'Allah is the Greatest (33 times).',
+    defaultTarget: 33,
+  },
+  {
+    id: 'wird-tamam-miyah',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ... (تمام المئة)',
+    textAr: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
+    transliteration: 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa ala kulli shay’in Qadir',
+    meaningEn: 'Completing the hundred: None has the right to be worshipped except Allah alone, without partner; to Him belong sovereignty and praise, and He is over all things Omnipotent.',
+    defaultTarget: 1,
+  },
+  {
+    id: 'wird-subhanallah-bihamdihi',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+    textAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+    transliteration: 'SubhanAllahi wa bihamdihi, SubhanAllahil-Azim',
+    meaningEn: 'Glory be to Allah and praise be to Him; Glory be to Allah the Supreme (33 times).',
+    defaultTarget: 33,
+  },
+  {
+    id: 'wird-istighfar-daily',
+    sectionId: 'tasbih_hundred',
+    shortTitleAr: 'أَسْتَغْفِرُ اللَّهَ (ورد الاستغفار — تطهير القلب)',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ',
+    transliteration: 'Astaghfirullah',
+    meaningEn: 'I seek the forgiveness of Allah (33 times — Heart Purification Mode).',
+    defaultTarget: 33,
+  },
+
+  // =========================================================================
+  // ثانياً: ما بعد السلام مباشرة
   // =========================================================================
   {
     id: 'wird-istighfar-salam',
@@ -83,48 +183,9 @@ export const VERIFIED_POST_PRAYER_WIRD: PostPrayerWirdItem[] = [
     defaultTarget: 1,
   },
 
-  // =========================================================================
-  // ثانياً: التسبيح المائة
-  // =========================================================================
-  {
-    id: 'wird-subhanallah',
-    sectionId: 'tasbih_hundred',
-    shortTitleAr: 'سبحان الله',
-    textAr: 'سُبْحَانَ اللَّهِ',
-    transliteration: 'SubhanAllah',
-    meaningEn: 'Glory be to Allah (33 times).',
-    defaultTarget: 33,
-  },
-  {
-    id: 'wird-alhamdulillah',
-    sectionId: 'tasbih_hundred',
-    shortTitleAr: 'الحمد لله',
-    textAr: 'الْحَمْدُ لِلَّهِ',
-    transliteration: 'Alhamdulillah',
-    meaningEn: 'All praise and thanks be to Allah (33 times).',
-    defaultTarget: 33,
-  },
-  {
-    id: 'wird-allahuakbar',
-    sectionId: 'tasbih_hundred',
-    shortTitleAr: 'الله أكبر',
-    textAr: 'اللَّهُ أَكْبَرُ',
-    transliteration: 'Allahu Akbar',
-    meaningEn: 'Allah is the Greatest (33 times).',
-    defaultTarget: 33,
-  },
-  {
-    id: 'wird-tamam-miyah',
-    sectionId: 'tasbih_hundred',
-    shortTitleAr: 'تمام المائة: لا إله إلا الله وحده لا شريك له..',
-    textAr: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
-    transliteration: 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa ala kulli shay’in Qadir',
-    meaningEn: 'Completing the hundred: None has the right to be worshipped except Allah alone, without partner; to Him belong sovereignty and praise, and He is over all things Omnipotent.',
-    defaultTarget: 1,
-  },
   {
     id: 'wird-ainni',
-    sectionId: 'tasbih_hundred',
+    sectionId: 'after_salam',
     shortTitleAr: 'اللهم أعني على ذكرك، وشكرك، وحسن عبادتك',
     textAr: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ، وَشُكْرِكَ، وَحُسْنِ عِبَادَتِكَ',
     transliteration: 'Allahumma a’inni ala dhikrika, wa shukrika, wa husni ibadatik',
@@ -143,15 +204,6 @@ export const VERIFIED_POST_PRAYER_WIRD: PostPrayerWirdItem[] = [
     transliteration:
       'SubhanAllah, wal-Hamdulillah, wa la ilaha illallah, wallahu Akbar, wa la hawla wa la quwwata illa billahil-Aliyyil-Azim',
     meaningEn: 'Glory be to Allah, praise be to Allah, none is worthy of worship but Allah, Allah is Greatest, and there is no power nor strength except through Allah the Most High, the Supreme.',
-    defaultTarget: 3,
-  },
-  {
-    id: 'wird-subhanallah-bihamdihi',
-    sectionId: 'baqiyat_general',
-    shortTitleAr: 'سبحان الله وبحمده، سبحان الله العظيم',
-    textAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
-    transliteration: 'SubhanAllahi wa bihamdihi, SubhanAllahil-Azim',
-    meaningEn: 'Glory be to Allah and praise be to Him; Glory be to Allah the Supreme.',
     defaultTarget: 3,
   },
   {
@@ -398,8 +450,8 @@ export const TASBIH_UI_STRINGS: Record<AppLocale, TasbihLocaleStrings> = {
       isha: 'العشاء',
     },
     sections: {
-      after_salam: 'أولاً: ما بعد السلام',
-      tasbih_hundred: 'ثانياً: التسبيح المائة',
+      tasbih_hundred: 'أولاً: أوراد الصلوات الأساسية',
+      after_salam: 'ثانياً: ما بعد السلام مباشرة',
       baqiyat_general: 'ثالثاً: الباقيات الصالحات والأوراد العامة',
       quran_wird: 'رابعاً: الورد القرآني',
       fajr_maghrib_extras: 'خامساً: إضافات الفجر والمغرب فقط',

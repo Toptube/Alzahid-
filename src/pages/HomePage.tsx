@@ -23,8 +23,7 @@ import { useCms } from '../context/CmsContext';
 import { getAsmaOfTheDay } from '../data/asmaUlHusnaData';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { getHadithOfTheDay } from '../data/hadithCuratedData';
-import { pickLoc8 } from '../data/scholarsHelpers';
-import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
+import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { SCHOLARS_UI_I18N } from '../data/scholarsUiI18n';
 import { CATALOG_STATS } from '../data/catalogStats';
 import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
@@ -1151,7 +1150,7 @@ export const HomePage: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
               {SCHOLARS_SUMMARIES.map((scholar, idx) => {
-                const rawName = pickLoc8(scholar.shortName, locale);
+                const rawName = pickScholarLoc8(scholar.shortName, locale);
                 const displayName = isAr
                   ? scholar.id === 'imam-al-nawawi' ||
                     scholar.id === 'abu-hamid-al-ghazali' ||

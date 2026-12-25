@@ -83,10 +83,14 @@
                 return;
               }
               var stack = ev.error && typeof ev.error.stack === 'string' ? ev.error.stack : '';
+              var msg = typeof ev.message === 'string' ? ev.message : '';
               var isAnonymousInjected =
-                (!ev.filename || ev.filename === '<anonymous>') &&
-                stack.indexOf('HTMLDocument.<anonymous>') !== -1 &&
-                stack.indexOf(window.location.origin) === -1;
+                (!ev.filename || ev.filename === '<anonymous>' || ev.filename === window.location.href) &&
+                (stack.indexOf('HTMLDocument.<anonymous>') !== -1 ||
+                  (stack.indexOf('<anonymous>:1:') !== -1 &&
+                    msg.indexOf("reading 'replace'") !== -1)) &&
+                stack.indexOf('/src/') === -1 &&
+                stack.indexOf('/assets/') === -1;
               if (isAnonymousInjected) {
                 ev.preventDefault();
                 ev.stopImmediatePropagation();
@@ -94,7 +98,7 @@
             },
             true
           );
-          ['zahed-primary-fonts', 'zahed-extra-fonts'].forEach(function (fid) {
+          var activateFontLink = function (fid) {
             var linkEl = document.getElementById(fid);
             if (!linkEl) return;
             if (linkEl.sheet) {
@@ -108,7 +112,17 @@
                 { once: true }
               );
             }
-          });
+          };
+          activateFontLink('zahed-primary-fonts');
+          window.addEventListener(
+            'load',
+            function () {
+              window.setTimeout(function () {
+                activateFontLink('zahed-extra-fonts');
+              }, 2500);
+            },
+            { once: true }
+          );
           var savedTheme = localStorage.getItem('zahed_theme_v3');
           if (savedTheme === 'light') {
             document.documentElement.classList.remove('dark');
@@ -281,28 +295,18 @@
               });
             }
 
-            // Self-healing boot watchdog: if React has not mounted after 9.5s, recover cleanly
+            // Calm boot helper: NEVER force-reload mid-download (which loops on slower CDNs / GitHub Pages).
+            // Only reveal a gentle manual refresh button if startup takes > 15s.
             window.setTimeout(function () {
               if (window.__ZAHED_BOOTED__ || !document.getElementById('zahed-boot-splash')) return;
               var online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-              var lastRecover = 0;
-              try {
-                lastRecover = Number(sessionStorage.getItem('zahed_boot_recover_ts') || '0');
-              } catch (e) {}
-              if (online && (!lastRecover || Date.now() - lastRecover > 45000)) {
-                try {
-                  sessionStorage.setItem('zahed_boot_recover_ts', String(Date.now()));
-                } catch (e) {}
-                performSafeBootReload();
-                return;
-              }
               if (lbl) {
                 lbl.textContent = online
                   ? (isAr ? 'استغرق التحميل وقتاً أطول من المعتاد' : 'Loading took longer than usual')
                   : (isAr ? 'أنت غير متصل بالإنترنت حالياً' : 'You appear to be offline');
               }
               if (retryBtn) retryBtn.style.display = 'inline-block';
-            }, 9500);
+            }, 15000);
           } catch (e) {}
         })();
       </script>

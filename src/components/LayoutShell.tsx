@@ -50,8 +50,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
-import { pickLoc8 } from '../data/scholarsHelpers';
-import { SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
+import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { BrandMark } from './BrandMark';
@@ -133,6 +132,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(false);
   const [rafiqiReady, setRafiqiReady] = useState(false);
   const isOnline = useOnlineStatus();
   const [isRefreshingApp, setIsRefreshingApp] = useState(false);
@@ -218,28 +218,40 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     }
   };
 
-  // Mount Rafiqi asynchronously right after initial paint so its encyclopedia brain never blocks page load
+  // Keep lightweight background modals/scheduler deferred by 1.2s; mount heavy Rafiqi ONLY on user tap or explicit event (saves ~2.6MB on startup!)
   useEffect(() => {
-    const activate = () => setRafiqiReady(true);
-    const activateWithPrompt = (ev: Event) => {
-      const prompt = (ev as CustomEvent<{ prompt?: string }>).detail?.prompt;
-      if (prompt && typeof prompt === 'string' && prompt.trim()) {
-        (window as unknown as { __zahedPendingRafiqiPrompt?: string }).__zahedPendingRafiqiPrompt =
-          prompt.trim();
-      }
+    const activateLightweight = () => setDeferredWidgetsReady(true);
+    const activateRafiqi = () => {
+      setDeferredWidgetsReady(true);
       setRafiqiReady(true);
     };
-    const timer = window.setTimeout(activate, 700);
+    const activateWithPrompt = (ev: Event) => {
+      const prompt = (ev as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      const win = window as unknown as {
+        __zahedPendingRafiqiPrompt?: string;
+        __zahedAutoOpenRafiqi?: boolean;
+      };
+      if (prompt && typeof prompt === 'string' && prompt.trim()) {
+        win.__zahedPendingRafiqiPrompt = prompt.trim();
+      } else {
+        win.__zahedAutoOpenRafiqi = true;
+      }
+      setDeferredWidgetsReady(true);
+      setRafiqiReady(true);
+    };
+    const timer = window.setTimeout(activateLightweight, 1200);
+    window.addEventListener('zahed:open-permissions-setup', activateLightweight);
     window.addEventListener('zahed:open-rafiqi', activateWithPrompt, { once: true });
     window.addEventListener('zahed:open-assistant', activateWithPrompt, { once: true });
-    window.addEventListener('zahed:open-rafiqi-reply', activate, { once: true });
-    window.addEventListener('zahed:open-rafiqi-school-radio', activate, { once: true });
+    window.addEventListener('zahed:open-rafiqi-reply', activateRafiqi, { once: true });
+    window.addEventListener('zahed:open-rafiqi-school-radio', activateRafiqi, { once: true });
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener('zahed:open-permissions-setup', activateLightweight);
       window.removeEventListener('zahed:open-rafiqi', activateWithPrompt);
       window.removeEventListener('zahed:open-assistant', activateWithPrompt);
-      window.removeEventListener('zahed:open-rafiqi-reply', activate);
-      window.removeEventListener('zahed:open-rafiqi-school-radio', activate);
+      window.removeEventListener('zahed:open-rafiqi-reply', activateRafiqi);
+      window.removeEventListener('zahed:open-rafiqi-school-radio', activateRafiqi);
     };
   }, []);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
@@ -550,6 +562,203 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
                       {hasBranches && isExpanded && (
                         <ul className="mt-1 mb-2 ps-6 pe-1 space-y-0.5 border-s border-[var(--border-hairline)] ms-4">
+                          {/* Engaging concise Introduction hook for encyclopedias with rich landing pages (e.g., Woman in Islam) */}
+                          {(() => {
+                            const INTRO_HOOKS: Record<
+                              string,
+                              { ar: string; en: string; fr?: string; es?: string; de?: string; tr?: string; id?: string; it?: string; nl?: string }
+                            > = {
+                              woman: {
+                                ar: 'مقدمة: تكريم المرأة ومكانتها',
+                                en: 'Intro: Dignity & Status of Women',
+                                fr: 'Intro : Dignité et statut de la femme',
+                                es: 'Intro: Dignidad y estatus de la mujer',
+                                de: 'Intro: Würde & Stellung der Frau',
+                                tr: 'Giriş: Kadının Değeri ve Konumu',
+                                id: 'Pengantar: Kemuliaan & Kedudukan Wanita',
+                                it: 'Intro: Dignità e ruolo della donna',
+                                nl: 'Intro: Waardigheid van de vrouw',
+                              },
+                              mother: {
+                                ar: 'مقدمة: عظمة الأم ورسالتها',
+                                en: 'Intro: The Mother’s Noble Station',
+                                fr: 'Intro : La grandeur de la mère',
+                                es: 'Intro: Grandeza de la madre',
+                                de: 'Intro: Größe der Mutter',
+                                tr: 'Giriş: Annenin Yüce Makamı',
+                                id: 'Pengantar: Kemuliaan Seorang Ibu',
+                                it: 'Intro: Grandezza della madre',
+                                nl: 'Intro: Grootheid van de moeder',
+                              },
+                              manhood: {
+                                ar: 'مقدمة: صناعة الرجولة والقيادة',
+                                en: 'Intro: Noble Manhood & Leadership',
+                                fr: 'Intro : Virilité et leadership',
+                                es: 'Intro: Hombría y liderazgo',
+                                de: 'Intro: Männlichkeit & Führung',
+                                tr: 'Giriş: Yiğitlik ve Liderlik',
+                                id: 'Pengantar: Keteladanan & Kepemimpinan',
+                                it: 'Intro: Virilità e leadership',
+                                nl: 'Intro: Mannelijkheid & leiderschap',
+                              },
+                              family: {
+                                ar: 'مقدمة: سكينة البيت وبناء الأسرة',
+                                en: 'Intro: Tranquility & Family Building',
+                                fr: 'Intro : Sérénité et famille',
+                                es: 'Intro: Serenidad y familia',
+                                de: 'Intro: Ruhe & Familienbau',
+                                tr: 'Giriş: Huzurlu Aile İnşası',
+                                id: 'Pengantar: Ketenteraman Keluarga',
+                                it: 'Intro: Serenità familiare',
+                                nl: 'Intro: Rust & gezinsbouw',
+                              },
+                              yaqeen: {
+                                ar: 'مقدمة: رحلة اليقين وبراهين الإيمان',
+                                en: 'Intro: Journey of Certainty & Proofs',
+                                fr: 'Intro : Certitude et preuves',
+                                es: 'Intro: Certeza y pruebas',
+                                de: 'Intro: Gewissheit & Beweise',
+                                tr: 'Giriş: Yakin ve İman Delilleri',
+                                id: 'Pengantar: Bukti & Keyakinan Iman',
+                                it: 'Intro: Certezza e prove',
+                                nl: 'Intro: Zekerheid & bewijzen',
+                              },
+                              aqidah: {
+                                ar: 'مقدمة: جوهر العقيدة والتوحيد',
+                                en: 'Intro: Essence of Creed & Tawhid',
+                                fr: 'Intro : Essence du Tawhid',
+                                es: 'Intro: Esencia del Tawhid',
+                                de: 'Intro: Wesen des Tauhid',
+                                tr: 'Giriş: Akide ve Tevhid Özü',
+                                id: 'Pengantar: Inti Akidah & Tauhid',
+                                it: 'Intro: Essenza del Tawhid',
+                                nl: 'Intro: Kern van Tawhid',
+                              },
+                              tafsir: {
+                                ar: 'مقدمة: مدخل التفسير والتدبر',
+                                en: 'Intro: Gateway to Tafsir & Reflection',
+                                fr: 'Intro : Porte du Tafsir',
+                                es: 'Intro: Puerta al Tafsir',
+                                de: 'Intro: Zugang zum Tafsir',
+                                tr: 'Giriş: Tefsir ve Tedebbür',
+                                id: 'Pengantar: Gerbang Tafsir',
+                                it: 'Intro: Porta del Tafsir',
+                                nl: 'Intro: Poort tot Tafsir',
+                              },
+                              hadith: {
+                                ar: 'مقدمة: أنوار السنة النبوية',
+                                en: 'Intro: Lights of Prophetic Sunnah',
+                                fr: 'Intro : Lumières de la Sunna',
+                                es: 'Intro: Luces de la Sunna',
+                                de: 'Intro: Lichter der Sunna',
+                                tr: 'Giriş: Nebevî Sünnetin Nurları',
+                                id: 'Pengantar: Cahaya Sunnah Nabi',
+                                it: 'Intro: Luci della Sunna',
+                                nl: 'Intro: Lichten van de Soenna',
+                              },
+                              fiqh: {
+                                ar: 'مقدمة: تيسير الفقه وأحكام العبادات',
+                                en: 'Intro: Accessible Islamic Jurisprudence',
+                                fr: 'Intro : Fiqh simplifié',
+                                es: 'Intro: Fiqh simplificado',
+                                de: 'Intro: Verständliches Fiqh',
+                                tr: 'Giriş: Kolaylaştırılmış Fıkıh',
+                                id: 'Pengantar: Fikih Ibadah Praktis',
+                                it: 'Intro: Fiqh semplificato',
+                                nl: 'Intro: Toegankelijke Fiqh',
+                              },
+                              prophets: {
+                                ar: 'مقدمة: شجرة الأنبياء والرسالات',
+                                en: 'Intro: Lineage of the Prophets',
+                                fr: 'Intro : Lignée des Prophètes',
+                                es: 'Intro: Linaje de los Profetas',
+                                de: 'Intro: Linie der Propheten',
+                                tr: 'Giriş: Peygamberler Silsilesi',
+                                id: 'Pengantar: Silsilah Para Nabi',
+                                it: 'Intro: Stirpe dei Profeti',
+                                nl: 'Intro: Stamboom der Profeten',
+                              },
+                              seerah: {
+                                ar: 'مقدمة: السيرة النبوية والعبرة',
+                                en: 'Intro: The Prophetic Seerah',
+                                fr: 'Intro : La Sîra Prophétique',
+                                es: 'Intro: La Sira Profética',
+                                de: 'Intro: Prophetenbiografie',
+                                tr: 'Giriş: Siyer-i Nebi Rehberi',
+                                id: 'Pengantar: Sirah Nabawiyah',
+                                it: 'Intro: La Sira Profetica',
+                                nl: 'Intro: Profetische Sira',
+                              },
+                              library: {
+                                ar: 'مقدمة: مكتبة كبار العلماء',
+                                en: 'Intro: Grand Scholars Library',
+                                fr: 'Intro : Bibliothèque des Savants',
+                                es: 'Intro: Biblioteca de Sabios',
+                                de: 'Intro: Gelehrtenbibliothek',
+                                tr: 'Giriş: Büyük Âlimler Kütüphanesi',
+                                id: 'Pengantar: Pustaka Ulama Besar',
+                                it: 'Intro: Biblioteca dei Sapienti',
+                                nl: 'Intro: Geleerdenbibliotheek',
+                              },
+                              ambassador: {
+                                ar: 'مقدمة: كيف نقدم الإسلام للعالم',
+                                en: 'Intro: Presenting Islam with Wisdom',
+                                fr: 'Intro : Présenter l’Islam',
+                                es: 'Intro: Presentar el Islam',
+                                de: 'Intro: Islam weise vermitteln',
+                                tr: 'Giriş: İslam’ı Hikmetle Tanıtmak',
+                                id: 'Pengantar: Dakwah Islam Bijak',
+                                it: 'Intro: Presentare l’Islam',
+                                nl: 'Intro: Islam wijs presenteren',
+                              },
+                              youth: {
+                                ar: 'مقدمة: تمكين وبناء وعي الشباب',
+                                en: 'Intro: Empowering Youth & Purpose',
+                                fr: 'Intro : Éveil de la jeunesse',
+                                es: 'Intro: Empoderar a la juventud',
+                                de: 'Intro: Jugend & Bewusstsein',
+                                tr: 'Giriş: Gençlik ve Şuur İnşası',
+                                id: 'Pengantar: Pemberdayaan Pemuda',
+                                it: 'Intro: Giovani e consapevolezza',
+                                nl: 'Intro: Jeugd & bewustzijn',
+                              },
+                              tazkiyah: {
+                                ar: 'مقدمة: تزكية النفس وتربية القلب',
+                                en: 'Intro: Purification of the Heart',
+                                fr: 'Intro : Purification du cœur',
+                                es: 'Intro: Purificación del corazón',
+                                de: 'Intro: Reinigung des Herzens',
+                                tr: 'Giriş: Kalp ve Nefis Tezkiyesi',
+                                id: 'Pengantar: Penyucian Jiwa & Hati',
+                                it: 'Intro: Purificazione del cuore',
+                                nl: 'Intro: Zuivering van het hart',
+                              },
+                            };
+                            const hook = INTRO_HOOKS[enc.id];
+                            if (!hook) return null;
+                            const label = hook[locale] || hook.en;
+                            const isIntroActive =
+                              route.view === 'encyclopedia' &&
+                              route.slug === enc.id &&
+                              !route.branchId;
+                            return (
+                              <li className="pb-1 mb-1 border-b border-[var(--border-hairline)]/65">
+                                <button
+                                  type="button"
+                                  onClick={() => handleGoToEncyclopedia(enc.id)}
+                                  className={`w-full text-start text-xs py-2 px-2.5 rounded-md transition-colors cursor-pointer leading-snug inline-flex items-center gap-2 font-bold ${
+                                    isIntroActive
+                                      ? 'bg-[var(--bg-surface-subtle)] text-[var(--accent-primary)]'
+                                      : 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)]/75'
+                                  }`}
+                                >
+                                  <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
+                                  <span>{label}</span>
+                                </button>
+                              </li>
+                            );
+                          })()}
+
                           {/* Direct Verified Fatwas + Standalone Calculators at top of Fiqh submenu */}
                           {enc.id === 'fiqh' && (
                             <>
@@ -825,7 +1034,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                               {SCHOLARS_SUMMARIES.map((scholar) => {
                               const isScholarActive =
                                 route.view === 'scholar' && route.scholarId === scholar.id;
-                              const shortLabel = pickLoc8(scholar.shortName, locale);
+                              const shortLabel = pickScholarLoc8(scholar.shortName, locale);
                               return (
                                 <li key={scholar.id}>
                                   <button
@@ -1610,16 +1819,18 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             type="button"
             onClick={() => {
               setMobileDrawerOpen(false);
-              setRafiqiReady(true);
-              window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
+              setDeferredWidgetsReady(true);
+              window.setTimeout(() => {
+                window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
+              }, 30);
             }}
             className="w-full flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
             <span className="truncate">
               {lang === 'ar'
-                ? 'إعداد الأذونات (الميكروفون والأذان والموقع)'
-                : 'Permissions (Mic, Adhan & Location)'}
+                ? 'الأذونات (الموقع والأذان والخلفية)'
+                : 'Permissions (Location, Adhan & Background)'}
             </span>
           </button>
           <PWAInstallButton lang={lang} variant="sidebar" />
@@ -2211,10 +2422,34 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           {refreshNotice}
         </div>
       )}
-      {rafiqiReady && (
+      {!rafiqiReady && !(route.view === 'encyclopedia' && route.slug === 'quran') && (
+        <div className="fixed bottom-3 end-3 sm:bottom-5 sm:end-5 z-40">
+          <button
+            type="button"
+            onClick={() => {
+              (window as unknown as { __zahedAutoOpenRafiqi?: boolean }).__zahedAutoOpenRafiqi = true;
+              setDeferredWidgetsReady(true);
+              setRafiqiReady(true);
+            }}
+            aria-label={lang === 'ar' ? 'رفيقي — اضغط للتحدث' : 'Rafiqi — Tap to chat'}
+            title={lang === 'ar' ? 'رفيقي — اضغط للتحدث' : 'Rafiqi — Tap to chat'}
+            className="relative zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] cursor-pointer"
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}assets/aistudio/____________________951f89fb.png`}
+              alt={lang === 'ar' ? 'رفيقي' : 'Rafiqi'}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="h-16 sm:h-24 w-auto object-contain select-none pointer-events-none transition-transform duration-200 group-hover:scale-105"
+            />
+          </button>
+        </div>
+      )}
+      {deferredWidgetsReady && (
         <SilentWidgetBoundary widgetName="DeferredWidgets">
           <Suspense fallback={null}>
-            <ZahedChatbotWidget />
+            {rafiqiReady && <ZahedChatbotWidget />}
             <WorshipGlobalScheduler />
             <WorshipOnboardingModal />
             <QuickShareSheetModal
