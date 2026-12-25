@@ -13,8 +13,6 @@ import {
   Play,
   Radio,
   Settings,
-  SkipBack,
-  SkipForward,
   Star,
   Timer,
   Volume2,
@@ -261,7 +259,6 @@ export const FloatingQuickDock: React.FC = () => {
     duration,
     errorMsg,
     sleepTimerMode,
-    sleepRemainingSec,
     setSleepTimer,
     startTrack,
     startRadioTrack,
@@ -318,7 +315,7 @@ export const FloatingQuickDock: React.FC = () => {
 
   const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
   const [minimizedToOrb, setMinimizedToOrb] = useState<boolean>(() => isMinimizedToOrb());
-  const [standbyClock, setStandbyClock] = useState<Date>(() => new Date());
+  const [orbCatchPulse, setOrbCatchPulse] = useState(false);
 
   const [notifications, setNotifications] = useState<LoggedNotificationItem[]>(() =>
     loadRecentNotifications()
@@ -329,11 +326,16 @@ export const FloatingQuickDock: React.FC = () => {
     const unsubWorship = subscribeWorshipAudioState(setWorshipState);
     const unsubReciters = subscribeReciterCatalog(() => setCatalogTick((t) => t + 1));
     const unsubOrbPrefs = subscribeZahidOrbPrefs(setOrbPrefs);
+    let pulseTimer: number | null = null;
     const unsubMinimized = subscribeMinimizedOrbMode((val) => {
       setMinimizedToOrb(val);
       if (val) {
         setExpanded(false);
         setSubPanel('none');
+        setIsIdleTucked(false);
+        setOrbCatchPulse(true);
+        if (pulseTimer !== null) window.clearTimeout(pulseTimer);
+        pulseTimer = window.setTimeout(() => setOrbCatchPulse(false), 650);
       }
     });
     void hydrateLiveMp3QuranReciters();
@@ -343,6 +345,7 @@ export const FloatingQuickDock: React.FC = () => {
     window.addEventListener('storage', syncNotifs);
 
     return () => {
+      if (pulseTimer !== null) window.clearTimeout(pulseTimer);
       unsubWorship();
       unsubReciters();
       unsubOrbPrefs();
@@ -354,9 +357,13 @@ export const FloatingQuickDock: React.FC = () => {
 
   useEffect(() => {
     if (!minimizedToOrb) return;
-    setStandbyClock(new Date());
-    const id = window.setInterval(() => setStandbyClock(new Date()), 1000);
-    return () => window.clearInterval(id);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        exitMinimizedOrbMode();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [minimizedToOrb]);
 
   const reciterChoices = useMemo<ReciterChoice[]>(() => {
@@ -485,21 +492,6 @@ export const FloatingQuickDock: React.FC = () => {
     }
     return '';
   }, [activeMode, surahMeta, radioTrack, worshipState.title, isAr]);
-
-  const activeSubtitle = useMemo(() => {
-    if (activeMode === 'quran' && track) {
-      return isAr ? track.reciterNameAr : track.reciterNameEn;
-    }
-    if (activeMode === 'radio' && radioTrack) {
-      return isAr
-        ? radioTrack.subtitleAr || 'بث مباشر'
-        : radioTrack.subtitleEn || 'Live Radio';
-    }
-    if (activeMode === 'adhkar') {
-      return worshipState.subtitle || (isAr ? 'في الخلفية' : 'Background');
-    }
-    return '';
-  }, [activeMode, track, radioTrack, worshipState.subtitle, isAr]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -708,12 +700,12 @@ export const FloatingQuickDock: React.FC = () => {
   // When idle, tuck 50% of the 40px orb outside the screen edge (6px margin + 20px half-orb = 26px shift)
   // so only its glowing rotating golden rim peeks out cleanly without obstructing any content.
   const tuckShiftPx =
-    !isDragging && !expanded && isIdleTucked
+    !minimizedToOrb && !isDragging && !expanded && isIdleTucked
       ? orbPos.side === 'left'
         ? -26
         : 26
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
+  const orbOpacity = !minimizedToOrb && !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -721,12 +713,6 @@ export const FloatingQuickDock: React.FC = () => {
       : 0;
 
   const logoSrc = isAr ? OFFICIAL_LOGO_AR_SRC : OFFICIAL_LOGO_EN_SRC;
-
-  const standbyHours = standbyClock.getHours();
-  const standbyMinutes = standbyClock.getMinutes();
-  const standbyHour12 = standbyHours % 12 || 12;
-  const standbySuffix = isAr ? (standbyHours >= 12 ? 'م' : 'ص') : standbyHours >= 12 ? 'PM' : 'AM';
-  const standbyTimeLabel = `${String(standbyHour12).padStart(2, '0')}:${String(standbyMinutes).padStart(2, '0')} ${standbySuffix}`;
 
   // Active radio station index & vintage FM frequency calculation (88.0 - 108.0 MHz, Cairo = 98.2)
   const activeStationIdx = Math.max(
@@ -767,39 +753,6 @@ export const FloatingQuickDock: React.FC = () => {
 
   return (
     <>
-      {/* ====================================================================
-          MINIMALIST STANDBY SCREEN (Zero instructional walls — pure calm!)
-          Home icon inside «جوهرة الزاهد» or tapping the calm emblem restores.
-         ==================================================================== */}
-      {minimizedToOrb && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={isAr ? 'الزاهد' : 'Al-Zahid'}
-          className="fixed inset-0 z-[45] bg-[radial-gradient(circle_at_50%_30%,#0c3127_0%,#051612_66%,#020907_100%)] text-white flex flex-col items-center justify-center p-6 select-none"
-        >
-          <button
-            type="button"
-            onClick={() => exitMinimizedOrbMode()}
-            aria-label={isAr ? 'العودة للتطبيق' : 'Return to app'}
-            className="flex flex-col items-center gap-3 opacity-85 hover:opacity-100 transition-opacity cursor-pointer focus:outline-none"
-          >
-            <div className="w-16 h-16 rounded-full border border-[#d4af37]/40 bg-[#0b2e25]/70 p-2.5 shadow-[0_0_32px_rgba(212,175,55,0.14)] flex items-center justify-center">
-              <img
-                src={logoSrc}
-                alt={isAr ? 'الزاهد' : 'Al-Zahid'}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div
-              dir="ltr"
-              className="text-3xl font-extrabold tracking-tight text-[#f3dca0]/90 tabular-nums"
-            >
-              {standbyTimeLabel}
-            </div>
-          </button>
-        </div>
-      )}
 
       {expanded && (
         <div
@@ -1434,7 +1387,9 @@ export const FloatingQuickDock: React.FC = () => {
         className={`fixed z-50 w-10 h-10 rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
           isDragging
             ? 'scale-105 shadow-[0_12px_28px_rgba(0,0,0,0.42)]'
-            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
+            : orbCatchPulse
+              ? 'scale-125 ring-4 ring-[#d4af37]/75 transition-[left,top,transform,opacity] duration-300 ease-out shadow-[0_0_26px_rgba(212,175,55,0.65)]'
+              : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
         }`}
       >
         <span

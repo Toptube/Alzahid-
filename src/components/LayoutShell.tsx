@@ -71,7 +71,9 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { FloatingQuickDock } from './FloatingQuickDock';
 import {
   enterMinimizedOrbMode,
+  isMinimizedToOrb,
   loadZahidOrbPrefs,
+  subscribeMinimizedOrbMode,
   subscribeZahidOrbPrefs,
 } from '../lib/zahidOrbSettings';
 import { DailyFaithModal } from './home/DailyFaithHeroCard';
@@ -170,10 +172,18 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [parentLock, setParentLock] = useState<ParentLockState>(() => loadParentLockState());
   const [parentUnlockOpen, setParentUnlockOpen] = useState(false);
   const [orbPrefs, setOrbPrefs] = useState(() => loadZahidOrbPrefs());
+  const [minimizedToOrb, setMinimizedToOrb] = useState<boolean>(() => isMinimizedToOrb());
 
   useEffect(() => {
     const unsubLock = subscribeParentLock(setParentLock);
     const unsubOrb = subscribeZahidOrbPrefs(setOrbPrefs);
+    const unsubMin = subscribeMinimizedOrbMode((val) => {
+      setMinimizedToOrb(val);
+      if (val) {
+        setMobileDrawerOpen(false);
+        setLangMenuOpen(false);
+      }
+    });
     // Silently auto-clean expired monthly schedule & keep a single fresh 30-day cache
     const timer = window.setTimeout(() => {
       void autoMaintainMonthlyPrayerSchedule(
@@ -187,6 +197,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       window.clearTimeout(timer);
       unsubLock();
       unsubOrb();
+      unsubMin();
     };
   }, [locale]);
 
@@ -1969,6 +1980,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Main App Window — shrinks straight down into «جوهرة الزاهد» when X or — is pressed */}
+      <div
+        aria-hidden={minimizedToOrb}
+        className={`min-h-screen flex flex-col transition-all duration-300 ease-in-out ${
+          lang === 'ar' ? 'origin-bottom-right' : 'origin-bottom-left'
+        } ${
+          minimizedToOrb
+            ? 'scale-[0.04] opacity-0 pointer-events-none select-none overflow-hidden max-h-screen'
+            : 'scale-100 opacity-100'
+        }`}
+      >
       {/* Compact Single-Row Top Bar (<= 64px height, balanced & never overflowing on narrow phones) */}
       <header className="sticky top-0 z-40 h-14 sm:h-16 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
         <div className="h-full max-w-[1440px] mx-auto px-1.5 sm:px-5 flex items-center justify-between gap-1 sm:gap-4">
@@ -2500,10 +2522,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </footer>
         </div>
       </div>
+      </div>
 
       <FloatingQuickDock />
       <DailyFaithModal />
-      {refreshNotice && (
+      {refreshNotice && !minimizedToOrb && (
         <div
           role="status"
           aria-live="polite"
@@ -2512,7 +2535,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           {refreshNotice}
         </div>
       )}
-      {!rafiqiReady && !(route.view === 'encyclopedia' && route.slug === 'quran') && (
+      {!minimizedToOrb && !rafiqiReady && !(route.view === 'encyclopedia' && route.slug === 'quran') && (
         <div className="fixed bottom-3 end-3 sm:bottom-5 sm:end-5 z-40">
           <button
             type="button"
@@ -2539,7 +2562,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       {deferredWidgetsReady && (
         <SilentWidgetBoundary widgetName="DeferredWidgets">
           <Suspense fallback={null}>
-            {rafiqiReady && <ZahedChatbotWidget />}
+            {!minimizedToOrb && rafiqiReady && <ZahedChatbotWidget />}
             <WorshipGlobalScheduler />
             <WorshipOnboardingModal />
             <QuickShareSheetModal
