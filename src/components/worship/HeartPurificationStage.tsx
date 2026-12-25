@@ -76,45 +76,72 @@ export const DEFAULT_TASBIH_SENSORY: HeartSensorySettings = {
 };
 
 /**
- * Miniature tri-color heart badge for the "تطهير القلب" toggle pill:
- * Gold top (#D4AF37), Polished Silver middle (#C0C4C8), Matte Charcoal Black bottom (#222222).
+ * Radiant Silver & Gold Heart badge for "تطهير القلب" (Tasbih mode bar & «جوهرة الزاهد» dock):
+ * Lustrous brushed silver (#F8FAFC -> #CBD5E1 -> #94A3B8) paired with royal gold (#FDE68A -> #D4AF37 -> #A67916)
+ * so it shines unmistakably on both dark emerald and light ivory surfaces.
  */
-export const TriColorHeartBadge: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
-  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-    <defs>
-      <clipPath id="zahed-tricolor-heart-clip">
-        <path d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z" />
-      </clipPath>
-      <linearGradient id="zahed-tri-gold" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#F5D97E" />
-        <stop offset="55%" stopColor="#D4AF37" />
-        <stop offset="100%" stopColor="#A88220" />
-      </linearGradient>
-      <linearGradient id="zahed-tri-silver" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#F0F3F6" />
-        <stop offset="55%" stopColor="#C0C4C8" />
-        <stop offset="100%" stopColor="#8F969E" />
-      </linearGradient>
-      <linearGradient id="zahed-tri-black" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#464A4F" />
-        <stop offset="50%" stopColor="#222222" />
-        <stop offset="100%" stopColor="#101214" />
-      </linearGradient>
-    </defs>
+export const TriColorHeartBadge: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => {
+  const uid = React.useId().replace(/:/g, '');
+  const clipId = `zahed-sg-heart-clip-${uid}`;
+  const goldId = `zahed-sg-gold-${uid}`;
+  const silverId = `zahed-sg-silver-${uid}`;
+  const rimId = `zahed-sg-rim-${uid}`;
 
-    <g clipPath="url(#zahed-tricolor-heart-clip)">
-      <rect x="0" y="0" width="28" height="11.2" fill="url(#zahed-tri-gold)" />
-      <rect x="0" y="11.2" width="28" height="6.2" fill="url(#zahed-tri-silver)" />
-      <rect x="0" y="17.4" width="28" height="10.6" fill="url(#zahed-tri-black)" />
-      <ellipse cx="9.6" cy="8.2" rx="2.6" ry="1.3" transform="rotate(-24 9.6 8.2)" fill="rgba(255,255,255,0.45)" />
-    </g>
-    <path
-      d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z"
-      stroke="rgba(168, 130, 32, 0.72)"
-      strokeWidth="1.05"
-    />
-  </svg>
-);
+  return (
+    <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <clipPath id={clipId}>
+          <path d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z" />
+        </clipPath>
+        <linearGradient id={goldId} x1="2" y1="3" x2="22" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFF2B2" />
+          <stop offset="45%" stopColor="#E5C158" />
+          <stop offset="78%" stopColor="#C89B26" />
+          <stop offset="100%" stopColor="#9A6F10" />
+        </linearGradient>
+        <linearGradient id={silverId} x1="6" y1="6" x2="26" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="42%" stopColor="#E2E8F0" />
+          <stop offset="76%" stopColor="#B8C2CC" />
+          <stop offset="100%" stopColor="#8A96A3" />
+        </linearGradient>
+        <linearGradient id={rimId} x1="3" y1="4" x2="25" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFF4C2" />
+          <stop offset="50%" stopColor="#D4AF37" />
+          <stop offset="100%" stopColor="#CBD5E1" />
+        </linearGradient>
+      </defs>
+
+      <g clipPath={`url(#${clipId})`}>
+        {/* Radiant Royal Gold base */}
+        <rect x="0" y="0" width="28" height="28" fill={`url(#${goldId})`} />
+        {/* Sweeping Brushed Silver diagonal facet */}
+        <path d="M28 0 L28 28 L5.5 28 C11 19.5 16.5 13 28 5.2 Z" fill={`url(#${silverId})`} />
+        {/* Delicate luminous sheen seam between Gold & Silver */}
+        <path
+          d="M5.5 28 C11 19.5 16.5 13 28 5.2"
+          stroke="rgba(255,255,255,0.72)"
+          strokeWidth="1.05"
+          strokeLinecap="round"
+        />
+        {/* Upper lobe pearl highlight */}
+        <ellipse
+          cx="9.4"
+          cy="8.4"
+          rx="2.8"
+          ry="1.35"
+          transform="rotate(-24 9.4 8.4)"
+          fill="rgba(255,255,255,0.62)"
+        />
+      </g>
+      <path
+        d="M14 24.4C13.6 24.4 13.2 24.25 12.9 23.98C6.35 18.2 3 14.62 3 10.18C3 6.62 5.76 4 9.2 4C11.16 4 13.02 4.94 14 6.46C14.98 4.94 16.84 4 18.8 4C22.24 4 25 6.62 25 10.18C25 14.62 21.65 18.2 15.1 23.98C14.8 24.25 14.4 24.4 14 24.4Z"
+        stroke={`url(#${rimId})`}
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
+};
 
 const BEAD_VOICE_OPTIONS: Array<{ id: BeadSoundVoice; labelAr: string; labelEn: string }> = [
   { id: 'wood', labelAr: 'خشب العود الدافئ', labelEn: 'Warm Oud Wood' },

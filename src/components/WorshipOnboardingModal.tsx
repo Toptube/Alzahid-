@@ -11,7 +11,9 @@ import {
   LocateFixed,
   MapPin,
   Mic,
+  PictureInPicture2,
   Search,
+  Settings,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -58,6 +60,14 @@ import {
   subscribeDeviceToPrayerWebPush,
 } from '../lib/offlinePrayerScheduleSync';
 import { requestFcmPermissionAndSyncToken } from '../lib/fcmNotificationService';
+import {
+  loadZahidOrbPrefs,
+  openZahidDesktopMiniWindow,
+  saveZahidOrbPrefs,
+  supportsDesktopFloatingOrb,
+  type ZahidOrbPrefs,
+  type ZahidOrbVisibilityMode,
+} from '../lib/zahidOrbSettings';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
 
@@ -83,13 +93,24 @@ export function openPermissionsSetupWizard(): void {
  * 4. Biometric Quick Sign-In
  */
 export const WorshipOnboardingModal: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, navigate } = useApp();
   const { user, profile } = useAuth();
   const isAr = lang === 'ar';
   const inIframe = isRunningInIframe();
 
   const [open, setOpen] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
+
+  // 0. «جوهرة الزاهد» Floating Orb Preferences
+  const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
+  const [desktopPipNote, setDesktopPipNote] = useState<string | null>(null);
+  const canUseDesktopPip = supportsDesktopFloatingOrb();
+
+  const updateOrbPrefs = (patch: Partial<ZahidOrbPrefs>) => {
+    const next: ZahidOrbPrefs = { ...orbPrefs, ...patch };
+    setOrbPrefs(next);
+    saveZahidOrbPrefs(next);
+  };
 
   // 1. Unified Location + GPS + Compass + Calculation Method
   const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
@@ -221,16 +242,19 @@ export const WorshipOnboardingModal: React.FC = () => {
   useEffect(() => {
     const onOpenManual = () => {
       delete (window as unknown as { __zahedPendingPermissionsOpen?: boolean }).__zahedPendingPermissionsOpen;
+      setOrbPrefs(loadZahidOrbPrefs());
       refreshStatuses();
       setOpen(true);
     };
     const win = window as unknown as { __zahedPendingPermissionsOpen?: boolean };
     if (win.__zahedPendingPermissionsOpen) {
       delete win.__zahedPendingPermissionsOpen;
+      setOrbPrefs(loadZahidOrbPrefs());
       refreshStatuses();
       setOpen(true);
     }
     window.addEventListener('zahed:open-permissions-setup', onOpenManual);
+    window.addEventListener('zahed:open-worship-onboarding', onOpenManual);
 
     let timer: number | undefined;
     try {
@@ -243,6 +267,7 @@ export const WorshipOnboardingModal: React.FC = () => {
       if (!done && (!isHomeRoot || founderSeen)) {
         timer = window.setTimeout(() => {
           if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+          setOrbPrefs(loadZahidOrbPrefs());
           refreshStatuses();
           setOpen(true);
         }, 1200);
@@ -253,6 +278,7 @@ export const WorshipOnboardingModal: React.FC = () => {
 
     return () => {
       window.removeEventListener('zahed:open-permissions-setup', onOpenManual);
+      window.removeEventListener('zahed:open-worship-onboarding', onOpenManual);
       if (timer) window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -563,23 +589,23 @@ export const WorshipOnboardingModal: React.FC = () => {
       className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={isAr ? 'أذونات تطبيق الزاهد' : 'Al-Zahid Permissions'}
+      aria-label={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
     >
       <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
         {/* Compact Header */}
         <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/50 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[var(--zahed-gold)]" />
+              <Settings className="w-5 h-5 text-[var(--zahed-gold)]" />
             </div>
             <div className="min-w-0">
               <h2 className="font-editorial text-base sm:text-lg font-bold leading-tight">
-                {isAr ? 'أذونات الزاهد' : 'Al-Zahid Permissions'}
+                {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
               </h2>
               <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
                 {isAr
-                  ? 'كل أذونات الموقع والأذان والخلفية في مكان واحد'
-                  : 'Location, Adhan, background audio & sensors in one place'}
+                  ? 'كل أذونات الموقع والأذان وجوهرة الزاهد في مكان واحد'
+                  : 'Location, Adhan, background audio & Al-Zahid Orb in one place'}
               </p>
             </div>
           </div>
@@ -803,6 +829,127 @@ export const WorshipOnboardingModal: React.FC = () => {
               </div>
             );
           })}
+
+          {/* «جوهرة الزاهد» Floating Orb Settings Card */}
+          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3 space-y-2.5">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                  {isAr ? 'تفعيل «جوهرة الزاهد» العائمة' : 'Enable Al-Zahid Floating Orb'}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  {isAr
+                    ? 'الأيقونة الدائرية السريعة للمصحف والأذكار والسبحة والراديو والصوت الخلفي.'
+                    : 'Quick floating orb for Mushaf, Adhkar, Tasbih, Radio & background audio.'}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={orbPrefs.enabled}
+                onChange={(e) => updateOrbPrefs({ enabled: e.target.checked })}
+                className="mt-1 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+              />
+            </label>
+
+            {orbPrefs.enabled && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]/70">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  {isAr ? 'وضع الظهور:' : 'Visibility Mode:'}
+                </div>
+                {(
+                  [
+                    {
+                      id: 'always' as ZahidOrbVisibilityMode,
+                      ar: 'إظهار دائم (أثناء التصفح + اختصار عائم سريع)',
+                      en: 'Always visible (while browsing + quick floating dock)',
+                    },
+                    {
+                      id: 'in_app_only' as ZahidOrbVisibilityMode,
+                      ar: 'إظهار أثناء فتح التطبيق فقط',
+                      en: 'Show only while inside the app',
+                    },
+                    {
+                      id: 'background_only' as ZahidOrbVisibilityMode,
+                      ar: 'إخفاء أثناء التصفح وإظهارها فقط مع الصوت الخلفي / النافذة المصغّرة',
+                      en: 'Hide while browsing; show only with background audio / mini window',
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <label
+                    key={opt.id}
+                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors ${
+                      orbPrefs.visibilityMode === opt.id
+                        ? 'border-[var(--zahed-gold)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="zahed-orb-visibility"
+                      checked={orbPrefs.visibilityMode === opt.id}
+                      onChange={() => updateOrbPrefs({ visibilityMode: opt.id })}
+                      className="w-3.5 h-3.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+                    />
+                    <span className="leading-snug">{isAr ? opt.ar : opt.en}</span>
+                  </label>
+                ))}
+
+                {canUseDesktopPip && (
+                  <div className="pt-1 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await openZahidDesktopMiniWindow({
+                          isAr,
+                          onNavigateShortcut: (target) => {
+                            if (target === 'mushaf') {
+                              navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+                            } else if (target === 'adhkar') {
+                              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
+                            } else if (target === 'tasbih') {
+                              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                            } else if (target === 'radio') {
+                              navigate({ view: 'encyclopedia', slug: 'audio' });
+                            } else {
+                              navigate({ view: 'home' });
+                            }
+                          },
+                        });
+                        setDesktopPipNote(
+                          ok
+                            ? isAr
+                              ? 'تم فتح نافذة «جوهرة الزاهد» المصغّرة فوق سطح المكتب ✓'
+                              : 'Al-Zahid floating desktop mini window opened ✓'
+                            : isAr
+                              ? 'تعذّر فتح النافذة المصغّرة على هذا المتصفح.'
+                              : 'Could not open floating mini window on this browser.'
+                        );
+                      }}
+                      className="w-full min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <PictureInPicture2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'فتح «جوهرة الزاهد» كنافذة عائمة فوق سطح المكتب'
+                          : 'Open Al-Zahid Floating Mini Window (Desktop)'}
+                      </span>
+                    </button>
+                    {desktopPipNote && (
+                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {desktopPipNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <p className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed pt-0.5">
+                  {isAr
+                    ? 'ملحوظة: على الهاتف يستمر شريط التشغيل السريع على شاشة القفل والإشعارات عند تصغير التطبيق، أما ظهور الدائرة العائمة فوق تطبيقات أندرويد الأخرى بعد إغلاق المتصفح بالكامل فيتفعّل عند إصدار نسخة Android APK.'
+                    : 'Note: On mobile browsers, the OS lock-screen media bar keeps audio shortcuts active when minimized; drawing a floating bubble over other Android apps requires a native Android APK build.'}
+                </p>
+              </div>
+            )}
+          </div>
 
           {inIframe && (
             <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-2.5 flex items-center justify-between gap-2">

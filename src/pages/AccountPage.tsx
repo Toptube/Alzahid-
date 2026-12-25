@@ -13,6 +13,7 @@ import {
   LogOut,
   MailCheck,
   RefreshCw,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   User as UserIcon,
@@ -34,6 +35,7 @@ import { useApp } from '../context/AppContext';
 import { mapAuthErrorMessage, useAuth } from '../context/AuthContext';
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
+import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
 import {
   BIOMETRIC_STATE_CHANGED_EVENT,
   disableBiometricLogin,
@@ -821,6 +823,16 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
         ) : (
         <>
         <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={openPermissionsSetupWizard}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Settings className="w-4 h-4 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] shrink-0" />
+              <span>{isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}</span>
+            </button>
+          </div>
           <div className="space-y-2 text-center">
             <h1 className="font-editorial text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)]">
               {authMode === 'login'
@@ -1361,6 +1373,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                 <span>{isAr ? 'لوحة التحكم الكاملة' : 'Open Admin CMS'}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={openPermissionsSetupWizard}
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Settings className="w-4 h-4 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] shrink-0" />
+              <span>{isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}</span>
+            </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'encyclopedia', slug: 'my-library' })}

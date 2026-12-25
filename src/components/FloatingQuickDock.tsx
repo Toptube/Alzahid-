@@ -3,7 +3,6 @@ import {
   Bell,
   BookOpen,
   CalendarHeart,
-  CircleDot,
   ExternalLink,
   Headphones,
   Home,
@@ -29,6 +28,8 @@ import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { ALL_STATIONS } from '../data/radio/stations';
 import { OFFICIAL_LOGO_AR_SRC, OFFICIAL_LOGO_EN_SRC } from './BrandMark';
 import { openDailyFaithModal } from './home/DailyFaithHeroCard';
+import { TriColorHeartBadge } from './worship/HeartPurificationStage';
+import { openPermissionsSetupWizard } from './WorshipOnboardingModal';
 import {
   getUnifiedRecitersSync,
   hydrateLiveMp3QuranReciters,
@@ -49,6 +50,11 @@ import {
   unlockWorshipBackgroundAudio,
   type WorshipAudioUiState,
 } from '../lib/worshipAudioEngine';
+import {
+  loadZahidOrbPrefs,
+  subscribeZahidOrbPrefs,
+  type ZahidOrbPrefs,
+} from '../lib/zahidOrbSettings';
 import { formatDigits } from '../lib/arabicDigits';
 
 const ORB_POS_STORAGE_KEY = 'zahed_floating_orb_pos_v2';
@@ -306,6 +312,8 @@ export const FloatingQuickDock: React.FC = () => {
     return favs[0] || 'husary';
   });
 
+  const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
+
   const [notifications, setNotifications] = useState<LoggedNotificationItem[]>(() =>
     loadRecentNotifications()
   );
@@ -314,6 +322,7 @@ export const FloatingQuickDock: React.FC = () => {
   useEffect(() => {
     const unsubWorship = subscribeWorshipAudioState(setWorshipState);
     const unsubReciters = subscribeReciterCatalog(() => setCatalogTick((t) => t + 1));
+    const unsubOrbPrefs = subscribeZahidOrbPrefs(setOrbPrefs);
     void hydrateLiveMp3QuranReciters();
 
     const syncNotifs = () => setNotifications(loadRecentNotifications());
@@ -323,6 +332,7 @@ export const FloatingQuickDock: React.FC = () => {
     return () => {
       unsubWorship();
       unsubReciters();
+      unsubOrbPrefs();
       window.removeEventListener('zahed:notification-logged', syncNotifs);
       window.removeEventListener('storage', syncNotifs);
     };
@@ -509,16 +519,22 @@ export const FloatingQuickDock: React.FC = () => {
   );
 
   const getAnchoredXY = useCallback((): { x: number; y: number } => {
-    if (typeof window === 'undefined') return { x: 12, y: 520 };
+    if (typeof window === 'undefined') return { x: 6, y: 520 };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const orbSize = 52;
-    const x = orbPos.side === 'left' ? 10 : Math.max(10, vw - orbSize - 10);
+    const orbSize = 40;
+    const x = orbPos.side === 'left' ? 6 : Math.max(6, vw - orbSize - 6);
     const y = Math.max(76, Math.min(vh - 96, Math.round(orbPos.yRatio * vh)));
     return { x, y };
   }, [orbPos]);
 
-  // SAFE conditional return — strictly AFTER all hooks!
+  // SAFE conditional returns — strictly AFTER all hooks!
+  if (!orbPrefs.enabled) {
+    return null;
+  }
+  if (orbPrefs.visibilityMode === 'background_only' && !activeMode) {
+    return null;
+  }
   const isInsideQuranMushaf = route.view === 'encyclopedia' && route.slug === 'quran';
   if (isInsideQuranMushaf && !activeMode) {
     return null;
@@ -618,7 +634,7 @@ export const FloatingQuickDock: React.FC = () => {
     if (info.moved) {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const nextX = Math.max(6, Math.min(vw - 58, info.originX + dx));
+      const nextX = Math.max(4, Math.min(vw - 44, info.originX + dx));
       const nextY = Math.max(72, Math.min(vh - 88, info.originY + dy));
       setDragCoords({ x: nextX, y: nextY });
     }
@@ -639,7 +655,7 @@ export const FloatingQuickDock: React.FC = () => {
       const vh = window.innerHeight;
       const finalX = dragCoords ? dragCoords.x : info.originX;
       const finalY = dragCoords ? dragCoords.y : info.originY;
-      const snappedSide: 'left' | 'right' = finalX + 26 < vw / 2 ? 'left' : 'right';
+      const snappedSide: 'left' | 'right' = finalX + 20 < vw / 2 ? 'left' : 'right';
       const clampedRatio = Math.max(0.14, Math.min(0.84, finalY / Math.max(1, vh)));
       const nextPos: OrbPosition = { side: snappedSide, yRatio: clampedRatio };
       setOrbPos(nextPos);
@@ -666,13 +682,15 @@ export const FloatingQuickDock: React.FC = () => {
   const anchored = getAnchoredXY();
   const displayX = dragCoords ? dragCoords.x : anchored.x;
   const displayY = dragCoords ? dragCoords.y : anchored.y;
+  // When idle, tuck 50% of the 40px orb outside the screen edge (6px margin + 20px half-orb = 26px shift)
+  // so only its glowing rotating golden rim peeks out cleanly without obstructing any content.
   const tuckShiftPx =
     !isDragging && !expanded && isIdleTucked
       ? orbPos.side === 'left'
-        ? -18
-        : 18
+        ? -26
+        : 26
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.34 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -1021,10 +1039,10 @@ export const FloatingQuickDock: React.FC = () => {
                   onClick={() => {
                     setExpanded(false);
                     setSubPanel('none');
-                    window.dispatchEvent(new Event('zahed:open-worship-onboarding'));
+                    openPermissionsSetupWizard();
                   }}
-                  title={isAr ? 'إعدادات الأذان والإشعارات' : 'Alert Settings'}
-                  aria-label={isAr ? 'إعدادات الأذان والإشعارات' : 'Alert Settings'}
+                  title={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
+                  aria-label={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
                   className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <Settings className="w-4 h-4 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />
@@ -1110,7 +1128,7 @@ export const FloatingQuickDock: React.FC = () => {
               <MoonStar className="w-4.5 h-4.5" />
             </button>
 
-            {/* 3. TASBIH — Deep Jade */}
+            {/* 3. TASBIH & HEART PURIFICATION — Radiant Silver & Gold Heart */}
             <button
               type="button"
               onClick={() => {
@@ -1118,11 +1136,11 @@ export const FloatingQuickDock: React.FC = () => {
                 setSubPanel('none');
                 navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
               }}
-              title={isAr ? 'السبحة الإلكترونية' : 'Misbaha'}
-              aria-label={isAr ? 'السبحة الإلكترونية' : 'Misbaha'}
-              className="w-10 h-10 rounded-full bg-green-600 hover:bg-green-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+              title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
+              aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
+              className="w-10 h-10 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/65 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             >
-              <CircleDot className="w-4.5 h-4.5" />
+              <TriColorHeartBadge className="w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]" />
             </button>
 
             {/* 4. RADIO — Warm Amber */}
@@ -1232,41 +1250,41 @@ export const FloatingQuickDock: React.FC = () => {
           opacity: orbOpacity,
           touchAction: 'none',
         }}
-        className={`fixed z-50 w-[52px] h-[52px] rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
+        className={`fixed z-50 w-10 h-10 rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
           isDragging
-            ? 'scale-105 shadow-[0_14px_34px_rgba(0,0,0,0.42)]'
-            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_10px_26px_rgba(0,0,0,0.34)]'
+            ? 'scale-105 shadow-[0_12px_28px_rgba(0,0,0,0.42)]'
+            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
         }`}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-[3px] rounded-full border-[1.5px] border-dashed border-[#ecd084]/85 animate-[spin_18s_linear_infinite]"
+          className="pointer-events-none absolute -inset-[2.5px] rounded-full border-[1.5px] border-dashed border-[#f2d68a]/90 animate-[spin_18s_linear_infinite]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#d4af37] bg-[radial-gradient(circle_at_30%_25%,#1b634e_0%,#0c3227_68%,#061b15_100%)] shadow-[inset_0_1px_4px_rgba(255,244,200,0.35)]"
+          className="pointer-events-none absolute inset-0 rounded-full border-[1.5px] border-[#d4af37] bg-[radial-gradient(circle_at_30%_25%,#1b634e_0%,#0c3227_68%,#061b15_100%)] shadow-[inset_0_1px_3px_rgba(255,244,200,0.35)]"
         />
 
-        <span className="relative z-10 w-full h-full flex items-center justify-center p-2">
+        <span className="relative z-10 w-full h-full flex items-center justify-center p-1.5">
           <img
             src={logoSrc}
             alt={isAr ? 'جوهرة الزاهد' : 'Al-Zahid Orb'}
             draggable={false}
-            className="w-full h-full object-contain pointer-events-none drop-shadow-[0_1px_4px_rgba(212,175,55,0.55)]"
+            className="w-full h-full object-contain pointer-events-none drop-shadow-[0_1px_3px_rgba(212,175,55,0.55)]"
           />
         </span>
 
         {activeMode && (
           <span
             aria-hidden="true"
-            className="absolute -bottom-0.5 -end-0.5 z-20 w-5 h-5 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] border border-[#08251d] flex items-center justify-center shadow"
+            className="absolute -bottom-0.5 -end-0.5 z-20 w-4 h-4 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] border border-[#08251d] flex items-center justify-center shadow"
           >
             {isAnyLoading ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
+              <Loader2 className="w-2.5 h-2.5 animate-spin" />
             ) : isAnyPlaying ? (
-              <Volume2 className="w-3 h-3" />
+              <Volume2 className="w-2.5 h-2.5" />
             ) : (
-              <Pause className="w-2.5 h-2.5 fill-current" />
+              <Pause className="w-2 h-2 fill-current" />
             )}
           </span>
         )}
@@ -1274,7 +1292,7 @@ export const FloatingQuickDock: React.FC = () => {
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -start-0.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white border border-white/80 text-[10px] font-extrabold flex items-center justify-center tabular-nums shadow"
+            className="absolute -top-1 -start-0.5 z-20 min-w-[15px] h-[15px] px-0.5 rounded-full bg-rose-600 text-white border border-white/80 text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
