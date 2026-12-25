@@ -20,6 +20,18 @@ import type {
 } from '../types/zahed';
 import { SmartVideoPlayer } from './SmartVideoPlayer';
 
+function sanitizeSafeImageUrl(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
 function renderButtonIcon(icon: CmsButtonIcon, lang: Language) {
   switch (icon) {
     case 'arrow':
@@ -146,9 +158,9 @@ export const CmsBlocksRenderer: React.FC<CmsBlocksRendererProps> = ({
                     {body}
                   </p>
                 )}
-                {block.imageUrl && (
+                {sanitizeSafeImageUrl(block.imageUrl) && (
                   <img
-                    src={block.imageUrl}
+                    src={sanitizeSafeImageUrl(block.imageUrl)}
                     alt={pick(block.imageAltAr, block.imageAltEn) || heading}
                     referrerPolicy="no-referrer"
                     className="w-full max-h-80 object-cover rounded-xl border border-[var(--border-hairline)]"
@@ -207,9 +219,9 @@ export const CmsBlocksRenderer: React.FC<CmsBlocksRendererProps> = ({
                 key={block.id}
                 className={`rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-3 ${sizeClass} ${alignClass}`}
               >
-                {block.imageUrl ? (
+                {sanitizeSafeImageUrl(block.imageUrl) ? (
                   <img
-                    src={block.imageUrl}
+                    src={sanitizeSafeImageUrl(block.imageUrl)}
                     alt={pick(block.imageAltAr, block.imageAltEn) || heading}
                     referrerPolicy="no-referrer"
                     className="w-full rounded-xl object-cover max-h-[520px]"
@@ -247,9 +259,9 @@ export const CmsBlocksRenderer: React.FC<CmsBlocksRendererProps> = ({
                       key={item.id}
                       className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
                     >
-                      {item.url && (
+                      {sanitizeSafeImageUrl(item.url) && (
                         <img
-                          src={item.url}
+                          src={sanitizeSafeImageUrl(item.url)}
                           alt={pick(item.captionAr, item.captionEn)}
                           referrerPolicy="no-referrer"
                           className="w-full h-48 object-cover"

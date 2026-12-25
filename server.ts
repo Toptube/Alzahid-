@@ -664,29 +664,42 @@ async function fetchWithConnectTimeout(
   if (clientSignal.aborted) connectAc.abort();
   else clientSignal.addEventListener('abort', onClientAbort, { once: true });
   try {
-    const response = await fetch(url, {
-      ...rest,
-      signal: connectAc.signal,
-      redirect: 'follow',
-    });
-    clearTimeout(timer);
-    if (response.url) {
-      try {
-        const finalUrl = new URL(response.url);
+    let currentUrl = url;
+    for (let hop = 0; hop < 5; hop++) {
+      const parsedHop = new URL(currentUrl);
+      if (
+        (parsedHop.protocol !== 'https:' && parsedHop.protocol !== 'http:') ||
+        isPrivateOrLoopbackHost(parsedHop.hostname)
+      ) {
+        throw new Error('Blocked redirect destination');
+      }
+      const response = await fetch(currentUrl, {
+        ...rest,
+        signal: connectAc.signal,
+        redirect: 'manual',
+      });
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.headers.get('location')
+      ) {
+        const loc = response.headers.get('location')!;
+        await response.body?.cancel().catch(() => {});
+        const nextUrl = new URL(loc, currentUrl);
         if (
-          (finalUrl.protocol !== 'https:' && finalUrl.protocol !== 'http:') ||
-          isPrivateOrLoopbackHost(finalUrl.hostname)
+          (nextUrl.protocol !== 'https:' && nextUrl.protocol !== 'http:') ||
+          isPrivateOrLoopbackHost(nextUrl.hostname)
         ) {
-          await response.body?.cancel().catch(() => {});
           throw new Error('Blocked redirect destination');
         }
-      } catch (e) {
-        if (e instanceof Error && e.message === 'Blocked redirect destination') {
-          throw e;
-        }
+        currentUrl = nextUrl.href;
+        continue;
       }
+      clearTimeout(timer);
+      return response;
     }
-    return response;
+    clearTimeout(timer);
+    throw new Error('Too many redirects');
   } catch (err) {
     clearTimeout(timer);
     throw err;
@@ -1855,7 +1868,100 @@ async function resolveMasterArchivePage(
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   const PORT = Number(process.env.PORT) || 3000;
+
+  // Security Shield 1: Block direct HTTP access to dotfiles, local secret stores, and server source files
+  const BLOCKED_SERVER_PATHS_RE =
+    /^\/(?:server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts)$/i;
+  app.use((req, res, next) => {
+    let decodedPath = req.path;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      res.status(400).send('Bad Request');
+      return;
+    }
+    const normalized = decodedPath.replace(/\\/g, '/');
+    const isViteDepsPath = normalized.startsWith('/node_modules/.vite/');
+    const segments = normalized.split('/').filter(Boolean);
+    const touchesDotfile =
+      !isViteDepsPath &&
+      segments.some((seg, idx) => seg.startsWith('.') && !(idx === 0 && seg === '.well-known'));
+    if (
+      touchesDotfile ||
+      normalized.includes('..') ||
+      BLOCKED_SERVER_PATHS_RE.test(normalized)
+    ) {
+      res.status(404).setHeader('Content-Type', 'text/plain; charset=utf-8').send('Not Found');
+      return;
+    }
+    next();
+  });
+
+  // Security Shield 2: Defensive HTTP headers (preserves iframe preview & Firebase Google popup auth)
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader(
+      'Permissions-Policy',
+      'geolocation=*, accelerometer=*, gyroscope=*, magnetometer=*'
+    );
+    if (req.path.startsWith('/node_modules/.vite/deps/') && req.query.v) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+    next();
+  });
+
+  // Security Shield 3: Per-IP API Rate Limiter (prevents bots from draining AI/TTS/Push quotas)
+  const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
+  const RATE_WINDOW_MS = 60_000;
+  const EXPENSIVE_API_RE =
+    /^\/api\/(?:rafiqi-chat|rafiqi-understand|translate-batch|quran\/verse-meaning|quran\/recitation-audit|transcribe-stream|verify-recitation)/;
+  const MEDIUM_API_RE =
+    /^\/api\/(?:tts|reverse-geocode|push\/subscribe|push\/unsubscribe)/;
+
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/health') {
+      next();
+      return;
+    }
+    const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+    const fullPath = req.originalUrl.split('?')[0] || req.path;
+    const tier = EXPENSIVE_API_RE.test(fullPath)
+      ? 'ai'
+      : MEDIUM_API_RE.test(fullPath)
+        ? 'med'
+        : 'gen';
+    const maxReq = tier === 'ai' ? 45 : tier === 'med' ? 40 : 180;
+    const key = `${tier}:${clientIp}`;
+    const now = Date.now();
+
+    if (apiRateBuckets.size > 5000) {
+      for (const [k, v] of apiRateBuckets.entries()) {
+        if (v.resetAt <= now) apiRateBuckets.delete(k);
+      }
+      if (apiRateBuckets.size > 5000) apiRateBuckets.clear();
+    }
+
+    const bucket = apiRateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      apiRateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+      next();
+      return;
+    }
+    if (bucket.count >= maxReq) {
+      const retrySec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retrySec));
+      res.status(429).json({ ok: false, error: 'Too many requests, please wait a moment.' });
+      return;
+    }
+    bucket.count += 1;
+    next();
+  });
 
   // Enable gzip/deflate compression for all text, JS, CSS, JSON, HTML & SVG responses
   app.use(
@@ -1872,18 +1978,6 @@ async function startServer() {
       },
     })
   );
-
-  // Cache content-hashed Vite pre-bundled deps & explicitly allow GPS + Compass sensors
-  app.use((req, res, next) => {
-    res.setHeader(
-      'Permissions-Policy',
-      'geolocation=*, accelerometer=*, gyroscope=*, magnetometer=*'
-    );
-    if (req.path.startsWith('/node_modules/.vite/deps/') && req.query.v) {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    }
-    next();
-  });
 
   // 0. Instant Health Check Endpoint (always responds immediately on port 3000)
   app.get('/api/health', (_req, res) => {

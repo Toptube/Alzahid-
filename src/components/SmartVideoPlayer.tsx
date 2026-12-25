@@ -20,6 +20,9 @@ export function parseVideoUrl(rawUrl: string): ParsedVideo {
 
   try {
     const url = new URL(cleaned);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return { provider: 'unknown', embedUrl: '', isVertical: false };
+    }
     const host = url.hostname.replace(/^www\./, '').toLowerCase();
 
     // YouTube Shorts

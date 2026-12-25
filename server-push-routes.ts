@@ -291,6 +291,50 @@ function isBlockedPrivateHost(hostname: string): boolean {
   return false;
 }
 
+const ALLOWED_PUSH_SERVICE_HOSTS = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+  'web.push.apple.com',
+  'notify.windows.com',
+  'push.api.opera.com',
+  'push.samsungosp.com',
+];
+
+function isAllowedPushServiceHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase().trim();
+  if (!lower || isBlockedPrivateHost(lower)) return false;
+  return ALLOWED_PUSH_SERVICE_HOSTS.some(
+    (allowed) => lower === allowed || lower.endsWith(`.${allowed}`)
+  );
+}
+
+const SUB_WRITE_RATE_LIMIT = new Map<string, { count: number; resetAt: number }>();
+const SUB_WRITE_WINDOW_MS = 10 * 60 * 1000;
+const SUB_WRITE_MAX_PER_WINDOW = 20;
+
+function checkSubWriteRateLimit(req: Request): boolean {
+  const ip = (req.ip || req.socket?.remoteAddress || 'unknown').slice(0, 64);
+  const now = Date.now();
+  if (SUB_WRITE_RATE_LIMIT.size > 2000) {
+    for (const [k, v] of SUB_WRITE_RATE_LIMIT.entries()) {
+      if (v.resetAt <= now) SUB_WRITE_RATE_LIMIT.delete(k);
+    }
+    if (SUB_WRITE_RATE_LIMIT.size > 2000) SUB_WRITE_RATE_LIMIT.clear();
+  }
+  const bucket = SUB_WRITE_RATE_LIMIT.get(ip);
+  if (!bucket || bucket.resetAt <= now) {
+    SUB_WRITE_RATE_LIMIT.set(ip, { count: 1, resetAt: now + SUB_WRITE_WINDOW_MS });
+    return true;
+  }
+  if (bucket.count >= SUB_WRITE_MAX_PER_WINDOW) {
+    return false;
+  }
+  bucket.count += 1;
+  return true;
+}
+
 function validatePushSubscription(raw: unknown): webpush.PushSubscription | null {
   if (!raw || typeof raw !== 'object') return null;
   const sub = raw as {
@@ -304,7 +348,12 @@ function validatePushSubscription(raw: unknown): webpush.PushSubscription | null
   } catch {
     return null;
   }
-  if (parsedUrl.protocol !== 'https:' || isBlockedPrivateHost(parsedUrl.hostname)) {
+  if (
+    parsedUrl.protocol !== 'https:' ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    !isAllowedPushServiceHost(parsedUrl.hostname)
+  ) {
     return null;
   }
   const p256dh = typeof sub.keys?.p256dh === 'string' ? sub.keys.p256dh.trim() : '';
@@ -382,6 +431,10 @@ export function registerPrayerPushRoutes(app: Express): void {
 
   // 2. Register or refresh a device push subscription (+ optional upcoming 30-day prayer timestamps)
   app.post('/api/push/subscribe', jsonBody, (req: Request, res: Response) => {
+    if (!checkSubWriteRateLimit(req)) {
+      res.status(429).json({ ok: false, error: 'Too many subscription requests' });
+      return;
+    }
     const subscription = validatePushSubscription(req.body?.subscription);
     if (!subscription) {
       res.status(400).json({ ok: false, error: 'Invalid push subscription' });
@@ -595,6 +648,10 @@ export function registerPrayerPushRoutes(app: Express): void {
 
   // 6. Unsubscribe a device cleanly
   app.post('/api/push/unsubscribe', jsonBody, (req: Request, res: Response) => {
+    if (!checkSubWriteRateLimit(req)) {
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
     const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
     if (!endpoint || endpoint.length > 1000) {
       res.status(400).json({ ok: false });
