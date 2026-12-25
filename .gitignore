@@ -10,3 +10,9 @@ coverage/
 .zahed-vapid-keys.json
 .zahed-push-subscriptions.json
 .zahed-push-broadcasts.json
+android/build/
+android/.gradle/
+android/app/build/
+android/local.properties
+apk-output/
+

@@ -9,6 +9,10 @@ import {
   type SavedPrayerLocation,
 } from './prayerTimesService';
 import type { PrayerAlertKey, WorshipPreferences } from './worshipAudioEngine';
+import {
+  isNativeAndroidApk,
+  syncAllNativeAndroidWorshipAlerts,
+} from './nativeAndroidAdhanBridge';
 
 export interface ScheduledPrayerPushEvent {
   id: string;
@@ -180,6 +184,12 @@ export async function sync30DayPrayerScheduleToSw(
     }
   } catch {
     // ignore
+  }
+
+  // When running inside the Native Android APK, schedule ALL exact OS-level offline alerts
+  // (5 Adhan prayers + Iqamah + Morning/Evening/Post-Prayer Adhkar + Ramadan/Fasting alerts)
+  if (isNativeAndroidApk()) {
+    await syncAllNativeAndroidWorshipAlerts(loc, prefs, isAr);
   }
 
   return events.length;

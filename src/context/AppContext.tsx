@@ -475,6 +475,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [navigate]
   );
 
+  useEffect(() => {
+    const onNativeNav = (ev: Event) => {
+      const routePath = (ev as CustomEvent<{ route?: string }>).detail?.route;
+      if (typeof routePath === 'string' && routePath.startsWith('/')) {
+        navigateByHref(routePath);
+      }
+    };
+    window.addEventListener('zahed:native-navigate', onNativeNav);
+    return () => window.removeEventListener('zahed:native-navigate', onNativeNav);
+  }, [navigateByHref]);
+
   const canGoBack = navHistory.index > 0 || route.view !== 'home';
   const canGoForward = navHistory.index < navHistory.stack.length - 1;
 

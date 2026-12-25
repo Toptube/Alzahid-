@@ -1,0 +1,573 @@
+/**
+ * Al-Zahid Full Native Android APK Bridge (Capacitor)
+ * ---------------------------------------------------
+ * - Active ONLY when running inside the compiled Native Android APK (`Capacitor.isNativePlatform()`).
+ * - Uses dynamic imports so Web/PWA boot bundle stays 0 KB heavier.
+ * - Capabilities on Native Android APK:
+ *   1. Schedules ALL offline exact alerts across 4 Android OS channels:
+ *      - 5 Daily Adhan prayers (with bundled offline `adhan.mp3` & `adhan_fajr.mp3`)
+ *      - Iqamah alerts per prayer
+ *      - Morning Adhkar, Evening Adhkar & Post-Prayer Adhkar alerts
+ *      - Ramadan & Active Fasting alerts (Pre-Maghrib Quran, Iftar Cannon, Suhoor, Imsak Cannon)
+ *   2. Controls real Android Foreground Media Playback Service (`ZahedBackgroundAudioService`)
+ *      so Quran recitation, Radio, and Adhkar continue seamlessly when screen locks.
+ *   3. Controls real Android System Overlay (`ZahedFloatingJewelService` / `SYSTEM_ALERT_WINDOW`)
+ *      to show «جوهرة الزاهد» above ALL Android apps even when Al-Zahid is closed.
+ *   4. Queries & requests real Android OS permissions (Notifications, Exact Alarms,
+ *      Battery Optimization Exemption, Display Over Other Apps).
+ */
+
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import {
+  calculatePrayerTimesOffline,
+  resolveActivePrayerContext,
+  type SavedPrayerLocation,
+} from './prayerTimesService';
+import { getHijriFastingStatus } from './ramadanFastingEngine';
+import type { PrayerAlertKey, WorshipPreferences } from './worshipAudioEngine';
+
+const ADHAN_CHANNEL_ID = 'alzahid_adhan_v1';
+const FAJR_CHANNEL_ID = 'alzahid_adhan_fajr_v1';
+const IQAMAH_CHANNEL_ID = 'alzahid_iqamah_v1';
+const ADHKAR_CHANNEL_ID = 'alzahid_adhkar_v1';
+const NATIVE_ALERT_ID_BASE = 41000;
+const MAX_ANDROID_PENDING_ALARMS = 54; // Safe across Samsung / Xiaomi / Huawei / Pixel OEM limits
+
+export interface NativeAndroidStatus {
+  notifications: boolean;
+  exactAlarms: boolean;
+  batteryOptimizationIgnored: boolean;
+  overlayPermission: boolean;
+  backgroundServiceRunning: boolean;
+  floatingJewelRunning: boolean;
+}
+
+interface ZahedNativePluginInterface {
+  getPermissionsStatus(): Promise<NativeAndroidStatus>;
+  requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
+  requestExactAlarmPermission(): Promise<{ ok: boolean }>;
+  requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
+  startBackgroundService(opts?: { title?: string; body?: string }): Promise<{ ok: boolean }>;
+  stopBackgroundService(): Promise<{ ok: boolean }>;
+  showFloatingJewel(): Promise<{ ok: boolean; needsPermission?: boolean }>;
+  hideFloatingJewel(): Promise<{ ok: boolean }>;
+  consumePendingRoute(): Promise<{ route: string }>;
+}
+
+const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
+
+export function isNativeAndroidApk(): boolean {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export async function getNativeAndroidStatus(): Promise<NativeAndroidStatus | null> {
+  if (!isNativeAndroidApk()) return null;
+  try {
+    return await ZahedNative.getPermissionsStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function requestNativeBatteryExemption(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.requestBatteryOptimizationExemption();
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestNativeExactAlarmPermission(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.requestExactAlarmPermission();
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestNativeOverlayPermission(): Promise<{
+  granted: boolean;
+  openedSettings: boolean;
+}> {
+  if (!isNativeAndroidApk()) return { granted: false, openedSettings: false };
+  try {
+    return await ZahedNative.requestOverlayPermission();
+  } catch {
+    return { granted: false, openedSettings: false };
+  }
+}
+
+export async function setNativeBackgroundAudioService(
+  enabled: boolean,
+  meta?: { title?: string; body?: string }
+): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    if (enabled) {
+      const res = await ZahedNative.startBackgroundService(meta || {});
+      return Boolean(res?.ok);
+    }
+    const res = await ZahedNative.stopBackgroundService();
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function setNativeFloatingJewel(
+  enabled: boolean
+): Promise<{ ok: boolean; needsPermission?: boolean }> {
+  if (!isNativeAndroidApk()) return { ok: false };
+  try {
+    if (enabled) {
+      return await ZahedNative.showFloatingJewel();
+    }
+    const res = await ZahedNative.hideFloatingJewel();
+    return { ok: Boolean(res?.ok) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function consumePendingNativeRoute(): Promise<string> {
+  if (!isNativeAndroidApk()) return '';
+  try {
+    const res = await ZahedNative.consumePendingRoute();
+    return typeof res?.route === 'string' ? res.route.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function ensureAllNativeChannelsAndPermission(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    let perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      perm = await LocalNotifications.requestPermissions();
+    }
+    if (perm.display !== 'granted') {
+      return false;
+    }
+
+    await LocalNotifications.createChannel({
+      id: ADHAN_CHANNEL_ID,
+      name: 'أذان الصلوات — موسوعة الزاهد',
+      description: 'تنبيهات الأذان المجدولة بصوت الأذان الكامل دون إنترنت',
+      importance: 5,
+      visibility: 1,
+      sound: 'adhan.mp3',
+      vibration: true,
+      lights: true,
+      lightColor: '#C89B3C',
+    });
+
+    await LocalNotifications.createChannel({
+      id: FAJR_CHANNEL_ID,
+      name: 'أذان الفجر — موسوعة الزاهد',
+      description: 'تنبيه أذان الفجر المجدول بصوت أذان الفجر دون إنترنت',
+      importance: 5,
+      visibility: 1,
+      sound: 'adhan_fajr.mp3',
+      vibration: true,
+      lights: true,
+      lightColor: '#C89B3C',
+    });
+
+    await LocalNotifications.createChannel({
+      id: IQAMAH_CHANNEL_ID,
+      name: 'الإقامة — موسوعة الزاهد',
+      description: 'تنبيهات إقامة الصلاة بعد الأذان',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#C89B3C',
+    });
+
+    await LocalNotifications.createChannel({
+      id: ADHKAR_CHANNEL_ID,
+      name: 'الأذكار والصيام — موسوعة الزاهد',
+      description: 'تنبيهات أذكار الصباح والمساء وما بعد الصلاة وتنبيهات الصيام ورمضان',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#10B981',
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseHhMmToMinutes(hhmm: string): number | null {
+  const parts = (hhmm || '').split(':');
+  if (parts.length !== 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+const PRAYER_NAMES: Record<PrayerAlertKey, { ar: string; en: string }> = {
+  fajr: { ar: 'الفجر', en: 'Fajr' },
+  dhuhr: { ar: 'الظهر', en: 'Dhuhr' },
+  asr: { ar: 'العصر', en: 'Asr' },
+  maghrib: { ar: 'المغرب', en: 'Maghrib' },
+  isha: { ar: 'العشاء', en: 'Isha' },
+};
+
+interface NativeWorshipAlertItem {
+  fireAtMs: number;
+  title: string;
+  body: string;
+  channelId: string;
+  sound?: string;
+  kind: 'adhan' | 'iqamah' | 'morning_adhkar' | 'evening_adhkar' | 'post_prayer_adhkar' | 'ramadan';
+  prayerKey?: PrayerAlertKey;
+  route: string;
+}
+
+/**
+ * Schedules ALL upcoming offline worship alerts directly in Android OS AlarmManager:
+ * - 5 Daily Adhan prayers (bundled offline Adhan sound)
+ * - Iqamah alerts
+ * - Morning & Evening Adhkar
+ * - Post-Prayer Adhkar
+ * - Ramadan & active Fasting Day reminders (Suhoor, Imsak, Pre-Maghrib Quran, Iftar)
+ */
+export async function syncAllNativeAndroidWorshipAlerts(
+  loc: SavedPrayerLocation,
+  prefs: WorshipPreferences,
+  isAr: boolean
+): Promise<number> {
+  if (!isNativeAndroidApk()) return 0;
+
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const pending = await LocalNotifications.getPending();
+    const existingIds = (pending.notifications || [])
+      .filter((n) => n.id >= NATIVE_ALERT_ID_BASE && n.id < NATIVE_ALERT_ID_BASE + 800)
+      .map((n) => ({ id: n.id }));
+
+    if (existingIds.length > 0) {
+      await LocalNotifications.cancel({ notifications: existingIds });
+    }
+
+    const granted = await ensureAllNativeChannelsAndPermission();
+    if (!granted) return 0;
+
+    const now = new Date();
+    const nowMs = now.getTime();
+    const keys: PrayerAlertKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    const allAlerts: NativeWorshipAlertItem[] = [];
+
+    // Compute next 10 days of all enabled worship schedules, then pick nearest 54 exact OS alarms
+    for (let offsetDay = 0; offsetDay < 10; offsetDay += 1) {
+      const targetDate = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + offsetDay,
+        12,
+        0,
+        0
+      );
+      const ctx = resolveActivePrayerContext(loc, targetDate);
+      const sched = calculatePrayerTimesOffline(
+        targetDate,
+        ctx.lat,
+        ctx.lng,
+        ctx.tzOffset,
+        ctx.method,
+        ctx.asrSchool
+      );
+      const midnightUtcMs =
+        Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 0, 0, 0) -
+        ctx.tzOffset * 3600 * 1000;
+
+      const pushIfFuture = (item: NativeWorshipAlertItem) => {
+        if (item.fireAtMs > nowMs + 5_000) {
+          allAlerts.push(item);
+        }
+      };
+
+      // 1. Adhan + Iqamah + Post-Prayer Adhkar
+      for (const k of keys) {
+        if (prefs.enabledPrayers[k] === false) continue;
+        const prayerMin = Math.round(sched[k] * 60);
+        const adhanMs = midnightUtcMs + prayerMin * 60 * 1000;
+        const pLabel = PRAYER_NAMES[k];
+
+        if (prefs.adhanEnabled) {
+          const isFajr = k === 'fajr';
+          pushIfFuture({
+            fireAtMs: adhanMs,
+            title: isAr
+              ? isFajr
+                ? 'حان الآن أذان الفجر'
+                : `حان الآن أذان صلاة ${pLabel.ar}`
+              : `Time for ${pLabel.en} Prayer`,
+            body: isAr
+              ? isFajr
+                ? `الصلاة خير من النوم — ${ctx.cityLabelAr}`
+                : `حيّ على الصلاة، حيّ على الفلاح — ${ctx.cityLabelAr}`
+              : `It is time for ${pLabel.en} in ${ctx.cityLabelEn}`,
+            channelId: isFajr ? FAJR_CHANNEL_ID : ADHAN_CHANNEL_ID,
+            sound: isFajr ? 'adhan_fajr.mp3' : 'adhan.mp3',
+            kind: 'adhan',
+            prayerKey: k,
+            route: '/adhkar/prayer',
+          });
+        }
+
+        const iqamahOffset = prefs.iqamahMinutes?.[k] ?? 15;
+        if (prefs.iqamahMode !== 'silent') {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + (prayerMin + iqamahOffset) * 60 * 1000,
+            title: isAr ? `إقامة صلاة ${pLabel.ar}` : `${pLabel.en} Iqamah`,
+            body: isAr
+              ? `حان الآن موعد إقامة صلاة ${pLabel.ar} — قد قامت الصلاة`
+              : `Time for ${pLabel.en} Iqamah`,
+            channelId: IQAMAH_CHANNEL_ID,
+            kind: 'iqamah',
+            prayerKey: k,
+            route: '/adhkar/prayer',
+          });
+        }
+
+        if (prefs.postPrayerAdhkarAuto) {
+          const postDelay = prefs.postPrayerAdhkarDelayMin ?? 12;
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + (prayerMin + iqamahOffset + postDelay) * 60 * 1000,
+            title: isAr ? `أذكار ما بعد صلاة ${pLabel.ar}` : `Post-${pLabel.en} Adhkar`,
+            body: isAr
+              ? 'اضغط للاستماع وقراءة أذكار ما بعد الصلاة'
+              : 'Tap to listen and recite post-prayer Adhkar',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'post_prayer_adhkar',
+            prayerKey: k,
+            route: '/adhkar/adhkar-daily',
+          });
+        }
+      }
+
+      // 2. Morning Adhkar
+      if (prefs.morningAdhkarMode !== 'off') {
+        const morningMin =
+          prefs.morningAdhkarMode === 'auto_after_fajr'
+            ? Math.round(sched.fajr * 60) + 35
+            : parseHhMmToMinutes(prefs.morningAdhkarTime);
+        if (morningMin !== null) {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + morningMin * 60 * 1000,
+            title: isAr ? 'حان الآن وقت أذكار الصباح' : 'Time for Morning Adhkar',
+            body: isAr
+              ? prefs.includeYasinInMorning
+                ? 'ابدأ يومك بأذكار الصباح وسورة يس — اضغط للتشغيل'
+                : 'ابدأ يومك بأذكار الصباح الكاملة — اضغط للتشغيل'
+              : 'Start your morning with authentic Adhkar',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'morning_adhkar',
+            route: '/adhkar/adhkar-daily',
+          });
+        }
+      }
+
+      // 3. Evening Adhkar
+      if (prefs.eveningAdhkarMode !== 'off') {
+        const eveningMin =
+          prefs.eveningAdhkarMode === 'auto_after_asr'
+            ? Math.round(sched.asr * 60) + 30
+            : prefs.eveningAdhkarMode === 'auto_after_isha'
+              ? Math.round(sched.isha * 60) + 30
+              : parseHhMmToMinutes(prefs.eveningAdhkarTime);
+        if (eveningMin !== null) {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + eveningMin * 60 * 1000,
+            title: isAr ? 'حان الآن وقت أذكار المساء' : 'Time for Evening Adhkar',
+            body: isAr
+              ? 'حصّن مساءك بأذكار المساء الكاملة — اضغط للتشغيل'
+              : 'Recite and listen to Evening Adhkar',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'evening_adhkar',
+            route: '/adhkar/adhkar-daily',
+          });
+        }
+      }
+
+      // 4. Ramadan & Active Fasting Day Alerts
+      const fasting = getHijriFastingStatus(targetDate, prefs.manualFastingTodayDate);
+      if (fasting.isFastingDayActive) {
+        const maghribMin = Math.round(sched.maghrib * 60);
+        const fajrMin = Math.round(sched.fajr * 60);
+
+        if (prefs.ramadanPreMaghribEnabled) {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + (maghribMin - 10) * 60 * 1000,
+            title: isAr ? 'قرآن ما قبل المغرب — بقي ١٠ دقائق على الإفطار' : 'Pre-Maghrib Quran (10 min)',
+            body: isAr ? 'استمع لتلاوة ما قبل الإفطار والدعاء المستجاب' : 'Listen to pre-Iftar Quran recitation',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'ramadan',
+            route: '/adhkar/prayer',
+          });
+        }
+        if (prefs.ramadanIftarCannonEnabled) {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + maghribMin * 60 * 1000 - 12_000,
+            title: isAr ? 'مدفع الإفطار.. اضرب! تقبّل الله صيامكم' : 'Iftar Time — Maghrib',
+            body: isAr
+              ? 'ذهب الظمأ وابتلّت العروق وثبت الأجر إن شاء الله'
+              : 'May Allah accept your fasting',
+            channelId: ADHAN_CHANNEL_ID,
+            kind: 'ramadan',
+            route: '/adhkar/prayer',
+          });
+        }
+        if (prefs.ramadanSuhoorImsakEnabled) {
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + Math.max(0, fajrMin - 45) * 60 * 1000,
+            title: isAr ? 'وقت السحور المبارك' : 'Blessed Suhoor Time',
+            body: isAr
+              ? '«تسحروا فإن في السحور بركة» — بقي ٤٥ دقيقة على الفجر'
+              : '45 minutes remaining until Fajr',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'ramadan',
+            route: '/adhkar/prayer',
+          });
+          pushIfFuture({
+            fireAtMs: midnightUtcMs + Math.max(0, fajrMin - 10) * 60 * 1000,
+            title: isAr ? 'مدفع الإمساك — بقي ١٠ دقائق على الفجر' : 'Imsak Alert (10 min before Fajr)',
+            body: isAr ? 'استعد للإمساك وصلاة الفجر' : 'Prepare for Fajr prayer',
+            channelId: ADHKAR_CHANNEL_ID,
+            kind: 'ramadan',
+            route: '/adhkar/prayer',
+          });
+        }
+      }
+    }
+
+    allAlerts.sort((a, b) => a.fireAtMs - b.fireAtMs);
+    const batch = allAlerts.slice(0, MAX_ANDROID_PENDING_ALARMS);
+    if (batch.length === 0) return 0;
+
+    await LocalNotifications.schedule({
+      notifications: batch.map((ev, idx) => ({
+        id: NATIVE_ALERT_ID_BASE + idx,
+        title: ev.title,
+        body: ev.body,
+        channelId: ev.channelId,
+        sound: ev.sound,
+        smallIcon: 'ic_stat_zahed',
+        iconColor: '#C89B3C',
+        schedule: {
+          at: new Date(ev.fireAtMs),
+          allowWhileIdle: true,
+        },
+        extra: {
+          kind: ev.kind,
+          prayerKey: ev.prayerKey || '',
+          route: ev.route,
+        },
+      })),
+    });
+
+    return batch.length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Registers native Android listeners for:
+ * - Tapping any scheduled Adhan / Iqamah / Adhkar / Ramadan notification
+ * - Tapping any shortcut on the native floating «جوهرة الزاهد» overlay above other apps
+ * - App resume (re-syncs schedules & pending routes)
+ * - Hardware Android Back button navigation
+ */
+export async function initNativeAndroidBridgeListeners(callbacks: {
+  onNotificationTapped: (payload: { kind: string; prayerKey?: string; route?: string }) => void;
+  onNativeRouteRequested: (route: string) => void;
+  onAppResumed: () => void;
+}): Promise<() => void> {
+  if (!isNativeAndroidApk()) {
+    return () => {};
+  }
+
+  const cleanups: Array<() => void> = [];
+
+  // Check if the app was launched via a shortcut on the floating Al-Zahid Jewel
+  const initialRoute = await consumePendingNativeRoute();
+  if (initialRoute) {
+    callbacks.onNativeRouteRequested(initialRoute);
+  }
+
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const actionHandle = await LocalNotifications.addListener(
+      'localNotificationActionPerformed',
+      (action) => {
+        const extra = (action.notification?.extra || {}) as {
+          kind?: string;
+          prayerKey?: string;
+          route?: string;
+        };
+        callbacks.onNotificationTapped({
+          kind: extra.kind || 'adhan',
+          prayerKey: extra.prayerKey,
+          route: extra.route,
+        });
+      }
+    );
+    cleanups.push(() => {
+      void actionHandle.remove();
+    });
+  } catch {
+    // ignore listener errors
+  }
+
+  try {
+    const { App } = await import('@capacitor/app');
+    const resumeHandle = await App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        void consumePendingNativeRoute().then((route) => {
+          if (route) callbacks.onNativeRouteRequested(route);
+        });
+        callbacks.onAppResumed();
+      }
+    });
+    const backHandle = await App.addListener('backButton', ({ canGoBack }) => {
+      if (canGoBack && window.history.length > 1) {
+        window.history.back();
+      } else {
+        void App.minimizeApp();
+      }
+    });
+    cleanups.push(() => {
+      void resumeHandle.remove();
+      void backHandle.remove();
+    });
+  } catch {
+    // ignore listener errors
+  }
+
+  return () => {
+    for (const fn of cleanups) {
+      try {
+        fn();
+      } catch {
+        // ignore
+      }
+    }
+  };
+}

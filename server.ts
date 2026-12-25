@@ -1874,7 +1874,7 @@ async function startServer() {
 
   // Security Shield 1: Block direct HTTP access to dotfiles, local secret stores, and server source files
   const BLOCKED_SERVER_PATHS_RE =
-    /^\/(?:server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts)$/i;
+    /^\/(?:server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts|capacitor\.config\.json|scripts\/|android\/)/i;
   app.use((req, res, next) => {
     let decodedPath = req.path;
     try {

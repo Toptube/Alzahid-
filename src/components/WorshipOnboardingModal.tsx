@@ -65,6 +65,17 @@ import {
   supportsDesktopFloatingOrb,
   type ZahidOrbPrefs,
 } from '../lib/zahidOrbSettings';
+import {
+  getNativeAndroidStatus,
+  isNativeAndroidApk,
+  requestNativeBatteryExemption,
+  requestNativeExactAlarmPermission,
+  requestNativeOverlayPermission,
+  setNativeBackgroundAudioService,
+  setNativeFloatingJewel,
+  syncAllNativeAndroidWorshipAlerts,
+  type NativeAndroidStatus,
+} from '../lib/nativeAndroidAdhanBridge';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
 
@@ -128,6 +139,30 @@ export const WorshipOnboardingModal: React.FC = () => {
   // 4. Biometrics
   const [bioStatus, setBioStatus] = useState<StepStatus>('idle');
   const [bioDetail, setBioDetail] = useState<string>('');
+
+  // 5. Native Android APK Permissions & Services Status (active ONLY inside compiled Android APK)
+  const isNativeApk = isNativeAndroidApk();
+  const [nativeStatus, setNativeStatus] = useState<NativeAndroidStatus | null>(null);
+  const [nativeNote, setNativeNote] = useState<string | null>(null);
+
+  const refreshNativeStatus = () => {
+    if (!isNativeApk) return;
+    void getNativeAndroidStatus().then((st) => {
+      if (st) setNativeStatus(st);
+    });
+  };
+
+  useEffect(() => {
+    if (!open || !isNativeApk) return;
+    refreshNativeStatus();
+    const onFocus = () => refreshNativeStatus();
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [open, isNativeApk]);
 
   const filteredCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -350,6 +385,29 @@ export const WorshipOnboardingModal: React.FC = () => {
     void requestWorshipWakeLock();
     void enableBackgroundWorkerAndNotifications();
     void cacheAdhanVoiceOffline(nextPrefs.adhanVoiceId);
+
+    if (isNativeApk) {
+      const savedLoc = loadSavedPrayerLocation();
+      await setNativeBackgroundAudioService(true);
+      const scheduledNative = await syncAllNativeAndroidWorshipAlerts(savedLoc, nextPrefs, isAr);
+      const st = await getNativeAndroidStatus();
+      if (st) {
+        setNativeStatus(st);
+        if (!st.exactAlarms) {
+          await requestNativeExactAlarmPermission();
+        }
+        if (!st.batteryOptimizationIgnored) {
+          await requestNativeBatteryExemption();
+        }
+      }
+      setBgStatus('done');
+      setBgDetail(
+        isAr
+          ? `تم تشغيل خدمة الخلفية وجدولة ${scheduledNative} تنبيهاً (الأذان والإقامة والأذكار) بدون إنترنت ✓`
+          : `Native background service active & ${scheduledNative} offline alerts scheduled ✓`
+      );
+      return;
+    }
 
     let notifPerm: NotificationPermission | 'unsupported' = 'unsupported';
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -843,6 +901,160 @@ export const WorshipOnboardingModal: React.FC = () => {
                       </p>
                     )}
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* Real Native Android APK Controls: Overlay above all apps + Background Media Service + OS Permissions */}
+            {isNativeApk && (
+              <div className="space-y-2.5 pt-2.5 border-t border-[var(--border-hairline)]/70">
+                <div className="text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  {isAr
+                    ? 'صلاحيات تطبيق الأندرويد الكامل (فوق التطبيقات + الخلفية)'
+                    : 'Native Android Full App Controls'}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextOn = !nativeStatus?.floatingJewelRunning;
+                      const res = await setNativeFloatingJewel(nextOn);
+                      if (res.needsPermission) {
+                        setNativeNote(
+                          isAr
+                            ? 'فعّل إذن «الظهور فوق التطبيقات الأخرى» للزاهد ثم عد واضغط الزر مرة أخرى.'
+                            : 'Allow "Display over other apps" for Al-Zahid, then return and tap again.'
+                        );
+                      } else if (nextOn && res.ok) {
+                        setNativeNote(
+                          isAr
+                            ? 'تم تشغيل جوهرة الزاهد فوق جميع التطبيقات ✓ — تبقى ظاهرة حتى بعد إغلاق التطبيق.'
+                            : 'Floating Al-Zahid Jewel is now active above all apps ✓'
+                        );
+                      } else {
+                        setNativeNote(
+                          isAr ? 'تم إخفاء الجوهرة العائمة فوق التطبيقات.' : 'Floating Jewel hidden.'
+                        );
+                      }
+                      refreshNativeStatus();
+                    }}
+                    className={`min-h-[38px] px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                      nativeStatus?.floatingJewelRunning
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                    }`}
+                  >
+                    {nativeStatus?.floatingJewelRunning
+                      ? isAr
+                        ? 'جوهرة الزاهد فوق التطبيقات: مفعّلة ✓'
+                        : 'Overlay Jewel: Active ✓'
+                      : isAr
+                        ? 'إظهار جوهرة الزاهد فوق كل التطبيقات'
+                        : 'Show Jewel Above All Apps'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextOn = !nativeStatus?.backgroundServiceRunning;
+                      await setNativeBackgroundAudioService(nextOn);
+                      setNativeNote(
+                        nextOn
+                          ? isAr
+                            ? 'خدمة الخلفية مفعّلة ✓ — القرآن والأذكار والراديو والأذان تعمل حتى مع قفل الشاشة.'
+                            : 'Background Audio Service active ✓'
+                          : isAr
+                            ? 'تم إيقاف خدمة التشغيل في الخلفية.'
+                            : 'Background service stopped.'
+                      );
+                      refreshNativeStatus();
+                    }}
+                    className={`min-h-[38px] px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                      nativeStatus?.backgroundServiceRunning
+                        ? 'bg-emerald-600 text-white'
+                        : 'border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {nativeStatus?.backgroundServiceRunning
+                      ? isAr
+                        ? 'القرآن والأذكار بالخلفية: مفعّل ✓'
+                        : 'Background Audio: Active ✓'
+                      : isAr
+                        ? 'تشغيل القرآن والأذكار في الخلفية'
+                        : 'Enable Background Audio Service'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestNativeExactAlarmPermission();
+                      refreshNativeStatus();
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
+                      nativeStatus?.exactAlarms
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {nativeStatus?.exactAlarms
+                      ? isAr
+                        ? '✓ المنبّه الدقيق مفعّل'
+                        : '✓ Exact Alarms Ready'
+                      : isAr
+                        ? 'منح إذن المنبّه الدقيق'
+                        : 'Grant Exact Alarms'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestNativeBatteryExemption();
+                      refreshNativeStatus();
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
+                      nativeStatus?.batteryOptimizationIgnored
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {nativeStatus?.batteryOptimizationIgnored
+                      ? isAr
+                        ? '✓ مستثنى من إغلاق البطارية'
+                        : '✓ Battery Unrestricted'
+                      : isAr
+                        ? 'منع إغلاق البطارية للخلفية'
+                        : 'Disable Battery Kill'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestNativeOverlayPermission();
+                      refreshNativeStatus();
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer col-span-2 ${
+                      nativeStatus?.overlayPermission
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {nativeStatus?.overlayPermission
+                      ? isAr
+                        ? '✓ إذن الظهور فوق التطبيقات الأخرى مفعّل'
+                        : '✓ Display Over Other Apps Granted'
+                      : isAr
+                        ? 'منح إذن الظهور فوق التطبيقات الأخرى (لجوهرة الزاهد)'
+                        : 'Grant Display Over Other Apps (for Floating Jewel)'}
+                  </button>
+                </div>
+
+                {nativeNote && (
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
+                    {nativeNote}
+                  </p>
                 )}
               </div>
             )}
