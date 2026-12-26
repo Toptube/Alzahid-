@@ -478,6 +478,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const onNativeNav = (ev: Event) => {
       const routePath = (ev as CustomEvent<{ route?: string }>).detail?.route;
+      if (routePath === '/__daily-faith') {
+        (window as unknown as { __zahedPendingDailyFaithOpen?: boolean }).__zahedPendingDailyFaithOpen = true;
+        window.dispatchEvent(new Event('zahed:open-daily-faith'));
+        return;
+      }
+      if (routePath === '/__permissions') {
+        (window as unknown as { __zahedPendingPermissionsOpen?: boolean }).__zahedPendingPermissionsOpen = true;
+        window.dispatchEvent(new CustomEvent('zahed:open-permissions-setup'));
+        return;
+      }
       if (typeof routePath === 'string' && routePath.startsWith('/')) {
         navigateByHref(routePath);
       }

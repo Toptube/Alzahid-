@@ -420,7 +420,7 @@ export const FloatingQuickDock: React.FC = () => {
     }
     idleTimerRef.current = window.setTimeout(() => {
       setIsIdleTucked(true);
-    }, 4000);
+    }, 2500);
   }, []);
 
   useEffect(() => {
@@ -433,7 +433,7 @@ export const FloatingQuickDock: React.FC = () => {
     }
     idleTimerRef.current = window.setTimeout(() => {
       setIsIdleTucked(true);
-    }, 4000);
+    }, 2500);
     return () => {
       if (idleTimerRef.current !== null) {
         window.clearTimeout(idleTimerRef.current);
@@ -708,7 +708,7 @@ export const FloatingQuickDock: React.FC = () => {
   const anchored = getAnchoredXY();
   const displayX = dragCoords ? dragCoords.x : anchored.x;
   const displayY = dragCoords ? dragCoords.y : anchored.y;
-  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 30% visibility (70% transparency)
+  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 28% visibility (72% transparency)
   // so only its glowing rotating golden rim peeks out cleanly without distracting the eye.
   const tuckShiftPx =
     !isDragging && !expanded && isIdleTucked
@@ -716,7 +716,7 @@ export const FloatingQuickDock: React.FC = () => {
         ? -30
         : 30
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.3 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.28 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0

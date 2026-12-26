@@ -93,8 +93,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 240 + runNum : 240;
-  const versionName = `2.4.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 250 + runNum : 250;
+  const versionName = `2.5.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -176,9 +176,12 @@ function writeNativeAndroidSources() {
   // 1. ZahedBackgroundAudioService.java — ONE SINGLE UNIFIED FOREGROUND SERVICE!
   //    - Shows ONLY ONE quiet minimal notification ("الزاهد") in the Android shade!
   //    - Keeps background Quran/Radio/Adhkar playback alive via partial WakeLock when enabled
-  //    - Draws the single luxury Floating Al-Zahid Jewel ONLY when app is in background (ZERO double jewels!)
-  //    - True physical edge-docking at 30% opacity (70% transparency) after 3.5s idle
-  //    - Messenger-style bottom-center red "✕" drag-to-dismiss target!
+  //    - Draws the IDENTICAL luxury Floating Al-Zahid Jewel ONLY when app is in background (ZERO double jewels!)
+  //    - SAMSUNG-PROOF half-edge tucking: jewelRoot stays flush at x=0 or x=screenW-60dp with clipChildren=true,
+  //      and medallionGroup smoothly translates ±32dp into the clipped edge & fades to 28% opacity after 2.5s idle!
+  //    - Tapping the jewel opens the IDENTICAL 7-icon horizontal colored capsule (Mushaf, Adhkar, Tasbih, Radio,
+  //      Alerts/Prayer, Home, and 3-Lines Menu ≡) — tapping ≡ opens the full Quick Shortcuts Menu!
+  //    - Messenger-style bottom-center red "✕" drag-to-dismiss target + genuine Temporary Hide (returns on next app open!)
   //    - Gentle Screen Adhkar ("أذكار الشاشة الهادئة") non-blocking top ribbon outside the app
   const unifiedServiceJava = `package com.alzahid.encyclopedia;
 
@@ -198,7 +201,9 @@ import android.graphics.Color;
 import android.graphics.DashPathEffect;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -231,6 +236,7 @@ public class ZahedBackgroundAudioService extends Service {
     public static volatile boolean isBackgroundAudioActive = false;
     public static volatile boolean isJewelOverlayActive = false;
     public static volatile boolean appInForeground = true;
+    public static volatile boolean temporarilyHiddenUntilNextOpen = false;
 
     private static volatile ZahedBackgroundAudioService activeInstance = null;
 
@@ -253,7 +259,7 @@ public class ZahedBackgroundAudioService extends Service {
     private FrameLayout jewelRoot;
     private FrameLayout medallionGroup;
     private ObjectAnimator ringAnimator;
-    private ValueAnimator edgeAnimator;
+    private ValueAnimator snapXAnimator;
     private WindowManager.LayoutParams jewelParams;
 
     private LinearLayout dismissZoneRoot;
@@ -261,9 +267,12 @@ public class ZahedBackgroundAudioService extends Service {
     private boolean dismissZoneShown = false;
     private boolean hoveringDismissZone = false;
 
+    private View capsuleRoot;
+    private boolean capsuleOpen = false;
     private View menuRoot;
-    private View dhikrToastRoot;
     private boolean menuOpen = false;
+    private View dhikrToastRoot;
+
     private boolean dockedOnLeft = false;
     private float savedYRatio = 0.72f;
     private int outerPx = 0;
@@ -275,7 +284,7 @@ public class ZahedBackgroundAudioService extends Service {
     private final Runnable gentleDhikrTickRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!appInForeground && isJewelOverlayActive && Settings.canDrawOverlays(ZahedBackgroundAudioService.this)) {
+            if (!appInForeground && !temporarilyHiddenUntilNextOpen && isJewelOverlayActive && Settings.canDrawOverlays(ZahedBackgroundAudioService.this)) {
                 showGentleDhikrToast();
             }
             scheduleNextGentleDhikr();
@@ -284,6 +293,10 @@ public class ZahedBackgroundAudioService extends Service {
 
     public static void setAppInForeground(boolean inForeground) {
         appInForeground = inForeground;
+        if (inForeground) {
+            // Re-opening Al-Zahid naturally clears any previous "temporary hide" so jewel returns next time user exits!
+            temporarilyHiddenUntilNextOpen = false;
+        }
         ZahedBackgroundAudioService inst = activeInstance;
         if (inst != null) {
             inst.mainHandler.post(() -> inst.syncForegroundVisibility(inForeground));
@@ -336,7 +349,7 @@ public class ZahedBackgroundAudioService extends Service {
         public RotatingGoldRingView(Context context, float strokePx, float dashPx, float gapPx) {
             super(context);
             ringPaint.setStyle(Paint.Style.STROKE);
-            ringPaint.setColor(Color.parseColor("#E6F2D68A"));
+            ringPaint.setColor(Color.parseColor("#F2D68A"));
             ringPaint.setStrokeWidth(strokePx);
             ringPaint.setPathEffect(new DashPathEffect(new float[]{dashPx, gapPx}, 0f));
         }
@@ -349,6 +362,113 @@ public class ZahedBackgroundAudioService extends Service {
             float radius = Math.min(cx, cy) - ringPaint.getStrokeWidth();
             if (radius > 0f) {
                 canvas.drawCircle(cx, cy, radius, ringPaint);
+            }
+        }
+    }
+
+    /** Crisp custom vector icons for the 7 colored buttons of the outside-app capsule (matches in-app Lucide icons!) */
+    private static class CapsuleIconView extends View {
+        public static final int ICON_BOOK = 1;
+        public static final int ICON_MOON = 2;
+        public static final int ICON_HEART = 3;
+        public static final int ICON_RADIO = 4;
+        public static final int ICON_BELL = 5;
+        public static final int ICON_HOME = 6;
+        public static final int ICON_MENU = 7;
+
+        private final int iconType;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+
+        public CapsuleIconView(Context context, int iconType, int color, float strokePx) {
+            super(context);
+            this.iconType = iconType;
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(strokePx);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+
+            fillPaint.setColor(color);
+            fillPaint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w = getWidth();
+            float h = getHeight();
+            float cx = w / 2f;
+            float cy = h / 2f;
+            float u = Math.min(w, h);
+            path.reset();
+
+            switch (iconType) {
+                case ICON_BOOK:
+                    // Open Mushaf book pages
+                    path.moveTo(cx, h * 0.28f);
+                    path.lineTo(cx, h * 0.78f);
+                    path.moveTo(cx, h * 0.28f);
+                    path.quadTo(w * 0.30f, h * 0.22f, w * 0.16f, h * 0.28f);
+                    path.lineTo(w * 0.16f, h * 0.74f);
+                    path.quadTo(w * 0.30f, h * 0.68f, cx, h * 0.76f);
+                    path.moveTo(cx, h * 0.28f);
+                    path.quadTo(w * 0.70f, h * 0.22f, w * 0.84f, h * 0.28f);
+                    path.lineTo(w * 0.84f, h * 0.74f);
+                    path.quadTo(w * 0.70f, h * 0.68f, cx, h * 0.76f);
+                    c.drawPath(path, paint);
+                    break;
+                case ICON_MOON:
+                    // Crescent moon + star dot
+                    RectF moonArc = new RectF(w * 0.20f, h * 0.20f, w * 0.78f, h * 0.80f);
+                    c.drawArc(moonArc, 38f, 250f, false, paint);
+                    c.drawCircle(w * 0.72f, h * 0.32f, u * 0.075f, fillPaint);
+                    break;
+                case ICON_HEART:
+                    // Clean heart icon for Tasbih & Heart Purification
+                    path.moveTo(cx, h * 0.78f);
+                    path.cubicTo(w * 0.14f, h * 0.56f, w * 0.14f, h * 0.24f, w * 0.34f, h * 0.24f);
+                    path.cubicTo(w * 0.44f, h * 0.24f, cx, h * 0.34f, cx, h * 0.38f);
+                    path.cubicTo(cx, h * 0.34f, w * 0.56f, h * 0.24f, w * 0.66f, h * 0.24f);
+                    path.cubicTo(w * 0.86f, h * 0.24f, w * 0.86f, h * 0.56f, cx, h * 0.78f);
+                    c.drawPath(path, paint);
+                    break;
+                case ICON_RADIO:
+                    // Vintage radio body + antenna + dial circle
+                    RectF body = new RectF(w * 0.16f, h * 0.38f, w * 0.84f, h * 0.78f);
+                    c.drawRoundRect(body, u * 0.10f, u * 0.10f, paint);
+                    c.drawLine(w * 0.26f, h * 0.38f, w * 0.68f, h * 0.18f, paint);
+                    c.drawCircle(w * 0.66f, h * 0.58f, u * 0.09f, paint);
+                    c.drawLine(w * 0.26f, h * 0.54f, w * 0.46f, h * 0.54f, paint);
+                    c.drawLine(w * 0.26f, h * 0.64f, w * 0.46f, h * 0.64f, paint);
+                    break;
+                case ICON_BELL:
+                    // Notification bell
+                    RectF dome = new RectF(w * 0.26f, h * 0.20f, w * 0.74f, h * 0.68f);
+                    c.drawArc(dome, 180f, 180f, false, paint);
+                    c.drawLine(w * 0.26f, h * 0.44f, w * 0.22f, h * 0.70f, paint);
+                    c.drawLine(w * 0.74f, h * 0.44f, w * 0.78f, h * 0.70f, paint);
+                    c.drawLine(w * 0.18f, h * 0.70f, w * 0.82f, h * 0.70f, paint);
+                    c.drawCircle(cx, h * 0.80f, u * 0.06f, fillPaint);
+                    break;
+                case ICON_HOME:
+                    // House roof + base
+                    path.moveTo(w * 0.18f, h * 0.48f);
+                    path.lineTo(cx, h * 0.20f);
+                    path.lineTo(w * 0.82f, h * 0.48f);
+                    path.moveTo(w * 0.26f, h * 0.46f);
+                    path.lineTo(w * 0.26f, h * 0.80f);
+                    path.lineTo(w * 0.74f, h * 0.80f);
+                    path.lineTo(w * 0.74f, h * 0.46f);
+                    c.drawPath(path, paint);
+                    break;
+                case ICON_MENU:
+                    // Three crisp horizontal lines (≡)
+                    c.drawLine(w * 0.22f, h * 0.30f, w * 0.78f, h * 0.30f, paint);
+                    c.drawLine(w * 0.22f, h * 0.50f, w * 0.78f, h * 0.50f, paint);
+                    c.drawLine(w * 0.22f, h * 0.70f, w * 0.78f, h * 0.70f, paint);
+                    break;
             }
         }
     }
@@ -429,7 +549,7 @@ public class ZahedBackgroundAudioService extends Service {
         savedYRatio = Math.max(0.08f, Math.min(0.90f, yRatio));
         if (jewelRoot != null && jewelParams != null && windowManager != null) {
             DisplayMetrics dm = getResources().getDisplayMetrics();
-            jewelParams.x = appInForeground ? getActiveEdgeX() : getIdleTuckedEdgeX();
+            jewelParams.x = getFlushEdgeX();
             jewelParams.y = Math.max(dp(40), Math.min(dm.heightPixels - outerPx - dp(24), Math.round(dm.heightPixels * savedYRatio)));
             try {
                 windowManager.updateViewLayout(jewelRoot, jewelParams);
@@ -455,31 +575,28 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    private int getActiveEdgeX() {
+    /** Flush edge X inside physical screen bounds (NEVER clamped by Samsung/Android WindowManager!) */
+    private int getFlushEdgeX() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        return dockedOnLeft ? dp(6) : Math.max(dp(6), dm.widthPixels - outerPx - dp(6));
+        return dockedOnLeft ? 0 : Math.max(0, dm.widthPixels - outerPx);
     }
 
-    private int getIdleTuckedEdgeX() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        return dockedOnLeft ? -dp(28) : (dm.widthPixels - outerPx + dp(28));
-    }
-
-    private void animateJewelX(int targetX, long durationMs) {
+    private void snapWindowToFlushEdge(long durationMs) {
         if (jewelRoot == null || jewelParams == null || windowManager == null) return;
-        if (edgeAnimator != null) {
+        if (snapXAnimator != null) {
             try {
-                edgeAnimator.cancel();
+                snapXAnimator.cancel();
             } catch (Exception ignored) {
             }
-            edgeAnimator = null;
+            snapXAnimator = null;
         }
+        int targetX = getFlushEdgeX();
         int startX = jewelParams.x;
         if (startX == targetX) return;
-        edgeAnimator = ValueAnimator.ofInt(startX, targetX);
-        edgeAnimator.setDuration(durationMs);
-        edgeAnimator.setInterpolator(new DecelerateInterpolator());
-        edgeAnimator.addUpdateListener(anim -> {
+        snapXAnimator = ValueAnimator.ofInt(startX, targetX);
+        snapXAnimator.setDuration(durationMs);
+        snapXAnimator.setInterpolator(new DecelerateInterpolator());
+        snapXAnimator.addUpdateListener(anim -> {
             if (jewelRoot == null || jewelParams == null || windowManager == null) return;
             jewelParams.x = (Integer) anim.getAnimatedValue();
             try {
@@ -487,14 +604,14 @@ public class ZahedBackgroundAudioService extends Service {
             } catch (Exception ignored) {
             }
         });
-        edgeAnimator.start();
+        snapXAnimator.start();
     }
 
     private void syncForegroundVisibility(boolean inForeground) {
         if (jewelRoot == null) return;
-        if (inForeground || !isJewelOverlayActive) {
+        if (inForeground || !isJewelOverlayActive || temporarilyHiddenUntilNextOpen) {
             mainHandler.removeCallbacks(idleDockRunnable);
-            closeQuickMenu();
+            closeCapsuleAndMenu();
             hideDismissZone();
             dismissGentleDhikrToast();
             jewelRoot.setVisibility(View.GONE);
@@ -502,6 +619,13 @@ public class ZahedBackgroundAudioService extends Service {
                 ringAnimator.pause();
             }
         } else {
+            if (jewelParams != null && windowManager != null) {
+                jewelParams.x = getFlushEdgeX();
+                try {
+                    windowManager.updateViewLayout(jewelRoot, jewelParams);
+                } catch (Exception ignored) {
+                }
+            }
             jewelRoot.setVisibility(View.VISIBLE);
             if (ringAnimator != null) {
                 if (ringAnimator.isPaused()) {
@@ -517,24 +641,32 @@ public class ZahedBackgroundAudioService extends Service {
 
     private void wakeJewel(boolean scheduleIdle) {
         mainHandler.removeCallbacks(idleDockRunnable);
-        animateJewelX(getActiveEdgeX(), 220L);
+        snapWindowToFlushEdge(180L);
         if (medallionGroup != null) {
+            medallionGroup.animate().cancel();
             medallionGroup.animate()
+                .translationX(0f)
                 .alpha(1.0f)
-                .setDuration(220L)
+                .setDuration(200L)
+                .setInterpolator(new DecelerateInterpolator())
                 .start();
         }
-        if (scheduleIdle && !menuOpen && !appInForeground && isJewelOverlayActive) {
-            mainHandler.postDelayed(idleDockRunnable, 3500L);
+        if (scheduleIdle && !capsuleOpen && !menuOpen && !appInForeground && !temporarilyHiddenUntilNextOpen && isJewelOverlayActive) {
+            mainHandler.postDelayed(idleDockRunnable, 2500L);
         }
     }
 
+    /** SAMSUNG-PROOF HALF-EDGE TUCK: Slides medallion ±32dp inside the clipped edge window & dims to 28% opacity! */
     private void applyIdleDockState() {
-        if (medallionGroup == null || menuOpen || appInForeground || !isJewelOverlayActive) return;
-        animateJewelX(getIdleTuckedEdgeX(), 420L);
+        if (medallionGroup == null || capsuleOpen || menuOpen || appInForeground || temporarilyHiddenUntilNextOpen || !isJewelOverlayActive) return;
+        snapWindowToFlushEdge(150L);
+        float tuckPx = dockedOnLeft ? -dp(32) : dp(32);
+        medallionGroup.animate().cancel();
         medallionGroup.animate()
-            .alpha(0.30f)
-            .setDuration(420L)
+            .translationX(tuckPx)
+            .alpha(0.28f)
+            .setDuration(380L)
+            .setInterpolator(new DecelerateInterpolator())
             .start();
     }
 
@@ -570,7 +702,7 @@ public class ZahedBackgroundAudioService extends Service {
         wrapper.addView(circle, cLp);
 
         TextView hint = new TextView(this);
-        hint.setText("اسحب هنا للإخفاء");
+        hint.setText("اسحب هنا للإخفاء المؤقت");
         hint.setTextColor(Color.WHITE);
         hint.setTextSize(11.5f);
         hint.setTypeface(null, Typeface.BOLD);
@@ -666,7 +798,7 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void showGentleDhikrToast() {
-        if (windowManager == null || appInForeground || !isJewelOverlayActive || !Settings.canDrawOverlays(this)) return;
+        if (windowManager == null || appInForeground || temporarilyHiddenUntilNextOpen || !isJewelOverlayActive || !Settings.canDrawOverlays(this)) return;
         dismissGentleDhikrToast();
 
         String dhikrText = GENTLE_ADHKAR[dhikrCursor % GENTLE_ADHKAR.length];
@@ -786,9 +918,10 @@ public class ZahedBackgroundAudioService extends Service {
         outerPx = dp(60);
         int innerPx = dp(52);
 
+        // clipChildren = TRUE guarantees Samsung-proof half-edge tucking right against the physical screen edge!
         FrameLayout root = new FrameLayout(this);
-        root.setClipChildren(false);
-        root.setClipToPadding(false);
+        root.setClipChildren(true);
+        root.setClipToPadding(true);
 
         FrameLayout group = new FrameLayout(this);
         group.setClipChildren(false);
@@ -797,6 +930,7 @@ public class ZahedBackgroundAudioService extends Service {
         groupLp.gravity = Gravity.CENTER;
         root.addView(group, groupLp);
 
+        // 1. Rotating dashed golden halo ring
         RotatingGoldRingView ringView = new RotatingGoldRingView(this, dp(2), dp(5), dp(4));
         FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(outerPx, outerPx);
         ringLp.gravity = Gravity.CENTER;
@@ -808,6 +942,7 @@ public class ZahedBackgroundAudioService extends Service {
         ringAnimator.setInterpolator(new LinearInterpolator());
         ringAnimator.start();
 
+        // 2. Crisp circular clipped emerald-gold medallion with gold bezel drawn ON TOP (ZERO square corners!)
         FrameLayout medallion = new FrameLayout(this);
         GradientDrawable circleBg = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -818,7 +953,6 @@ public class ZahedBackgroundAudioService extends Service {
             }
         );
         circleBg.setShape(GradientDrawable.OVAL);
-        circleBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
         medallion.setBackground(circleBg);
         medallion.setElevation(dp(8));
         medallion.setOutlineProvider(new ViewOutlineProvider() {
@@ -832,9 +966,27 @@ public class ZahedBackgroundAudioService extends Service {
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.zahed_jewel_logo);
         icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(46), dp(46));
+        icon.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
+        icon.setClipToOutline(true);
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(innerPx, innerPx);
         iconLp.gravity = Gravity.CENTER;
         medallion.addView(icon, iconLp);
+
+        // Top gold bezel ring framing the clipped circular logo cleanly
+        View goldRingOverlay = new View(this);
+        GradientDrawable ringStroke = new GradientDrawable();
+        ringStroke.setShape(GradientDrawable.OVAL);
+        ringStroke.setColor(Color.TRANSPARENT);
+        ringStroke.setStroke(dp(2), Color.parseColor("#D4AF37"));
+        goldRingOverlay.setBackground(ringStroke);
+        FrameLayout.LayoutParams overlayLp = new FrameLayout.LayoutParams(innerPx, innerPx);
+        overlayLp.gravity = Gravity.CENTER;
+        medallion.addView(goldRingOverlay, overlayLp);
 
         FrameLayout.LayoutParams medLp = new FrameLayout.LayoutParams(innerPx, innerPx);
         medLp.gravity = Gravity.CENTER;
@@ -848,13 +1000,14 @@ public class ZahedBackgroundAudioService extends Service {
             outerPx,
             outerPx,
             overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         );
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        jewelParams.gravity = Gravity.TOP | Gravity.START;
-        jewelParams.x = getActiveEdgeX();
+        // Always use physical Gravity.LEFT (NOT Gravity.START!) so x=0 is ALWAYS physical left even on Arabic RTL phones!
+        jewelParams.gravity = Gravity.TOP | Gravity.LEFT;
+        jewelParams.x = getFlushEdgeX();
         jewelParams.y = Math.max(dp(40), Math.min(dm.heightPixels - outerPx - dp(24), Math.round(dm.heightPixels * savedYRatio)));
 
         root.setOnTouchListener(new View.OnTouchListener() {
@@ -867,14 +1020,15 @@ public class ZahedBackgroundAudioService extends Service {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                         mainHandler.removeCallbacks(idleDockRunnable);
-                        if (edgeAnimator != null) {
+                        if (snapXAnimator != null) {
                             try {
-                                edgeAnimator.cancel();
+                                snapXAnimator.cancel();
                             } catch (Exception ignored) {
                             }
                         }
                         if (medallionGroup != null) {
-                            medallionGroup.animate().alpha(1.0f).setDuration(150L).start();
+                            medallionGroup.animate().cancel();
+                            medallionGroup.animate().translationX(0f).alpha(1.0f).setDuration(150L).start();
                         }
                         initialX = jewelParams.x;
                         initialY = jewelParams.y;
@@ -887,12 +1041,12 @@ public class ZahedBackgroundAudioService extends Service {
                         int dy = Math.round(event.getRawY() - initialTouchY);
                         if (!moved && (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6))) {
                             moved = true;
-                            if (menuOpen) closeQuickMenu();
+                            if (capsuleOpen || menuOpen) closeCapsuleAndMenu();
                             showDismissZone();
                         }
                         if (moved) {
                             DisplayMetrics liveDm = getResources().getDisplayMetrics();
-                            jewelParams.x = Math.max(-dp(10), Math.min(liveDm.widthPixels - outerPx + dp(10), initialX + dx));
+                            jewelParams.x = Math.max(0, Math.min(liveDm.widthPixels - outerPx, initialX + dx));
                             jewelParams.y = Math.max(dp(40), Math.min(liveDm.heightPixels - outerPx - dp(12), initialY + dy));
                             try {
                                 windowManager.updateViewLayout(jewelRoot, jewelParams);
@@ -907,15 +1061,13 @@ public class ZahedBackgroundAudioService extends Service {
                         hideDismissZone();
                         if (shouldDismiss) {
                             vibrateLight();
-                            getPrefs().edit()
-                                .putBoolean("floating_jewel_enabled", false)
-                                .putBoolean("floating_jewel_user_disabled", true)
-                                .apply();
-                            applyStateFromPrefs();
+                            // Temporarily hides jewel cleanly until user opens Al-Zahid again!
+                            temporarilyHiddenUntilNextOpen = true;
+                            syncForegroundVisibility(false);
                             return true;
                         }
                         if (!moved) {
-                            toggleQuickMenu();
+                            toggleQuickCapsule();
                         } else {
                             DisplayMetrics snapDm = getResources().getDisplayMetrics();
                             int screenW = snapDm.widthPixels;
@@ -938,14 +1090,129 @@ public class ZahedBackgroundAudioService extends Service {
         windowManager.addView(jewelRoot, jewelParams);
     }
 
-    private void toggleQuickMenu() {
-        if (menuOpen) {
-            closeQuickMenu();
+    private void toggleQuickCapsule() {
+        if (capsuleOpen || menuOpen) {
+            closeCapsuleAndMenu();
             wakeJewel(true);
         } else {
             wakeJewel(false);
-            openQuickMenu();
+            openQuickCapsule();
         }
+    }
+
+    /** IDENTICAL 7-ICON HORIZONTAL COLORED CAPSULE BESIDE THE JEWEL (Mushaf, Adhkar, Tasbih, Radio, Prayer/Alerts, Home, 3-Lines Menu ≡) */
+    private void openQuickCapsule() {
+        if (capsuleOpen || windowManager == null) return;
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(7), dp(6), dp(7), dp(6));
+
+        GradientDrawable barBg = new GradientDrawable();
+        barBg.setCornerRadius(dp(26));
+        barBg.setColor(Color.parseColor("#F50B2C2D"));
+        barBg.setStroke(dp(1), Color.parseColor("#D4AF37"));
+        bar.setBackground(barBg);
+        bar.setElevation(dp(12));
+
+        // 1. Mushaf (Emerald)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_BOOK, "#059669", "#FFFFFF", null, () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/quran/mushaf");
+        }));
+        // 2. Daily Adhkar (Teal)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_MOON, "#0D9488", "#FFFFFF", null, () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/adhkar/adhkar-daily");
+        }));
+        // 3. Tasbih & Heart Purification (Deep Emerald + Gold ring)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/adhkar/tasbih");
+        }));
+        // 4. Al-Zahid Radio & Audio (Warm Amber)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_RADIO, "#F59E0B", "#1B1204", null, () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/audio");
+        }));
+        // 5. Prayer Times & Alerts (Vibrant Rose)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_BELL, "#F43F5E", "#FFFFFF", null, () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/adhkar/prayer");
+        }));
+        // 6. Home (Petrol + Gold ring)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_HOME, "#0B2C2D", "#F2D68A", "#D4AF37", () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/");
+        }));
+        // 7. 3-Lines Quick Shortcuts Menu (≡ right next to Home!)
+        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_MENU, "#124538", "#F2D68A", "#D4AF37", () -> {
+            if (menuOpen) {
+                closeMenuOnly();
+            } else {
+                openQuickMenu();
+            }
+        }));
+
+        int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        );
+        // Physical LEFT/RIGHT gravity guarantees the capsule ALWAYS opens inward next to the jewel on Arabic RTL phones!
+        lp.gravity = Gravity.TOP | (dockedOnLeft ? Gravity.LEFT : Gravity.RIGHT);
+        lp.x = dp(64);
+        int baseY = jewelParams != null ? jewelParams.y : Math.round(dm.heightPixels * 0.65f);
+        lp.y = Math.max(dp(48), Math.min(dm.heightPixels - dp(72), baseY + dp(4)));
+
+        bar.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_OUTSIDE && !menuOpen) {
+                closeCapsuleAndMenu();
+                wakeJewel(true);
+                return true;
+            }
+            return false;
+        });
+
+        capsuleRoot = bar;
+        try {
+            windowManager.addView(capsuleRoot, lp);
+            capsuleOpen = true;
+        } catch (Exception ignored) {
+            capsuleRoot = null;
+            capsuleOpen = false;
+        }
+    }
+
+    private View makeCapsuleButton(int iconType, String bgHex, String iconHex, String borderHex, Runnable onClick) {
+        int btnPx = dp(33);
+        FrameLayout btn = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(Color.parseColor(bgHex));
+        if (borderHex != null) {
+            bg.setStroke(dp(1), Color.parseColor(borderHex));
+        }
+        btn.setBackground(bg);
+
+        CapsuleIconView iv = new CapsuleIconView(this, iconType, Color.parseColor(iconHex), dp(2));
+        FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dp(19), dp(19));
+        ivLp.gravity = Gravity.CENTER;
+        btn.addView(iv, ivLp);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(btnPx, btnPx);
+        lp.setMargins(dp(2), 0, dp(2), 0);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(v -> onClick.run());
+        return btn;
     }
 
     private void openQuickMenu() {
@@ -958,10 +1225,10 @@ public class ZahedBackgroundAudioService extends Service {
 
         GradientDrawable cardBg = new GradientDrawable();
         cardBg.setCornerRadius(dp(18));
-        cardBg.setColor(Color.parseColor("#F50B2C2D"));
+        cardBg.setColor(Color.parseColor("#F70B2C2D"));
         cardBg.setStroke(dp(1), Color.parseColor("#D4AF37"));
         card.setBackground(cardBg);
-        card.setElevation(dp(12));
+        card.setElevation(dp(14));
 
         TextView header = new TextView(this);
         header.setText("جوهرة الزاهد — اختصارات سريعة");
@@ -977,20 +1244,20 @@ public class ZahedBackgroundAudioService extends Service {
         addMenuItem(card, "السبحة وتطهير القلب", "/adhkar/tasbih");
         addMenuItem(card, "مواقيت الصلاة والأذان", "/adhkar/prayer");
         addMenuItem(card, "إذاعة القرآن والتلاوة", "/audio");
+        addMenuItem(card, "يومك الإيماني والورد اليومي", "/__daily-faith");
+        addMenuItem(card, "إعدادات الأذان والأذونات", "/__permissions");
 
         TextView hideBtn = new TextView(this);
-        hideBtn.setText("إخفاء الجوهرة مؤقتاً");
+        hideBtn.setText("إخفاء الجوهرة مؤقتاً (تعود عند فتح التطبيق)");
         hideBtn.setTextColor(Color.parseColor("#FCA5A5"));
-        hideBtn.setTextSize(12.5f);
+        hideBtn.setTextSize(12f);
         hideBtn.setTypeface(null, Typeface.BOLD);
-        hideBtn.setPadding(dp(12), dp(10), dp(12), dp(6));
+        hideBtn.setPadding(dp(10), dp(10), dp(10), dp(6));
         hideBtn.setOnClickListener(v -> {
-            getPrefs().edit()
-                .putBoolean("floating_jewel_enabled", false)
-                .putBoolean("floating_jewel_user_disabled", true)
-                .apply();
-            closeQuickMenu();
-            applyStateFromPrefs();
+            closeCapsuleAndMenu();
+            // Genuine TEMPORARY hide: returns automatically the next time user opens Al-Zahid!
+            temporarilyHiddenUntilNextOpen = true;
+            syncForegroundVisibility(false);
         });
         card.addView(hideBtn);
 
@@ -999,7 +1266,7 @@ public class ZahedBackgroundAudioService extends Service {
             : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams menuParams = new WindowManager.LayoutParams(
-            dp(236),
+            dp(248),
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
@@ -1009,7 +1276,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         card.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
-                closeQuickMenu();
+                closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;
             }
@@ -1021,6 +1288,8 @@ public class ZahedBackgroundAudioService extends Service {
             windowManager.addView(menuRoot, menuParams);
             menuOpen = true;
         } catch (Exception ignored) {
+            menuRoot = null;
+            menuOpen = false;
         }
     }
 
@@ -1028,9 +1297,9 @@ public class ZahedBackgroundAudioService extends Service {
         TextView tv = new TextView(this);
         tv.setText(label);
         tv.setTextColor(Color.parseColor("#FAF6EE"));
-        tv.setTextSize(13.5f);
+        tv.setTextSize(13f);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setPadding(dp(12), dp(10), dp(12), dp(10));
+        tv.setPadding(dp(12), dp(9), dp(12), dp(9));
 
         GradientDrawable itemBg = new GradientDrawable();
         itemBg.setCornerRadius(dp(10));
@@ -1041,11 +1310,11 @@ public class ZahedBackgroundAudioService extends Service {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        lp.bottomMargin = dp(6);
+        lp.bottomMargin = dp(5);
         tv.setLayoutParams(lp);
 
         tv.setOnClickListener(v -> {
-            closeQuickMenu();
+            closeCapsuleAndMenu();
             launchAppAtRoute(route);
         });
         parent.addView(tv);
@@ -1060,7 +1329,7 @@ public class ZahedBackgroundAudioService extends Service {
         startActivity(launch);
     }
 
-    private void closeQuickMenu() {
+    private void closeMenuOnly() {
         if (menuRoot != null && windowManager != null) {
             try {
                 windowManager.removeView(menuRoot);
@@ -1071,16 +1340,28 @@ public class ZahedBackgroundAudioService extends Service {
         menuOpen = false;
     }
 
+    private void closeCapsuleAndMenu() {
+        closeMenuOnly();
+        if (capsuleRoot != null && windowManager != null) {
+            try {
+                windowManager.removeView(capsuleRoot);
+            } catch (Exception ignored) {
+            }
+        }
+        capsuleRoot = null;
+        capsuleOpen = false;
+    }
+
     private void removeJewelOverlayViews() {
         mainHandler.removeCallbacks(idleDockRunnable);
         mainHandler.removeCallbacks(gentleDhikrTickRunnable);
         mainHandler.removeCallbacks(hideDhikrRunnable);
-        if (edgeAnimator != null) {
+        if (snapXAnimator != null) {
             try {
-                edgeAnimator.cancel();
+                snapXAnimator.cancel();
             } catch (Exception ignored) {
             }
-            edgeAnimator = null;
+            snapXAnimator = null;
         }
         if (ringAnimator != null) {
             try {
@@ -1089,7 +1370,7 @@ public class ZahedBackgroundAudioService extends Service {
             }
             ringAnimator = null;
         }
-        closeQuickMenu();
+        closeCapsuleAndMenu();
         hideDismissZone();
         dismissGentleDhikrToast();
         if (jewelRoot != null && windowManager != null) {
@@ -1271,7 +1552,6 @@ public class ZahedNativePlugin extends Plugin {
             return;
         }
 
-        // Uses Capacitor's real ActivityResultLauncher so the JS Promise WAITS until user finishes tapping Allow/Deny!
         requestPermissionForAliases(missingAliases.toArray(new String[0]), call, "checkPermissions");
     }
 
@@ -1394,6 +1674,7 @@ public class ZahedNativePlugin extends Plugin {
             call.resolve(new JSObject().put("ok", false).put("needsPermission", true));
             return;
         }
+        ZahedBackgroundAudioService.temporarilyHiddenUntilNextOpen = false;
         getPrefs().edit()
             .putBoolean("floating_jewel_enabled", true)
             .putBoolean("floating_jewel_user_disabled", false)
