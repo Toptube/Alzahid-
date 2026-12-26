@@ -28,7 +28,7 @@ import { isNativeAndroidApk } from '../lib/nativeAndroidAdhanBridge';
 
 interface PWAInstallButtonProps {
   lang: 'ar' | 'en';
-  variant?: 'sidebar' | 'footer';
+  variant?: 'sidebar' | 'footer' | 'header';
 }
 
 type DownloadPlatformTab = 'android' | 'windows' | 'linux' | 'ios';
@@ -101,11 +101,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const activeLinuxDebUrl =
     sanitizeSafeDownloadUrl(settings.theme.linuxDebUrl) || DEFAULT_LINUX_DEB_URL;
 
-  // Already running inside the installed Native Android APK or Desktop App -> hide download button
-  if (inNativeApk || inDesktopApp) return null;
-
-  // On iOS when already added to Home Screen as standalone PWA -> hide cleanly
-  if (isIOS && isInstalled) return null;
+  // Hide sidebar/footer promo if already inside installed native app (except for Super Admin),
+  // while keeping the compact top-header download hub always accessible for downloading other platforms.
+  if (variant !== 'header' && !isSuperAdmin && (inNativeApk || inDesktopApp)) return null;
 
   const openDownloadModal = () => {
     setSelectedTab(detectInitialPlatform(isIOS));
@@ -189,10 +187,22 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={openDownloadModal}
+        aria-label={
+          isAr
+            ? 'تحميل تطبيق الزاهد (أندرويد، ويندوز، لينكس، آيفون)'
+            : 'Download Al-Zahid App (Android, Windows, Linux, iOS)'
+        }
+        title={
+          isAr
+            ? 'تحميل التطبيق (أندرويد • ويندوز • لينكس • آيفون)'
+            : 'Download App (Android • Windows • Linux • iOS)'
+        }
         className={
-          variant === 'sidebar'
-            ? 'w-full min-h-[46px] flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] active:scale-[0.99] text-start transition-all cursor-pointer'
-            : 'min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap'
+          variant === 'header'
+            ? 'w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[var(--accent-secondary)] hover:border-[var(--zahed-gold)] hover:bg-[var(--bg-surface-subtle)] active:scale-95 transition-all shrink-0 cursor-pointer'
+            : variant === 'sidebar'
+              ? 'w-full min-h-[46px] flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] active:scale-[0.99] text-start transition-all cursor-pointer'
+              : 'min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap'
         }
       >
         <Download className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
@@ -203,9 +213,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
             <div className="text-[11px] text-[var(--text-muted)] truncate">{sidebarSub}</div>
           </div>
-        ) : (
+        ) : variant === 'footer' ? (
           <span>{footerLabel}</span>
-        )}
+        ) : null}
       </button>
 
       {showModal &&

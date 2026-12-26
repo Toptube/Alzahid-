@@ -2041,8 +2041,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             </button>
           </nav>
 
-          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [X] [—] [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] */}
+          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] [Download] */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <PWAInstallButton lang={lang} variant="header" />
+
             <button
               type="button"
               onClick={handleForceRefreshApp}
