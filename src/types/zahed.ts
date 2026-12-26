@@ -303,6 +303,8 @@ export interface CmsThemeConfig {
   heroManifestoBgMediaId?: string;
   heroManifestoBgVisible?: boolean;
   heroManifestoBgOpacity?: number;
+  androidApkUrl?: string;
+  androidApkVersion?: string;
 }
 
 export interface CmsLocalizedLabelOverride {

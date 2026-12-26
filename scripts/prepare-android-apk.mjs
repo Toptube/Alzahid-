@@ -940,11 +940,36 @@ async function bundleOfflineAdhanAudio() {
   );
 }
 
+function applyLiveAppUrlIfConfigured() {
+  const rawUrl = (process.env.LIVE_APP_URL || '').trim();
+  if (!rawUrl) return;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') {
+      console.warn('[Al-Zahid APK] Skipping non-HTTPS LIVE_APP_URL:', rawUrl);
+      return;
+    }
+    const capAssetsConfig = path.join(APP_MAIN, 'assets', 'capacitor.config.json');
+    if (!fs.existsSync(capAssetsConfig)) return;
+    const cfg = JSON.parse(fs.readFileSync(capAssetsConfig, 'utf8'));
+    cfg.server = {
+      ...(cfg.server || {}),
+      url: parsed.href.replace(/\/$/, ''),
+      cleartext: false,
+    };
+    fs.writeFileSync(capAssetsConfig, JSON.stringify(cfg, null, 2), 'utf8');
+    console.log(`[Al-Zahid APK] Enabled live updates from domain: ${cfg.server.url}`);
+  } catch {
+    console.warn('[Al-Zahid APK] Invalid LIVE_APP_URL ignored.');
+  }
+}
+
 async function main() {
   patchAndroidManifest();
   patchArabicStrings();
   copyLauncherAndNotificationIcons();
   writeNativeAndroidSources();
+  applyLiveAppUrlIfConfigured();
   await bundleOfflineAdhanAudio();
   console.log('[Al-Zahid APK] Full Native Android project is ready for Gradle APK build.');
 }

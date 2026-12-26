@@ -2,9 +2,17 @@ name: Build Al-Zahid Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      live_app_url:
+        description: 'Optional permanent HTTPS domain (e.g. https://alzahid.com) for instant live updates inside APK'
+        required: false
+        default: ''
   push:
     branches:
       - main
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -37,6 +45,8 @@ jobs:
         run: npx vite build
 
       - name: Initialize & sync Capacitor Android project
+        env:
+          LIVE_APP_URL: ${{ github.event.inputs.live_app_url || vars.LIVE_APP_URL }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -50,14 +60,29 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Rename APK output
+      - name: Prepare APK output
         run: |
           mkdir -p apk-output
           cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/Al-Zahid-Android.apk
 
-      - name: Upload Al-Zahid-Android.apk
+      - name: Upload Al-Zahid-Android.apk artifact
         uses: actions/upload-artifact@v4
         with:
           name: Al-Zahid-Android-APK
           path: apk-output/Al-Zahid-Android.apk
           retention-days: 30
+
+      - name: Publish permanent direct download link (GitHub Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-latest"
+          NOTES="أحدث إصدار من تطبيق موسوعة الزاهد للأندرويد (الأذان أوفلاين + الأذكار والقرآن بالخلفية + جوهرة الزاهد فوق التطبيقات)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" apk-output/Al-Zahid-Android.apk --clobber
+          else
+            gh release create "$TAG" apk-output/Al-Zahid-Android.apk \
+              --title "Al-Zahid Android APK (Latest)" \
+              --notes "$NOTES"
+          fi
+          echo "DIRECT_APK_URL=https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Android.apk" >> "$GITHUB_STEP_SUMMARY"
