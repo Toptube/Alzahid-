@@ -1,0 +1,88 @@
+{
+  "name": "al-zahid-desktop",
+  "productName": "Al-Zahid",
+  "version": "1.0.0",
+  "description": "موسوعة الزاهد الإسلامية الشاملة — تطبيق سطح المكتب لنظام ويندوز ولينكس مع الأذان والأذكار والقرآن في الخلفية",
+  "author": "Al-Zahid Islamic Encyclopedia <HMB.top.tube@gmail.com>",
+  "homepage": "https://github.com/Toptube/Alzahid-",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:linux": "electron-builder --linux AppImage deb --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.alzahid.encyclopedia.desktop",
+    "productName": "Al-Zahid",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist-desktop"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "www/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Al-Zahid",
+      "artifactName": "Al-Zahid-Windows-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "Al-Zahid-Windows-Portable.exe"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Education",
+      "maintainer": "Al-Zahid Islamic Encyclopedia <HMB.top.tube@gmail.com>",
+      "desktop": {
+        "entry": {
+          "Name": "Al-Zahid",
+          "Name[ar]": "موسوعة الزاهد الإسلامية",
+          "Comment": "Al-Zahid Islamic Knowledge Encyclopedia",
+          "Categories": "Education;Reference;"
+        }
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        },
+        {
+          "target": "deb",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "Al-Zahid-Linux.AppImage"
+    },
+    "deb": {
+      "artifactName": "Al-Zahid-Linux.deb",
+      "packageName": "al-zahid-encyclopedia"
+    }
+  }
+}

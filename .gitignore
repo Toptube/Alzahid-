@@ -15,4 +15,7 @@ android/.gradle/
 android/app/build/
 android/local.properties
 apk-output/
-
+desktop/node_modules/
+desktop/www/
+desktop/build/
+desktop/dist-desktop/

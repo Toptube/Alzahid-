@@ -305,6 +305,10 @@ export interface CmsThemeConfig {
   heroManifestoBgOpacity?: number;
   androidApkUrl?: string;
   androidApkVersion?: string;
+  windowsExeUrl?: string;
+  windowsPortableUrl?: string;
+  linuxAppImageUrl?: string;
+  linuxDebUrl?: string;
 }
 
 export interface CmsLocalizedLabelOverride {

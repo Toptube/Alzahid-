@@ -39,8 +39,13 @@ import {
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import {
+  DEFAULT_ANDROID_APK_URL,
   DEFAULT_CMS_THEME,
   DEFAULT_HERO_MANIFESTO_BG_SRC,
+  DEFAULT_LINUX_APPIMAGE_URL,
+  DEFAULT_LINUX_DEB_URL,
+  DEFAULT_WINDOWS_EXE_URL,
+  DEFAULT_WINDOWS_PORTABLE_URL,
   useCms,
 } from '../context/CmsContext';
 import { useContent } from '../context/ContentContext';
@@ -2567,6 +2572,117 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
               </div>
             );
           })()}
+
+          {/* Multi-Platform App Download Links Control (Super Admin) */}
+          <div className="p-5 rounded-xl border border-emerald-500/35 bg-emerald-500/5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  {isAr
+                    ? 'روابط تحميل تطبيقات «الزاهد» (أندرويد وويندوز ولينكس)'
+                    : 'Al-Zahid App Direct Download Links (Android, Windows & Linux)'}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {isAr
+                    ? 'مربوطة تلقائياً بزر «تحميل تطبيق الزاهد» في القائمة الجانبية وأسفل الموقع لجميع الزوار.'
+                    : 'Automatically wired to the Download Al-Zahid App button across the site.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSettingsDraft((prev) => ({
+                    ...prev,
+                    theme: {
+                      ...prev.theme,
+                      androidApkUrl: DEFAULT_ANDROID_APK_URL,
+                      windowsExeUrl: DEFAULT_WINDOWS_EXE_URL,
+                      windowsPortableUrl: DEFAULT_WINDOWS_PORTABLE_URL,
+                      linuxAppImageUrl: DEFAULT_LINUX_APPIMAGE_URL,
+                      linuxDebUrl: DEFAULT_LINUX_DEB_URL,
+                    },
+                  }))
+                }
+                className="min-h-[34px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{isAr ? 'استعادة الروابط الرسمية' : 'Restore Official Links'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[
+                {
+                  key: 'androidApkUrl' as const,
+                  labelAr: 'أندرويد والتابلت (APK)',
+                  labelEn: 'Android & Tablets (APK)',
+                  fallback: DEFAULT_ANDROID_APK_URL,
+                  fileName: 'Al-Zahid-Android.apk',
+                },
+                {
+                  key: 'windowsExeUrl' as const,
+                  labelAr: 'ويندوز — التثبيت الرسمي (EXE)',
+                  labelEn: 'Windows Installer (EXE)',
+                  fallback: DEFAULT_WINDOWS_EXE_URL,
+                  fileName: 'Al-Zahid-Windows-Setup.exe',
+                },
+                {
+                  key: 'windowsPortableUrl' as const,
+                  labelAr: 'ويندوز — النسخة المحمولة (EXE)',
+                  labelEn: 'Windows Portable (EXE)',
+                  fallback: DEFAULT_WINDOWS_PORTABLE_URL,
+                  fileName: 'Al-Zahid-Windows-Portable.exe',
+                },
+                {
+                  key: 'linuxAppImageUrl' as const,
+                  labelAr: 'لينكس — النسخة الشاملة (AppImage)',
+                  labelEn: 'Linux Universal (AppImage)',
+                  fallback: DEFAULT_LINUX_APPIMAGE_URL,
+                  fileName: 'Al-Zahid-Linux.AppImage',
+                },
+                {
+                  key: 'linuxDebUrl' as const,
+                  labelAr: 'لينكس — أوبونتو وديبيان (DEB)',
+                  labelEn: 'Linux Ubuntu / Debian (DEB)',
+                  fallback: DEFAULT_LINUX_DEB_URL,
+                  fileName: 'Al-Zahid-Linux.deb',
+                },
+              ].map((item) => (
+                <div key={item.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                      {isAr ? item.labelAr : item.labelEn}
+                    </label>
+                    <a
+                      href={settingsDraft.theme[item.key]?.trim() || item.fallback}
+                      download={item.fileName}
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>{isAr ? 'تحميل' : 'Test'}</span>
+                    </a>
+                  </div>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={settingsDraft.theme[item.key] ?? item.fallback}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          [item.key]: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder={item.fallback}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-mono"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
       )}
 

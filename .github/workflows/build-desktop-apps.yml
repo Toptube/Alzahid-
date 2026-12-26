@@ -1,0 +1,149 @@
+name: Build Al-Zahid Desktop Apps (Windows & Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build Windows EXE (Setup & Portable)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web bundle for Windows Desktop
+        env:
+          VITE_BASE_PATH: ./
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx vite build
+
+      - name: Prepare Desktop bundle & icon
+        run: node scripts/prepare-desktop-bundle.mjs
+
+      - name: Install Electron desktop builder dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Package Windows EXE (Setup + Portable)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:win
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Al-Zahid-Windows-Desktop
+          path: |
+            desktop/dist-desktop/Al-Zahid-Windows-Setup.exe
+            desktop/dist-desktop/Al-Zahid-Windows-Portable.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  build-linux:
+    name: Build Linux Desktop (AppImage & DEB)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web bundle for Linux Desktop
+        env:
+          VITE_BASE_PATH: ./
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx vite build
+
+      - name: Prepare Desktop bundle & icon
+        run: node scripts/prepare-desktop-bundle.mjs
+
+      - name: Install Electron desktop builder dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Package Linux AppImage & DEB
+        working-directory: desktop
+        run: npm run dist:linux
+
+      - name: Upload Linux Desktop artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Al-Zahid-Linux-Desktop
+          path: |
+            desktop/dist-desktop/Al-Zahid-Linux.AppImage
+            desktop/dist-desktop/Al-Zahid-Linux.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-desktop-release:
+    name: Publish Windows & Linux Releases
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download built Windows & Linux packages
+        uses: actions/download-artifact@v7
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Verify release files
+        run: ls -lh release-files/
+
+      - name: Publish permanent direct download links (GitHub Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="desktop-latest"
+          NOTES="أحدث إصدارات تطبيق موسوعة الزاهد لسطح المكتب: ويندوز (تثبيت ومحمول) ولينكس (AppImage و DEB) مع أيقونة شريط المهام وتشغيل الأذان والقرآن والأذكار في الخلفية."
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              release-files/Al-Zahid-Windows-Setup.exe \
+              release-files/Al-Zahid-Windows-Portable.exe \
+              release-files/Al-Zahid-Linux.AppImage \
+              release-files/Al-Zahid-Linux.deb \
+              --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" \
+              release-files/Al-Zahid-Windows-Setup.exe \
+              release-files/Al-Zahid-Windows-Portable.exe \
+              release-files/Al-Zahid-Linux.AppImage \
+              release-files/Al-Zahid-Linux.deb \
+              --repo "${{ github.repository }}" \
+              --title "Al-Zahid Desktop Apps — Windows & Linux (Latest)" \
+              --notes "$NOTES"
+          fi
+          {
+            echo "### Al-Zahid Desktop Direct Download Links"
+            echo "- Windows Setup: https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Windows-Setup.exe"
+            echo "- Windows Portable: https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Windows-Portable.exe"
+            echo "- Linux AppImage: https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Linux.AppImage"
+            echo "- Linux DEB: https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Linux.deb"
+          } >> "$GITHUB_STEP_SUMMARY"

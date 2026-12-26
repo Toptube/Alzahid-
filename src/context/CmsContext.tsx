@@ -51,6 +51,17 @@ import type {
 
 export const DEFAULT_HERO_MANIFESTO_BG_SRC = `${import.meta.env.BASE_URL}assets/aistudio/hero_manifesto_bg.webp`;
 
+export const DEFAULT_ANDROID_APK_URL =
+  'https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk';
+export const DEFAULT_WINDOWS_EXE_URL =
+  'https://github.com/Toptube/Alzahid-/releases/download/desktop-latest/Al-Zahid-Windows-Setup.exe';
+export const DEFAULT_WINDOWS_PORTABLE_URL =
+  'https://github.com/Toptube/Alzahid-/releases/download/desktop-latest/Al-Zahid-Windows-Portable.exe';
+export const DEFAULT_LINUX_APPIMAGE_URL =
+  'https://github.com/Toptube/Alzahid-/releases/download/desktop-latest/Al-Zahid-Linux.AppImage';
+export const DEFAULT_LINUX_DEB_URL =
+  'https://github.com/Toptube/Alzahid-/releases/download/desktop-latest/Al-Zahid-Linux.deb';
+
 export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   petrol: '#123b46',
   gold: '#c6a15b',
@@ -68,6 +79,11 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   heroManifestoBgMediaId: '',
   heroManifestoBgVisible: true,
   heroManifestoBgOpacity: 0.16,
+  androidApkUrl: DEFAULT_ANDROID_APK_URL,
+  windowsExeUrl: DEFAULT_WINDOWS_EXE_URL,
+  windowsPortableUrl: DEFAULT_WINDOWS_PORTABLE_URL,
+  linuxAppImageUrl: DEFAULT_LINUX_APPIMAGE_URL,
+  linuxDebUrl: DEFAULT_LINUX_DEB_URL,
 };
 
 export const DEFAULT_QUICK_LAUNCH_ORDER: string[] = [
@@ -244,7 +260,20 @@ function loadCachedCmsSnapshot(): {
         ? {
             ...DEFAULT_CMS_SETTINGS,
             ...parsed.settings,
-            theme: { ...DEFAULT_CMS_THEME, ...(parsed.settings.theme || {}) },
+            theme: {
+              ...DEFAULT_CMS_THEME,
+              ...(parsed.settings.theme || {}),
+              androidApkUrl:
+                parsed.settings.theme?.androidApkUrl?.trim() || DEFAULT_ANDROID_APK_URL,
+              windowsExeUrl:
+                parsed.settings.theme?.windowsExeUrl?.trim() || DEFAULT_WINDOWS_EXE_URL,
+              windowsPortableUrl:
+                parsed.settings.theme?.windowsPortableUrl?.trim() || DEFAULT_WINDOWS_PORTABLE_URL,
+              linuxAppImageUrl:
+                parsed.settings.theme?.linuxAppImageUrl?.trim() || DEFAULT_LINUX_APPIMAGE_URL,
+              linuxDebUrl:
+                parsed.settings.theme?.linuxDebUrl?.trim() || DEFAULT_LINUX_DEB_URL,
+            },
             menu: mergedMenu,
             globalButtons: Array.isArray(parsed.settings.globalButtons)
               ? parsed.settings.globalButtons
@@ -411,9 +440,20 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const settingsSnap = await getDoc(doc(db, 'cms_settings', 'site'));
         if (settingsSnap.exists()) {
           const data = settingsSnap.data();
+          const rawParsedTheme = safeJsonParse<Partial<CmsThemeConfig>>(data.themeJson, {});
           const parsedTheme = {
             ...DEFAULT_CMS_THEME,
-            ...safeJsonParse<Partial<CmsThemeConfig>>(data.themeJson, {}),
+            ...rawParsedTheme,
+            androidApkUrl:
+              rawParsedTheme.androidApkUrl?.trim() || DEFAULT_ANDROID_APK_URL,
+            windowsExeUrl:
+              rawParsedTheme.windowsExeUrl?.trim() || DEFAULT_WINDOWS_EXE_URL,
+            windowsPortableUrl:
+              rawParsedTheme.windowsPortableUrl?.trim() || DEFAULT_WINDOWS_PORTABLE_URL,
+            linuxAppImageUrl:
+              rawParsedTheme.linuxAppImageUrl?.trim() || DEFAULT_LINUX_APPIMAGE_URL,
+            linuxDebUrl:
+              rawParsedTheme.linuxDebUrl?.trim() || DEFAULT_LINUX_DEB_URL,
           };
           const parsedMenu = {
             ...DEFAULT_CMS_MENU,
