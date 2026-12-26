@@ -929,8 +929,8 @@ export const WorshipOnboardingModal: React.FC = () => {
                       } else if (nextOn && res.ok) {
                         setNativeNote(
                           isAr
-                            ? 'تم تشغيل جوهرة الزاهد فوق جميع التطبيقات ✓ — تبقى ظاهرة حتى بعد إغلاق التطبيق.'
-                            : 'Floating Al-Zahid Jewel is now active above all apps ✓'
+                            ? 'تم تفعيل جوهرة الزاهد فوق التطبيقات ✓ — ستظهر تلقائياً فور خروجك من التطبيق (بدون تكرار داخله).'
+                            : 'Floating Al-Zahid Jewel armed ✓ — appears automatically when you leave the app (never duplicates inside).'
                         );
                       } else {
                         setNativeNote(

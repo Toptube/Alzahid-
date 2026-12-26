@@ -30,6 +30,7 @@ import type { EncyclopediaGroupId, KnowledgeLayerId } from '../types/zahed';
 import { EncyclopediaIcon } from '../components/EncyclopediaIcon';
 import { CmsActionButton, CmsBlocksRenderer } from '../components/CmsBlocksRenderer';
 import { AlZahidInteractiveHero } from '../components/home/AlZahidInteractiveHero';
+import { DailyWirdStrip } from '../components/home/DailyWirdStrip';
 import { ContinueReadingBanner } from '../components/common/ContinueReadingBanner';
 import { SpeakArabicButton } from '../components/common/SpeakArabicButton';
 import { formatDigits } from '../lib/arabicDigits';
@@ -471,6 +472,11 @@ export const HomePage: React.FC = () => {
           1B. CLOUD-SYNCED "CONTINUE WHERE YOU LEFT OFF" RESUME BAR
           ===================================================================== */}
       <ContinueReadingBanner maxRecent={4} />
+
+      {/* =====================================================================
+          1C. DAILY WIRD CHECKLIST & 1-TAP SHAREABLE DAILY CARD
+          ===================================================================== */}
+      <DailyWirdStrip />
 
       {/* =====================================================================
           2. INTERACTIVE DAILY SANCTUARY («وردك التفاعلي اليوم»)

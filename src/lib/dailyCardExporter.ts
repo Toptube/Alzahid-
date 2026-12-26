@@ -83,8 +83,10 @@ export async function renderDailyGreetingCardPng(
   ctx.lineWidth = 2;
   ctx.strokeRect(52, 52, W - 104, H - 104);
 
-  // Load new transparent bilingual logo at top center
-  const logoSrc = isAr ? '/assets/brand/logo-ar.webp' : '/assets/brand/logo-en.webp';
+  // Load new transparent bilingual logo at top center (works on Web, GitHub Pages, Android APK & Desktop)
+  const logoSrc = isAr
+    ? `${import.meta.env.BASE_URL}assets/brand/logo-ar.webp`
+    : `${import.meta.env.BASE_URL}assets/brand/logo-en.webp`;
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();

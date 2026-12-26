@@ -5,9 +5,12 @@ import {
   CalendarHeart,
   ChevronLeft,
   ChevronRight,
+  Clock,
   ExternalLink,
+  EyeOff,
   Home,
   Loader2,
+  Menu,
   MoonStar,
   Pause,
   Play,
@@ -49,9 +52,11 @@ import {
 } from '../lib/worshipAudioEngine';
 import {
   loadZahidOrbPrefs,
+  saveZahidOrbPrefs,
   subscribeZahidOrbPrefs,
   type ZahidOrbPrefs,
 } from '../lib/zahidOrbSettings';
+import { openDailyFaithModal } from './home/DailyFaithHeroCard';
 import { formatDigits } from '../lib/arabicDigits';
 
 const ORB_POS_STORAGE_KEY = 'zahed_floating_orb_pos_v2';
@@ -269,7 +274,7 @@ export const FloatingQuickDock: React.FC = () => {
     loadingKind: null,
   });
   const [expanded, setExpanded] = useState(false);
-  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts'>('none');
+  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu'>('none');
   const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
   const [showSleepRow, setShowSleepRow] = useState(false);
 
@@ -503,10 +508,10 @@ export const FloatingQuickDock: React.FC = () => {
     if (typeof window === 'undefined') return { x: 6, y: 520 };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const orbSize = 40;
+    const orbSize = 52;
     const x = orbPos.side === 'left' ? 6 : Math.max(6, vw - orbSize - 6);
     // Allow dragging all the way from just under header down to bottom edge!
-    const y = Math.max(58, Math.min(vh - 50, Math.round(orbPos.yRatio * vh)));
+    const y = Math.max(58, Math.min(vh - 60, Math.round(orbPos.yRatio * vh)));
     return { x, y };
   }, [orbPos]);
 
@@ -613,8 +618,8 @@ export const FloatingQuickDock: React.FC = () => {
     if (info.moved) {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const nextX = Math.max(4, Math.min(vw - 44, info.originX + dx));
-      const nextY = Math.max(58, Math.min(vh - 50, info.originY + dy));
+      const nextX = Math.max(4, Math.min(vw - 56, info.originX + dx));
+      const nextY = Math.max(58, Math.min(vh - 60, info.originY + dy));
       setDragCoords({ x: nextX, y: nextY });
     }
   };
@@ -661,15 +666,15 @@ export const FloatingQuickDock: React.FC = () => {
   const anchored = getAnchoredXY();
   const displayX = dragCoords ? dragCoords.x : anchored.x;
   const displayY = dragCoords ? dragCoords.y : anchored.y;
-  // When idle, tuck 50% of the 40px orb outside the screen edge (6px margin + 20px half-orb = 26px shift)
-  // so only its glowing rotating golden rim peeks out cleanly without obstructing any content.
+  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 35% opacity
+  // so only its glowing rotating golden rim peeks out cleanly without distracting the eye.
   const tuckShiftPx =
     !isDragging && !expanded && isIdleTucked
       ? orbPos.side === 'left'
-        ? -26
-        : 26
+        ? -30
+        : 30
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.56 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.35 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -703,11 +708,11 @@ export const FloatingQuickDock: React.FC = () => {
 
   // Position the 6-icon capsule snugly RIGHT beside «جوهرة الزاهد» (exact 8px breathing gap, zero overlap!)
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 760;
-  const capsuleTop = Math.max(62, Math.min(viewportH - 58, displayY - 4));
+  const capsuleTop = Math.max(62, Math.min(viewportH - 58, displayY + 2));
   const capsuleSideStyle: React.CSSProperties =
     orbPos.side === 'right'
-      ? { right: '54px', top: `${capsuleTop}px` }
-      : { left: '54px', top: `${capsuleTop}px` };
+      ? { right: '64px', top: `${capsuleTop}px` }
+      : { left: '64px', top: `${capsuleTop}px` };
 
   // Place expanded sub-card (Mini Vintage Radio / Alerts) right above the capsule (or below if orb is near top)
   const showSubCardBelow = capsuleTop < 320;
@@ -1194,6 +1199,104 @@ export const FloatingQuickDock: React.FC = () => {
               )}
             </div>
           )}
+
+          {/* SUB-CARD C: UNIFIED QUICK SHORTCUTS MENU (Merged from Native Jewel + Home + Daily Faith) */}
+          {subPanel === 'menu' && (
+            <div
+              role="region"
+              aria-label={isAr ? 'قائمة جوهرة الزاهد السريعة' : 'Al-Zahid Quick Menu'}
+              className="pointer-events-auto w-full max-w-[292px] rounded-2xl border border-[#d4af37]/75 bg-[linear-gradient(160deg,#0f3b32_0%,#092622_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-white/10">
+                <span className="text-xs font-extrabold text-[#f2d68a]">
+                  {isAr ? 'جوهرة الزاهد — اختصارات سريعة' : 'Al-Zahid Quick Shortcuts'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubPanel('none')}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="w-6 h-6 rounded-md hover:bg-white/10 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {[
+                {
+                  icon: <Home className="w-4 h-4 text-[#f2d68a]" />,
+                  labelAr: 'فتح موسوعة الزاهد (الرئيسية)',
+                  labelEn: 'Al-Zahid Home',
+                  action: () => navigate({ view: 'home' }),
+                },
+                {
+                  icon: <BookOpen className="w-4 h-4 text-emerald-300" />,
+                  labelAr: 'المصحف الشريف',
+                  labelEn: 'Holy Quran Mushaf',
+                  action: () => navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' }),
+                },
+                {
+                  icon: <MoonStar className="w-4 h-4 text-teal-300" />,
+                  labelAr: 'الأذكار اليومية',
+                  labelEn: 'Daily Adhkar',
+                  action: () =>
+                    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' }),
+                },
+                {
+                  icon: <TriColorHeartBadge className="w-4 h-4" />,
+                  labelAr: 'السبحة وتطهير القلب',
+                  labelEn: 'Tasbih & Heart Purification',
+                  action: () =>
+                    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' }),
+                },
+                {
+                  icon: <Clock className="w-4 h-4 text-amber-300" />,
+                  labelAr: 'مواقيت الصلاة والأذان',
+                  labelEn: 'Prayer Times & Adhan',
+                  action: () =>
+                    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' }),
+                },
+                {
+                  icon: <CalendarHeart className="w-4 h-4 text-rose-300" />,
+                  labelAr: 'يومك الإيماني والورد اليومي',
+                  labelEn: 'Your Daily Faith Card',
+                  action: () => openDailyFaithModal(),
+                },
+                {
+                  icon: <Settings className="w-4 h-4 text-sky-300" />,
+                  labelAr: 'إعدادات الأذان وأذونات الجوهرة',
+                  labelEn: 'Adhan & Jewel Settings',
+                  action: () => window.dispatchEvent(new Event('zahed:open-worship-onboarding')),
+                },
+              ].map((item) => (
+                <button
+                  key={item.labelEn}
+                  type="button"
+                  onClick={() => {
+                    setExpanded(false);
+                    setSubPanel('none');
+                    item.action();
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-start flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{isAr ? item.labelAr : item.labelEn}</span>
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setExpanded(false);
+                  setSubPanel('none');
+                  saveZahidOrbPrefs({ ...orbPrefs, enabled: false });
+                }}
+                className="w-full px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/15 text-start flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <EyeOff className="w-4 h-4 shrink-0" />
+                <span>{isAr ? 'إخفاء الجوهرة مؤقتاً' : 'Temporarily Hide Jewel'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1305,25 +1408,28 @@ export const FloatingQuickDock: React.FC = () => {
             )}
           </button>
 
-          {/* 6. HOME */}
+          {/* 6. UNIFIED QUICK SHORTCUTS MENU (3-Lines ≡ — merges Home & all Native Jewel shortcuts!) */}
           <button
             type="button"
-            onClick={() => {
-              setExpanded(false);
-              setSubPanel('none');
-              navigate({ view: 'home' });
-            }}
-            title={isAr ? 'الصفحة الرئيسية' : 'Home'}
-            aria-label={isAr ? 'الصفحة الرئيسية' : 'Home'}
-            className="w-9 h-9 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            onClick={() =>
+              setSubPanel((prev) => (prev === 'menu' ? 'none' : 'menu'))
+            }
+            title={isAr ? 'القائمة والاختصارات السريعة' : 'Quick Shortcuts Menu'}
+            aria-label={isAr ? 'القائمة والاختصارات السريعة' : 'Quick Shortcuts Menu'}
+            className={`w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'menu'
+                ? 'bg-[var(--zahed-gold)] text-[#181204] ring-2 ring-[#f2d68a]'
+                : 'bg-[#124538] hover:bg-[#195a49] text-[#f2d68a] border border-[#d4af37]/70'
+            }`}
           >
-            <Home className="w-4 h-4" />
+            <Menu className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* ====================================================================
-          «جوهرة الزاهد» — DRAGGABLE GOLDEN MEDALLION ORB
+          «جوهرة الزاهد» — UNIFIED LUXURY 52px GOLDEN MEDALLION ORB
+          Vivid emerald-gold bezel + spinning dashed halo + 35% idle edge-tuck
          ==================================================================== */}
       <button
         type="button"
@@ -1344,27 +1450,27 @@ export const FloatingQuickDock: React.FC = () => {
           opacity: orbOpacity,
           touchAction: 'none',
         }}
-        className={`fixed z-50 w-10 h-10 rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
+        className={`fixed z-50 w-[52px] h-[52px] rounded-full select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] ${
           isDragging
-            ? 'scale-105 shadow-[0_12px_28px_rgba(0,0,0,0.42)]'
-            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_8px_22px_rgba(0,0,0,0.34)]'
+            ? 'scale-105 shadow-[0_14px_30px_rgba(0,0,0,0.45)]'
+            : 'transition-[left,top,transform,opacity] duration-500 ease-out shadow-[0_10px_24px_rgba(0,0,0,0.38)]'
         }`}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-[2.5px] rounded-full border-[1.5px] border-dashed border-[#f2d68a]/90 animate-[spin_18s_linear_infinite]"
+          className="pointer-events-none absolute -inset-[3.5px] rounded-full border-[1.75px] border-dashed border-[#f2d68a]/95 animate-[spin_18s_linear_infinite]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border-[1.5px] border-[#d4af37] bg-[radial-gradient(circle_at_30%_25%,#1b634e_0%,#0c3227_68%,#061b15_100%)] shadow-[inset_0_1px_3px_rgba(255,244,200,0.35)]"
+          className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#d4af37] bg-[radial-gradient(circle_at_30%_25%,#1e7258_0%,#0c362a_62%,#061d17_100%)] shadow-[inset_0_2px_5px_rgba(255,245,204,0.42)]"
         />
 
-        <span className="relative z-10 w-full h-full flex items-center justify-center p-1.5">
+        <span className="relative z-10 w-full h-full rounded-full overflow-hidden flex items-center justify-center p-1.5">
           <img
             src={logoSrc}
             alt={isAr ? 'جوهرة الزاهد' : 'Al-Zahid Orb'}
             draggable={false}
-            className="w-full h-full object-contain pointer-events-none drop-shadow-[0_1px_3px_rgba(212,175,55,0.55)]"
+            className="w-full h-full object-contain pointer-events-none drop-shadow-[0_1px_4px_rgba(242,214,138,0.68)]"
           />
         </span>
 
@@ -1386,7 +1492,7 @@ export const FloatingQuickDock: React.FC = () => {
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -start-0.5 z-20 min-w-[15px] h-[15px] px-0.5 rounded-full bg-rose-600 text-white border border-white/80 text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow"
+            className="absolute -top-1 -start-0.5 z-20 min-w-[16px] h-[16px] px-0.5 rounded-full bg-rose-600 text-white border border-white/80 text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
