@@ -58,6 +58,10 @@ import {
 } from '../lib/zahidOrbSettings';
 import { openDailyFaithModal } from './home/DailyFaithHeroCard';
 import { formatDigits } from '../lib/arabicDigits';
+import {
+  setNativeFloatingJewel,
+  syncNativeJewelPosition,
+} from '../lib/nativeAndroidAdhanBridge';
 
 const ORB_POS_STORAGE_KEY = 'zahed_floating_orb_pos_v2';
 const ORB_SURAH_STORAGE_KEY = 'zahed_orb_selected_surah_v1';
@@ -281,8 +285,10 @@ export const FloatingQuickDock: React.FC = () => {
   const [orbPos, setOrbPos] = useState<OrbPosition>(() => loadSavedOrbPos(defaultSide));
   const [isDragging, setIsDragging] = useState(false);
   const [dragCoords, setDragCoords] = useState<{ x: number; y: number } | null>(null);
+  const [isOverDismissZone, setIsOverDismissZone] = useState(false);
   const [isIdleTucked, setIsIdleTucked] = useState(true);
   const idleTimerRef = useRef<number | null>(null);
+  const overDismissRef = useRef(false);
   const dragStartRef = useRef<{
     pointerId: number;
     startX: number;
@@ -291,6 +297,10 @@ export const FloatingQuickDock: React.FC = () => {
     originY: number;
     moved: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    void syncNativeJewelPosition(orbPos.side === 'left', orbPos.yRatio);
+  }, [orbPos.side, orbPos.yRatio]);
 
   const [selectedSurah, setSelectedSurah] = useState<number>(() => {
     try {
@@ -604,6 +614,13 @@ export const FloatingQuickDock: React.FC = () => {
     }
   };
 
+  const checkPointInDismissZone = (clientX: number, clientY: number): boolean => {
+    if (typeof window === 'undefined') return false;
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight - 68;
+    return Math.hypot(clientX - cx, clientY - cy) <= 78;
+  };
+
   const handleOrbPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const info = dragStartRef.current;
     if (!info || info.pointerId !== e.pointerId) return;
@@ -621,6 +638,19 @@ export const FloatingQuickDock: React.FC = () => {
       const nextX = Math.max(4, Math.min(vw - 56, info.originX + dx));
       const nextY = Math.max(58, Math.min(vh - 60, info.originY + dy));
       setDragCoords({ x: nextX, y: nextY });
+
+      const over = checkPointInDismissZone(e.clientX, e.clientY);
+      if (over !== overDismissRef.current) {
+        overDismissRef.current = over;
+        setIsOverDismissZone(over);
+        if (over && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(18);
+          } catch {
+            // ignore
+          }
+        }
+      }
     }
   };
 
@@ -635,6 +665,18 @@ export const FloatingQuickDock: React.FC = () => {
     }
 
     if (info.moved) {
+      const droppedOnDismiss = overDismissRef.current || checkPointInDismissZone(e.clientX, e.clientY);
+      overDismissRef.current = false;
+      setIsOverDismissZone(false);
+      setDragCoords(null);
+      setIsDragging(false);
+
+      if (droppedOnDismiss) {
+        saveZahidOrbPrefs({ ...orbPrefs, enabled: false });
+        void setNativeFloatingJewel(false);
+        return;
+      }
+
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const finalX = dragCoords ? dragCoords.x : info.originX;
@@ -643,8 +685,6 @@ export const FloatingQuickDock: React.FC = () => {
       const clampedRatio = Math.max(0.07, Math.min(0.95, finalY / Math.max(1, vh)));
       const nextPos: OrbPosition = { side: snappedSide, yRatio: clampedRatio };
       setOrbPos(nextPos);
-      setDragCoords(null);
-      setIsDragging(false);
       wakeOrb();
       try {
         localStorage.setItem(ORB_POS_STORAGE_KEY, JSON.stringify(nextPos));
@@ -654,6 +694,8 @@ export const FloatingQuickDock: React.FC = () => {
       return;
     }
 
+    overDismissRef.current = false;
+    setIsOverDismissZone(false);
     setIsDragging(false);
     setDragCoords(null);
     setExpanded((prev) => {
@@ -1513,6 +1555,33 @@ export const FloatingQuickDock: React.FC = () => {
           </span>
         )}
       </button>
+
+      {/* Messenger-Style Drag-to-Bottom ✕ Dismiss Zone (ALL platforms: Android, iOS, Web, Desktop) */}
+      {isDragging && (
+        <div
+          aria-hidden="true"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-1.5"
+        >
+          <div
+            className={`w-14 h-14 rounded-full border-2 flex items-center justify-center shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-transform duration-150 ${
+              isOverDismissZone
+                ? 'scale-125 bg-rose-600 border-white text-white'
+                : 'scale-100 bg-rose-700/90 border-rose-200/80 text-white'
+            }`}
+          >
+            <X className="w-7 h-7 stroke-[2.5]" />
+          </div>
+          <span className="px-3 py-1 rounded-full bg-black/75 text-white text-[11px] font-bold shadow">
+            {isOverDismissZone
+              ? isAr
+                ? 'أفلت هنا لإخفاء الجوهرة'
+                : 'Release to hide orb'
+              : isAr
+                ? 'اسحب هنا للإخفاء'
+                : 'Drag here to hide'}
+          </span>
+        </div>
+      )}
     </>
   );
 };

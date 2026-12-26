@@ -57,6 +57,7 @@ interface ZahedNativePluginInterface {
     enabled: boolean;
     intervalMinutes: number;
   }): Promise<{ ok: boolean; enabled?: boolean; intervalMinutes?: number }>;
+  syncJewelPosition(opts: { onLeft: boolean; yRatio: number }): Promise<{ ok: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
@@ -114,6 +115,15 @@ export async function setNativeGentleDhikrConfig(
     return Boolean(res?.ok);
   } catch {
     return false;
+  }
+}
+
+export async function syncNativeJewelPosition(onLeft: boolean, yRatio: number): Promise<void> {
+  if (!isNativeAndroidApk()) return;
+  try {
+    await ZahedNative.syncJewelPosition({ onLeft, yRatio });
+  } catch {
+    // ignore
   }
 }
 

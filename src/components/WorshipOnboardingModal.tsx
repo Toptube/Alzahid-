@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CalendarPlus,
@@ -162,24 +162,111 @@ export const WorshipOnboardingModal: React.FC = () => {
   const isNativeApk = isNativeAndroidApk();
   const [nativeStatus, setNativeStatus] = useState<NativeAndroidStatus | null>(null);
   const [nativeNote, setNativeNote] = useState<string | null>(null);
+  const [allDoneBanner, setAllDoneBanner] = useState<string | null>(null);
+  const sequentialQueueRef = useRef<Array<'overlay' | 'exactAlarms' | 'battery'>>([]);
+  const sequentialRunningRef = useRef(false);
+
+  const advanceAndroidSequentialToggle = async (st: NativeAndroidStatus) => {
+    if (!sequentialRunningRef.current) return;
+
+    // Auto-arm Floating Jewel the instant Overlay permission is granted!
+    if (st.overlayPermission && !st.floatingJewelRunning) {
+      await setNativeFloatingJewel(true);
+    }
+
+    // Filter out already-granted items from the queue
+    const remaining = sequentialQueueRef.current.filter((step) => {
+      if (step === 'overlay') return !st.overlayPermission;
+      if (step === 'exactAlarms') return !st.exactAlarms;
+      if (step === 'battery') return !st.batteryOptimizationIgnored;
+      return false;
+    });
+    sequentialQueueRef.current = remaining;
+
+    if (remaining.length === 0) {
+      sequentialRunningRef.current = false;
+      playCompletionChime();
+      setAllDoneBanner(
+        isAr
+          ? 'تم تفعيل كل الأذونات وجوهرة الزاهد بنجاح ✓'
+          : 'All permissions & Floating Jewel enabled ✓'
+      );
+      setNativeNote(
+        isAr
+          ? 'تم تفعيل كل صلاحيات أندرويد وجوهرة الزاهد تلقائياً ✓'
+          : 'All Android permissions & Floating Jewel are active ✓'
+      );
+      return;
+    }
+
+    const nextStep = remaining[0];
+    // Remove it from queue so if user cancels Settings we don't infinite-loop!
+    sequentialQueueRef.current = remaining.slice(1);
+
+    if (nextStep === 'overlay') {
+      setNativeNote(
+        isAr
+          ? 'خطوة ١: فعّل إذن «الظهور فوق التطبيقات الأخرى» للزاهد ثم اضغط زر الرجوع وسنُكمل تلقائياً.'
+          : 'Step 1: Allow "Display over other apps" then press Back to continue automatically.'
+      );
+      await requestNativeOverlayPermission();
+    } else if (nextStep === 'exactAlarms') {
+      setNativeNote(
+        isAr
+          ? 'خطوة ٢: فعّل إذن «المنبّه الدقيق» لضمان الأذان في موعده بالثانية ثم اضغط زر الرجوع.'
+          : 'Step 2: Allow "Exact Alarms" then press Back to continue.'
+      );
+      await requestNativeExactAlarmPermission();
+    } else if (nextStep === 'battery') {
+      setNativeNote(
+        isAr
+          ? 'الخطوة الأخيرة: اسمح للزاهد بالعمل دون تقييد البطارية ثم اضغط زر الرجوع.'
+          : 'Final step: Allow unrestricted battery usage then press Back.'
+      );
+      await requestNativeBatteryExemption();
+    }
+  };
 
   const refreshNativeStatus = () => {
     if (!isNativeApk) return;
     void getNativeAndroidStatus().then((st) => {
-      if (st) setNativeStatus(st);
+      if (!st) return;
+      setNativeStatus(st);
+      if (st.notifications) {
+        setBgStatus('done');
+        setBgDetail(
+          isAr
+            ? 'إشعارات الأذان والأذكار والعمل بالخلفية مفعّلة ✓'
+            : 'Native Adhan, Adhkar & background alerts active ✓'
+        );
+      }
+      if (st.location) {
+        setLocStatus('done');
+      }
+      if (st.microphone) {
+        setMicStatus('done');
+        setMicDetail(isAr ? 'إذن الميكروفون مفعّل ✓' : 'Microphone permission granted ✓');
+      }
+      if (sequentialRunningRef.current) {
+        void advanceAndroidSequentialToggle(st);
+      }
     });
   };
 
   useEffect(() => {
     if (!open || !isNativeApk) return;
     refreshNativeStatus();
-    const onFocus = () => refreshNativeStatus();
+    const onFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      refreshNativeStatus();
+    };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isNativeApk]);
 
   const filteredCities = useMemo(() => {
@@ -364,11 +451,16 @@ export const WorshipOnboardingModal: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Automatically present the All-In-One Permissions screen ONCE right after sign-in on this device
+  // Automatically present the All-In-One Permissions screen ONCE right after first sign-in on this device
   useEffect(() => {
     if (!user?.uid) return;
     try {
-      if (localStorage.getItem(POST_LOGIN_PERMS_KEY) === '1') return;
+      if (
+        localStorage.getItem(POST_LOGIN_PERMS_KEY) === '1' ||
+        localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1'
+      ) {
+        return;
+      }
       const timer = window.setTimeout(() => {
         if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         setOrbPrefs(loadZahidOrbPrefs());
@@ -384,11 +476,11 @@ export const WorshipOnboardingModal: React.FC = () => {
   }, [user?.uid]);
 
   const dismissModal = () => {
+    sequentialRunningRef.current = false;
+    sequentialQueueRef.current = [];
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
-      if (user?.uid) {
-        localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
-      }
+      localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
     } catch {
       // ignore
     }
@@ -598,43 +690,110 @@ export const WorshipOnboardingModal: React.FC = () => {
 
   const handleEnableAll = async () => {
     setBusyAll(true);
+    setAllDoneBanner(null);
     unlockWorshipBackgroundAudio();
 
-    if (isNativeApk) {
-      await requestAllNativeRuntimePermissions();
-    }
-    if (bgStatus !== 'done') {
-      await activateAlertsAndBackground();
-    }
-    if (locStatus !== 'done') {
-      await activateLocationAndCompass();
-    }
-    if (micStatus !== 'done' && !isNativeApk) {
-      await activateMicrophone();
-    }
-    if (bioStatus !== 'done') {
-      await activateBiometrics();
-    }
-
-    if (isNativeApk) {
-      const st = await getNativeAndroidStatus();
-      if (st) {
-        setNativeStatus(st);
-        if (st.overlayPermission && !st.floatingJewelRunning) {
-          await setNativeFloatingJewel(true);
-        }
-      }
-      refreshStatuses();
-    }
-
-    playCompletionChime();
-    setBusyAll(false);
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
       localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
     } catch {
       // ignore
     }
+
+    // Ensure floating jewel is enabled globally across all platforms
+    if (!orbPrefs.enabled) {
+      updateOrbPrefs({ enabled: true });
+    }
+
+    if (isNativeApk) {
+      // 1. Sequentially request ALL missing Android runtime permissions (Location + Mic + Notifications)
+      //    and genuinely WAIT for user answers via Capacitor's ActivityResultLauncher!
+      await requestAllNativeRuntimePermissions();
+
+      // 2. Activate single unified background service + schedule 30-day offline Adhan/Iqamah/Adhkar
+      const currentPrefs = loadWorshipPrefs();
+      const nextPrefs = {
+        ...currentPrefs,
+        soundEnabled: true,
+        adhanEnabled: true,
+        postAdhanDuaAuto: true,
+        backgroundNotificationsEnabled: true,
+        backgroundAudioKeepAlive: true,
+      };
+      saveWorshipPrefs(nextPrefs);
+      await setNativeBackgroundAudioService(true);
+      const savedLoc = loadSavedPrayerLocation();
+      const scheduledNative = await syncAllNativeAndroidWorshipAlerts(savedLoc, nextPrefs, isAr, {
+        allowPermissionPrompt: true,
+      });
+      setBgStatus('done');
+      setBgDetail(
+        isAr
+          ? `تم تشغيل خدمة الخلفية الموحدة وجدولة ${scheduledNative} تنبيهاً بدون إنترنت ✓`
+          : `Unified background service active & ${scheduledNative} offline alerts scheduled ✓`
+      );
+
+      // 3. Pinpoint GPS location once
+      if (locStatus !== 'done') {
+        await activateLocationAndCompass();
+      }
+
+      // 4. Refresh real Android OS status & start clean sequential system-settings stepper if any toggle is still OFF
+      const st = await getNativeAndroidStatus();
+      setBusyAll(false);
+      if (st) {
+        setNativeStatus(st);
+        if (st.microphone) {
+          setMicStatus('done');
+          setMicDetail(isAr ? 'إذن الميكروفون مفعّل ✓' : 'Microphone permission granted ✓');
+        }
+        if (st.location) {
+          setLocStatus('done');
+        }
+        if (st.overlayPermission) {
+          await setNativeFloatingJewel(true);
+        }
+
+        const pendingToggles: Array<'overlay' | 'exactAlarms' | 'battery'> = [];
+        if (!st.overlayPermission) pendingToggles.push('overlay');
+        if (!st.exactAlarms) pendingToggles.push('exactAlarms');
+        if (!st.batteryOptimizationIgnored) pendingToggles.push('battery');
+
+        if (pendingToggles.length > 0) {
+          sequentialQueueRef.current = pendingToggles;
+          sequentialRunningRef.current = true;
+          await advanceAndroidSequentialToggle(st);
+        } else {
+          playCompletionChime();
+          setAllDoneBanner(
+            isAr
+              ? 'تم تفعيل كل الأذونات وجوهرة الزاهد بنجاح ✓'
+              : 'All permissions & Floating Jewel enabled ✓'
+          );
+          refreshNativeStatus();
+        }
+      }
+      return;
+    }
+
+    // Web / iOS / Windows / Linux sequential one-tap flow
+    if (bgStatus !== 'done') {
+      await activateAlertsAndBackground();
+    }
+    if (locStatus !== 'done') {
+      await activateLocationAndCompass();
+    }
+    if (micStatus !== 'done') {
+      await activateMicrophone();
+    }
+    if (bioStatus !== 'done') {
+      await activateBiometrics();
+    }
+    playCompletionChime();
+    setAllDoneBanner(
+      isAr ? 'تم تفعيل كل الأذونات بنجاح ✓' : 'All permissions activated ✓'
+    );
+    setBusyAll(false);
   };
 
   if (!open) return null;
@@ -707,13 +866,18 @@ export const WorshipOnboardingModal: React.FC = () => {
               <Settings className="w-5 h-5 text-[var(--zahed-gold)]" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-editorial text-base sm:text-lg font-bold leading-tight">
-                {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="font-editorial text-base sm:text-lg font-bold leading-tight">
+                  {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
+                </h2>
+                <span className="px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[10px] font-bold text-[var(--zahed-gold)]">
+                  {isAr ? 'الإصدار ٢.٤' : 'v2.4'}
+                </span>
+              </div>
               <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
                 {isAr
-                  ? 'كل أذونات الموقع والأذان وجوهرة الزاهد في مكان واحد'
-                  : 'Location, Adhan, background audio & Al-Zahid Orb in one place'}
+                  ? 'كل أذونات الموقع والأذان وجوهرة الزاهد بضغطة واحدة'
+                  : 'Location, Adhan, background audio & Al-Zahid Orb in one tap'}
               </p>
             </div>
           </div>
@@ -729,6 +893,11 @@ export const WorshipOnboardingModal: React.FC = () => {
 
         {/* 4 Compact Consolidated Cards */}
         <div className="p-3.5 sm:p-4 space-y-2.5">
+          {allDoneBanner && (
+            <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 text-center">
+              {allDoneBanner}
+            </div>
+          )}
           {compactRows.map((row) => {
             const Icon = row.icon;
             return (
