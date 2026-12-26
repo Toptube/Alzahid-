@@ -68,6 +68,7 @@ import {
 import {
   getNativeAndroidStatus,
   isNativeAndroidApk,
+  requestAllNativeRuntimePermissions,
   requestNativeBatteryExemption,
   requestNativeExactAlarmPermission,
   requestNativeOverlayPermission,
@@ -76,8 +77,16 @@ import {
   syncAllNativeAndroidWorshipAlerts,
   type NativeAndroidStatus,
 } from '../lib/nativeAndroidAdhanBridge';
+import {
+  loadGentleScreenDhikrPrefs,
+  saveGentleScreenDhikrPrefs,
+  triggerGentleScreenDhikrPreview,
+  type GentleDhikrInterval,
+  type GentleScreenDhikrPrefs,
+} from '../lib/gentleScreenDhikrService';
 
 const ONBOARDING_STORAGE_KEY = 'zahed_onboarding_done_v1';
+const POST_LOGIN_PERMS_KEY = 'zahed_post_login_perms_done_v1';
 
 type StepStatus = 'idle' | 'working' | 'done' | 'limited';
 
@@ -109,8 +118,11 @@ export const WorshipOnboardingModal: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
 
-  // 0. «جوهرة الزاهد» Floating Orb Preferences
+  // 0. «جوهرة الزاهد» Floating Orb & Gentle Screen Adhkar Preferences
   const [orbPrefs, setOrbPrefs] = useState<ZahidOrbPrefs>(() => loadZahidOrbPrefs());
+  const [gentleDhikrPrefs, setGentleDhikrPrefs] = useState<GentleScreenDhikrPrefs>(() =>
+    loadGentleScreenDhikrPrefs()
+  );
   const [desktopPipNote, setDesktopPipNote] = useState<string | null>(null);
   const canUseDesktopPip = supportsDesktopFloatingOrb();
 
@@ -118,6 +130,12 @@ export const WorshipOnboardingModal: React.FC = () => {
     const next: ZahidOrbPrefs = { ...orbPrefs, ...patch };
     setOrbPrefs(next);
     saveZahidOrbPrefs(next);
+  };
+
+  const updateGentleDhikrPrefs = (patch: Partial<GentleScreenDhikrPrefs>) => {
+    const next: GentleScreenDhikrPrefs = { ...gentleDhikrPrefs, ...patch };
+    setGentleDhikrPrefs(next);
+    saveGentleScreenDhikrPrefs(next);
   };
 
   // 1. Unified Location + GPS + Compass + Calculation Method
@@ -228,18 +246,49 @@ export const WorshipOnboardingModal: React.FC = () => {
       setBgDetail('');
     }
 
-    void getMicrophonePermissionState().then((permState) => {
-      if (permState === 'granted') {
-        setMicStatus('done');
-        setMicDetail(isAr ? 'جاهز للتسميع والتسجيل الصوتي ✓' : 'Ready for recitation ✓');
-      } else if (permState === 'denied') {
-        setMicStatus('limited');
-        setMicDetail(isAr ? 'محجوب — فعّله من إعدادات المتصفح' : 'Blocked in browser settings');
-      } else {
-        setMicStatus('idle');
-        setMicDetail('');
-      }
-    });
+    // On Native Android APK, Android OS permissions are the true source of truth
+    // (WebView APIs often report 'default'/'prompt' after restart even when granted!)
+    if (isNativeApk) {
+      void getNativeAndroidStatus().then((st) => {
+        if (!st) return;
+        setNativeStatus(st);
+        if (st.notifications) {
+          setBgStatus('done');
+          setBgDetail(
+            isAr
+              ? 'إشعارات الأذان والأذكار والعمل بالخلفية مفعّلة ✓'
+              : 'Native Adhan, Adhkar & background alerts active ✓'
+          );
+        }
+        if (st.location) {
+          setLocStatus('done');
+          setLocDetail(
+            savedLoc.customGps
+              ? `${isAr ? ctx.cityLabelAr : ctx.cityLabelEn}`
+              : isAr
+                ? `إذن الموقع مفعّل ✓ (${ctx.cityLabelAr})`
+                : `Location permission granted ✓ (${ctx.cityLabelEn})`
+          );
+        }
+        if (st.microphone) {
+          setMicStatus('done');
+          setMicDetail(isAr ? 'إذن الميكروفون مفعّل ✓' : 'Microphone permission granted ✓');
+        }
+      });
+    } else {
+      void getMicrophonePermissionState().then((permState) => {
+        if (permState === 'granted') {
+          setMicStatus('done');
+          setMicDetail(isAr ? 'جاهز للتسميع والتسجيل الصوتي ✓' : 'Ready for recitation ✓');
+        } else if (permState === 'denied') {
+          setMicStatus('limited');
+          setMicDetail(isAr ? 'محجوب — فعّله من إعدادات المتصفح' : 'Blocked in browser settings');
+        } else {
+          setMicStatus('idle');
+          setMicDetail('');
+        }
+      });
+    }
 
     if (isBiometricEnabledOnDevice()) {
       setBioStatus('done');
@@ -315,9 +364,31 @@ export const WorshipOnboardingModal: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Automatically present the All-In-One Permissions screen ONCE right after sign-in on this device
+  useEffect(() => {
+    if (!user?.uid) return;
+    try {
+      if (localStorage.getItem(POST_LOGIN_PERMS_KEY) === '1') return;
+      const timer = window.setTimeout(() => {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        setOrbPrefs(loadZahidOrbPrefs());
+        setGentleDhikrPrefs(loadGentleScreenDhikrPrefs());
+        refreshStatuses();
+        setOpen(true);
+      }, 950);
+      return () => window.clearTimeout(timer);
+    } catch {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid]);
+
   const dismissModal = () => {
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
+      if (user?.uid) {
+        localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
+      }
     } catch {
       // ignore
     }
@@ -389,7 +460,9 @@ export const WorshipOnboardingModal: React.FC = () => {
     if (isNativeApk) {
       const savedLoc = loadSavedPrayerLocation();
       await setNativeBackgroundAudioService(true);
-      const scheduledNative = await syncAllNativeAndroidWorshipAlerts(savedLoc, nextPrefs, isAr);
+      const scheduledNative = await syncAllNativeAndroidWorshipAlerts(savedLoc, nextPrefs, isAr, {
+        allowPermissionPrompt: true,
+      });
       const st = await getNativeAndroidStatus();
       if (st) {
         setNativeStatus(st);
@@ -526,22 +599,39 @@ export const WorshipOnboardingModal: React.FC = () => {
   const handleEnableAll = async () => {
     setBusyAll(true);
     unlockWorshipBackgroundAudio();
+
+    if (isNativeApk) {
+      await requestAllNativeRuntimePermissions();
+    }
     if (bgStatus !== 'done') {
       await activateAlertsAndBackground();
     }
     if (locStatus !== 'done') {
       await activateLocationAndCompass();
     }
-    if (micStatus !== 'done') {
+    if (micStatus !== 'done' && !isNativeApk) {
       await activateMicrophone();
     }
     if (bioStatus !== 'done') {
       await activateBiometrics();
     }
+
+    if (isNativeApk) {
+      const st = await getNativeAndroidStatus();
+      if (st) {
+        setNativeStatus(st);
+        if (st.overlayPermission && !st.floatingJewelRunning) {
+          await setNativeFloatingJewel(true);
+        }
+      }
+      refreshStatuses();
+    }
+
     playCompletionChime();
     setBusyAll(false);
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
+      localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
     } catch {
       // ignore
     }
@@ -1056,6 +1146,58 @@ export const WorshipOnboardingModal: React.FC = () => {
                     {nativeNote}
                   </p>
                 )}
+              </div>
+            )}
+          </div>
+
+          {/* «أذكار الشاشة الهادئة» — Gentle Screen Adhkar Card (In-App + Outside-App Android Overlay) */}
+          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3 space-y-2.5">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
+                  {isAr
+                    ? 'أذكار الشاشة الهادئة (تذكير لطيف دون إزعاج)'
+                    : 'Gentle Screen Adhkar (Serene Non-Blocking Reminder)'}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  {isAr
+                    ? 'تظهر جملة ذكر قصيرة بهدوء أعلى الشاشة لبضع ثوانٍ وتختفي تلقائياً (وتعمل خارج التطبيق على أندرويد).'
+                    : 'A brief remembrance ribbon glides softly at the top of the screen for a few seconds and fades away.'}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={gentleDhikrPrefs.enabled}
+                onChange={(e) => updateGentleDhikrPrefs({ enabled: e.target.checked })}
+                className="mt-0.5 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
+              />
+            </label>
+
+            {gentleDhikrPrefs.enabled && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]/70">
+                <div className="flex items-center gap-1.5">
+                  {([15, 30, 60] as GentleDhikrInterval[]).map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => updateGentleDhikrPrefs({ intervalMinutes: mins })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        gentleDhikrPrefs.intervalMinutes === mins
+                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                          : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
+                      }`}
+                    >
+                      {isAr ? `كل ${mins === 15 ? '١٥' : mins === 30 ? '٣٠' : '٦٠'} د` : `Every ${mins}m`}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => triggerGentleScreenDhikrPreview()}
+                  className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer"
+                >
+                  {isAr ? 'معاينة الآن' : 'Preview'}
+                </button>
               </div>
             )}
           </div>

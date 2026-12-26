@@ -38,12 +38,25 @@ export interface NativeAndroidStatus {
   exactAlarms: boolean;
   batteryOptimizationIgnored: boolean;
   overlayPermission: boolean;
+  location?: boolean;
+  microphone?: boolean;
   backgroundServiceRunning: boolean;
   floatingJewelRunning: boolean;
+  gentleDhikrEnabled?: boolean;
+  gentleDhikrIntervalMin?: number;
 }
 
 interface ZahedNativePluginInterface {
   getPermissionsStatus(): Promise<NativeAndroidStatus>;
+  requestAllRuntimePermissions(): Promise<{
+    ok: boolean;
+    requestedCount?: number;
+    alreadyGranted?: boolean;
+  }>;
+  setGentleDhikrConfig(opts: {
+    enabled: boolean;
+    intervalMinutes: number;
+  }): Promise<{ ok: boolean; enabled?: boolean; intervalMinutes?: number }>;
   requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
@@ -70,6 +83,37 @@ export async function getNativeAndroidStatus(): Promise<NativeAndroidStatus | nu
     return await ZahedNative.getPermissionsStatus();
   } catch {
     return null;
+  }
+}
+
+export async function requestAllNativeRuntimePermissions(): Promise<{
+  ok: boolean;
+  requestedCount: number;
+  alreadyGranted: boolean;
+}> {
+  if (!isNativeAndroidApk()) return { ok: false, requestedCount: 0, alreadyGranted: false };
+  try {
+    const res = await ZahedNative.requestAllRuntimePermissions();
+    return {
+      ok: Boolean(res?.ok),
+      requestedCount: typeof res?.requestedCount === 'number' ? res.requestedCount : 0,
+      alreadyGranted: Boolean(res?.alreadyGranted),
+    };
+  } catch {
+    return { ok: false, requestedCount: 0, alreadyGranted: false };
+  }
+}
+
+export async function setNativeGentleDhikrConfig(
+  enabled: boolean,
+  intervalMinutes: number
+): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.setGentleDhikrConfig({ enabled, intervalMinutes });
+    return Boolean(res?.ok);
+  } catch {
+    return false;
   }
 }
 
@@ -147,12 +191,12 @@ export async function consumePendingNativeRoute(): Promise<string> {
   }
 }
 
-async function ensureAllNativeChannelsAndPermission(): Promise<boolean> {
+async function ensureAllNativeChannelsAndPermission(allowPrompt = true): Promise<boolean> {
   if (!isNativeAndroidApk()) return false;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     let perm = await LocalNotifications.checkPermissions();
-    if (perm.display !== 'granted') {
+    if (perm.display !== 'granted' && allowPrompt) {
       perm = await LocalNotifications.requestPermissions();
     }
     if (perm.display !== 'granted') {
@@ -250,7 +294,8 @@ interface NativeWorshipAlertItem {
 export async function syncAllNativeAndroidWorshipAlerts(
   loc: SavedPrayerLocation,
   prefs: WorshipPreferences,
-  isAr: boolean
+  isAr: boolean,
+  opts?: { allowPermissionPrompt?: boolean }
 ): Promise<number> {
   if (!isNativeAndroidApk()) return 0;
 
@@ -265,7 +310,7 @@ export async function syncAllNativeAndroidWorshipAlerts(
       await LocalNotifications.cancel({ notifications: existingIds });
     }
 
-    const granted = await ensureAllNativeChannelsAndPermission();
+    const granted = await ensureAllNativeChannelsAndPermission(opts?.allowPermissionPrompt ?? false);
     if (!granted) return 0;
 
     const now = new Date();

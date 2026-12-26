@@ -666,7 +666,7 @@ export const FloatingQuickDock: React.FC = () => {
   const anchored = getAnchoredXY();
   const displayX = dragCoords ? dragCoords.x : anchored.x;
   const displayY = dragCoords ? dragCoords.y : anchored.y;
-  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 35% opacity
+  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 30% visibility (70% transparency)
   // so only its glowing rotating golden rim peeks out cleanly without distracting the eye.
   const tuckShiftPx =
     !isDragging && !expanded && isIdleTucked
@@ -674,7 +674,7 @@ export const FloatingQuickDock: React.FC = () => {
         ? -30
         : 30
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.35 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.3 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -1301,15 +1301,15 @@ export const FloatingQuickDock: React.FC = () => {
       )}
 
       {/* ====================================================================
-          COMPACT 6-ICON CAPSULE — SNUG 8px RIGHT BESIDE «جوهرة الزاهد»
-          Follows the orb's height cleanly with ZERO overlap & ZERO chasm!
+          COMPACT 7-ICON CAPSULE — SNUG RIGHT BESIDE «جوهرة الزاهد»
+          Keeps BOTH Home AND 3-Lines Menu (≡) side by side with clean spacing!
          ==================================================================== */}
       {expanded && (
         <div
           role="toolbar"
           aria-label={isAr ? 'شريط جوهرة الزاهد السريع' : 'Al-Zahid Quick Bar'}
           style={capsuleSideStyle}
-          className="fixed z-50 inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full border border-[var(--zahed-gold)]/70 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.3)]"
+          className="fixed z-50 inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full border border-[var(--zahed-gold)]/70 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.3)]"
         >
           {/* 1. MUSHAF DIRECT — Rich Emerald */}
           <button
@@ -1321,7 +1321,7 @@ export const FloatingQuickDock: React.FC = () => {
             }}
             title={isAr ? 'المصحف الشريف' : 'Mushaf'}
             aria-label={isAr ? 'المصحف الشريف' : 'Mushaf'}
-            className="w-9 h-9 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
           >
             <BookOpen className="w-4 h-4" />
           </button>
@@ -1336,7 +1336,7 @@ export const FloatingQuickDock: React.FC = () => {
             }}
             title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
             aria-label={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-            className="w-9 h-9 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
           >
             <MoonStar className="w-4 h-4" />
           </button>
@@ -1351,9 +1351,9 @@ export const FloatingQuickDock: React.FC = () => {
             }}
             title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
             aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-            className="w-9 h-9 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
           >
-            <TriColorHeartBadge className="w-6 h-6" />
+            <TriColorHeartBadge className="w-5 h-5 sm:w-6 sm:h-6" />
           </button>
 
           {/* 4. CUTE MINI VINTAGE RADIO (+ QURAN & ADHKAR UNDERNEATH) — Warm Brass/Amber */}
@@ -1364,7 +1364,7 @@ export const FloatingQuickDock: React.FC = () => {
             }
             title={isAr ? 'راديو الزاهد المصغّر والصوتيات' : 'Mini Vintage Radio & Audio'}
             aria-label={isAr ? 'راديو الزاهد المصغّر والصوتيات' : 'Mini Vintage Radio & Audio'}
-            className={`relative w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+            className={`relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
               subPanel === 'audio' || activeMode
                 ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-[#1b1204] ring-2 ring-[var(--zahed-gold)]'
                 : 'bg-amber-500 hover:bg-amber-400 text-[#1b1204]'
@@ -1394,7 +1394,7 @@ export const FloatingQuickDock: React.FC = () => {
             }}
             title={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
             aria-label={isAr ? 'الإشعارات ويومك الإيماني' : 'Alerts & Daily Faith'}
-            className={`relative w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+            className={`relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
               subPanel === 'alerts'
                 ? 'bg-rose-600 text-white ring-2 ring-[var(--zahed-gold)]'
                 : 'bg-rose-500 hover:bg-rose-400 text-white'
@@ -1408,7 +1408,22 @@ export const FloatingQuickDock: React.FC = () => {
             )}
           </button>
 
-          {/* 6. UNIFIED QUICK SHORTCUTS MENU (3-Lines ≡ — merges Home & all Native Jewel shortcuts!) */}
+          {/* 6. HOME — Direct Home Screen Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              setSubPanel('none');
+              navigate({ view: 'home' });
+            }}
+            title={isAr ? 'الرئيسية' : 'Home'}
+            aria-label={isAr ? 'الرئيسية' : 'Home'}
+            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-[var(--zahed-petrol)] hover:bg-[#134c4e] text-[#f2d68a] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+          >
+            <Home className="w-4 h-4" />
+          </button>
+
+          {/* 7. UNIFIED QUICK SHORTCUTS MENU (3-Lines ≡ right next to Home!) */}
           <button
             type="button"
             onClick={() =>
@@ -1416,7 +1431,7 @@ export const FloatingQuickDock: React.FC = () => {
             }
             title={isAr ? 'القائمة والاختصارات السريعة' : 'Quick Shortcuts Menu'}
             aria-label={isAr ? 'القائمة والاختصارات السريعة' : 'Quick Shortcuts Menu'}
-            className={`w-9 h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
               subPanel === 'menu'
                 ? 'bg-[var(--zahed-gold)] text-[#181204] ring-2 ring-[#f2d68a]'
                 : 'bg-[#124538] hover:bg-[#195a49] text-[#f2d68a] border border-[#d4af37]/70'

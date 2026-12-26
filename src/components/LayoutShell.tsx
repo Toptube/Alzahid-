@@ -71,6 +71,10 @@ const FloatingQuickDock = lazyWithRetry(
   () => import('./FloatingQuickDock').then((m) => ({ default: m.FloatingQuickDock })),
   { retries: 2, silentFallback: true, label: 'FloatingQuickDock' }
 );
+const GentleScreenDhikrBanner = lazyWithRetry(
+  () => import('./GentleScreenDhikrBanner').then((m) => ({ default: m.GentleScreenDhikrBanner })),
+  { retries: 2, silentFallback: true, label: 'GentleScreenDhikrBanner' }
+);
 const DailyFaithModal = lazyWithRetry(
   () => import('./home/DailyFaithHeroCard').then((m) => ({ default: m.DailyFaithModal })),
   { retries: 2, silentFallback: true, label: 'DailyFaithModal' }
@@ -2505,6 +2509,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         <SilentWidgetBoundary widgetName="DeferredWidgets">
           <Suspense fallback={null}>
             <FloatingQuickDock />
+            <GentleScreenDhikrBanner />
             <DailyFaithModal />
             {rafiqiReady && <ZahedChatbotWidget />}
             <WorshipGlobalScheduler />

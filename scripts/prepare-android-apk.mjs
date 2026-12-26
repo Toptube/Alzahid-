@@ -271,8 +271,11 @@ public class ZahedBackgroundAudioService extends Service {
 `;
 
   // 2. ZahedFloatingJewelService.java — REAL Android SYSTEM_ALERT_WINDOW Overlay above all apps!
-  // Features: Auto-hides while Al-Zahid app is open (ZERO double jewels!), crisp oval clipping,
-  // rotating golden dashed halo ring, and 35% dimmed auto-edge-docking after 3.5s idle!
+  // Features:
+  // - Auto-hides while Al-Zahid app is open (ZERO double jewels!)
+  // - Crisp oval clipping + rotating golden dashed halo ring matching the in-app luxury medallion
+  // - TRUE physical screen-edge docking (slides halfway off screen edge via WindowManager x + dims to 30% opacity)
+  // - Rich quick shortcuts menu + Gentle Floating Screen Adhkar ("أذكار الشاشة الهادئة")
   const jewelServiceJava = `package com.alzahid.encyclopedia;
 
 import android.animation.ObjectAnimator;
@@ -305,6 +308,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -319,23 +323,57 @@ public class ZahedFloatingJewelService extends Service {
     public static volatile boolean appInForeground = false;
     private static volatile ZahedFloatingJewelService activeInstance = null;
 
+    private static final String[] GENTLE_ADHKAR = new String[]{
+        "سبحان الله وبحمده، سبحان الله العظيم",
+        "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير",
+        "اللهم صلِّ وسلِّم وبارك على نبينا محمد ﷺ",
+        "أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوب إليه",
+        "لا حول ولا قوة إلا بالله العلي العظيم",
+        "سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر",
+        "حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم",
+        "يا حي يا قيوم برحمتك أستغيث أصلح لي شأني كله",
+        "اللهم أعني على ذكرك وشكرك وحسن عبادتك",
+        "رضيت بالله رباً وبالإسلام ديناً وبمحمد ﷺ نبياً ورسولاً"
+    };
+
     private WindowManager windowManager;
     private FrameLayout jewelRoot;
     private FrameLayout medallionGroup;
     private ObjectAnimator ringAnimator;
+    private ValueAnimator edgeAnimator;
     private WindowManager.LayoutParams jewelParams;
     private View menuRoot;
+    private View dhikrToastRoot;
     private boolean menuOpen = false;
     private boolean dockedOnLeft = false;
+    private int outerPx = 0;
+    private int dhikrCursor = 0;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable idleDockRunnable = this::applyIdleDockState;
+    private final Runnable hideDhikrRunnable = this::dismissGentleDhikrToast;
+    private final Runnable gentleDhikrTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!appInForeground && Settings.canDrawOverlays(ZahedFloatingJewelService.this)) {
+                showGentleDhikrToast();
+            }
+            scheduleNextGentleDhikr();
+        }
+    };
 
     public static void setAppInForeground(boolean inForeground) {
         appInForeground = inForeground;
         ZahedFloatingJewelService inst = activeInstance;
         if (inst != null) {
             inst.mainHandler.post(() -> inst.syncForegroundVisibility(inForeground));
+        }
+    }
+
+    public static void reloadGentleDhikrConfig() {
+        ZahedFloatingJewelService inst = activeInstance;
+        if (inst != null) {
+            inst.mainHandler.post(inst::scheduleNextGentleDhikr);
         }
     }
 
@@ -382,6 +420,7 @@ public class ZahedFloatingJewelService extends Service {
 
         createFloatingJewel();
         syncForegroundVisibility(appInForeground);
+        scheduleNextGentleDhikr();
         isRunning = true;
     }
 
@@ -389,11 +428,48 @@ public class ZahedFloatingJewelService extends Service {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private int getActiveEdgeX() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        return dockedOnLeft ? dp(6) : Math.max(dp(6), dm.widthPixels - outerPx - dp(6));
+    }
+
+    private int getIdleTuckedEdgeX() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        // Slide ~50% of the 60dp jewel off the physical screen edge so only the glowing rim peeks out
+        return dockedOnLeft ? -dp(28) : (dm.widthPixels - outerPx + dp(28));
+    }
+
+    private void animateJewelX(int targetX, long durationMs) {
+        if (jewelRoot == null || jewelParams == null || windowManager == null) return;
+        if (edgeAnimator != null) {
+            try {
+                edgeAnimator.cancel();
+            } catch (Exception ignored) {
+            }
+            edgeAnimator = null;
+        }
+        int startX = jewelParams.x;
+        if (startX == targetX) return;
+        edgeAnimator = ValueAnimator.ofInt(startX, targetX);
+        edgeAnimator.setDuration(durationMs);
+        edgeAnimator.setInterpolator(new DecelerateInterpolator());
+        edgeAnimator.addUpdateListener(anim -> {
+            if (jewelRoot == null || jewelParams == null || windowManager == null) return;
+            jewelParams.x = (Integer) anim.getAnimatedValue();
+            try {
+                windowManager.updateViewLayout(jewelRoot, jewelParams);
+            } catch (Exception ignored) {
+            }
+        });
+        edgeAnimator.start();
+    }
+
     private void syncForegroundVisibility(boolean inForeground) {
         if (jewelRoot == null) return;
         if (inForeground) {
             mainHandler.removeCallbacks(idleDockRunnable);
             closeQuickMenu();
+            dismissGentleDhikrToast();
             jewelRoot.setVisibility(View.GONE);
             if (ringAnimator != null && ringAnimator.isRunning()) {
                 ringAnimator.pause();
@@ -408,16 +484,17 @@ public class ZahedFloatingJewelService extends Service {
                 }
             }
             wakeJewel(true);
+            scheduleNextGentleDhikr();
         }
     }
 
     private void wakeJewel(boolean scheduleIdle) {
         mainHandler.removeCallbacks(idleDockRunnable);
+        animateJewelX(getActiveEdgeX(), 220L);
         if (medallionGroup != null) {
             medallionGroup.animate()
                 .alpha(1.0f)
-                .translationX(0f)
-                .setDuration(240)
+                .setDuration(220L)
                 .start();
         }
         if (scheduleIdle && !menuOpen && !appInForeground) {
@@ -427,12 +504,108 @@ public class ZahedFloatingJewelService extends Service {
 
     private void applyIdleDockState() {
         if (medallionGroup == null || menuOpen || appInForeground) return;
-        float tuckPx = dockedOnLeft ? -dp(24) : dp(24);
+        animateJewelX(getIdleTuckedEdgeX(), 420L);
         medallionGroup.animate()
-            .alpha(0.35f)
-            .translationX(tuckPx)
-            .setDuration(420)
+            .alpha(0.30f)
+            .setDuration(420L)
             .start();
+    }
+
+    private void scheduleNextGentleDhikr() {
+        mainHandler.removeCallbacks(gentleDhikrTickRunnable);
+        SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
+        boolean enabled = prefs.getBoolean("gentle_dhikr_enabled", true);
+        if (!enabled) return;
+        int intervalMin = prefs.getInt("gentle_dhikr_interval_min", 30);
+        if (intervalMin < 5) intervalMin = 15;
+        if (intervalMin > 180) intervalMin = 60;
+        long delayMs = intervalMin * 60_000L;
+        mainHandler.postDelayed(gentleDhikrTickRunnable, delayMs);
+    }
+
+    private void showGentleDhikrToast() {
+        if (windowManager == null || appInForeground || !Settings.canDrawOverlays(this)) return;
+        dismissGentleDhikrToast();
+
+        String dhikrText = GENTLE_ADHKAR[dhikrCursor % GENTLE_ADHKAR.length];
+        dhikrCursor = (dhikrCursor + 1) % GENTLE_ADHKAR.length;
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dp(16), dp(10), dp(16), dp(10));
+        container.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        GradientDrawable bg = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[]{
+                Color.parseColor("#EB0D3B32"),
+                Color.parseColor("#EB07231E")
+            }
+        );
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(1), Color.parseColor("#D4AF37"));
+        container.setBackground(bg);
+        container.setElevation(dp(10));
+
+        TextView badge = new TextView(this);
+        badge.setText("أذكار الزاهد الهادئة");
+        badge.setTextColor(Color.parseColor("#F2D68A"));
+        badge.setTextSize(10.5f);
+        badge.setTypeface(null, Typeface.BOLD);
+        badge.setGravity(Gravity.CENTER);
+        container.addView(badge);
+
+        TextView body = new TextView(this);
+        body.setText(dhikrText);
+        body.setTextColor(Color.parseColor("#FAF6EE"));
+        body.setTextSize(14f);
+        body.setTypeface(null, Typeface.BOLD);
+        body.setGravity(Gravity.CENTER);
+        body.setPadding(0, dp(3), 0, 0);
+        container.addView(body);
+
+        container.setOnClickListener(v -> dismissGentleDhikrToast());
+
+        int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int maxWidth = Math.min(dp(320), dm.widthPixels - dp(32));
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+            maxWidth,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        );
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(44);
+
+        container.setAlpha(0f);
+        container.setTranslationY(-dp(14));
+        dhikrToastRoot = container;
+        try {
+            windowManager.addView(dhikrToastRoot, lp);
+            container.animate().alpha(0.96f).translationY(0f).setDuration(350L).start();
+            mainHandler.removeCallbacks(hideDhikrRunnable);
+            mainHandler.postDelayed(hideDhikrRunnable, 6500L);
+        } catch (Exception ignored) {
+            dhikrToastRoot = null;
+        }
+    }
+
+    private void dismissGentleDhikrToast() {
+        mainHandler.removeCallbacks(hideDhikrRunnable);
+        if (dhikrToastRoot != null && windowManager != null) {
+            View toRemove = dhikrToastRoot;
+            dhikrToastRoot = null;
+            try {
+                windowManager.removeView(toRemove);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void startOverlayForeground() {
@@ -445,7 +618,7 @@ public class ZahedFloatingJewelService extends Service {
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("جوهرة الزاهد نشطة فوق التطبيقات")
-            .setContentText("تظهر الجوهرة تلقائياً خارج التطبيق للوصول السريع للمصحف والأذكار")
+            .setContentText("تظهر الجوهرة تلقائياً خارج التطبيق وتغفو بهدوء عند حافة الشاشة")
             .setSmallIcon(R.drawable.ic_stat_zahed)
             .setContentIntent(pi)
             .setOngoing(true)
@@ -461,7 +634,7 @@ public class ZahedFloatingJewelService extends Service {
     }
 
     private void createFloatingJewel() {
-        int outerPx = dp(60);
+        outerPx = dp(60);
         int innerPx = dp(52);
 
         FrameLayout root = new FrameLayout(this);
@@ -487,7 +660,7 @@ public class ZahedFloatingJewelService extends Service {
         ringAnimator.setInterpolator(new LinearInterpolator());
         ringAnimator.start();
 
-        // 2. Crisp circular clipped emerald-gold medallion (ZERO square corner protrusion!)
+        // 2. Crisp circular clipped emerald-gold medallion
         FrameLayout medallion = new FrameLayout(this);
         GradientDrawable circleBg = new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -535,7 +708,7 @@ public class ZahedFloatingJewelService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         dockedOnLeft = false;
         jewelParams.gravity = Gravity.TOP | Gravity.START;
-        jewelParams.x = Math.max(dp(6), dm.widthPixels - outerPx - dp(6));
+        jewelParams.x = getActiveEdgeX();
         jewelParams.y = Math.round(dm.heightPixels * 0.62f);
 
         root.setOnTouchListener(new View.OnTouchListener() {
@@ -547,7 +720,16 @@ public class ZahedFloatingJewelService extends Service {
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        wakeJewel(false);
+                        mainHandler.removeCallbacks(idleDockRunnable);
+                        if (edgeAnimator != null) {
+                            try {
+                                edgeAnimator.cancel();
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        if (medallionGroup != null) {
+                            medallionGroup.animate().alpha(1.0f).setDuration(150L).start();
+                        }
                         initialX = jewelParams.x;
                         initialY = jewelParams.y;
                         initialTouchX = event.getRawX();
@@ -562,7 +744,7 @@ public class ZahedFloatingJewelService extends Service {
                             if (menuOpen) closeQuickMenu();
                         }
                         DisplayMetrics liveDm = getResources().getDisplayMetrics();
-                        jewelParams.x = Math.max(0, Math.min(liveDm.widthPixels - outerPx, initialX + dx));
+                        jewelParams.x = Math.max(-dp(10), Math.min(liveDm.widthPixels - outerPx + dp(10), initialX + dx));
                         jewelParams.y = Math.max(dp(40), Math.min(liveDm.heightPixels - outerPx - dp(24), initialY + dy));
                         try {
                             windowManager.updateViewLayout(jewelRoot, jewelParams);
@@ -576,13 +758,6 @@ public class ZahedFloatingJewelService extends Service {
                             DisplayMetrics snapDm = getResources().getDisplayMetrics();
                             int screenW = snapDm.widthPixels;
                             dockedOnLeft = (jewelParams.x + outerPx / 2) < (screenW / 2);
-                            jewelParams.x = dockedOnLeft
-                                ? dp(6)
-                                : Math.max(dp(6), screenW - outerPx - dp(6));
-                            try {
-                                windowManager.updateViewLayout(jewelRoot, jewelParams);
-                            } catch (Exception ignored) {
-                            }
                             wakeJewel(true);
                         }
                         return true;
@@ -629,11 +804,12 @@ public class ZahedFloatingJewelService extends Service {
         header.setPadding(dp(8), dp(4), dp(8), dp(8));
         card.addView(header);
 
-        addMenuItem(card, "فتح موسوعة الزاهد", "/");
+        addMenuItem(card, "فتح موسوعة الزاهد (الرئيسية)", "/");
         addMenuItem(card, "المصحف الشريف", "/quran/mushaf");
         addMenuItem(card, "الأذكار اليومية", "/adhkar/adhkar-daily");
         addMenuItem(card, "السبحة وتطهير القلب", "/adhkar/tasbih");
         addMenuItem(card, "مواقيت الصلاة والأذان", "/adhkar/prayer");
+        addMenuItem(card, "إذاعة القرآن والتلاوة", "/audio");
 
         TextView hideBtn = new TextView(this);
         hideBtn.setText("إخفاء الجوهرة مؤقتاً");
@@ -643,7 +819,10 @@ public class ZahedFloatingJewelService extends Service {
         hideBtn.setPadding(dp(12), dp(10), dp(12), dp(6));
         hideBtn.setOnClickListener(v -> {
             SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
-            prefs.edit().putBoolean("floating_jewel_enabled", false).apply();
+            prefs.edit()
+                .putBoolean("floating_jewel_enabled", false)
+                .putBoolean("floating_jewel_user_disabled", true)
+                .apply();
             closeQuickMenu();
             stopSelf();
         });
@@ -654,7 +833,7 @@ public class ZahedFloatingJewelService extends Service {
             : WindowManager.LayoutParams.TYPE_PHONE;
 
         WindowManager.LayoutParams menuParams = new WindowManager.LayoutParams(
-            dp(228),
+            dp(236),
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
@@ -730,6 +909,7 @@ public class ZahedFloatingJewelService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         syncForegroundVisibility(appInForeground);
+        scheduleNextGentleDhikr();
         return START_STICKY;
     }
 
@@ -738,6 +918,15 @@ public class ZahedFloatingJewelService extends Service {
         isRunning = false;
         activeInstance = null;
         mainHandler.removeCallbacks(idleDockRunnable);
+        mainHandler.removeCallbacks(gentleDhikrTickRunnable);
+        mainHandler.removeCallbacks(hideDhikrRunnable);
+        if (edgeAnimator != null) {
+            try {
+                edgeAnimator.cancel();
+            } catch (Exception ignored) {
+            }
+            edgeAnimator = null;
+        }
         if (ringAnimator != null) {
             try {
                 ringAnimator.cancel();
@@ -746,6 +935,7 @@ public class ZahedFloatingJewelService extends Service {
             ringAnimator = null;
         }
         closeQuickMenu();
+        dismissGentleDhikrToast();
         if (jewelRoot != null && windowManager != null) {
             try {
                 windowManager.removeView(jewelRoot);
@@ -771,7 +961,7 @@ public class ZahedFloatingJewelService extends Service {
                 "جوهرة الزاهد العائمة",
                 NotificationManager.IMPORTANCE_MIN
             );
-            ch.setDescription("إبقاء جوهرة الزاهد ظاهرة فوق التطبيقات خارج التطبيق للوصول السريع");
+            ch.setDescription("إبقاء جوهرة الزاهد وأذكار الشاشة الهادئة نشطة خارج التطبيق");
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
@@ -807,7 +997,8 @@ public class ZahedBootReceiver extends BroadcastReceiver {
             }
         }
 
-        if (prefs.getBoolean("floating_jewel_enabled", false) && Settings.canDrawOverlays(context)) {
+        boolean userDisabledJewel = prefs.getBoolean("floating_jewel_user_disabled", false);
+        if (!userDisabledJewel && Settings.canDrawOverlays(context)) {
             Intent jewel = new Intent(context, ZahedFloatingJewelService.class);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -825,20 +1016,27 @@ public class ZahedBootReceiver extends BroadcastReceiver {
   // 4. ZahedNativePlugin.java — Capacitor Bridge connecting React UI directly to native Android services & permissions!
   const nativePluginJava = `package com.alzahid.encyclopedia;
 
+import android.Manifest;
+import android.app.Activity;
 import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
+import java.util.List;
 
 @CapacitorPlugin(name = "ZahedNative")
 public class ZahedNativePlugin extends Plugin {
@@ -850,6 +1048,7 @@ public class ZahedNativePlugin extends Plugin {
     @PluginMethod
     public void getPermissionsStatus(PluginCall call) {
         Context ctx = getContext();
+        SharedPreferences prefs = getPrefs();
         boolean notifications = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
 
         boolean exactAlarms = true;
@@ -865,15 +1064,78 @@ public class ZahedNativePlugin extends Plugin {
         }
 
         boolean overlay = Settings.canDrawOverlays(ctx);
+        boolean fineLoc = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean coarseLoc = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean location = fineLoc || coarseLoc;
+        boolean microphone = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
 
         JSObject ret = new JSObject();
         ret.put("notifications", notifications);
         ret.put("exactAlarms", exactAlarms);
         ret.put("batteryOptimizationIgnored", batteryIgnored);
         ret.put("overlayPermission", overlay);
+        ret.put("location", location);
+        ret.put("microphone", microphone);
         ret.put("backgroundServiceRunning", ZahedBackgroundAudioService.isRunning);
         ret.put("floatingJewelRunning", ZahedFloatingJewelService.isRunning);
+        ret.put("gentleDhikrEnabled", prefs.getBoolean("gentle_dhikr_enabled", true));
+        ret.put("gentleDhikrIntervalMin", prefs.getInt("gentle_dhikr_interval_min", 30));
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestAllRuntimePermissions(PluginCall call) {
+        Context ctx = getContext();
+        Activity act = getActivity();
+        List<String> missing = new ArrayList<>();
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                missing.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        boolean hasLoc =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!hasLoc) {
+            missing.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            missing.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.RECORD_AUDIO);
+        }
+
+        if (missing.isEmpty()) {
+            call.resolve(new JSObject().put("ok", true).put("requestedCount", 0).put("alreadyGranted", true));
+            return;
+        }
+        if (act == null) {
+            call.resolve(new JSObject().put("ok", false).put("requestedCount", 0));
+            return;
+        }
+
+        try {
+            ActivityCompat.requestPermissions(act, missing.toArray(new String[0]), 9401);
+            call.resolve(new JSObject().put("ok", true).put("requestedCount", missing.size()).put("alreadyGranted", false));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false).put("requestedCount", 0));
+        }
+    }
+
+    @PluginMethod
+    public void setGentleDhikrConfig(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", true);
+        int interval = call.getInt("intervalMinutes", 30);
+        if (interval < 5) interval = 15;
+        if (interval > 180) interval = 60;
+
+        getPrefs().edit()
+            .putBoolean("gentle_dhikr_enabled", enabled)
+            .putInt("gentle_dhikr_interval_min", interval)
+            .apply();
+
+        ZahedFloatingJewelService.reloadGentleDhikrConfig();
+        call.resolve(new JSObject().put("ok", true).put("enabled", enabled).put("intervalMinutes", interval));
     }
 
     @PluginMethod
@@ -980,7 +1242,10 @@ public class ZahedNativePlugin extends Plugin {
             call.resolve(new JSObject().put("ok", false).put("needsPermission", true));
             return;
         }
-        getPrefs().edit().putBoolean("floating_jewel_enabled", true).apply();
+        getPrefs().edit()
+            .putBoolean("floating_jewel_enabled", true)
+            .putBoolean("floating_jewel_user_disabled", false)
+            .apply();
         Intent svc = new Intent(ctx, ZahedFloatingJewelService.class);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -997,7 +1262,10 @@ public class ZahedNativePlugin extends Plugin {
     @PluginMethod
     public void hideFloatingJewel(PluginCall call) {
         Context ctx = getContext();
-        getPrefs().edit().putBoolean("floating_jewel_enabled", false).apply();
+        getPrefs().edit()
+            .putBoolean("floating_jewel_enabled", false)
+            .putBoolean("floating_jewel_user_disabled", true)
+            .apply();
         try {
             ctx.stopService(new Intent(ctx, ZahedFloatingJewelService.class));
         } catch (Exception ignored) {
@@ -1017,27 +1285,95 @@ public class ZahedNativePlugin extends Plugin {
 }
 `;
 
-  // 5. MainActivity.java — Registers ZahedNativePlugin, forwards jewel routes, and seamlessly hides/shows
-  //    the native floating jewel on foreground/background transitions so there are NEVER two jewels!
+  // 5. MainActivity.java — Registers ZahedNativePlugin, remembers WebView Geolocation/Mic grants permanently,
+  //    auto-arms the native floating jewel when overlay permission is granted, and guarantees ZERO duplicate jewels!
   const mainActivityJava = `package com.alzahid.encyclopedia;
 
+import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
+import java.util.Arrays;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ZahedNativePlugin.class);
         super.onCreate(savedInstanceState);
+        installPersistentPermissionWebChromeClient();
         captureShortcutRoute(getIntent());
+    }
+
+    private void installPersistentPermissionWebChromeClient() {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                    boolean hasFine = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    boolean hasCoarse = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    if (hasFine || hasCoarse) {
+                        callback.invoke(origin, true, true);
+                        return;
+                    }
+                    super.onGeolocationPermissionsShowPrompt(origin, callback);
+                }
+
+                @Override
+                public void onPermissionRequest(final PermissionRequest request) {
+                    List<String> resources = Arrays.asList(request.getResources());
+                    boolean wantsAudio = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    boolean wantsVideo = resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    boolean hasAudio = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                    boolean hasCamera = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+
+                    if (wantsAudio && hasAudio && (!wantsVideo || hasCamera)) {
+                        if (getBridge().isTrustedOrigin(request.getOrigin())) {
+                            request.grant(request.getResources());
+                            return;
+                        }
+                    }
+                    super.onPermissionRequest(request);
+                }
+            });
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
     public void onResume() {
         super.onResume();
         ZahedFloatingJewelService.setAppInForeground(true);
+        autoArmFloatingJewelIfAllowed();
+    }
+
+    private void autoArmFloatingJewelIfAllowed() {
+        try {
+            if (!Settings.canDrawOverlays(this)) return;
+            SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
+            boolean userDisabled = prefs.getBoolean("floating_jewel_user_disabled", false);
+            if (userDisabled) return;
+
+            if (!ZahedFloatingJewelService.isRunning) {
+                prefs.edit().putBoolean("floating_jewel_enabled", true).apply();
+                Intent svc = new Intent(this, ZahedFloatingJewelService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
