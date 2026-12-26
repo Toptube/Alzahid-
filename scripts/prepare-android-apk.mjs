@@ -145,6 +145,14 @@ function copyLauncherAndNotificationIcons() {
     }
     console.log('[Al-Zahid APK] Copied Al-Zahid launcher, jewel & notification icons.');
   }
+
+  const icBgPath = path.join(RES_DIR, 'values', 'ic_launcher_background.xml');
+  if (fs.existsSync(icBgPath)) {
+    const bgXml = fs
+      .readFileSync(icBgPath, 'utf8')
+      .replace(/#[0-9A-Fa-f]{6,8}/g, '#0B2C2D');
+    fs.writeFileSync(icBgPath, bgXml, 'utf8');
+  }
 }
 
 function writeNativeAndroidSources() {
