@@ -59,6 +59,7 @@ interface ZahedNativePluginInterface {
     intervalMinutes: number;
   }): Promise<{ ok: boolean; enabled?: boolean; intervalMinutes?: number }>;
   syncJewelPosition(opts: { onLeft: boolean; yRatio: number }): Promise<{ ok: boolean }>;
+  syncFavoriteReciters(opts: { recitersJson: string }): Promise<{ ok: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
@@ -145,6 +146,20 @@ export async function syncNativeJewelPosition(onLeft: boolean, yRatio: number): 
   if (!isNativeAndroidApk()) return;
   try {
     await ZahedNative.syncJewelPosition({ onLeft, yRatio });
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncNativeFavoriteReciters(
+  reciters: Array<{ name: string; server: string }>
+): Promise<void> {
+  if (!isNativeAndroidApk()) return;
+  try {
+    const clean = reciters
+      .filter((r) => r && r.name && r.server && r.server.startsWith('http'))
+      .slice(0, 12);
+    await ZahedNative.syncFavoriteReciters({ recitersJson: JSON.stringify(clean) });
   } catch {
     // ignore
   }

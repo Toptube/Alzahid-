@@ -19,6 +19,7 @@ import {
   stopOfflineSpeech,
   toggleSpeakArabicOffline,
 } from '../lib/offlineSpeechService';
+import { syncNativeFavoriteReciters } from '../lib/nativeAndroidAdhanBridge';
 import { HifzModal } from './components/HifzModal';
 import { IndexSearchModal } from './components/IndexSearchModal';
 import { KhatmahModal } from './components/KhatmahModal';
@@ -400,6 +401,33 @@ export default function App({
   const handleToggleFavoriteReciter = useCallback((reciterId: string) => {
     setFavoriteReciterIds((prev) => toggleFavoriteReciterId(prev, reciterId));
   }, []);
+
+  // Sync user's favorite reciters to the native Android Floating Mushaf overlay
+  useEffect(() => {
+    const knownCoreServers: Record<string, string> = {
+      husary: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/',
+      'husary-mujawwad': 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/',
+      'husary-muallim': 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/',
+      abdulbasit: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
+      'abdulbasit-mujawwad': 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
+      minshawi: 'https://server10.mp3quran.net/minsh/',
+      'minshawi-mujawwad': 'https://server10.mp3quran.net/minsh/',
+      alafasy: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
+      afasy: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
+      jibril: 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
+      banna: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/',
+    };
+    const list: Array<{ name: string; server: string }> = [];
+    for (const id of favoriteReciterIds) {
+      const rec = findUnifiedReciter(id);
+      if (!rec) continue;
+      const srv = rec.mp3QuranServer || knownCoreServers[rec.id];
+      if (!srv) continue;
+      const shortName = rec.nameAr.replace(/\s*\([^)]*\)\s*/g, '').trim();
+      list.push({ name: shortName || rec.nameAr, server: srv });
+    }
+    void syncNativeFavoriteReciters(list);
+  }, [favoriteReciterIds]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);

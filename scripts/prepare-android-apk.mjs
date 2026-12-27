@@ -282,6 +282,7 @@ import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -291,6 +292,8 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -418,25 +421,32 @@ public class ZahedBackgroundAudioService extends Service {
     private TextView radioFreqView;
     private TextView radioPlayBtnView;
 
-    // External Floating Mini Mushaf state (Expand/Shrink + Font Zoom + Offline Cached Surahs + Direct Recitation)
-    private static final String[] MUSHAF_RECITER_NAMES = new String[]{
+    // External Floating Mini Mushaf state (True Fullscreen Expand/Shrink + Pen 100% Font Zoom + Favorites + 5 Core Reciters)
+    private static final String[] MUSHAF_CORE_RECITER_NAMES = new String[]{
+        "البنا",
         "الحصري",
-        "المنشاوي",
-        "العفاسي"
+        "محمد جبريل",
+        "العفاسي",
+        "عبد الباسط"
     };
-    private static final String[] MUSHAF_RECITER_SERVERS = new String[]{
-        "https://server13.mp3quran.net/husr/",
-        "https://server10.mp3quran.net/minsh/",
-        "https://server8.mp3quran.net/afs/"
+    private static final String[] MUSHAF_CORE_RECITER_SERVERS = new String[]{
+        "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/",
+        "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+        "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/",
+        "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+        "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/"
     };
+    private final List<String> mushafReciterNames = new ArrayList<>();
+    private final List<String> mushafReciterServers = new ArrayList<>();
     private int mushafSurahNum = 1;
     private boolean mushafExpanded = false;
-    private float mushafFontSp = 19f;
+    private int mushafFontScalePct = 100;
     private int mushafReciterIdx = 0;
     private TextView mushafHeaderTitleView;
     private TextView mushafBodyView;
+    private TextView mushafFontPctView;
     private TextView mushafPlayBtnView;
-    private TextView mushafReciterBtnView;
+    private LinearLayout mushafReciterStripView;
 
     private boolean dockedOnLeft = false;
     private float savedYRatio = 0.72f;
@@ -1806,31 +1816,222 @@ public class ZahedBackgroundAudioService extends Service {
         attachSubCardOverlay(card, "radio");
     }
 
-    /** NATIVE FLOATING MUSHAF CARD — Read & listen to any Surah over ANY app with Expand/Shrink & Zoom! */
+    private void refreshMushafRecitersList(SharedPreferences prefs) {
+        mushafReciterNames.clear();
+        mushafReciterServers.clear();
+        String favJson = prefs.getString("native_mushaf_fav_reciters_json", "");
+        if (favJson != null && !favJson.trim().isEmpty()) {
+            try {
+                JSONArray arr = new JSONArray(favJson);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject obj = arr.optJSONObject(i);
+                    if (obj == null) continue;
+                    String name = obj.optString("name", "").trim();
+                    String srv = obj.optString("server", "").trim();
+                    if (name.isEmpty() || srv.isEmpty() || !srv.startsWith("http")) continue;
+                    if (!srv.endsWith("/")) srv = srv + "/";
+                    if (!mushafReciterServers.contains(srv)) {
+                        mushafReciterNames.add("★ " + name);
+                        mushafReciterServers.add(srv);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        for (int i = 0; i < MUSHAF_CORE_RECITER_SERVERS.length; i++) {
+            String srv = MUSHAF_CORE_RECITER_SERVERS[i];
+            if (!mushafReciterServers.contains(srv)) {
+                mushafReciterNames.add(MUSHAF_CORE_RECITER_NAMES[i]);
+                mushafReciterServers.add(srv);
+            }
+        }
+        if (mushafReciterServers.isEmpty()) {
+            mushafReciterNames.add(MUSHAF_CORE_RECITER_NAMES[0]);
+            mushafReciterServers.add(MUSHAF_CORE_RECITER_SERVERS[0]);
+        }
+        int savedIdx = prefs.getInt("native_mushaf_reciter_idx", 0);
+        mushafReciterIdx = Math.abs(savedIdx) % mushafReciterServers.size();
+    }
+
+    private float getMushafFontSpFromPct() {
+        return Math.round((19f * (mushafFontScalePct / 100f)) * 10f) / 10f;
+    }
+
+    private void rebuildMushafReciterChips() {
+        if (mushafReciterStripView == null) return;
+        mushafReciterStripView.removeAllViews();
+        for (int i = 0; i < mushafReciterNames.size(); i++) {
+            final int idx = i;
+            boolean active = idx == mushafReciterIdx;
+            TextView chip = new TextView(this);
+            chip.setText(mushafReciterNames.get(idx));
+            chip.setTextColor(Color.parseColor(active ? "#071E22" : "#E6F4EE"));
+            chip.setTextSize(11f);
+            chip.setTypeface(null, Typeface.BOLD);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setPadding(dp(10), dp(5), dp(10), dp(5));
+            GradientDrawable cBg = new GradientDrawable();
+            cBg.setCornerRadius(dp(9));
+            cBg.setColor(Color.parseColor(active ? "#D4AF37" : "#22FFFFFF"));
+            if (!active) {
+                cBg.setStroke(dp(1), Color.parseColor("#44D4AF37"));
+            }
+            chip.setBackground(cBg);
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            cLp.setMarginEnd(dp(5));
+            chip.setLayoutParams(cLp);
+            chip.setOnClickListener(v -> {
+                mushafReciterIdx = idx;
+                getPrefs().edit().putInt("native_mushaf_reciter_idx", mushafReciterIdx).commit();
+                rebuildMushafReciterChips();
+                if (mushafPlayBtnView != null) {
+                    String activeName = mushafReciterNames.get(mushafReciterIdx).replace("★ ", "");
+                    mushafPlayBtnView.setText(nativePlayerPlaying ? "❚❚ إيقاف — " + activeName : "▶ استماع — " + activeName);
+                }
+                if (nativePlayerPlaying) {
+                    playCurrentNativeMushafSurah();
+                }
+            });
+            mushafReciterStripView.addView(chip);
+        }
+    }
+
+    /** Vector Canvas icon: Open Mushaf Book (opens full Mushaf page inside the app) */
+    private View makeMushafBookIconBtn(Runnable onClick) {
+        View v = new View(this) {
+            private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path bookPath = new Path();
+            {
+                strokePaint.setStyle(Paint.Style.STROKE);
+                strokePaint.setStrokeCap(Paint.Cap.ROUND);
+                strokePaint.setStrokeJoin(Paint.Join.ROUND);
+                strokePaint.setColor(Color.parseColor("#F2D68A"));
+            }
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                float w = getWidth();
+                float h = getHeight();
+                strokePaint.setStrokeWidth(Math.max(2f, w * 0.075f));
+                float padX = w * 0.20f;
+                float padY = h * 0.26f;
+                float midX = w * 0.50f;
+                float botY = h - padY;
+                bookPath.reset();
+                // Left open page
+                bookPath.moveTo(midX, padY + h * 0.06f);
+                bookPath.quadTo(w * 0.34f, padY, padX, padY + h * 0.04f);
+                bookPath.lineTo(padX, botY - h * 0.04f);
+                bookPath.quadTo(w * 0.34f, botY - h * 0.08f, midX, botY);
+                // Right open page
+                bookPath.moveTo(midX, padY + h * 0.06f);
+                bookPath.quadTo(w * 0.66f, padY, w - padX, padY + h * 0.04f);
+                bookPath.lineTo(w - padX, botY - h * 0.04f);
+                bookPath.quadTo(w * 0.66f, botY - h * 0.08f, midX, botY);
+                // Center spine
+                bookPath.moveTo(midX, padY + h * 0.06f);
+                bookPath.lineTo(midX, botY);
+                canvas.drawPath(bookPath, strokePaint);
+            }
+        };
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(9));
+        bg.setColor(Color.parseColor("#2E10B981"));
+        bg.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        v.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        lp.setMarginStart(dp(5));
+        v.setLayoutParams(lp);
+        v.setClickable(true);
+        v.setContentDescription("فتح المصحف داخل التطبيق");
+        v.setOnClickListener(view -> onClick.run());
+        return v;
+    }
+
+    /** Vector Canvas icon: 2 outward arrows (Expand fullscreen) <-> 2 inward arrows (Shrink back) */
+    private View makeExpandShrinkIconBtn(final boolean isExpanded, Runnable onClick) {
+        View v = new View(this) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setColor(Color.parseColor("#071E22"));
+            }
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                float w = getWidth();
+                float h = getHeight();
+                p.setStrokeWidth(Math.max(2.4f, w * 0.085f));
+                float a = w * 0.24f;
+                float b = w * 0.76f;
+                float c1 = w * 0.43f;
+                float c2 = w * 0.57f;
+                float head = w * 0.16f;
+                if (!isExpanded) {
+                    // Outward Top-Right arrow (from center toward top-right corner)
+                    canvas.drawLine(c2, c1, b, a, p);
+                    canvas.drawLine(b, a, b - head, a, p);
+                    canvas.drawLine(b, a, b, a + head, p);
+                    // Outward Bottom-Left arrow (from center toward bottom-left corner)
+                    canvas.drawLine(c1, c2, a, b, p);
+                    canvas.drawLine(a, b, a + head, b, p);
+                    canvas.drawLine(a, b, a, b - head, p);
+                } else {
+                    // Inward Top-Right arrow (from top-right corner pointing IN toward center)
+                    canvas.drawLine(b, a, c2, c1, p);
+                    canvas.drawLine(c2, c1, c2 + head, c1, p);
+                    canvas.drawLine(c2, c1, c2, c1 - head, p);
+                    // Inward Bottom-Left arrow (from bottom-left corner pointing IN toward center)
+                    canvas.drawLine(a, b, c1, c2, p);
+                    canvas.drawLine(c1, c2, c1 - head, c2, p);
+                    canvas.drawLine(c1, c2, c1, c2 + head, p);
+                }
+            }
+        };
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(9));
+        bg.setColor(Color.parseColor("#D4AF37"));
+        v.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        lp.setMarginStart(dp(5));
+        v.setLayoutParams(lp);
+        v.setClickable(true);
+        v.setContentDescription(isExpanded ? "تصغير المصحف العائم" : "تكبير بملء الشاشة");
+        v.setOnClickListener(view -> onClick.run());
+        return v;
+    }
+
+    /** NATIVE FLOATING MUSHAF CARD — Read & listen over ANY app with Fullscreen Expand/Shrink, Pen 100% Font Zoom, Open-in-App Mushaf Icon & Favorites + 5 Core Reciters! */
     private void openNativeMushafCard() {
         if (windowManager == null) return;
         closeSubCardOnly();
 
         SharedPreferences prefs = getPrefs();
         mushafSurahNum = Math.max(1, Math.min(114, prefs.getInt("native_mushaf_surah", mushafSurahNum)));
-        mushafFontSp = Math.max(15f, Math.min(28f, prefs.getFloat("native_mushaf_font_sp", mushafFontSp)));
-        mushafReciterIdx = Math.abs(prefs.getInt("native_mushaf_reciter_idx", mushafReciterIdx)) % MUSHAF_RECITER_SERVERS.length;
+        mushafFontScalePct = Math.max(80, Math.min(160, prefs.getInt("native_mushaf_font_pct", mushafFontScalePct)));
+        refreshMushafRecitersList(prefs);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        card.setPadding(dp(10), dp(10), dp(10), dp(10));
+        card.setPadding(dp(10), mushafExpanded ? dp(14) : dp(10), dp(10), dp(10));
 
         GradientDrawable cardBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.parseColor("#FA0D3B32"), Color.parseColor("#FA0B2C2D"), Color.parseColor("#FA071E22") }
+            new int[]{ Color.parseColor("#FC0D3B32"), Color.parseColor("#FC0B2C2D"), Color.parseColor("#FC071E22") }
         );
-        cardBg.setCornerRadius(dp(18));
+        cardBg.setCornerRadius(mushafExpanded ? dp(12) : dp(18));
         cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
         card.setBackground(cardBg);
         card.setElevation(dp(16));
 
-        // Top Bar: Surah Title + Font Zoom + Clear Expand/Shrink (NEVER leaves overlay) + Working Close X
+        // Top Bar (RTL): Surah Title | Open-Mushaf Book Icon | Expand/Shrink Arrows (RIGHT NEXT TO X) | Close X
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1839,44 +2040,25 @@ public class ZahedBackgroundAudioService extends Service {
         String cachedName = prefs.getString("native_mushaf_name_" + mushafSurahNum, "سورة رقم " + mushafSurahNum);
         mushafHeaderTitleView.setText(cachedName);
         mushafHeaderTitleView.setTextColor(Color.parseColor("#F2D68A"));
-        mushafHeaderTitleView.setTextSize(13f);
+        mushafHeaderTitleView.setTextSize(mushafExpanded ? 15f : 13.5f);
         mushafHeaderTitleView.setTypeface(null, Typeface.BOLD);
+        mushafHeaderTitleView.setSingleLine(true);
         topRow.addView(mushafHeaderTitleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        topRow.addView(makeMiniBadgeBtn("أ-", "#26FFFFFF", "#FAF6EE", () -> {
-            mushafFontSp = Math.max(15f, mushafFontSp - 2f);
-            getPrefs().edit().putFloat("native_mushaf_font_sp", mushafFontSp).commit();
-            if (mushafBodyView != null) mushafBodyView.setTextSize(mushafFontSp);
-        }));
-        topRow.addView(makeMiniBadgeBtn("أ+", "#26FFFFFF", "#FAF6EE", () -> {
-            mushafFontSp = Math.min(28f, mushafFontSp + 2f);
-            getPrefs().edit().putFloat("native_mushaf_font_sp", mushafFontSp).commit();
-            if (mushafBodyView != null) mushafBodyView.setTextSize(mushafFontSp);
+        // Open full Mushaf page inside main app (clear open-Mushaf book icon on toolbar)
+        topRow.addView(makeMushafBookIconBtn(() -> {
+            mushafExpanded = false;
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/quran/mushaf");
         }));
 
-        TextView expandBtn = new TextView(this);
-        expandBtn.setText(mushafExpanded ? "تصغير" : "تكبير");
-        expandBtn.setTextColor(Color.parseColor("#071E22"));
-        expandBtn.setTextSize(11f);
-        expandBtn.setTypeface(null, Typeface.BOLD);
-        expandBtn.setGravity(Gravity.CENTER);
-        expandBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
-        GradientDrawable expBg = new GradientDrawable();
-        expBg.setCornerRadius(dp(9));
-        expBg.setColor(Color.parseColor("#D4AF37"));
-        expandBtn.setBackground(expBg);
-        LinearLayout.LayoutParams expLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            dp(30)
-        );
-        expLp.setMarginStart(dp(5));
-        expandBtn.setLayoutParams(expLp);
-        expandBtn.setOnClickListener(v -> {
+        // Expand Fullscreen (2 outward arrows) <-> Shrink (2 inward arrows) — IMMEDIATELY NEXT TO X
+        topRow.addView(makeExpandShrinkIconBtn(mushafExpanded, () -> {
             mushafExpanded = !mushafExpanded;
             openNativeMushafCard();
-        });
-        topRow.addView(expandBtn);
+        }));
 
+        // Close X
         topRow.addView(makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
             mushafExpanded = false;
             closeSubCardOnly();
@@ -1884,7 +2066,7 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         card.addView(topRow);
 
-        // Surah Prev / Counter / Next Row
+        // Toolbar Row 2: Surah Prev | Font Size Capsule [ − | ✎ 100% | + ] | Surah Next
         LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
         navRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1901,11 +2083,73 @@ public class ZahedBackgroundAudioService extends Service {
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
             loadSurahIntoNativeMushaf(mushafSurahNum);
         }));
-        navRow.addView(makeModeTabBtn("الفاتحة", mushafSurahNum == 1, "#D4AF37", "#071E22", () -> {
-            mushafSurahNum = 1;
-            getPrefs().edit().putInt("native_mushaf_surah", 1).commit();
-            loadSurahIntoNativeMushaf(1);
-        }));
+
+        // Font Zoom Capsule with Pen Icon + Percentage (replaces أ- / أ+)
+        LinearLayout fontCapsule = new LinearLayout(this);
+        fontCapsule.setOrientation(LinearLayout.HORIZONTAL);
+        fontCapsule.setGravity(Gravity.CENTER);
+        fontCapsule.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        GradientDrawable fcBg = new GradientDrawable();
+        fcBg.setCornerRadius(dp(10));
+        fcBg.setColor(Color.parseColor("#24FFFFFF"));
+        fcBg.setStroke(dp(1), Color.parseColor("#55D4AF37"));
+        fontCapsule.setBackground(fcBg);
+        fontCapsule.setPadding(dp(3), dp(2), dp(3), dp(2));
+        LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(30)
+        );
+        fcLp.setMarginStart(dp(4));
+        fcLp.setMarginEnd(dp(4));
+        fontCapsule.setLayoutParams(fcLp);
+
+        TextView minusFontBtn = new TextView(this);
+        minusFontBtn.setText("−");
+        minusFontBtn.setTextColor(Color.parseColor("#FDE68A"));
+        minusFontBtn.setTextSize(15f);
+        minusFontBtn.setTypeface(null, Typeface.BOLD);
+        minusFontBtn.setGravity(Gravity.CENTER);
+        minusFontBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+        minusFontBtn.setOnClickListener(v -> {
+            mushafFontScalePct = Math.max(80, mushafFontScalePct - 10);
+            getPrefs().edit().putInt("native_mushaf_font_pct", mushafFontScalePct).commit();
+            if (mushafFontPctView != null) mushafFontPctView.setText("✎ " + mushafFontScalePct + "%");
+            if (mushafBodyView != null) mushafBodyView.setTextSize(getMushafFontSpFromPct());
+        });
+
+        mushafFontPctView = new TextView(this);
+        mushafFontPctView.setText("✎ " + mushafFontScalePct + "%");
+        mushafFontPctView.setTextColor(Color.parseColor("#FAF6EE"));
+        mushafFontPctView.setTextSize(11f);
+        mushafFontPctView.setTypeface(null, Typeface.BOLD);
+        mushafFontPctView.setGravity(Gravity.CENTER);
+        mushafFontPctView.setPadding(dp(5), 0, dp(5), 0);
+        mushafFontPctView.setOnClickListener(v -> {
+            mushafFontScalePct = 100;
+            getPrefs().edit().putInt("native_mushaf_font_pct", 100).commit();
+            if (mushafFontPctView != null) mushafFontPctView.setText("✎ 100%");
+            if (mushafBodyView != null) mushafBodyView.setTextSize(getMushafFontSpFromPct());
+        });
+
+        TextView plusFontBtn = new TextView(this);
+        plusFontBtn.setText("+");
+        plusFontBtn.setTextColor(Color.parseColor("#FDE68A"));
+        plusFontBtn.setTextSize(15f);
+        plusFontBtn.setTypeface(null, Typeface.BOLD);
+        plusFontBtn.setGravity(Gravity.CENTER);
+        plusFontBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+        plusFontBtn.setOnClickListener(v -> {
+            mushafFontScalePct = Math.min(160, mushafFontScalePct + 10);
+            getPrefs().edit().putInt("native_mushaf_font_pct", mushafFontScalePct).commit();
+            if (mushafFontPctView != null) mushafFontPctView.setText("✎ " + mushafFontScalePct + "%");
+            if (mushafBodyView != null) mushafBodyView.setTextSize(getMushafFontSpFromPct());
+        });
+
+        fontCapsule.addView(minusFontBtn);
+        fontCapsule.addView(mushafFontPctView);
+        fontCapsule.addView(plusFontBtn);
+        navRow.addView(fontCapsule);
+
         navRow.addView(makeModeTabBtn("◀ التالية", false, "#059669", "#FFFFFF", () -> {
             mushafSurahNum = mushafSurahNum >= 114 ? 1 : mushafSurahNum + 1;
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
@@ -1922,14 +2166,14 @@ public class ZahedBackgroundAudioService extends Service {
         scroll.setBackground(paperBg);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            mushafExpanded ? 0 : dp(215),
+            mushafExpanded ? 0 : dp(200),
             mushafExpanded ? 1f : 0f
         );
         scroll.setLayoutParams(scrollLp);
 
         mushafBodyView = new TextView(this);
         mushafBodyView.setTextColor(Color.parseColor("#17221D"));
-        mushafBodyView.setTextSize(mushafFontSp);
+        mushafBodyView.setTextSize(getMushafFontSpFromPct());
         mushafBodyView.setLineSpacing(dp(7), 1.25f);
         mushafBodyView.setPadding(dp(14), dp(12), dp(14), dp(14));
         mushafBodyView.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -1937,7 +2181,26 @@ public class ZahedBackgroundAudioService extends Service {
         scroll.addView(mushafBodyView);
         card.addView(scroll);
 
-        // Bottom Audio Bar: Play/Pause Current Surah + Switch Reciter
+        // Reciters Horizontal Picker Strip (User's Favorites ★ + 5 Permanent Core Reciters: البنا، الحصري، محمد جبريل، العفاسي، عبد الباسط)
+        HorizontalScrollView reciterScroller = new HorizontalScrollView(this);
+        reciterScroller.setHorizontalScrollBarEnabled(false);
+        reciterScroller.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rsLp.topMargin = dp(7);
+        reciterScroller.setLayoutParams(rsLp);
+
+        mushafReciterStripView = new LinearLayout(this);
+        mushafReciterStripView.setOrientation(LinearLayout.HORIZONTAL);
+        mushafReciterStripView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        mushafReciterStripView.setGravity(Gravity.CENTER_VERTICAL);
+        reciterScroller.addView(mushafReciterStripView);
+        rebuildMushafReciterChips();
+        card.addView(reciterScroller);
+
+        // Bottom Audio Bar: Play/Pause Current Surah with selected reciter
         LinearLayout audioRow = new LinearLayout(this);
         audioRow.setOrientation(LinearLayout.HORIZONTAL);
         audioRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1945,34 +2208,18 @@ public class ZahedBackgroundAudioService extends Service {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        aLp.topMargin = dp(8);
+        aLp.topMargin = dp(7);
         audioRow.setLayoutParams(aLp);
 
+        String activeReciterClean = mushafReciterNames.get(mushafReciterIdx).replace("★ ", "");
         mushafPlayBtnView = makeModeTabBtn(
-            nativePlayerPlaying ? "❚❚ إيقاف التلاوة" : "▶ استماع للسورة",
+            nativePlayerPlaying ? "❚❚ إيقاف — " + activeReciterClean : "▶ استماع — " + activeReciterClean,
             true,
             "#D4AF37",
             "#071E22",
             this::toggleNativeMushafAudio
         );
-        mushafReciterBtnView = makeModeTabBtn(
-            "القارئ: " + MUSHAF_RECITER_NAMES[mushafReciterIdx],
-            false,
-            "#059669",
-            "#FFFFFF",
-            () -> {
-                mushafReciterIdx = (mushafReciterIdx + 1) % MUSHAF_RECITER_SERVERS.length;
-                getPrefs().edit().putInt("native_mushaf_reciter_idx", mushafReciterIdx).commit();
-                if (mushafReciterBtnView != null) {
-                    mushafReciterBtnView.setText("القارئ: " + MUSHAF_RECITER_NAMES[mushafReciterIdx]);
-                }
-                if (nativePlayerPlaying) {
-                    playCurrentNativeMushafSurah();
-                }
-            }
-        );
         audioRow.addView(mushafPlayBtnView);
-        audioRow.addView(mushafReciterBtnView);
         card.addView(audioRow);
 
         attachSubCardOverlay(card, "mushaf");
@@ -1993,9 +2240,14 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void playCurrentNativeMushafSurah() {
+        if (mushafReciterServers.isEmpty()) {
+            refreshMushafRecitersList(getPrefs());
+        }
+        int count = mushafReciterServers.size();
+        int idx = Math.abs(mushafReciterIdx) % count;
         String padded = String.format(java.util.Locale.US, "%03d", mushafSurahNum);
-        String primary = MUSHAF_RECITER_SERVERS[mushafReciterIdx] + padded + ".mp3";
-        String fallback = MUSHAF_RECITER_SERVERS[(mushafReciterIdx + 1) % MUSHAF_RECITER_SERVERS.length] + padded + ".mp3";
+        String primary = mushafReciterServers.get(idx) + padded + ".mp3";
+        String fallback = mushafReciterServers.get((idx + 1) % count) + padded + ".mp3";
         nativeAudioMode = 1;
         stopNativeAudio();
         nativePlayerPreparing = true;
@@ -2142,10 +2394,10 @@ public class ZahedBackgroundAudioService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean fullMushaf = "mushaf".equals(kind) && mushafExpanded;
         int widthPx = fullMushaf
-            ? Math.round(dm.widthPixels * 0.94f)
-            : Math.min(dp(306), dm.widthPixels - dp(20));
+            ? WindowManager.LayoutParams.MATCH_PARENT
+            : Math.min(dp(312), dm.widthPixels - dp(16));
         int heightPx = fullMushaf
-            ? Math.round(dm.heightPixels * 0.78f)
+            ? WindowManager.LayoutParams.MATCH_PARENT
             : WindowManager.LayoutParams.WRAP_CONTENT;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
             widthPx,
@@ -2394,7 +2646,10 @@ public class ZahedBackgroundAudioService extends Service {
         if (radioFreqView != null) radioFreqView.setText(getCurrentAudioStatusLine());
         if (radioPlayBtnView != null) radioPlayBtnView.setText(nativePlayerPlaying ? "❚❚" : "▶");
         if (mushafPlayBtnView != null) {
-            mushafPlayBtnView.setText(nativePlayerPreparing ? "جارٍ التشغيل..." : (nativePlayerPlaying ? "❚❚ إيقاف التلاوة" : "▶ استماع للسورة"));
+            String activeRecName = (!mushafReciterNames.isEmpty() && mushafReciterIdx >= 0 && mushafReciterIdx < mushafReciterNames.size())
+                ? mushafReciterNames.get(mushafReciterIdx).replace("★ ", "")
+                : "القارئ";
+            mushafPlayBtnView.setText(nativePlayerPreparing ? "جارٍ التشغيل..." : (nativePlayerPlaying ? "❚❚ إيقاف — " + activeRecName : "▶ استماع — " + activeRecName));
         }
     }
 
@@ -2896,6 +3151,16 @@ public class ZahedNativePlugin extends Plugin {
 
         ZahedBackgroundAudioService.setAppInForeground(true);
         ZahedBackgroundAudioService.syncExternalPosition(onLeft, yRatio);
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    @PluginMethod
+    public void syncFavoriteReciters(PluginCall call) {
+        String recitersJson = call.getString("recitersJson", "[]");
+        if (recitersJson == null) recitersJson = "[]";
+        getPrefs().edit()
+            .putString("native_mushaf_fav_reciters_json", recitersJson)
+            .commit();
         call.resolve(new JSObject().put("ok", true));
     }
 
