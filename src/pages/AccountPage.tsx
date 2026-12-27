@@ -36,6 +36,7 @@ import { isNativeAppShell, mapAuthErrorMessage, useAuth } from '../context/AuthC
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
 import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
+import { getNativeAndroidStatus, isNativeAndroidApk } from '../lib/nativeAndroidAdhanBridge';
 import {
   BIOMETRIC_STATE_CHANGED_EVENT,
   disableBiometricLogin,
@@ -217,8 +218,15 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   const [securityRunning, setSecurityRunning] = useState(false);
   const [securityResults, setSecurityResults] = useState<SecurityTestResult[] | null>(null);
 
+  const [nativeApkVersion, setNativeApkVersion] = useState<string>('');
+
   useEffect(() => {
     void isBiometricSupported().then(setBioSupported);
+    if (isNativeAndroidApk()) {
+      void getNativeAndroidStatus().then((st) => {
+        if (st?.nativeVersionName) setNativeApkVersion(st.nativeVersionName);
+      });
+    }
     const syncBio = () => {
       setBioProfile(loadBiometricProfile());
       if (getBiometricWantedPreference()) setEnableBioOnAuth(true);
@@ -869,7 +877,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
         ) : (
         <>
         <section className="zahed-geo-surface rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-2">
+            {nativeApkVersion ? (
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[11px] font-bold text-[var(--text-secondary)]">
+                {isAr ? `الإصدار ${nativeApkVersion}` : `v${nativeApkVersion}`}
+              </span>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               onClick={openPermissionsSetupWizard}

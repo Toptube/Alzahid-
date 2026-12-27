@@ -85,6 +85,18 @@ function patchAndroidManifest() {
     xml = xml.replace('</manifest>', `${missingTags.join('\n')}\n</manifest>`);
   }
 
+  // Android 11+ package visibility for Chrome Custom Tabs (prevents "Open with" chooser & auto-closes tab on return!)
+  if (!xml.includes('android.support.customtabs.action.CustomTabsService')) {
+    const customTabsQuery = `
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+`;
+    xml = xml.replace('</manifest>', `${customTabsQuery}</manifest>`);
+  }
+
   if (!xml.includes('ZahedBackgroundAudioService')) {
     xml = xml.replace('</application>', `${SERVICE_AND_RECEIVER_XML}\n    </application>`);
   }
@@ -111,13 +123,19 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 340 + runNum : 340;
-  const versionName = `2.14.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 350 + runNum : 350;
+  const versionName = `2.15.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+  if (!gradle.includes('androidx.browser:browser')) {
+    gradle = gradle.replace(
+      /dependencies\s*\{/,
+      'dependencies {\n    implementation "androidx.browser:browser:1.8.0"'
+    );
+  }
   fs.writeFileSync(APP_GRADLE, gradle, 'utf8');
-  console.log(`[Al-Zahid APK] Updated Android versionCode=${versionCode}, versionName=${versionName}.`);
+  console.log(`[Al-Zahid APK] Updated Android versionCode=${versionCode}, versionName=${versionName} (+ Chrome Custom Tabs).`);
 }
 
 function patchArabicStrings() {
@@ -1101,7 +1119,7 @@ public class ZahedBackgroundAudioService extends Service {
         group.addView(ringView, ringLp);
 
         ringAnimator = ObjectAnimator.ofFloat(ringView, "rotation", 0f, 360f);
-        ringAnimator.setDuration(48000L);
+        ringAnimator.setDuration(110000L);
         ringAnimator.setRepeatCount(ValueAnimator.INFINITE);
         ringAnimator.setInterpolator(new LinearInterpolator());
         ringAnimator.start();
@@ -2327,6 +2345,7 @@ public class ZahedBootReceiver extends BroadcastReceiver {
   const nativePluginJava = `package com.alzahid.encyclopedia;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.KeyguardManager;
 import android.content.Context;
@@ -2340,6 +2359,9 @@ import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.PowerManager;
 import android.provider.Settings;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
@@ -2349,6 +2371,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -2661,25 +2684,69 @@ public class ZahedNativePlugin extends Plugin {
             call.resolve(new JSObject().put("ok", false));
             return;
         }
-        Context ctx = getContext();
-        // CRITICAL: NEVER add FLAG_ACTIVITY_NO_HISTORY here!
-        // Google Sign-In opens an account picker popup/sub-activity; NO_HISTORY causes Android to
-        // destroy the browser mid-login and drop the user back into the APK before auth-callback fires!
+        final Uri uri = Uri.parse(url);
+        final Activity activity = getActivity();
+        final Context ctx = activity != null ? activity : getContext();
+        // 1. PREFERRED: Android Chrome Custom Tabs inside our own task stack!
+        //    - NEVER triggers Android's "Open with Chrome vs other wrapper app" chooser!
+        //    - AUTOMATICALLY CLOSES the Chrome Custom Tab the instant alzahid://auth-callback
+        //      brings MainActivity (singleTask) back to the foreground!
+        if (activity != null) {
+            try {
+                List<String> preferredBrowsers = Arrays.asList(
+                    "com.android.chrome",
+                    "com.sec.android.app.sbrowser",
+                    "com.chrome.beta",
+                    "com.microsoft.emmx",
+                    "org.mozilla.firefox"
+                );
+                String customTabsPkg = CustomTabsClient.getPackageName(ctx, preferredBrowsers, true);
+                if (customTabsPkg == null || customTabsPkg.isEmpty()) {
+                    customTabsPkg = CustomTabsClient.getPackageName(ctx, null);
+                }
+                if (customTabsPkg != null && !customTabsPkg.isEmpty()) {
+                    CustomTabColorSchemeParams colors = new CustomTabColorSchemeParams.Builder()
+                        .setToolbarColor(0xFF071E22)
+                        .build();
+                    CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                        .setDefaultColorSchemeParams(colors)
+                        .setShowTitle(true)
+                        .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
+                        .build();
+                    customTabsIntent.intent.setPackage(customTabsPkg);
+                    activity.runOnUiThread(() -> {
+                        try {
+                            customTabsIntent.launchUrl(activity, uri);
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    call.resolve(new JSObject().put("ok", true));
+                    return;
+                }
+            } catch (Exception ignored) {
+                // Fall back to explicit browser package below
+            }
+        }
+        // 2. FALLBACK: Explicitly target Chrome or Samsung Internet (never an external wrapper app!)
+        String[] explicitBrowsers = new String[] { "com.android.chrome", "com.sec.android.app.sbrowser" };
+        for (String pkg : explicitBrowsers) {
+            try {
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, uri);
+                browserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+                browserIntent.setPackage(pkg);
+                browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(browserIntent);
+                call.resolve(new JSObject().put("ok", true));
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        // 3. LAST RESORT: System default browser
         try {
-            Intent defaultBrowserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            Intent defaultBrowserIntent = new Intent(Intent.ACTION_VIEW, uri);
             defaultBrowserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
             defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(defaultBrowserIntent);
-            call.resolve(new JSObject().put("ok", true));
-            return;
-        } catch (Exception ignored) {
-            // Fall back to Chrome explicitly if default browser resolution fails
-        }
-        try {
-            Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            chromeIntent.setPackage("com.android.chrome");
-            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(chromeIntent);
             call.resolve(new JSObject().put("ok", true));
         } catch (Exception e) {
             call.resolve(new JSObject().put("ok", false));
