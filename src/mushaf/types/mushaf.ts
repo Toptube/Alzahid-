@@ -8,6 +8,7 @@ export type RiwayahId = 'hafs' | 'warsh' | 'qaloon' | 'shubah' | 'doori';
 
 export type BorderStyleId =
   | 'royal-madinah'
+  | 'emerald-madinah-filigree'
   | 'islamic-girih'
   | 'andalusian-vine'
   | 'ottoman-floral'
@@ -18,6 +19,8 @@ export type BorderStyleId =
 
 export type ThemeId =
   | 'royal-zahid-olive'
+  | 'emerald-madinah-classic-day'
+  | 'emerald-madinah-classic-night'
   | 'madinah-emerald-original'
   | 'madinah-beige-classic'
   | 'shamrly-antique-parchment'

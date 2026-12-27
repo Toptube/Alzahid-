@@ -12,14 +12,8 @@ on:
       - main
     paths:
       - 'scripts/prepare-android-apk.mjs'
+      - 'scripts/android-version.mjs'
       - 'capacitor.config.json'
-      - 'src/context/AuthContext.tsx'
-      - 'src/context/AppContext.tsx'
-      - 'src/components/account/NativeAuthBridgePage.tsx'
-      - 'src/components/FloatingQuickDock.tsx'
-      - 'src/components/WorshipOnboardingModal.tsx'
-      - 'src/lib/nativeAndroidAdhanBridge.ts'
-      - 'src/lib/biometricAuthService.ts'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -84,6 +78,7 @@ jobs:
       - name: Build web bundle for Android APK
         env:
           VITE_APP_BUILD_ID: ${{ github.sha }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || vars.LIVE_APP_URL || '' }}
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:relative
 
@@ -122,6 +117,9 @@ jobs:
           SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" || true)
           echo "Signing certificate $SHA256"
           echo "Signing certificate \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; using GitHub Actions cache for signing key persistence. Set ANDROID_KEYSTORE_BASE64 once in repo Secrets to guarantee zero signing-key drift even after 7-day cache expiry."
+          fi
 
       - name: Build installable Android APK
         working-directory: android

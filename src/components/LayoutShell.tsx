@@ -274,13 +274,38 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     const result = await forceRefreshAndClearAppCache();
     if (result === 'native_apk_required') {
       const apkInfo = getPendingNativeApkUpdate();
-      setIsRefreshingApp(false);
-      setRefreshNotice(
-        locale === 'ar'
-          ? 'يوجد تحديث أصلي جديد لجوهرة الزاهد والمصحف العائم — جارٍ فتح تحميل ملف التطبيق الجديد (APK)...'
-          : 'A new native app update (Floating Jewel & Mushaf) is available — opening APK download...'
-      );
       if (apkInfo?.apkUrl) {
+        setRefreshNotice(
+          locale === 'ar'
+            ? 'جارٍ تنزيل التحديث وتجهيز التثبيت التلقائي داخل التطبيق...'
+            : 'Downloading update and launching in-app installer...'
+        );
+        try {
+          const { downloadAndInstallNativeApk } = await import('../lib/nativeAndroidAdhanBridge');
+          const nativeRes = await downloadAndInstallNativeApk(apkInfo.apkUrl);
+          if (nativeRes.ok) {
+            setIsRefreshingApp(false);
+            setRefreshNotice(
+              locale === 'ar'
+                ? 'تم تنزيل التحديث — اضغط «تحديث / تثبيت» في نافذة النظام لإكماله فوراً فوق النسخة الحالية.'
+                : 'Update downloaded — tap Update/Install in the system prompt to finish in place.'
+            );
+            window.setTimeout(() => setRefreshNotice(null), 9000);
+            return;
+          }
+          if (nativeRes.needsInstallPermission) {
+            setIsRefreshingApp(false);
+            setRefreshNotice(
+              locale === 'ar'
+                ? 'فعّل إذن «تثبيت التحديثات من الزاهد» لمرة واحدة فقط ثم اضغط زر التحديث مجدداً لإكمال التثبيت تلقائياً.'
+                : 'Enable "Install updates from Al-Zahid" once, then tap Update again to install automatically.'
+            );
+            window.setTimeout(() => setRefreshNotice(null), 10000);
+            return;
+          }
+        } catch {
+          // Older APK without downloadAndInstallApk bridge -> fall back to browser download
+        }
         try {
           const link = document.createElement('a');
           link.href = apkInfo.apkUrl;
@@ -292,6 +317,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           window.location.href = apkInfo.apkUrl;
         }
       }
+      setIsRefreshingApp(false);
+      setRefreshNotice(
+        locale === 'ar'
+          ? 'جارٍ تحميل تحديث التطبيق الجديد (APK)...'
+          : 'Downloading the latest app update (APK)...'
+      );
       return;
     }
     if (result !== 'reloading') {

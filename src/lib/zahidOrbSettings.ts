@@ -1,4 +1,23 @@
 export type ZahidOrbVisibilityMode = 'always' | 'in_app_only' | 'background_only';
+export type ZahidOrbMushafThemeMode = 'day' | 'night';
+
+export const DEFAULT_ORB_FAVORITE_RADIO_IDS: string[] = [
+  'cairo-quran-official',
+  'saudi-quran-official',
+  'makkah-quran-official',
+  'hussary-mojawwad-egypt',
+  'sharawy-tafsir',
+  'ibtihalat-naqshabandi-fajr',
+];
+
+/** Default 5 core reciters for the Floating Jewel */
+export const DEFAULT_ORB_FAVORITE_RECITER_IDS: string[] = [
+  'husary',
+  'minshawi',
+  'abdulbasit',
+  'afasy',
+  'sudais',
+];
 
 export interface ZahidOrbPrefs {
   enabled: boolean;
@@ -7,6 +26,12 @@ export interface ZahidOrbPrefs {
   minimizeToOrbOnClose: boolean;
   /** Keeps Media Session lock-screen controls, background notifications & Desktop mini window ready */
   persistentBackgroundMode: boolean;
+  /** Floating Mushaf reading theme: Emerald Madinah Day (default) or Deep Emerald Night */
+  mushafThemeMode: ZahidOrbMushafThemeMode;
+  /** User-selected favorite radio stations prioritized in the Floating Jewel (in-app + Android overlay) */
+  favoriteRadioStationIds: string[];
+  /** User-selected preferred reciters in the Floating Jewel (defaults to the 5 core reciters) */
+  favoriteReciterIds: string[];
 }
 
 const STORAGE_KEY = 'zahed_orb_prefs_v1';
@@ -18,6 +43,9 @@ export const DEFAULT_ZAHID_ORB_PREFS: ZahidOrbPrefs = {
   visibilityMode: 'always',
   minimizeToOrbOnClose: true,
   persistentBackgroundMode: true,
+  mushafThemeMode: 'day',
+  favoriteRadioStationIds: DEFAULT_ORB_FAVORITE_RADIO_IDS,
+  favoriteReciterIds: DEFAULT_ORB_FAVORITE_RECITER_IDS,
 };
 
 let minimizedToOrbState = false;
@@ -69,11 +97,24 @@ export function loadZahidOrbPrefs(): ZahidOrbPrefs {
       typeof parsed.minimizeToOrbOnClose === 'boolean' ? parsed.minimizeToOrbOnClose : true;
     const persistentBackgroundMode =
       typeof parsed.persistentBackgroundMode === 'boolean' ? parsed.persistentBackgroundMode : true;
+    const mushafThemeMode: ZahidOrbMushafThemeMode =
+      parsed.mushafThemeMode === 'night' ? 'night' : 'day';
+    const favoriteRadioStationIds =
+      Array.isArray(parsed.favoriteRadioStationIds) && parsed.favoriteRadioStationIds.length > 0
+        ? parsed.favoriteRadioStationIds.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        : DEFAULT_ORB_FAVORITE_RADIO_IDS;
+    const favoriteReciterIds =
+      Array.isArray(parsed.favoriteReciterIds) && parsed.favoriteReciterIds.length > 0
+        ? parsed.favoriteReciterIds.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        : DEFAULT_ORB_FAVORITE_RECITER_IDS;
     return {
       enabled,
       visibilityMode,
       minimizeToOrbOnClose,
       persistentBackgroundMode,
+      mushafThemeMode,
+      favoriteRadioStationIds,
+      favoriteReciterIds,
     };
   } catch {
     return DEFAULT_ZAHID_ORB_PREFS;

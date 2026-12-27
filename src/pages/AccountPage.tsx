@@ -35,6 +35,7 @@ import { useApp } from '../context/AppContext';
 import { isNativeAppShell, mapAuthErrorMessage, useAuth } from '../context/AuthContext';
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
+import { FloatingJewelPrefsCard } from '../components/account/FloatingJewelPrefsCard';
 import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
 import { getNativeAndroidStatus, isNativeAndroidApk } from '../lib/nativeAndroidAdhanBridge';
 import {
@@ -1874,6 +1875,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </dl>
           </div>
           </div>
+
+          {/* Floating Jewel Preferences Card (Favorite Radio Channels + Preferred Reciters + Floating Mushaf Theme) */}
+          <FloatingJewelPrefsCard isAr={isAr} />
 
           {/* Family Tree Card — Positioned cleanly at the VERY BOTTOM of Account Settings */}
           <div className="lg:col-span-12 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

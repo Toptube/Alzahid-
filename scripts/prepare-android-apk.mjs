@@ -41,6 +41,7 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.MODIFY_AUDIO_SETTINGS',
   'android.permission.USE_BIOMETRIC',
   'android.permission.USE_FINGERPRINT',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
 ];
 
 // SINGLE unified foreground service hosting BOTH background playback AND the floating jewel + gentle screen adhkar
@@ -122,6 +123,25 @@ function patchAndroidManifest() {
   console.log(
     `[Al-Zahid APK] AndroidManifest.xml updated (${missingTags.length} permissions + single unified service + auth deep link & boot receiver).`
   );
+}
+
+function patchFilePathsXml() {
+  const xmlDir = path.join(RES_DIR, 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  const fpPath = path.join(xmlDir, 'file_paths.xml');
+  if (!fs.existsSync(fpPath)) {
+    fs.writeFileSync(
+      fpPath,
+      `<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <external-path name="my_images" path="." />\n    <cache-path name="apk_updates" path="updates/" />\n</paths>\n`,
+      'utf8'
+    );
+    return;
+  }
+  let xml = fs.readFileSync(fpPath, 'utf8');
+  if (!xml.includes('apk_updates')) {
+    xml = xml.replace('</paths>', '    <cache-path name="apk_updates" path="updates/" />\n</paths>');
+    fs.writeFileSync(fpPath, xml, 'utf8');
+  }
 }
 
 function patchAppVersionGradle() {
@@ -331,38 +351,46 @@ public class ZahedBackgroundAudioService extends Service {
         "رضيت بالله رباً وبالإسلام ديناً وبمحمد ﷺ نبياً ورسولاً"
     };
 
-    // Native Mini Vintage Radio streams (mode 0 = Radio, 1 = Quran, 2 = Adhkar)
+    // Native Mini Vintage Radio streams (mode 0 = Radio, 1 = Rare Recitations, 2 = Adhkar)
     private static final String[] RADIO_NAMES = new String[]{
         "إذاعة القرآن الكريم — القاهرة ٩٨.٢",
+        "إذاعة القرآن الكريم — السعودية",
         "إذاعة الحرم المكي المباشرة",
-        "إذاعة التلاوات الخاشعة",
         "إذاعة الشيخ محمود خليل الحصري",
         "إذاعة الشيخ محمد صديق المنشاوي",
-        "إذاعة الشيخ عبد الباسط عبد الصمد"
+        "إذاعة الشيخ عبد الباسط عبد الصمد",
+        "إذاعة التلاوات الخاشعة",
+        "إذاعة تفسير الشيخ الشعراوي"
     };
     private static final String[] RADIO_URLS = new String[]{
         "https://stream.radiojar.com/8s5u5tpdtwzuv",
+        "https://stream.radiojar.com/4wqre23fytzuv",
         "https://backup.qurango.net/radio/tarateel",
-        "https://backup.qurango.net/radio/salma",
         "https://backup.qurango.net/radio/mahmoud_khalil_alhussary",
         "https://backup.qurango.net/radio/mohammed_siddiq_alminshawi",
-        "https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad"
+        "https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad",
+        "https://backup.qurango.net/radio/salma",
+        "https://backup.qurango.net/radio/tafseer"
     };
-    private static final String[] QURAN_NAMES = new String[]{
-        "سورة الفاتحة — الشيخ الحصري",
-        "سورة البقرة — الشيخ الحصري",
-        "سورة الكهف — الشيخ المنشاوي",
-        "سورة يس — الشيخ مشاري العفاسي",
-        "سورة الرحمن — الشيخ عبد الباسط",
-        "سورة الملك — الشيخ ماهر المعيقلي"
+    private static final String[] RARE_NAMES = new String[]{
+        "قرآن المغرب — الشيخ محمد رفعت (سورة هود)",
+        "قرآن المغرب — الشيخ مصطفى إسماعيل (مريم والحاقة)",
+        "قرآن المغرب — الشيخ عبد الباسط (آل عمران)",
+        "قرآن المغرب — الشيخ محمود علي البنا (النمل)",
+        "قرآن المغرب — الشيخ طه الفشني (ق والذاريات)",
+        "قرآن المغرب — الشيخ كامل يوسف البهتيمي (فصلت)",
+        "حفلة خارجية نادرة — الشيخ عبد الباسط ١",
+        "سهرة قرآنية نادرة — الشيخ عبد الباسط ٢"
     };
-    private static final String[] QURAN_URLS = new String[]{
-        "https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/001.mp3",
-        "https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/002.mp3",
-        "https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee/018.mp3",
-        "https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/036.mp3",
-        "https://download.quranicaudio.com/quran/abdul_basit_murattal/055.mp3",
-        "https://download.quranicaudio.com/quran/maher_256/067.mp3"
+    private static final String[] RARE_URLS = new String[]{
+        "https://archive.org/download/6143325-7-2012/6143325-7-2012..mp3",
+        "https://archive.org/download/9143328-7-2012/9143328-7-2012..mp3",
+        "https://archive.org/download/2143321-7-2012/2143321-7-2012..mp3",
+        "https://archive.org/download/3143322-7-2012/3143322-7-2012..mp3",
+        "https://archive.org/download/23-7-201241433/4143323-7-2012..mp3",
+        "https://archive.org/download/8143327-7-2012/8143327-7-2012..mp3",
+        "https://archive.org/download/way2sona_20160404_1544/222.mp3",
+        "https://archive.org/download/way2sona_20160404_1544/226.mp3"
     };
     private static final String[] ADHKAR_AUDIO_NAMES = new String[]{
         "أذكار الصباح الصوتية — العفاسي",
@@ -374,6 +402,18 @@ public class ZahedBackgroundAudioService extends Service {
         "https://backup.qurango.net/radio/athkar_masa",
         "https://backup.qurango.net/radio/roqiah"
     };
+    private static final String[] NATIVE_ADHKAR_CARDS = new String[]{
+        "آية الكرسي: اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ... (مرة واحدة)",
+        "سيد الاستغفار: اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ... (مرة واحدة)",
+        "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ. (٣ مرات)",
+        "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا. (٣ مرات)",
+        "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ. (٧ مرات)",
+        "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ. (مرة واحدة)",
+        "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.",
+        "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ. (٣ مرات)"
+    };
+    private final List<String> dynamicRadioNames = new ArrayList<>();
+    private final List<String> dynamicRadioUrls = new ArrayList<>();
 
     private PowerManager.WakeLock wakeLock;
     private WindowManager windowManager;
@@ -449,6 +489,7 @@ public class ZahedBackgroundAudioService extends Service {
     private final List<String> mushafReciterServers = new ArrayList<>();
     private int mushafSurahNum = 1;
     private boolean mushafExpanded = false;
+    private boolean mushafNightMode = false;
     private boolean radioExpanded = false;
     private int mushafFontScalePct = 100;
     private int mushafReciterIdx = 0;
@@ -472,7 +513,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
     };
     private final Runnable audioAutoCollapseRunnable = () -> {
-        if ("radio".equals(activeSubCardKind) && subCardRoot != null && nativePlayerPlaying) {
+        if ("radio".equals(activeSubCardKind) && !radioExpanded && subCardRoot != null && nativePlayerPlaying) {
             closeCapsuleAndMenu();
             applyIdleDockState();
         }
@@ -1721,22 +1762,53 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** NATIVE MINI VINTAGE RADIO CARD — Streams Cairo 98.2 FM, Quran Surahs & Adhkar right over ANY app! */
+    private void refreshNativeRadioStationsList(SharedPreferences prefs) {
+        dynamicRadioNames.clear();
+        dynamicRadioUrls.clear();
+        String favJson = prefs.getString("native_radio_fav_stations_json", "");
+        if (favJson != null && !favJson.trim().isEmpty()) {
+            try {
+                JSONArray arr = new JSONArray(favJson);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject obj = arr.optJSONObject(i);
+                    if (obj == null) continue;
+                    String name = obj.optString("name", "").trim();
+                    String url = obj.optString("url", "").trim();
+                    if (name.isEmpty() || url.isEmpty() || !url.startsWith("http")) continue;
+                    if (!dynamicRadioUrls.contains(url)) {
+                        dynamicRadioNames.add("★ " + name);
+                        dynamicRadioUrls.add(url);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        for (int i = 0; i < RADIO_URLS.length; i++) {
+            if (!dynamicRadioUrls.contains(RADIO_URLS[i])) {
+                dynamicRadioNames.add(RADIO_NAMES[i]);
+                dynamicRadioUrls.add(RADIO_URLS[i]);
+            }
+        }
+    }
+
+    /** NATIVE VINTAGE WALNUT WOOD RADIO CARD — Streams Favorite Stations, Rare Recitations & Adhkar with full expanded list! */
     private void openNativeRadioCard() {
         if (windowManager == null) return;
         closeSubCardOnly();
+        refreshNativeRadioStationsList(getPrefs());
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+        card.setPadding(dp(12), radioExpanded ? dp(16) : dp(12), dp(12), dp(12));
 
+        // Authentic Vintage Walnut Wood Cabinet Gradient (matching in-app VintageIslamicRadioSanctuary)
         GradientDrawable cardBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.parseColor("#FA3D2314"), Color.parseColor("#FA2B170C"), Color.parseColor("#FA1D0F07") }
+            new int[]{ Color.parseColor("#FC7E4B28"), Color.parseColor("#FC4B2610"), Color.parseColor("#FC2C1407") }
         );
-        cardBg.setCornerRadius(radioExpanded ? dp(12) : dp(18));
-        cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
+        cardBg.setCornerRadius(radioExpanded ? 0 : dp(18));
+        cardBg.setStroke(dp(2), Color.parseColor("#D8B058"));
         card.setBackground(cardBg);
         card.setElevation(dp(14));
 
@@ -1747,9 +1819,10 @@ public class ZahedBackgroundAudioService extends Service {
 
         radioTitleView = new TextView(this);
         radioTitleView.setText(getCurrentAudioTitle());
-        radioTitleView.setTextColor(Color.parseColor("#F2D68A"));
+        radioTitleView.setTextColor(Color.parseColor("#F5DA8B"));
         radioTitleView.setTextSize(radioExpanded ? 15f : 12.5f);
         radioTitleView.setTypeface(null, Typeface.BOLD);
+        radioTitleView.setSingleLine(true);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         topRow.addView(radioTitleView, titleLp);
 
@@ -1757,8 +1830,8 @@ public class ZahedBackgroundAudioService extends Service {
         CapsuleIconView openRadioBtn = new CapsuleIconView(this, CapsuleIconView.ICON_RADIO, Color.parseColor("#FDE68A"), dp(2));
         GradientDrawable radioBtnBg = new GradientDrawable();
         radioBtnBg.setCornerRadius(dp(9));
-        radioBtnBg.setColor(Color.parseColor("#2E10B981"));
-        radioBtnBg.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        radioBtnBg.setColor(Color.parseColor("#55059669"));
+        radioBtnBg.setStroke(dp(1), Color.parseColor("#99D8B058"));
         openRadioBtn.setBackground(radioBtnBg);
         LinearLayout.LayoutParams radioBtnLp = new LinearLayout.LayoutParams(dp(32), dp(32));
         radioBtnLp.setMarginStart(dp(5));
@@ -1778,7 +1851,7 @@ public class ZahedBackgroundAudioService extends Service {
             openNativeRadioCard();
         }));
 
-        TextView closeBtn = makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+        TextView closeBtn = makeMiniBadgeBtn("✕", "#88E11D48", "#FFE4E6", () -> {
             radioExpanded = false;
             closeSubCardOnly();
             scheduleCapsuleAutoClose();
@@ -1786,24 +1859,45 @@ public class ZahedBackgroundAudioService extends Service {
         topRow.addView(closeBtn);
         card.addView(topRow);
 
-        // Glowing Backlit Emerald Vintage Dial Box
-        LinearLayout dialBox = new LinearLayout(this);
-        dialBox.setOrientation(LinearLayout.VERTICAL);
-        dialBox.setPadding(dp(10), dp(8), dp(10), dp(8));
-        GradientDrawable dialBg = new GradientDrawable(
+        // Vintage Acoustic Brass Speaker Grille + Glowing Backlit Emerald Dial Box
+        LinearLayout dialFrame = new LinearLayout(this);
+        dialFrame.setOrientation(LinearLayout.VERTICAL);
+        dialFrame.setPadding(dp(8), dp(7), dp(8), dp(8));
+        GradientDrawable dialOuterBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.parseColor("#0B2A21"), Color.parseColor("#0E392D"), Color.parseColor("#081F18") }
+            new int[]{ Color.parseColor("#2B1509"), Color.parseColor("#1A0C05") }
         );
-        dialBg.setCornerRadius(dp(12));
-        dialBg.setStroke(dp(1), Color.parseColor("#99D4AF37"));
-        dialBox.setBackground(dialBg);
+        dialOuterBg.setCornerRadius(dp(13));
+        dialOuterBg.setStroke(dp(2), Color.parseColor("#D8B058"));
+        dialFrame.setBackground(dialOuterBg);
         LinearLayout.LayoutParams dialLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
         dialLp.topMargin = dp(8);
         dialLp.bottomMargin = dp(8);
-        dialBox.setLayoutParams(dialLp);
+        dialFrame.setLayoutParams(dialLp);
+
+        // Subtle brass speaker louver strip
+        View grilleBar = new View(this);
+        GradientDrawable grilleBg = new GradientDrawable();
+        grilleBg.setCornerRadius(dp(3));
+        grilleBg.setColor(Color.parseColor("#44D8B058"));
+        grilleBar.setBackground(grilleBg);
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
+        gLp.bottomMargin = dp(6);
+        dialFrame.addView(grilleBar, gLp);
+
+        LinearLayout dialBox = new LinearLayout(this);
+        dialBox.setOrientation(LinearLayout.VERTICAL);
+        dialBox.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable dialBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.parseColor("#0B2E23"), Color.parseColor("#0F3F30"), Color.parseColor("#081F18") }
+        );
+        dialBg.setCornerRadius(dp(10));
+        dialBg.setStroke(dp(1), Color.parseColor("#99D8B058"));
+        dialBox.setBackground(dialBg);
 
         radioFreqView = new TextView(this);
         radioFreqView.setText(getCurrentAudioStatusLine());
@@ -1825,23 +1919,100 @@ public class ZahedBackgroundAudioService extends Service {
         ctrlLp.topMargin = dp(8);
         controls.setLayoutParams(ctrlLp);
 
-        TextView prevBtn = makeDialCircleBtn("◀", dp(34), "#1A1008", "#F2D68A", "#D4AF37", () -> stepNativeAudio(-1));
+        TextView prevBtn = makeDialCircleBtn("◀", dp(34), "#2B1509", "#F5DA8B", "#D8B058", () -> stepNativeAudio(-1));
         radioPlayBtnView = makeDialCircleBtn(nativePlayerPlaying ? "❚❚" : "▶", dp(42), "#E5B94C", "#1B1006", null, this::toggleNativeAudioPlayPause);
-        TextView nextBtn = makeDialCircleBtn("▶", dp(34), "#1A1008", "#F2D68A", "#D4AF37", () -> stepNativeAudio(1));
+        TextView nextBtn = makeDialCircleBtn("▶", dp(34), "#2B1509", "#F5DA8B", "#D8B058", () -> stepNativeAudio(1));
         controls.addView(prevBtn);
         controls.addView(radioPlayBtnView);
         controls.addView(nextBtn);
         dialBox.addView(controls);
-        card.addView(dialBox);
+        dialFrame.addView(dialBox);
+        card.addView(dialFrame);
 
-        // 3-Mode Switcher Strip (الراديو | القرآن | الأذكار) — exact match to in-app Mini Radio!
+        // 3-Mode Switcher Strip (الراديو | تلاوات نادرة | الأذكار)
         LinearLayout tabsRow = new LinearLayout(this);
         tabsRow.setOrientation(LinearLayout.HORIZONTAL);
         tabsRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        tabsRow.addView(makeModeTabBtn("الراديو", nativeAudioMode == 0, "#D4AF37", "#1A1006", () -> switchNativeAudioMode(0)));
-        tabsRow.addView(makeModeTabBtn("القرآن", nativeAudioMode == 1, "#059669", "#FFFFFF", () -> switchNativeAudioMode(1)));
+        tabsRow.addView(makeModeTabBtn("الراديو", nativeAudioMode == 0, "#D8B058", "#1A0D05", () -> switchNativeAudioMode(0)));
+        tabsRow.addView(makeModeTabBtn("تلاوات نادرة", nativeAudioMode == 1, "#059669", "#FFFFFF", () -> switchNativeAudioMode(1)));
         tabsRow.addView(makeModeTabBtn("الأذكار", nativeAudioMode == 2, "#0D9488", "#FFFFFF", () -> switchNativeAudioMode(2)));
         card.addView(tabsRow);
+
+        // Scrollable Lower List Container — fills 100% of remaining vertical space when expanded (ZERO empty space!)
+        ScrollView listScroll = new ScrollView(this);
+        GradientDrawable listBg = new GradientDrawable();
+        listBg.setCornerRadius(dp(12));
+        listBg.setColor(Color.parseColor("#881B0D06"));
+        listBg.setStroke(dp(1), Color.parseColor("#44D8B058"));
+        listScroll.setBackground(listBg);
+        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            radioExpanded ? 0 : dp(122),
+            radioExpanded ? 1f : 0f
+        );
+        listLp.topMargin = dp(8);
+        listScroll.setLayoutParams(listLp);
+
+        LinearLayout listInner = new LinearLayout(this);
+        listInner.setOrientation(LinearLayout.VERTICAL);
+        listInner.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        listInner.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        String[] activeNames = getActiveAudioNames();
+        for (int i = 0; i < activeNames.length; i++) {
+            final int idx = i;
+            boolean selected = idx == (Math.abs(nativeAudioIndex) % activeNames.length);
+            TextView rowBtn = new TextView(this);
+            rowBtn.setText((selected ? "▶ " : "") + activeNames[idx]);
+            rowBtn.setTextColor(Color.parseColor(selected ? "#FDE68A" : "#FAF3E3"));
+            rowBtn.setTextSize(radioExpanded ? 13f : 11.5f);
+            rowBtn.setTypeface(null, Typeface.BOLD);
+            rowBtn.setPadding(dp(10), dp(9), dp(10), dp(9));
+            GradientDrawable rBg = new GradientDrawable();
+            rBg.setCornerRadius(dp(10));
+            rBg.setColor(Color.parseColor(selected ? "#CC0E3F32" : "#55000000"));
+            rBg.setStroke(dp(1), Color.parseColor(selected ? "#F5DA8B" : "#33D8B058"));
+            rowBtn.setBackground(rBg);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            rLp.bottomMargin = dp(6);
+            rowBtn.setLayoutParams(rLp);
+            rowBtn.setOnClickListener(v -> {
+                nativeAudioIndex = idx;
+                playCurrentNativeAudio();
+                openNativeRadioCard();
+            });
+            listInner.addView(rowBtn);
+        }
+
+        // In Adhkar mode (especially when expanded), display full vowelled Daily Adhkar cards right below the audio streams!
+        if (nativeAudioMode == 2) {
+            for (String dhikrCard : NATIVE_ADHKAR_CARDS) {
+                TextView dhikrTv = new TextView(this);
+                dhikrTv.setText(dhikrCard);
+                dhikrTv.setTextColor(Color.parseColor("#F5EFE0"));
+                dhikrTv.setTextSize(radioExpanded ? 13.5f : 12f);
+                dhikrTv.setLineSpacing(dp(4), 1.15f);
+                dhikrTv.setPadding(dp(10), dp(9), dp(10), dp(9));
+                GradientDrawable dBg = new GradientDrawable();
+                dBg.setCornerRadius(dp(10));
+                dBg.setColor(Color.parseColor("#660E2E26"));
+                dBg.setStroke(dp(1), Color.parseColor("#5514B8A6"));
+                dhikrTv.setBackground(dBg);
+                LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                dLp.bottomMargin = dp(6);
+                dhikrTv.setLayoutParams(dLp);
+                listInner.addView(dhikrTv);
+            }
+        }
+
+        listScroll.addView(listInner);
+        card.addView(listScroll);
 
         attachSubCardOverlay(card, "radio");
     }
@@ -2037,7 +2208,7 @@ public class ZahedBackgroundAudioService extends Service {
         return v;
     }
 
-    /** NATIVE FLOATING MUSHAF CARD — Read & listen over ANY app with Fullscreen Expand/Shrink, Pen 100% Font Zoom, Open-in-App Mushaf Icon & Favorites + 5 Core Reciters! */
+    /** NATIVE FLOATING MUSHAF CARD — Emerald-Green Ornate Madinah Frame with Day/Night Toggle, Fullscreen Expand/Shrink, Pen 100% Font Zoom & Favorite Reciters! */
     private void openNativeMushafCard() {
         if (windowManager == null) return;
         closeSubCardOnly();
@@ -2045,6 +2216,7 @@ public class ZahedBackgroundAudioService extends Service {
         SharedPreferences prefs = getPrefs();
         mushafSurahNum = Math.max(1, Math.min(114, prefs.getInt("native_mushaf_surah", mushafSurahNum)));
         mushafFontScalePct = Math.max(80, Math.min(160, prefs.getInt("native_mushaf_font_pct", mushafFontScalePct)));
+        mushafNightMode = prefs.getBoolean("native_mushaf_night_mode", mushafNightMode);
         refreshMushafRecitersList(prefs);
 
         LinearLayout card = new LinearLayout(this);
@@ -2054,14 +2226,16 @@ public class ZahedBackgroundAudioService extends Service {
 
         GradientDrawable cardBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.parseColor("#FC0D3B32"), Color.parseColor("#FC0B2C2D"), Color.parseColor("#FC071E22") }
+            mushafNightMode
+                ? new int[]{ Color.parseColor("#FC0A261B"), Color.parseColor("#FC0D2F21"), Color.parseColor("#FC081C14") }
+                : new int[]{ Color.parseColor("#FC1B7A50"), Color.parseColor("#FC14603E"), Color.parseColor("#FC114F34") }
         );
-        cardBg.setCornerRadius(mushafExpanded ? dp(12) : dp(18));
-        cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
+        cardBg.setCornerRadius(mushafExpanded ? 0 : dp(18));
+        cardBg.setStroke(dp(2), Color.parseColor(mushafNightMode ? "#34A874" : "#8ADAB2"));
         card.setBackground(cardBg);
         card.setElevation(dp(16));
 
-        // Top Bar (RTL): Surah Title | Open-Mushaf Book Icon | Expand/Shrink Arrows (RIGHT NEXT TO X) | Close X
+        // Top Bar (RTL): Surah Title | Day/Night Toggle | Open-Mushaf Book Icon | Expand/Shrink Arrows (NEXT TO X) | Close X
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2069,13 +2243,39 @@ public class ZahedBackgroundAudioService extends Service {
         mushafHeaderTitleView = new TextView(this);
         String cachedName = prefs.getString("native_mushaf_name_" + mushafSurahNum, "سورة رقم " + mushafSurahNum);
         mushafHeaderTitleView.setText(cachedName);
-        mushafHeaderTitleView.setTextColor(Color.parseColor("#F2D68A"));
-        mushafHeaderTitleView.setTextSize(mushafExpanded ? 15f : 13.5f);
+        mushafHeaderTitleView.setTextColor(Color.parseColor("#E8F8EE"));
+        mushafHeaderTitleView.setTextSize(mushafExpanded ? 15f : 13f);
         mushafHeaderTitleView.setTypeface(null, Typeface.BOLD);
         mushafHeaderTitleView.setSingleLine(true);
         topRow.addView(mushafHeaderTitleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Open full Mushaf page inside main app (clear open-Mushaf book icon on toolbar)
+        // Day / Night Reading Toggle Pill
+        TextView dayNightBtn = new TextView(this);
+        dayNightBtn.setText(mushafNightMode ? "☀ نهاري" : "☾ ليلي");
+        dayNightBtn.setTextColor(Color.parseColor(mushafNightMode ? "#FDE68A" : "#E8F8EE"));
+        dayNightBtn.setTextSize(10.5f);
+        dayNightBtn.setTypeface(null, Typeface.BOLD);
+        dayNightBtn.setGravity(Gravity.CENTER);
+        dayNightBtn.setPadding(dp(7), dp(4), dp(7), dp(4));
+        GradientDrawable dnBg = new GradientDrawable();
+        dnBg.setCornerRadius(dp(9));
+        dnBg.setColor(Color.parseColor(mushafNightMode ? "#33F59E0B" : "#2EFFFFFF"));
+        dnBg.setStroke(dp(1), Color.parseColor(mushafNightMode ? "#99FDE68A" : "#80B8ECD0"));
+        dayNightBtn.setBackground(dnBg);
+        LinearLayout.LayoutParams dnLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(30)
+        );
+        dnLp.setMarginStart(dp(4));
+        dayNightBtn.setLayoutParams(dnLp);
+        dayNightBtn.setOnClickListener(v -> {
+            mushafNightMode = !mushafNightMode;
+            getPrefs().edit().putBoolean("native_mushaf_night_mode", mushafNightMode).commit();
+            openNativeMushafCard();
+        });
+        topRow.addView(dayNightBtn);
+
+        // Open full Mushaf page inside main app
         topRow.addView(makeMushafBookIconBtn(() -> {
             mushafExpanded = false;
             closeCapsuleAndMenu();
@@ -2089,7 +2289,7 @@ public class ZahedBackgroundAudioService extends Service {
         }));
 
         // Close X
-        topRow.addView(makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+        topRow.addView(makeMiniBadgeBtn("✕", "#88E11D48", "#FFE4E6", () -> {
             mushafExpanded = false;
             closeSubCardOnly();
             scheduleCapsuleAutoClose();
@@ -2104,11 +2304,11 @@ public class ZahedBackgroundAudioService extends Service {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        navLp.topMargin = dp(7);
-        navLp.bottomMargin = dp(7);
+        navLp.topMargin = dp(6);
+        navLp.bottomMargin = dp(6);
         navRow.setLayoutParams(navLp);
 
-        navRow.addView(makeModeTabBtn("السابقة ▶", false, "#059669", "#FFFFFF", () -> {
+        navRow.addView(makeModeTabBtn("السابقة ▶", false, "#115336", "#FFFFFF", () -> {
             mushafSurahNum = mushafSurahNum <= 1 ? 114 : mushafSurahNum - 1;
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
             loadSurahIntoNativeMushaf(mushafSurahNum);
@@ -2121,8 +2321,8 @@ public class ZahedBackgroundAudioService extends Service {
         fontCapsule.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         GradientDrawable fcBg = new GradientDrawable();
         fcBg.setCornerRadius(dp(18));
-        fcBg.setColor(Color.parseColor("#28FFFFFF"));
-        fcBg.setStroke(dp(1), Color.parseColor("#80D4AF37"));
+        fcBg.setColor(Color.parseColor("#33082419"));
+        fcBg.setStroke(dp(1), Color.parseColor("#88A7E3C3"));
         fontCapsule.setBackground(fcBg);
         fontCapsule.setPadding(dp(4), dp(2), dp(4), dp(2));
         LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(
@@ -2135,7 +2335,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         TextView minusFontBtn = new TextView(this);
         minusFontBtn.setText("−");
-        minusFontBtn.setTextColor(Color.parseColor("#FDE68A"));
+        minusFontBtn.setTextColor(Color.parseColor("#C7F2DA"));
         minusFontBtn.setTextSize(15f);
         minusFontBtn.setTypeface(null, Typeface.BOLD);
         minusFontBtn.setGravity(Gravity.CENTER);
@@ -2149,7 +2349,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         mushafFontPctView = new TextView(this);
         mushafFontPctView.setText("✎ " + mushafFontScalePct + "%");
-        mushafFontPctView.setTextColor(Color.parseColor("#FAF6EE"));
+        mushafFontPctView.setTextColor(Color.parseColor("#F2FAF5"));
         mushafFontPctView.setTextSize(11f);
         mushafFontPctView.setTypeface(null, Typeface.BOLD);
         mushafFontPctView.setGravity(Gravity.CENTER);
@@ -2163,7 +2363,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         TextView plusFontBtn = new TextView(this);
         plusFontBtn.setText("+");
-        plusFontBtn.setTextColor(Color.parseColor("#FDE68A"));
+        plusFontBtn.setTextColor(Color.parseColor("#C7F2DA"));
         plusFontBtn.setTextSize(15f);
         plusFontBtn.setTypeface(null, Typeface.BOLD);
         plusFontBtn.setGravity(Gravity.CENTER);
@@ -2180,38 +2380,53 @@ public class ZahedBackgroundAudioService extends Service {
         fontCapsule.addView(plusFontBtn);
         navRow.addView(fontCapsule);
 
-        navRow.addView(makeModeTabBtn("◀ التالية", false, "#059669", "#FFFFFF", () -> {
+        navRow.addView(makeModeTabBtn("◀ التالية", false, "#115336", "#FFFFFF", () -> {
             mushafSurahNum = mushafSurahNum >= 114 ? 1 : mushafSurahNum + 1;
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
             loadSurahIntoNativeMushaf(mushafSurahNum);
         }));
         card.addView(navRow);
 
-        // Scrollable Warm Mushaf Paper
+        // EMERALD-GREEN ORNATE DOUBLE-BORDERED MADINAH MUSHAF PAGE SHELL
+        LinearLayout emeraldFrame = new LinearLayout(this);
+        emeraldFrame.setOrientation(LinearLayout.VERTICAL);
+        emeraldFrame.setPadding(dp(6), dp(6), dp(6), dp(6));
+        GradientDrawable outerEmeraldBg = new GradientDrawable();
+        outerEmeraldBg.setCornerRadius(dp(10));
+        outerEmeraldBg.setColor(Color.parseColor(mushafNightMode ? "#114A31" : "#1D7F54"));
+        outerEmeraldBg.setStroke(dp(2), Color.parseColor(mushafNightMode ? "#34A874" : "#0D442B"));
+        emeraldFrame.setBackground(outerEmeraldBg);
+        LinearLayout.LayoutParams efLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            mushafExpanded ? 0 : dp(220),
+            mushafExpanded ? 1f : 0f
+        );
+        emeraldFrame.setLayoutParams(efLp);
+
         ScrollView scroll = new ScrollView(this);
         GradientDrawable paperBg = new GradientDrawable();
-        paperBg.setCornerRadius(dp(12));
-        paperBg.setColor(Color.parseColor("#FCF7EA"));
-        paperBg.setStroke(dp(1), Color.parseColor("#B8943A"));
+        paperBg.setCornerRadius(dp(6));
+        paperBg.setColor(Color.parseColor(mushafNightMode ? "#0D1E17" : "#F4F2EB"));
+        paperBg.setStroke(dp(2), Color.parseColor(mushafNightMode ? "#34A874" : "#135739"));
         scroll.setBackground(paperBg);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            mushafExpanded ? 0 : dp(200),
-            mushafExpanded ? 1f : 0f
+            LinearLayout.LayoutParams.MATCH_PARENT
         );
         scroll.setLayoutParams(scrollLp);
 
         mushafBodyView = new TextView(this);
-        mushafBodyView.setTextColor(Color.parseColor("#17221D"));
+        mushafBodyView.setTextColor(Color.parseColor(mushafNightMode ? "#F2ECDD" : "#121814"));
         mushafBodyView.setTextSize(getMushafFontSpFromPct());
         mushafBodyView.setLineSpacing(dp(7), 1.25f);
         mushafBodyView.setPadding(dp(14), dp(12), dp(14), dp(14));
         mushafBodyView.setTextDirection(View.TEXT_DIRECTION_RTL);
         mushafBodyView.setText("جارٍ تحميل آيات السورة...");
         scroll.addView(mushafBodyView);
-        card.addView(scroll);
+        emeraldFrame.addView(scroll);
+        card.addView(emeraldFrame);
 
-        // Reciters Horizontal Picker Strip (User's Favorites ★ + 5 Permanent Core Reciters: البنا، الحصري، محمد جبريل، العفاسي، عبد الباسط)
+        // Reciters Horizontal Picker Strip (User's Favorites ★ + 5 Permanent Core Reciters)
         HorizontalScrollView reciterScroller = new HorizontalScrollView(this);
         reciterScroller.setHorizontalScrollBarEnabled(false);
         reciterScroller.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -2245,8 +2460,8 @@ public class ZahedBackgroundAudioService extends Service {
         mushafPlayBtnView = makeModeTabBtn(
             nativePlayerPlaying ? "❚❚ إيقاف — " + activeReciterClean : "▶ استماع — " + activeReciterClean,
             true,
-            "#D4AF37",
-            "#071E22",
+            "#E8F8EE",
+            "#0D442B",
             this::toggleNativeMushafAudio
         );
         audioRow.addView(mushafPlayBtnView);
@@ -2518,14 +2733,20 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private String[] getActiveAudioNames() {
-        if (nativeAudioMode == 1) return QURAN_NAMES;
+        if (nativeAudioMode == 1) return RARE_NAMES;
         if (nativeAudioMode == 2) return ADHKAR_AUDIO_NAMES;
+        if (!dynamicRadioNames.isEmpty()) {
+            return dynamicRadioNames.toArray(new String[0]);
+        }
         return RADIO_NAMES;
     }
 
     private String[] getActiveAudioUrls() {
-        if (nativeAudioMode == 1) return QURAN_URLS;
+        if (nativeAudioMode == 1) return RARE_URLS;
         if (nativeAudioMode == 2) return ADHKAR_AUDIO_URLS;
+        if (!dynamicRadioUrls.isEmpty()) {
+            return dynamicRadioUrls.toArray(new String[0]);
+        }
         return RADIO_URLS;
     }
 
@@ -2538,11 +2759,11 @@ public class ZahedBackgroundAudioService extends Service {
         if (nativePlayerPreparing) return "جارٍ التحميل والاتصال بالبث...";
         if (nativePlayerPlaying) {
             if (nativeAudioMode == 0) return "● بث مباشر — FM 98.2 MHz";
-            if (nativeAudioMode == 1) return "● تلاوة قرآنية تعمل بالخلفية";
+            if (nativeAudioMode == 1) return "● تلاوة نادرة تعمل بالخلفية";
             return "● الأذكار الصوتية تعمل بالخلفية";
         }
         if (nativeAudioMode == 0) return "FM 98.2 MHz — اضغط ▶ للتشغيل";
-        if (nativeAudioMode == 1) return "تلاوة قرآنية — اضغط ▶ للتشغيل";
+        if (nativeAudioMode == 1) return "تلاوات نادرة — اضغط ▶ للتشغيل";
         return "أذكار صوتية — اضغط ▶ للتشغيل";
     }
 
@@ -2989,6 +3210,7 @@ import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -3193,6 +3415,106 @@ public class ZahedNativePlugin extends Plugin {
             .putString("native_mushaf_fav_reciters_json", recitersJson)
             .commit();
         call.resolve(new JSObject().put("ok", true));
+    }
+
+    @PluginMethod
+    public void syncFavoriteRadioStations(PluginCall call) {
+        String stationsJson = call.getString("stationsJson", "[]");
+        if (stationsJson == null) stationsJson = "[]";
+        getPrefs().edit()
+            .putString("native_radio_fav_stations_json", stationsJson)
+            .commit();
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** Downloads a signed APK update in-app and launches Android's native in-place package installer dialog. */
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        final String apkUrl = call.getString("apkUrl", "");
+        if (apkUrl == null || !apkUrl.startsWith("https://")) {
+            call.resolve(new JSObject().put("ok", false).put("error", "invalid_url"));
+            return;
+        }
+        final Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                if (!ctx.getPackageManager().canRequestPackageInstalls()) {
+                    Intent permIntent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + ctx.getPackageName())
+                    );
+                    permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(permIntent);
+                    call.resolve(new JSObject().put("ok", false).put("needsInstallPermission", true));
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                File updatesDir = new File(ctx.getCacheDir(), "updates");
+                if (!updatesDir.exists()) updatesDir.mkdirs();
+                File apkFile = new File(updatesDir, "Al-Zahid-Android.apk");
+                if (apkFile.exists()) apkFile.delete();
+
+                String currentUrl = apkUrl;
+                for (int hop = 0; hop < 6; hop++) {
+                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(45000);
+                    conn.setInstanceFollowRedirects(true);
+                    int status = conn.getResponseCode();
+                    if (status == HttpURLConnection.HTTP_MOVED_TEMP
+                        || status == HttpURLConnection.HTTP_MOVED_PERM
+                        || status == HttpURLConnection.HTTP_SEE_OTHER
+                        || status == 307 || status == 308) {
+                        String nextLoc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (nextLoc == null || nextLoc.isEmpty()) break;
+                        currentUrl = nextLoc;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (conn == null || conn.getResponseCode() != 200) {
+                    call.resolve(new JSObject().put("ok", false).put("error", "download_failed"));
+                    return;
+                }
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(apkFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
+                    out.flush();
+                }
+
+                if (apkFile.length() < 200_000) {
+                    call.resolve(new JSObject().put("ok", false).put("error", "corrupt_apk"));
+                    return;
+                }
+
+                Uri apkUri = FileProvider.getUriForFile(
+                    ctx,
+                    ctx.getPackageName() + ".fileprovider",
+                    apkFile
+                );
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(installIntent);
+                call.resolve(new JSObject().put("ok", true));
+            } catch (Exception e) {
+                call.resolve(new JSObject().put("ok", false).put("error", e.getMessage() != null ? e.getMessage() : "install_error"));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 
     @PluginMethod
@@ -4021,6 +4343,7 @@ async function applyLiveAppUrlIfConfigured() {
 
 async function main() {
   patchAndroidManifest();
+  patchFilePathsXml();
   patchAppVersionGradle();
   patchArabicStrings();
   copyLauncherAndNotificationIcons();

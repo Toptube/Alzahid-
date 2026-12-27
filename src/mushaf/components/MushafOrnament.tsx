@@ -157,6 +157,24 @@ function buildTazheebRibbonSvg(
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
+  if (borderId === 'emerald-madinah-filigree') {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'>
+      <rect width='44' height='44' fill='#1B7A50'/>
+      <rect x='1.2' y='1.2' width='41.6' height='41.6' fill='none' stroke='#0D442B' stroke-width='1.5'/>
+      <path d='M0 22 Q11 6 22 22 T44 22' fill='none' stroke='#A7E3C3' stroke-opacity='0.82' stroke-width='1.3'/>
+      <path d='M22 0 Q6 11 22 22 T22 44' fill='none' stroke='#A7E3C3' stroke-opacity='0.82' stroke-width='1.3'/>
+      <path d='M22 5 C26 13 31 18 39 22 C31 26 26 31 22 39 C18 31 13 26 5 22 C13 18 18 13 22 5 Z' fill='#115336' stroke='#CBEFD9' stroke-width='1.1'/>
+      <path d='M12 12 C17 15 27 15 32 12 C29 17 29 27 32 32 C27 29 17 29 12 32 C15 27 15 17 12 12 Z' fill='#289665' fill-opacity='0.78' stroke='#0B3B25' stroke-width='0.9'/>
+      <circle cx='22' cy='22' r='4.2' fill='#E8F5EE' stroke='#0D442B' stroke-width='1'/>
+      <circle cx='22' cy='22' r='1.8' fill='#1B7A50'/>
+      <circle cx='6' cy='6' r='2' fill='#CBEFD9' stroke='#0D442B' stroke-width='0.7'/>
+      <circle cx='38' cy='6' r='2' fill='#CBEFD9' stroke='#0D442B' stroke-width='0.7'/>
+      <circle cx='6' cy='38' r='2' fill='#CBEFD9' stroke='#0D442B' stroke-width='0.7'/>
+      <circle cx='38' cy='38' r='2' fill='#CBEFD9' stroke='#0D442B' stroke-width='0.7'/>
+    </svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
   // royal-madinah default: refined authentic Madinah Mushaf double-filigree paper border
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'>
     <rect width='36' height='36' fill='${accent}' fill-opacity='0.10'/>
@@ -193,6 +211,31 @@ function CornerMedallion({
         : position === 'br'
           ? 'bottom-0.5 right-0.5 -scale-y-100'
           : 'bottom-0.5 left-0.5 -scale-x-100 -scale-y-100';
+
+  if (borderId === 'emerald-madinah-filigree') {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        className={`pointer-events-none absolute w-4 h-4 sm:w-5 sm:h-5 z-20 ${posClasses}`}
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M2 2 H24 Q14 14 2 24 Z"
+          fill="#1B7A50"
+          fillOpacity="0.88"
+          stroke="#0D442B"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M5 5 H15 Q10 10 5 15 Z"
+          fill="#CBEFD9"
+          fillOpacity="0.85"
+        />
+        <circle cx="8" cy="8" r="2" fill="#135739" />
+      </svg>
+    );
+  }
 
   if (borderId === 'mihrab-nabawi') {
     return (
@@ -396,19 +439,22 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
 
   // Inner paper frame ring varies per borderId so every ornamental border transforms the frame look
   const innerRingColor =
-    borderId === 'ottoman-floral'
-      ? '#8C2332'
-      : borderId === 'islamic-girih'
-        ? '#1A4B73'
-        : borderId === 'mamluk-geometric'
-          ? '#6A4A23'
-          : borderId === 'mihrab-nabawi'
-            ? '#115E3C'
-            : borderId === 'maghribi-knot'
-              ? '#163E7A'
-              : theme.accent;
+    borderId === 'emerald-madinah-filigree'
+      ? '#135739'
+      : borderId === 'ottoman-floral'
+        ? '#8C2332'
+        : borderId === 'islamic-girih'
+          ? '#1A4B73'
+          : borderId === 'mamluk-geometric'
+            ? '#6A4A23'
+            : borderId === 'mihrab-nabawi'
+              ? '#115E3C'
+              : borderId === 'maghribi-knot'
+                ? '#163E7A'
+                : theme.accent;
 
   const innerFrameRadius =
+    borderId === 'emerald-madinah-filigree' ||
     borderId === 'islamic-girih' ||
     borderId === 'mamluk-geometric' ||
     borderId === 'maghribi-knot'

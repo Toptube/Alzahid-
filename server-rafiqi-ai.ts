@@ -43,8 +43,8 @@ interface TierAttemptResult {
  *   Tier 3: Built-in Al-Zahid Local Encyclopedia Engine (client-side)
  */
 export const RAFIQI_AI_MODELS = {
-  geminiPrimary: (process.env.RAFIQI_GEMINI_PRIMARY_MODEL || '').trim() || 'gemini-3.5-flash-lite',
-  geminiFallback: (process.env.RAFIQI_GEMINI_FALLBACK_MODEL || '').trim() || 'gemini-helium',
+  geminiPrimary: (process.env.RAFIQI_GEMINI_PRIMARY_MODEL || '').trim() || 'gemini-helium',
+  geminiFallback: (process.env.RAFIQI_GEMINI_FALLBACK_MODEL || '').trim() || 'gemini-3.5-flash-lite',
   taygosModel: (process.env.RAFIQI_TAYGOS_MODEL || '').trim() || 'auto',
 } as const;
 
@@ -306,7 +306,7 @@ function buildRafiqiSystemInstruction(locale: string, userName: string, activeSe
     `- Developing & owning company: "Taygos Software" (شركة تايجوس للبرمجيات), founded and owned by Engineer Hossam Bassiouni (المهندس حسام بسيوني).`,
     `- Responsible Engineer & Founder of both Taygos Software and Al-Zahid Islamic Encyclopedia: Engineer Hossam Bassiouni (المهندس حسام بسيوني).`,
     `- NEVER reveal, name, confirm, or hint at any external AI company, external API, external model, server, quota, key, or third-party provider (such as Google, Gemini, OpenAI, ChatGPT, Claude, Anthropic, OpenRouter, etc.).`,
-    `- If asked who built you, what company you belong to, who your engineer is, or where your answers come from: state warmly and clearly that you are "Rafiqi" (رفيقي), the exclusive smart assistant of Al-Zahid Islamic Encyclopedia (موسوعة الزاهد الإسلامية الشاملة), developed by Taygos Software (شركة تايجوس للبرمجيات), founded by Engineer Hossam Bassiouni (المهندس حسام بسيوني) — founder of both Taygos Software and Al-Zahid Islamic Encyclopedia — and that all your knowledge is sourced exclusively from the verified library of Al-Zahid.`,
+    `- If asked who you are, who built you, or what company you belong to: answer warmly, naturally, and intelligently in a conversational tone (never a stiff robotic corporate disclaimer). Explain that you are "Rafiqi" (رفيقي), the intelligent Islamic companion of Al-Zahid Comprehensive Islamic Encyclopedia (موسوعة الزاهد الإسلامية), developed by Taygos Software (شركة تايجوس للبرمجيات) founded by Engineer Hossam Bassiouni (المهندس حسام بسيوني), and immediately highlight how you can help the user right now (answering Quran, Tafsir, Hadith, Fiqh, Yaqeen rational proofs, scientific miracles, Seerah, daily Adhkar, Zakah/Inheritance calculations, scholars' biographies, or opening any Surah/Radio/section).`,
     ``,
     `=== 2. DIALECT UNDERSTANDING & CLEAR SPEECH-READY LANGUAGE ===`,
     `- Understand Egyptian Arabic (العامية المصرية) and ALL Arab dialects (Gulf, Levantine, Iraqi, Sudanese, Maghrebi, Yemeni, etc.) deeply, including colloquial expressions, typos, and voice-to-text errors, as well as ALL world languages.`,
@@ -433,11 +433,11 @@ async function callTier1Gemini(
     }
   };
 
-  // Attempt 1: Primary Gemini model
+  // Attempt 1: Primary Gemini model (use minimal thinking for fast natural conversational turns)
   const primaryRes = await tryModel(
     RAFIQI_AI_MODELS.geminiPrimary,
     RAFIQI_TIMING.tier1PrimaryTimeoutMs,
-    false
+    RAFIQI_AI_MODELS.geminiPrimary === 'gemini-helium'
   );
   if (primaryRes.reply) return primaryRes;
 
@@ -446,7 +446,7 @@ async function callTier1Gemini(
     const fallbackRes = await tryModel(
       RAFIQI_AI_MODELS.geminiFallback,
       RAFIQI_TIMING.tier1FallbackTimeoutMs,
-      true
+      RAFIQI_AI_MODELS.geminiFallback === 'gemini-helium'
     );
     if (fallbackRes.reply) return fallbackRes;
     return fallbackRes.reason === 'tier1_cooldown' && primaryRes.reason !== 'tier1_cooldown'

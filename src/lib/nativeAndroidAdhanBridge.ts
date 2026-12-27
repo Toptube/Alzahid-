@@ -60,6 +60,7 @@ interface ZahedNativePluginInterface {
   }): Promise<{ ok: boolean; enabled?: boolean; intervalMinutes?: number }>;
   syncJewelPosition(opts: { onLeft: boolean; yRatio: number }): Promise<{ ok: boolean }>;
   syncFavoriteReciters(opts: { recitersJson: string }): Promise<{ ok: boolean }>;
+  syncFavoriteRadioStations(opts: { stationsJson: string }): Promise<{ ok: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
@@ -85,6 +86,9 @@ interface ZahedNativePluginInterface {
     bundleUrl: string;
     buildId: string;
   }): Promise<{ ok: boolean; buildId?: string; error?: string }>;
+  downloadAndInstallApk(opts: {
+    apkUrl: string;
+  }): Promise<{ ok: boolean; needsInstallPermission?: boolean; error?: string }>;
   restartApp(): Promise<{ ok: boolean }>;
   addListener(
     eventName: 'nativeAuthCallback',
@@ -160,6 +164,20 @@ export async function syncNativeFavoriteReciters(
       .filter((r) => r && r.name && r.server && r.server.startsWith('http'))
       .slice(0, 12);
     await ZahedNative.syncFavoriteReciters({ recitersJson: JSON.stringify(clean) });
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncNativeFavoriteRadioStations(
+  stations: Array<{ name: string; url: string; freq?: string }>
+): Promise<void> {
+  if (!isNativeAndroidApk()) return;
+  try {
+    const clean = stations
+      .filter((s) => s && s.name && s.url && s.url.startsWith('http'))
+      .slice(0, 16);
+    await ZahedNative.syncFavoriteRadioStations({ stationsJson: JSON.stringify(clean) });
   } catch {
     // ignore
   }
@@ -335,6 +353,22 @@ export async function applyNativeLiveWebUpdate(
     };
   } catch {
     return { ok: false, error: 'bridge_error' };
+  }
+}
+
+export async function downloadAndInstallNativeApk(
+  apkUrl: string
+): Promise<{ ok: boolean; needsInstallPermission?: boolean; error?: string }> {
+  if (!isNativeAndroidApk()) return { ok: false, error: 'not_native' };
+  try {
+    const res = await ZahedNative.downloadAndInstallApk({ apkUrl });
+    return {
+      ok: Boolean(res?.ok),
+      needsInstallPermission: Boolean(res?.needsInstallPermission),
+      error: typeof res?.error === 'string' ? res.error : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'unsupported' };
   }
 }
 

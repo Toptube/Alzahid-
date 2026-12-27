@@ -70,6 +70,19 @@ export function createApiGuardMiddleware() {
   const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
   return (req: Request, res: Response, next: NextFunction): void => {
+    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (reqOrigin && reqOrigin !== 'null' && isAllowedOrigin(reqOrigin, req.headers.host)) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
     if (req.path === '/health') {
       next();
       return;
@@ -79,7 +92,7 @@ export function createApiGuardMiddleware() {
 
     // 1. Origin check on expensive AI/audio routes when an Origin or Referer header is supplied
     if (PROTECTED_ORIGIN_API_RE.test(fullPath)) {
-      const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+      const origin = reqOrigin;
       const referer = typeof req.headers.referer === 'string' ? req.headers.referer.trim() : '';
       const candidate = origin || referer;
       if (candidate && candidate !== 'null' && !isAllowedOrigin(candidate, req.headers.host)) {

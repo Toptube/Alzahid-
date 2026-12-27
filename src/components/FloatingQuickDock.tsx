@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Disc3,
   ExternalLink,
   EyeOff,
   Home,
@@ -13,6 +14,7 @@ import {
   Maximize2,
   Menu,
   Minimize2,
+  Moon,
   MoonStar,
   Pause,
   PenLine,
@@ -20,6 +22,7 @@ import {
   Radio,
   Settings,
   Star,
+  Sun,
   Timer,
   Volume2,
   X,
@@ -31,6 +34,20 @@ import {
 } from '../context/BackgroundAudioContext';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { ALL_STATIONS } from '../data/radio/stations';
+import {
+  getRareConcertStreamUrl,
+  RARE_CONCERT_TRACKS,
+  RARE_MASTER_PROFILES,
+  type RareConcertTrack,
+  type RareMasterId,
+} from '../data/rareConcertsArchive';
+import {
+  EVENING_ADHKAR_DATA,
+  getAfterPrayerAdhkar,
+  MORNING_ADHKAR_DATA,
+  OTHER_ADHKAR_DATA,
+  type HisnAdhkarItem,
+} from '../data/dailyAdhkarData';
 import { OFFICIAL_LOGO_AR_SRC, OFFICIAL_LOGO_EN_SRC } from './BrandMark';
 import { TriColorHeartBadge } from './worship/TriColorHeartBadge';
 import {
@@ -63,6 +80,8 @@ import { openDailyFaithModal } from './home/DailyFaithHeroCard';
 import { formatDigits } from '../lib/arabicDigits';
 import {
   setNativeFloatingJewel,
+  syncNativeFavoriteRadioStations,
+  syncNativeFavoriteReciters,
   syncNativeJewelPosition,
 } from '../lib/nativeAndroidAdhanBridge';
 
@@ -282,7 +301,9 @@ export const FloatingQuickDock: React.FC = () => {
   });
   const [expanded, setExpanded] = useState(false);
   const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu' | 'tasbih' | 'mushaf'>('none');
-  const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
+  const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'rare' | 'adhkar'>('radio');
+  const [rareMasterFilter, setRareMasterFilter] = useState<RareMasterId>('all');
+  const [adhkarListCat, setAdhkarListCat] = useState<'morning' | 'evening' | 'after_prayer' | 'sleep'>('morning');
   const [showSleepRow, setShowSleepRow] = useState(false);
 
   // Floating Mini Mushaf & Mini Radio state (True Fullscreen Expand/Shrink + Oval 100% Font Zoom + Offline Surahs)
@@ -436,13 +457,22 @@ export const FloatingQuickDock: React.FC = () => {
 
   const reciterChoices = useMemo<ReciterChoice[]>(() => {
     void catalogTick;
-    const favIds = loadFavoriteReciterIds();
-    const favSet = new Set(favIds);
+    // Combine Profile Floating-Jewel favorite reciters first (default 5 core reciters), then Mushaf favorites
+    const orbFavIds = orbPrefs.favoriteReciterIds || [];
+    const mushafFavIds = loadFavoriteReciterIds();
+    const mergedFavIds = Array.from(new Set([...orbFavIds, ...mushafFavIds]));
+    const favSet = new Set(mergedFavIds);
     const unified = getUnifiedRecitersSync();
     const list: ReciterChoice[] = [];
     const seen = new Set<string>();
 
-    for (const favId of favIds) {
+    for (const favId of mergedFavIds) {
+      const classicMatch = CLASSIC_BG_RECITERS.find((c) => c.id === favId);
+      if (classicMatch && !seen.has(classicMatch.id)) {
+        seen.add(classicMatch.id);
+        list.push({ ...classicMatch, isFavorite: true });
+        continue;
+      }
       const found = unified.find((r) => r.id === favId);
       if (found && !seen.has(found.id)) {
         seen.add(found.id);
@@ -476,7 +506,7 @@ export const FloatingQuickDock: React.FC = () => {
     }
 
     return list;
-  }, [catalogTick]);
+  }, [catalogTick, orbPrefs.favoriteReciterIds]);
 
   const activeReciterChoice = useMemo<ReciterChoice>(
     () =>
@@ -485,12 +515,64 @@ export const FloatingQuickDock: React.FC = () => {
     [reciterChoices, selectedReciterId]
   );
 
-  // Curated 12 live stations for smooth vintage dial tuning (Cairo 98.2 first!)
-  const topStations = useMemo(() => {
-    const cairo = ALL_STATIONS.find((s) => s.id === 'cairo-quran-official');
-    const rest = ALL_STATIONS.filter((s) => s.id !== 'cairo-quran-official').slice(0, 11);
-    return cairo ? [cairo, ...rest] : ALL_STATIONS.slice(0, 12);
-  }, []);
+  // Prioritize User's Favorite Radio Stations from Profile Settings first, followed by all live stations
+  const favoriteRadioIdSet = useMemo(
+    () => new Set(orbPrefs.favoriteRadioStationIds || []),
+    [orbPrefs.favoriteRadioStationIds]
+  );
+
+  const orderedStations = useMemo(() => {
+    const favs: typeof ALL_STATIONS = [];
+    const rest: typeof ALL_STATIONS = [];
+    const seen = new Set<string>();
+    for (const favId of orbPrefs.favoriteRadioStationIds || []) {
+      const match = ALL_STATIONS.find((s) => s.id === favId);
+      if (match && !seen.has(match.id)) {
+        seen.add(match.id);
+        favs.push(match);
+      }
+    }
+    for (const st of ALL_STATIONS) {
+      if (!seen.has(st.id)) {
+        seen.add(st.id);
+        rest.push(st);
+      }
+    }
+    return [...favs, ...rest];
+  }, [orbPrefs.favoriteRadioStationIds]);
+
+  const topStations = useMemo(() => orderedStations.slice(0, 14), [orderedStations]);
+
+  const filteredRareTracks = useMemo(() => {
+    if (rareMasterFilter === 'all') return RARE_CONCERT_TRACKS;
+    return RARE_CONCERT_TRACKS.filter((t) => t.masterId === rareMasterFilter);
+  }, [rareMasterFilter]);
+
+  const activeAdhkarItems = useMemo<HisnAdhkarItem[]>(() => {
+    if (adhkarListCat === 'morning') return MORNING_ADHKAR_DATA;
+    if (adhkarListCat === 'evening') return EVENING_ADHKAR_DATA;
+    if (adhkarListCat === 'after_prayer') return getAfterPrayerAdhkar('dhuhr');
+    return OTHER_ADHKAR_DATA.filter((i) => i.category === 'sleep');
+  }, [adhkarListCat]);
+
+  // Sync user's preferred Floating Jewel radio stations & reciters to native Android overlay
+  useEffect(() => {
+    const nativeStations = orderedStations.slice(0, 14).map((st) => ({
+      id: st.id,
+      name: st.names.ar,
+      url: st.url,
+    }));
+    void syncNativeFavoriteRadioStations(nativeStations);
+  }, [orderedStations]);
+
+  useEffect(() => {
+    const nativeReciters = reciterChoices.slice(0, 10).map((r) => ({
+      id: r.id,
+      name: r.nameAr,
+      server: r.baseServers[0] || '',
+    }));
+    void syncNativeFavoriteReciters(nativeReciters);
+  }, [reciterChoices]);
 
   useEffect(() => {
     if (track?.surahNumber && track.surahNumber !== selectedSurah) {
@@ -630,17 +712,17 @@ export const FloatingQuickDock: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [expanded, subPanel]);
 
-  // Auto-collapse the mini radio/Quran panel 2 seconds after audio starts playing while audio keeps running
+  // Auto-collapse the compact mini radio panel 2 seconds after audio starts ONLY when NOT expanded to fullscreen
   useEffect(() => {
     const anyPlaying = bgIsPlaying || Boolean(worshipState.activeKind);
-    if (!expanded || subPanel !== 'audio' || !anyPlaying) return;
+    if (!expanded || subPanel !== 'audio' || miniRadioExpanded || !anyPlaying) return;
     const timer = window.setTimeout(() => {
       setExpanded(false);
       setSubPanel('none');
       setIsIdleTucked(true);
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [expanded, subPanel, bgIsPlaying, radioTrack, track?.surahNumber, worshipState.activeKind]);
+  }, [expanded, subPanel, miniRadioExpanded, bgIsPlaying, radioTrack, track?.surahNumber, worshipState.activeKind]);
 
   useEffect(() => {
     setExpanded(false);
@@ -763,6 +845,44 @@ export const FloatingQuickDock: React.FC = () => {
       streamUrls: urls,
       isLive: true,
     });
+  };
+
+  const handlePlayRareConcert = (rareTrack: RareConcertTrack) => {
+    unlockWorshipBackgroundAudio();
+    const streamUrl = getRareConcertStreamUrl(rareTrack);
+    startRadioTrack({
+      stationId: `rare:${rareTrack.id}`,
+      nameAr: rareTrack.titleAr,
+      nameEn: rareTrack.titleEn,
+      subtitleAr: rareTrack.masterAr,
+      subtitleEn: rareTrack.masterEn,
+      streamUrls: [streamUrl],
+      isLive: false,
+    });
+  };
+
+  const handlePlaySingleDhikr = (item: HisnAdhkarItem) => {
+    unlockWorshipBackgroundAudio();
+    const audioUrl =
+      item.audioUrls.afasy ||
+      item.audioUrls.jibril ||
+      item.audioUrls.hisn ||
+      item.audioUrls.shaarawy ||
+      item.audioUrls.husary ||
+      item.audioUrls.minshawi;
+    if (audioUrl) {
+      startRadioTrack({
+        stationId: `dhikr:${item.id}`,
+        nameAr: item.title,
+        nameEn: item.titleEn,
+        subtitleAr: 'الأذكار اليومية',
+        subtitleEn: 'Daily Adhkar',
+        streamUrls: [audioUrl],
+        isLive: false,
+      });
+    } else if (adhkarListCat === 'morning' || adhkarListCat === 'evening' || adhkarListCat === 'after_prayer') {
+      void startBackgroundAdhkarPlaylist(adhkarListCat);
+    }
   };
 
   const handlePrimaryPlayToggle = () => {
@@ -942,7 +1062,18 @@ export const FloatingQuickDock: React.FC = () => {
       ? 51
       : Math.round(8 + dialRatio * 84);
 
+  const activeRareIdx = radioTrack?.stationId?.startsWith('rare:')
+    ? filteredRareTracks.findIndex((t) => `rare:${t.id}` === radioTrack.stationId)
+    : -1;
+
   const handleTuneStationStep = (delta: -1 | 1) => {
+    if (audioSourceTab === 'rare' || activeRareIdx >= 0) {
+      if (filteredRareTracks.length === 0) return;
+      const baseIdx = activeRareIdx >= 0 ? activeRareIdx : 0;
+      const nextIdx = (baseIdx + delta + filteredRareTracks.length) % filteredRareTracks.length;
+      handlePlayRareConcert(filteredRareTracks[nextIdx]);
+      return;
+    }
     if (topStations.length === 0) return;
     const nextIdx = (activeStationIdx + delta + topStations.length) % topStations.length;
     handlePlayRadioStation(topStations[nextIdx].id);
@@ -994,36 +1125,54 @@ export const FloatingQuickDock: React.FC = () => {
               : 'fixed inset-x-3 z-50 flex justify-center pointer-events-none'
           }
         >
-          {/* SUB-CARD A: CHARMING COMPACT VINTAGE MINI RADIO + QURAN & ADHKAR TABS */}
+          {/* SUB-CARD A: AUTHENTIC VINTAGE WALNUT WOOD RADIO + RARE RECITATIONS + ADHKAR */}
           {subPanel === 'audio' && (
             <div
               role="region"
-              aria-label={isAr ? 'راديو الزاهد المصغّر' : 'Al-Zahid Mini Radio'}
-              className={`pointer-events-auto bg-gradient-to-b from-[#3d2314] via-[#2b170c] to-[#1d0f07] text-[#fdf6e3] shadow-[0_20px_48px_rgba(0,0,0,0.52)] overflow-hidden transition-all duration-200 ${
+              aria-label={isAr ? 'راديو الزاهد الخشبي المصغّر' : 'Al-Zahid Vintage Wooden Radio'}
+              dir={isAr ? 'rtl' : 'ltr'}
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(12deg, rgba(255,214,165,0.06) 0px, rgba(255,214,165,0.06) 2px, transparent 2px, transparent 9px), linear-gradient(160deg, #7e4b28 0%, #5b3117 34%, #42210d 72%, #2c1407 100%)',
+              }}
+              className={`pointer-events-auto text-[#fdf6e3] shadow-[0_24px_56px_rgba(0,0,0,0.62)] overflow-hidden transition-all duration-200 ${
                 miniRadioExpanded
-                  ? 'w-full h-full max-w-none rounded-none border-0 flex flex-col justify-between p-2'
-                  : 'w-full max-w-[318px] rounded-2xl border-2 border-[#c89f3c]/80'
+                  ? 'w-full h-full max-w-none rounded-none border-0 flex flex-col'
+                  : 'w-full max-w-[332px] rounded-2xl border-[2.5px] border-[#d8b058]'
               }`}
             >
-              {/* Classic Vintage Radio Top Wood & Brass Faceplate */}
-              <div className={`${miniRadioExpanded ? 'p-4 space-y-4 flex-1 flex flex-col justify-center max-w-lg w-full mx-auto' : 'p-2.5 space-y-2'}`}>
-                {/* Top Header: Title | Sleep Timer | Open-Radio-in-App Icon | Expand/Shrink Arrows (Next to X) | Close X */}
+              {/* TOP VINTAGE WOODEN RADIO CABINET (Fixed at top in Fullscreen, Compact in Floating Mode) */}
+              <div
+                className={`shrink-0 ${
+                  miniRadioExpanded
+                    ? 'px-3.5 pt-3 pb-2.5 border-b-2 border-[#d8b058]/50 bg-[#2e1508]/65'
+                    : 'p-2.5'
+                } space-y-2`}
+              >
+                {/* Cabinet Brass Header Strip */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 border border-[#f5da8b]/60 ${
                         isAnyPlaying
-                          ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                          : 'bg-amber-400/60'
+                          ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                          : 'bg-amber-400/70'
                       }`}
                     />
-                    <span className={`${miniRadioExpanded ? 'text-sm' : 'text-[11px]'} font-extrabold text-[#f2d68a] truncate`}>
-                      {activeMode
-                        ? activeTitle
-                        : isAr
-                          ? currentStation?.names.ar || 'راديو الزاهد'
-                          : currentStation?.names.en || 'Al-Zahid Radio'}
-                    </span>
+                    <div className="min-w-0">
+                      <div className={`${miniRadioExpanded ? 'text-sm' : 'text-[11px]'} font-extrabold text-[#f5da8b] truncate`}>
+                        {activeMode
+                          ? activeTitle
+                          : isAr
+                            ? currentStation?.names.ar || 'راديو الزاهد التراثي'
+                            : currentStation?.names.en || 'Al-Zahid Vintage Radio'}
+                      </div>
+                      {radioTrack?.subtitleAr && activeMode === 'radio' && (
+                        <div className="text-[9.5px] text-[#e7cda0]/80 truncate">
+                          {isAr ? radioTrack.subtitleAr : radioTrack.subtitleEn}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {activeMode !== 'adhkar' && (
@@ -1034,8 +1183,8 @@ export const FloatingQuickDock: React.FC = () => {
                         aria-label={isAr ? 'مؤقت النوم' : 'Sleep timer'}
                         className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                           sleepTimerMode !== 'off'
-                            ? 'bg-[#d4af37] text-[#1c1108]'
-                            : 'bg-white/10 hover:bg-white/20 text-[#f2d68a]'
+                            ? 'bg-[#d8b058] text-[#1c1108]'
+                            : 'bg-black/30 hover:bg-black/45 border border-[#d8b058]/40 text-[#f5da8b]'
                         }`}
                       >
                         <Timer className="w-3.5 h-3.5" />
@@ -1055,7 +1204,7 @@ export const FloatingQuickDock: React.FC = () => {
                       }}
                       title={isAr ? 'فتح صفحة الراديو داخل التطبيق' : 'Open Radio in App'}
                       aria-label={isAr ? 'فتح صفحة الراديو داخل التطبيق' : 'Open Radio in App'}
-                      className="w-7 h-7 rounded-lg border border-[#d4af37]/50 bg-emerald-600/35 hover:bg-emerald-600/55 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-lg border border-[#d8b058]/60 bg-emerald-700/50 hover:bg-emerald-700/75 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
                     >
                       <Radio className="w-3.5 h-3.5" />
                     </button>
@@ -1080,7 +1229,7 @@ export const FloatingQuickDock: React.FC = () => {
                             ? 'تكبير بملء الشاشة'
                             : 'Expand Fullscreen'
                       }
-                      className="w-7 h-7 rounded-lg bg-[#d4af37] hover:bg-[#e2be4a] text-[#1a1006] inline-flex items-center justify-center cursor-pointer shadow-sm"
+                      className="w-7 h-7 rounded-lg bg-[#d8b058] hover:bg-[#e7c572] text-[#1c0e06] inline-flex items-center justify-center cursor-pointer shadow-sm"
                     >
                       {miniRadioExpanded ? (
                         <Minimize2 className="w-3.5 h-3.5" />
@@ -1096,134 +1245,144 @@ export const FloatingQuickDock: React.FC = () => {
                       }}
                       title={isAr ? 'إغلاق الراديو العائم' : 'Close Floating Radio'}
                       aria-label={isAr ? 'إغلاق الراديو العائم' : 'Close Floating Radio'}
-                      className="w-7 h-7 rounded-lg bg-rose-500/40 hover:bg-rose-500/60 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-rose-600/55 hover:bg-rose-600/80 text-rose-50 inline-flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Glowing Backlit Vintage Frequency Dial Window */}
+                {/* Vintage Wooden Speaker Louvers + Backlit Emerald/Brass FM Tuning Dial */}
                 <div
                   dir="ltr"
-                  className="relative rounded-xl border border-[#d4af37]/60 bg-gradient-to-b from-[#0b2a21] via-[#0e392d] to-[#081f18] px-2.5 py-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)] overflow-hidden"
+                  className="relative rounded-xl border-2 border-[#d8b058]/75 bg-gradient-to-b from-[#2b1509] via-[#1f0f06] to-[#160a04] p-2 shadow-[inset_0_2px_12px_rgba(0,0,0,0.75)] space-y-1.5"
                 >
-                  {/* Frequency Scale Numbers */}
-                  <div className="flex items-center justify-between text-[8.5px] font-mono font-bold text-[#ecd084]/80 tabular-nums">
-                    <span>88</span>
-                    <span>92</span>
-                    <span className="text-[#fde68a]">98.2</span>
-                    <span>102</span>
-                    <span>108</span>
-                  </div>
+                  {/* Decorative Brass Acoustic Grille Louvers */}
+                  <div
+                    aria-hidden="true"
+                    className="h-2.5 w-full rounded-sm opacity-65"
+                    style={{
+                      backgroundImage:
+                        'repeating-linear-gradient(90deg, rgba(216,176,88,0.45) 0px, rgba(216,176,88,0.45) 2px, rgba(16,8,4,0.85) 2px, rgba(16,8,4,0.85) 6px)',
+                    }}
+                  />
 
-                  {/* Tick Marks + Sliding Glowing Tuning Needle */}
-                  <div className="relative h-4 mt-1 flex items-center">
-                    <div className="w-full h-[1.5px] bg-[#d4af37]/40" />
-                    <div className="absolute inset-x-0 flex justify-between px-0.5 pointer-events-none">
-                      {Array.from({ length: 17 }).map((_, i) => (
-                        <span
-                          key={i}
-                          className={`w-[1px] ${
-                            i % 4 === 0 ? 'h-2.5 bg-[#f2d68a]/80' : 'h-1.5 bg-[#d4af37]/40'
-                          }`}
-                        />
-                      ))}
+                  {/* Glowing Backlit Vintage Frequency Scale */}
+                  <div className="rounded-lg border border-[#d8b058]/55 bg-gradient-to-b from-[#0b2e23] via-[#0f3f30] to-[#081f18] px-2.5 py-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]">
+                    <div className="flex items-center justify-between text-[8.5px] font-mono font-bold text-[#ecd084]/85 tabular-nums">
+                      <span>88</span>
+                      <span>92</span>
+                      <span className="text-[#fde68a]">98.2</span>
+                      <span>102</span>
+                      <span>108</span>
                     </div>
-                    {/* Animated Crimson-Gold Tuning Pointer */}
-                    <span
-                      style={{ left: `${needlePercent}%` }}
-                      className="absolute top-0 bottom-0 w-[2.5px] -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-300 via-rose-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.95)] transition-[left] duration-300 ease-out"
-                    />
-                  </div>
 
-                  {/* Live Frequency Readout + Brass Tuning Knobs */}
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold text-amber-200 tabular-nums">
-                      {activeMode === 'quran'
-                        ? `${formatAudioClock(currentTime)} / ${formatAudioClock(duration)}`
-                        : activeMode === 'adhkar'
-                          ? 'ADHKAR'
-                          : `FM ${displayMhz} MHz`}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (activeMode === 'quran') {
-                            playPrevSurah();
-                          } else if (activeMode === 'adhkar') {
-                            skipWorshipAudioPrev();
-                          } else {
-                            handleTuneStationStep(-1);
-                          }
-                        }}
-                        aria-label={isAr ? 'الموجة السابقة' : 'Previous'}
-                        className="w-7 h-7 rounded-full border border-[#d4af37]/70 bg-[#1a1008]/90 hover:bg-[#2d1b0e] text-[#f2d68a] inline-flex items-center justify-center cursor-pointer active:scale-90"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (activeMode) {
-                            handlePrimaryPlayToggle();
-                          } else if (audioSourceTab === 'radio' && currentStation) {
-                            handlePlayRadioStation(currentStation.id);
-                          } else if (audioSourceTab === 'adhkar') {
-                            handlePlayAdhkarCategory('morning');
-                          } else {
-                            playSelectedQuran(selectedSurah, activeReciterChoice);
-                          }
-                        }}
-                        aria-label={isAnyPlaying ? 'Pause' : 'Play'}
-                        className="w-8 h-8 rounded-full bg-gradient-to-b from-[#f5da8b] to-[#c59624] text-[#1b1006] shadow-[0_2px_10px_rgba(212,175,55,0.45)] inline-flex items-center justify-center cursor-pointer active:scale-90"
-                      >
-                        {isAnyLoading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : isAnyPlaying ? (
-                          <Pause className="w-4 h-4 fill-current" />
-                        ) : (
-                          <Play className="w-4 h-4 fill-current" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (activeMode === 'quran') {
-                            playNextSurah();
-                          } else if (activeMode === 'adhkar') {
-                            skipWorshipAudioNext();
-                          } else {
-                            handleTuneStationStep(1);
-                          }
-                        }}
-                        aria-label={isAr ? 'الموجة التالية' : 'Next'}
-                        className="w-7 h-7 rounded-full border border-[#d4af37]/70 bg-[#1a1008]/90 hover:bg-[#2d1b0e] text-[#f2d68a] inline-flex items-center justify-center cursor-pointer active:scale-90"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                    <div className="relative h-4 mt-1 flex items-center">
+                      <div className="w-full h-[1.5px] bg-[#d8b058]/45" />
+                      <div className="absolute inset-x-0 flex justify-between px-0.5 pointer-events-none">
+                        {Array.from({ length: 17 }).map((_, i) => (
+                          <span
+                            key={i}
+                            className={`w-[1px] ${
+                              i % 4 === 0 ? 'h-2.5 bg-[#f5da8b]/85' : 'h-1.5 bg-[#d8b058]/40'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span
+                        style={{ left: `${needlePercent}%` }}
+                        className="absolute top-0 bottom-0 w-[2.5px] -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-300 via-rose-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.95)] transition-[left] duration-300 ease-out"
+                      />
                     </div>
-                  </div>
 
-                  {/* Quran Seek Bar when playing a Surah */}
-                  {activeMode === 'quran' && (
-                    <input
-                      type="range"
-                      min={0}
-                      max={duration || 100}
-                      value={currentTime}
-                      onChange={(e) => seekTo(Number(e.target.value))}
-                      aria-label={isAr ? 'شريط التلاوة' : 'Seek'}
-                      className="w-full h-1 mt-1.5 rounded-full accent-[#d4af37] cursor-pointer bg-white/20"
-                      style={{
-                        background: `linear-gradient(to right, #d4af37 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`,
-                      }}
-                    />
-                  )}
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold text-amber-200 tabular-nums">
+                        {activeMode === 'quran'
+                          ? `${formatAudioClock(currentTime)} / ${formatAudioClock(duration)}`
+                          : activeRareIdx >= 0
+                            ? 'RARE ARCHIVE'
+                            : activeMode === 'adhkar'
+                              ? 'ADHKAR'
+                              : `FM ${displayMhz} MHz`}
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeMode === 'quran') {
+                              playPrevSurah();
+                            } else if (activeMode === 'adhkar') {
+                              skipWorshipAudioPrev();
+                            } else {
+                              handleTuneStationStep(-1);
+                            }
+                          }}
+                          aria-label={isAr ? 'الموجة السابقة' : 'Previous'}
+                          className="w-7 h-7 rounded-full border border-[#d8b058]/80 bg-[#2b1509] hover:bg-[#3f200e] text-[#f5da8b] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeMode) {
+                              handlePrimaryPlayToggle();
+                            } else if (audioSourceTab === 'radio' && currentStation) {
+                              handlePlayRadioStation(currentStation.id);
+                            } else if (audioSourceTab === 'rare' && filteredRareTracks[0]) {
+                              handlePlayRareConcert(filteredRareTracks[0]);
+                            } else {
+                              handlePlayAdhkarCategory('morning');
+                            }
+                          }}
+                          aria-label={isAnyPlaying ? 'Pause' : 'Play'}
+                          className="w-8 h-8 rounded-full bg-gradient-to-b from-[#f5da8b] to-[#c59624] text-[#1b1006] shadow-[0_2px_10px_rgba(216,176,88,0.5)] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                        >
+                          {isAnyLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : isAnyPlaying ? (
+                            <Pause className="w-4 h-4 fill-current" />
+                          ) : (
+                            <Play className="w-4 h-4 fill-current" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeMode === 'quran') {
+                              playNextSurah();
+                            } else if (activeMode === 'adhkar') {
+                              skipWorshipAudioNext();
+                            } else {
+                              handleTuneStationStep(1);
+                            }
+                          }}
+                          aria-label={isAr ? 'الموجة التالية' : 'Next'}
+                          className="w-7 h-7 rounded-full border border-[#d8b058]/80 bg-[#2b1509] hover:bg-[#3f200e] text-[#f5da8b] inline-flex items-center justify-center cursor-pointer active:scale-90"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {activeMode === 'quran' && (
+                      <input
+                        type="range"
+                        min={0}
+                        max={duration || 100}
+                        value={currentTime}
+                        onChange={(e) => seekTo(Number(e.target.value))}
+                        aria-label={isAr ? 'شريط التلاوة' : 'Seek'}
+                        className="w-full h-1 mt-1.5 rounded-full accent-[#d8b058] cursor-pointer bg-white/20"
+                        style={{
+                          background: `linear-gradient(to right, #d8b058 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`,
+                        }}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 {errorMsg && activeMode !== 'adhkar' && (
@@ -1242,8 +1401,8 @@ export const FloatingQuickDock: React.FC = () => {
                         }}
                         className={`min-h-[26px] rounded-lg text-[10px] font-bold cursor-pointer ${
                           sleepTimerMode === opt.mode
-                            ? 'bg-[#d4af37] text-[#1a1006]'
-                            : 'bg-white/10 text-amber-100/85'
+                            ? 'bg-[#d8b058] text-[#1a1006]'
+                            : 'bg-black/30 text-amber-100/85'
                         }`}
                       >
                         {isAr ? opt.ar : opt.en}
@@ -1252,155 +1411,242 @@ export const FloatingQuickDock: React.FC = () => {
                   </div>
                 )}
 
-                {/* DIRECTLY UNDERNEATH THE MINI RADIO: 3-Mode Strip (الراديو | القرآن | الأذكار) */}
-                <div className="grid grid-cols-3 gap-1 pt-0.5">
+                {/* 3-MODE BRASS TAB STRIP: الراديو | تلاوات نادرة | الأذكار */}
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setAudioSourceTab('radio')}
-                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-[32px] rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       audioSourceTab === 'radio'
-                        ? 'bg-[#d4af37] text-[#1a1006]'
-                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
+                        ? 'bg-[#d8b058] text-[#1a0d05] shadow'
+                        : 'bg-black/30 border border-[#d8b058]/25 text-amber-100/85 hover:bg-black/45'
                     }`}
                   >
-                    <Radio className="w-3 h-3" />
-                    <span>{isAr ? 'الراديو' : 'Radio'}</span>
+                    <Radio className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'الراديو' : 'Radio'}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAudioSourceTab('quran')}
-                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
-                      audioSourceTab === 'quran'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
+                    onClick={() => setAudioSourceTab('rare')}
+                    className={`min-h-[32px] rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      audioSourceTab === 'rare'
+                        ? 'bg-emerald-600 text-white shadow'
+                        : 'bg-black/30 border border-[#d8b058]/25 text-amber-100/85 hover:bg-black/45'
                     }`}
                   >
-                    <BookOpen className="w-3 h-3" />
-                    <span>{isAr ? 'القرآن' : 'Quran'}</span>
+                    <Disc3 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'تلاوات نادرة' : 'Rare Recitations'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setAudioSourceTab('adhkar')}
-                    className={`min-h-[30px] rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-[32px] rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       audioSourceTab === 'adhkar'
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white/10 text-amber-100/80 hover:bg-white/15'
+                        ? 'bg-teal-600 text-white shadow'
+                        : 'bg-black/30 border border-[#d8b058]/25 text-amber-100/85 hover:bg-black/45'
                     }`}
                   >
-                    <MoonStar className="w-3 h-3" />
-                    <span>{isAr ? 'الأذكار' : 'Adhkar'}</span>
+                    <MoonStar className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'الأذكار' : 'Adhkar'}</span>
                   </button>
                 </div>
+              </div>
 
-                {/* Compact Content Switcher Underneath */}
+              {/* BOTTOM SCROLLABLE CONTENT AREA — Fills 100% of remaining space in Fullscreen (ZERO blank space!) */}
+              <div
+                className={`${
+                  miniRadioExpanded
+                    ? 'flex-1 min-h-0 overflow-y-auto px-3.5 py-3 bg-[#1d0f07]/85'
+                    : 'px-2.5 pb-2.5 max-h-[146px] overflow-y-auto'
+                }`}
+              >
+                {/* TAB 1: RADIO STATIONS (User Favorites First + All Stations when Expanded) */}
                 {audioSourceTab === 'radio' && (
-                  <div className="grid grid-cols-2 gap-1 max-h-[112px] overflow-y-auto pr-0.5">
-                    {topStations.map((st) => {
+                  <div className={`grid ${miniRadioExpanded ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2' : 'grid-cols-2 gap-1.5'}`}>
+                    {(miniRadioExpanded ? orderedStations : topStations).map((st) => {
                       const selected = radioTrack?.stationId === st.id;
+                      const isFav = favoriteRadioIdSet.has(st.id);
                       return (
                         <button
                           key={st.id}
                           type="button"
                           onClick={() => handlePlayRadioStation(st.id)}
-                          className={`min-h-[32px] px-2 rounded-lg border text-[10.5px] font-bold text-start truncate cursor-pointer transition-colors ${
+                          className={`${miniRadioExpanded ? 'min-h-[44px] px-3 py-2 text-xs' : 'min-h-[34px] px-2 text-[10.5px]'} rounded-xl border font-bold text-start flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                             selected
-                              ? 'border-[#f2d68a] bg-[#0e3f32] text-[#fde68a]'
-                              : 'border-white/12 bg-black/25 hover:border-[#d4af37]/60 text-amber-50/90'
+                              ? 'border-[#f5da8b] bg-[#0e3f32] text-[#fde68a] shadow-sm'
+                              : 'border-[#d8b058]/25 bg-black/30 hover:border-[#d8b058]/70 text-amber-50/95'
                           }`}
                         >
-                          {isAr ? st.names.ar : st.names.en}
+                          <span className="truncate flex items-center gap-1.5 min-w-0">
+                            {isFav && <Star className="w-3 h-3 text-[#f5da8b] fill-[#f5da8b] shrink-0" />}
+                            <span className="truncate">{isAr ? st.names.ar : st.names.en}</span>
+                          </span>
+                          {selected && isAnyPlaying && (
+                            <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                          )}
                         </button>
                       );
                     })}
                   </div>
                 )}
 
-                {audioSourceTab === 'quran' && (
-                  <div className="space-y-1.5">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <select
-                        aria-label={isAr ? 'اختر السورة' : 'Select Surah'}
-                        value={selectedSurah}
-                        onChange={(e) => {
-                          const nextNum = Number(e.target.value);
-                          setSelectedSurah(nextNum);
-                          if (activeMode === 'quran') {
-                            playSelectedQuran(nextNum, activeReciterChoice);
-                          }
-                        }}
-                        className="w-full min-h-[32px] px-2 rounded-lg border border-white/15 bg-[#1a0f08] text-[11px] font-bold text-amber-50"
+                {/* TAB 2: RARE RECITATIONS (Golden-Age Master Reciters + Live Archive.org Tracks) */}
+                {audioSourceTab === 'rare' && (
+                  <div className="space-y-2">
+                    {/* Master Reciter Filter Chips */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setRareMasterFilter('all')}
+                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold whitespace-nowrap cursor-pointer shrink-0 ${
+                          rareMasterFilter === 'all'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-black/35 border border-[#d8b058]/25 text-amber-100/85 hover:border-[#d8b058]/60'
+                        }`}
                       >
-                        {QURAN_SURAHS.map((s) => (
-                          <option key={s.number} value={s.number}>
-                            {isAr
-                              ? `${formatDigits(s.number, true)}. ${s.nameAr}`
-                              : `${s.number}. ${s.nameEn}`}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        aria-label={isAr ? 'اختر القارئ' : 'Select Reciter'}
-                        value={activeReciterChoice.id}
-                        onChange={(e) => {
-                          const found =
-                            reciterChoices.find((r) => r.id === e.target.value) ||
-                            activeReciterChoice;
-                          setSelectedReciterId(found.id);
-                          if (activeMode === 'quran') {
-                            playSelectedQuran(selectedSurah, found);
-                          }
-                        }}
-                        className="w-full min-h-[32px] px-2 rounded-lg border border-white/15 bg-[#1a0f08] text-[11px] font-bold text-amber-50"
-                      >
-                        {reciterChoices.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.isFavorite ? '★ ' : ''}
-                            {isAr ? r.nameAr : r.nameEn}
-                          </option>
-                        ))}
-                      </select>
+                        {isAr ? 'جميع الأعلام' : 'All Masters'}
+                      </button>
+                      {RARE_MASTER_PROFILES.slice(0, 14).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setRareMasterFilter(m.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                            rareMasterFilter === m.id
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-black/35 border border-[#d8b058]/25 text-amber-100/85 hover:border-[#d8b058]/60'
+                          }`}
+                        >
+                          {isAr ? m.ar.replace(/^الشيخ\s+/, '') : m.en.replace(/^Sheikh\s+/, '')}
+                        </button>
+                      ))}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => playSelectedQuran(selectedSurah, activeReciterChoice)}
-                      className="w-full min-h-[34px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      <span>
-                        {isAr ? `تشغيل سورة ${surahMeta.nameAr}` : `Play ${surahMeta.nameEn}`}
-                      </span>
-                      {activeReciterChoice.isFavorite && (
-                        <Star className="w-3 h-3 fill-current opacity-85" />
-                      )}
-                    </button>
+                    {/* Rare Recitations Track List */}
+                    <div className={`grid ${miniRadioExpanded ? 'grid-cols-1 sm:grid-cols-2 gap-2' : 'grid-cols-1 gap-1.5'}`}>
+                      {(miniRadioExpanded ? filteredRareTracks : filteredRareTracks.slice(0, 8)).map((rt) => {
+                        const selected = radioTrack?.stationId === `rare:${rt.id}`;
+                        return (
+                          <button
+                            key={rt.id}
+                            type="button"
+                            onClick={() => handlePlayRareConcert(rt)}
+                            className={`w-full rounded-xl border px-3 py-2 text-start flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                              selected
+                                ? 'border-[#f5da8b] bg-[#0e3f32] text-[#fde68a]'
+                                : 'border-[#d8b058]/25 bg-black/30 hover:border-[#d8b058]/65 text-amber-50'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-extrabold truncate">
+                                {isAr ? rt.titleAr : rt.titleEn}
+                              </div>
+                              <div className="text-[10px] text-[#e7cda0]/80 truncate">
+                                {isAr ? `${rt.masterAr} · ${rt.duration}` : `${rt.masterEn} · ${rt.duration}`}
+                              </div>
+                            </div>
+                            <span className="w-7 h-7 rounded-full bg-[#d8b058]/20 border border-[#d8b058]/50 text-[#f5da8b] inline-flex items-center justify-center shrink-0">
+                              {selected && isAnyPlaying ? (
+                                <Pause className="w-3.5 h-3.5 fill-current" />
+                              ) : (
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
+                {/* TAB 3: ADHKAR (Category Strip + Full Scrollable Adhkar Cards when Expanded) */}
                 {audioSourceTab === 'adhkar' && (
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handlePlayAdhkarCategory('morning')}
-                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
-                    >
-                      {isAr ? 'الصباح' : 'Morning'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePlayAdhkarCategory('evening')}
-                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
-                    >
-                      {isAr ? 'المساء' : 'Evening'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePlayAdhkarCategory('after_prayer')}
-                      className="min-h-[34px] rounded-lg border border-white/15 bg-black/25 hover:border-[#d4af37] text-[11px] font-bold text-amber-50 cursor-pointer"
-                    >
-                      {isAr ? 'بعد الصلاة' : 'After Prayer'}
-                    </button>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          { id: 'morning' as const, ar: 'الصباح', en: 'Morning' },
+                          { id: 'evening' as const, ar: 'المساء', en: 'Evening' },
+                          { id: 'after_prayer' as const, ar: 'بعد الصلاة', en: 'Prayer' },
+                          { id: 'sleep' as const, ar: 'النوم', en: 'Sleep' },
+                        ] as const
+                      ).map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setAdhkarListCat(cat.id);
+                            if (!miniRadioExpanded && cat.id !== 'sleep') {
+                              handlePlayAdhkarCategory(cat.id);
+                            }
+                          }}
+                          className={`min-h-[32px] px-1.5 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                            adhkarListCat === cat.id
+                              ? 'bg-teal-600 text-white'
+                              : 'bg-black/35 border border-[#d8b058]/25 text-amber-100/90 hover:border-[#d8b058]'
+                          }`}
+                        >
+                          {isAr ? cat.ar : cat.en}
+                        </button>
+                      ))}
+                    </div>
+
+                    {adhkarListCat !== 'sleep' && (
+                      <button
+                        type="button"
+                        onClick={() => handlePlayAdhkarCategory(adhkarListCat)}
+                        className="w-full min-h-[34px] px-3 rounded-xl bg-teal-600/85 hover:bg-teal-600 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>
+                          {isAr
+                            ? `تشغيل قائمة ${adhkarListCat === 'morning' ? 'أذكار الصباح' : adhkarListCat === 'evening' ? 'أذكار المساء' : 'أذكار بعد الصلاة'} صوتياً`
+                            : 'Play Full Audio Playlist'}
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Full Scrollable Adhkar Cards (fills expanded screen cleanly!) */}
+                    <div className="space-y-2">
+                      {(miniRadioExpanded ? activeAdhkarItems : activeAdhkarItems.slice(0, 4)).map((item) => {
+                        const selected = radioTrack?.stationId === `dhikr:${item.id}`;
+                        return (
+                          <div
+                            key={item.id}
+                            className={`rounded-xl border p-2.5 space-y-1.5 transition-colors ${
+                              selected
+                                ? 'border-[#f5da8b] bg-[#0e3f32]/90'
+                                : 'border-[#d8b058]/25 bg-black/30'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-extrabold text-[#f5da8b] truncate">
+                                {isAr ? item.title : item.titleEn}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-2 py-0.5 rounded-full bg-[#d8b058]/20 text-[#fde68a] text-[10px] font-bold tabular-nums">
+                                  {isAr ? `${formatDigits(String(item.repeatCount), true)}×` : `${item.repeatCount}x`}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlaySingleDhikr(item)}
+                                  aria-label={isAr ? 'استماع للذكر' : 'Play Dhikr'}
+                                  className="w-6 h-6 rounded-full bg-teal-600 hover:bg-teal-500 text-white inline-flex items-center justify-center cursor-pointer"
+                                >
+                                  <Play className="w-3 h-3 fill-current" />
+                                </button>
+                              </div>
+                            </div>
+                            <p
+                              className="text-xs leading-relaxed text-[#faf3e3] font-medium"
+                              style={{ fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                            >
+                              {item.arabicText}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1734,7 +1980,7 @@ export const FloatingQuickDock: React.FC = () => {
             </div>
           )}
 
-          {/* SUB-CARD E: FLOATING MINI MUSHAF (EXPAND/SHRINK + ZOOM + SURAH PICKER + RECITATION!) */}
+          {/* SUB-CARD E: FLOATING MINI MUSHAF — EMERALD MADINAH ORNATE DESIGN (DAY / NIGHT) */}
           {subPanel === 'mushaf' && (() => {
             const currentSurahMeta =
               QURAN_SURAHS.find((s) => s.number === selectedSurah) || QURAN_SURAHS[0];
@@ -1742,6 +1988,13 @@ export const FloatingQuickDock: React.FC = () => {
               activeMode === 'quran' &&
               track?.surahNumber === selectedSurah &&
               bgIsPlaying;
+            const isNightMushaf = orbPrefs.mushafThemeMode === 'night';
+            const toggleMushafDayNight = () => {
+              saveZahidOrbPrefs({
+                ...orbPrefs,
+                mushafThemeMode: isNightMushaf ? 'day' : 'night',
+              });
+            };
             const adjustMiniFont = (delta: number) => {
               setMiniMushafFontSize((prev) => {
                 const next = Math.max(16, Math.min(32, prev + delta));
@@ -1771,27 +2024,79 @@ export const FloatingQuickDock: React.FC = () => {
                 // ignore
               }
             };
+            // Emerald-Green Authentic Madinah Floral Arabesque SVG Border (matching screenshot!)
+            const emeraldFiligreeSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'>
+              <rect width='40' height='40' fill='${isNightMushaf ? '#114A31' : '#1B7A50'}'/>
+              <rect x='1.2' y='1.2' width='37.6' height='37.6' fill='none' stroke='${isNightMushaf ? '#08291B' : '#0D442B'}' stroke-width='1.4'/>
+              <path d='M0 20 Q10 5 20 20 T40 20' fill='none' stroke='${isNightMushaf ? '#63C294' : '#B8ECD0'}' stroke-opacity='0.82' stroke-width='1.2'/>
+              <path d='M20 0 Q5 10 20 20 T20 40' fill='none' stroke='${isNightMushaf ? '#63C294' : '#B8ECD0'}' stroke-opacity='0.82' stroke-width='1.2'/>
+              <path d='M20 4 C24 12 28 16 36 20 C28 24 24 28 20 36 C16 28 12 24 4 20 C12 16 16 12 20 4 Z' fill='${isNightMushaf ? '#0B3523' : '#115336'}' stroke='${isNightMushaf ? '#89DDB3' : '#D3F4E1'}' stroke-width='1'/>
+              <circle cx='20' cy='20' r='3.6' fill='${isNightMushaf ? '#165F3F' : '#EBF7F0'}' stroke='${isNightMushaf ? '#89DDB3' : '#0D442B'}' stroke-width='0.9'/>
+              <circle cx='20' cy='20' r='1.5' fill='${isNightMushaf ? '#A7E3C3' : '#1B7A50'}'/>
+            </svg>`;
+            const emeraldBorderPattern = `url("data:image/svg+xml,${encodeURIComponent(emeraldFiligreeSvg)}")`;
+
             return (
               <div
                 role="region"
                 aria-label={isAr ? 'المصحف العائم' : 'Floating Mushaf'}
                 dir="rtl"
-                className={`pointer-events-auto flex flex-col bg-gradient-to-b from-[#0d3b32] via-[#0b2c2d] to-[#071e22] text-[#faf6ee] shadow-[0_22px_54px_rgba(0,0,0,0.58)] overflow-hidden transition-all duration-200 ${
+                className={`pointer-events-auto flex flex-col shadow-[0_24px_58px_rgba(0,0,0,0.62)] overflow-hidden transition-all duration-200 ${
+                  isNightMushaf ? 'bg-[#0b2319] text-[#f0eadb]' : 'bg-[#14583a] text-[#faf6ee]'
+                } ${
                   miniMushafExpanded
                     ? 'w-full h-full max-w-none rounded-none border-0'
-                    : 'w-full max-w-[340px] max-h-[410px] rounded-2xl border-2 border-[#d4af37]/85'
+                    : 'w-full max-w-[356px] max-h-[450px] rounded-2xl border-2 border-[#2ca06c]'
                 }`}
               >
-                {/* Header (RTL): Surah Title | Open-Mushaf Book Icon | Expand/Shrink Arrows (Next to X) | Close X */}
-                <div className="flex items-center justify-between gap-1.5 px-3 py-2.5 border-b border-[#d4af37]/30 bg-[#071e22]/85 shrink-0">
+                {/* Header (RTL): Surah Title | Day/Night Toggle | Open-Mushaf Book Icon | Expand/Shrink (Next to X) | Close X */}
+                <div
+                  className={`flex items-center justify-between gap-1.5 px-3 py-2 border-b shrink-0 ${
+                    isNightMushaf
+                      ? 'bg-[#081c14] border-emerald-500/30'
+                      : 'bg-[#125236] border-[#9adbb9]/35'
+                  }`}
+                >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className={`${miniMushafExpanded ? 'text-sm' : 'text-xs'} font-extrabold text-[#f2d68a] truncate`}>
+                    <span className={`${miniMushafExpanded ? 'text-sm' : 'text-xs'} font-extrabold text-[#e8f8ee] truncate`}>
                       {isAr
                         ? `سورة ${currentSurahMeta?.nameAr || ''}`
                         : `Surah ${currentSurahMeta?.nameEn || ''}`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
+                    {/* Day / Night Reading Toggle */}
+                    <button
+                      type="button"
+                      onClick={toggleMushafDayNight}
+                      title={
+                        isNightMushaf
+                          ? isAr
+                            ? 'التبديل للوضع النهاري (ورق عاجي)'
+                            : 'Switch to Day Mode'
+                          : isAr
+                            ? 'التبديل للوضع الليلي (زمردي داكن)'
+                            : 'Switch to Night Mode'
+                      }
+                      aria-label={isNightMushaf ? 'Day Mode' : 'Night Mode'}
+                      className={`h-7 px-2 rounded-lg border text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        isNightMushaf
+                          ? 'bg-amber-400/20 border-amber-300/60 text-amber-200 hover:bg-amber-400/30'
+                          : 'bg-white/15 border-[#b8ecd0]/50 text-[#e8f8ee] hover:bg-white/25'
+                      }`}
+                    >
+                      {isNightMushaf ? (
+                        <>
+                          <Sun className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'نهاري' : 'Day'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'ليلي' : 'Night'}</span>
+                        </>
+                      )}
+                    </button>
                     {/* Open main Mushaf page inside the app */}
                     <button
                       type="button"
@@ -1803,11 +2108,11 @@ export const FloatingQuickDock: React.FC = () => {
                       }}
                       title={isAr ? 'فتح المصحف الرئيسي داخل التطبيق' : 'Open Main Mushaf in App'}
                       aria-label={isAr ? 'فتح المصحف الرئيسي داخل التطبيق' : 'Open Main Mushaf in App'}
-                      className="w-7 h-7 rounded-lg border border-[#d4af37]/50 bg-emerald-600/35 hover:bg-emerald-600/55 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-lg border border-[#b8ecd0]/45 bg-emerald-700/60 hover:bg-emerald-700 text-[#e8f8ee] inline-flex items-center justify-center cursor-pointer"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                     </button>
-                    {/* Expand Fullscreen (outward arrows) <-> Shrink (inward arrows) RIGHT NEXT TO X */}
+                    {/* Expand Fullscreen <-> Shrink RIGHT NEXT TO X */}
                     <button
                       type="button"
                       onClick={() => setMiniMushafExpanded((prev) => !prev)}
@@ -1829,7 +2134,7 @@ export const FloatingQuickDock: React.FC = () => {
                             ? 'تكبير بملء الشاشة'
                             : 'Expand Fullscreen'
                       }
-                      className="w-7 h-7 rounded-lg bg-[#d4af37] hover:bg-[#e2be4a] text-[#071e22] inline-flex items-center justify-center cursor-pointer shadow-sm"
+                      className="w-7 h-7 rounded-lg bg-[#e8f8ee] hover:bg-white text-[#0d442b] inline-flex items-center justify-center cursor-pointer shadow-sm"
                     >
                       {miniMushafExpanded ? (
                         <Minimize2 className="w-3.5 h-3.5" />
@@ -1845,7 +2150,7 @@ export const FloatingQuickDock: React.FC = () => {
                         setMiniMushafExpanded(false);
                       }}
                       aria-label={isAr ? 'إغلاق المصحف العائم' : 'Close Floating Mushaf'}
-                      className="w-7 h-7 rounded-lg bg-rose-500/40 hover:bg-rose-500/60 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-rose-600/65 hover:bg-rose-600 text-rose-50 inline-flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1853,12 +2158,18 @@ export const FloatingQuickDock: React.FC = () => {
                 </div>
 
                 {/* Toolbar Row 2: Surah Selector + Unified Oval Font Capsule [ − | ✎ 100% | + ] */}
-                <div className="flex items-center gap-1.5 px-2.5 py-2 bg-[#092425] border-b border-white/10 shrink-0">
+                <div
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 border-b shrink-0 ${
+                    isNightMushaf
+                      ? 'bg-[#0b2319] border-emerald-500/20'
+                      : 'bg-[#166241] border-[#9adbb9]/25'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => stepSurah(-1)}
                     aria-label={isAr ? 'السورة السابقة' : 'Previous Surah'}
-                    className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer shrink-0"
+                    className="w-7 h-7 rounded-lg bg-white/12 hover:bg-white/22 text-[#e8f8ee] inline-flex items-center justify-center cursor-pointer shrink-0"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -1876,7 +2187,7 @@ export const FloatingQuickDock: React.FC = () => {
                       }
                     }}
                     aria-label={isAr ? 'اختر السورة' : 'Select Surah'}
-                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#071e22] border border-[#d4af37]/40 px-2 text-xs font-bold text-[#faf6ee] focus:outline-none"
+                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0d3b27] border border-[#9adbb9]/45 px-2 text-xs font-bold text-[#f2faf5] focus:outline-none"
                   >
                     {QURAN_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -1887,14 +2198,14 @@ export const FloatingQuickDock: React.FC = () => {
                   {/* Unified Oval Font Zoom Pill: [ − | ✎ 100% | + ] */}
                   <div
                     dir="ltr"
-                    className="inline-flex items-center h-8 rounded-full bg-white/10 border border-[#d4af37]/55 overflow-hidden shrink-0"
+                    className="inline-flex items-center h-8 rounded-full bg-[#0d3b27] border border-[#9adbb9]/55 overflow-hidden shrink-0"
                   >
                     <button
                       type="button"
                       onClick={() => adjustMiniFont(-2)}
                       title={isAr ? 'تصغير حجم الخط' : 'Smaller font'}
                       aria-label={isAr ? 'تصغير حجم الخط' : 'Smaller font'}
-                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#fde68a] hover:bg-white/15 cursor-pointer"
+                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#c7f2da] hover:bg-white/15 cursor-pointer"
                     >
                       −
                     </button>
@@ -1902,9 +2213,9 @@ export const FloatingQuickDock: React.FC = () => {
                       type="button"
                       onClick={resetMiniFont}
                       title={isAr ? 'إعادة حجم الخط إلى ١٠٠٪' : 'Reset font size to 100%'}
-                      className="px-2 h-full inline-flex items-center justify-center gap-1 border-x border-[#d4af37]/30 text-[11px] font-extrabold text-[#faf6ee] tabular-nums hover:bg-white/10 cursor-pointer"
+                      className="px-2 h-full inline-flex items-center justify-center gap-1 border-x border-[#9adbb9]/30 text-[11px] font-extrabold text-[#f2faf5] tabular-nums hover:bg-white/10 cursor-pointer"
                     >
-                      <PenLine className="w-3 h-3 text-[#f2d68a]" />
+                      <PenLine className="w-3 h-3 text-[#a7e8c4]" />
                       <span>{fontScalePct}%</span>
                     </button>
                     <button
@@ -1912,7 +2223,7 @@ export const FloatingQuickDock: React.FC = () => {
                       onClick={() => adjustMiniFont(2)}
                       title={isAr ? 'تكبير حجم الخط' : 'Larger font'}
                       aria-label={isAr ? 'تكبير حجم الخط' : 'Larger font'}
-                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#fde68a] hover:bg-white/15 cursor-pointer"
+                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#c7f2da] hover:bg-white/15 cursor-pointer"
                     >
                       +
                     </button>
@@ -1921,51 +2232,131 @@ export const FloatingQuickDock: React.FC = () => {
                     type="button"
                     onClick={() => stepSurah(1)}
                     aria-label={isAr ? 'السورة التالية' : 'Next Surah'}
-                    className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer shrink-0"
+                    className="w-7 h-7 rounded-lg bg-white/12 hover:bg-white/22 text-[#e8f8ee] inline-flex items-center justify-center cursor-pointer shrink-0"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* Scrollable Mushaf Reading Paper */}
+                {/* EMERALD-GREEN ORNATE MADINAH MUSHAF PAGE SHELL (Matching User Screenshot!) */}
                 <div
-                  className="flex-1 overflow-y-auto px-4 py-3.5 bg-[#fcf7ea] text-[#17221d] leading-[2.15] text-justify"
-                  style={{ fontSize: `${miniMushafFontSize}px`, fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                  className="flex-1 min-h-0 flex flex-col overflow-hidden"
+                  style={{
+                    backgroundImage: emeraldBorderPattern,
+                    backgroundRepeat: 'repeat',
+                    padding: miniMushafExpanded ? '12px 14px' : '9px 10px',
+                  }}
                 >
-                  {selectedSurah !== 1 && selectedSurah !== 9 && (
-                    <p className="text-center font-bold text-[#0b4635] mb-2.5 text-[0.95em]">
-                      بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                    </p>
-                  )}
-                  {miniMushafLoading ? (
-                    <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#0b4635]">
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                      <span className="text-xs font-sans font-bold">
-                        {isAr ? 'جارٍ تحميل آيات السورة...' : 'Loading verses...'}
-                      </span>
-                    </div>
-                  ) : miniMushafAyahs.length > 0 ? (
-                    <div>
-                      {miniMushafAyahs.map((a) => (
-                        <span key={a.numberInSurah}>
-                          {a.text}{' '}
-                          <span className="inline-flex items-center justify-center px-1.5 py-0.5 mx-0.5 rounded-full bg-[#e9dfca] border border-[#c89b3c]/50 text-[#0b4635] text-[0.62em] font-sans font-extrabold align-middle">
-                            {formatDigits(String(a.numberInSurah), isAr)}
-                          </span>{' '}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="py-6 text-center text-xs font-sans font-bold text-[#5c513e]">
+                  {/* Top Ornamental Header Cartouches embedded inside the Emerald Frame */}
+                  <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 px-1">
+                    <span
+                      className={`px-3 py-0.5 rounded-full border text-[11px] font-bold shadow-sm ${
+                        isNightMushaf
+                          ? 'bg-[#0e231b] border-[#3da876] text-[#d9f3e5]'
+                          : 'bg-[#f4f2ea] border-[#135739] text-[#14201a]'
+                      }`}
+                      style={{ fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                    >
+                      {isAr ? `سُورَةُ ${currentSurahMeta?.nameAr || ''}` : `Surah ${currentSurahMeta?.nameEn || ''}`}
+                    </span>
+                    <span
+                      className={`px-3 py-0.5 rounded-full border text-[11px] font-bold shadow-sm ${
+                        isNightMushaf
+                          ? 'bg-[#0e231b] border-[#3da876] text-[#a7e3c3]'
+                          : 'bg-[#f4f2ea] border-[#135739] text-[#155a3b]'
+                      }`}
+                      style={{ fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                    >
                       {isAr
-                        ? 'يتطلب تحميل هذه السورة اتصالاً بالإنترنت لأول مرة ثم تُحفظ تلقائياً.'
-                        : 'Internet needed once to cache this Surah offline.'}
-                    </p>
-                  )}
+                        ? `${formatDigits(String(currentSurahMeta?.ayahCount || miniMushafAyahs.length || ''), true)} آية`
+                        : `${currentSurahMeta?.ayahCount || miniMushafAyahs.length} Ayahs`}
+                    </span>
+                  </div>
+
+                  {/* Double-Ruled Inner Paper Page */}
+                  <div
+                    className={`flex-1 min-h-0 flex flex-col overflow-hidden rounded-sm border-2 ${
+                      isNightMushaf
+                        ? 'bg-[#0d1e17] border-[#34a874] shadow-[inset_0_0_0_2px_#0d1e17,inset_0_0_0_3.5px_#1d6b48]'
+                        : 'bg-[#f4f2eb] border-[#135739] shadow-[inset_0_0_0_2px_#f4f2eb,inset_0_0_0_3.5px_#278e60]'
+                    }`}
+                  >
+                    <div
+                      className={`flex-1 overflow-y-auto px-4 py-3.5 leading-[2.2] text-justify ${
+                        isNightMushaf ? 'text-[#f1ebdc]' : 'text-[#141a16]'
+                      }`}
+                      style={{
+                        fontSize: `${miniMushafFontSize}px`,
+                        fontFamily: 'var(--font-quran, "Amiri", serif)',
+                      }}
+                    >
+                      {selectedSurah !== 1 && selectedSurah !== 9 && (
+                        <p
+                          className={`text-center font-bold mb-2.5 text-[0.95em] pb-1.5 border-b ${
+                            isNightMushaf
+                              ? 'text-[#7fd9ad] border-emerald-500/25'
+                              : 'text-[#145a3b] border-[#1b7a50]/25'
+                          }`}
+                        >
+                          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                        </p>
+                      )}
+                      {miniMushafLoading ? (
+                        <div className={`py-10 flex flex-col items-center justify-center gap-2 ${isNightMushaf ? 'text-emerald-300' : 'text-[#145a3b]'}`}>
+                          <Loader2 className="w-6 h-6 animate-spin" />
+                          <span className="text-xs font-sans font-bold">
+                            {isAr ? 'جارٍ تحميل آيات السورة...' : 'Loading verses...'}
+                          </span>
+                        </div>
+                      ) : miniMushafAyahs.length > 0 ? (
+                        <div>
+                          {miniMushafAyahs.map((a) => (
+                            <span key={a.numberInSurah}>
+                              {a.text}{' '}
+                              <span
+                                className={`inline-flex items-center justify-center min-w-[1.55em] h-[1.55em] px-1 mx-0.5 rounded-full border text-[0.60em] font-sans font-extrabold align-middle ${
+                                  isNightMushaf
+                                    ? 'bg-[#143728] border-[#42b883] text-[#d6f5e5]'
+                                    : 'bg-[#e3efe8] border-[#1b7a50] text-[#114f34]'
+                                }`}
+                              >
+                                {formatDigits(String(a.numberInSurah), isAr)}
+                              </span>{' '}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className={`py-6 text-center text-xs font-sans font-bold ${isNightMushaf ? 'text-emerald-200/80' : 'text-[#4c5b52]'}`}>
+                          {isAr
+                            ? 'يتطلب تحميل هذه السورة اتصالاً بالإنترنت لأول مرة ثم تُحفظ تلقائياً.'
+                            : 'Internet needed once to cache this Surah offline.'}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bottom Ornate Page / Surah Cartouche (matching bottom medallion of screenshot!) */}
+                  <div className="shrink-0 flex justify-center pt-1">
+                    <span
+                      className={`px-4 py-0.5 rounded-full border text-[10.5px] font-extrabold tabular-nums shadow-sm ${
+                        isNightMushaf
+                          ? 'bg-[#0e231b] border-[#3da876] text-[#c7f2da]'
+                          : 'bg-[#f4f2ea] border-[#135739] text-[#135236]'
+                      }`}
+                    >
+                      {formatDigits(String(selectedSurah), isAr)} · {currentSurahMeta?.nameAr || ''}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Built-in Recitation Control Footer */}
-                <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-[#d4af37]/30 bg-[#071e22] shrink-0">
+                <div
+                  className={`flex items-center justify-between gap-2 px-3 py-2 border-t shrink-0 ${
+                    isNightMushaf
+                      ? 'bg-[#081c14] border-emerald-500/30'
+                      : 'bg-[#125236] border-[#9adbb9]/35'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -1975,7 +2366,7 @@ export const FloatingQuickDock: React.FC = () => {
                         playSelectedQuran(selectedSurah, activeReciterChoice);
                       }
                     }}
-                    className="h-8 px-3 rounded-lg bg-[#d4af37] hover:bg-[#e3be4a] text-[#071e22] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="h-8 px-3 rounded-lg bg-[#e8f8ee] hover:bg-white text-[#0d442b] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-sm"
                   >
                     {isThisSurahPlaying ? (
                       <>
@@ -2006,10 +2397,11 @@ export const FloatingQuickDock: React.FC = () => {
                       }
                     }}
                     aria-label={isAr ? 'اختر القارئ' : 'Select Reciter'}
-                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0b2c2d] border border-[#d4af37]/35 px-2 text-[11px] font-bold text-[#f2d68a] focus:outline-none truncate"
+                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0c3925] border border-[#9adbb9]/40 px-2 text-[11px] font-bold text-[#e8f8ee] focus:outline-none truncate"
                   >
-                    {reciterChoices.slice(0, 12).map((r) => (
+                    {reciterChoices.slice(0, 16).map((r) => (
                       <option key={r.id} value={r.id}>
+                        {r.isFavorite ? '★ ' : ''}
                         {isAr ? r.nameAr : r.nameEn}
                       </option>
                     ))}
