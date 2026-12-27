@@ -44,6 +44,7 @@ export interface NativeAndroidStatus {
   floatingJewelRunning: boolean;
   gentleDhikrEnabled?: boolean;
   gentleDhikrIntervalMin?: number;
+  nativeVersionName?: string;
 }
 
 interface ZahedNativePluginInterface {

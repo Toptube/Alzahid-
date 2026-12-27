@@ -766,11 +766,11 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** SAMSUNG-PROOF QUARTER-RIM TUCK: Slides 75% of the 60dp jewel into the clipped edge (±44dp), leaving ONLY the gleaming ~25% spinning golden crescent rim peeking out! */
+    /** SAMSUNG-PROOF QUARTER-RIM TUCK: Slides 75% of the 60dp jewel into the clipped edge (±45dp), leaving EXACTLY 15dp (25%) gleaming spinning golden crescent rim peeking out! */
     private void applyIdleDockState() {
         if (medallionGroup == null || capsuleOpen || menuOpen || subCardRoot != null || appInForeground || temporarilyHiddenUntilNextOpen || !isJewelOverlayActive) return;
         snapWindowToFlushEdge(150L);
-        float tuckPx = dockedOnLeft ? -dp(44) : dp(44);
+        float tuckPx = dockedOnLeft ? -dp(45) : dp(45);
         medallionGroup.animate().cancel();
         medallionGroup.animate()
             .translationX(tuckPx)
@@ -2056,6 +2056,13 @@ public class ZahedNativePlugin extends Plugin {
         boolean bgActive = ZahedBackgroundAudioService.isBackgroundAudioActive || bgSaved;
         boolean jewelActive = overlay && !userDisabledJewel && (ZahedBackgroundAudioService.isJewelOverlayActive || jewelSaved);
 
+        String nativeVersionName = "";
+        try {
+            nativeVersionName = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+            if (nativeVersionName == null) nativeVersionName = "";
+        } catch (Exception ignored) {
+        }
+
         JSObject ret = new JSObject();
         ret.put("notifications", notifications);
         ret.put("exactAlarms", exactAlarms);
@@ -2067,6 +2074,7 @@ public class ZahedNativePlugin extends Plugin {
         ret.put("floatingJewelRunning", jewelActive);
         ret.put("gentleDhikrEnabled", prefs.getBoolean("gentle_dhikr_enabled", true));
         ret.put("gentleDhikrIntervalMin", prefs.getInt("gentle_dhikr_interval_min", 30));
+        ret.put("nativeVersionName", nativeVersionName);
         call.resolve(ret);
     }
 
