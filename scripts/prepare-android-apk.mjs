@@ -144,6 +144,11 @@ function patchAppVersionGradle() {
             }
         }
     }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
 `;
     gradle = gradle.replace(/android\s*\{/, `android {\n${signingBlock}`);
   }

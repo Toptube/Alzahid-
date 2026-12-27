@@ -7,9 +7,14 @@
   "homepage": "https://github.com/Toptube/Alzahid-",
   "license": "UNLICENSED",
   "main": "main.cjs",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "start": "electron .",
+    "predist:win": "node check-bundle.cjs",
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "predist:linux": "node check-bundle.cjs",
     "dist:linux": "electron-builder --linux AppImage deb --x64 --publish never"
   },
   "devDependencies": {
@@ -26,6 +31,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "config.json",
       "www/**/*",
       "build/icon.png"
     ],

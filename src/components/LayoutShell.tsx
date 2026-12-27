@@ -38,6 +38,7 @@ import {
 import {
   forceRefreshAndClearAppCache,
   getAppUpdateAvailable,
+  getPendingNativeApkUpdate,
   subscribeAppUpdateAvailable,
 } from '../lib/appUpdateManager';
 import {
@@ -271,6 +272,28 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     }
 
     const result = await forceRefreshAndClearAppCache();
+    if (result === 'native_apk_required') {
+      const apkInfo = getPendingNativeApkUpdate();
+      setIsRefreshingApp(false);
+      setRefreshNotice(
+        locale === 'ar'
+          ? 'يوجد تحديث أصلي جديد لجوهرة الزاهد والمصحف العائم — جارٍ فتح تحميل ملف التطبيق الجديد (APK)...'
+          : 'A new native app update (Floating Jewel & Mushaf) is available — opening APK download...'
+      );
+      if (apkInfo?.apkUrl) {
+        try {
+          const link = document.createElement('a');
+          link.href = apkInfo.apkUrl;
+          link.rel = 'noopener noreferrer';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } catch {
+          window.location.href = apkInfo.apkUrl;
+        }
+      }
+      return;
+    }
     if (result !== 'reloading') {
       setIsRefreshingApp(false);
       setRefreshNotice(

@@ -61,7 +61,10 @@ function isAllowedOrigin(originOrReferer: string, reqHostHeader: string | undefi
  * 1) Origin / Referer verification on expensive AI & audio synthesis/transcription endpoints
  *    to block unauthorized third-party website hotlinking while permitting same-origin,
  *    Capacitor Android, Electron Desktop, GitHub Pages, and Cloud Run hosts.
- * 2) Three-tier per-IP sliding-window rate limiting (`ai`, `med`, `gen`).
+ * 2) Three-tier per-IP sliding-window rate limiting (`ai`: 45/min, `med`: 40/min, `gen`: 180/min).
+ *    Note on shared networks / mobile Carrier NAT: multiple users behind a single corporate Wi-Fi
+ *    or telecom NAT IP share one bucket (`45 req/min` on AI routes). If traffic grows on shared NATs,
+ *    authenticated Firebase UID keying can be layered on top without weakening unauthenticated IP limits.
  */
 export function createApiGuardMiddleware() {
   const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();

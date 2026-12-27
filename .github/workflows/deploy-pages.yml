@@ -47,14 +47,19 @@ jobs:
           npm run build:relative
           mkdir -p pages-dist/ota
           (cd dist && zip -qr ../pages-dist/ota/alzahid-ota.zip .)
-          BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          cat <<EOF > pages-dist/ota/ota-manifest.json
-          {
-            "buildId": "${{ github.sha }}",
-            "builtAt": "$BUILT_AT",
-            "bundleUrl": "https://toptube.github.io/Alzahid-/ota/alzahid-ota.zip"
-          }
-          EOF
+          node -e '
+            const fs = require("fs");
+            const meta = JSON.parse(fs.readFileSync("scripts/android-native-meta.json", "utf8"));
+            const manifest = {
+              buildId: process.env.VITE_APP_BUILD_ID,
+              builtAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+              bundleUrl: "https://toptube.github.io/Alzahid-/ota/alzahid-ota.zip",
+              minNativeVersionCode: Number(meta.minNativeVersionCode) || 0,
+              latestNativeVersionName: String(meta.latestNativeVersionName || ""),
+              apkUrl: String(meta.apkUrl || "https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk"),
+            };
+            fs.writeFileSync("pages-dist/ota/ota-manifest.json", JSON.stringify(manifest, null, 2) + "\n", "utf8");
+          '
           rm -rf dist
           mv pages-dist dist
 

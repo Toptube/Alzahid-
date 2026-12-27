@@ -39,6 +39,8 @@ jobs:
       - name: Build web bundle & prepare Windows Desktop assets
         env:
           NODE_OPTIONS: --max-old-space-size=4096
+          LIVE_APP_URL: ${{ vars.LIVE_APP_URL }}
+          ALZAHID_API_BASE_URL: ${{ vars.ALZAHID_API_BASE_URL }}
         run: npm run desktop:prepare
 
       - name: Install Electron desktop builder dependencies
@@ -80,6 +82,8 @@ jobs:
       - name: Build web bundle & prepare Linux Desktop assets
         env:
           NODE_OPTIONS: --max-old-space-size=4096
+          LIVE_APP_URL: ${{ vars.LIVE_APP_URL }}
+          ALZAHID_API_BASE_URL: ${{ vars.ALZAHID_API_BASE_URL }}
         run: npm run desktop:prepare
 
       - name: Install Electron desktop builder dependencies

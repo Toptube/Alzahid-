@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
+import { RAFIQI_TIMING } from './src/lib/rafiqiConfig.ts';
 
 interface ChatHistoryTurn {
   role: 'user' | 'assistant';
@@ -11,6 +13,40 @@ interface EncyclopediaContextItem {
   reference: string;
   snippet: string;
 }
+
+type FallbackReason =
+  | 'none'
+  | 'no_gemini_key'
+  | 'tier1_cooldown'
+  | 'tier1_quota'
+  | 'tier1_timeout'
+  | 'tier1_error'
+  | 'tier1_empty'
+  | 'taygos_not_configured'
+  | 'tier2_http_error'
+  | 'tier2_timeout'
+  | 'tier2_error'
+  | 'tier2_empty'
+  | 'budget_exhausted';
+
+interface TierAttemptResult {
+  reply: string | null;
+  model: string;
+  reason: FallbackReason;
+}
+
+/**
+ * Centralized Rafiqi AI model configuration (supports optional env overrides without touching code).
+ * Order of providers is strictly:
+ *   Tier 1: Gemini Free (`primary` -> `fallback`)
+ *   Tier 2: Taygos AI Gateway (`taygosModel`)
+ *   Tier 3: Built-in Al-Zahid Local Encyclopedia Engine (client-side)
+ */
+export const RAFIQI_AI_MODELS = {
+  geminiPrimary: (process.env.RAFIQI_GEMINI_PRIMARY_MODEL || '').trim() || 'gemini-3.5-flash-lite',
+  geminiFallback: (process.env.RAFIQI_GEMINI_FALLBACK_MODEL || '').trim() || 'gemini-helium',
+  taygosModel: (process.env.RAFIQI_TAYGOS_MODEL || '').trim() || 'auto',
+} as const;
 
 const LANG_NAMES: Record<string, string> = {
   ar: 'Arabic',
@@ -24,18 +60,27 @@ const LANG_NAMES: Record<string, string> = {
   nl: 'Dutch',
 };
 
-// Track temporary Gemini quota cooldown so subsequent turns switch instantly to Tier 2 (Taygos) with zero delay
-let geminiCooldownUntil = 0;
-const GEMINI_QUOTA_COOLDOWN_MS = 60 * 1000;
+/**
+ * Per-(key fingerprint, model) cooldown map.
+ * Prevents a 429/quota limit on one Gemini model (e.g. `gemini-3.5-flash-lite`) from blindly
+ * blocking the secondary Gemini model (`gemini-helium`) or unrelated rotated keys.
+ */
+const geminiModelCooldowns = new Map<string, number>();
 
 let cachedGeminiClient: GoogleGenAI | null = null;
 let cachedGeminiKey = '';
+let cachedGeminiKeyFingerprint = '';
 
-function getGeminiClient(): GoogleGenAI | null {
+function getKeyFingerprint(rawKey: string): string {
+  return crypto.createHash('sha256').update(rawKey).digest('hex').slice(0, 12);
+}
+
+function getGeminiClient(): { ai: GoogleGenAI; keyFingerprint: string } | null {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   if (!cachedGeminiClient || cachedGeminiKey !== key) {
     cachedGeminiKey = key;
+    cachedGeminiKeyFingerprint = getKeyFingerprint(key);
     cachedGeminiClient = new GoogleGenAI({
       apiKey: key,
       httpOptions: {
@@ -45,7 +90,33 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     });
   }
-  return cachedGeminiClient;
+  return { ai: cachedGeminiClient, keyFingerprint: cachedGeminiKeyFingerprint };
+}
+
+function isModelInCooldown(keyFingerprint: string, model: string): boolean {
+  const cooldownKey = `${keyFingerprint}:${model}`;
+  const until = geminiModelCooldowns.get(cooldownKey);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    geminiModelCooldowns.delete(cooldownKey);
+    return false;
+  }
+  return true;
+}
+
+function markModelCooldown(keyFingerprint: string, model: string, retryAfterMs?: number): void {
+  const cooldownKey = `${keyFingerprint}:${model}`;
+  const duration =
+    typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs)
+      ? Math.min(90_000, Math.max(15_000, retryAfterMs))
+      : RAFIQI_TIMING.tier1QuotaCooldownMs;
+  geminiModelCooldowns.set(cooldownKey, Date.now() + duration);
+  if (geminiModelCooldowns.size > 64) {
+    const now = Date.now();
+    for (const [k, exp] of geminiModelCooldowns.entries()) {
+      if (exp <= now) geminiModelCooldowns.delete(k);
+    }
+  }
 }
 
 function isSafeHttpsUrl(raw: string): boolean {
@@ -57,6 +128,7 @@ function isSafeHttpsUrl(raw: string): boolean {
       host === 'localhost' ||
       host === '127.0.0.1' ||
       host === '::1' ||
+      host === '0.0.0.0' ||
       host === '169.254.169.254' ||
       host.startsWith('10.') ||
       host.startsWith('192.168.') ||
@@ -79,6 +151,98 @@ function isQuotaOrRateError(err: unknown): boolean {
     msg.includes('rate limit') ||
     msg.includes('too many requests')
   );
+}
+
+function isTimeoutError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return msg.includes('timeout') || msg.includes('abort');
+}
+
+function resolveTaygosConfig(): {
+  hasKey: boolean;
+  endpoints: string[];
+  headers: Record<string, string>;
+  missingReasons: string[];
+} {
+  const secretKey = (process.env.TAYGOS_SECRET_KEY || '').trim();
+  const publicKey = (process.env.TAYGOS_PUBLIC_KEY || '').trim();
+  const openaiBase = (process.env.TAYGOS_OPENAI_BASE_URL || '').trim().replace(/\/+$/, '');
+  const gatewayUrl = (process.env.TAYGOS_GATEWAY_URL || '').trim();
+
+  const missingReasons: string[] = [];
+  const hasKey = Boolean(secretKey || publicKey);
+  if (!hasKey) {
+    missingReasons.push('TAYGOS_SECRET_KEY/TAYGOS_PUBLIC_KEY missing');
+  }
+
+  const endpoints: string[] = [];
+  if (openaiBase) {
+    if (isSafeHttpsUrl(openaiBase)) {
+      endpoints.push(
+        openaiBase.endsWith('/chat/completions') ? openaiBase : `${openaiBase}/chat/completions`
+      );
+    } else {
+      missingReasons.push('TAYGOS_OPENAI_BASE_URL is not a valid public https:// URL');
+    }
+  }
+  if (gatewayUrl) {
+    if (isSafeHttpsUrl(gatewayUrl)) {
+      endpoints.push(gatewayUrl);
+    } else {
+      missingReasons.push('TAYGOS_GATEWAY_URL is not a valid public https:// URL');
+    }
+  }
+  if (endpoints.length === 0 && !openaiBase && !gatewayUrl) {
+    missingReasons.push('TAYGOS_OPENAI_BASE_URL/TAYGOS_GATEWAY_URL missing');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (secretKey) {
+    headers['Authorization'] = `Bearer ${secretKey}`;
+    headers['X-Secret-Key'] = secretKey;
+  }
+  if (publicKey) {
+    headers['X-Public-Key'] = publicKey;
+    headers['X-API-Key'] = publicKey;
+  }
+
+  return { hasKey, endpoints, headers, missingReasons };
+}
+
+/**
+ * Emits a one-time non-secret startup diagnostic summary so missing provider env vars
+ * (especially Tier 2 Taygos keys/URLs) are caught immediately in server logs rather than
+ * silently failing at runtime.
+ */
+function logRafiqiStartupDiagnostics(): void {
+  const hasGemini = Boolean((process.env.GEMINI_API_KEY || '').trim());
+  const taygos = resolveTaygosConfig();
+  const taygosReady = taygos.hasKey && taygos.endpoints.length > 0;
+
+  console.info(
+    `[Rafiqi AI] Startup check | Tier 1 Gemini: ${
+      hasGemini
+        ? `ready (primary=${RAFIQI_AI_MODELS.geminiPrimary}, fallback=${RAFIQI_AI_MODELS.geminiFallback})`
+        : 'NOT CONFIGURED (GEMINI_API_KEY missing)'
+    } | Tier 2 Taygos: ${
+      taygosReady
+        ? `ready (${taygos.endpoints.length} endpoint${taygos.endpoints.length > 1 ? 's' : ''}, model=${RAFIQI_AI_MODELS.taygosModel})`
+        : `NOT CONFIGURED (${taygos.missingReasons.join('; ')})`
+    } | Budget: server=${RAFIQI_TIMING.serverTotalBudgetMs}ms / client=${RAFIQI_TIMING.clientChatTimeoutMs}ms`
+  );
+
+  if (!hasGemini) {
+    console.warn(
+      '[Rafiqi AI][WARN] GEMINI_API_KEY is not set. Tier 1 conversational AI will be skipped.'
+    );
+  }
+  if (!taygosReady) {
+    console.warn(
+      `[Rafiqi AI][WARN] Tier 2 Taygos failover is inactive (${taygos.missingReasons.join('; ')}). Configure Taygos server environment variables to enable Tier 2 failover.`
+    );
+  }
 }
 
 /**
@@ -128,7 +292,9 @@ function sanitizeUpstreamReply(text: string, isArabicReply: boolean): string {
 
 function buildRafiqiSystemInstruction(locale: string, userName: string, activeSection: string): string {
   const targetLangName = LANG_NAMES[locale] || 'Arabic';
-  const nameLine = userName ? `The user's name is "${userName}". Address them warmly and respectfully when appropriate.` : '';
+  const nameLine = userName
+    ? `The user's name is "${userName}". Address them warmly and respectfully when appropriate.`
+    : '';
 
   return [
     `You are "Rafiqi" (رفيقي), the exclusive intelligent companion and scholarly guide of "Al-Zahid Islamic Encyclopedia" (موسوعة الزاهد الإسلامية).`,
@@ -168,7 +334,9 @@ function buildUserPromptPayload(
   const parts: string[] = [];
 
   if (encyclopediaContext.length > 0) {
-    parts.push('=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT (USE ONLY IF RELEVANT TO THE USER QUESTION; IGNORE IF UNRELATED) ===');
+    parts.push(
+      '=== VERIFIED AL-ZAHID ENCYCLOPEDIA CONTEXT (USE ONLY IF RELEVANT TO THE USER QUESTION; IGNORE IF UNRELATED) ==='
+    );
     encyclopediaContext.forEach((item, idx) => {
       parts.push(
         `[${idx + 1}] Section: ${item.sectionLabel}\nReference: ${item.reference}\nContent: ${item.snippet}`
@@ -198,69 +366,107 @@ function buildUserPromptPayload(
 }
 
 /**
- * Tier 1: Gemini Free API via `@google/genai` Interactions API
- * Primary: `gemini-3.5-flash-lite` (sub-second, accurate, free tier)
- * Secondary: `gemini-helium` (minimal thinking, if flash-lite fails transiently)
+ * Tier 1: Gemini Free API via `@google/genai` Interactions API.
+ * Uses per-(key, model) cooldowns and respects the shared request deadline budget
+ * so Tier 2 (Taygos) ALWAYS retains time to answer if Tier 1 is slow or unavailable.
  */
 async function callTier1Gemini(
   systemInstruction: string,
-  userPayload: string
-): Promise<string | null> {
-  if (Date.now() < geminiCooldownUntil) return null;
-  const ai = getGeminiClient();
-  if (!ai) return null;
+  userPayload: string,
+  requestDeadline: number
+): Promise<TierAttemptResult> {
+  const client = getGeminiClient();
+  if (!client) {
+    return { reply: null, model: 'none', reason: 'no_gemini_key' };
+  }
+
+  const { ai, keyFingerprint } = client;
 
   const tryModel = async (
     model: string,
-    timeoutMs: number,
+    maxTimeoutMs: number,
     minimalThinking = false
-  ): Promise<string | null> => {
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`Tier1 ${model} timeout`)), timeoutMs)
-    );
-    const interaction = await Promise.race([
-      ai.interactions.create({
-        model,
-        input: userPayload,
-        system_instruction: systemInstruction,
-        generation_config: {
-          max_output_tokens: 900,
-          ...(minimalThinking ? { thinking_level: 'minimal' as const } : {}),
-        },
-        store: false,
-      }),
-      timeoutPromise,
-    ]);
-    const out = interaction?.output_text?.trim();
-    return out || null;
+  ): Promise<TierAttemptResult> => {
+    if (isModelInCooldown(keyFingerprint, model)) {
+      return { reply: null, model, reason: 'tier1_cooldown' };
+    }
+    const remainingMs = requestDeadline - Date.now();
+    if (remainingMs < RAFIQI_TIMING.minRemainingBudgetMs) {
+      return { reply: null, model, reason: 'budget_exhausted' };
+    }
+
+    const effectiveTimeoutMs = Math.min(maxTimeoutMs, remainingMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Tier1 ${model} timeout`)), effectiveTimeoutMs);
+      });
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model,
+          input: userPayload,
+          system_instruction: systemInstruction,
+          generation_config: {
+            max_output_tokens: 900,
+            ...(minimalThinking ? { thinking_level: 'minimal' as const } : {}),
+          },
+          store: false,
+        }),
+        timeoutPromise,
+      ]);
+      const out = interaction?.output_text?.trim();
+      if (out) {
+        return { reply: out, model, reason: 'none' };
+      }
+      return { reply: null, model, reason: 'tier1_empty' };
+    } catch (err) {
+      if (isQuotaOrRateError(err)) {
+        markModelCooldown(keyFingerprint, model);
+        return { reply: null, model, reason: 'tier1_quota' };
+      }
+      if (isTimeoutError(err)) {
+        return { reply: null, model, reason: 'tier1_timeout' };
+      }
+      return { reply: null, model, reason: 'tier1_error' };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   };
 
-  try {
-    const fastReply = await tryModel('gemini-3.5-flash-lite', 16000, false);
-    if (fastReply) return fastReply;
-  } catch (err) {
-    if (isQuotaOrRateError(err)) {
-      geminiCooldownUntil = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;
-      return null;
-    }
+  // Attempt 1: Primary Gemini model
+  const primaryRes = await tryModel(
+    RAFIQI_AI_MODELS.geminiPrimary,
+    RAFIQI_TIMING.tier1PrimaryTimeoutMs,
+    false
+  );
+  if (primaryRes.reply) return primaryRes;
+
+  // Attempt 2: Secondary Gemini model (runs even if primary hit 429, because cooldown is per-model!)
+  if (RAFIQI_AI_MODELS.geminiFallback !== RAFIQI_AI_MODELS.geminiPrimary) {
+    const fallbackRes = await tryModel(
+      RAFIQI_AI_MODELS.geminiFallback,
+      RAFIQI_TIMING.tier1FallbackTimeoutMs,
+      true
+    );
+    if (fallbackRes.reply) return fallbackRes;
+    return fallbackRes.reason === 'tier1_cooldown' && primaryRes.reason !== 'tier1_cooldown'
+      ? primaryRes
+      : fallbackRes;
   }
 
-  try {
-    return await tryModel('gemini-helium', 16000, true);
-  } catch (err) {
-    if (isQuotaOrRateError(err)) {
-      geminiCooldownUntil = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;
-    }
-    return null;
-  }
+  return primaryRes;
 }
 
 function extractTaygosReplyText(raw: unknown): string {
   if (!raw || typeof raw !== 'object') return '';
   const obj = raw as Record<string, unknown>;
-  const directChoices = obj.choices as Array<{ message?: { content?: string }; text?: string }> | undefined;
+  const directChoices = obj.choices as
+    | Array<{ message?: { content?: string }; text?: string }>
+    | undefined;
   const nestedData = obj.data as Record<string, unknown> | undefined;
-  const nestedChoices = nestedData?.choices as Array<{ message?: { content?: string }; text?: string }> | undefined;
+  const nestedChoices = nestedData?.choices as
+    | Array<{ message?: { content?: string }; text?: string }>
+    | undefined;
   const candidates: unknown[] = [
     directChoices?.[0]?.message?.content,
     directChoices?.[0]?.text,
@@ -285,31 +491,19 @@ function extractTaygosReplyText(raw: unknown): string {
 }
 
 /**
- * Tier 2: Taygos AI Gateway (OpenAI-compatible /chat/completions + native Taygos gateway fallback)
- * Reads strictly from server-side process.env variables.
+ * Tier 2: Taygos AI Gateway (OpenAI-compatible /chat/completions + native Taygos gateway fallback).
+ * Strictly bounded by the remaining shared request deadline so the client NEVER aborts early.
  */
 async function callTier2Taygos(
   systemInstruction: string,
   history: ChatHistoryTurn[],
-  userPayload: string
-): Promise<string | null> {
-  const secretKey = (process.env.TAYGOS_SECRET_KEY || '').trim();
-  const publicKey = (process.env.TAYGOS_PUBLIC_KEY || '').trim();
-  const openaiBase = (process.env.TAYGOS_OPENAI_BASE_URL || '').trim().replace(/\/+$/, '');
-  const gatewayUrl = (process.env.TAYGOS_GATEWAY_URL || '').trim();
-
-  if (!secretKey && !publicKey) return null;
-
-  const candidateEndpoints: string[] = [];
-  if (openaiBase && isSafeHttpsUrl(openaiBase)) {
-    candidateEndpoints.push(
-      openaiBase.endsWith('/chat/completions') ? openaiBase : `${openaiBase}/chat/completions`
-    );
+  userPayload: string,
+  requestDeadline: number
+): Promise<TierAttemptResult> {
+  const { hasKey, endpoints, headers } = resolveTaygosConfig();
+  if (!hasKey || endpoints.length === 0) {
+    return { reply: null, model: 'none', reason: 'taygos_not_configured' };
   }
-  if (gatewayUrl && isSafeHttpsUrl(gatewayUrl)) {
-    candidateEndpoints.push(gatewayUrl);
-  }
-  if (candidateEndpoints.length === 0) return null;
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
     { role: 'system', content: systemInstruction },
@@ -319,27 +513,29 @@ async function callTier2Taygos(
   }
   messages.push({ role: 'user', content: userPayload });
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (secretKey) {
-    headers['Authorization'] = `Bearer ${secretKey}`;
-    headers['X-Secret-Key'] = secretKey;
-  }
-  if (publicKey) {
-    headers['X-Public-Key'] = publicKey;
-    headers['X-API-Key'] = publicKey;
-  }
+  let lastReason: FallbackReason = 'tier2_empty';
 
-  for (const endpoint of candidateEndpoints) {
+  for (let idx = 0; idx < endpoints.length; idx++) {
+    const endpoint = endpoints[idx];
+    const remainingMs = requestDeadline - Date.now();
+    if (remainingMs < RAFIQI_TIMING.minRemainingBudgetMs) {
+      return { reply: null, model: RAFIQI_AI_MODELS.taygosModel, reason: 'budget_exhausted' };
+    }
+
+    // Divide remaining budget sensibly if a second fallback endpoint is still ahead
+    const remainingEndpoints = endpoints.length - idx;
+    const perEndpointBudget =
+      remainingEndpoints > 1 ? Math.floor(remainingMs * 0.6) : remainingMs;
+    const timeoutMs = Math.min(RAFIQI_TIMING.tier2EndpointTimeoutMs, Math.max(2000, perEndpointBudget));
+
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 20000);
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
     try {
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          model: 'auto',
+          model: RAFIQI_AI_MODELS.taygosModel,
           messages,
           temperature: 0.35,
           stream: false,
@@ -347,66 +543,50 @@ async function callTier2Taygos(
         signal: ac.signal,
       });
 
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        lastReason = 'tier2_http_error';
+        continue;
+      }
       const data = (await resp.json()) as unknown;
       const extracted = extractTaygosReplyText(data);
-      if (extracted) return extracted;
-    } catch {
-      // Try next Taygos endpoint or silently fall through to Tier 3 local engine
+      if (extracted) {
+        return { reply: extracted, model: RAFIQI_AI_MODELS.taygosModel, reason: 'none' };
+      }
+      lastReason = 'tier2_empty';
+    } catch (err) {
+      lastReason = isTimeoutError(err) ? 'tier2_timeout' : 'tier2_error';
     } finally {
       clearTimeout(timer);
     }
   }
 
-  return null;
+  return { reply: null, model: RAFIQI_AI_MODELS.taygosModel, reason: lastReason };
 }
 
 /**
- * Helper also used by /api/rafiqi-understand as a silent Tier-2 JSON failover when Gemini hits quota
+ * Helper also used by /api/rafiqi-understand as a Tier-2 JSON failover when Gemini hits quota.
  */
 export async function callTaygosJsonFallback(
   systemInstruction: string,
   userPrompt: string
 ): Promise<string | null> {
-  const secretKey = (process.env.TAYGOS_SECRET_KEY || '').trim();
-  const publicKey = (process.env.TAYGOS_PUBLIC_KEY || '').trim();
-  const openaiBase = (process.env.TAYGOS_OPENAI_BASE_URL || '').trim().replace(/\/+$/, '');
-  const gatewayUrl = (process.env.TAYGOS_GATEWAY_URL || '').trim();
-
-  if (!secretKey && !publicKey) return null;
-
-  const endpoints: string[] = [];
-  if (openaiBase && isSafeHttpsUrl(openaiBase)) {
-    endpoints.push(
-      openaiBase.endsWith('/chat/completions') ? openaiBase : `${openaiBase}/chat/completions`
-    );
-  }
-  if (gatewayUrl && isSafeHttpsUrl(gatewayUrl)) {
-    endpoints.push(gatewayUrl);
-  }
-  if (endpoints.length === 0) return null;
-
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (secretKey) {
-    headers['Authorization'] = `Bearer ${secretKey}`;
-    headers['X-Secret-Key'] = secretKey;
-  }
-  if (publicKey) {
-    headers['X-Public-Key'] = publicKey;
-    headers['X-API-Key'] = publicKey;
-  }
+  const { hasKey, endpoints, headers } = resolveTaygosConfig();
+  if (!hasKey || endpoints.length === 0) return null;
 
   for (const endpoint of endpoints) {
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 5000);
+    const timer = setTimeout(() => ac.abort(), RAFIQI_TIMING.serverIntentFallbackTimeoutMs);
     try {
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          model: 'auto',
+          model: RAFIQI_AI_MODELS.taygosModel,
           messages: [
-            { role: 'system', content: `${systemInstruction}\nReturn ONLY valid raw JSON with no markdown fences.` },
+            {
+              role: 'system',
+              content: `${systemInstruction}\nReturn ONLY valid raw JSON with no markdown fences.`,
+            },
             { role: 'user', content: userPrompt },
           ],
           temperature: 0.1,
@@ -424,7 +604,7 @@ export async function callTaygosJsonFallback(
         .trim();
       if (cleaned.startsWith('{') && cleaned.endsWith('}')) return cleaned;
     } catch {
-      // silent failover
+      // Try next endpoint cleanly
     } finally {
       clearTimeout(timer);
     }
@@ -433,11 +613,16 @@ export async function callTaygosJsonFallback(
 }
 
 export function registerRafiqiAiRoutes(app: express.Express): void {
-  // 3-Tier Silent Failover Conversational Route for Rafiqi:
-  // Tier 1: Gemini Free (gemini-helium via Interactions API)
+  logRafiqiStartupDiagnostics();
+
+  // 3-Tier Conversational Route for Rafiqi (strictly per-turn, zero artificial turn counters):
+  // Tier 1: Gemini Free (primary -> fallback via Interactions API)
   // Tier 2: Taygos AI Gateway (OpenAI-compatible / Gateway, server env secrets only)
-  // Tier 3: Returns { ok: false, fallbackLocal: true } so client seamlessly uses Al-Zahid's local encyclopedia engine
+  // Tier 3: Returns { ok: false, fallbackLocal: true } so client seamlessly uses Al-Zahid's local engine
   app.post('/api/rafiqi-chat', express.json({ limit: '64kb' }), async (req, res) => {
+    const startedAt = Date.now();
+    const requestDeadline = startedAt + RAFIQI_TIMING.serverTotalBudgetMs;
+
     const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const locale =
       typeof req.body?.locale === 'string' && /^[a-z]{2,5}$/i.test(req.body.locale)
@@ -455,7 +640,7 @@ export function registerRafiqiAiRoutes(app: express.Express): void {
         : '';
 
     if (!rawMessage || rawMessage.length > 1500) {
-      res.status(400).json({ ok: false, fallbackLocal: true });
+      res.status(400).json({ ok: false, fallbackLocal: true, reason: 'invalid_message' });
       return;
     }
 
@@ -499,22 +684,39 @@ export function registerRafiqiAiRoutes(app: express.Express): void {
 
     const isArabicMessage = /[\u0600-\u06FF]/.test(rawMessage) || locale === 'ar';
 
-    // Tier 1: Gemini Free (gemini-helium)
-    let reply = await callTier1Gemini(systemInstruction, userPayload);
-
-    // Tier 2: Automatic Silent Failover to Taygos AI Gateway
-    if (!reply) {
-      reply = await callTier2Taygos(systemInstruction, history, userPayload);
+    // Tier 1: Gemini Free
+    const tier1 = await callTier1Gemini(systemInstruction, userPayload, requestDeadline);
+    if (tier1.reply) {
+      const safeReply = sanitizeUpstreamReply(tier1.reply, isArabicMessage);
+      const elapsedMs = Date.now() - startedAt;
+      console.info(
+        `[Rafiqi AI] tier=tier1 model=${tier1.model} ms=${elapsedMs} locale=${locale} fallback=none`
+      );
+      res.status(200).json({ ok: true, replyText: safeReply });
+      return;
     }
 
-    if (reply) {
-      const safeReply = sanitizeUpstreamReply(reply, isArabicMessage);
-      // Never leak provider name or quota info to client
+    // Tier 2: Automatic Failover to Taygos AI Gateway (guaranteed remaining budget)
+    const tier2 = await callTier2Taygos(systemInstruction, history, userPayload, requestDeadline);
+    if (tier2.reply) {
+      const safeReply = sanitizeUpstreamReply(tier2.reply, isArabicMessage);
+      const elapsedMs = Date.now() - startedAt;
+      console.info(
+        `[Rafiqi AI] tier=tier2 model=${tier2.model} ms=${elapsedMs} locale=${locale} fallback=tier1:${tier1.reason}`
+      );
       res.status(200).json({ ok: true, replyText: safeReply });
       return;
     }
 
     // Tier 3: Seamless fallback to client's built-in Al-Zahid local encyclopedia engine
-    res.status(200).json({ ok: false, fallbackLocal: true });
+    const elapsedMs = Date.now() - startedAt;
+    console.warn(
+      `[Rafiqi AI] tier=tier3_local ms=${elapsedMs} locale=${locale} fallback=tier1:${tier1.reason}|tier2:${tier2.reason}`
+    );
+    res.status(200).json({
+      ok: false,
+      fallbackLocal: true,
+      reason: `tier1:${tier1.reason}|tier2:${tier2.reason}`,
+    });
   });
 }

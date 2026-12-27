@@ -82,6 +82,7 @@ import {
 } from '../lib/zahedChatbotEngine';
 import { openFounderLetterModal } from './home/FounderMessageModal';
 import { forceRefreshAndClearAppCache } from '../lib/appUpdateManager';
+import { RAFIQI_TIMING, resolveRafiqiApiUrl } from '../lib/rafiqiConfig';
 import { QuranVerseTafsirButton } from './common/QuranVerseTafsirButton';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
@@ -263,9 +264,9 @@ async function requestRafiqiSmartIntent(
 ): Promise<RafiqiSmartIntentPayload | null> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 3600);
+  const timeout = window.setTimeout(() => controller.abort(), RAFIQI_TIMING.clientIntentTimeoutMs);
   try {
-    const res = await fetch('/api/rafiqi-understand', {
+    const res = await fetch(resolveRafiqiApiUrl('/api/rafiqi-understand'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -276,6 +277,8 @@ async function requestRafiqiSmartIntent(
       signal: controller.signal,
     });
     if (!res.ok) return null;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) return null;
     const data = (await res.json()) as { ok?: boolean; intent?: RafiqiSmartIntentPayload };
     return data?.ok && data.intent ? data.intent : null;
   } catch {
@@ -283,6 +286,11 @@ async function requestRafiqiSmartIntent(
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+interface RafiqiChatApiResult {
+  replyText: string | null;
+  status: 'ai' | 'offline' | 'timeout' | 'local_fallback';
 }
 
 async function requestRafiqiConversationalReply(params: {
@@ -293,24 +301,37 @@ async function requestRafiqiConversationalReply(params: {
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   encyclopediaContext: Array<{ sectionLabel: string; reference: string; snippet: string }>;
   localFallbackDraft?: string;
-}): Promise<string | null> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+}): Promise<RafiqiChatApiResult> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { replyText: null, status: 'offline' };
+  }
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 18000);
+  let timedOut = false;
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, RAFIQI_TIMING.clientChatTimeoutMs);
   try {
-    const res = await fetch('/api/rafiqi-chat', {
+    const res = await fetch(resolveRafiqiApiUrl('/api/rafiqi-chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
       signal: controller.signal,
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { ok?: boolean; replyText?: string };
-    return data?.ok && typeof data.replyText === 'string' && data.replyText.trim()
-      ? data.replyText.trim()
-      : null;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { replyText: null, status: 'offline' };
+    }
+    const data = (await res.json()) as { ok?: boolean; replyText?: string; offline?: boolean };
+    if (res.ok && data?.ok && typeof data.replyText === 'string' && data.replyText.trim()) {
+      return { replyText: data.replyText.trim(), status: 'ai' };
+    }
+    if (res.status === 503 || data?.offline) {
+      return { replyText: null, status: 'offline' };
+    }
+    return { replyText: null, status: 'local_fallback' };
   } catch {
-    return null;
+    return { replyText: null, status: timedOut ? 'timeout' : 'offline' };
   } finally {
     window.clearTimeout(timeout);
   }
@@ -3078,6 +3099,7 @@ export const ZahedChatbotWidget: React.FC = () => {
         // 3-Tier Conversational Synthesis (Tier 1: Gemini Free -> Tier 2: Taygos Gateway -> Tier 3: Local Al-Zahid Engine)
         // Strictly grounded in Al-Zahid Encyclopedia findings + conversation continuity; skips special modal/radio/full-read turns.
         let aiSynthesizedReply: string | null = null;
+        let aiReplyStatus: RafiqiChatApiResult['status'] = 'local_fallback';
         const shouldUseConversationalAi =
           !engineReply.schoolRadioRequest &&
           !engineReply.openFounderModal &&
@@ -3100,7 +3122,7 @@ export const ZahedChatbotWidget: React.FC = () => {
                 snippet: f.snippet || f.translatedSnippet || '',
               }));
 
-          aiSynthesizedReply = await requestRafiqiConversationalReply({
+          const aiResult = await requestRafiqiConversationalReply({
             message: raw,
             locale,
             userName: effectiveUserName || '',
@@ -3109,11 +3131,24 @@ export const ZahedChatbotWidget: React.FC = () => {
             encyclopediaContext,
             localFallbackDraft: isCorrectionTurn ? '' : engineReply.text || '',
           });
+          aiSynthesizedReply = aiResult.replyText;
+          aiReplyStatus = aiResult.status;
         }
 
         // True 9-language reply guarantee: when user chose es/fr/nl/de/tr/id/it,
         // live-translate Rafiqi's findings and fallback intro so both screen text AND male voice match 100%.
         let localizedReplyText = aiSynthesizedReply || engineReply.text;
+        if (!aiSynthesizedReply && engineReply.isUnanswered && (aiReplyStatus === 'offline' || aiReplyStatus === 'timeout')) {
+          const notice =
+            locale === 'ar'
+              ? aiReplyStatus === 'timeout'
+                ? '\n\n(ملاحظة: استغرق الاتصال بالخادم وقتاً أطول من المعتاد، فتم البحث في مكتبة الزاهد المحلية — يمكنك إعادة المحاولة بعد لحظة.)'
+                : '\n\n(ملاحظة: رفيقي يعمل حالياً عبر مكتبة الزاهد المحلية بدون اتصال مباشر بالخادم.)'
+              : aiReplyStatus === 'timeout'
+                ? '\n\n(Note: The server took too long to respond, so Rafiqi answered from the local Al-Zahid library — please try again in a moment.)'
+                : '\n\n(Note: Rafiqi is currently answering from the offline Al-Zahid library.)';
+          localizedReplyText = `${localizedReplyText}${notice}`;
+        }
         let localizedFindings = isCorrectionTurn && aiSynthesizedReply ? [] : engineReply.findings;
         let localizedClarification = isCorrectionTurn && aiSynthesizedReply ? undefined : engineReply.clarification;
         if (locale !== 'ar' && locale !== 'en') {
@@ -3223,6 +3258,23 @@ export const ZahedChatbotWidget: React.FC = () => {
         if (voiceEnabledRef.current && isOpenRef.current) {
           speakRafiqiMessage(assistantMsg);
         }
+      } catch (err) {
+        console.warn(
+          '[Rafiqi] Recovered from unexpected submit error:',
+          err instanceof Error ? err.message : 'unknown'
+        );
+        const recoveryMsg: ChatMessageItem = {
+          id: `a_err_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          role: 'assistant',
+          text: isAr
+            ? 'عذراً، حدث خطأ غير متوقّع أثناء تجهيز الإجابة. يرجى إعادة إرسال سؤالك مرة أخرى وسأجيبك فوراً بإذن الله.'
+            : 'Sorry, an unexpected error occurred while preparing the answer. Please send your question again.',
+          lang,
+          createdAt: new Date().toISOString(),
+          isUnanswered: true,
+          originalQuery: raw,
+        };
+        setMessages((prev) => [...prev, recoveryMsg]);
       } finally {
         setIsThinking(false);
       }

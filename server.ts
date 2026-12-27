@@ -9,7 +9,11 @@ import zlib from 'zlib';
 import { GoogleGenAI, Type } from '@google/genai';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
-import { callTaygosJsonFallback, registerRafiqiAiRoutes } from './server-rafiqi-ai.ts';
+import {
+  RAFIQI_AI_MODELS,
+  callTaygosJsonFallback,
+  registerRafiqiAiRoutes,
+} from './server-rafiqi-ai.ts';
 import { registerPrayerPushRoutes } from './server-push-routes.ts';
 import { createApiGuardMiddleware } from './server/apiGuard.ts';
 import { checkFfmpegAvailability, isFfmpegAvailable } from './server/ffmpegCheck.ts';
@@ -3401,7 +3405,7 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
       if (nluAi) {
         try {
           const response = await nluAi.models.generateContent({
-            model: 'gemini-3.5-flash-lite',
+            model: RAFIQI_AI_MODELS.geminiPrimary,
             contents: userPromptText,
             config: {
               systemInstruction,

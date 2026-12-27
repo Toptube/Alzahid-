@@ -95,6 +95,11 @@ let updaterInitialized = false;
 let lastUpdateCheckAt = 0;
 let updateAvailable = false;
 let pendingNativeOta: { buildId: string; bundleUrl: string } | null = null;
+let pendingNativeApkUpdate: {
+  minNativeVersionCode: number;
+  latestNativeVersionName: string;
+  apkUrl: string;
+} | null = null;
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
@@ -116,6 +121,14 @@ export function subscribeAppUpdateAvailable(listener: () => void): () => void {
 
 export function getAppUpdateAvailable(): boolean {
   return updateAvailable;
+}
+
+export function getPendingNativeApkUpdate(): {
+  minNativeVersionCode: number;
+  latestNativeVersionName: string;
+  apkUrl: string;
+} | null {
+  return pendingNativeApkUpdate;
 }
 
 function cleanRefreshQueryParam() {
@@ -159,7 +172,7 @@ async function checkRemoteManifestUpdate(): Promise<void> {
   if (typeof window === 'undefined' || !navigator.onLine) return;
   const embeddedBuildId = getCurrentEmbeddedBuildId();
 
-  // 1. Native Android APK -> Check live GitHub Pages OTA manifest (updates inside APK with ZERO reinstall!)
+  // 1. Native Android APK -> Check live GitHub Pages OTA manifest (distinguishes native APK updates vs live WebView OTA!)
   if (isNativeAndroidApk()) {
     try {
       const ctrl = new AbortController();
@@ -170,12 +183,48 @@ async function checkRemoteManifestUpdate(): Promise<void> {
           signal: ctrl.signal,
         });
         if (!res.ok) return;
-        const data = (await res.json()) as { buildId?: string; bundleUrl?: string };
+        const data = (await res.json()) as {
+          buildId?: string;
+          bundleUrl?: string;
+          minNativeVersionCode?: number;
+          latestNativeVersionName?: string;
+          apkUrl?: string;
+        };
         const remoteId = typeof data?.buildId === 'string' ? data.buildId.trim() : '';
         const bundleUrl = typeof data?.bundleUrl === 'string' ? data.bundleUrl.trim() : '';
-        if (!remoteId || !bundleUrl.startsWith('https://')) return;
+        const minNativeVc =
+          typeof data?.minNativeVersionCode === 'number' && Number.isFinite(data.minNativeVersionCode)
+            ? data.minNativeVersionCode
+            : 0;
+        const latestNativeVer =
+          typeof data?.latestNativeVersionName === 'string' ? data.latestNativeVersionName.trim() : '';
+        const apkUrl =
+          typeof data?.apkUrl === 'string' && data.apkUrl.startsWith('https://')
+            ? data.apkUrl.trim()
+            : 'https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk';
 
         const nativeInfo = await getActiveNativeOtaInfo();
+        const installedVc = nativeInfo?.nativeVersionCode || 0;
+
+        // If native Java features (e.g. Floating Jewel / Floating Mushaf) require a newer APK,
+        // flag a native APK update explicitly instead of silently applying a WebView-only zip!
+        if (installedVc > 0 && minNativeVc > installedVc) {
+          pendingNativeApkUpdate = {
+            minNativeVersionCode: minNativeVc,
+            latestNativeVersionName: latestNativeVer,
+            apkUrl,
+          };
+          pendingNativeOta = null;
+          if (!updateAvailable) {
+            updateAvailable = true;
+            notifyListeners();
+          }
+          return;
+        }
+
+        pendingNativeApkUpdate = null;
+        if (!remoteId || !bundleUrl.startsWith('https://')) return;
+
         const activeId = (nativeInfo?.buildId || embeddedBuildId || '').trim();
         if (activeId && remoteId !== activeId && !activeId.startsWith('local-')) {
           pendingNativeOta = { buildId: remoteId, bundleUrl };
@@ -390,7 +439,7 @@ async function verifyLiveServerConnectivity(timeoutMs = 4500): Promise<boolean> 
   }
 }
 
-export type SafeRefreshResult = 'reloading' | 'offline' | 'weak_network';
+export type SafeRefreshResult = 'reloading' | 'offline' | 'weak_network' | 'native_apk_required';
 
 /**
  * Connectivity-verified safe refresh:
@@ -403,10 +452,13 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
   if (typeof window === 'undefined') return 'offline';
   if (!navigator.onLine) return 'offline';
 
-  // Native Android APK path -> Check & install live OTA update right inside the app, then cleanly restart!
+  // Native Android APK path -> Check whether a newer native APK is required vs live WebView OTA
   if (isNativeAndroidApk()) {
-    if (!pendingNativeOta) {
+    if (!pendingNativeOta && !pendingNativeApkUpdate) {
       await checkRemoteManifestUpdate();
+    }
+    if (pendingNativeApkUpdate) {
+      return 'native_apk_required';
     }
     if (pendingNativeOta) {
       const target = pendingNativeOta;

@@ -11,6 +11,7 @@ const {
   ipcMain,
 } = require('electron');
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
@@ -18,6 +19,9 @@ const APP_USER_MODEL_ID = 'com.alzahid.encyclopedia.desktop';
 const PREFERRED_PORT = 18745;
 const WWW_ROOT = path.resolve(__dirname, 'www');
 const ICON_PATH = path.resolve(__dirname, 'build', 'icon.png');
+const BUNDLED_CONFIG_PATH = path.resolve(__dirname, 'config.json');
+const MAX_API_PROXY_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
+const API_PROXY_TIMEOUT_MS = 32_000; // Slightly above Rafiqi's 28s client timeout
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -52,6 +56,7 @@ let mainWindow = null;
 let tray = null;
 let localServer = null;
 let localServerPort = PREFERRED_PORT;
+let runtimeConfig = { liveAppUrl: '', apiBaseUrl: '' };
 let isQuitting = false;
 
 if (process.platform === 'win32') {
@@ -96,7 +101,216 @@ function isSafeExternalUrl(rawUrl) {
   }
 }
 
-function startLocalStaticServer() {
+/**
+ * Validates that a remote backend/live URL is strictly public HTTPS (blocks SSRF to loopback/LAN/metadata).
+ */
+function sanitizeRemoteHttpsUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return '';
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      host === '169.254.169.254' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return '';
+    }
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return '';
+  }
+}
+
+function readJsonFileSafe(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Resolves Desktop runtime URLs from layered sources (highest priority first):
+ *  1) Runtime environment variables (`LIVE_APP_URL`, `ALZAHID_API_BASE_URL`)
+ *  2) User data override (`<userData>/config.json`)
+ *  3) Build-time bundled config (`desktop/config.json`, stamped by `desktop:prepare`)
+ */
+function loadDesktopRuntimeConfig() {
+  const bundled = readJsonFileSafe(BUNDLED_CONFIG_PATH);
+  let userOverride = {};
+  try {
+    const userCfgPath = path.join(app.getPath('userData'), 'config.json');
+    userOverride = readJsonFileSafe(userCfgPath);
+  } catch {
+    // ignore before app paths ready
+  }
+
+  const rawLive =
+    process.env.LIVE_APP_URL ||
+    userOverride.liveAppUrl ||
+    bundled.liveAppUrl ||
+    '';
+  const rawApi =
+    process.env.ALZAHID_API_BASE_URL ||
+    userOverride.apiBaseUrl ||
+    bundled.apiBaseUrl ||
+    rawLive ||
+    '';
+
+  const liveAppUrl = sanitizeRemoteHttpsUrl(rawLive);
+  const apiBaseUrl = sanitizeRemoteHttpsUrl(rawApi) || liveAppUrl;
+  return { liveAppUrl, apiBaseUrl };
+}
+
+function sendJson(res, statusCode, payload) {
+  if (res.headersSent) return;
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(JSON.stringify(payload));
+}
+
+/**
+ * Proxies `/api/*` requests from the local Electron renderer (`http://127.0.0.1:18745/api/*`)
+ * to the configured HTTPS Al-Zahid backend so Rafiqi AI, TTS, and transcription work seamlessly.
+ * When offline or unconfigured, returns HTTP 503 JSON `{ ok: false, offline: true, fallbackLocal: true }`
+ * instead of silently serving `index.html`.
+ */
+function handleLocalApiProxy(req, res, apiBaseUrl) {
+  if (!apiBaseUrl) {
+    sendJson(res, 503, {
+      ok: false,
+      offline: true,
+      fallbackLocal: true,
+      error: 'Al-Zahid backend API URL is not configured for offline desktop mode.',
+    });
+    return;
+  }
+
+  let targetUrl;
+  try {
+    const upstreamBase = new URL(apiBaseUrl);
+    targetUrl = new URL(req.url || '/api', upstreamBase.origin);
+    if (upstreamBase.pathname && upstreamBase.pathname !== '/') {
+      const prefix = upstreamBase.pathname.replace(/\/+$/, '');
+      targetUrl.pathname = `${prefix}${targetUrl.pathname}`;
+    }
+  } catch {
+    sendJson(res, 503, {
+      ok: false,
+      offline: true,
+      fallbackLocal: true,
+      error: 'Invalid backend API configuration.',
+    });
+    return;
+  }
+
+  const chunks = [];
+  let totalBytes = 0;
+  let abortedTooLarge = false;
+
+  req.on('data', (chunk) => {
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_API_PROXY_BODY_BYTES) {
+      abortedTooLarge = true;
+      req.destroy();
+      sendJson(res, 413, { ok: false, error: 'Request payload too large.' });
+      return;
+    }
+    chunks.push(chunk);
+  });
+
+  req.on('error', () => {
+    sendJson(res, 400, { ok: false, offline: true, fallbackLocal: true });
+  });
+
+  req.on('end', () => {
+    if (abortedTooLarge || res.headersSent) return;
+    const bodyBuffer = chunks.length > 0 ? Buffer.concat(chunks) : null;
+
+    const forwardHeaders = {
+      'user-agent': 'Al-Zahid-Desktop/2.17',
+      'x-alzahid-client': 'desktop',
+      origin: targetUrl.origin,
+    };
+    const allowedForwardHeaders = ['content-type', 'accept', 'accept-language', 'authorization'];
+    for (const h of allowedForwardHeaders) {
+      if (typeof req.headers[h] === 'string' && req.headers[h].trim()) {
+        forwardHeaders[h] = req.headers[h];
+      }
+    }
+    if (bodyBuffer && bodyBuffer.length > 0) {
+      forwardHeaders['content-length'] = String(bodyBuffer.length);
+    }
+
+    const upstreamReq = https.request(
+      {
+        protocol: targetUrl.protocol,
+        hostname: targetUrl.hostname,
+        port: targetUrl.port || 443,
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method: req.method || 'GET',
+        headers: forwardHeaders,
+        timeout: API_PROXY_TIMEOUT_MS,
+      },
+      (upstreamRes) => {
+        if (res.headersSent) {
+          upstreamRes.resume();
+          return;
+        }
+        const status = upstreamRes.statusCode || 502;
+        const responseHeaders = {
+          'X-Content-Type-Options': 'nosniff',
+        };
+        if (upstreamRes.headers['content-type']) {
+          responseHeaders['Content-Type'] = upstreamRes.headers['content-type'];
+        }
+        if (upstreamRes.headers['cache-control']) {
+          responseHeaders['Cache-Control'] = upstreamRes.headers['cache-control'];
+        }
+        if (upstreamRes.headers['retry-after']) {
+          responseHeaders['Retry-After'] = upstreamRes.headers['retry-after'];
+        }
+        res.writeHead(status, responseHeaders);
+        upstreamRes.pipe(res);
+      }
+    );
+
+    upstreamReq.on('timeout', () => {
+      upstreamReq.destroy(new Error('Upstream API timeout'));
+    });
+
+    upstreamReq.on('error', () => {
+      sendJson(res, 503, {
+        ok: false,
+        offline: true,
+        fallbackLocal: true,
+        error: 'Al-Zahid backend API is temporarily unreachable.',
+      });
+    });
+
+    if (bodyBuffer && bodyBuffer.length > 0) {
+      upstreamReq.write(bodyBuffer);
+    }
+    upstreamReq.end();
+  });
+}
+
+function startLocalStaticServer(apiBaseUrl) {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       try {
@@ -141,6 +355,12 @@ fetch('/__native_auth_complete',{method:'POST',headers:{'Content-Type':'applicat
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end('{"ok":true}');
           });
+          return;
+        }
+
+        // Handle `/api/*` BEFORE SPA fallback so API calls NEVER receive `index.html`!
+        if (decodedPath === '/api' || decodedPath.startsWith('/api/')) {
+          handleLocalApiProxy(req, res, apiBaseUrl);
           return;
         }
 
@@ -315,6 +535,8 @@ function createMainWindow(startUrl) {
 }
 
 app.whenReady().then(async () => {
+  runtimeConfig = loadDesktopRuntimeConfig();
+
   // Allow Notifications, Geolocation (for Prayer Times), and Audio/Media cleanly
   const allowedPermissions = new Set([
     'notifications',
@@ -341,6 +563,12 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('zahed:get-local-port', () => localServerPort);
 
+  ipcMain.handle('zahed:get-desktop-config', () => ({
+    liveAppUrl: runtimeConfig.liveAppUrl,
+    apiBaseUrl: runtimeConfig.apiBaseUrl,
+    localPort: localServerPort,
+  }));
+
   ipcMain.handle('zahed:open-external-auth', async (_event, url) => {
     if (typeof url !== 'string' || !url.startsWith('https://')) {
       return false;
@@ -353,25 +581,26 @@ app.whenReady().then(async () => {
     }
   });
 
-  const started = await startLocalStaticServer();
+  const started = await startLocalStaticServer(runtimeConfig.apiBaseUrl);
   localServer = started.server;
   localServerPort = started.port;
   const offlineFallbackUrl = `http://127.0.0.1:${started.port}/`;
-  const envUrl = (process.env.LIVE_APP_URL || '').trim();
-  const startUrl =
-    envUrl && envUrl.startsWith('https://') ? envUrl : offlineFallbackUrl;
+  const startUrl = runtimeConfig.liveAppUrl || offlineFallbackUrl;
 
   createTray();
   createMainWindow(startUrl);
 
   if (mainWindow && startUrl !== offlineFallbackUrl) {
     let fellBackOffline = false;
-    mainWindow.webContents.on('did-fail-load', (_event, _errorCode, _errorDesc, _validatedUrl, isMainFrame) => {
-      if (isMainFrame && !fellBackOffline && mainWindow) {
-        fellBackOffline = true;
-        mainWindow.loadURL(offlineFallbackUrl).catch(() => {});
+    mainWindow.webContents.on(
+      'did-fail-load',
+      (_event, _errorCode, _errorDesc, _validatedUrl, isMainFrame) => {
+        if (isMainFrame && !fellBackOffline && mainWindow) {
+          fellBackOffline = true;
+          mainWindow.loadURL(offlineFallbackUrl).catch(() => {});
+        }
       }
-    });
+    );
   }
 });
 
