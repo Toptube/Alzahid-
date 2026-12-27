@@ -12,7 +12,7 @@ on:
       - main
     paths:
       - 'scripts/prepare-android-apk.mjs'
-      - 'capacitor.config.ts'
+      - 'capacitor.config.json'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:

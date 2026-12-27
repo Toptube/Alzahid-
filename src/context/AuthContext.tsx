@@ -1,9 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -27,6 +30,11 @@ import {
   OperationType,
   testFirestoreConnection,
 } from '../lib/firebase';
+import {
+  consumePendingNativeAuthCallback,
+  isNativeAndroidApk,
+  openNativeExternalAuthUrl,
+} from '../lib/nativeAndroidAdhanBridge';
 import { compressAndUploadAvatar, type CompressedImageResult } from '../lib/imageCompressor';
 import type {
   AssignableRole,
@@ -91,6 +99,115 @@ function formatTs(value: unknown): string {
   return new Date().toISOString();
 }
 
+const NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN = 'https://alzahed.ai.studio';
+const NATIVE_AUTH_NONCE_KEY = 'zahed_native_google_nonce_v1';
+
+interface DesktopBridgeWindow extends Window {
+  __ZAHED_DESKTOP__?: {
+    isDesktopApp?: boolean;
+    platform?: string;
+    getLocalPort?: () => Promise<number>;
+    openExternalAuth?: (url: string) => Promise<boolean>;
+    onNativeAuthCallback?: (cb: (callbackUrl: string) => void) => () => void;
+  };
+}
+
+function getDesktopBridge() {
+  if (typeof window === 'undefined') return null;
+  const w = window as DesktopBridgeWindow;
+  return w.__ZAHED_DESKTOP__?.isDesktopApp ? w.__ZAHED_DESKTOP__ : null;
+}
+
+function normalizeEmailInput(raw: string): string {
+  return raw
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\s]/g, '')
+    .toLowerCase();
+}
+
+function createAuthNonce(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '');
+    }
+  } catch {
+    // ignore
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function savePendingNativeNonce(nonce: string): void {
+  try {
+    const payload = JSON.stringify({ nonce, expiresAt: Date.now() + 10 * 60 * 1000 });
+    sessionStorage.setItem(NATIVE_AUTH_NONCE_KEY, payload);
+    localStorage.setItem(NATIVE_AUTH_NONCE_KEY, payload);
+  } catch {
+    // ignore
+  }
+}
+
+function readAndVerifyNativeNonce(receivedNonce: string): boolean {
+  try {
+    const raw =
+      sessionStorage.getItem(NATIVE_AUTH_NONCE_KEY) ||
+      localStorage.getItem(NATIVE_AUTH_NONCE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { nonce?: string; expiresAt?: number };
+    if (!parsed?.nonce || !parsed?.expiresAt || Date.now() > parsed.expiresAt) {
+      return false;
+    }
+    return parsed.nonce === receivedNonce;
+  } catch {
+    return false;
+  }
+}
+
+function clearPendingNativeNonce(): void {
+  try {
+    sessionStorage.removeItem(NATIVE_AUTH_NONCE_KEY);
+    localStorage.removeItem(NATIVE_AUTH_NONCE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean> {
+  if (!rawUrl || !rawUrl.includes('auth-callback') && !rawUrl.includes('__native_auth_callback')) {
+    return false;
+  }
+  const hashIdx = rawUrl.indexOf('#');
+  const queryIdx = rawUrl.indexOf('?');
+  const paramStr =
+    hashIdx >= 0
+      ? rawUrl.slice(hashIdx + 1)
+      : queryIdx >= 0
+        ? rawUrl.slice(queryIdx + 1)
+        : '';
+  const params = new URLSearchParams(paramStr);
+  const errorParam = params.get('error');
+  if (errorParam) {
+    clearPendingNativeNonce();
+    const err = new Error(errorParam) as Error & { code?: string };
+    err.code = errorParam;
+    throw err;
+  }
+  const idToken = params.get('id_token') || '';
+  const accessToken = params.get('access_token') || '';
+  const nonce = params.get('nonce') || '';
+  if (!idToken && !accessToken) {
+    return false;
+  }
+  if (nonce && !readAndVerifyNativeNonce(nonce)) {
+    clearPendingNativeNonce();
+    const err = new Error('auth/invalid-credential') as Error & { code?: string };
+    err.code = 'auth/native-nonce-mismatch';
+    throw err;
+  }
+  clearPendingNativeNonce();
+  const credential = GoogleAuthProvider.credential(idToken || null, accessToken || null);
+  await signInWithCredential(auth, credential);
+  return true;
+}
+
 export function mapAuthErrorMessage(error: unknown, lang: Language): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
@@ -102,23 +219,34 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
       case 'auth/invalid-credential':
       case 'auth/wrong-password':
       case 'auth/user-not-found':
-        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا كنت قد سجّلت مسبقاً بحساب جوجل، اضغط على «المتابعة بحساب جوجل» أو اختر «نسيت كلمة المرور» لتعيين كلمة مرور جديدة.';
       case 'auth/email-already-in-use':
-        return 'هذا البريد الإلكتروني مسجّل بالفعل. يمكنك تسجيل الدخول أو استعادة كلمة المرور.';
+        return 'هذا البريد الإلكتروني مسجّل بالفعل. يمكنك تسجيل الدخول بحساب جوجل أو استعادة كلمة المرور.';
       case 'auth/weak-password':
         return 'كلمة المرور ضعيفة؛ يرجى اختيار ٦ أحرف على الأقل.';
       case 'auth/invalid-email':
-        return 'صيغة البريد الإلكتروني غير صحيحة.';
+        return 'صيغة البريد الإلكتروني غير صحيحة. يرجى التأكد من عدم وجود مسافات أو أحرف غير صالحة.';
       case 'auth/popup-closed-by-user':
-        return 'تم إغلاق نافذة تسجيل الدخول بـ Google قبل إتمام العملية.';
+      case 'auth/cancelled-popup-request':
+        return 'تم إغلاق نافذة تسجيل الدخول بحساب جوجل قبل إتمام العملية.';
       case 'auth/popup-blocked':
-        return 'المتصفح منع النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة لهذا الموقع والمحاولة مجدداً.';
+        return 'المتصفح منع النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة والمحاولة مجدداً.';
+      case 'auth/unauthorized-domain':
+        return 'يتطلب الدخول بحساب جوجل إتمام التحقق عبر المتصفح الآمن. يرجى تحديث التطبيق أو المحاولة مجدداً.';
+      case 'auth/account-exists-with-different-credential':
+        return 'يوجد حساب مسجّل بهذا البريد بطريقة دخول أخرى. يرجى الدخول بحساب جوجل أو استعادة كلمة المرور.';
+      case 'auth/network-request-failed':
+        return 'تعذّر الاتصال بالإنترنت. يرجى التحقق من الشبكة والمحاولة مرة أخرى.';
+      case 'auth/user-disabled':
+        return 'تم إيقاف هذا الحساب مؤقتاً. يرجى التواصل مع الإدارة.';
       case 'auth/too-many-requests':
         return 'محاولات كثيرة متتالية؛ يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.';
       case 'auth/operation-not-allowed':
-        return 'خيار الدخول بالبريد وكلمة المرور لم يُفعّل بعد من لوحة تحكم Firebase. يمكنك الدخول بحساب Google مباشرة الآن، أو تفعيل Email/Password من Authentication > Sign-in method.';
+        return 'طريقة الدخول هذه غير مفعّلة حالياً. يمكنك الدخول بحساب جوجل مباشرة.';
+      case 'auth/native-auth-cancelled':
+        return 'لم يكتمل تسجيل الدخول عبر المتصفح. يمكنك الضغط مجدداً لإتمام الدخول بحساب جوجل.';
       default:
-        return 'تعذّر إتمام العملية حالياً. يرجى التحقق من الاتصال والمحاولة مجدداً.';
+        return 'تعذّر إتمام تسجيل الدخول حالياً. يرجى التحقق من الاتصال والمحاولة مجدداً.';
     }
   }
 
@@ -126,23 +254,34 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Incorrect email address or password.';
+      return 'Incorrect email or password. If you originally signed up with Google, tap "Continue with Google" or use "Reset Password" to set a password.';
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in or resetting your password.';
+      return 'An account with this email already exists. Try signing in with Google or resetting your password.';
     case 'auth/weak-password':
       return 'Password is too weak. Please choose at least 6 characters.';
     case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
+      return 'Please enter a valid email address without spaces.';
     case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
       return 'Google sign-in popup was closed before completing.';
     case 'auth/popup-blocked':
       return 'Your browser blocked the sign-in popup. Please allow popups and try again.';
+    case 'auth/unauthorized-domain':
+      return 'Google sign-in requires completing verification in the secure browser. Please try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method.';
+    case 'auth/network-request-failed':
+      return 'Network error. Please check your internet connection and try again.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not yet enabled in Firebase Console. You can sign in with Google right now, or enable Email/Password under Authentication > Sign-in method.';
+      return 'This sign-in method is currently unavailable. Please continue with Google.';
+    case 'auth/native-auth-cancelled':
+      return 'Browser sign-in was not completed. Please try again.';
     default:
-      return 'Could not complete the request. Please check your connection and try again.';
+      return 'Could not complete sign-in right now. Please check your connection and try again.';
   }
 }
 
@@ -292,6 +431,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    // Handle any web redirect sign-in result seamlessly
+    getRedirectResult(auth).catch(() => {
+      // ignore if no redirect was pending
+    });
+
+    // Handle any pending Android deep-link Google OAuth callback (even after cold restart)
+    if (isNativeAndroidApk()) {
+      void consumePendingNativeAuthCallback()
+        .then((url) => {
+          if (url) return completeNativeGoogleCallbackUrl(url);
+          return false;
+        })
+        .catch(() => {
+          // ignore stale callbacks on boot
+        });
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
@@ -310,16 +466,147 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [hydrateMemberData]);
 
   const signInWithGoogle = useCallback(async () => {
+    // 1. Native Android APK: run real Google OAuth in Android Chrome -> return signed Google id_token via alzahid://auth-callback
+    if (isNativeAndroidApk()) {
+      const nonce = createAuthNonce();
+      savePendingNativeNonce(nonce);
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}`;
+      const opened = await openNativeExternalAuthUrl(bridgeUrl);
+      if (!opened) {
+        clearPendingNativeNonce();
+        const err = new Error('auth/popup-blocked') as Error & { code?: string };
+        err.code = 'auth/popup-blocked';
+        throw err;
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const cleanups: Array<() => void> = [];
+        const finish = (err?: unknown) => {
+          if (settled) return;
+          settled = true;
+          for (const fn of cleanups) {
+            try {
+              fn();
+            } catch {
+              // ignore
+            }
+          }
+          if (err) reject(err);
+          else resolve();
+        };
+
+        const tryConsumeCallback = async (explicitUrl?: string) => {
+          if (settled) return;
+          try {
+            const url = explicitUrl || (await consumePendingNativeAuthCallback());
+            if (!url) return;
+            const handled = await completeNativeGoogleCallbackUrl(url);
+            if (handled) finish();
+          } catch (err) {
+            finish(err);
+          }
+        };
+
+        const timeoutId = window.setTimeout(() => {
+          const err = new Error('auth/native-auth-cancelled') as Error & { code?: string };
+          err.code = 'auth/native-auth-cancelled';
+          finish(err);
+        }, 5 * 60 * 1000);
+        cleanups.push(() => window.clearTimeout(timeoutId));
+
+        // Poll lightly while waiting + listen to Capacitor App events for instant return
+        const pollId = window.setInterval(() => {
+          void tryConsumeCallback();
+        }, 700);
+        cleanups.push(() => window.clearInterval(pollId));
+
+        void import('@capacitor/app')
+          .then(async ({ App }) => {
+            if (settled) return;
+            const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
+              if (url && url.startsWith('alzahid://auth-callback')) {
+                void tryConsumeCallback(url);
+              }
+            });
+            const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+              if (isActive) {
+                void tryConsumeCallback();
+              }
+            });
+            cleanups.push(() => {
+              void urlHandle.remove();
+              void stateHandle.remove();
+            });
+          })
+          .catch(() => {
+            // Polling fallback remains active
+          });
+      });
+      return;
+    }
+
+    // 2. Desktop Electron App running on 127.0.0.1: run Google OAuth in real system browser -> local callback
+    const desktop = getDesktopBridge();
+    if (
+      desktop &&
+      typeof desktop.getLocalPort === 'function' &&
+      typeof desktop.openExternalAuth === 'function' &&
+      typeof desktop.onNativeAuthCallback === 'function' &&
+      (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+    ) {
+      const port = await desktop.getLocalPort();
+      const nonce = createAuthNonce();
+      savePendingNativeNonce(nonce);
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=desktop&port=${encodeURIComponent(String(port))}&nonce=${encodeURIComponent(nonce)}`;
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        let unsub: (() => void) | null = null;
+        const finish = (err?: unknown) => {
+          if (settled) return;
+          settled = true;
+          if (unsub) {
+            try {
+              unsub();
+            } catch {
+              // ignore
+            }
+          }
+          window.clearTimeout(timeoutId);
+          if (err) reject(err);
+          else resolve();
+        };
+
+        const timeoutId = window.setTimeout(() => {
+          const err = new Error('auth/native-auth-cancelled') as Error & { code?: string };
+          err.code = 'auth/native-auth-cancelled';
+          finish(err);
+        }, 5 * 60 * 1000);
+
+        unsub = desktop.onNativeAuthCallback!((callbackUrl) => {
+          void completeNativeGoogleCallbackUrl(callbackUrl)
+            .then((ok) => {
+              if (ok) finish();
+            })
+            .catch((err) => finish(err));
+        });
+
+        void desktop.openExternalAuth!(bridgeUrl).catch((err) => finish(err));
+      });
+      return;
+    }
+
+    // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup
     await signInWithPopup(auth, googleProvider);
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    await signInWithEmailAndPassword(auth, normalizeEmailInput(email), password);
   }, []);
 
   const signUpWithEmail = useCallback(
     async (displayName: string, email: string, password: string) => {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const cred = await createUserWithEmailAndPassword(auth, normalizeEmailInput(email), password);
       const cleanName = displayName.trim().slice(0, 100);
       if (cleanName) {
         await updateProfile(cred.user, { displayName: cleanName });
@@ -330,7 +617,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const resetPassword = useCallback(async (email: string) => {
-    await sendPasswordResetEmail(auth, email.trim());
+    await sendPasswordResetEmail(auth, normalizeEmailInput(email));
   }, []);
 
   const resendVerification = useCallback(async () => {

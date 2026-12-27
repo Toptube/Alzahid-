@@ -1,9 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   getAuth,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
   setPersistence,
+  type Auth,
 } from 'firebase/auth';
 import {
   doc,
@@ -43,11 +47,23 @@ function createPersistentFirestore(): Firestore {
   }
 }
 
+function createReliableAuth(): Auth {
+  try {
+    return initializeAuth(firebaseApp, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    const fallbackAuth = getAuth(firebaseApp);
+    setPersistence(fallbackAuth, browserLocalPersistence).catch(() => {
+      // Fallback safely if browser storage is restricted
+    });
+    return fallbackAuth;
+  }
+}
+
 export const db = createPersistentFirestore();
-export const auth = getAuth(firebaseApp);
-setPersistence(auth, browserLocalPersistence).catch(() => {
-  // Fallback safely if browser storage is restricted
-});
+export const auth = createReliableAuth();
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

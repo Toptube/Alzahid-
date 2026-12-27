@@ -51,6 +51,7 @@ const MIME_TYPES = {
 let mainWindow = null;
 let tray = null;
 let localServer = null;
+let localServerPort = PREFERRED_PORT;
 let isQuitting = false;
 
 if (process.platform === 'win32') {
@@ -101,6 +102,48 @@ function startLocalStaticServer() {
       try {
         const parsedUrl = new URL(req.url || '/', 'http://127.0.0.1');
         let decodedPath = decodeURIComponent(parsedUrl.pathname);
+
+        // Local callback page receiving Google OAuth fragment tokens from external browser
+        if (decodedPath === '/__native_auth_callback') {
+          const html = `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تطبيق الزاهد — إتمام تسجيل الدخول</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071E22;color:#F5EFE2;font-family:system-ui,sans-serif;text-align:center;padding:24px}.card{max-width:420px;border:1px solid rgba(200,155,60,.45);background:#0B2C2D;border-radius:20px;padding:28px}</style>
+</head><body><div class="card"><h2 id="t">جارٍ إتمام تسجيل الدخول...</h2><p id="p">سيتم توجيهك تلقائياً إلى تطبيق الزاهد.</p></div>
+<script>
+fetch('/__native_auth_complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:window.location.href})})
+.then(function(){document.getElementById('t').textContent='تم تسجيل الدخول بنجاح';document.getElementById('p').textContent='يمكنك إغلاق هذه الصفحة والعودة إلى تطبيق الزاهد.';setTimeout(function(){window.close();},1200);})
+.catch(function(){document.getElementById('t').textContent='تم التحقق';document.getElementById('p').textContent='يرجى العودة إلى نافذة تطبيق الزاهد.';});
+</script></body></html>`;
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(html);
+          return;
+        }
+
+        if (decodedPath === '/__native_auth_complete' && req.method === 'POST') {
+          let body = '';
+          req.on('data', (chunk) => {
+            if (body.length < 16384) body += chunk.toString('utf8');
+          });
+          req.on('end', () => {
+            try {
+              const payload = JSON.parse(body || '{}');
+              const callbackUrl = typeof payload.url === 'string' ? payload.url : '';
+              if (callbackUrl && callbackUrl.includes('__native_auth_callback') && mainWindow) {
+                mainWindow.webContents.send('zahed:native-auth-callback', callbackUrl);
+                if (mainWindow.isMinimized()) mainWindow.restore();
+                mainWindow.show();
+                mainWindow.focus();
+              }
+            } catch {
+              // ignore malformed callback body
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end('{"ok":true}');
+          });
+          return;
+        }
+
         if (decodedPath === '/' || decodedPath === '') {
           decodedPath = '/index.html';
         }
@@ -296,8 +339,23 @@ app.whenReady().then(async () => {
     return true;
   });
 
+  ipcMain.handle('zahed:get-local-port', () => localServerPort);
+
+  ipcMain.handle('zahed:open-external-auth', async (_event, url) => {
+    if (typeof url !== 'string' || !url.startsWith('https://')) {
+      return false;
+    }
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
   const started = await startLocalStaticServer();
   localServer = started.server;
+  localServerPort = started.port;
   const offlineFallbackUrl = `http://127.0.0.1:${started.port}/`;
   const envUrl = (process.env.LIVE_APP_URL || '').trim();
   const startUrl =

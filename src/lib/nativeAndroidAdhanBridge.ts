@@ -67,6 +67,8 @@ interface ZahedNativePluginInterface {
   showFloatingJewel(): Promise<{ ok: boolean; needsPermission?: boolean }>;
   hideFloatingJewel(): Promise<{ ok: boolean }>;
   consumePendingRoute(): Promise<{ route: string }>;
+  openExternalAuthUrl(opts: { url: string }): Promise<{ ok: boolean }>;
+  consumePendingAuthCallback(): Promise<{ url: string }>;
 }
 
 const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
@@ -197,6 +199,26 @@ export async function consumePendingNativeRoute(): Promise<string> {
   try {
     const res = await ZahedNative.consumePendingRoute();
     return typeof res?.route === 'string' ? res.route.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+export async function openNativeExternalAuthUrl(url: string): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.openExternalAuthUrl({ url });
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function consumePendingNativeAuthCallback(): Promise<string> {
+  if (!isNativeAndroidApk()) return '';
+  try {
+    const res = await ZahedNative.consumePendingAuthCallback();
+    return typeof res?.url === 'string' ? res.url.trim() : '';
   } catch {
     return '';
   }

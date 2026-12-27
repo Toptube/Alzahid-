@@ -84,17 +84,30 @@ function patchAndroidManifest() {
     xml = xml.replace('</application>', `${SERVICE_AND_RECEIVER_XML}\n    </application>`);
   }
 
+  // Deep link for secure Chrome -> Android APK Google Sign-In callback (alzahid://auth-callback)
+  if (!xml.includes('android:scheme="alzahid"')) {
+    const authDeepLinkFilter = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="alzahid" android:host="auth-callback" />
+            </intent-filter>
+        </activity>`;
+    xml = xml.replace('</activity>', authDeepLinkFilter);
+  }
+
   fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');
   console.log(
-    `[Al-Zahid APK] AndroidManifest.xml updated (${missingTags.length} permissions + single unified service & boot receiver).`
+    `[Al-Zahid APK] AndroidManifest.xml updated (${missingTags.length} permissions + single unified service + auth deep link & boot receiver).`
   );
 }
 
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 270 + runNum : 270;
-  const versionName = `2.7.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 280 + runNum : 280;
+  const versionName = `2.8.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -2262,6 +2275,44 @@ public class ZahedNativePlugin extends Plugin {
         }
         call.resolve(new JSObject().put("route", route != null ? route : ""));
     }
+
+    @PluginMethod
+    public void openExternalAuthUrl(PluginCall call) {
+        String url = call.getString("url", "");
+        if (url == null || !url.startsWith("https://")) {
+            call.resolve(new JSObject().put("ok", false));
+            return;
+        }
+        Context ctx = getContext();
+        try {
+            Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            chromeIntent.setPackage("com.android.chrome");
+            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(chromeIntent);
+            call.resolve(new JSObject().put("ok", true));
+            return;
+        } catch (Exception ignored) {
+            // Fall back to default system browser if Chrome is unavailable
+        }
+        try {
+            Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(fallbackIntent);
+            call.resolve(new JSObject().put("ok", true));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false));
+        }
+    }
+
+    @PluginMethod
+    public void consumePendingAuthCallback(PluginCall call) {
+        SharedPreferences prefs = getPrefs();
+        String url = prefs.getString("pending_auth_callback", "");
+        if (url != null && !url.isEmpty()) {
+            prefs.edit().remove("pending_auth_callback").commit();
+        }
+        call.resolve(new JSObject().put("url", url != null ? url : ""));
+    }
 }
 `;
 
@@ -2448,10 +2499,14 @@ public class MainActivity extends BridgeActivity {
 
     private void captureShortcutRoute(Intent intent) {
         if (intent == null) return;
+        SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
         String route = intent.getStringExtra("zahed_route");
         if (route != null && !route.isEmpty()) {
-            SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
             prefs.edit().putString("pending_route", route).commit();
+        }
+        Uri data = intent.getData();
+        if (data != null && "alzahid".equalsIgnoreCase(data.getScheme()) && "auth-callback".equalsIgnoreCase(data.getHost())) {
+            prefs.edit().putString("pending_auth_callback", data.toString()).commit();
         }
     }
 }

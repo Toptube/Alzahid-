@@ -98,12 +98,13 @@ export function openWelcomeAuthModal(mode: 'login' | 'signup' = 'login'): void {
 
 export const WelcomeAuthModal: React.FC = () => {
   const { lang, locale, route } = useApp();
-  const { authReady, user, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const { authReady, user, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
+    useAuth();
   const isAr = lang === 'ar';
   const reminderCopy = GUEST_REMINDER_COPY_9[locale] || GUEST_REMINDER_COPY_9.en;
 
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'reset'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +112,7 @@ export const WelcomeAuthModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [bioLoading, setBioLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Device biometric status & simple grey-to-green opt-in toggle
   const [bioSupported, setBioSupported] = useState(false);
@@ -261,8 +263,29 @@ export const WelcomeAuthModal: React.FC = () => {
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || password.length < 6) {
+    if (!trimmedEmail) {
+      setError(isAr ? 'يرجى إدخال البريد الإلكتروني.' : 'Please enter your email address.');
+      return;
+    }
+    if (mode === 'reset') {
+      setLoading(true);
+      try {
+        await resetPassword(trimmedEmail);
+        setSuccessMsg(
+          isAr
+            ? 'تم إرسال رابط تعيين أو استعادة كلمة المرور إلى بريدك الإلكتروني. افحص البريد الوارد أو الرسائل غير المرغوب فيها.'
+            : 'A password reset link has been sent to your email. Please check your inbox or spam folder.'
+        );
+      } catch (err) {
+        setError(mapAuthErrorMessage(err, lang));
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    if (password.length < 6) {
       setError(
         isAr
           ? 'يرجى إدخال البريد الإلكتروني وكلمة مرور من ٦ أحرف على الأقل.'
@@ -475,36 +498,53 @@ export const WelcomeAuthModal: React.FC = () => {
               </button>
 
               {/* Compact Mode Switcher */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('login');
                     setError(null);
+                    setSuccessMsg(null);
                   }}
-                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     mode === 'login'
                       ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'تسجيل الدخول' : 'Sign In'}</span>
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isAr ? 'دخول' : 'Sign In'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setMode('signup');
                     setError(null);
+                    setSuccessMsg(null);
                   }}
-                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     mode === 'signup'
                       ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="w-3.5 h-3.5 shrink-0" />
                   <span>{isAr ? 'حساب جديد' : 'Sign Up'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('reset');
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className={`h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    mode === 'reset'
+                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>{isAr ? 'نسيت الكلمة؟' : 'Reset'}</span>
                 </button>
               </div>
 
@@ -514,6 +554,15 @@ export const WelcomeAuthModal: React.FC = () => {
                   className="rounded-xl border border-[var(--status-alert)]/40 bg-[var(--bg-canvas)] px-3 py-2.5 text-xs text-[var(--status-alert)] leading-relaxed"
                 >
                   {error}
+                </div>
+              )}
+
+              {successMsg && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[var(--status-approved)]/40 bg-[var(--bg-canvas)] px-3 py-2.5 text-xs text-[var(--status-approved)] leading-relaxed"
+                >
+                  {successMsg}
                 </div>
               )}
 
@@ -541,28 +590,30 @@ export const WelcomeAuthModal: React.FC = () => {
                   className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none text-start"
                 />
 
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={isAr ? 'كلمة المرور' : 'Password'}
-                    className="w-full h-11 ps-3.5 pe-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide' : 'Show'}
-                    className="w-9 h-9 absolute top-1/2 -translate-y-1/2 end-1 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+                {mode !== 'reset' && (
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={isAr ? 'كلمة المرور' : 'Password'}
+                      className="w-full h-11 ps-3.5 pe-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide' : 'Show'}
+                      className="w-9 h-9 absolute top-1/2 -translate-y-1/2 end-1 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                )}
 
                 {/* Simple Grey-to-Green Biometric Toggle Switch */}
-                {bioSupported && (
+                {bioSupported && mode !== 'reset' && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70">
                     <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
                       <Fingerprint
@@ -607,9 +658,13 @@ export const WelcomeAuthModal: React.FC = () => {
                       ? isAr
                         ? 'إنشاء الحساب'
                         : 'Create Account'
-                      : isAr
-                        ? 'دخول'
-                        : 'Sign In'}
+                      : mode === 'reset'
+                        ? isAr
+                          ? 'إرسال رابط تعيين كلمة المرور'
+                          : 'Send Password Reset Link'
+                        : isAr
+                          ? 'دخول'
+                          : 'Sign In'}
                   </span>
                 </button>
               </form>

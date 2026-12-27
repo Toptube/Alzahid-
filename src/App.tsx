@@ -28,6 +28,10 @@ import {
 } from './lib/globalAudioCoordinator';
 import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
+import {
+  getNativeAuthBridgeParams,
+  NativeAuthBridgePage,
+} from './components/account/NativeAuthBridgePage';
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
@@ -296,6 +300,15 @@ const DeferredBootModals: React.FC = () => {
 };
 
 export default function App() {
+  const nativeAuthBridge = getNativeAuthBridgeParams();
+  if (nativeAuthBridge) {
+    return (
+      <ErrorBoundary>
+        <NativeAuthBridgePage params={nativeAuthBridge} />
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <AuthProvider>
