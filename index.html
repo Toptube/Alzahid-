@@ -325,11 +325,25 @@
               });
             }
 
-            // Detect early fatal boot errors (e.g. broken chunk/SW cache) so splash never spins forever
+            // Detect early fatal boot errors (e.g. stale post-deploy chunk hash on GitHub Pages):
+            // Auto-recover silently ONCE when online; fall back to manual recovery buttons if it persists.
             window.addEventListener('error', function (ev) {
               if (window.__ZAHED_BOOTED__) return;
               var target = ev && ev.target;
               if (target && target.tagName === 'SCRIPT') {
+                var onlineNow = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+                var canAutoHeal = false;
+                try {
+                  var lastHeal = Number(sessionStorage.getItem('zahed_boot_auto_heal_at') || '0');
+                  if (onlineNow && (!lastHeal || Date.now() - lastHeal > 30000)) {
+                    sessionStorage.setItem('zahed_boot_auto_heal_at', String(Date.now()));
+                    canAutoHeal = true;
+                  }
+                } catch (e) {}
+                if (canAutoHeal) {
+                  performSafeBootReload(false);
+                  return;
+                }
                 revealBootRecovery(
                   'تعذّر تحميل ملفات التشغيل — اضغط لإعادة المحاولة',
                   'Could not load startup files — tap to retry'

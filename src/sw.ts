@@ -13,8 +13,8 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v9';
-const CHUNKS_CACHE = 'zahed-route-chunks-v7';
+const SHELL_CACHE = 'zahed-app-shell-v10';
+const CHUNKS_CACHE = 'zahed-route-chunks-v8';
 const DEV_MODULES_CACHE = 'zahed-dev-modules-v7';
 const MEDIA_CACHE = 'zahed-media-cache-v1';
 const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
@@ -447,7 +447,12 @@ async function handleNavigateRequest(request: Request): Promise<Response> {
   }
 
   try {
-    const networkRes = await fetchWithTimeout(request, 5000);
+    const freshNavReq = new Request(request.url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-cache',
+    });
+    const networkRes = await fetchWithTimeout(freshNavReq, 8500);
     const bodyText = await networkRes.clone().text();
     if (isValidAppHtml(networkRes, bodyText)) {
       const cleanRes = buildCleanHtmlResponse(bodyText, networkRes);

@@ -46,8 +46,7 @@ export default defineConfig(({command}) => {
           globIgnores: ['**/vendor-xlsx-*.js'],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Syncs Firebase SW config from firebase-applet-config.json, generates dist/404.html SPA fallback, and stamps dist/version.json.
@@ -137,6 +136,8 @@ export default defineConfig(({command}) => {
       },
     },
     server: {
+      // Allow AI Studio preview and reverse-proxy Host headers (Vite 8 blocks non-localhost hosts by default)
+      allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

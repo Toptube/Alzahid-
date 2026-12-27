@@ -3641,6 +3641,7 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
         viteInstance = await createViteServer({
           server: {
             middlewareMode: true,
+            allowedHosts: true,
             hmr: disableHmr ? false : undefined,
             watch: disableHmr ? null : undefined,
           },
@@ -3736,7 +3737,18 @@ export class ErrorOverlay {}
           .send(NO_HMR_VITE_CLIENT);
         return;
       }
-      if (req.path === '/sw.js' || req.path === '/dev-sw.js') {
+      if (req.path === '/dev-sw.js') {
+        res
+          .status(200)
+          .setHeader('Content-Type', 'application/javascript; charset=utf-8')
+          .setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+          .setHeader('Service-Worker-Allowed', '/')
+          .send(
+            `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>{e.waitUntil((async()=>{try{const ks=await caches.keys();await Promise.all(ks.filter((k)=>k.startsWith('zahed-dev-modules-')||k.startsWith('zahed-app-shell-')).map((k)=>caches.delete(k)));}catch{}try{await self.registration.unregister();}catch{}})());});`
+          );
+        return;
+      }
+      if (req.path === '/sw.js') {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Service-Worker-Allowed', '/');
       }

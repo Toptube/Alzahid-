@@ -1754,7 +1754,7 @@ public class ZahedBackgroundAudioService extends Service {
         topRow.addView(radioTitleView, titleLp);
 
         // Open Main Radio screen inside the app (clear vector Radio icon)
-        CapsuleIconView openRadioBtn = new CapsuleIconView(this, CapsuleIconView.ICON_RADIO, Color.parseColor("#FDE68A"));
+        CapsuleIconView openRadioBtn = new CapsuleIconView(this, CapsuleIconView.ICON_RADIO, Color.parseColor("#FDE68A"), dp(2));
         GradientDrawable radioBtnBg = new GradientDrawable();
         radioBtnBg.setCornerRadius(dp(9));
         radioBtnBg.setColor(Color.parseColor("#2E10B981"));

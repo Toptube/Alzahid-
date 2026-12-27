@@ -32,6 +32,8 @@ function getCurrentEmbeddedBuildId(): string {
 
 // Caches that store app-shell, route chunks & user offline assets — NEVER wiped on refresh!
 const PRESERVED_CACHE_NAMES = new Set<string>([
+  'zahed-app-shell-v10',
+  'zahed-route-chunks-v8',
   'zahed-app-shell-v9',
   'zahed-route-chunks-v7',
   'zahed-dev-modules-v7',

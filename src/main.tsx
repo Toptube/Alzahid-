@@ -29,17 +29,46 @@ try {
 
 // Register Service Worker & background helpers AFTER first paint so startup is instant
 const bootBackgroundServices = () => {
-  try {
-    registerSW({
-      immediate: true,
-      onRegisteredSW(_swUrl, registration) {
-        if (registration && typeof navigator !== 'undefined' && navigator.onLine) {
-          void registration.update().catch(() => {});
-        }
-      },
-    });
-  } catch {
-    // Gracefully ignore in restricted contexts without Service Worker support
+  if (import.meta.env.PROD) {
+    try {
+      registerSW({
+        immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+          if (registration && typeof navigator !== 'undefined' && navigator.onLine) {
+            void registration.update().catch(() => {});
+          }
+        },
+      });
+    } catch {
+      // Gracefully ignore in restricted contexts without Service Worker support
+    }
+  } else if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+    // Clean up any stale dev-mode Service Worker from earlier sessions so Vite preview loads fresh modules instantly
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) =>
+        Promise.all(
+          regs
+            .filter((r) => {
+              const url = r.active?.scriptURL || r.installing?.scriptURL || r.waiting?.scriptURL || '';
+              return url.includes('dev-sw') || url.includes('/sw.js');
+            })
+            .map((r) => r.unregister().catch(() => false))
+        )
+      )
+      .catch(() => {});
+    if ('caches' in window) {
+      void caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith('zahed-dev-modules-') || k.startsWith('zahed-app-shell-'))
+              .map((k) => caches.delete(k).catch(() => false))
+          )
+        )
+        .catch(() => {});
+    }
   }
   initAutoAppUpdater();
   initBackgroundWorkersOnBoot();
