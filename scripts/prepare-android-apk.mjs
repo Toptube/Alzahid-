@@ -123,11 +123,31 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 360 + runNum : 360;
-  const versionName = `2.16.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 370 + runNum : 370;
+  const versionName = `2.17.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+
+  // Pin deterministic signingConfigs.debug keystore path so in-place APK upgrades NEVER conflict
+  // across runner images or ANDROID_USER_HOME differences.
+  if (!gradle.includes('alzahid-pinned-debug-signing')) {
+    const signingBlock = `    // alzahid-pinned-debug-signing
+    signingConfigs {
+        debug {
+            def pinnedKs = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            if (pinnedKs.exists()) {
+                storeFile pinnedKs
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
+`;
+    gradle = gradle.replace(/android\s*\{/, `android {\n${signingBlock}`);
+  }
+
   if (!gradle.includes('androidx.browser:browser')) {
     gradle = gradle.replace(
       /dependencies\s*\{/,
@@ -135,7 +155,7 @@ function patchAppVersionGradle() {
     );
   }
   fs.writeFileSync(APP_GRADLE, gradle, 'utf8');
-  console.log(`[Al-Zahid APK] Updated Android versionCode=${versionCode}, versionName=${versionName} (+ Chrome Custom Tabs).`);
+  console.log(`[Al-Zahid APK] Updated Android versionCode=${versionCode}, versionName=${versionName} (+ Chrome Custom Tabs + pinned signing).`);
 }
 
 function patchArabicStrings() {
@@ -1810,7 +1830,7 @@ public class ZahedBackgroundAudioService extends Service {
         card.setBackground(cardBg);
         card.setElevation(dp(16));
 
-        // Top Bar: Surah Title + Font Zoom + Expand/Shrink + Full App + Working Close X
+        // Top Bar: Surah Title + Font Zoom + Clear Expand/Shrink (NEVER leaves overlay) + Working Close X
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1833,14 +1853,30 @@ public class ZahedBackgroundAudioService extends Service {
             getPrefs().edit().putFloat("native_mushaf_font_sp", mushafFontSp).commit();
             if (mushafBodyView != null) mushafBodyView.setTextSize(mushafFontSp);
         }));
-        topRow.addView(makeMiniBadgeBtn(mushafExpanded ? "⤡" : "⤢", "#40D4AF37", "#FDE68A", () -> {
+
+        TextView expandBtn = new TextView(this);
+        expandBtn.setText(mushafExpanded ? "تصغير" : "تكبير");
+        expandBtn.setTextColor(Color.parseColor("#071E22"));
+        expandBtn.setTextSize(11f);
+        expandBtn.setTypeface(null, Typeface.BOLD);
+        expandBtn.setGravity(Gravity.CENTER);
+        expandBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable expBg = new GradientDrawable();
+        expBg.setCornerRadius(dp(9));
+        expBg.setColor(Color.parseColor("#D4AF37"));
+        expandBtn.setBackground(expBg);
+        LinearLayout.LayoutParams expLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(30)
+        );
+        expLp.setMarginStart(dp(5));
+        expandBtn.setLayoutParams(expLp);
+        expandBtn.setOnClickListener(v -> {
             mushafExpanded = !mushafExpanded;
             openNativeMushafCard();
-        }));
-        topRow.addView(makeMiniBadgeBtn("↗", "#26FFFFFF", "#F2D68A", () -> {
-            closeCapsuleAndMenu();
-            launchAppAtRoute("/quran/mushaf");
-        }));
+        });
+        topRow.addView(expandBtn);
+
         topRow.addView(makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
             mushafExpanded = false;
             closeSubCardOnly();

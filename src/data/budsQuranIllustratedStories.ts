@@ -1,5 +1,11 @@
 import type { AppLocale } from '../i18n/languages';
 import { KIDS_ILLUSTRATED_QURAN_STORIES_PART2 } from './budsQuranIllustratedStoriesPart2';
+import budsStoryCaveImg from '../assets/images/buds_story_cave_1797441512481.jpg';
+import budsStoryElephantImg from '../assets/images/buds_story_elephant_1797441511827.jpg';
+import budsStoryAntHoopoeImg from '../assets/images/buds_story_ant_hoopoe_1797441514691.jpg';
+import budsStoryWhaleSeaImg from '../assets/images/buds_story_whale_sea_1797441514395.jpg';
+import budsStoryTwoGardensImg from '../assets/images/buds_story_two_gardens_1797441515581.jpg';
+import budsStorySabaCityImg from '../assets/images/buds_story_saba_city_1797441515653.jpg';
 
 export type KidsAgeBand = 'all' | '4-7' | '7-10' | '10-13';
 
@@ -315,7 +321,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 1,
     ageGroup: '7-10',
     readMinutes: 4,
-    imageUrl: '/src/assets/images/buds_story_cave_1797441512481.jpg',
+    imageUrl: budsStoryCaveImg,
     title: {
       ar: 'فتية الكهف وكلبهم الوفيّ',
       en: 'The Brave Youths of the Cave & Their Loyal Dog',
@@ -395,7 +401,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 2,
     ageGroup: '4-7',
     readMinutes: 3,
-    imageUrl: '/src/assets/images/buds_story_elephant_1797441511827.jpg',
+    imageUrl: budsStoryElephantImg,
     title: {
       ar: 'أصحاب الفيل والطير الأبابيل وحماية الكعبة',
       en: 'The Army of the Elephant & the Protective Birds of Makkah',
@@ -475,7 +481,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 3,
     ageGroup: '4-7',
     readMinutes: 4,
-    imageUrl: '/src/assets/images/buds_story_ant_hoopoe_1797441514691.jpg',
+    imageUrl: budsStoryAntHoopoeImg,
     title: {
       ar: 'النملة الذكية والهدهد الأمين مع سيدنا سليمان',
       en: 'The Clever Ant & the Honest Hoopoe With Prophet Sulayman',
@@ -555,7 +561,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 4,
     ageGroup: '4-7',
     readMinutes: 3,
-    imageUrl: '/src/assets/images/buds_story_whale_sea_1797441514395.jpg',
+    imageUrl: budsStoryWhaleSeaImg,
     title: {
       ar: 'الحوت الكبير ودعاء الأمل في البحر',
       en: 'The Gentle Giant Whale & the Prayer of Hope at Sea',
@@ -635,7 +641,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 5,
     ageGroup: '7-10',
     readMinutes: 4,
-    imageUrl: '/src/assets/images/buds_story_two_gardens_1797441515581.jpg',
+    imageUrl: budsStoryTwoGardensImg,
     title: {
       ar: 'صاحب الجنتين ودرس «ما شاء الله لا قوة إلا بالله»',
       en: 'The Owner of Two Gardens & the Secret of Gratitude',
@@ -715,7 +721,7 @@ export const KIDS_ILLUSTRATED_QURAN_STORIES: KidsIllustratedQuranStory[] = [
     order: 6,
     ageGroup: '10-13',
     readMinutes: 4,
-    imageUrl: '/src/assets/images/buds_story_saba_city_1797441515653.jpg',
+    imageUrl: budsStorySabaCityImg,
     title: {
       ar: 'ذو القرنين وبناء السدّ العظيم للخير والعمران',
       en: 'Dhul-Qarnayn & Building the Great Barrier of Justice',

@@ -5,8 +5,27 @@ import './index.css';
 import {initAutoAppUpdater} from './lib/appUpdateManager';
 import {initBackgroundWorkersOnBoot} from './lib/backgroundWorkerService';
 
-(window as unknown as { __ZAHED_BOOTED__?: boolean }).__ZAHED_BOOTED__ = true;
-createRoot(document.getElementById('root')!).render(<App />);
+const win = window as unknown as {
+  __ZAHED_BOOTED__?: boolean;
+  __ZAHED_REVEAL_BOOT_RECOVERY__?: (ar: string, en: string) => void;
+};
+
+try {
+  const rootEl = document.getElementById('root');
+  if (!rootEl) {
+    throw new Error('Missing #root container');
+  }
+  createRoot(rootEl).render(<App />);
+  window.requestAnimationFrame(() => {
+    win.__ZAHED_BOOTED__ = true;
+  });
+} catch (err) {
+  console.error('[Al-Zahid] Boot mount failed:', err);
+  win.__ZAHED_REVEAL_BOOT_RECOVERY__?.(
+    'تعذّر تشغيل التطبيق — اضغط لإعادة المحاولة أو مسح الذاكرة المؤقتة',
+    'App startup failed — tap to retry or clear cache'
+  );
+}
 
 // Register Service Worker & background helpers AFTER first paint so startup is instant
 const bootBackgroundServices = () => {

@@ -11,6 +11,8 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { registerYaqeenAtlasRoutes } from './server-yaqeen-routes.ts';
 import { callTaygosJsonFallback, registerRafiqiAiRoutes } from './server-rafiqi-ai.ts';
 import { registerPrayerPushRoutes } from './server-push-routes.ts';
+import { createApiGuardMiddleware } from './server/apiGuard.ts';
+import { checkFfmpegAvailability, isFfmpegAvailable } from './server/ffmpegCheck.ts';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Al-Zahid] Unhandled rejection:', reason instanceof Error ? reason.message : reason);
@@ -788,6 +790,9 @@ function captureStreamPcm(
   offsetSec: number,
   durationSec = 5
 ): Promise<Float32Array> {
+  if (!isFfmpegAvailable()) {
+    return Promise.reject(new Error('FFMPEG_UNAVAILABLE'));
+  }
   return new Promise((resolve, reject) => {
     const args: string[] = ['-nostdin', '-loglevel', 'error'];
     if (offsetSec > 0) {
@@ -842,6 +847,9 @@ function captureStreamPcm(
 }
 
 function decodeBufferToPcm(audioBuffer: Buffer): Promise<Float32Array> {
+  if (!isFfmpegAvailable()) {
+    return Promise.reject(new Error('FFMPEG_UNAVAILABLE'));
+  }
   return new Promise((resolve, reject) => {
     const args = [
       '-loglevel',
@@ -1874,7 +1882,7 @@ async function startServer() {
 
   // Security Shield 1: Block direct HTTP access to dotfiles, local secret stores, and server source files
   const BLOCKED_SERVER_PATHS_RE =
-    /^\/(?:server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts|capacitor\.config\.json|scripts\/|android\/|desktop\/)/i;
+    /^\/(?:server\/|server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts|capacitor\.config\.json|scripts\/|android\/|desktop\/)/i;
   app.use((req, res, next) => {
     let decodedPath = req.path;
     try {
@@ -1916,52 +1924,8 @@ async function startServer() {
     next();
   });
 
-  // Security Shield 3: Per-IP API Rate Limiter (prevents bots from draining AI/TTS/Push quotas)
-  const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
-  const RATE_WINDOW_MS = 60_000;
-  const EXPENSIVE_API_RE =
-    /^\/api\/(?:rafiqi-chat|rafiqi-understand|translate-batch|quran\/verse-meaning|quran\/recitation-audit|transcribe-stream|verify-recitation)/;
-  const MEDIUM_API_RE =
-    /^\/api\/(?:tts|reverse-geocode|push\/subscribe|push\/unsubscribe)/;
-
-  app.use('/api', (req, res, next) => {
-    if (req.path === '/health') {
-      next();
-      return;
-    }
-    const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
-    const fullPath = req.originalUrl.split('?')[0] || req.path;
-    const tier = EXPENSIVE_API_RE.test(fullPath)
-      ? 'ai'
-      : MEDIUM_API_RE.test(fullPath)
-        ? 'med'
-        : 'gen';
-    const maxReq = tier === 'ai' ? 45 : tier === 'med' ? 40 : 180;
-    const key = `${tier}:${clientIp}`;
-    const now = Date.now();
-
-    if (apiRateBuckets.size > 5000) {
-      for (const [k, v] of apiRateBuckets.entries()) {
-        if (v.resetAt <= now) apiRateBuckets.delete(k);
-      }
-      if (apiRateBuckets.size > 5000) apiRateBuckets.clear();
-    }
-
-    const bucket = apiRateBuckets.get(key);
-    if (!bucket || bucket.resetAt <= now) {
-      apiRateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-      next();
-      return;
-    }
-    if (bucket.count >= maxReq) {
-      const retrySec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-      res.setHeader('Retry-After', String(retrySec));
-      res.status(429).json({ ok: false, error: 'Too many requests, please wait a moment.' });
-      return;
-    }
-    bucket.count += 1;
-    next();
-  });
+  // Security Shield 3: Modular API Guard (Origin verification on AI/audio routes + 3-tier per-IP rate limiting)
+  app.use('/api', createApiGuardMiddleware());
 
   // Enable gzip/deflate compression for all text, JS, CSS, JSON, HTML & SVG responses
   app.use(
@@ -2281,6 +2245,10 @@ async function startServer() {
 
   // 4. Internal Audio Stream Speech-to-Text (ZERO microphone — ffmpeg capture + lightweight REST/client ASR)
   app.get('/api/transcribe-stream', async (req, res) => {
+    if (!isFfmpegAvailable()) {
+      res.status(503).json({ ok: false, error: 'Stream transcription unavailable (ffmpeg not installed on server).' });
+      return;
+    }
     const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
     const parsed = isAllowedStreamUrl(rawUrl);
     if (!parsed) {
@@ -3583,12 +3551,31 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
     }
   });
 
-  // Mount static dist in production or npm start (or automatically if vite dev server is not installed), else Vite dev middleware
+  // Probe optional ffmpeg binary once at startup so stream transcription degrades gracefully
+  checkFfmpegAvailability();
+
+  // Deterministic Production vs Dev Mode:
+  // - `npm start` or `NODE_ENV=production` strictly requires `dist/index.html` and fails fast with guidance if absent.
+  // - Direct `node server.ts` serves `dist/` automatically when built, without needing NODE_ENV=production.
+  // - `npm run dev` / `--dev` runs Vite dev middleware.
   const distDir = path.resolve(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distDir, 'index.html'));
-  let serveStaticDist =
-    hasDist &&
-    (process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start');
+  const isExplicitDev =
+    process.argv.includes('--dev') ||
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.env.ALZAHID_DEV === '1';
+  const isStrictProduction =
+    process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start';
+
+  if (isStrictProduction && !hasDist) {
+    console.error(
+      '[Al-Zahid] Production startup aborted: dist/index.html not found. Run "npm run build" first (or use "npm run dev" for development).'
+    );
+    process.exit(1);
+  }
+
+  let serveStaticDist = isStrictProduction || (!isExplicitDev && hasDist);
+  const disableHmr = process.env.DISABLE_HMR === 'true';
 
   let viteInstance: Awaited<ReturnType<typeof import('vite').createServer>> | null = null;
   let templateHtmlCache: string | null = null;
@@ -3608,7 +3595,10 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
       const norm = filePath.replace(/\\/g, '/');
       if (
         norm.endsWith('/sw.js') ||
+        norm.endsWith('/firebase-messaging-sw.js') ||
+        norm.endsWith('/manifest.json') ||
         norm.endsWith('/manifest.webmanifest') ||
+        norm.endsWith('/version.json') ||
         norm.endsWith('/index.html') ||
         /\/workbox-[^/]+\.js$/i.test(norm)
       ) {
@@ -3626,19 +3616,20 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
     },
   });
 
-  const publicDir = path.resolve(process.cwd(), 'public');
-  if (fs.existsSync(publicDir)) {
-    app.use(
-      express.static(publicDir, {
-        index: false,
-        maxAge: '1d',
-      })
-    );
-  }
-
   if (serveStaticDist) {
+    // In production, Vite has already copied public/ into dist/ — mount dist/ exclusively so cache headers stay authoritative.
     app.use(staticMiddleware);
   } else {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    if (fs.existsSync(publicDir)) {
+      app.use(
+        express.static(publicDir, {
+          index: false,
+          maxAge: '1d',
+        })
+      );
+    }
+
     // Initialize Vite asynchronously while Express is ALREADY listening on PORT
     frontendReadyPromise = (async () => {
       try {
@@ -3646,8 +3637,8 @@ For confirmEn: MUST be written in ${LANG_DISPLAY_NAMES[locale] || 'English'} (us
         viteInstance = await createViteServer({
           server: {
             middlewareMode: true,
-            hmr: false,
-            watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
+            hmr: disableHmr ? false : undefined,
+            watch: disableHmr ? null : undefined,
           },
           appType: 'custom',
         });
@@ -3733,7 +3724,7 @@ export class ErrorOverlay {}
         next();
         return;
       }
-      if (req.path === '/@vite/client') {
+      if (disableHmr && req.path === '/@vite/client') {
         res
           .status(200)
           .setHeader('Content-Type', 'application/javascript; charset=utf-8')
@@ -3777,10 +3768,9 @@ export class ErrorOverlay {}
         const rawHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
         const seoHtml = injectRouteSeoIntoHtml(rawHtml, req);
         const rawTransformed = await viteInstance.transformIndexHtml(req.originalUrl, seoHtml);
-        const transformed = rawTransformed.replace(
-          /<script type="module" src="\/@vite\/client"><\/script>\s*/g,
-          ''
-        );
+        const transformed = disableHmr
+          ? rawTransformed.replace(/<script type="module" src="\/@vite\/client"><\/script>\s*/g, '')
+          : rawTransformed;
         res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(transformed);
         return;
       } catch (err) {

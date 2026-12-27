@@ -1,19 +1,26 @@
 {
-  "name": "react-example",
+  "name": "al-zahid-encyclopedia",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.17.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx server.ts --dev",
     "start": "node server.ts",
-    "build": "vite build && rm -rf dev-dist && node scripts/prune-deps.mjs",
-    "build:pages": "VITE_BASE_PATH=./ vite build && rm -rf dev-dist",
+    "build": "node scripts/run-build.mjs web && node scripts/prune-deps.mjs",
+    "build:pages": "node scripts/run-build.mjs pages",
+    "build:relative": "node scripts/run-build.mjs relative",
     "postinstall": "node scripts/prune-deps.mjs",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "preview": "node server.ts",
+    "preview:static": "vite preview --port 3000 --host 0.0.0.0",
+    "clean": "node scripts/clean-build.mjs",
     "lint": "tsc --noEmit",
-    "android:prepare": "node scripts/prepare-android-apk.mjs",
-    "android:sync": "VITE_BASE_PATH=./ vite build && npx cap sync android && node scripts/prepare-android-apk.mjs"
+    "sync:firebase-sw": "node scripts/sync-firebase-sw.mjs",
+    "android:sync": "node scripts/ensure-android-project.mjs && npx cap sync android && node scripts/prepare-android-apk.mjs",
+    "android:prepare": "node scripts/run-build.mjs relative && node scripts/ensure-android-project.mjs && npx cap sync android && node scripts/prepare-android-apk.mjs",
+    "desktop:prepare": "node scripts/run-build.mjs relative && node scripts/prepare-desktop-bundle.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

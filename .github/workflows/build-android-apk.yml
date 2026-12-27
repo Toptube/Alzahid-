@@ -82,21 +82,15 @@ jobs:
 
       - name: Build web bundle for Android APK
         env:
-          VITE_BASE_PATH: ./
           VITE_APP_BUILD_ID: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx vite build
+        run: npm run build:relative
 
       - name: Initialize & sync Capacitor Android project
         env:
           CI: 'true'
           LIVE_APP_URL: ${{ github.event.inputs.live_app_url || vars.LIVE_APP_URL }}
-        run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          npx cap sync android
-          node scripts/prepare-android-apk.mjs
+        run: npm run android:sync
 
       - name: Restore persistent Android signing key (enables in-place updates without uninstalling)
         uses: actions/cache@v5
@@ -109,7 +103,7 @@ jobs:
           mkdir -p ~/.android
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > ~/.android/debug.keystore
-            echo "Loaded custom release keystore from GitHub Secrets."
+            echo "Loaded permanent release keystore from GitHub Secrets (ANDROID_KEYSTORE_BASE64)."
           elif [ ! -f ~/.android/debug.keystore ]; then
             keytool -genkey -v \
               -keystore ~/.android/debug.keystore \
@@ -124,6 +118,9 @@ jobs:
           else
             echo "Reusing cached persistent Al-Zahid signing keystore."
           fi
+          SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" || true)
+          echo "Signing certificate $SHA256"
+          echo "Signing certificate \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build installable Android APK
         working-directory: android

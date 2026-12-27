@@ -36,14 +36,10 @@ jobs:
       - name: Install web dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Build web bundle for Windows Desktop
+      - name: Build web bundle & prepare Windows Desktop assets
         env:
-          VITE_BASE_PATH: ./
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx vite build
-
-      - name: Prepare Desktop bundle & icon
-        run: node scripts/prepare-desktop-bundle.mjs
+        run: npm run desktop:prepare
 
       - name: Install Electron desktop builder dependencies
         working-directory: desktop
@@ -81,14 +77,10 @@ jobs:
       - name: Install web dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Build web bundle for Linux Desktop
+      - name: Build web bundle & prepare Linux Desktop assets
         env:
-          VITE_BASE_PATH: ./
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx vite build
-
-      - name: Prepare Desktop bundle & icon
-        run: node scripts/prepare-desktop-bundle.mjs
+        run: npm run desktop:prepare
 
       - name: Install Electron desktop builder dependencies
         working-directory: desktop

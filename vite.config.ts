@@ -50,20 +50,23 @@ export default defineConfig(({command}) => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/, generates dist/404.html SPA fallback, and stamps dist/version.json for live update detection.
+      // Syncs Firebase SW config from firebase-applet-config.json, generates dist/404.html SPA fallback, and stamps dist/version.json.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'alzahid-build-artifacts',
         apply: 'build',
+        async buildStart(): Promise<void> {
+          try {
+            const { syncFirebaseMessagingSwConfig } = await import('./scripts/sync-firebase-sw.mjs');
+            syncFirebaseMessagingSwConfig();
+          } catch {
+            // Non-fatal if script is unavailable in isolated build environments
+          }
+        },
         closeBundle(error?: Error): void {
           if (error) {
             return;
           }
           const distDir = path.resolve(import.meta.dirname, 'dist');
-          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
           const distIndex = path.resolve(distDir, 'index.html');
           const dist404 = path.resolve(distDir, '404.html');
           if (fs.existsSync(distIndex)) {
@@ -144,6 +147,8 @@ export default defineConfig(({command}) => {
           '.env',
           '.env.*',
           '.zahed-*',
+          'server',
+          'server/**',
           'server*.ts',
           'firestore.rules',
           'firebase-blueprint.json',

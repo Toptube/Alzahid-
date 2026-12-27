@@ -36,16 +36,15 @@ jobs:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_APP_BUILD_ID: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx vite build
+        run: npm run build:pages
 
       - name: Build & package in-app live OTA update bundle for Android APK
         env:
-          VITE_BASE_PATH: ./
           VITE_APP_BUILD_ID: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           mv dist pages-dist
-          npx vite build
+          npm run build:relative
           mkdir -p pages-dist/ota
           (cd dist && zip -qr ../pages-dist/ota/alzahid-ota.zip .)
           BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")

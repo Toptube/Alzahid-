@@ -2,22 +2,40 @@
 /**
  * Firebase Cloud Messaging Background Service Worker — Al-Zahid Islamic Encyclopedia
  * -----------------------------------------------------------------------------------
- * Receives FCM background push notifications when the app is closed or backgrounded,
- * displays dignified RTL Arabic notifications with vibration & custom click actions,
- * and focuses/navigates directly to the target route on click.
+ * Registered under an isolated push scope (`<base>/firebase-cloud-messaging-push-scope`)
+ * so it NEVER competes with the primary PWA offline worker (`sw.js`).
+ *
+ * Firebase client config below is synced automatically from `firebase-applet-config.json`
+ * via `scripts/sync-firebase-sw.mjs` during build.
  */
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
+// @firebase-config-start
+const FIREBASE_CONFIG = {
+  "apiKey": "AIzaSyDqM5WFexz6PUgV6c38qDYDYHTYhZEX9tI",
+  "authDomain": "surface-n3kqt.firebaseapp.com",
+  "projectId": "secure-surface-n3kqt",
+  "storageBucket": "secure-surface-n3kqt.firebasestorage.app",
+  "messagingSenderId": "1022309194309",
+  "appId": "1:1022309194309:web:1a6f7e559d04127b7be12c"
+};
+// @firebase-config-end
+
+function resolveAppAssetUrl(relativePath) {
+  try {
+    const scopeUrl = new URL(self.registration?.scope || '/', self.location.origin);
+    const basePath = scopeUrl.pathname
+      .replace(/firebase-cloud-messaging-push-scope\/?$/, '')
+      .replace(/\/?$/, '/');
+    return `${self.location.origin}${basePath}${String(relativePath || '').replace(/^\/+/, '')}`;
+  } catch {
+    return `/${String(relativePath || '').replace(/^\/+/, '')}`;
+  }
+}
+
 try {
-  firebase.initializeApp({
-    apiKey: 'AIzaSyDqM5WFexz6PUgV6c38qDYDYHTYhZEX9tI',
-    authDomain: 'surface-n3kqt.firebaseapp.com',
-    projectId: 'secure-surface-n3kqt',
-    storageBucket: 'secure-surface-n3kqt.firebasestorage.app',
-    messagingSenderId: '1022309194309',
-    appId: '1:1022309194309:web:1a6f7e559d04127b7be12c',
-  });
+  firebase.initializeApp(FIREBASE_CONFIG);
 
   const messaging = firebase.messaging();
 
@@ -30,15 +48,16 @@ try {
       payload?.notification?.body ||
       payload?.data?.body ||
       'تنبيه جديد من موسوعة الزاهد الإسلامية';
-    const targetUrl = payload?.data?.url || payload?.fcmOptions?.link || '/';
+    const targetUrl = payload?.data?.url || payload?.fcmOptions?.link || resolveAppAssetUrl('');
     const prayerKey = payload?.data?.prayerKey || '';
     const tag = payload?.data?.tag || 'zahed-fcm-notification';
-    const icon = payload?.notification?.icon || '/pwa-192x192.png';
+    const defaultIcon = resolveAppAssetUrl('pwa-192x192.png');
+    const icon = payload?.notification?.icon || defaultIcon;
 
     const options = {
       body,
       icon,
-      badge: '/pwa-192x192.png',
+      badge: defaultIcon,
       tag,
       renotify: true,
       requireInteraction: true,
@@ -60,7 +79,7 @@ try {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
-  const rawUrl = typeof data.url === 'string' && data.url ? data.url : '/';
+  const rawUrl = typeof data.url === 'string' && data.url ? data.url : resolveAppAssetUrl('');
   const prayerKey = typeof data.prayerKey === 'string' ? data.prayerKey : '';
 
   event.waitUntil(
