@@ -170,42 +170,104 @@ function clearPendingNativeNonce(): void {
   }
 }
 
+let activeNativeCallbackExchange: Promise<boolean> | null = null;
+
+function extractParamsFromCallbackUrl(rawUrl: string): URLSearchParams {
+  const merged = new URLSearchParams();
+  const qIdx = rawUrl.indexOf('?');
+  const hIdx = rawUrl.indexOf('#');
+
+  if (qIdx >= 0) {
+    const qEnd = hIdx > qIdx ? hIdx : rawUrl.length;
+    const qParams = new URLSearchParams(rawUrl.slice(qIdx + 1, qEnd));
+    qParams.forEach((v, k) => merged.set(k, v));
+  }
+  if (hIdx >= 0) {
+    const hParams = new URLSearchParams(rawUrl.slice(hIdx + 1));
+    hParams.forEach((v, k) => {
+      if (!merged.has(k)) merged.set(k, v);
+    });
+  }
+  return merged;
+}
+
 async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean> {
-  if (!rawUrl || !rawUrl.includes('auth-callback') && !rawUrl.includes('__native_auth_callback')) {
+  if (
+    !rawUrl ||
+    (!rawUrl.includes('auth-callback') && !rawUrl.includes('__native_auth_callback'))
+  ) {
     return false;
   }
-  const hashIdx = rawUrl.indexOf('#');
-  const queryIdx = rawUrl.indexOf('?');
-  const paramStr =
-    hashIdx >= 0
-      ? rawUrl.slice(hashIdx + 1)
-      : queryIdx >= 0
-        ? rawUrl.slice(queryIdx + 1)
-        : '';
-  const params = new URLSearchParams(paramStr);
-  const errorParam = params.get('error');
-  if (errorParam) {
-    clearPendingNativeNonce();
-    const err = new Error(errorParam) as Error & { code?: string };
-    err.code = errorParam;
-    throw err;
+
+  // Single-flight mutex prevents appUrlOpen + appStateChange + polling from racing on the same nonce!
+  if (activeNativeCallbackExchange) {
+    return activeNativeCallbackExchange;
   }
-  const idToken = params.get('id_token') || '';
-  const accessToken = params.get('access_token') || '';
-  const nonce = params.get('nonce') || '';
-  if (!idToken && !accessToken) {
+
+  const run = async (): Promise<boolean> => {
+    const params = extractParamsFromCallbackUrl(rawUrl);
+    const errorParam = params.get('error');
+    if (errorParam) {
+      clearPendingNativeNonce();
+      const err = new Error(errorParam) as Error & { code?: string };
+      err.code = errorParam;
+      throw err;
+    }
+
+    const accessToken = params.get('at') || params.get('access_token') || '';
+    const idToken = params.get('it') || params.get('id_token') || '';
+    const nonce = params.get('n') || params.get('nonce') || '';
+
+    if (!accessToken && !idToken) {
+      return false;
+    }
+
+    if (nonce && !readAndVerifyNativeNonce(nonce)) {
+      // If the user is already signed in from an earlier parallel event, treat as success
+      if (auth.currentUser) {
+        clearPendingNativeNonce();
+        return true;
+      }
+      clearPendingNativeNonce();
+      const err = new Error('auth/invalid-credential') as Error & { code?: string };
+      err.code = 'auth/native-nonce-mismatch';
+      throw err;
+    }
+
+    clearPendingNativeNonce();
+
+    // CRITICAL: Prefer accessToken alone FIRST (100% immune to Google OIDC nonce mismatch!).
+    // Fall back to idToken only if accessToken is missing or rejected.
+    let lastErr: unknown = null;
+    if (accessToken) {
+      try {
+        const accessCred = GoogleAuthProvider.credential(null, accessToken);
+        await signInWithCredential(auth, accessCred);
+        return true;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (idToken) {
+      try {
+        const idCred = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, idCred);
+        return true;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (lastErr) throw lastErr;
     return false;
-  }
-  if (nonce && !readAndVerifyNativeNonce(nonce)) {
-    clearPendingNativeNonce();
-    const err = new Error('auth/invalid-credential') as Error & { code?: string };
-    err.code = 'auth/native-nonce-mismatch';
-    throw err;
-  }
-  clearPendingNativeNonce();
-  const credential = GoogleAuthProvider.credential(idToken || null, accessToken || null);
-  await signInWithCredential(auth, credential);
-  return true;
+  };
+
+  activeNativeCallbackExchange = run().finally(() => {
+    activeNativeCallbackExchange = null;
+  });
+
+  return activeNativeCallbackExchange;
 }
 
 export function mapAuthErrorMessage(error: unknown, lang: Language): string {
@@ -466,11 +528,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [hydrateMemberData]);
 
   const signInWithGoogle = useCallback(async () => {
-    // 1. Native Android APK: run real Google OAuth in Android Chrome -> return signed Google id_token via alzahid://auth-callback
+    // 1. Native Android APK: run real Google OAuth in Android Chrome -> return signed Google access/id tokens via alzahid://auth-callback
     if (isNativeAndroidApk()) {
+      // Clear any leftover callback from an older session before launching Chrome
+      await consumePendingNativeAuthCallback().catch(() => '');
+
       const nonce = createAuthNonce();
       savePendingNativeNonce(nonce);
-      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}`;
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}&v=2`;
       const opened = await openNativeExternalAuthUrl(bridgeUrl);
       if (!opened) {
         clearPendingNativeNonce();
@@ -481,10 +546,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       await new Promise<void>((resolve, reject) => {
         let settled = false;
+        let checking = false;
+        let leftApp = false;
+        let resumeGraceTimer: number | null = null;
         const cleanups: Array<() => void> = [];
+
         const finish = (err?: unknown) => {
           if (settled) return;
           settled = true;
+          if (resumeGraceTimer !== null) {
+            window.clearTimeout(resumeGraceTimer);
+            resumeGraceTimer = null;
+          }
           for (const fn of cleanups) {
             try {
               fn();
@@ -497,14 +570,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
 
         const tryConsumeCallback = async (explicitUrl?: string) => {
-          if (settled) return;
+          if (settled || checking) return;
+          checking = true;
           try {
             const url = explicitUrl || (await consumePendingNativeAuthCallback());
             if (!url) return;
+            // Clear any pending duplicate in native prefs if we came via explicit appUrlOpen
+            if (explicitUrl) {
+              void consumePendingNativeAuthCallback().catch(() => '');
+            }
             const handled = await completeNativeGoogleCallbackUrl(url);
             if (handled) finish();
           } catch (err) {
             finish(err);
+          } finally {
+            checking = false;
           }
         };
 
@@ -515,10 +595,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, 5 * 60 * 1000);
         cleanups.push(() => window.clearTimeout(timeoutId));
 
-        // Poll lightly while waiting + listen to Capacitor App events for instant return
         const pollId = window.setInterval(() => {
           void tryConsumeCallback();
-        }, 700);
+        }, 650);
         cleanups.push(() => window.clearInterval(pollId));
 
         void import('@capacitor/app')
@@ -530,8 +609,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               }
             });
             const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
-              if (isActive) {
-                void tryConsumeCallback();
+              if (!isActive) {
+                leftApp = true;
+                return;
+              }
+              void tryConsumeCallback();
+              // If user returned manually without finishing login in Chrome, release spinner cleanly after grace window
+              if (leftApp && resumeGraceTimer === null) {
+                resumeGraceTimer = window.setTimeout(() => {
+                  if (!settled && !checking && !activeNativeCallbackExchange) {
+                    const err = new Error('auth/native-auth-cancelled') as Error & {
+                      code?: string;
+                    };
+                    err.code = 'auth/native-auth-cancelled';
+                    finish(err);
+                  }
+                }, 4000);
               }
             });
             cleanups.push(() => {
@@ -558,7 +651,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const port = await desktop.getLocalPort();
       const nonce = createAuthNonce();
       savePendingNativeNonce(nonce);
-      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=desktop&port=${encodeURIComponent(String(port))}&nonce=${encodeURIComponent(nonce)}`;
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=desktop&port=${encodeURIComponent(String(port))}&nonce=${encodeURIComponent(nonce)}&v=2`;
       await new Promise<void>((resolve, reject) => {
         let settled = false;
         let unsub: (() => void) | null = null;
@@ -596,7 +689,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup
+    // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup (100% untouched!)
     await signInWithPopup(auth, googleProvider);
   }, []);
 

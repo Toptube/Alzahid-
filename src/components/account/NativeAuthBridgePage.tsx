@@ -4,16 +4,38 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
+  type UserCredential,
 } from 'firebase/auth';
 import { CheckCircle2, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
-import { auth, googleProvider } from '../../lib/firebase';
+import { auth } from '../../lib/firebase';
 
-const BRIDGE_STORAGE_KEY = 'zahed_native_auth_bridge_params_v1';
+const BRIDGE_STORAGE_KEY = 'zahed_native_auth_bridge_params_v2';
+const BRIDGE_TTL_MS = 5 * 60 * 1000;
 
 interface BridgeParams {
   platform: 'android' | 'desktop';
   nonce: string;
   port?: number;
+}
+
+interface StoredBridgeState extends BridgeParams {
+  redirectPending?: boolean;
+  savedAt: number;
+}
+
+/**
+ * Dedicated GoogleAuthProvider for the Native Auth Bridge.
+ * Adding explicit `email` + `profile` scopes switches Firebase's OAuth flow from
+ * `response_type=id_token` (which embeds an internal Firebase-only `nonce` that cannot
+ * be replayed via `signInWithCredential`) to `response_type=code`, returning BOTH a
+ * verifiable Google `oauthAccessToken` (zero nonce!) AND a nonce-free `oauthIdToken`.
+ */
+function createBridgeGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
 }
 
 export function getNativeAuthBridgeParams(): BridgeParams | null {
@@ -28,16 +50,21 @@ export function getNativeAuthBridgeParams(): BridgeParams | null {
         platform === 'desktop' && Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535
           ? rawPort
           : undefined;
-      const params: BridgeParams = { platform, nonce, port };
-      sessionStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify(params));
-      return params;
+      return { platform, nonce, port };
     }
 
-    // Resume after signInWithRedirect on mobile Chrome
+    // ONLY resume from sessionStorage if signInWithRedirect was explicitly triggered moments ago
+    // (never hijack normal browser visits to alzahed.ai.studio!)
     const saved = sessionStorage.getItem(BRIDGE_STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved) as Partial<BridgeParams>;
-      if (parsed && (parsed.platform === 'android' || parsed.platform === 'desktop')) {
+      const parsed = JSON.parse(saved) as Partial<StoredBridgeState>;
+      const fresh =
+        typeof parsed.savedAt === 'number' && Date.now() - parsed.savedAt < BRIDGE_TTL_MS;
+      if (
+        fresh &&
+        parsed.redirectPending === true &&
+        (parsed.platform === 'android' || parsed.platform === 'desktop')
+      ) {
         return {
           platform: parsed.platform,
           nonce: typeof parsed.nonce === 'string' ? parsed.nonce : '',
@@ -47,6 +74,7 @@ export function getNativeAuthBridgeParams(): BridgeParams | null {
               : undefined,
         };
       }
+      sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
     }
   } catch {
     // ignore storage errors
@@ -54,30 +82,63 @@ export function getNativeAuthBridgeParams(): BridgeParams | null {
   return null;
 }
 
-function buildSafeCallbackUrl(
+function extractGoogleTokens(result: UserCredential): {
+  accessToken?: string;
+  idToken?: string;
+} {
+  const cred = GoogleAuthProvider.credentialFromResult(result);
+  const rawTokenResp = (
+    result as unknown as {
+      _tokenResponse?: { oauthAccessToken?: string; oauthIdToken?: string };
+    }
+  )?._tokenResponse;
+
+  const accessToken = cred?.accessToken || rawTokenResp?.oauthAccessToken || undefined;
+  const idToken = cred?.idToken || rawTokenResp?.oauthIdToken || undefined;
+  return { accessToken, idToken };
+}
+
+function buildSafeCallbackUrls(
   params: BridgeParams,
   tokens: { idToken?: string; accessToken?: string; error?: string }
-): string {
-  const hash = new URLSearchParams();
-  if (tokens.idToken) hash.set('id_token', tokens.idToken);
-  if (tokens.accessToken) hash.set('access_token', tokens.accessToken);
-  if (tokens.error) hash.set('error', tokens.error);
-  if (params.nonce) hash.set('nonce', params.nonce);
+): { primaryUrl: string; fallbackUrl: string } {
+  const qs = new URLSearchParams();
+  if (tokens.accessToken) qs.set('at', tokens.accessToken);
+  if (tokens.idToken) qs.set('it', tokens.idToken);
+  if (tokens.error) qs.set('error', tokens.error);
+  if (params.nonce) qs.set('n', params.nonce);
 
   if (params.platform === 'desktop' && params.port) {
-    return `http://127.0.0.1:${params.port}/__native_auth_callback#${hash.toString()}`;
+    const desktopUrl = `http://127.0.0.1:${params.port}/__native_auth_callback?${qs.toString()}`;
+    return { primaryUrl: desktopUrl, fallbackUrl: desktopUrl };
   }
-  return `alzahid://auth-callback#${hash.toString()}`;
+
+  // Query parameters on local custom-scheme OS intents are NEVER stripped by Samsung Internet or Chrome
+  // (unlike #fragments), and never leave the device!
+  const schemeUrl = `alzahid://auth-callback?${qs.toString()}`;
+  const isAndroidChrome =
+    typeof navigator !== 'undefined' &&
+    /Android/i.test(navigator.userAgent) &&
+    /Chrome/i.test(navigator.userAgent) &&
+    !/SamsungBrowser/i.test(navigator.userAgent);
+
+  const intentUrl = `intent://auth-callback?${qs.toString()}#Intent;scheme=alzahid;package=com.alzahid.encyclopedia;end`;
+  return {
+    primaryUrl: isAndroidChrome ? intentUrl : schemeUrl,
+    fallbackUrl: schemeUrl,
+  };
 }
 
 export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ params }) => {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [returnUrl, setReturnUrl] = useState<string | null>(null);
+  const [callbacks, setCallbacks] = useState<{ primaryUrl: string; fallbackUrl: string } | null>(
+    null
+  );
 
   const finishWithTokens = useCallback(
-    (idToken?: string, accessToken?: string) => {
-      if (!idToken && !accessToken) {
+    (tokens: { idToken?: string; accessToken?: string }) => {
+      if (!tokens.accessToken && !tokens.idToken) {
         setErrorMsg('تعذّر استلام رمز التحقق من جوجل. يرجى المحاولة مجدداً.');
         setBusy(false);
         return;
@@ -87,25 +148,34 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
       } catch {
         // ignore
       }
-      const target = buildSafeCallbackUrl(params, { idToken, accessToken });
-      setReturnUrl(target);
+      const urls = buildSafeCallbackUrls(params, tokens);
+      setCallbacks(urls);
       setBusy(false);
-      // Hand control right back to the Al-Zahid Android / Desktop app
-      window.location.replace(target);
+
+      // Immediately hand control back to the Al-Zahid Android / Desktop app
+      try {
+        window.location.href = urls.primaryUrl;
+      } catch {
+        // User can also tap the prominent button below
+      }
     },
     [params]
   );
 
-  // Check if mobile Chrome just returned from signInWithRedirect
+  // Check if mobile browser just returned from signInWithRedirect
   useEffect(() => {
     let active = true;
     setBusy(true);
     getRedirectResult(auth)
       .then((result) => {
         if (!active) return;
+        try {
+          sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
         if (result) {
-          const cred = GoogleAuthProvider.credentialFromResult(result);
-          finishWithTokens(cred?.idToken || undefined, cred?.accessToken || undefined);
+          finishWithTokens(extractGoogleTokens(result));
           return;
         }
         setBusy(false);
@@ -121,10 +191,10 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
   const handleStartGoogleSignIn = async () => {
     setErrorMsg(null);
     setBusy(true);
+    const bridgeProvider = createBridgeGoogleProvider();
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const cred = GoogleAuthProvider.credentialFromResult(result);
-      finishWithTokens(cred?.idToken || undefined, cred?.accessToken || undefined);
+      const result = await signInWithPopup(auth, bridgeProvider);
+      finishWithTokens(extractGoogleTokens(result));
     } catch (err) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
@@ -132,12 +202,24 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
           : '';
       if (
         code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/cancelled-popup-request'
       ) {
         try {
-          await signInWithRedirect(auth, googleProvider);
+          const state: StoredBridgeState = {
+            ...params,
+            redirectPending: true,
+            savedAt: Date.now(),
+          };
+          sessionStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify(state));
+          await signInWithRedirect(auth, bridgeProvider);
           return;
         } catch {
+          try {
+            sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
           setErrorMsg('تعذّر فتح نافذة تسجيل الدخول. يرجى المحاولة مرة أخرى.');
         }
       } else if (code === 'auth/popup-closed-by-user') {
@@ -156,7 +238,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
     >
       <div className="w-full max-w-md rounded-3xl border border-[#C89B3C]/40 bg-[#0B2C2D] p-6 sm:p-8 shadow-2xl space-y-6 text-center">
         <div className="mx-auto w-16 h-16 rounded-2xl border border-[#C89B3C]/60 bg-[#071E22] flex items-center justify-center shadow-lg">
-          {returnUrl ? (
+          {callbacks ? (
             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
           ) : (
             <ShieldCheck className="w-8 h-8 text-[#C89B3C]" />
@@ -165,11 +247,11 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
 
         <div className="space-y-2">
           <h1 className="text-2xl font-extrabold text-[#F5EFE2]">
-            {returnUrl ? 'تم التحقق بنجاح' : 'تسجيل الدخول إلى تطبيق الزاهد'}
+            {callbacks ? 'تم التحقق بحساب جوجل بنجاح' : 'تسجيل الدخول إلى تطبيق الزاهد'}
           </h1>
           <p className="text-sm text-[#D9CEB8] leading-relaxed">
-            {returnUrl
-              ? 'جارٍ إعادتك الآن إلى تطبيق الزاهد تلقائياً. إن لم يتم فتح التطبيق، اضغط على الزر بالأسفل.'
+            {callbacks
+              ? 'اضغط على الزر بالأسفل للعودة فوراً إلى تطبيق الزاهد وإتمام الدخول تلقائياً.'
               : 'اختر حسابك في جوجل لإتمام تسجيل الدخول الآمن والعودة فوراً إلى التطبيق.'}
           </p>
         </div>
@@ -183,20 +265,30 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
           </div>
         )}
 
-        {returnUrl ? (
-          <a
-            href={returnUrl}
-            className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity"
-          >
-            <ExternalLink className="w-4 h-4 shrink-0" />
-            <span>العودة إلى تطبيق الزاهد الآن</span>
-          </a>
+        {callbacks ? (
+          <div className="space-y-3">
+            <a
+              href={callbacks.primaryUrl}
+              className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity"
+            >
+              <ExternalLink className="w-4 h-4 shrink-0" />
+              <span>العودة إلى تطبيق الزاهد الآن</span>
+            </a>
+            {callbacks.fallbackUrl !== callbacks.primaryUrl && (
+              <a
+                href={callbacks.fallbackUrl}
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#C89B3C]/40 text-[#F5EFE2] font-bold text-xs inline-flex items-center justify-center hover:bg-white/5 transition-colors"
+              >
+                فتح تطبيق الزاهد بالرابط المباشر
+              </a>
+            )}
+          </div>
         ) : (
           <button
             type="button"
             disabled={busy}
             onClick={handleStartGoogleSignIn}
-            className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2.5 shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2.5 shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
           >
             {busy ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -223,6 +315,22 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
             <span>{busy ? 'جارٍ المتابعة...' : 'المتابعة بحساب جوجل'}</span>
           </button>
         )}
+
+        <div className="pt-2 border-t border-white/10">
+          <a
+            href="/"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
+              } catch {
+                // ignore
+              }
+            }}
+            className="text-xs text-[#D9CEB8]/80 hover:text-[#F5EFE2] underline underline-offset-4"
+          >
+            فتح موسوعة الزاهد في المتصفح
+          </a>
+        </div>
       </div>
     </div>
   );

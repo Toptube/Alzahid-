@@ -106,8 +106,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 280 + runNum : 280;
-  const versionName = `2.8.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 290 + runNum : 290;
+  const versionName = `2.9.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);

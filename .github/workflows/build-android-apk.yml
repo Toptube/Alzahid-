@@ -13,6 +13,8 @@ on:
     paths:
       - 'scripts/prepare-android-apk.mjs'
       - 'capacitor.config.json'
+      - 'src/context/AuthContext.tsx'
+      - 'src/components/account/NativeAuthBridgePage.tsx'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:

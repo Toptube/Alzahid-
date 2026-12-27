@@ -550,9 +550,10 @@ sw.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never intercept connectivity probes, backend API calls, SW scripts, or Firebase Auth / Firestore traffic
+  // Never intercept connectivity probes, native auth bridge, backend API calls, SW scripts, or Firebase Auth / Firestore traffic
   if (
     url.searchParams.has('_ping') ||
+    url.searchParams.has('native_auth') ||
     url.pathname.endsWith('/sw.js') ||
     url.pathname.endsWith('/dev-sw.js') ||
     url.pathname.endsWith('/firebase-messaging-sw.js') ||

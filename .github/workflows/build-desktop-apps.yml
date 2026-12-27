@@ -8,6 +8,8 @@ on:
     paths:
       - 'desktop/**'
       - 'scripts/prepare-desktop-bundle.mjs'
+      - 'src/context/AuthContext.tsx'
+      - 'src/components/account/NativeAuthBridgePage.tsx'
       - '.github/workflows/build-desktop-apps.yml'
 
 permissions:
