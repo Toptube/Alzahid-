@@ -108,8 +108,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 310 + runNum : 310;
-  const versionName = `2.11.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 320 + runNum : 320;
+  const versionName = `2.12.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -2348,6 +2348,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
     }
 )
 public class ZahedNativePlugin extends Plugin {
+    private static volatile ZahedNativePlugin activeInstance = null;
+
+    @Override
+    public void load() {
+        super.load();
+        activeInstance = this;
+    }
+
+    public static void notifyAuthCallbackReceived(String url) {
+        if (url == null || url.isEmpty()) return;
+        ZahedNativePlugin inst = activeInstance;
+        if (inst != null) {
+            try {
+                JSObject payload = new JSObject();
+                payload.put("url", url);
+                inst.notifyListeners("nativeAuthCallback", payload, true);
+            } catch (Exception ignored) {
+            }
+        }
+    }
 
     private SharedPreferences getPrefs() {
         return getContext().getSharedPreferences("zahed_native_prefs", Context.MODE_PRIVATE);
@@ -2612,12 +2632,13 @@ public class ZahedNativePlugin extends Plugin {
             return;
         }
         Context ctx = getContext();
-        // Prefer user's default system browser first (e.g. Samsung Internet or Chrome)
-        // so any existing Google / Al-Zahid browser login works in 1 tap!
+        // CRITICAL: NEVER add FLAG_ACTIVITY_NO_HISTORY here!
+        // Google Sign-In opens an account picker popup/sub-activity; NO_HISTORY causes Android to
+        // destroy the browser mid-login and drop the user back into the APK before auth-callback fires!
         try {
             Intent defaultBrowserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             defaultBrowserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
-            defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
+            defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(defaultBrowserIntent);
             call.resolve(new JSObject().put("ok", true));
             return;
@@ -2627,7 +2648,7 @@ public class ZahedNativePlugin extends Plugin {
         try {
             Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             chromeIntent.setPackage("com.android.chrome");
-            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
+            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(chromeIntent);
             call.resolve(new JSObject().put("ok", true));
         } catch (Exception e) {
@@ -2924,9 +2945,11 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
+        // Capture deep-link callback BEFORE super.onNewIntent so SharedPreferences & direct event
+        // are already ready the exact millisecond Capacitor resumes the WebView!
+        captureShortcutRoute(intent);
         super.onNewIntent(intent);
         setIntent(intent);
-        captureShortcutRoute(intent);
     }
 
     private void captureShortcutRoute(Intent intent) {
@@ -2938,7 +2961,9 @@ public class MainActivity extends BridgeActivity {
         }
         Uri data = intent.getData();
         if (data != null && "alzahid".equalsIgnoreCase(data.getScheme()) && "auth-callback".equalsIgnoreCase(data.getHost())) {
-            prefs.edit().putString("pending_auth_callback", data.toString()).commit();
+            String callbackUrl = data.toString();
+            prefs.edit().putString("pending_auth_callback", callbackUrl).commit();
+            ZahedNativePlugin.notifyAuthCallbackReceived(callbackUrl);
         }
     }
 }

@@ -6,7 +6,7 @@ import {
   signInWithRedirect,
   type User,
 } from 'firebase/auth';
-import { CheckCircle2, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
 import { auth, googleProvider } from '../../lib/firebase';
 
 const BRIDGE_STORAGE_KEY = 'zahed_native_auth_bridge_params_v3';
@@ -95,17 +95,22 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [returnUrl, setReturnUrl] = useState<string | null>(null);
+  const [quickCode, setQuickCode] = useState<string>('');
+  const [copiedCode, setCopiedCode] = useState(false);
   const [accountLabel, setAccountLabel] = useState<string>('');
-  const autoDispatchedRef = useRef(false);
+  const completedRef = useRef(false);
 
   const completeWithFirebaseUser = useCallback(
     async (firebaseUser: User) => {
+      if (completedRef.current) return;
+      completedRef.current = true;
       setErrorMsg(null);
       setBusy(true);
       try {
         await firebaseUser.getIdToken(false);
         const refreshToken = (firebaseUser.refreshToken || '').trim();
         if (!refreshToken) {
+          completedRef.current = false;
           setErrorMsg('تعذّر قراءة جلسة الحساب. يرجى المحاولة مرة أخرى.');
           setBusy(false);
           return;
@@ -118,24 +123,32 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
 
         const directUrl = buildDirectAppReturnUrl(params, refreshToken);
         setAccountLabel(firebaseUser.displayName || firebaseUser.email || '');
+        setQuickCode(`ZAHED-AUTH:${refreshToken}`);
         setReturnUrl(directUrl);
         setBusy(false);
 
-        // Immediately return to Al-Zahid app and auto-close this temporary browser bridge tab
+        // Attempt automatic handoff back to Al-Zahid app.
+        // CRITICAL: NEVER call window.close() on Android!
+        // Mobile Chrome & Samsung Internet sometimes block automatic custom-scheme redirects
+        // without a direct tap — calling window.close() would destroy the tab BEFORE the user
+        // taps «العودة إلى تطبيق الزاهد الآن» and kick them back to the app empty-handed!
         try {
-          window.location.replace(directUrl);
-        } catch {
           window.location.href = directUrl;
+        } catch {
+          // User can tap the single gold return button below (100% genuine user gesture)
         }
 
-        window.setTimeout(() => {
-          try {
-            window.close();
-          } catch {
-            // Browser may restrict script close; user is already back inside the native app
-          }
-        }, 700);
+        if (params.platform === 'desktop') {
+          window.setTimeout(() => {
+            try {
+              window.close();
+            } catch {
+              // ignore
+            }
+          }, 1200);
+        }
       } catch {
+        completedRef.current = false;
         setErrorMsg('انتهت صلاحية الجلسة السابقة. اضغط بالأسفل لتسجيل الدخول بحساب جوجل.');
         setBusy(false);
       }
@@ -143,15 +156,14 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
     [params]
   );
 
-  // Auto-detect existing browser session OR redirect result and hand off IMMEDIATELY (zero prompts!)
+  // Auto-detect existing browser session OR redirect result and hand off immediately
   useEffect(() => {
     let active = true;
 
     const unsub = onAuthStateChanged(auth, (u) => {
       if (!active) return;
       setCheckingExisting(false);
-      if (u && !autoDispatchedRef.current) {
-        autoDispatchedRef.current = true;
+      if (u && !completedRef.current) {
         void completeWithFirebaseUser(u);
       }
     });
@@ -164,8 +176,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         } catch {
           // ignore
         }
-        if (result?.user && !autoDispatchedRef.current) {
-          autoDispatchedRef.current = true;
+        if (result?.user && !completedRef.current) {
           void completeWithFirebaseUser(result.user);
         }
       })
@@ -184,7 +195,6 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
     setBusy(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      autoDispatchedRef.current = true;
       await completeWithFirebaseUser(result.user);
     } catch (err) {
       const code =
@@ -222,6 +232,17 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
     }
   };
 
+  const handleCopyQuickCode = async () => {
+    if (!quickCode) return;
+    try {
+      await navigator.clipboard.writeText(quickCode);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 3000);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div
       dir="rtl"
@@ -239,7 +260,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         <div className="space-y-1.5">
           <h1 className="text-xl font-extrabold text-[#F5EFE2]">
             {returnUrl
-              ? 'جارٍ إعادتك إلى تطبيق الزاهد...'
+              ? 'تم التحقق بحساب جوجل بنجاح'
               : checkingExisting || busy
                 ? 'جارٍ إتمام الدخول...'
                 : 'تسجيل الدخول إلى تطبيق الزاهد'}
@@ -247,11 +268,11 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
           <p className="text-xs sm:text-sm text-[#D9CEB8] leading-relaxed">
             {returnUrl
               ? accountLabel
-                ? `تم تأكيد حسابك (${accountLabel}) وجارٍ فتح التطبيق تلقائياً.`
-                : 'تم التحقق بنجاح وجارٍ فتح التطبيق تلقائياً.'
+                ? `تم تأكيد حسابك (${accountLabel}). إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.`
+                : 'تم التحقق بنجاح. إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.'
               : checkingExisting || busy
                 ? 'يرجى الانتظار لحظة واحدة...'
-                : 'اضغط بالأسفل لاختيار حسابك في جوجل والعودة تلقائياً إلى التطبيق.'}
+                : 'اضغط بالأسفل لاختيار حسابك في جوجل والعودة مباشرة إلى التطبيق.'}
           </p>
         </div>
 
@@ -265,22 +286,35 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         )}
 
         {returnUrl ? (
-          <a
-            href={returnUrl}
-            onClick={() => {
-              window.setTimeout(() => {
-                try {
-                  window.close();
-                } catch {
-                  // ignore
-                }
-              }, 500);
-            }}
-            className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity"
-          >
-            <ExternalLink className="w-4 h-4 shrink-0" />
-            <span>العودة إلى التطبيق</span>
-          </a>
+          <div className="space-y-2.5">
+            <a
+              href={returnUrl}
+              className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity"
+            >
+              <ExternalLink className="w-4 h-4 shrink-0" />
+              <span>العودة إلى تطبيق الزاهد الآن</span>
+            </a>
+
+            {quickCode && (
+              <button
+                type="button"
+                onClick={handleCopyQuickCode}
+                className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#C89B3C]/30 bg-[#071E22]/60 text-[#D9CEB8] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-[#C89B3C]/60 transition-colors cursor-pointer"
+              >
+                {copiedCode ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="text-emerald-300">تم نسخ الرمز — الصقه داخل التطبيق</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 shrink-0" />
+                    <span>نسخ رمز الدخول السريع (عند تعذّر العودة)</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         ) : checkingExisting ? (
           <div className="py-3 inline-flex items-center justify-center gap-2 text-sm text-[#D9CEB8]">
             <Loader2 className="w-5 h-5 animate-spin text-[#C89B3C]" />

@@ -32,6 +32,7 @@ import {
   testFirestoreConnection,
 } from '../lib/firebase';
 import {
+  addNativeAuthCallbackListener,
   consumePendingNativeAuthCallback,
   isNativeAndroidApk,
   openNativeExternalAuthUrl,
@@ -141,9 +142,43 @@ function createAuthNonce(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 }
 
+interface StoredNonceEntry {
+  nonce: string;
+  expiresAt: number;
+}
+
+function readStoredNonceEntries(): StoredNonceEntry[] {
+  try {
+    const raw =
+      localStorage.getItem(NATIVE_AUTH_NONCE_KEY) ||
+      sessionStorage.getItem(NATIVE_AUTH_NONCE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    const now = Date.now();
+    if (Array.isArray(parsed)) {
+      return (parsed as StoredNonceEntry[]).filter(
+        (item) =>
+          item &&
+          typeof item.nonce === 'string' &&
+          typeof item.expiresAt === 'number' &&
+          item.expiresAt > now
+      );
+    }
+    const single = parsed as Partial<StoredNonceEntry>;
+    if (single?.nonce && typeof single.expiresAt === 'number' && single.expiresAt > now) {
+      return [{ nonce: single.nonce, expiresAt: single.expiresAt }];
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
 function savePendingNativeNonce(nonce: string): void {
   try {
-    const payload = JSON.stringify({ nonce, expiresAt: Date.now() + 10 * 60 * 1000 });
+    const existing = readStoredNonceEntries().filter((e) => e.nonce !== nonce);
+    const next = [...existing.slice(-4), { nonce, expiresAt: Date.now() + 15 * 60 * 1000 }];
+    const payload = JSON.stringify(next);
     sessionStorage.setItem(NATIVE_AUTH_NONCE_KEY, payload);
     localStorage.setItem(NATIVE_AUTH_NONCE_KEY, payload);
   } catch {
@@ -152,19 +187,8 @@ function savePendingNativeNonce(nonce: string): void {
 }
 
 function readAndVerifyNativeNonce(receivedNonce: string): boolean {
-  try {
-    const raw =
-      sessionStorage.getItem(NATIVE_AUTH_NONCE_KEY) ||
-      localStorage.getItem(NATIVE_AUTH_NONCE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { nonce?: string; expiresAt?: number };
-    if (!parsed?.nonce || !parsed?.expiresAt || Date.now() > parsed.expiresAt) {
-      return false;
-    }
-    return parsed.nonce === receivedNonce;
-  } catch {
-    return false;
-  }
+  const entries = readStoredNonceEntries();
+  return entries.some((e) => e.nonce === receivedNonce);
 }
 
 function clearPendingNativeNonce(): void {
@@ -177,6 +201,7 @@ function clearPendingNativeNonce(): void {
 }
 
 let activeNativeCallbackExchange: Promise<boolean> | null = null;
+let activeInteractiveNativeSignIn = false;
 
 function extractParamsFromCallbackUrl(rawUrl: string): URLSearchParams {
   const merged = new URLSearchParams();
@@ -368,6 +393,7 @@ async function hydrateSessionFromFirebaseRefreshToken(rawToken: string): Promise
 
   const persistenceKey = `firebase:authUser:${FIREBASE_API_KEY}:[DEFAULT]`;
   localStorage.setItem(persistenceKey, JSON.stringify(userJson));
+  clearPendingNativeNonce();
   await clearStaleFirebaseIndexedDbBestEffort();
 
   // Clean reload lets Firebase Auth & Firestore both boot cleanly with the verified JWT session
@@ -417,13 +443,14 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
       throw err;
     }
 
-    clearPendingNativeNonce();
-
     // Primary path (v2.10+): Official Firebase Refresh Token Session Hydration (0 nonce/domain/scope failures!)
     if (refreshToken) {
       await hydrateSessionFromFirebaseRefreshToken(refreshToken);
+      clearPendingNativeNonce();
       return true;
     }
+
+    clearPendingNativeNonce();
 
     // Legacy fallback if an older cached bridge page returned OAuth tokens
     let lastErr: unknown = null;
@@ -698,16 +725,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore if no redirect was pending
     });
 
-    // Handle any pending or late-arriving Android deep-link Google OAuth callback (even after cold restart)
+    // Handle any pending or late-arriving Android deep-link Google OAuth callback (e.g. after cold restart)
+    // CRITICAL: When signInWithGoogle() is actively running (`activeInteractiveNativeSignIn === true`),
+    // yield 100% ownership to it so we NEVER steal pending_auth_callback or swallow its errors!
     const nativeCleanups: Array<() => void> = [];
     if (isNativeAndroidApk()) {
       const checkPendingAndroidAuth = (explicitUrl?: string) => {
+        if (activeInteractiveNativeSignIn) return;
         const loader = explicitUrl
           ? Promise.resolve(explicitUrl)
           : consumePendingNativeAuthCallback();
         void loader
           .then((url) => {
-            if (!url) return false;
+            if (!url || activeInteractiveNativeSignIn) return false;
             if (explicitUrl) {
               void consumePendingNativeAuthCallback().catch(() => '');
             }
@@ -720,15 +750,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       checkPendingAndroidAuth();
 
+      void addNativeAuthCallbackListener((url) => {
+        if (!activeInteractiveNativeSignIn && url.startsWith('alzahid://auth-callback')) {
+          checkPendingAndroidAuth(url);
+        }
+      }).then((unsubNative) => {
+        nativeCleanups.push(unsubNative);
+      });
+
       void import('@capacitor/app')
         .then(async ({ App }) => {
           const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
-            if (url && url.startsWith('alzahid://auth-callback')) {
+            if (!activeInteractiveNativeSignIn && url && url.startsWith('alzahid://auth-callback')) {
               checkPendingAndroidAuth(url);
             }
           });
           const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
-            if (isActive) {
+            if (isActive && !activeInteractiveNativeSignIn) {
               checkPendingAndroidAuth();
             }
           });
@@ -785,98 +823,125 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw err;
       }
 
-      await new Promise<void>((resolve, reject) => {
-        let settled = false;
-        let checking = false;
-        let leftApp = false;
-        let resumeGraceTimer: number | null = null;
-        const cleanups: Array<() => void> = [];
+      activeInteractiveNativeSignIn = true;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          let settled = false;
+          let checking = false;
+          let leftApp = false;
+          let resumeGraceTimer: number | null = null;
+          const cleanups: Array<() => void> = [];
 
-        const finish = (err?: unknown) => {
-          if (settled) return;
-          settled = true;
-          if (resumeGraceTimer !== null) {
-            window.clearTimeout(resumeGraceTimer);
-            resumeGraceTimer = null;
-          }
-          for (const fn of cleanups) {
-            try {
-              fn();
-            } catch {
-              // ignore
-            }
-          }
-          if (err) reject(err);
-          else resolve();
-        };
-
-        const tryConsumeCallback = async (explicitUrl?: string) => {
-          if (settled || checking) return;
-          checking = true;
-          try {
-            const url = explicitUrl || (await consumePendingNativeAuthCallback());
-            if (!url) return;
-            // Clear any pending duplicate in native prefs if we came via explicit appUrlOpen
-            if (explicitUrl) {
-              void consumePendingNativeAuthCallback().catch(() => '');
-            }
-            const handled = await completeNativeGoogleCallbackUrl(url);
-            if (handled) finish();
-          } catch (err) {
-            finish(err);
-          } finally {
-            checking = false;
-          }
-        };
-
-        const timeoutId = window.setTimeout(() => {
-          const err = new Error('auth/native-auth-cancelled') as Error & { code?: string };
-          err.code = 'auth/native-auth-cancelled';
-          finish(err);
-        }, 5 * 60 * 1000);
-        cleanups.push(() => window.clearTimeout(timeoutId));
-
-        const pollId = window.setInterval(() => {
-          void tryConsumeCallback();
-        }, 650);
-        cleanups.push(() => window.clearInterval(pollId));
-
-        void import('@capacitor/app')
-          .then(async ({ App }) => {
+          const finish = (err?: unknown) => {
             if (settled) return;
-            const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
-              if (url && url.startsWith('alzahid://auth-callback')) {
-                void tryConsumeCallback(url);
+            settled = true;
+            if (resumeGraceTimer !== null) {
+              window.clearTimeout(resumeGraceTimer);
+              resumeGraceTimer = null;
+            }
+            for (const fn of cleanups) {
+              try {
+                fn();
+              } catch {
+                // ignore
               }
-            });
-            const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
-              if (!isActive) {
-                leftApp = true;
-                return;
+            }
+            if (err) reject(err);
+            else resolve();
+          };
+
+          const tryConsumeCallback = async (explicitUrl?: string) => {
+            if (settled) return;
+            if (checking && !explicitUrl) return;
+            checking = true;
+            try {
+              const url = explicitUrl || (await consumePendingNativeAuthCallback());
+              if (!url) return;
+              // Clear any pending duplicate in native prefs if we came via explicit push/appUrlOpen
+              if (explicitUrl) {
+                void consumePendingNativeAuthCallback().catch(() => '');
               }
-              void tryConsumeCallback();
-              // If user returned manually without finishing login in Chrome, release spinner cleanly after grace window
-              if (leftApp && resumeGraceTimer === null) {
-                resumeGraceTimer = window.setTimeout(() => {
-                  if (!settled && !checking && !activeNativeCallbackExchange) {
-                    const err = new Error('auth/native-auth-cancelled') as Error & {
-                      code?: string;
-                    };
-                    err.code = 'auth/native-auth-cancelled';
-                    finish(err);
-                  }
-                }, 4000);
+              if (resumeGraceTimer !== null) {
+                window.clearTimeout(resumeGraceTimer);
+                resumeGraceTimer = null;
               }
-            });
-            cleanups.push(() => {
-              void urlHandle.remove();
-              void stateHandle.remove();
-            });
-          })
-          .catch(() => {
-            // Polling fallback remains active
+              const handled = await completeNativeGoogleCallbackUrl(url);
+              if (handled) finish();
+            } catch (err) {
+              finish(err);
+            } finally {
+              checking = false;
+            }
+          };
+
+          const timeoutId = window.setTimeout(() => {
+            const err = new Error('auth/native-auth-cancelled') as Error & { code?: string };
+            err.code = 'auth/native-auth-cancelled';
+            finish(err);
+          }, 5 * 60 * 1000);
+          cleanups.push(() => window.clearTimeout(timeoutId));
+
+          const pollId = window.setInterval(() => {
+            void tryConsumeCallback();
+          }, 500);
+          cleanups.push(() => window.clearInterval(pollId));
+
+          void addNativeAuthCallbackListener((url) => {
+            if (url.startsWith('alzahid://auth-callback')) {
+              void tryConsumeCallback(url);
+            }
+          }).then((unsubNative) => {
+            if (settled) unsubNative();
+            else cleanups.push(unsubNative);
           });
-      });
+
+          void import('@capacitor/app')
+            .then(async ({ App }) => {
+              if (settled) return;
+              const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
+                if (url && url.startsWith('alzahid://auth-callback')) {
+                  void tryConsumeCallback(url);
+                }
+              });
+              const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+                if (!isActive) {
+                  leftApp = true;
+                  return;
+                }
+                void tryConsumeCallback();
+                const t1 = window.setTimeout(() => void tryConsumeCallback(), 250);
+                const t2 = window.setTimeout(() => void tryConsumeCallback(), 900);
+                const t3 = window.setTimeout(() => void tryConsumeCallback(), 2000);
+                cleanups.push(() => {
+                  window.clearTimeout(t1);
+                  window.clearTimeout(t2);
+                  window.clearTimeout(t3);
+                });
+                // If user returned manually without finishing login in browser, release spinner cleanly after 7s grace window
+                if (leftApp && resumeGraceTimer === null) {
+                  resumeGraceTimer = window.setTimeout(() => {
+                    if (!settled && !checking && !activeNativeCallbackExchange && !auth.currentUser) {
+                      const err = new Error('auth/native-auth-cancelled') as Error & {
+                        code?: string;
+                      };
+                      err.code = 'auth/native-auth-cancelled';
+                      finish(err);
+                    }
+                  }, 7000);
+                }
+              });
+              cleanups.push(() => {
+                void urlHandle.remove();
+                void stateHandle.remove();
+              });
+            })
+            .catch(() => {
+              // Direct plugin event + polling fallback remain active
+            });
+        });
+      } finally {
+        activeInteractiveNativeSignIn = false;
+      }
       return;
     }
 

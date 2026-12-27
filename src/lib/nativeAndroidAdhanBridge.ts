@@ -75,6 +75,10 @@ interface ZahedNativePluginInterface {
     subtitle?: string;
     negativeText?: string;
   }): Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
+  addListener(
+    eventName: 'nativeAuthCallback',
+    listenerFunc: (data: { url?: string }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
 }
 
 const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
@@ -227,6 +231,23 @@ export async function consumePendingNativeAuthCallback(): Promise<string> {
     return typeof res?.url === 'string' ? res.url.trim() : '';
   } catch {
     return '';
+  }
+}
+
+export async function addNativeAuthCallbackListener(
+  callback: (url: string) => void
+): Promise<() => void> {
+  if (!isNativeAndroidApk()) return () => {};
+  try {
+    const handle = await ZahedNative.addListener('nativeAuthCallback', (data) => {
+      const url = typeof data?.url === 'string' ? data.url.trim() : '';
+      if (url) callback(url);
+    });
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
   }
 }
 
