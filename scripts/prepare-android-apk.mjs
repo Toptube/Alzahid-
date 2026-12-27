@@ -108,8 +108,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 320 + runNum : 320;
-  const versionName = `2.12.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 330 + runNum : 330;
+  const versionName = `2.13.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -2356,16 +2356,20 @@ public class ZahedNativePlugin extends Plugin {
         activeInstance = this;
     }
 
+    private void emitAuthCallback(String url) {
+        try {
+            JSObject payload = new JSObject();
+            payload.put("url", url);
+            notifyListeners("nativeAuthCallback", payload, true);
+        } catch (Exception ignored) {
+        }
+    }
+
     public static void notifyAuthCallbackReceived(String url) {
         if (url == null || url.isEmpty()) return;
         ZahedNativePlugin inst = activeInstance;
         if (inst != null) {
-            try {
-                JSObject payload = new JSObject();
-                payload.put("url", url);
-                inst.notifyListeners("nativeAuthCallback", payload, true);
-            } catch (Exception ignored) {
-            }
+            inst.emitAuthCallback(url);
         }
     }
 
@@ -2750,7 +2754,6 @@ public class ZahedNativePlugin extends Plugin {
                         if (settled.compareAndSet(false, true)) {
                             boolean cancelled =
                                 errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
-                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON ||
                                 errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED;
                             call.resolve(new JSObject()
                                 .put("ok", false)

@@ -42,13 +42,18 @@ jobs:
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
 
-      - name: Detect GitHub Pages deployment source
+      - name: Configure GitHub Pages for compiled workflow deployment
         id: check_pages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           MODE=$(gh api "repos/${{ github.repository }}/pages" --jq '.build_type // "none"' 2>/dev/null || echo "none")
-          echo "Detected GitHub Pages build_type: $MODE"
+          echo "Initial GitHub Pages build_type: $MODE"
+          if [ "$MODE" != "workflow" ]; then
+            gh api --method PUT "repos/${{ github.repository }}/pages" -f build_type=workflow >/dev/null 2>&1 || true
+            MODE=$(gh api "repos/${{ github.repository }}/pages" --jq '.build_type // "none"' 2>/dev/null || echo "none")
+            echo "Updated GitHub Pages build_type: $MODE"
+          fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
       - name: Upload Pages artifact
