@@ -363,6 +363,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             email: current.email,
             displayName: current.displayName || current.email,
             provider: 'google',
+            refreshToken: current.refreshToken || undefined,
           });
         }
       }
@@ -387,6 +388,12 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
       }
       if (verified.provider === 'password' && verified.email && verified.password) {
         await signInWithEmail(verified.email, verified.password);
+      } else if (verified.provider === 'google' && verified.refreshToken) {
+        try {
+          await signInWithNativeBridgeCode(verified.refreshToken);
+        } catch {
+          await signInWithGoogle();
+        }
       } else if (verified.provider === 'google') {
         await signInWithGoogle();
       } else {
@@ -419,6 +426,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
         email: user.email,
         displayName: profile?.displayName || user.displayName || user.email,
         provider: providerId === 'google.com' ? 'google' : 'password',
+        refreshToken: providerId === 'google.com' ? user.refreshToken || undefined : undefined,
       });
       setBioProfile(loadBiometricProfile());
       setBioProfileFeedback(isAr ? res.messageAr : res.messageEn);

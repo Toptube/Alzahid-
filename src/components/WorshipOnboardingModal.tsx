@@ -709,6 +709,7 @@ export const WorshipOnboardingModal: React.FC = () => {
         email: user.email,
         displayName: profile?.displayName || user.displayName || user.email,
         provider: providerId === 'google.com' ? 'google' : 'password',
+        refreshToken: providerId === 'google.com' ? user.refreshToken || undefined : undefined,
       });
       setBioStatus(res.ok ? 'done' : 'limited');
       setBioDetail(isAr ? res.messageAr : res.messageEn);

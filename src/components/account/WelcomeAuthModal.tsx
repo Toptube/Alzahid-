@@ -259,6 +259,7 @@ export const WelcomeAuthModal: React.FC = () => {
             email: current.email,
             displayName: current.displayName || current.email,
             provider: 'google',
+            refreshToken: current.refreshToken || undefined,
           });
         }
       }
@@ -369,6 +370,14 @@ export const WelcomeAuthModal: React.FC = () => {
       if (verified.provider === 'password' && verified.email && verified.password) {
         await signInWithEmail(verified.email, verified.password);
         setOpen(false);
+      } else if (verified.provider === 'google' && verified.refreshToken) {
+        try {
+          await signInWithNativeBridgeCode(verified.refreshToken);
+          setOpen(false);
+        } catch {
+          await signInWithGoogle();
+          setOpen(false);
+        }
       } else if (verified.provider === 'google') {
         await signInWithGoogle();
         setOpen(false);

@@ -35,6 +35,8 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.RECORD_AUDIO',
   'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
 ];
 
 // SINGLE unified foreground service hosting BOTH background playback AND the floating jewel + gentle screen adhkar
@@ -106,8 +108,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 300 + runNum : 300;
-  const versionName = `2.10.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 310 + runNum : 310;
+  const versionName = `2.11.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -226,6 +228,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -332,8 +335,30 @@ public class ZahedBackgroundAudioService extends Service {
     private View menuRoot;
     private boolean menuOpen = false;
     private View subCardRoot;
-    private String activeSubCardKind = ""; // "radio" | "alerts" | ""
+    private String activeSubCardKind = ""; // "radio" | "alerts" | "tasbih" | ""
     private View dhikrToastRoot;
+    private long lastOutsideCloseMs = 0L;
+
+    // External Floating Tasbih overlay state (Heart Mode + Beads Mode)
+    private static final String[] TASBIH_DHIKR_LIST = new String[]{
+        "سبحان الله",
+        "الحمد لله",
+        "الله أكبر",
+        "لا إله إلا الله",
+        "أستغفر الله العظيم",
+        "اللهم صلِّ على نبينا محمد ﷺ"
+    };
+    private int tasbihCount = 0;
+    private int tasbihTotal = 0;
+    private int tasbihDhikrIdx = 0;
+    private boolean tasbihHeartMode = true;
+    private TextView tasbihDhikrView;
+    private TextView tasbihCountView;
+    private TextView tasbihTotalView;
+    private TextView tasbihIconView;
+    private FrameLayout tasbihMainBtnView;
+    private TextView tasbihModeHeartTab;
+    private TextView tasbihModeBeadTab;
 
     // Real native MediaPlayer for outside-app Mini Vintage Radio!
     private MediaPlayer nativePlayer;
@@ -352,6 +377,18 @@ public class ZahedBackgroundAudioService extends Service {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable idleDockRunnable = this::applyIdleDockState;
+    private final Runnable capsuleAutoCloseRunnable = () -> {
+        if (capsuleOpen && !menuOpen && subCardRoot == null) {
+            closeCapsuleAndMenu();
+            applyIdleDockState();
+        }
+    };
+    private final Runnable audioAutoCollapseRunnable = () -> {
+        if ("radio".equals(activeSubCardKind) && subCardRoot != null && nativePlayerPlaying) {
+            closeCapsuleAndMenu();
+            applyIdleDockState();
+        }
+    };
     private final Runnable hideDhikrRunnable = this::dismissGentleDhikrToast;
     private final Runnable gentleDhikrTickRunnable = new Runnable() {
         @Override
@@ -779,7 +816,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** SAMSUNG-PROOF QUARTER-RIM TUCK: Slides 75% of the 60dp jewel into the clipped edge (±45dp), leaving EXACTLY 15dp (25%) gleaming spinning golden crescent rim peeking out! */
+    /** SAMSUNG-PROOF QUARTER-RIM TUCK: Slides 75% of the 60dp jewel into the clipped edge (±45dp) at calm 30% opacity! */
     private void applyIdleDockState() {
         if (medallionGroup == null || capsuleOpen || menuOpen || subCardRoot != null || appInForeground || temporarilyHiddenUntilNextOpen || !isJewelOverlayActive) return;
         snapWindowToFlushEdge(150L);
@@ -787,7 +824,7 @@ public class ZahedBackgroundAudioService extends Service {
         medallionGroup.animate().cancel();
         medallionGroup.animate()
             .translationX(tuckPx)
-            .alpha(0.62f)
+            .alpha(0.30f)
             .setDuration(380L)
             .setInterpolator(new DecelerateInterpolator())
             .start();
@@ -1061,7 +1098,7 @@ public class ZahedBackgroundAudioService extends Service {
         group.addView(ringView, ringLp);
 
         ringAnimator = ObjectAnimator.ofFloat(ringView, "rotation", 0f, 360f);
-        ringAnimator.setDuration(18000L);
+        ringAnimator.setDuration(48000L);
         ringAnimator.setRepeatCount(ValueAnimator.INFINITE);
         ringAnimator.setInterpolator(new LinearInterpolator());
         ringAnimator.start();
@@ -1138,12 +1175,15 @@ public class ZahedBackgroundAudioService extends Service {
             private int initialX, initialY;
             private float initialTouchX, initialTouchY;
             private boolean moved;
+            private boolean wasOpenOnDown;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
+                        wasOpenOnDown = capsuleOpen || menuOpen || subCardRoot != null;
                         mainHandler.removeCallbacks(idleDockRunnable);
+                        mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
                         if (snapXAnimator != null) {
                             try {
                                 snapXAnimator.cancel();
@@ -1165,7 +1205,7 @@ public class ZahedBackgroundAudioService extends Service {
                         int dy = Math.round(event.getRawY() - initialTouchY);
                         if (!moved && (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6))) {
                             moved = true;
-                            if (capsuleOpen || menuOpen) closeCapsuleAndMenu();
+                            if (capsuleOpen || menuOpen || subCardRoot != null) closeCapsuleAndMenu();
                             showDismissZone();
                         }
                         if (moved) {
@@ -1194,7 +1234,13 @@ public class ZahedBackgroundAudioService extends Service {
                             return true;
                         }
                         if (!moved) {
-                            toggleQuickCapsule();
+                            boolean recentlyClosedByOutside = (SystemClock.uptimeMillis() - lastOutsideCloseMs) < 480L;
+                            if (wasOpenOnDown || recentlyClosedByOutside) {
+                                closeCapsuleAndMenu();
+                                wakeJewel(true);
+                            } else {
+                                toggleQuickCapsule();
+                            }
                         } else {
                             DisplayMetrics snapDm = getResources().getDisplayMetrics();
                             int screenW = snapDm.widthPixels;
@@ -1254,15 +1300,23 @@ public class ZahedBackgroundAudioService extends Service {
             closeCapsuleAndMenu();
             launchAppAtRoute("/adhkar/adhkar-daily");
         }));
-        // 3. Tasbih & Heart Purification (Deep Emerald + Gold ring + Tri-Color Heart!)
+        // 3. External Floating Tasbih Overlay RIGHT OVER ANY APP (Heart Mode + Beads Mode!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
-            closeCapsuleAndMenu();
-            launchAppAtRoute("/adhkar/tasbih");
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+            if ("tasbih".equals(activeSubCardKind) && subCardRoot != null) {
+                closeSubCardOnly();
+                scheduleCapsuleAutoClose();
+            } else {
+                closeMenuOnly();
+                openNativeTasbihCard();
+            }
         }));
         // 4. Mini Vintage Radio & Quran/Adhkar Player RIGHT OUTSIDE THE APP (Warm Amber!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_RADIO, "#F59E0B", "#1B1204", null, () -> {
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
             if ("radio".equals(activeSubCardKind) && subCardRoot != null) {
                 closeSubCardOnly();
+                scheduleCapsuleAutoClose();
             } else {
                 closeMenuOnly();
                 openNativeRadioCard();
@@ -1270,8 +1324,10 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         // 5. Daily Faith & Alerts Card RIGHT OUTSIDE THE APP (Vibrant Rose!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_BELL, "#F43F5E", "#FFFFFF", null, () -> {
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
             if ("alerts".equals(activeSubCardKind) && subCardRoot != null) {
                 closeSubCardOnly();
+                scheduleCapsuleAutoClose();
             } else {
                 closeMenuOnly();
                 openNativeAlertsCard();
@@ -1284,8 +1340,10 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         // 7. 3-Lines Quick Shortcuts Menu (≡ right next to Home!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_MENU, "#124538", "#F2D68A", "#D4AF37", () -> {
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
             if (menuOpen) {
                 closeMenuOnly();
+                scheduleCapsuleAutoClose();
             } else {
                 closeSubCardOnly();
                 openQuickMenu();
@@ -1312,6 +1370,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         bar.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE && !menuOpen && subCardRoot == null) {
+                lastOutsideCloseMs = SystemClock.uptimeMillis();
                 closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;
@@ -1323,9 +1382,249 @@ public class ZahedBackgroundAudioService extends Service {
         try {
             windowManager.addView(capsuleRoot, lp);
             capsuleOpen = true;
+            scheduleCapsuleAutoClose();
         } catch (Exception ignored) {
             capsuleRoot = null;
             capsuleOpen = false;
+        }
+    }
+
+    private void scheduleCapsuleAutoClose() {
+        mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+        if (capsuleOpen && !menuOpen && subCardRoot == null) {
+            mainHandler.postDelayed(capsuleAutoCloseRunnable, 3000L);
+        }
+    }
+
+    private void scheduleAudioAutoCollapse() {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
+        if ("radio".equals(activeSubCardKind) && subCardRoot != null && nativePlayerPlaying) {
+            mainHandler.postDelayed(audioAutoCollapseRunnable, 2000L);
+        }
+    }
+
+    /** NATIVE FLOATING TASBIH OVERLAY — Works directly over ANY app with Heart Mode + Beads Mode! */
+    private void openNativeTasbihCard() {
+        if (windowManager == null) return;
+        mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+        closeSubCardOnly();
+
+        SharedPreferences prefs = getPrefs();
+        tasbihCount = prefs.getInt("native_tasbih_count", 0);
+        tasbihTotal = prefs.getInt("native_tasbih_total", 0);
+        tasbihDhikrIdx = prefs.getInt("native_tasbih_dhikr_idx", 0) % TASBIH_DHIKR_LIST.length;
+        tasbihHeartMode = prefs.getBoolean("native_tasbih_heart_mode", true);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        GradientDrawable cardBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.parseColor("#FA0D3B32"), Color.parseColor("#FA082722"), Color.parseColor("#FA061C19") }
+        );
+        cardBg.setCornerRadius(dp(20));
+        cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
+        card.setBackground(cardBg);
+        card.setElevation(dp(14));
+
+        // Top Row: Title + Open Full Tasbih + Close
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("السبحة العائمة");
+        title.setTextColor(Color.parseColor("#F2D68A"));
+        title.setTextSize(13.5f);
+        title.setTypeface(null, Typeface.BOLD);
+        topRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        topRow.addView(makeMiniBadgeBtn("↗", "#24FFFFFF", "#F2D68A", () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/adhkar/tasbih");
+        }));
+        topRow.addView(makeMiniBadgeBtn("✕", "#4DF43F5E", "#FFE4E6", () -> {
+            closeCapsuleAndMenu();
+            wakeJewel(true);
+        }));
+        card.addView(topRow);
+
+        // Mode Switcher Row: Heart Mode vs Beads Mode
+        LinearLayout modeRow = new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams modeRowLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        modeRowLp.topMargin = dp(8);
+        modeRowLp.bottomMargin = dp(8);
+        modeRow.setLayoutParams(modeRowLp);
+
+        tasbihModeHeartTab = makeModeTabBtn("♥ نظام القلب", tasbihHeartMode, "#D4AF37", "#071E22", () -> {
+            tasbihHeartMode = true;
+            getPrefs().edit().putBoolean("native_tasbih_heart_mode", true).commit();
+            updateNativeTasbihUi();
+        });
+        tasbihModeBeadTab = makeModeTabBtn("📿 نظام السبحة", !tasbihHeartMode, "#059669", "#FFFFFF", () -> {
+            tasbihHeartMode = false;
+            getPrefs().edit().putBoolean("native_tasbih_heart_mode", false).commit();
+            updateNativeTasbihUi();
+        });
+        modeRow.addView(tasbihModeHeartTab);
+        modeRow.addView(tasbihModeBeadTab);
+        card.addView(modeRow);
+
+        // Tap-to-Cycle Dhikr Phrase Banner
+        tasbihDhikrView = new TextView(this);
+        tasbihDhikrView.setTextColor(Color.parseColor("#FAF6EE"));
+        tasbihDhikrView.setTextSize(14f);
+        tasbihDhikrView.setTypeface(null, Typeface.BOLD);
+        tasbihDhikrView.setGravity(Gravity.CENTER);
+        tasbihDhikrView.setPadding(dp(10), dp(7), dp(10), dp(7));
+        GradientDrawable dhikrBg = new GradientDrawable();
+        dhikrBg.setCornerRadius(dp(12));
+        dhikrBg.setColor(Color.parseColor("#1FFFFFFF"));
+        dhikrBg.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        tasbihDhikrView.setBackground(dhikrBg);
+        tasbihDhikrView.setOnClickListener(v -> {
+            tasbihDhikrIdx = (tasbihDhikrIdx + 1) % TASBIH_DHIKR_LIST.length;
+            tasbihCount = 0;
+            getPrefs().edit()
+                .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
+                .putInt("native_tasbih_count", 0)
+                .commit();
+            vibrateLight();
+            updateNativeTasbihUi();
+        });
+        card.addView(tasbihDhikrView);
+
+        // Big Tactile Circular Tasbih / Heart Tap Button
+        int btnSize = dp(112);
+        FrameLayout tapCircle = new FrameLayout(this);
+        LinearLayout.LayoutParams tapLp = new LinearLayout.LayoutParams(btnSize, btnSize);
+        tapLp.gravity = Gravity.CENTER_HORIZONTAL;
+        tapLp.topMargin = dp(12);
+        tapLp.bottomMargin = dp(10);
+        tapCircle.setLayoutParams(tapLp);
+
+        LinearLayout innerStack = new LinearLayout(this);
+        innerStack.setOrientation(LinearLayout.VERTICAL);
+        innerStack.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        );
+        innerLp.gravity = Gravity.CENTER;
+
+        tasbihIconView = new TextView(this);
+        tasbihIconView.setTextSize(28f);
+        tasbihIconView.setGravity(Gravity.CENTER);
+        innerStack.addView(tasbihIconView);
+
+        tasbihCountView = new TextView(this);
+        tasbihCountView.setTextColor(Color.parseColor("#FAF6EE"));
+        tasbihCountView.setTextSize(17f);
+        tasbihCountView.setTypeface(null, Typeface.BOLD);
+        tasbihCountView.setGravity(Gravity.CENTER);
+        innerStack.addView(tasbihCountView);
+
+        tapCircle.addView(innerStack, innerLp);
+        tapCircle.setOnClickListener(v -> {
+            tasbihCount += 1;
+            tasbihTotal += 1;
+            if (tasbihCount > 33) {
+                tasbihCount = 1;
+            }
+            getPrefs().edit()
+                .putInt("native_tasbih_count", tasbihCount)
+                .putInt("native_tasbih_total", tasbihTotal)
+                .commit();
+            vibrateLight();
+            tapCircle.animate().scaleX(0.92f).scaleY(0.92f).setDuration(65L).withEndAction(() ->
+                tapCircle.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
+            ).start();
+            updateNativeTasbihUi();
+        });
+        tasbihMainBtnView = tapCircle;
+        card.addView(tapCircle);
+
+        // Bottom Row: Total count + Reset
+        LinearLayout bottomRow = new LinearLayout(this);
+        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+        bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        tasbihTotalView = new TextView(this);
+        tasbihTotalView.setTextColor(Color.parseColor("#D9CEB8"));
+        tasbihTotalView.setTextSize(11.5f);
+        tasbihTotalView.setTypeface(null, Typeface.BOLD);
+        bottomRow.addView(tasbihTotalView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView resetBtn = new TextView(this);
+        resetBtn.setText("تصفير");
+        resetBtn.setTextColor(Color.parseColor("#FDE68A"));
+        resetBtn.setTextSize(11.5f);
+        resetBtn.setTypeface(null, Typeface.BOLD);
+        resetBtn.setPadding(dp(10), dp(5), dp(10), dp(5));
+        GradientDrawable rBg = new GradientDrawable();
+        rBg.setCornerRadius(dp(9));
+        rBg.setColor(Color.parseColor("#24FFFFFF"));
+        resetBtn.setBackground(rBg);
+        resetBtn.setOnClickListener(v -> {
+            tasbihCount = 0;
+            getPrefs().edit().putInt("native_tasbih_count", 0).commit();
+            updateNativeTasbihUi();
+        });
+        bottomRow.addView(resetBtn);
+        card.addView(bottomRow);
+
+        updateNativeTasbihUi();
+        attachSubCardOverlay(card, "tasbih");
+    }
+
+    private void updateNativeTasbihUi() {
+        if (tasbihDhikrView != null) {
+            tasbihDhikrView.setText(TASBIH_DHIKR_LIST[Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length] + " ↻");
+        }
+        if (tasbihCountView != null) {
+            tasbihCountView.setText(tasbihCount + " / 33");
+        }
+        if (tasbihTotalView != null) {
+            tasbihTotalView.setText("إجمالي التسبيح: " + tasbihTotal);
+        }
+        if (tasbihIconView != null) {
+            tasbihIconView.setText(tasbihHeartMode ? "♥" : "📿");
+            int heartColor = tasbihHeartMode
+                ? (tasbihCount >= 33 ? Color.parseColor("#FDE68A") : tasbihCount >= 20 ? Color.parseColor("#F59E0B") : tasbihCount >= 10 ? Color.parseColor("#FB7185") : Color.parseColor("#E11D48"))
+                : Color.parseColor("#F2D68A");
+            tasbihIconView.setTextColor(heartColor);
+        }
+        if (tasbihMainBtnView != null) {
+            GradientDrawable circleBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                tasbihHeartMode
+                    ? new int[]{ Color.parseColor("#1B4D3E"), Color.parseColor("#0B2C2D") }
+                    : new int[]{ Color.parseColor("#0F5132"), Color.parseColor("#07261C") }
+            );
+            circleBg.setShape(GradientDrawable.OVAL);
+            circleBg.setStroke(dp(3), Color.parseColor(tasbihCount >= 33 ? "#34D399" : "#D4AF37"));
+            tasbihMainBtnView.setBackground(circleBg);
+        }
+        if (tasbihModeHeartTab != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(9));
+            bg.setColor(Color.parseColor(tasbihHeartMode ? "#D4AF37" : "#1CFFFFFF"));
+            tasbihModeHeartTab.setBackground(bg);
+            tasbihModeHeartTab.setTextColor(Color.parseColor(tasbihHeartMode ? "#071E22" : "#FDE68A"));
+        }
+        if (tasbihModeBeadTab != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(9));
+            bg.setColor(Color.parseColor(!tasbihHeartMode ? "#059669" : "#1CFFFFFF"));
+            tasbihModeBeadTab.setBackground(bg);
+            tasbihModeBeadTab.setTextColor(Color.parseColor(!tasbihHeartMode ? "#FFFFFF" : "#FDE68A"));
         }
     }
 
@@ -1500,6 +1799,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         card.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                lastOutsideCloseMs = SystemClock.uptimeMillis();
                 closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;
@@ -1603,6 +1903,7 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void switchNativeAudioMode(int mode) {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         nativeAudioMode = mode;
         nativeAudioIndex = 0;
         playCurrentNativeAudio();
@@ -1610,12 +1911,14 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void stepNativeAudio(int delta) {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         String[] names = getActiveAudioNames();
         nativeAudioIndex = (nativeAudioIndex + delta + names.length) % names.length;
         playCurrentNativeAudio();
     }
 
     private void toggleNativeAudioPlayPause() {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         if (nativePlayer != null && nativePlayerPlaying) {
             try {
                 nativePlayer.pause();
@@ -1630,6 +1933,7 @@ public class ZahedBackgroundAudioService extends Service {
                 nativePlayer.start();
                 nativePlayerPlaying = true;
                 updateNativeRadioCardUi();
+                scheduleAudioAutoCollapse();
                 return;
             } catch (Exception ignored) {
             }
@@ -1638,6 +1942,7 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void playCurrentNativeAudio() {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         stopNativeAudio();
         String[] urls = getActiveAudioUrls();
         String url = urls[Math.abs(nativeAudioIndex) % urls.length];
@@ -1663,7 +1968,11 @@ public class ZahedBackgroundAudioService extends Service {
                     player.start();
                 } catch (Exception ignored) {
                 }
-                mainHandler.post(this::updateNativeRadioCardUi);
+                mainHandler.post(() -> {
+                    updateNativeRadioCardUi();
+                    // Automatically fold the Radio/Quran card & tuck the jewel after 2 seconds while audio keeps playing!
+                    scheduleAudioAutoCollapse();
+                });
             });
             mp.setOnCompletionListener(player -> {
                 nativePlayerPlaying = false;
@@ -1793,6 +2102,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         card.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                lastOutsideCloseMs = SystemClock.uptimeMillis();
                 closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;
@@ -1847,6 +2157,7 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void closeSubCardOnly() {
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         if (subCardRoot != null && windowManager != null) {
             try {
                 windowManager.removeView(subCardRoot);
@@ -1858,6 +2169,13 @@ public class ZahedBackgroundAudioService extends Service {
         radioTitleView = null;
         radioFreqView = null;
         radioPlayBtnView = null;
+        tasbihDhikrView = null;
+        tasbihCountView = null;
+        tasbihTotalView = null;
+        tasbihIconView = null;
+        tasbihMainBtnView = null;
+        tasbihModeHeartTab = null;
+        tasbihModeBeadTab = null;
     }
 
     private void closeMenuOnly() {
@@ -1872,6 +2190,8 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void closeCapsuleAndMenu() {
+        mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         closeSubCardOnly();
         closeMenuOnly();
         if (capsuleRoot != null && windowManager != null) {
@@ -1886,6 +2206,8 @@ public class ZahedBackgroundAudioService extends Service {
 
     private void removeJewelOverlayViews() {
         mainHandler.removeCallbacks(idleDockRunnable);
+        mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+        mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         mainHandler.removeCallbacks(gentleDhikrTickRunnable);
         mainHandler.removeCallbacks(hideDhikrRunnable);
         if (snapXAnimator != null) {
@@ -1980,12 +2302,16 @@ public class ZahedBootReceiver extends BroadcastReceiver {
 
 import android.Manifest;
 import android.app.AlarmManager;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
@@ -1998,6 +2324,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(
     name = "ZahedNative",
@@ -2289,7 +2617,7 @@ public class ZahedNativePlugin extends Plugin {
         try {
             Intent defaultBrowserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             defaultBrowserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
-            defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
             ctx.startActivity(defaultBrowserIntent);
             call.resolve(new JSObject().put("ok", true));
             return;
@@ -2299,7 +2627,7 @@ public class ZahedNativePlugin extends Plugin {
         try {
             Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             chromeIntent.setPackage("com.android.chrome");
-            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
             ctx.startActivity(chromeIntent);
             call.resolve(new JSObject().put("ok", true));
         } catch (Exception e) {
@@ -2315,6 +2643,107 @@ public class ZahedNativePlugin extends Plugin {
             prefs.edit().remove("pending_auth_callback").commit();
         }
         call.resolve(new JSObject().put("url", url != null ? url : ""));
+    }
+
+    @PluginMethod
+    public void checkBiometricAvailable(PluginCall call) {
+        Context ctx = getContext();
+        boolean available = false;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                BiometricManager bm = ctx.getSystemService(BiometricManager.class);
+                if (bm != null) {
+                    int status = bm.canAuthenticate(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK |
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    );
+                    available = (status == BiometricManager.BIOMETRIC_SUCCESS);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                BiometricManager bm = ctx.getSystemService(BiometricManager.class);
+                if (bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
+                    available = true;
+                }
+            }
+            if (!available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+                boolean hasFp = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+                available = hasFp || (km != null && km.isDeviceSecure());
+            }
+        } catch (Exception ignored) {
+            available = false;
+        }
+        call.resolve(new JSObject().put("available", available));
+    }
+
+    @PluginMethod
+    public void authenticateBiometric(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getActivity() == null) {
+            call.resolve(new JSObject().put("ok", false).put("cancelled", false));
+            return;
+        }
+        final String title = call.getString("title", "الدخول بالبصمة — موسوعة الزاهد");
+        final String subtitle = call.getString("subtitle", "استخدم بصمة الإصبع أو الوجه للمتابعة بأمان");
+        final String negativeText = call.getString("negativeText", "إلغاء");
+        final AtomicBoolean settled = new AtomicBoolean(false);
+
+        getActivity().runOnUiThread(() -> {
+            try {
+                Context ctx = getActivity();
+                Executor executor = ContextCompat.getMainExecutor(ctx);
+                BiometricPrompt.Builder builder = new BiometricPrompt.Builder(ctx)
+                    .setTitle(title != null && !title.isEmpty() ? title : "الدخول بالبصمة — الزاهد")
+                    .setSubtitle(subtitle != null ? subtitle : "");
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    builder.setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK |
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    );
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    builder.setDeviceCredentialAllowed(true);
+                } else {
+                    builder.setNegativeButton(
+                        negativeText != null && !negativeText.isEmpty() ? negativeText : "إلغاء",
+                        executor,
+                        (dialog, which) -> {
+                            if (settled.compareAndSet(false, true)) {
+                                call.resolve(new JSObject().put("ok", false).put("cancelled", true));
+                            }
+                        }
+                    );
+                }
+
+                BiometricPrompt prompt = builder.build();
+                CancellationSignal cancelSignal = new CancellationSignal();
+                prompt.authenticate(cancelSignal, executor, new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        if (settled.compareAndSet(false, true)) {
+                            call.resolve(new JSObject().put("ok", true).put("cancelled", false));
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        if (settled.compareAndSet(false, true)) {
+                            boolean cancelled =
+                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON ||
+                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED;
+                            call.resolve(new JSObject()
+                                .put("ok", false)
+                                .put("cancelled", cancelled)
+                                .put("error", errString != null ? errString.toString() : ""));
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                if (settled.compareAndSet(false, true)) {
+                    call.resolve(new JSObject().put("ok", false).put("cancelled", false).put("error", e.getMessage() != null ? e.getMessage() : ""));
+                }
+            }
+        });
     }
 }
 `;

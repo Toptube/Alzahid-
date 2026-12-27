@@ -1,19 +1,25 @@
 /**
- * Device Biometric Quick-Login Service (WebAuthn Platform Authenticator)
- * ----------------------------------------------------------------------
- * Supports Fingerprint, Face ID, Windows Hello, and Device PIN via the
- * standard WebAuthn API (`navigator.credentials.create` / `.get` with
- * `authenticatorAttachment: 'platform'` and `userVerification: 'required'`).
+ * Device Biometric Quick-Login Service (WebAuthn + Native Android BiometricPrompt)
+ * --------------------------------------------------------------------------------
+ * - On Web / PWA / Desktop: uses standard WebAuthn Platform Authenticator
+ *   (Fingerprint, Face ID, Windows Hello, Device PIN).
+ * - On Native Android APK: uses Android's built-in system `BiometricPrompt`
+ *   (real Samsung/Android Fingerprint & Face Unlock sensor!) via `ZahedNative`,
+ *   since Android WebView does not expose WebAuthn on `https://localhost`.
  *
  * Security design:
- * - Never stores plaintext passwords.
- * - For email/password quick-unlock opt-in, encrypts the local unlock token
- *   using AES-256-GCM (WebCrypto) with a key derived from the WebAuthn
- *   credential ID + per-device random salt, and only decrypts strictly AFTER
- *   a fresh, verified WebAuthn biometric assertion succeeds.
- * - For Google accounts, biometric verification immediately confirms device
- *   identity and proceeds with Google sign-in / instant session unlock.
+ * - Never stores plaintext passwords or refresh tokens.
+ * - Encrypts the local unlock token (password or Google refresh token) using
+ *   AES-256-GCM (WebCrypto) with a key derived from the credential ID + per-device
+ *   random salt, and only decrypts strictly AFTER a fresh, verified biometric
+ *   authentication succeeds.
  */
+
+import {
+  authenticateNativeAndroidBiometric,
+  checkNativeAndroidBiometricAvailable,
+  isNativeAndroidApk,
+} from './nativeAndroidAdhanBridge';
 
 export type BiometricProviderKind = 'password' | 'google' | 'pending';
 
@@ -24,7 +30,9 @@ export interface BiometricDeviceProfile {
   displayName: string;
   provider: BiometricProviderKind;
   updatedAt: string;
-  /** AES-256-GCM encrypted payload (only for email/password quick sign-in) */
+  /** True when registered via Native Android BiometricPrompt instead of WebAuthn */
+  nativeAndroid?: boolean;
+  /** AES-256-GCM encrypted payload (password for email accounts, or refreshToken for Google accounts) */
   vaultCipherB64?: string;
   vaultIvB64?: string;
   vaultSaltB64?: string;
@@ -42,6 +50,7 @@ export interface BiometricVerifyResult extends BiometricActionResult {
   displayName?: string;
   provider?: BiometricProviderKind;
   password?: string;
+  refreshToken?: string;
 }
 
 const STORAGE_KEY = 'zahed_biometric_profile_v1';
@@ -82,10 +91,14 @@ export function isRunningInsideRestrictedIframe(): boolean {
 }
 
 /**
- * Checks whether the current browser/device supports built-in platform
- * biometrics (Fingerprint / Face ID / Windows Hello).
+ * Checks whether the current device supports built-in platform biometrics:
+ * - Native Android APK: checks real Android BiometricManager / Fingerprint / Screen Lock
+ * - Web / Desktop: checks WebAuthn Platform Authenticator
  */
 export async function isBiometricSupported(): Promise<boolean> {
+  if (isNativeAndroidApk()) {
+    return checkNativeAndroidBiometricAvailable();
+  }
   if (
     typeof window === 'undefined' ||
     typeof navigator === 'undefined' ||
@@ -122,6 +135,7 @@ export function loadBiometricProfile(): BiometricDeviceProfile | null {
           ? parsed.provider
           : 'pending',
       updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      nativeAndroid: Boolean(parsed.nativeAndroid),
       vaultCipherB64: parsed.vaultCipherB64 ? String(parsed.vaultCipherB64) : undefined,
       vaultIvB64: parsed.vaultIvB64 ? String(parsed.vaultIvB64) : undefined,
       vaultSaltB64: parsed.vaultSaltB64 ? String(parsed.vaultSaltB64) : undefined,
@@ -246,6 +260,7 @@ export async function registerBiometricForAccount(params: {
   displayName?: string;
   provider: BiometricProviderKind;
   password?: string;
+  refreshToken?: string;
 }): Promise<BiometricActionResult> {
   const supported = await isBiometricSupported();
   if (!supported) {
@@ -253,13 +268,72 @@ export async function registerBiometricForAccount(params: {
       ok: false,
       messageAr: isRunningInsideRestrictedIframe()
         ? 'لتفعيل البصمة افتح التطبيق في المتصفح الكامل على هاتفك.'
-        : 'هذا الجهاز أو المتصفح لا يدعم تسجيل الدخول بالبصمة حالياً.',
+        : 'هذا الجهاز لا يدعم تسجيل الدخول بالبصمة حالياً أو لم يتم تفعيل قفل الشاشة.',
       messageEn: isRunningInsideRestrictedIframe()
         ? 'Open the app in your full browser to enable biometric sign-in.'
-        : 'Biometric sign-in is not supported on this device or browser.',
+        : 'Biometric sign-in is not available on this device.',
     };
   }
 
+  // 1. Native Android APK path -> Real Android System BiometricPrompt!
+  if (isNativeAndroidApk()) {
+    const res = await authenticateNativeAndroidBiometric({
+      title: 'تفعيل الدخول بالبصمة — الزاهد',
+      subtitle: params.email ? `ربط البصمة بحساب ${params.email}` : 'أكّد بصمتك لتفعيل الدخول السريع',
+      negativeText: 'إلغاء',
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        cancelled: Boolean(res.cancelled),
+        messageAr: res.cancelled ? 'تم إلغاء التحقق بالبصمة.' : 'تعذّر التحقق من بصمة الجهاز حالياً.',
+        messageEn: res.cancelled
+          ? 'Biometric verification was cancelled.'
+          : 'Could not verify device biometrics right now.',
+      };
+    }
+
+    const randomIdBytes = crypto.getRandomValues(new Uint8Array(32));
+    const credentialIdB64 = toBase64Url(randomIdBytes);
+    const nextProfile: BiometricDeviceProfile = {
+      enabled: true,
+      nativeAndroid: true,
+      credentialIdB64,
+      email: params.email.trim(),
+      displayName: (params.displayName || params.email || '').trim(),
+      provider: params.provider,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const secretToSeal =
+      params.provider === 'password' && params.password
+        ? params.password
+        : params.provider === 'google' && params.refreshToken
+          ? params.refreshToken
+          : undefined;
+
+    if (secretToSeal) {
+      const sealed = await encryptSecretPayload(credentialIdB64, secretToSeal);
+      if (sealed) {
+        nextProfile.vaultCipherB64 = sealed.cipherB64;
+        nextProfile.vaultIvB64 = sealed.ivB64;
+        nextProfile.vaultSaltB64 = sealed.saltB64;
+      }
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProfile));
+    localStorage.removeItem(PENDING_PREF_KEY);
+    notifyBiometricChanged();
+
+    return {
+      ok: true,
+      messageAr: 'تم تفعيل الدخول بالبصمة بنجاح ✓',
+      messageEn: 'Biometric sign-in enabled ✓',
+    };
+  }
+
+  // 2. Standard Web / PWA / Desktop path -> WebAuthn Platform Authenticator
   try {
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const userIdBytes = new TextEncoder().encode(
@@ -310,8 +384,15 @@ export async function registerBiometricForAccount(params: {
       updatedAt: new Date().toISOString(),
     };
 
-    if (params.provider === 'password' && params.password) {
-      const sealed = await encryptSecretPayload(credentialIdB64, params.password);
+    const secretToSeal =
+      params.provider === 'password' && params.password
+        ? params.password
+        : params.provider === 'google' && params.refreshToken
+          ? params.refreshToken
+          : undefined;
+
+    if (secretToSeal) {
+      const sealed = await encryptSecretPayload(credentialIdB64, secretToSeal);
       if (sealed) {
         nextProfile.vaultCipherB64 = sealed.cipherB64;
         nextProfile.vaultIvB64 = sealed.ivB64;
@@ -352,7 +433,7 @@ export async function registerBiometricForAccount(params: {
 
 /**
  * Verifies the user's Fingerprint / Face ID and returns the linked account
- * details (and decrypted local credential if email/password quick-unlock was set).
+ * details (and decrypted local credential or Google refresh token for instant 1-tap login).
  */
 export async function verifyBiometricLogin(): Promise<BiometricVerifyResult> {
   const saved = loadBiometricProfile();
@@ -368,11 +449,60 @@ export async function verifyBiometricLogin(): Promise<BiometricVerifyResult> {
   if (!supported) {
     return {
       ok: false,
-      messageAr: 'هذا المتصفح لا يدعم التحقق بالبصمة حالياً.',
-      messageEn: 'Biometric verification is unavailable on this browser.',
+      messageAr: 'التحقق بالبصمة غير متاح حالياً على هذا الجهاز.',
+      messageEn: 'Biometric verification is unavailable on this device.',
     };
   }
 
+  // 1. Native Android APK path -> Real Android System BiometricPrompt!
+  if (isNativeAndroidApk()) {
+    const res = await authenticateNativeAndroidBiometric({
+      title: 'الدخول بالبصمة — موسوعة الزاهد',
+      subtitle: saved.email || 'استخدم بصمة الإصبع أو الوجه للدخول فوراً',
+      negativeText: 'إلغاء',
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        cancelled: Boolean(res.cancelled),
+        messageAr: res.cancelled
+          ? 'تم إلغاء التحقق بالبصمة.'
+          : 'لم يتم التحقق من البصمة — حاول مجدداً أو استخدم طريقة الدخول العادية.',
+        messageEn: res.cancelled
+          ? 'Biometric verification cancelled.'
+          : 'Biometric check was not completed — please try again.',
+      };
+    }
+
+    let password: string | undefined;
+    let refreshToken: string | undefined;
+    if (saved.vaultCipherB64 && saved.vaultIvB64 && saved.vaultSaltB64) {
+      const decrypted = await decryptSecretPayload(
+        saved.credentialIdB64,
+        saved.vaultCipherB64,
+        saved.vaultIvB64,
+        saved.vaultSaltB64
+      );
+      if (decrypted) {
+        if (saved.provider === 'password') password = decrypted;
+        else if (saved.provider === 'google') refreshToken = decrypted;
+      }
+    }
+
+    return {
+      ok: true,
+      email: saved.email,
+      displayName: saved.displayName,
+      provider: saved.provider,
+      password,
+      refreshToken,
+      messageAr: 'تم التحقق بالبصمة بنجاح ✓',
+      messageEn: 'Biometric verified ✓',
+    };
+  }
+
+  // 2. Standard Web / PWA / Desktop path -> WebAuthn Platform Authenticator
   try {
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const credIdBytes = fromBase64Url(saved.credentialIdB64);
@@ -402,19 +532,18 @@ export async function verifyBiometricLogin(): Promise<BiometricVerifyResult> {
     }
 
     let password: string | undefined;
-    if (
-      saved.provider === 'password' &&
-      saved.vaultCipherB64 &&
-      saved.vaultIvB64 &&
-      saved.vaultSaltB64
-    ) {
+    let refreshToken: string | undefined;
+    if (saved.vaultCipherB64 && saved.vaultIvB64 && saved.vaultSaltB64) {
       const decrypted = await decryptSecretPayload(
         saved.credentialIdB64,
         saved.vaultCipherB64,
         saved.vaultIvB64,
         saved.vaultSaltB64
       );
-      if (decrypted) password = decrypted;
+      if (decrypted) {
+        if (saved.provider === 'password') password = decrypted;
+        else if (saved.provider === 'google') refreshToken = decrypted;
+      }
     }
 
     return {
@@ -423,6 +552,7 @@ export async function verifyBiometricLogin(): Promise<BiometricVerifyResult> {
       displayName: saved.displayName,
       provider: saved.provider,
       password,
+      refreshToken,
       messageAr: 'تم التحقق بالبصمة بنجاح ✓',
       messageEn: 'Biometric verified ✓',
     };

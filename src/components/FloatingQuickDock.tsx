@@ -441,6 +441,28 @@ export const FloatingQuickDock: React.FC = () => {
     };
   }, [expanded, isDragging]);
 
+  // Auto-collapse the expanded capsule after 3 seconds if no sub-panel is open
+  useEffect(() => {
+    if (!expanded || subPanel !== 'none') return;
+    const timer = window.setTimeout(() => {
+      setExpanded(false);
+      setIsIdleTucked(true);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [expanded, subPanel]);
+
+  // Auto-collapse the mini radio/Quran panel 2 seconds after audio starts playing while audio keeps running
+  useEffect(() => {
+    const anyPlaying = bgIsPlaying || Boolean(worshipState.activeKind);
+    if (!expanded || subPanel !== 'audio' || !anyPlaying) return;
+    const timer = window.setTimeout(() => {
+      setExpanded(false);
+      setSubPanel('none');
+      setIsIdleTucked(true);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [expanded, subPanel, bgIsPlaying, radioTrack, track?.surahNumber, worshipState.activeKind]);
+
   useEffect(() => {
     setExpanded(false);
     setSubPanel('none');
@@ -715,7 +737,7 @@ export const FloatingQuickDock: React.FC = () => {
         ? -38
         : 38
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.62 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.30 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
@@ -1514,7 +1536,7 @@ export const FloatingQuickDock: React.FC = () => {
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-[3.5px] rounded-full border-[1.75px] border-dashed border-[#f2d68a]/95 animate-[spin_18s_linear_infinite]"
+          className="pointer-events-none absolute -inset-[3.5px] rounded-full border-[1.75px] border-dashed border-[#f2d68a]/85 animate-[spin_50s_linear_infinite]"
         />
         <span
           aria-hidden="true"

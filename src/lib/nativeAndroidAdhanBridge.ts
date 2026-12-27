@@ -69,6 +69,12 @@ interface ZahedNativePluginInterface {
   consumePendingRoute(): Promise<{ route: string }>;
   openExternalAuthUrl(opts: { url: string }): Promise<{ ok: boolean }>;
   consumePendingAuthCallback(): Promise<{ url: string }>;
+  checkBiometricAvailable(): Promise<{ available: boolean }>;
+  authenticateBiometric(opts?: {
+    title?: string;
+    subtitle?: string;
+    negativeText?: string;
+  }): Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
 }
 
 const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
@@ -221,6 +227,34 @@ export async function consumePendingNativeAuthCallback(): Promise<string> {
     return typeof res?.url === 'string' ? res.url.trim() : '';
   } catch {
     return '';
+  }
+}
+
+export async function checkNativeAndroidBiometricAvailable(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.checkBiometricAvailable();
+    return Boolean(res?.available);
+  } catch {
+    return false;
+  }
+}
+
+export async function authenticateNativeAndroidBiometric(opts?: {
+  title?: string;
+  subtitle?: string;
+  negativeText?: string;
+}): Promise<{ ok: boolean; cancelled?: boolean; error?: string }> {
+  if (!isNativeAndroidApk()) return { ok: false };
+  try {
+    const res = await ZahedNative.authenticateBiometric(opts || {});
+    return {
+      ok: Boolean(res?.ok),
+      cancelled: Boolean(res?.cancelled),
+      error: typeof res?.error === 'string' ? res.error : undefined,
+    };
+  } catch {
+    return { ok: false };
   }
 }
 
