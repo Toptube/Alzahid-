@@ -24,6 +24,7 @@ import {
 import {
   auth,
   db,
+  FIREBASE_API_KEY,
   googleProvider,
   handleFirestoreError,
   isBootstrappedSuperAdminEmail,
@@ -65,6 +66,7 @@ interface AuthContextValue {
   isSuperAdmin: boolean;
   isStaff: boolean;
   signInWithGoogle: () => Promise<void>;
+  signInWithNativeBridgeCode: (rawCode: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (displayName: string, email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -116,6 +118,10 @@ function getDesktopBridge() {
   if (typeof window === 'undefined') return null;
   const w = window as DesktopBridgeWindow;
   return w.__ZAHED_DESKTOP__?.isDesktopApp ? w.__ZAHED_DESKTOP__ : null;
+}
+
+export function isNativeAppShell(): boolean {
+  return isNativeAndroidApk() || Boolean(getDesktopBridge());
 }
 
 function normalizeEmailInput(raw: string): string {
@@ -191,6 +197,183 @@ function extractParamsFromCallbackUrl(rawUrl: string): URLSearchParams {
   return merged;
 }
 
+async function clearStaleFirebaseIndexedDbBestEffort(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 350);
+    try {
+      const req = indexedDB.deleteDatabase('firebaseLocalStorageDb');
+      req.onsuccess = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      req.onerror = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      req.onblocked = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+    } catch {
+      window.clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+
+interface SecureTokenResponse {
+  id_token?: string;
+  refresh_token?: string;
+  expires_in?: string | number;
+  user_id?: string;
+}
+
+interface AccountLookupUser {
+  localId?: string;
+  email?: string;
+  emailVerified?: boolean;
+  displayName?: string;
+  photoUrl?: string;
+  phoneNumber?: string;
+  createdAt?: string | number;
+  lastLoginAt?: string | number;
+  providerUserInfo?: Array<{
+    providerId?: string;
+    rawId?: string;
+    displayName?: string;
+    email?: string;
+    phoneNumber?: string;
+    photoUrl?: string;
+  }>;
+}
+
+/**
+ * Exchanges an official Firebase Auth refresh token obtained on the authorized web bridge
+ * (`https://alzahed.ai.studio`) for a fresh JWT ID token + verified account profile via
+ * Google's public `securetoken.googleapis.com` and `identitytoolkit.googleapis.com/v1/accounts:lookup`
+ * endpoints (both 100% authorized from `https://localhost` & `http://127.0.0.1`), writes the exact
+ * `UserImpl._fromJSON`-validated session into `browserLocalPersistence`, and reloads cleanly.
+ */
+async function hydrateSessionFromFirebaseRefreshToken(rawToken: string): Promise<void> {
+  const cleaned = rawToken.trim().replace(/^ZAHED-AUTH:/i, '').trim();
+  if (!cleaned || cleaned.length < 20) {
+    const err = new Error('auth/native-bridge-invalid-code') as Error & { code?: string };
+    err.code = 'auth/native-bridge-invalid-code';
+    throw err;
+  }
+
+  let tokenRes: Response;
+  try {
+    tokenRes = await fetch(
+      `https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cleaned)}`,
+      }
+    );
+  } catch {
+    const err = new Error('auth/network-request-failed') as Error & { code?: string };
+    err.code = 'auth/network-request-failed';
+    throw err;
+  }
+
+  if (!tokenRes.ok) {
+    const err = new Error('auth/native-bridge-invalid-code') as Error & { code?: string };
+    err.code = 'auth/native-bridge-invalid-code';
+    throw err;
+  }
+
+  const tokenData = (await tokenRes.json()) as SecureTokenResponse;
+  const idToken = typeof tokenData.id_token === 'string' ? tokenData.id_token : '';
+  const nextRefreshToken =
+    typeof tokenData.refresh_token === 'string' && tokenData.refresh_token
+      ? tokenData.refresh_token
+      : cleaned;
+  const expiresInSec = Math.max(60, Number(tokenData.expires_in) || 3600);
+
+  if (!idToken) {
+    const err = new Error('auth/native-session-exchange-failed') as Error & { code?: string };
+    err.code = 'auth/native-session-exchange-failed';
+    throw err;
+  }
+
+  let lookupRes: Response;
+  try {
+    lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+  } catch {
+    const err = new Error('auth/network-request-failed') as Error & { code?: string };
+    err.code = 'auth/network-request-failed';
+    throw err;
+  }
+
+  if (!lookupRes.ok) {
+    const err = new Error('auth/native-session-exchange-failed') as Error & { code?: string };
+    err.code = 'auth/native-session-exchange-failed';
+    throw err;
+  }
+
+  const lookupJson = (await lookupRes.json()) as { users?: AccountLookupUser[] };
+  const coreAccount = lookupJson.users?.[0];
+  const uid = String(coreAccount?.localId || tokenData.user_id || '').trim();
+  if (!uid) {
+    const err = new Error('auth/native-session-exchange-failed') as Error & { code?: string };
+    err.code = 'auth/native-session-exchange-failed';
+    throw err;
+  }
+
+  const providerData = Array.isArray(coreAccount?.providerUserInfo)
+    ? coreAccount.providerUserInfo.map((p) => ({
+        providerId: String(p.providerId || 'google.com'),
+        uid: String(p.rawId || uid),
+        displayName: p.displayName ? String(p.displayName) : null,
+        email: p.email ? String(p.email) : null,
+        phoneNumber: p.phoneNumber ? String(p.phoneNumber) : null,
+        photoURL: p.photoUrl ? String(p.photoUrl) : null,
+      }))
+    : [];
+
+  const userJson: Record<string, unknown> = {
+    uid,
+    emailVerified: Boolean(coreAccount?.emailVerified),
+    isAnonymous: false,
+    providerData,
+    stsTokenManager: {
+      refreshToken: nextRefreshToken,
+      accessToken: idToken,
+      expirationTime: Date.now() + expiresInSec * 1000,
+    },
+    apiKey: FIREBASE_API_KEY,
+    appName: '[DEFAULT]',
+  };
+
+  if (coreAccount?.email) userJson.email = String(coreAccount.email);
+  if (coreAccount?.displayName) userJson.displayName = String(coreAccount.displayName);
+  if (coreAccount?.photoUrl) userJson.photoURL = String(coreAccount.photoUrl);
+  if (coreAccount?.phoneNumber) userJson.phoneNumber = String(coreAccount.phoneNumber);
+  if (coreAccount?.createdAt !== undefined && coreAccount?.createdAt !== null) {
+    userJson.createdAt = String(coreAccount.createdAt);
+  }
+  if (coreAccount?.lastLoginAt !== undefined && coreAccount?.lastLoginAt !== null) {
+    userJson.lastLoginAt = String(coreAccount.lastLoginAt);
+  }
+
+  const persistenceKey = `firebase:authUser:${FIREBASE_API_KEY}:[DEFAULT]`;
+  localStorage.setItem(persistenceKey, JSON.stringify(userJson));
+  await clearStaleFirebaseIndexedDbBestEffort();
+
+  // Clean reload lets Firebase Auth & Firestore both boot cleanly with the verified JWT session
+  window.location.reload();
+}
+
 async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean> {
   if (
     !rawUrl ||
@@ -214,30 +397,35 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
       throw err;
     }
 
+    const refreshToken = params.get('rt') || params.get('refresh_token') || '';
     const accessToken = params.get('at') || params.get('access_token') || '';
     const idToken = params.get('it') || params.get('id_token') || '';
     const nonce = params.get('n') || params.get('nonce') || '';
 
-    if (!accessToken && !idToken) {
+    if (!refreshToken && !accessToken && !idToken) {
       return false;
     }
 
     if (nonce && !readAndVerifyNativeNonce(nonce)) {
-      // If the user is already signed in from an earlier parallel event, treat as success
       if (auth.currentUser) {
         clearPendingNativeNonce();
         return true;
       }
       clearPendingNativeNonce();
-      const err = new Error('auth/invalid-credential') as Error & { code?: string };
+      const err = new Error('auth/native-nonce-mismatch') as Error & { code?: string };
       err.code = 'auth/native-nonce-mismatch';
       throw err;
     }
 
     clearPendingNativeNonce();
 
-    // CRITICAL: Prefer accessToken alone FIRST (100% immune to Google OIDC nonce mismatch!).
-    // Fall back to idToken only if accessToken is missing or rejected.
+    // Primary path (v2.10+): Official Firebase Refresh Token Session Hydration (0 nonce/domain/scope failures!)
+    if (refreshToken) {
+      await hydrateSessionFromFirebaseRefreshToken(refreshToken);
+      return true;
+    }
+
+    // Legacy fallback if an older cached bridge page returned OAuth tokens
     let lastErr: unknown = null;
     if (accessToken) {
       try {
@@ -307,6 +495,12 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
         return 'طريقة الدخول هذه غير مفعّلة حالياً. يمكنك الدخول بحساب جوجل مباشرة.';
       case 'auth/native-auth-cancelled':
         return 'لم يكتمل تسجيل الدخول عبر المتصفح. يمكنك الضغط مجدداً لإتمام الدخول بحساب جوجل.';
+      case 'auth/native-nonce-mismatch':
+        return 'انتهت مهلة جلسة التحقق. يرجى الضغط على «المتابعة بحساب جوجل» مجدداً.';
+      case 'auth/native-bridge-invalid-code':
+        return 'رمز الدخول السريع غير صالح أو منتهي الصلاحية. يرجى نسخه مرة أخرى من المتصفح.';
+      case 'auth/native-session-exchange-failed':
+        return 'تعذّر إتمام ربط الجلسة مع الخادم. يرجى التأكد من الاتصال بالإنترنت والمحاولة مجدداً.';
       default:
         return 'تعذّر إتمام تسجيل الدخول حالياً. يرجى التحقق من الاتصال والمحاولة مجدداً.';
     }
@@ -342,6 +536,12 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
       return 'This sign-in method is currently unavailable. Please continue with Google.';
     case 'auth/native-auth-cancelled':
       return 'Browser sign-in was not completed. Please try again.';
+    case 'auth/native-nonce-mismatch':
+      return 'Verification session expired. Please tap "Continue with Google" again.';
+    case 'auth/native-bridge-invalid-code':
+      return 'The quick sign-in code is invalid or expired. Please copy it again from your browser.';
+    case 'auth/native-session-exchange-failed':
+      return 'Could not link your session with the server. Please check your internet connection and try again.';
     default:
       return 'Could not complete sign-in right now. Please check your connection and try again.';
   }
@@ -498,15 +698,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore if no redirect was pending
     });
 
-    // Handle any pending Android deep-link Google OAuth callback (even after cold restart)
+    // Handle any pending or late-arriving Android deep-link Google OAuth callback (even after cold restart)
+    const nativeCleanups: Array<() => void> = [];
     if (isNativeAndroidApk()) {
-      void consumePendingNativeAuthCallback()
-        .then((url) => {
-          if (url) return completeNativeGoogleCallbackUrl(url);
-          return false;
+      const checkPendingAndroidAuth = (explicitUrl?: string) => {
+        const loader = explicitUrl
+          ? Promise.resolve(explicitUrl)
+          : consumePendingNativeAuthCallback();
+        void loader
+          .then((url) => {
+            if (!url) return false;
+            if (explicitUrl) {
+              void consumePendingNativeAuthCallback().catch(() => '');
+            }
+            return completeNativeGoogleCallbackUrl(url);
+          })
+          .catch(() => {
+            // ignore stale callbacks outside active sign-in
+          });
+      };
+
+      checkPendingAndroidAuth();
+
+      void import('@capacitor/app')
+        .then(async ({ App }) => {
+          const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
+            if (url && url.startsWith('alzahid://auth-callback')) {
+              checkPendingAndroidAuth(url);
+            }
+          });
+          const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+            if (isActive) {
+              checkPendingAndroidAuth();
+            }
+          });
+          nativeCleanups.push(() => {
+            void urlHandle.remove();
+            void stateHandle.remove();
+          });
         })
         .catch(() => {
-          // ignore stale callbacks on boot
+          // ignore if Capacitor App plugin is unavailable
         });
     }
 
@@ -524,18 +756,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      for (const fn of nativeCleanups) {
+        try {
+          fn();
+        } catch {
+          // ignore
+        }
+      }
+    };
   }, [hydrateMemberData]);
 
   const signInWithGoogle = useCallback(async () => {
-    // 1. Native Android APK: run real Google OAuth in Android Chrome -> return signed Google access/id tokens via alzahid://auth-callback
+    // 1. Native Android APK: run real Google OAuth in user's browser -> return verified Firebase refresh token via alzahid://auth-callback
     if (isNativeAndroidApk()) {
-      // Clear any leftover callback from an older session before launching Chrome
+      // Clear any leftover callback from an older session before launching browser
       await consumePendingNativeAuthCallback().catch(() => '');
 
       const nonce = createAuthNonce();
       savePendingNativeNonce(nonce);
-      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}&v=2`;
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}&v=3`;
       const opened = await openNativeExternalAuthUrl(bridgeUrl);
       if (!opened) {
         clearPendingNativeNonce();
@@ -651,7 +892,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const port = await desktop.getLocalPort();
       const nonce = createAuthNonce();
       savePendingNativeNonce(nonce);
-      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=desktop&port=${encodeURIComponent(String(port))}&nonce=${encodeURIComponent(nonce)}&v=2`;
+      const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=desktop&port=${encodeURIComponent(String(port))}&nonce=${encodeURIComponent(nonce)}&v=3`;
       await new Promise<void>((resolve, reject) => {
         let settled = false;
         let unsub: (() => void) | null = null;
@@ -691,6 +932,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup (100% untouched!)
     await signInWithPopup(auth, googleProvider);
+  }, []);
+
+  const signInWithNativeBridgeCode = useCallback(async (rawCode: string) => {
+    clearPendingNativeNonce();
+    await hydrateSessionFromFirebaseRefreshToken(rawCode);
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -890,6 +1136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signOutUser = useCallback(async () => {
+    clearPendingNativeNonce();
     await signOut(auth);
   }, []);
 
@@ -913,6 +1160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSuperAdmin,
       isStaff,
       signInWithGoogle,
+      signInWithNativeBridgeCode,
       signInWithEmail,
       signUpWithEmail,
       resetPassword,
@@ -935,6 +1183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSuperAdmin,
       isStaff,
       signInWithGoogle,
+      signInWithNativeBridgeCode,
       signInWithEmail,
       signUpWithEmail,
       resetPassword,

@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   getRedirectResult,
-  GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
-  type UserCredential,
+  type User,
 } from 'firebase/auth';
-import { CheckCircle2, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
-import { auth } from '../../lib/firebase';
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { auth, googleProvider } from '../../lib/firebase';
 
-const BRIDGE_STORAGE_KEY = 'zahed_native_auth_bridge_params_v2';
+const BRIDGE_STORAGE_KEY = 'zahed_native_auth_bridge_params_v3';
 const BRIDGE_TTL_MS = 5 * 60 * 1000;
 
 interface BridgeParams {
@@ -21,21 +21,6 @@ interface BridgeParams {
 interface StoredBridgeState extends BridgeParams {
   redirectPending?: boolean;
   savedAt: number;
-}
-
-/**
- * Dedicated GoogleAuthProvider for the Native Auth Bridge.
- * Adding explicit `email` + `profile` scopes switches Firebase's OAuth flow from
- * `response_type=id_token` (which embeds an internal Firebase-only `nonce` that cannot
- * be replayed via `signInWithCredential`) to `response_type=code`, returning BOTH a
- * verifiable Google `oauthAccessToken` (zero nonce!) AND a nonce-free `oauthIdToken`.
- */
-function createBridgeGoogleProvider(): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
-  provider.addScope('email');
-  provider.addScope('profile');
-  provider.setCustomParameters({ prompt: 'select_account' });
-  return provider;
 }
 
 export function getNativeAuthBridgeParams(): BridgeParams | null {
@@ -82,39 +67,23 @@ export function getNativeAuthBridgeParams(): BridgeParams | null {
   return null;
 }
 
-function extractGoogleTokens(result: UserCredential): {
-  accessToken?: string;
-  idToken?: string;
-} {
-  const cred = GoogleAuthProvider.credentialFromResult(result);
-  const rawTokenResp = (
-    result as unknown as {
-      _tokenResponse?: { oauthAccessToken?: string; oauthIdToken?: string };
-    }
-  )?._tokenResponse;
-
-  const accessToken = cred?.accessToken || rawTokenResp?.oauthAccessToken || undefined;
-  const idToken = cred?.idToken || rawTokenResp?.oauthIdToken || undefined;
-  return { accessToken, idToken };
-}
-
 function buildSafeCallbackUrls(
   params: BridgeParams,
-  tokens: { idToken?: string; accessToken?: string; error?: string }
-): { primaryUrl: string; fallbackUrl: string } {
+  refreshToken: string
+): { primaryUrl: string; fallbackUrl: string; quickCode: string } {
   const qs = new URLSearchParams();
-  if (tokens.accessToken) qs.set('at', tokens.accessToken);
-  if (tokens.idToken) qs.set('it', tokens.idToken);
-  if (tokens.error) qs.set('error', tokens.error);
+  qs.set('rt', refreshToken);
   if (params.nonce) qs.set('n', params.nonce);
+
+  const quickCode = `ZAHED-AUTH:${refreshToken}`;
 
   if (params.platform === 'desktop' && params.port) {
     const desktopUrl = `http://127.0.0.1:${params.port}/__native_auth_callback?${qs.toString()}`;
-    return { primaryUrl: desktopUrl, fallbackUrl: desktopUrl };
+    return { primaryUrl: desktopUrl, fallbackUrl: desktopUrl, quickCode };
   }
 
-  // Query parameters on local custom-scheme OS intents are NEVER stripped by Samsung Internet or Chrome
-  // (unlike #fragments), and never leave the device!
+  // Local custom-scheme deep link back into the Al-Zahid Android APK (never leaves the device).
+  // Samsung Internet prefers direct scheme URL (alzahid://), while Chrome works reliably with intent://.
   const schemeUrl = `alzahid://auth-callback?${qs.toString()}`;
   const isAndroidChrome =
     typeof navigator !== 'undefined' &&
@@ -126,46 +95,74 @@ function buildSafeCallbackUrls(
   return {
     primaryUrl: isAndroidChrome ? intentUrl : schemeUrl,
     fallbackUrl: schemeUrl,
+    quickCode,
   };
 }
 
 export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ params }) => {
   const [busy, setBusy] = useState(false);
+  const [checkingExisting, setCheckingExisting] = useState(true);
+  const [signedInUser, setSignedInUser] = useState<User | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [callbacks, setCallbacks] = useState<{ primaryUrl: string; fallbackUrl: string } | null>(
-    null
-  );
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [callbacks, setCallbacks] = useState<{
+    primaryUrl: string;
+    fallbackUrl: string;
+    quickCode: string;
+    accountLabel: string;
+  } | null>(null);
 
-  const finishWithTokens = useCallback(
-    (tokens: { idToken?: string; accessToken?: string }) => {
-      if (!tokens.accessToken && !tokens.idToken) {
-        setErrorMsg('تعذّر استلام رمز التحقق من جوجل. يرجى المحاولة مجدداً.');
+  const completeWithFirebaseUser = useCallback(
+    async (firebaseUser: User, autoRedirect = true) => {
+      setErrorMsg(null);
+      setBusy(true);
+      try {
+        // Verify session is active and not revoked before handing refresh token back to the app
+        await firebaseUser.getIdToken(false);
+        const refreshToken = (firebaseUser.refreshToken || '').trim();
+        if (!refreshToken) {
+          setErrorMsg('تعذّر قراءة جلسة الحساب. يرجى الضغط على «الدخول بحساب جوجل» مجدداً.');
+          setBusy(false);
+          return;
+        }
+        try {
+          sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        const urls = buildSafeCallbackUrls(params, refreshToken);
+        const accountLabel =
+          firebaseUser.displayName || firebaseUser.email || 'حسابك في موسوعة الزاهد';
+        setCallbacks({ ...urls, accountLabel });
         setBusy(false);
-        return;
-      }
-      try {
-        sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      const urls = buildSafeCallbackUrls(params, tokens);
-      setCallbacks(urls);
-      setBusy(false);
 
-      // Immediately hand control back to the Al-Zahid Android / Desktop app
-      try {
-        window.location.href = urls.primaryUrl;
+        if (autoRedirect) {
+          try {
+            window.location.href = urls.primaryUrl;
+          } catch {
+            // Prominent button below lets user return in 1 tap
+          }
+        }
       } catch {
-        // User can also tap the prominent button below
+        setErrorMsg('انتهت صلاحية الجلسة السابقة في المتصفح. يرجى تسجيل الدخول بحساب جوجل من جديد.');
+        setSignedInUser(null);
+        setBusy(false);
       }
     },
     [params]
   );
 
-  // Check if mobile browser just returned from signInWithRedirect
+  // Detect already-signed-in browser user AND handle redirect return
   useEffect(() => {
     let active = true;
-    setBusy(true);
+    let handledRedirect = false;
+
+    const unsub = onAuthStateChanged(auth, (u) => {
+      if (!active) return;
+      setSignedInUser(u);
+      setCheckingExisting(false);
+    });
+
     getRedirectResult(auth)
       .then((result) => {
         if (!active) return;
@@ -174,27 +171,28 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         } catch {
           // ignore
         }
-        if (result) {
-          finishWithTokens(extractGoogleTokens(result));
-          return;
+        if (result?.user && !handledRedirect) {
+          handledRedirect = true;
+          void completeWithFirebaseUser(result.user, true);
         }
-        setBusy(false);
       })
       .catch(() => {
-        if (active) setBusy(false);
+        // ignore if no redirect was pending
       });
+
     return () => {
       active = false;
+      unsub();
     };
-  }, [finishWithTokens]);
+  }, [completeWithFirebaseUser]);
 
   const handleStartGoogleSignIn = async () => {
     setErrorMsg(null);
     setBusy(true);
-    const bridgeProvider = createBridgeGoogleProvider();
     try {
-      const result = await signInWithPopup(auth, bridgeProvider);
-      finishWithTokens(extractGoogleTokens(result));
+      // CRITICAL: Uses the EXACT same plain `googleProvider` that works 100% on the web browser!
+      const result = await signInWithPopup(auth, googleProvider);
+      await completeWithFirebaseUser(result.user, true);
     } catch (err) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err
@@ -212,7 +210,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
             savedAt: Date.now(),
           };
           sessionStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify(state));
-          await signInWithRedirect(auth, bridgeProvider);
+          await signInWithRedirect(auth, googleProvider);
           return;
         } catch {
           try {
@@ -228,6 +226,31 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         setErrorMsg('تعذّر إتمام تسجيل الدخول حالياً. يرجى التأكد من الاتصال والمحاولة مجدداً.');
       }
       setBusy(false);
+    }
+  };
+
+  const handleCopyQuickCode = async () => {
+    if (!callbacks?.quickCode) return;
+    try {
+      await navigator.clipboard.writeText(callbacks.quickCode);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 3000);
+    } catch {
+      // Fallback textarea copy for older mobile WebViews/browsers
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = callbacks.quickCode;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        setCopiedCode(true);
+        window.setTimeout(() => setCopiedCode(false), 3000);
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -251,8 +274,10 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
           </h1>
           <p className="text-sm text-[#D9CEB8] leading-relaxed">
             {callbacks
-              ? 'اضغط على الزر بالأسفل للعودة فوراً إلى تطبيق الزاهد وإتمام الدخول تلقائياً.'
-              : 'اختر حسابك في جوجل لإتمام تسجيل الدخول الآمن والعودة فوراً إلى التطبيق.'}
+              ? `تم تأكيد الحساب (${callbacks.accountLabel}). اضغط على الزر بالأسفل للعودة فوراً إلى تطبيق الزاهد.`
+              : signedInUser
+                ? 'أنت مسجّل الدخول بالفعل في المتصفح. يمكنك المتابعة بهذا الحساب مباشرة بضغطة واحدة أو اختيار حساب آخر.'
+                : 'اختر حسابك في جوجل لإتمام تسجيل الدخول الآمن والعودة فوراً إلى التطبيق.'}
           </p>
         </div>
 
@@ -274,6 +299,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
               <ExternalLink className="w-4 h-4 shrink-0" />
               <span>العودة إلى تطبيق الزاهد الآن</span>
             </a>
+
             {callbacks.fallbackUrl !== callbacks.primaryUrl && (
               <a
                 href={callbacks.fallbackUrl}
@@ -282,6 +308,68 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
                 فتح تطبيق الزاهد بالرابط المباشر
               </a>
             )}
+
+            <button
+              type="button"
+              onClick={handleCopyQuickCode}
+              className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-white/15 bg-white/5 text-[#D9CEB8] font-semibold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              {copiedCode ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="text-emerald-300">
+                    تم نسخ رمز الدخول — ارجع للتطبيق والصقه في «رمز الدخول السريع»
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 shrink-0" />
+                  <span>نسخ رمز الدخول السريع (عند تعذّر العودة التلقائية)</span>
+                </>
+              )}
+            </button>
+          </div>
+        ) : checkingExisting ? (
+          <div className="py-4 inline-flex items-center justify-center gap-2 text-sm text-[#D9CEB8]">
+            <Loader2 className="w-5 h-5 animate-spin text-[#C89B3C]" />
+            <span>جارٍ التحقق من الجلسة...</span>
+          </div>
+        ) : signedInUser ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-[#C89B3C]/35 bg-[#071E22]/80 p-3.5 text-center space-y-1">
+              <p className="text-sm font-bold text-[#F5EFE2]">
+                {signedInUser.displayName || 'عضو موسوعة الزاهد'}
+              </p>
+              {signedInUser.email && (
+                <p dir="ltr" className="text-xs text-[#C89B3C] font-medium break-all">
+                  {signedInUser.email}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void completeWithFirebaseUser(signedInUser, true)}
+              className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#C89B3C] text-[#071E22] font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+            >
+              {busy ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+              )}
+              <span>{busy ? 'جارٍ ربط الحساب...' : 'المتابعة بهذا الحساب إلى تطبيق الزاهد'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleStartGoogleSignIn}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#C89B3C]/40 text-[#F5EFE2] font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className="w-4 h-4 shrink-0" />
+              <span>الدخول بحساب جوجل آخر</span>
+            </button>
           </div>
         ) : (
           <button

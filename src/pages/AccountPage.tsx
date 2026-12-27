@@ -32,7 +32,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
-import { mapAuthErrorMessage, useAuth } from '../context/AuthContext';
+import { isNativeAppShell, mapAuthErrorMessage, useAuth } from '../context/AuthContext';
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
 import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
@@ -126,6 +126,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     isSuperAdmin,
     isStaff,
     signInWithGoogle,
+    signInWithNativeBridgeCode,
     signInWithEmail,
     signUpWithEmail,
     resetPassword,
@@ -138,6 +139,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   } = useAuth();
 
   const isAr = lang === 'ar';
+  const isNativeShell = isNativeAppShell();
 
   const familyTabLabel =
     locale === 'ar'
@@ -173,6 +175,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
+  const [showQuickCodeBox, setShowQuickCodeBox] = useState(false);
+  const [quickCodeInput, setQuickCodeInput] = useState('');
 
   // Biometric quick sign-in state & grey-to-green toggle
   const [bioSupported, setBioSupported] = useState(false);
@@ -423,19 +427,45 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     }
   };
 
+  const handleQuickCodeLogin = async () => {
+    const cleaned = quickCodeInput.trim();
+    if (!cleaned) {
+      setAuthError(
+        isAr ? 'يرجى لصق رمز الدخول السريع أولاً.' : 'Please paste your quick sign-in code first.'
+      );
+      return;
+    }
+    setAuthError(null);
+    setAuthSuccess(null);
+    setAuthLoading(true);
+    try {
+      await signInWithNativeBridgeCode(cleaned);
+    } catch (err) {
+      setAuthError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const handleEmailFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setAuthSuccess(null);
 
+    const cleanedEmail = email.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\s]/g, '');
+    if (!cleanedEmail || !cleanedEmail.includes('@') || !cleanedEmail.includes('.')) {
+      setAuthError(
+        isAr
+          ? 'يرجى كتابة بريد إلكتروني صحيح بدون مسافات.'
+          : 'Please enter a valid email address without spaces.'
+      );
+      return;
+    }
+
     if (authMode === 'reset') {
-      if (!email.trim()) {
-        setAuthError(isAr ? 'يرجى كتابة بريدك الإلكتروني أولاً.' : 'Please enter your email address.');
-        return;
-      }
       setAuthLoading(true);
       try {
-        await resetPassword(email);
+        await resetPassword(cleanedEmail);
         setAuthSuccess(
           isAr
             ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني. يرجى مراجعة البريد الوارد أو الرسائل غير المرغوب فيها.'
@@ -473,10 +503,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
 
       setAuthLoading(true);
       try {
-        await signUpWithEmail(fullName, email, password);
+        await signUpWithEmail(fullName, cleanedEmail, password);
         if (enableBioOnAuth && bioSupported) {
           await registerBiometricForAccount({
-            email: email.trim(),
+            email: cleanedEmail,
             displayName: fullName.trim(),
             provider: 'password',
             password,
@@ -496,13 +526,21 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
     }
 
     // Login mode
+    if (password.length < 6) {
+      setAuthError(
+        isAr
+          ? 'كلمة المرور يجب أن تتكون من ٦ أحرف على الأقل.'
+          : 'Password must be at least 6 characters.'
+      );
+      return;
+    }
     setAuthLoading(true);
     try {
-      await signInWithEmail(email, password);
+      await signInWithEmail(cleanedEmail, password);
       if (enableBioOnAuth && bioSupported) {
         await registerBiometricForAccount({
-          email: email.trim(),
-          displayName: email.trim(),
+          email: cleanedEmail,
+          displayName: cleanedEmail,
           provider: 'password',
           password,
         });
@@ -963,6 +1001,40 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                 </span>
               </button>
 
+              {isNativeShell && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickCodeBox((prev) => !prev)}
+                    className="w-full text-center text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--zahed-gold)] underline underline-offset-4 cursor-pointer"
+                  >
+                    {isAr
+                      ? 'لديك رمز دخول سريع من المتصفح؟'
+                      : 'Have a quick sign-in code from your browser?'}
+                  </button>
+                  {showQuickCodeBox && (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={quickCodeInput}
+                        onChange={(e) => setQuickCodeInput(e.target.value)}
+                        placeholder="ZAHED-AUTH:..."
+                        className="flex-1 min-h-[42px] px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={authLoading}
+                        onClick={handleQuickCodeLogin}
+                        className="px-4 min-h-[42px] rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-bold text-xs shrink-0 cursor-pointer disabled:opacity-60"
+                      >
+                        {isAr ? 'تفعيل' : 'Apply'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
                 <span className="flex-1 h-px bg-[var(--border-hairline)]" />
                 <span>
@@ -993,7 +1065,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
           )}
 
           {/* Email / Password / Reset Form */}
-          <form onSubmit={handleEmailFormSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleEmailFormSubmit} className="space-y-4">
             {authMode === 'signup' && (
               <div className="space-y-1.5">
                 <label
@@ -1025,10 +1097,15 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
               <input
                 id="zahed-email"
                 type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 dir="ltr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setEmail((prev) => prev.trim())}
                 placeholder="name@example.com"
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none text-start"
               />

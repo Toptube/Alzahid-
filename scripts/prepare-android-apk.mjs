@@ -106,8 +106,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 290 + runNum : 290;
-  const versionName = `2.9.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 300 + runNum : 300;
+  const versionName = `2.10.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -2284,20 +2284,23 @@ public class ZahedNativePlugin extends Plugin {
             return;
         }
         Context ctx = getContext();
+        // Prefer user's default system browser first (e.g. Samsung Internet or Chrome)
+        // so any existing Google / Al-Zahid browser login works in 1 tap!
+        try {
+            Intent defaultBrowserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            defaultBrowserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+            defaultBrowserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(defaultBrowserIntent);
+            call.resolve(new JSObject().put("ok", true));
+            return;
+        } catch (Exception ignored) {
+            // Fall back to Chrome explicitly if default browser resolution fails
+        }
         try {
             Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             chromeIntent.setPackage("com.android.chrome");
             chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(chromeIntent);
-            call.resolve(new JSObject().put("ok", true));
-            return;
-        } catch (Exception ignored) {
-            // Fall back to default system browser if Chrome is unavailable
-        }
-        try {
-            Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(fallbackIntent);
             call.resolve(new JSObject().put("ok", true));
         } catch (Exception e) {
             call.resolve(new JSObject().put("ok", false));

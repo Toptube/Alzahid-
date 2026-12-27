@@ -26,6 +26,7 @@ export const SUPER_ADMIN_EMAILS = [
 ] as const;
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const FIREBASE_API_KEY = firebaseConfig.apiKey;
 export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 
 export const firebaseApp = initializeApp(firebaseConfig);
@@ -50,7 +51,7 @@ function createPersistentFirestore(): Firestore {
 function createReliableAuth(): Auth {
   try {
     return initializeAuth(firebaseApp, {
-      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      persistence: [browserLocalPersistence, indexedDBLocalPersistence],
       popupRedirectResolver: browserPopupRedirectResolver,
     });
   } catch {

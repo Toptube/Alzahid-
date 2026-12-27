@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { mapAuthErrorMessage, useAuth } from '../../context/AuthContext';
+import { isNativeAppShell, mapAuthErrorMessage, useAuth } from '../../context/AuthContext';
 import {
   BIOMETRIC_STATE_CHANGED_EVENT,
   getBiometricWantedPreference,
@@ -98,9 +98,17 @@ export function openWelcomeAuthModal(mode: 'login' | 'signup' = 'login'): void {
 
 export const WelcomeAuthModal: React.FC = () => {
   const { lang, locale, route } = useApp();
-  const { authReady, user, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
-    useAuth();
+  const {
+    authReady,
+    user,
+    signInWithGoogle,
+    signInWithNativeBridgeCode,
+    signInWithEmail,
+    signUpWithEmail,
+    resetPassword,
+  } = useAuth();
   const isAr = lang === 'ar';
+  const isNativeShell = isNativeAppShell();
   const reminderCopy = GUEST_REMINDER_COPY_9[locale] || GUEST_REMINDER_COPY_9.en;
 
   const [open, setOpen] = useState(false);
@@ -113,6 +121,8 @@ export const WelcomeAuthModal: React.FC = () => {
   const [bioLoading, setBioLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showQuickCodeBox, setShowQuickCodeBox] = useState(false);
+  const [quickCodeInput, setQuickCodeInput] = useState('');
 
   // Device biometric status & simple grey-to-green opt-in toggle
   const [bioSupported, setBioSupported] = useState(false);
@@ -260,13 +270,35 @@ export const WelcomeAuthModal: React.FC = () => {
     }
   };
 
+  const handleQuickCodeSubmit = async () => {
+    const cleaned = quickCodeInput.trim();
+    if (!cleaned) {
+      setError(isAr ? 'يرجى لصق رمز الدخول السريع أولاً.' : 'Please paste your quick sign-in code first.');
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      await signInWithNativeBridgeCode(cleaned);
+    } catch (err) {
+      setError(mapAuthErrorMessage(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setError(isAr ? 'يرجى إدخال البريد الإلكتروني.' : 'Please enter your email address.');
+    const trimmedEmail = email.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\s]/g, '');
+    if (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
+      setError(
+        isAr
+          ? 'يرجى إدخال بريد إلكتروني صحيح بدون مسافات.'
+          : 'Please enter a valid email address without spaces.'
+      );
       return;
     }
     if (mode === 'reset') {
@@ -497,6 +529,40 @@ export const WelcomeAuthModal: React.FC = () => {
                 <span>{isAr ? 'المتابعة بحساب Google' : 'Continue with Google'}</span>
               </button>
 
+              {isNativeShell && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickCodeBox((prev) => !prev)}
+                    className="w-full text-center text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--zahed-gold)] underline underline-offset-4 cursor-pointer"
+                  >
+                    {isAr
+                      ? 'لديك رمز دخول سريع من المتصفح؟'
+                      : 'Have a quick sign-in code from your browser?'}
+                  </button>
+                  {showQuickCodeBox && (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={quickCodeInput}
+                        onChange={(e) => setQuickCodeInput(e.target.value)}
+                        placeholder="ZAHED-AUTH:..."
+                        className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)] focus:border-[var(--zahed-gold)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={handleQuickCodeSubmit}
+                        className="px-3.5 h-10 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] font-bold text-xs shrink-0 cursor-pointer disabled:opacity-60"
+                      >
+                        {isAr ? 'تفعيل' : 'Apply'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Compact Mode Switcher */}
               <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
                 <button
@@ -567,7 +633,7 @@ export const WelcomeAuthModal: React.FC = () => {
               )}
 
               {/* Compact Email & Password Form */}
-              <form onSubmit={handleEmailSubmit} className="space-y-3">
+              <form noValidate onSubmit={handleEmailSubmit} className="space-y-3">
                 {mode === 'signup' && (
                   <input
                     type="text"
@@ -582,10 +648,15 @@ export const WelcomeAuthModal: React.FC = () => {
 
                 <input
                   type="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setEmail((prev) => prev.trim())}
                   placeholder="name@example.com"
                   className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--zahed-gold)] focus:outline-none text-start"
                 />
