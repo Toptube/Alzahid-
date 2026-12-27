@@ -278,9 +278,76 @@ export const FloatingQuickDock: React.FC = () => {
     loadingKind: null,
   });
   const [expanded, setExpanded] = useState(false);
-  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu'>('none');
+  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu' | 'tasbih'>('none');
   const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
   const [showSleepRow, setShowSleepRow] = useState(false);
+
+  // Floating Mini Tasbih state (Heart Mode + Beads Mode — works right over any page without navigating!)
+  const MINI_TASBIH_PHRASES = useMemo(
+    () => [
+      { ar: 'سبحان الله', en: 'SubhanAllah' },
+      { ar: 'الحمد لله', en: 'Alhamdulillah' },
+      { ar: 'الله أكبر', en: 'Allahu Akbar' },
+      { ar: 'لا إله إلا الله', en: 'La ilaha illallah' },
+      { ar: 'أستغفر الله العظيم', en: 'Astaghfirullah' },
+      { ar: 'اللهم صلِّ على نبينا محمد ﷺ', en: 'Allahumma salli ala Muhammad' },
+    ],
+    []
+  );
+  const [miniTasbih, setMiniTasbih] = useState<{
+    mode: 'heart' | 'beads';
+    dhikrIdx: number;
+    count: number;
+    total: number;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem('zahed_mini_tasbih_v1');
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<{
+          mode: 'heart' | 'beads';
+          dhikrIdx: number;
+          count: number;
+          total: number;
+        }>;
+        return {
+          mode: p.mode === 'beads' ? 'beads' : 'heart',
+          dhikrIdx: typeof p.dhikrIdx === 'number' && p.dhikrIdx >= 0 ? p.dhikrIdx % 6 : 0,
+          count: typeof p.count === 'number' && p.count >= 0 ? p.count : 0,
+          total: typeof p.total === 'number' && p.total >= 0 ? p.total : 0,
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return { mode: 'heart', dhikrIdx: 0, count: 0, total: 0 };
+  });
+
+  const updateMiniTasbih = useCallback(
+    (
+      updater: (prev: {
+        mode: 'heart' | 'beads';
+        dhikrIdx: number;
+        count: number;
+        total: number;
+      }) => {
+        mode: 'heart' | 'beads';
+        dhikrIdx: number;
+        count: number;
+        total: number;
+      }
+    ) => {
+      setMiniTasbih((prev) => {
+        const next = updater(prev);
+        try {
+          localStorage.setItem('zahed_mini_tasbih_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   const [orbPos, setOrbPos] = useState<OrbPosition>(() => loadSavedOrbPos(defaultSide));
   const [isDragging, setIsDragging] = useState(false);
@@ -1360,6 +1427,155 @@ export const FloatingQuickDock: React.FC = () => {
               </button>
             </div>
           )}
+
+          {/* SUB-CARD D: FLOATING MINI TASBIH OVERLAY (HEART MODE + BEADS MODE — NEVER LEAVES CURRENT PAGE!) */}
+          {subPanel === 'tasbih' && (
+            <div
+              role="region"
+              aria-label={isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
+              className="pointer-events-auto w-full max-w-[292px] rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#f2d68a]">
+                  {isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpanded(false);
+                      setSubPanel('none');
+                      navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                    }}
+                    title={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
+                    aria-label={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
+                    className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubPanel('none')}
+                    aria-label={isAr ? 'إغلاق' : 'Close'}
+                    className="w-6 h-6 rounded-md bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Mode Switcher: Heart Mode vs Beads Mode */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'heart' }))}
+                  className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                    miniTasbih.mode === 'heart'
+                      ? 'bg-[#d4af37] text-[#071e22] shadow'
+                      : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                  }`}
+                >
+                  {isAr ? '♥ نظام القلب' : '♥ Heart Mode'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'beads' }))}
+                  className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                    miniTasbih.mode === 'beads'
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                  }`}
+                >
+                  {isAr ? '📿 نظام السبحة' : '📿 Beads Mode'}
+                </button>
+              </div>
+
+              {/* Tap-to-Cycle Dhikr Phrase */}
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    navigator.vibrate?.(14);
+                  } catch {
+                    // ignore
+                  }
+                  updateMiniTasbih((p) => ({
+                    ...p,
+                    dhikrIdx: (p.dhikrIdx + 1) % MINI_TASBIH_PHRASES.length,
+                    count: 0,
+                  }));
+                }}
+                className="w-full py-2 px-3 rounded-xl border border-[#d4af37]/45 bg-white/10 hover:bg-white/15 text-xs font-extrabold text-[#faf6ee] text-center cursor-pointer transition-colors"
+              >
+                {isAr
+                  ? `${MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx].ar} ↻`
+                  : `${MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx].en} ↻`}
+              </button>
+
+              {/* Big Circular Tactile Counter */}
+              <div className="flex justify-center py-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      navigator.vibrate?.(18);
+                    } catch {
+                      // ignore
+                    }
+                    updateMiniTasbih((p) => ({
+                      ...p,
+                      count: p.count >= 33 ? 1 : p.count + 1,
+                      total: p.total + 1,
+                    }));
+                  }}
+                  className={`w-28 h-28 rounded-full border-[3px] flex flex-col items-center justify-center gap-0.5 shadow-xl active:scale-90 transition-transform cursor-pointer select-none ${
+                    miniTasbih.count >= 33
+                      ? 'border-emerald-400 bg-[linear-gradient(145deg,#135e47,#07261c)]'
+                      : miniTasbih.mode === 'heart'
+                        ? 'border-[#d4af37] bg-[linear-gradient(145deg,#1b4d3e,#0b2c2d)]'
+                        : 'border-[#d4af37] bg-[linear-gradient(145deg,#0f5132,#07261c)]'
+                  }`}
+                >
+                  <span
+                    className="text-3xl leading-none"
+                    style={{
+                      color:
+                        miniTasbih.mode === 'heart'
+                          ? miniTasbih.count >= 33
+                            ? '#fde68a'
+                            : miniTasbih.count >= 20
+                              ? '#f59e0b'
+                              : miniTasbih.count >= 10
+                                ? '#fb7185'
+                                : '#e11d48'
+                          : '#f2d68a',
+                    }}
+                  >
+                    {miniTasbih.mode === 'heart' ? '♥' : '📿'}
+                  </span>
+                  <span className="text-base font-extrabold text-[#faf6ee] tabular-nums">
+                    {formatDigits(`${miniTasbih.count} / 33`, isAr)}
+                  </span>
+                </button>
+              </div>
+
+              {/* Bottom Row: Total + Reset */}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-[#d9ceb8]">
+                  {isAr
+                    ? `إجمالي التسبيح: ${formatDigits(String(miniTasbih.total), isAr)}`
+                    : `Total: ${miniTasbih.total}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateMiniTasbih((p) => ({ ...p, count: 0 }))}
+                  className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
+                >
+                  {isAr ? 'تصفير' : 'Reset'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1404,17 +1620,19 @@ export const FloatingQuickDock: React.FC = () => {
             <MoonStar className="w-4 h-4" />
           </button>
 
-          {/* 3. TASBIH & HEART PURIFICATION — Authentic 3-Heart Anatomical + Tasbih Beads */}
+          {/* 3. FLOATING TASBIH OVERLAY (HEART MODE + BEADS MODE — OPENS RIGHT BESIDE THE JEWEL!) */}
           <button
             type="button"
-            onClick={() => {
-              setExpanded(false);
-              setSubPanel('none');
-              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-            }}
-            title={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-            aria-label={isAr ? 'السبحة وتطهير القلب' : 'Tasbih & Heart Purification'}
-            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-[#0d4a3a] hover:bg-[#125d49] border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            onClick={() =>
+              setSubPanel((prev) => (prev === 'tasbih' ? 'none' : 'tasbih'))
+            }
+            title={isAr ? 'السبحة العائمة (القلب والسبحة)' : 'Floating Tasbih (Heart & Beads)'}
+            aria-label={isAr ? 'السبحة العائمة (القلب والسبحة)' : 'Floating Tasbih (Heart & Beads)'}
+            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'tasbih'
+                ? 'bg-[#125d49] ring-2 ring-[var(--zahed-gold)]'
+                : 'bg-[#0d4a3a] hover:bg-[#125d49]'
+            }`}
           >
             <TriColorHeartBadge className="w-5 h-5 sm:w-6 sm:h-6" />
           </button>

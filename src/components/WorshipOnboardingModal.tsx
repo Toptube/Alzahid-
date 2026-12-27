@@ -421,13 +421,17 @@ export const WorshipOnboardingModal: React.FC = () => {
           if (!supported) {
             setBioStatus('limited');
             setBioDetail(
-              inIframe
+              isNativeApk
                 ? isAr
-                  ? 'تتطلب فتح التطبيق في المتصفح الكامل'
-                  : 'Open in full browser to enable'
-                : isAr
-                  ? 'غير مدعومة على هذا المتصفح'
-                  : 'Unsupported on this browser'
+                  ? 'فعّل البصمة أو قفل الشاشة من إعدادات الهاتف'
+                  : 'Enable fingerprint or screen lock in phone settings'
+                : inIframe
+                  ? isAr
+                    ? 'تتطلب فتح التطبيق في المتصفح الكامل'
+                    : 'Open in full browser to enable'
+                  : isAr
+                    ? 'غير مدعومة على هذا المتصفح'
+                    : 'Unsupported on this browser'
             );
           } else {
             setBioStatus('idle');
@@ -692,13 +696,17 @@ export const WorshipOnboardingModal: React.FC = () => {
     if (!supported) {
       setBioStatus('limited');
       setBioDetail(
-        inIframe
+        isNativeApk
           ? isAr
-            ? 'افتح التطبيق في المتصفح الكامل'
-            : 'Open in full browser'
-          : isAr
-            ? 'غير مدعومة على هذا المتصفح'
-            : 'Unsupported on this browser'
+            ? 'فعّل البصمة أو قفل الشاشة من إعدادات الهاتف'
+            : 'Enable fingerprint or screen lock in phone settings'
+          : inIframe
+            ? isAr
+              ? 'افتح التطبيق في المتصفح الكامل'
+              : 'Open in full browser'
+            : isAr
+              ? 'غير مدعومة على هذا المتصفح'
+              : 'Unsupported on this browser'
       );
       return;
     }
@@ -1200,10 +1208,17 @@ export const WorshipOnboardingModal: React.FC = () => {
             {/* Real Native Android APK Controls: Overlay above all apps + Background Media Service + OS Permissions */}
             {isNativeApk && (
               <div className="space-y-2.5 pt-2.5 border-t border-[var(--border-hairline)]/70">
-                <div className="text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                  {isAr
-                    ? 'صلاحيات تطبيق الأندرويد الكامل (فوق التطبيقات + الخلفية)'
-                    : 'Native Android Full App Controls'}
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                  <span>
+                    {isAr
+                      ? 'صلاحيات تطبيق الأندرويد الكامل (فوق التطبيقات + الخلفية)'
+                      : 'Native Android Full App Controls'}
+                  </span>
+                  {nativeStatus?.nativeVersionName && (
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] text-[10px] font-extrabold text-[var(--text-secondary)]">
+                      {isAr ? `الإصدار ${nativeStatus.nativeVersionName}` : `v${nativeStatus.nativeVersionName}`}
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

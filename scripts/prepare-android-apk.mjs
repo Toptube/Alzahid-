@@ -73,6 +73,9 @@ function patchAndroidManifest() {
   if (!xml.includes('android:supportsRtl=')) {
     xml = xml.replace('<application', '<application\n        android:supportsRtl="true"');
   }
+  if (!xml.includes('android:usesCleartextTraffic=')) {
+    xml = xml.replace('<application', '<application\n        android:usesCleartextTraffic="true"');
+  }
 
   const missingTags = REQUIRED_PERMISSIONS.filter((perm) => !xml.includes(perm)).map(
     (perm) => `    <uses-permission android:name="${perm}" />`
@@ -108,8 +111,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 330 + runNum : 330;
-  const versionName = `2.13.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 340 + runNum : 340;
+  const versionName = `2.14.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -1181,7 +1184,11 @@ public class ZahedBackgroundAudioService extends Service {
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        wasOpenOnDown = capsuleOpen || menuOpen || subCardRoot != null;
+                        // Latch at ACTION_DOWN because overlay ACTION_OUTSIDE often fires milliseconds
+                        // before jewelRoot receives ACTION_DOWN; latching here prevents long-press
+                        // release from ever re-opening the capsule!
+                        wasOpenOnDown = capsuleOpen || menuOpen || subCardRoot != null
+                            || (SystemClock.uptimeMillis() - lastOutsideCloseMs) < 380L;
                         mainHandler.removeCallbacks(idleDockRunnable);
                         mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
                         if (snapXAnimator != null) {
@@ -1945,7 +1952,15 @@ public class ZahedBackgroundAudioService extends Service {
         mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         stopNativeAudio();
         String[] urls = getActiveAudioUrls();
-        String url = urls[Math.abs(nativeAudioIndex) % urls.length];
+        int idx = Math.abs(nativeAudioIndex) % urls.length;
+        String url = urls[idx];
+        String fallbackUrl = (nativeAudioMode == 0 && idx == 0)
+            ? "https://backup.qurango.net/radio/mix"
+            : null;
+        startNativePlayerWithFallback(url, fallbackUrl);
+    }
+
+    private void startNativePlayerWithFallback(String url, String fallbackUrl) {
         nativePlayerPreparing = true;
         nativePlayerPlaying = false;
         getPrefs().edit().putBoolean("bg_service_enabled", true).commit();
@@ -1979,6 +1994,13 @@ public class ZahedBackgroundAudioService extends Service {
                 mainHandler.post(this::updateNativeRadioCardUi);
             });
             mp.setOnErrorListener((player, what, extra) -> {
+                if (fallbackUrl != null && !fallbackUrl.equals(url)) {
+                    mainHandler.post(() -> {
+                        stopNativeAudio();
+                        startNativePlayerWithFallback(fallbackUrl, null);
+                    });
+                    return true;
+                }
                 nativePlayerPreparing = false;
                 nativePlayerPlaying = false;
                 mainHandler.post(this::updateNativeRadioCardUi);
@@ -1987,6 +2009,10 @@ public class ZahedBackgroundAudioService extends Service {
             nativePlayer = mp;
             mp.prepareAsync();
         } catch (Exception ignored) {
+            if (fallbackUrl != null && !fallbackUrl.equals(url)) {
+                startNativePlayerWithFallback(fallbackUrl, null);
+                return;
+            }
             nativePlayerPreparing = false;
             nativePlayerPlaying = false;
             updateNativeRadioCardUi();
@@ -2672,31 +2698,45 @@ public class ZahedNativePlugin extends Plugin {
 
     @PluginMethod
     public void checkBiometricAvailable(PluginCall call) {
-        Context ctx = getContext();
+        Context ctx = getActivity() != null ? getActivity() : getContext();
         boolean available = false;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
                 BiometricManager bm = ctx.getSystemService(BiometricManager.class);
                 if (bm != null) {
-                    int status = bm.canAuthenticate(
+                    int s1 = bm.canAuthenticate(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG |
                         BiometricManager.Authenticators.BIOMETRIC_WEAK |
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL
                     );
-                    available = (status == BiometricManager.BIOMETRIC_SUCCESS);
+                    if (s1 == BiometricManager.BIOMETRIC_SUCCESS) {
+                        available = true;
+                    } else if (bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS) {
+                        available = true;
+                    } else if (bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS) {
+                        available = true;
+                    }
                 }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            } catch (Exception ignored) {
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
                 BiometricManager bm = ctx.getSystemService(BiometricManager.class);
                 if (bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
                     available = true;
                 }
+            } catch (Exception ignored) {
             }
-            if (!available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        }
+        if (!available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
                 KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
                 boolean hasFp = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
-                available = hasFp || (km != null && km.isDeviceSecure());
+                boolean hasFace = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FACE);
+                available = hasFp || hasFace || (km != null && km.isDeviceSecure());
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
-            available = false;
         }
         call.resolve(new JSObject().put("available", available));
     }
@@ -2789,6 +2829,7 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -2804,9 +2845,19 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ZahedNativePlugin.class);
         super.onCreate(savedInstanceState);
+        enableMixedContentAudioInWebView();
         installOfflineFallbackWebViewClient();
         installPersistentPermissionWebChromeClient();
         captureShortcutRoute(getIntent());
+    }
+
+    private void enableMixedContentAudioInWebView() {
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void installOfflineFallbackWebViewClient() {

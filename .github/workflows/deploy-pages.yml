@@ -54,6 +54,10 @@ jobs:
             MODE=$(gh api "repos/${{ github.repository }}/pages" --jq '.build_type // "none"' 2>/dev/null || echo "none")
             echo "Updated GitHub Pages build_type: $MODE"
           fi
+          if [ "$MODE" != "workflow" ]; then
+            echo "### ملاحظة مهمة لنشر GitHub Pages" >> "$GITHUB_STEP_SUMMARY"
+            echo "حالة النشر الحالية في المستودع هي \`$MODE\`. يرجى فتح **Settings -> Pages -> Build and deployment -> Source** واختيار **GitHub Actions** مرة واحدة فقط ليتم نشر النسخة المبنية تلقائياً." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
       - name: Upload Pages artifact

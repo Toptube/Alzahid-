@@ -98,7 +98,26 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
   const [quickCode, setQuickCode] = useState<string>('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [accountLabel, setAccountLabel] = useState<string>('');
+  const [handedOff, setHandedOff] = useState(false);
   const completedRef = useRef(false);
+
+  useEffect(() => {
+    if (!returnUrl) return;
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setHandedOff(true);
+      }
+    };
+    const handlePageHide = () => {
+      setHandedOff(true);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [returnUrl]);
 
   const completeWithFirebaseUser = useCallback(
     async (firebaseUser: User) => {
@@ -260,16 +279,20 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
         <div className="space-y-1.5">
           <h1 className="text-xl font-extrabold text-[#F5EFE2]">
             {returnUrl
-              ? 'تم التحقق بحساب جوجل بنجاح'
+              ? handedOff
+                ? 'تم تحويل تسجيل الدخول إلى التطبيق'
+                : 'تم التحقق بحساب جوجل بنجاح'
               : checkingExisting || busy
                 ? 'جارٍ إتمام الدخول...'
                 : 'تسجيل الدخول إلى تطبيق الزاهد'}
           </h1>
           <p className="text-xs sm:text-sm text-[#D9CEB8] leading-relaxed">
             {returnUrl
-              ? accountLabel
-                ? `تم تأكيد حسابك (${accountLabel}). إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.`
-                : 'تم التحقق بنجاح. إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.'
+              ? handedOff
+                ? 'تم إرسال تسجيل الدخول إلى تطبيق الزاهد بنجاح. يمكنك إغلاق هذه الصفحة، أو الضغط بالأسفل للعودة للتطبيق مجدداً.'
+                : accountLabel
+                  ? `تم تأكيد حسابك (${accountLabel}). إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.`
+                  : 'تم التحقق بنجاح. إذا لم يعد التطبيق تلقائياً، اضغط الزر بالأسفل للعودة فوراً.'
               : checkingExisting || busy
                 ? 'يرجى الانتظار لحظة واحدة...'
                 : 'اضغط بالأسفل لاختيار حسابك في جوجل والعودة مباشرة إلى التطبيق.'}

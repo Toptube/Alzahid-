@@ -679,10 +679,10 @@ export async function initNativeAndroidBridgeListeners(callbacks: {
         callbacks.onAppResumed();
       }
     });
-    const backHandle = await App.addListener('backButton', ({ canGoBack }) => {
-      if (canGoBack && window.history.length > 1) {
-        window.history.back();
-      } else {
+    const backHandle = await App.addListener('backButton', () => {
+      const detail = { handled: false };
+      window.dispatchEvent(new CustomEvent('zahed:native-back', { detail }));
+      if (!detail.handled) {
         void App.minimizeApp();
       }
     });

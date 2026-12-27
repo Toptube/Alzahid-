@@ -431,6 +431,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setNavHistory((prev) => {
         const current = prev.stack[prev.index];
         if (current && buildCleanPath(current) === nextPath) return prev;
+        if (prev.index > 0 && buildCleanPath(prev.stack[prev.index - 1]) === nextPath) {
+          return { ...prev, index: prev.index - 1 };
+        }
+        if (
+          prev.index < prev.stack.length - 1 &&
+          buildCleanPath(prev.stack[prev.index + 1]) === nextPath
+        ) {
+          return { ...prev, index: prev.index + 1 };
+        }
         const sliced = prev.stack.slice(0, prev.index + 1);
         const updated = [...sliced, next].slice(-40);
         return { stack: updated, index: updated.length - 1 };
@@ -506,7 +515,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stopAllPageAudio();
       resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
-      pushCleanHistoryPath(buildCleanPath(targetRoute), false);
+      pushCleanHistoryPath(buildCleanPath(targetRoute), true);
       setRoute(targetRoute);
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       requestAnimationFrame(() => {
@@ -515,9 +524,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     if (route.view !== 'home') {
-      navigate({ view: 'home' });
+      const homeRoute: AppRoute = { view: 'home' };
+      stopAllPageAudio();
+      resetLockedScrollToTop();
+      setNavHistory({ stack: [homeRoute], index: 0 });
+      pushCleanHistoryPath(buildCleanPath(homeRoute), true);
+      setRoute(homeRoute);
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
-  }, [navHistory, route.view, navigate]);
+  }, [navHistory, route.view]);
 
   const goForward = useCallback(() => {
     if (navHistory.index < navHistory.stack.length - 1) {
@@ -526,7 +541,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stopAllPageAudio();
       resetLockedScrollToTop();
       setNavHistory((prev) => ({ ...prev, index: targetIndex }));
-      pushCleanHistoryPath(buildCleanPath(targetRoute), false);
+      pushCleanHistoryPath(buildCleanPath(targetRoute), true);
       setRoute(targetRoute);
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       requestAnimationFrame(() => {
@@ -534,6 +549,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
   }, [navHistory]);
+
+  // Handle native Android hardware Back button cleanly: close open dialog first, else goBack, else minimize on Home
+  useEffect(() => {
+    const onNativeBack = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ handled: boolean }>).detail;
+      if (!detail) return;
+      const openDialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+      if (openDialog) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        const closeBtn = openDialog.querySelector<HTMLButtonElement>(
+          'button[aria-label="إغلاق"], button[aria-label="Close"]'
+        );
+        if (closeBtn) closeBtn.click();
+        detail.handled = true;
+        return;
+      }
+      if (navHistory.index > 0 || route.view !== 'home') {
+        goBack();
+        detail.handled = true;
+      }
+    };
+    window.addEventListener('zahed:native-back', onNativeBack);
+    return () => window.removeEventListener('zahed:native-back', onNativeBack);
+  }, [navHistory.index, route.view, goBack]);
 
   const goHome = useCallback(() => {
     navigate({ view: 'home' });
