@@ -300,11 +300,8 @@ app.whenReady().then(async () => {
   localServer = started.server;
   const offlineFallbackUrl = `http://127.0.0.1:${started.port}/`;
   const envUrl = (process.env.LIVE_APP_URL || '').trim();
-  const liveUrl =
-    envUrl.toLowerCase() === 'offline'
-      ? ''
-      : envUrl || 'https://toptube.github.io/Alzahid-/';
-  const startUrl = liveUrl && liveUrl.startsWith('https://') ? liveUrl : offlineFallbackUrl;
+  const startUrl =
+    envUrl && envUrl.startsWith('https://') ? envUrl : offlineFallbackUrl;
 
   createTray();
   createMainWindow(startUrl);

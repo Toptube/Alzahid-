@@ -903,7 +903,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                   {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
                 </h2>
                 <span className="px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[10px] font-bold text-[var(--zahed-gold)]">
-                  {isAr ? 'الإصدار ٢.٦' : 'v2.6'}
+                  {isAr ? 'الإصدار ٢.٧' : 'v2.7'}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">

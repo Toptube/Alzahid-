@@ -93,8 +93,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 260 + runNum : 260;
-  const versionName = `2.6.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 270 + runNum : 270;
+  const versionName = `2.7.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -2516,14 +2516,24 @@ async function bundleOfflineAdhanAudio() {
   );
 }
 
-function applyLiveAppUrlIfConfigured() {
-  const envUrl = (process.env.LIVE_APP_URL || '').trim();
-  if (envUrl.toLowerCase() === 'offline') return;
-  const rawUrl = envUrl || 'https://toptube.github.io/Alzahid-/';
+async function applyLiveAppUrlIfConfigured() {
+  // Always use the instant, 100% reliable built-in local bundle unless a verified production HTTPS LIVE_APP_URL is explicitly provided!
+  const rawUrl = (process.env.LIVE_APP_URL || '').trim();
+  if (!rawUrl || rawUrl.toLowerCase() === 'offline') {
+    console.log('[Al-Zahid APK] Using instant built-in local offline/online web bundle (zero remote boot hang).');
+    return;
+  }
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:') {
       console.warn('[Al-Zahid APK] Skipping non-HTTPS LIVE_APP_URL:', rawUrl);
+      return;
+    }
+    // Safety verification: ensure remote URL actually serves a compiled production build (NOT raw /src/main.tsx!)
+    const probe = await fetch(parsed.href, { signal: AbortSignal.timeout(12_000) });
+    const html = probe.ok ? await probe.text() : '';
+    if (!probe.ok || html.includes('/src/main.tsx') || html.includes('%BASE_URL%')) {
+      console.warn('[Al-Zahid APK] Remote LIVE_APP_URL is not serving a compiled build — keeping built-in local bundle.');
       return;
     }
     const capAssetsConfig = path.join(APP_MAIN, 'assets', 'capacitor.config.json');
@@ -2536,9 +2546,9 @@ function applyLiveAppUrlIfConfigured() {
       allowNavigation: [parsed.hostname, `*.${parsed.hostname}`],
     };
     fs.writeFileSync(capAssetsConfig, JSON.stringify(cfg, null, 2), 'utf8');
-    console.log(`[Al-Zahid APK] Enabled automatic live updates (with seamless offline fallback) from: ${cfg.server.url}`);
+    console.log(`[Al-Zahid APK] Enabled verified live updates from: ${cfg.server.url}`);
   } catch {
-    console.warn('[Al-Zahid APK] Invalid LIVE_APP_URL ignored.');
+    console.warn('[Al-Zahid APK] Could not verify LIVE_APP_URL — keeping built-in local bundle.');
   }
 }
 
@@ -2548,7 +2558,7 @@ async function main() {
   patchArabicStrings();
   copyLauncherAndNotificationIcons();
   writeNativeAndroidSources();
-  applyLiveAppUrlIfConfigured();
+  await applyLiveAppUrlIfConfigured();
   await bundleOfflineAdhanAudio();
   console.log('[Al-Zahid APK] Full Native Android project is ready for Gradle APK build.');
 }

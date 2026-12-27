@@ -91,7 +91,7 @@ jobs:
           node scripts/prepare-android-apk.mjs
 
       - name: Restore persistent Android signing key (enables in-place updates without uninstalling)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/debug.keystore
           key: alzahid-android-signing-key-v1
