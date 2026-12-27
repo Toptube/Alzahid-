@@ -29,6 +29,10 @@ import {
   type PrayerAlertKey,
   type WorshipPreferences,
 } from '../lib/worshipAudioEngine';
+import {
+  fireInstantNativeNotification,
+  isNativeAndroidApk,
+} from '../lib/nativeAndroidAdhanBridge';
 
 const FIRED_ALERTS_KEY = 'zahed_fired_alerts_v1';
 
@@ -77,7 +81,11 @@ export async function showSystemNotification(
   body: string,
   tag: string
 ): Promise<boolean> {
-  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (typeof window === 'undefined') return false;
+  if (isNativeAndroidApk()) {
+    return fireInstantNativeNotification(title, body);
+  }
+  if (!('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
 
   const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
@@ -353,11 +361,13 @@ export const WorshipGlobalScheduler: React.FC = () => {
     }
 
     // 4. Smart Daily Reflection Reminder (Hadith of the Day + Name of Allah of the Day, once/day >= 08:00)
+    const canDeliverSystemNotif =
+      isNativeAndroidApk() ||
+      (typeof Notification !== 'undefined' && Notification.permission === 'granted');
     if (
       curPrefs.dailyReflectionNotifs &&
       now.getHours() >= 8 &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted' &&
+      canDeliverSystemNotif &&
       !hasAlertFired('daily_reflection_v1')
     ) {
       markAlertFired('daily_reflection_v1');

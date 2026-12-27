@@ -34,8 +34,30 @@ jobs:
       - name: Build static production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_APP_BUILD_ID: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=4096
         run: npx vite build
+
+      - name: Build & package in-app live OTA update bundle for Android APK
+        env:
+          VITE_BASE_PATH: ./
+          VITE_APP_BUILD_ID: ${{ github.sha }}
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          mv dist pages-dist
+          npx vite build
+          mkdir -p pages-dist/ota
+          (cd dist && zip -qr ../pages-dist/ota/alzahid-ota.zip .)
+          BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          cat <<EOF > pages-dist/ota/ota-manifest.json
+          {
+            "buildId": "${{ github.sha }}",
+            "builtAt": "$BUILT_AT",
+            "bundleUrl": "https://toptube.github.io/Alzahid-/ota/alzahid-ota.zip"
+          }
+          EOF
+          rm -rf dist
+          mv pages-dist dist
 
       - name: Add .nojekyll and SPA 404 fallback
         run: |

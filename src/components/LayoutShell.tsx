@@ -41,6 +41,10 @@ import {
   subscribeAppUpdateAvailable,
 } from '../lib/appUpdateManager';
 import {
+  isNativeAndroidApk,
+  syncAllNativeAndroidWorshipAlerts,
+} from '../lib/nativeAndroidAdhanBridge';
+import {
   getUserDataSaverPref,
   setDataSaverEnabled,
   subscribeDataSaver,
@@ -211,34 +215,49 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     ? locale === 'ar'
       ? 'وضع أوفلاين — التحديث معطّل لحماية الصفحة الحالية'
       : 'Offline mode — refresh disabled to protect your open page'
-    : locale === 'ar'
-      ? 'تحديث التطبيق (متصل بالإنترنت)'
-      : locale === 'es'
-        ? 'Actualizar la aplicación (en línea)'
-        : locale === 'fr'
-          ? 'Actualiser l’application (en ligne)'
-          : locale === 'nl'
-            ? 'App vernieuwen (online)'
-            : locale === 'de'
-              ? 'App aktualisieren (online)'
-              : locale === 'tr'
-                ? 'Uygulamayı yenile (çevrimiçi)'
-                : locale === 'id'
-                  ? 'Perbarui aplikasi (online)'
-                  : locale === 'it'
-                    ? 'Aggiorna l’app (online)'
-                    : 'Refresh app (Online)';
+    : hasAppUpdate
+      ? locale === 'ar'
+        ? 'يتوفر تحديث جديد — اضغط للتثبيت وإعادة تشغيل التطبيق الآن'
+        : 'New update ready — tap to install and restart'
+      : locale === 'ar'
+        ? 'تحديث التطبيق (متصل بالإنترنت)'
+        : locale === 'es'
+          ? 'Actualizar la aplicación (en línea)'
+          : locale === 'fr'
+            ? 'Actualiser l’application (en ligne)'
+            : locale === 'nl'
+              ? 'App vernieuwen (online)'
+              : locale === 'de'
+                ? 'App aktualisieren (online)'
+                : locale === 'tr'
+                  ? 'Uygulamayı yenile (çevrimiçi)'
+                  : locale === 'id'
+                    ? 'Perbarui aplikasi (online)'
+                    : locale === 'it'
+                      ? 'Aggiorna l’app (online)'
+                      : 'Refresh app (Online)';
 
   const handleForceRefreshApp = async () => {
     if (!isOnline || isRefreshingApp) return;
     setIsRefreshingApp(true);
     setRefreshNotice(null);
 
-    // Automatically re-sync external Web Push (30-day prayer alerts) + Firestore token on Refresh
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      try {
-        const savedLoc = loadSavedPrayerLocation();
-        const worshipPrefs = loadWorshipPrefs();
+    // Automatically re-sync native Android OS alarms OR Web Push + Firestore token on Refresh
+    try {
+      const savedLoc = loadSavedPrayerLocation();
+      const worshipPrefs = loadWorshipPrefs();
+      if (isNativeAndroidApk()) {
+        await Promise.race([
+          syncAllNativeAndroidWorshipAlerts(savedLoc, worshipPrefs, locale === 'ar', {
+            allowPermissionPrompt: false,
+          }),
+          new Promise((resolve) => window.setTimeout(resolve, 2200)),
+        ]);
+      } else if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
         await Promise.race([
           Promise.allSettled([
             subscribeDeviceToPrayerWebPush(savedLoc, worshipPrefs, locale === 'ar'),
@@ -246,9 +265,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           ]),
           new Promise((resolve) => window.setTimeout(resolve, 2400)),
         ]);
-      } catch {
-        // Never block app refresh on sync errors
       }
+    } catch {
+      // Never block app refresh on sync errors
     }
 
     const result = await forceRefreshAndClearAppCache();
@@ -2057,20 +2076,20 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               aria-label={refreshTooltip}
               title={refreshTooltip}
               className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border transition-all shrink-0 overflow-hidden ${
-                isOnline
-                  ? 'zahed-refresh-online border-emerald-500/50 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400 active:scale-95 cursor-pointer disabled:opacity-70'
-                  : 'zahed-refresh-offline border-slate-400/45 dark:border-slate-500/45 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                isOnline && hasAppUpdate && !isRefreshingApp
+                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 text-[var(--zahed-gold)] shadow-[0_0_12px_rgba(200,155,60,0.45)] active:scale-95 cursor-pointer'
+                  : isOnline
+                    ? 'zahed-refresh-online border-emerald-500/50 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400 active:scale-95 cursor-pointer disabled:opacity-70'
+                    : 'zahed-refresh-offline border-slate-400/45 dark:border-slate-500/45 text-slate-500 dark:text-slate-400 cursor-not-allowed'
               }`}
             >
-              <RefreshCw
-                className={`w-4 h-4 shrink-0 relative z-10 ${
-                  isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''
-                }`}
-              />
-              {isOnline && hasAppUpdate && !isRefreshingApp && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1 end-1 z-10 w-2 h-2 rounded-full bg-[var(--zahed-gold)] ring-2 ring-[var(--bg-canvas)]"
+              {isOnline && hasAppUpdate && !isRefreshingApp ? (
+                <Download className="w-4 h-4 shrink-0 relative z-10 animate-bounce text-[var(--zahed-gold)]" />
+              ) : (
+                <RefreshCw
+                  className={`w-4 h-4 shrink-0 relative z-10 ${
+                    isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''
+                  }`}
                 />
               )}
             </button>

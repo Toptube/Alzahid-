@@ -8,9 +8,27 @@
  *   clearing any app-shell cache, so weak or dropped internet NEVER wipes the open page!
  */
 
+import {
+  applyNativeLiveWebUpdate,
+  getActiveNativeOtaInfo,
+  isNativeAndroidApk,
+  restartNativeAndroidApp,
+} from './nativeAndroidAdhanBridge';
+
+declare const __APP_BUILD_ID__: string | undefined;
+
 const RELOAD_GUARD_KEY = 'zahed_sw_auto_reloaded_at';
 const REFRESH_PARAM = '_refresh';
 const MIN_CHECK_INTERVAL_MS = 60_000;
+const ANDROID_OTA_MANIFEST_URL = 'https://toptube.github.io/Alzahid-/ota/ota-manifest.json';
+
+function getCurrentEmbeddedBuildId(): string {
+  try {
+    return typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 // Caches that store app-shell, route chunks & user offline assets — NEVER wiped on refresh!
 const PRESERVED_CACHE_NAMES = new Set<string>([
@@ -76,6 +94,7 @@ async function sendLoadedResourcesToServiceWorker(): Promise<void> {
 let updaterInitialized = false;
 let lastUpdateCheckAt = 0;
 let updateAvailable = false;
+let pendingNativeOta: { buildId: string; bundleUrl: string } | null = null;
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
@@ -136,13 +155,84 @@ function safeReloadOnce() {
   window.location.reload();
 }
 
+async function checkRemoteManifestUpdate(): Promise<void> {
+  if (typeof window === 'undefined' || !navigator.onLine) return;
+  const embeddedBuildId = getCurrentEmbeddedBuildId();
+
+  // 1. Native Android APK -> Check live GitHub Pages OTA manifest (updates inside APK with ZERO reinstall!)
+  if (isNativeAndroidApk()) {
+    try {
+      const ctrl = new AbortController();
+      const tmr = window.setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const res = await fetch(`${ANDROID_OTA_MANIFEST_URL}?_t=${Date.now()}`, {
+          cache: 'no-store',
+          signal: ctrl.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { buildId?: string; bundleUrl?: string };
+        const remoteId = typeof data?.buildId === 'string' ? data.buildId.trim() : '';
+        const bundleUrl = typeof data?.bundleUrl === 'string' ? data.bundleUrl.trim() : '';
+        if (!remoteId || !bundleUrl.startsWith('https://')) return;
+
+        const nativeInfo = await getActiveNativeOtaInfo();
+        const activeId = (nativeInfo?.buildId || embeddedBuildId || '').trim();
+        if (activeId && remoteId !== activeId && !activeId.startsWith('local-')) {
+          pendingNativeOta = { buildId: remoteId, bundleUrl };
+          if (!updateAvailable) {
+            updateAvailable = true;
+            notifyListeners();
+          }
+        }
+      } finally {
+        window.clearTimeout(tmr);
+      }
+    } catch {
+      // ignore offline/transient manifest check errors
+    }
+    return;
+  }
+
+  // 2. Web / PWA -> Compare live ./version.json buildId against running bundle buildId
+  if (!embeddedBuildId || embeddedBuildId.startsWith('local-')) return;
+  try {
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+    const ctrl = new AbortController();
+    const tmr = window.setTimeout(() => ctrl.abort(), 4500);
+    try {
+      const res = await fetch(`${base}version.json?_t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: ctrl.signal,
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { buildId?: string };
+      const remoteId = typeof data?.buildId === 'string' ? data.buildId.trim() : '';
+      if (remoteId && remoteId !== embeddedBuildId && !remoteId.startsWith('local-')) {
+        if (!updateAvailable) {
+          updateAvailable = true;
+          notifyListeners();
+        }
+      }
+    } finally {
+      window.clearTimeout(tmr);
+    }
+  } catch {
+    // ignore transient network errors
+  }
+}
+
 async function checkForServiceWorkerUpdate(force = false): Promise<void> {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
-  if (!navigator.onLine) return;
+  if (typeof window === 'undefined' || !navigator.onLine) return;
 
   const now = Date.now();
   if (!force && now - lastUpdateCheckAt < MIN_CHECK_INTERVAL_MS) return;
   lastUpdateCheckAt = now;
+
+  // Always check live version manifest (both Web & Native Android OTA!)
+  void checkRemoteManifestUpdate();
+
+  if (!('serviceWorker' in navigator)) return;
 
   try {
     const regs = await navigator.serviceWorker.getRegistrations();
@@ -177,6 +267,22 @@ export function initAutoAppUpdater(): void {
   updaterInitialized = true;
 
   cleanRefreshQueryParam();
+
+  // Check remote OTA manifest on Android APK even when Service Worker isn't active!
+  if (isNativeAndroidApk()) {
+    window.setTimeout(() => {
+      void checkRemoteManifestUpdate();
+    }, 2200);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void checkForServiceWorkerUpdate(false);
+      }
+    });
+    window.addEventListener('online', () => {
+      void checkForServiceWorkerUpdate(true);
+    });
+    return;
+  }
 
   if (!('serviceWorker' in navigator)) return;
 
@@ -296,6 +402,27 @@ export type SafeRefreshResult = 'reloading' | 'offline' | 'weak_network';
 export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult> {
   if (typeof window === 'undefined') return 'offline';
   if (!navigator.onLine) return 'offline';
+
+  // Native Android APK path -> Check & install live OTA update right inside the app, then cleanly restart!
+  if (isNativeAndroidApk()) {
+    if (!pendingNativeOta) {
+      await checkRemoteManifestUpdate();
+    }
+    if (pendingNativeOta) {
+      const target = pendingNativeOta;
+      const res = await applyNativeLiveWebUpdate(target.bundleUrl, target.buildId);
+      if (res.ok) {
+        pendingNativeOta = null;
+        updateAvailable = false;
+        notifyListeners();
+        return 'reloading';
+      }
+    }
+    const restarted = await restartNativeAndroidApp();
+    if (restarted) return 'reloading';
+    window.location.reload();
+    return 'reloading';
+  }
 
   // Step 1: Confirm real server connectivity BEFORE clearing anything!
   const reachable = await verifyLiveServerConnectivity(4500);

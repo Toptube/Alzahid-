@@ -123,8 +123,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 350 + runNum : 350;
-  const versionName = `2.15.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 360 + runNum : 360;
+  const versionName = `2.16.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -264,8 +264,15 @@ import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.core.app.NotificationCompat;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class ZahedBackgroundAudioService extends Service {
     public static final String CHANNEL_ID = "alzahid_unified_quiet_v3";
@@ -390,6 +397,26 @@ public class ZahedBackgroundAudioService extends Service {
     private TextView radioTitleView;
     private TextView radioFreqView;
     private TextView radioPlayBtnView;
+
+    // External Floating Mini Mushaf state (Expand/Shrink + Font Zoom + Offline Cached Surahs + Direct Recitation)
+    private static final String[] MUSHAF_RECITER_NAMES = new String[]{
+        "الحصري",
+        "المنشاوي",
+        "العفاسي"
+    };
+    private static final String[] MUSHAF_RECITER_SERVERS = new String[]{
+        "https://server13.mp3quran.net/husr/",
+        "https://server10.mp3quran.net/minsh/",
+        "https://server8.mp3quran.net/afs/"
+    };
+    private int mushafSurahNum = 1;
+    private boolean mushafExpanded = false;
+    private float mushafFontSp = 19f;
+    private int mushafReciterIdx = 0;
+    private TextView mushafHeaderTitleView;
+    private TextView mushafBodyView;
+    private TextView mushafPlayBtnView;
+    private TextView mushafReciterBtnView;
 
     private boolean dockedOnLeft = false;
     private float savedYRatio = 0.72f;
@@ -1315,17 +1342,18 @@ public class ZahedBackgroundAudioService extends Service {
         bar.setBackground(barBg);
         bar.setElevation(dp(12));
 
-        // 1. Mushaf (Emerald) -> Direct Mushaf page
+        // 1. Floating Mini Mushaf RIGHT OVER ANY APP (Expand/Shrink + Font Zoom + Audio Recitation!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_BOOK, "#059669", "#FFFFFF", null, () -> {
-            closeCapsuleAndMenu();
-            launchAppAtRoute("/quran/mushaf");
+            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+            if ("mushaf".equals(activeSubCardKind) && subCardRoot != null) {
+                closeSubCardOnly();
+                scheduleCapsuleAutoClose();
+            } else {
+                closeMenuOnly();
+                openNativeMushafCard();
+            }
         }));
-        // 2. Daily Adhkar (Teal) -> Direct Daily Adhkar
-        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_MOON, "#0D9488", "#FFFFFF", null, () -> {
-            closeCapsuleAndMenu();
-            launchAppAtRoute("/adhkar/adhkar-daily");
-        }));
-        // 3. External Floating Tasbih Overlay RIGHT OVER ANY APP (Heart Mode + Beads Mode!)
+        // 2. External Floating Tasbih Overlay RIGHT OVER ANY APP (Heart Mode + Beads Mode!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
             mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
             if ("tasbih".equals(activeSubCardKind) && subCardRoot != null) {
@@ -1691,11 +1719,11 @@ public class ZahedBackgroundAudioService extends Service {
         });
         topRow.addView(fullBtn);
 
-        TextView stopBtn = makeMiniBadgeBtn("✕", "#4DF43F5E", "#FFE4E6", () -> {
-            stopNativeAudio();
-            updateNativeRadioCardUi();
+        TextView closeBtn = makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+            closeSubCardOnly();
+            scheduleCapsuleAutoClose();
         });
-        topRow.addView(stopBtn);
+        topRow.addView(closeBtn);
         card.addView(topRow);
 
         // Glowing Backlit Emerald Vintage Dial Box
@@ -1758,6 +1786,262 @@ public class ZahedBackgroundAudioService extends Service {
         attachSubCardOverlay(card, "radio");
     }
 
+    /** NATIVE FLOATING MUSHAF CARD — Read & listen to any Surah over ANY app with Expand/Shrink & Zoom! */
+    private void openNativeMushafCard() {
+        if (windowManager == null) return;
+        closeSubCardOnly();
+
+        SharedPreferences prefs = getPrefs();
+        mushafSurahNum = Math.max(1, Math.min(114, prefs.getInt("native_mushaf_surah", mushafSurahNum)));
+        mushafFontSp = Math.max(15f, Math.min(28f, prefs.getFloat("native_mushaf_font_sp", mushafFontSp)));
+        mushafReciterIdx = Math.abs(prefs.getInt("native_mushaf_reciter_idx", mushafReciterIdx)) % MUSHAF_RECITER_SERVERS.length;
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setPadding(dp(10), dp(10), dp(10), dp(10));
+
+        GradientDrawable cardBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.parseColor("#FA0D3B32"), Color.parseColor("#FA0B2C2D"), Color.parseColor("#FA071E22") }
+        );
+        cardBg.setCornerRadius(dp(18));
+        cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
+        card.setBackground(cardBg);
+        card.setElevation(dp(16));
+
+        // Top Bar: Surah Title + Font Zoom + Expand/Shrink + Full App + Working Close X
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        mushafHeaderTitleView = new TextView(this);
+        String cachedName = prefs.getString("native_mushaf_name_" + mushafSurahNum, "سورة رقم " + mushafSurahNum);
+        mushafHeaderTitleView.setText(cachedName);
+        mushafHeaderTitleView.setTextColor(Color.parseColor("#F2D68A"));
+        mushafHeaderTitleView.setTextSize(13f);
+        mushafHeaderTitleView.setTypeface(null, Typeface.BOLD);
+        topRow.addView(mushafHeaderTitleView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        topRow.addView(makeMiniBadgeBtn("أ-", "#26FFFFFF", "#FAF6EE", () -> {
+            mushafFontSp = Math.max(15f, mushafFontSp - 2f);
+            getPrefs().edit().putFloat("native_mushaf_font_sp", mushafFontSp).commit();
+            if (mushafBodyView != null) mushafBodyView.setTextSize(mushafFontSp);
+        }));
+        topRow.addView(makeMiniBadgeBtn("أ+", "#26FFFFFF", "#FAF6EE", () -> {
+            mushafFontSp = Math.min(28f, mushafFontSp + 2f);
+            getPrefs().edit().putFloat("native_mushaf_font_sp", mushafFontSp).commit();
+            if (mushafBodyView != null) mushafBodyView.setTextSize(mushafFontSp);
+        }));
+        topRow.addView(makeMiniBadgeBtn(mushafExpanded ? "⤡" : "⤢", "#40D4AF37", "#FDE68A", () -> {
+            mushafExpanded = !mushafExpanded;
+            openNativeMushafCard();
+        }));
+        topRow.addView(makeMiniBadgeBtn("↗", "#26FFFFFF", "#F2D68A", () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/quran/mushaf");
+        }));
+        topRow.addView(makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+            mushafExpanded = false;
+            closeSubCardOnly();
+            scheduleCapsuleAutoClose();
+        }));
+        card.addView(topRow);
+
+        // Surah Prev / Counter / Next Row
+        LinearLayout navRow = new LinearLayout(this);
+        navRow.setOrientation(LinearLayout.HORIZONTAL);
+        navRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        navLp.topMargin = dp(7);
+        navLp.bottomMargin = dp(7);
+        navRow.setLayoutParams(navLp);
+
+        navRow.addView(makeModeTabBtn("السابقة ▶", false, "#059669", "#FFFFFF", () -> {
+            mushafSurahNum = mushafSurahNum <= 1 ? 114 : mushafSurahNum - 1;
+            getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
+            loadSurahIntoNativeMushaf(mushafSurahNum);
+        }));
+        navRow.addView(makeModeTabBtn("الفاتحة", mushafSurahNum == 1, "#D4AF37", "#071E22", () -> {
+            mushafSurahNum = 1;
+            getPrefs().edit().putInt("native_mushaf_surah", 1).commit();
+            loadSurahIntoNativeMushaf(1);
+        }));
+        navRow.addView(makeModeTabBtn("◀ التالية", false, "#059669", "#FFFFFF", () -> {
+            mushafSurahNum = mushafSurahNum >= 114 ? 1 : mushafSurahNum + 1;
+            getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
+            loadSurahIntoNativeMushaf(mushafSurahNum);
+        }));
+        card.addView(navRow);
+
+        // Scrollable Warm Mushaf Paper
+        ScrollView scroll = new ScrollView(this);
+        GradientDrawable paperBg = new GradientDrawable();
+        paperBg.setCornerRadius(dp(12));
+        paperBg.setColor(Color.parseColor("#FCF7EA"));
+        paperBg.setStroke(dp(1), Color.parseColor("#B8943A"));
+        scroll.setBackground(paperBg);
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            mushafExpanded ? 0 : dp(215),
+            mushafExpanded ? 1f : 0f
+        );
+        scroll.setLayoutParams(scrollLp);
+
+        mushafBodyView = new TextView(this);
+        mushafBodyView.setTextColor(Color.parseColor("#17221D"));
+        mushafBodyView.setTextSize(mushafFontSp);
+        mushafBodyView.setLineSpacing(dp(7), 1.25f);
+        mushafBodyView.setPadding(dp(14), dp(12), dp(14), dp(14));
+        mushafBodyView.setTextDirection(View.TEXT_DIRECTION_RTL);
+        mushafBodyView.setText("جارٍ تحميل آيات السورة...");
+        scroll.addView(mushafBodyView);
+        card.addView(scroll);
+
+        // Bottom Audio Bar: Play/Pause Current Surah + Switch Reciter
+        LinearLayout audioRow = new LinearLayout(this);
+        audioRow.setOrientation(LinearLayout.HORIZONTAL);
+        audioRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        aLp.topMargin = dp(8);
+        audioRow.setLayoutParams(aLp);
+
+        mushafPlayBtnView = makeModeTabBtn(
+            nativePlayerPlaying ? "❚❚ إيقاف التلاوة" : "▶ استماع للسورة",
+            true,
+            "#D4AF37",
+            "#071E22",
+            this::toggleNativeMushafAudio
+        );
+        mushafReciterBtnView = makeModeTabBtn(
+            "القارئ: " + MUSHAF_RECITER_NAMES[mushafReciterIdx],
+            false,
+            "#059669",
+            "#FFFFFF",
+            () -> {
+                mushafReciterIdx = (mushafReciterIdx + 1) % MUSHAF_RECITER_SERVERS.length;
+                getPrefs().edit().putInt("native_mushaf_reciter_idx", mushafReciterIdx).commit();
+                if (mushafReciterBtnView != null) {
+                    mushafReciterBtnView.setText("القارئ: " + MUSHAF_RECITER_NAMES[mushafReciterIdx]);
+                }
+                if (nativePlayerPlaying) {
+                    playCurrentNativeMushafSurah();
+                }
+            }
+        );
+        audioRow.addView(mushafPlayBtnView);
+        audioRow.addView(mushafReciterBtnView);
+        card.addView(audioRow);
+
+        attachSubCardOverlay(card, "mushaf");
+        loadSurahIntoNativeMushaf(mushafSurahNum);
+    }
+
+    private void toggleNativeMushafAudio() {
+        if (nativePlayer != null && nativePlayerPlaying) {
+            try {
+                nativePlayer.pause();
+                nativePlayerPlaying = false;
+            } catch (Exception ignored) {
+            }
+            updateNativeRadioCardUi();
+            return;
+        }
+        playCurrentNativeMushafSurah();
+    }
+
+    private void playCurrentNativeMushafSurah() {
+        String padded = String.format(java.util.Locale.US, "%03d", mushafSurahNum);
+        String primary = MUSHAF_RECITER_SERVERS[mushafReciterIdx] + padded + ".mp3";
+        String fallback = MUSHAF_RECITER_SERVERS[(mushafReciterIdx + 1) % MUSHAF_RECITER_SERVERS.length] + padded + ".mp3";
+        nativeAudioMode = 1;
+        stopNativeAudio();
+        nativePlayerPreparing = true;
+        updateNativeRadioCardUi();
+        startNativePlayerWithFallback(primary, fallback);
+    }
+
+    private void loadSurahIntoNativeMushaf(final int surahNum) {
+        SharedPreferences prefs = getPrefs();
+        String cachedName = prefs.getString("native_mushaf_name_" + surahNum, "");
+        String cachedText = prefs.getString("native_mushaf_text_" + surahNum, "");
+        if (!cachedText.isEmpty()) {
+            if (mushafHeaderTitleView != null) {
+                mushafHeaderTitleView.setText(!cachedName.isEmpty() ? cachedName : "سورة رقم " + surahNum);
+            }
+            if (mushafBodyView != null) {
+                mushafBodyView.setText(cachedText);
+            }
+            return;
+        }
+        if (mushafHeaderTitleView != null) {
+            mushafHeaderTitleView.setText("سورة رقم " + surahNum);
+        }
+        if (mushafBodyView != null) {
+            mushafBodyView.setText("جارٍ تحميل آيات السورة وحفظها للقراءة بدون إنترنت...");
+        }
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL("https://api.alquran.cloud/v1/surah/" + surahNum + "/quran-uthmani");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(9000);
+                conn.setRequestMethod("GET");
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+
+                    JSONObject root = new JSONObject(sb.toString());
+                    JSONObject data = root.getJSONObject("data");
+                    String surahName = data.optString("name", "سورة رقم " + surahNum);
+                    JSONArray ayahs = data.getJSONArray("ayahs");
+                    StringBuilder verses = new StringBuilder();
+                    for (int i = 0; i < ayahs.length(); i++) {
+                        JSONObject a = ayahs.getJSONObject(i);
+                        String txt = a.optString("text", "").trim();
+                        int num = a.optInt("numberInSurah", i + 1);
+                        if (!txt.isEmpty()) {
+                            verses.append(txt).append(" ﴿").append(num).append("﴾ ");
+                        }
+                    }
+                    final String finalName = surahName;
+                    final String finalVerses = verses.toString().trim();
+                    if (!finalVerses.isEmpty()) {
+                        getPrefs().edit()
+                            .putString("native_mushaf_name_" + surahNum, finalName)
+                            .putString("native_mushaf_text_" + surahNum, finalVerses)
+                            .commit();
+                        mainHandler.post(() -> {
+                            if (mushafSurahNum == surahNum && "mushaf".equals(activeSubCardKind)) {
+                                if (mushafHeaderTitleView != null) mushafHeaderTitleView.setText(finalName);
+                                if (mushafBodyView != null) mushafBodyView.setText(finalVerses);
+                            }
+                        });
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            mainHandler.post(() -> {
+                if (mushafSurahNum == surahNum && mushafBodyView != null) {
+                    mushafBodyView.setText("تعذّر تحميل هذه السورة حالياً — تأكد من الاتصال بالإنترنت لمرة واحدة ثم تُحفظ تلقائياً.");
+                }
+            });
+        }).start();
+    }
+
     /** NATIVE DAILY FAITH & ALERTS CARD — Matches the Rose Bell sub-card inside the app! */
     private void openNativeAlertsCard() {
         if (windowManager == null) return;
@@ -1775,13 +2059,21 @@ public class ZahedBackgroundAudioService extends Service {
         card.setBackground(cardBg);
         card.setElevation(dp(14));
 
+        LinearLayout hdrRow = new LinearLayout(this);
+        hdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        hdrRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView header = new TextView(this);
         header.setText("الإشعارات ويومك الإيماني");
         header.setTextColor(Color.parseColor("#F2D68A"));
         header.setTextSize(13f);
         header.setTypeface(null, Typeface.BOLD);
         header.setPadding(dp(6), dp(2), dp(6), dp(8));
-        card.addView(header);
+        hdrRow.addView(header, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        hdrRow.addView(makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+            closeSubCardOnly();
+            scheduleCapsuleAutoClose();
+        }));
+        card.addView(hdrRow);
 
         addMenuItem(card, "بطاقة يومك الإيماني والورد اليومي", "/__daily-faith");
         addMenuItem(card, "مواقيت الصلاة والأذان", "/adhkar/prayer");
@@ -1812,10 +2104,16 @@ public class ZahedBackgroundAudioService extends Service {
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int widthPx = Math.min(dp(296), dm.widthPixels - dp(24));
+        boolean fullMushaf = "mushaf".equals(kind) && mushafExpanded;
+        int widthPx = fullMushaf
+            ? Math.round(dm.widthPixels * 0.94f)
+            : Math.min(dp(306), dm.widthPixels - dp(20));
+        int heightPx = fullMushaf
+            ? Math.round(dm.heightPixels * 0.78f)
+            : WindowManager.LayoutParams.WRAP_CONTENT;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
             widthPx,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            heightPx,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
@@ -1825,6 +2123,7 @@ public class ZahedBackgroundAudioService extends Service {
         card.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
                 lastOutsideCloseMs = SystemClock.uptimeMillis();
+                mushafExpanded = false;
                 closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;
@@ -1846,15 +2145,16 @@ public class ZahedBackgroundAudioService extends Service {
         TextView btn = new TextView(this);
         btn.setText(symbol);
         btn.setTextColor(Color.parseColor(textHex));
-        btn.setTextSize(12f);
+        btn.setTextSize(13f);
         btn.setTypeface(null, Typeface.BOLD);
         btn.setGravity(Gravity.CENTER);
+        btn.setClickable(true);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(8));
+        bg.setCornerRadius(dp(9));
         bg.setColor(Color.parseColor(bgHex));
         btn.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(26), dp(26));
-        lp.setMarginStart(dp(5));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
+        lp.setMarginStart(dp(4));
         btn.setLayoutParams(lp);
         btn.setOnClickListener(v -> onClick.run());
         return btn;
@@ -2057,6 +2357,9 @@ public class ZahedBackgroundAudioService extends Service {
         if (radioTitleView != null) radioTitleView.setText(getCurrentAudioTitle());
         if (radioFreqView != null) radioFreqView.setText(getCurrentAudioStatusLine());
         if (radioPlayBtnView != null) radioPlayBtnView.setText(nativePlayerPlaying ? "❚❚" : "▶");
+        if (mushafPlayBtnView != null) {
+            mushafPlayBtnView.setText(nativePlayerPreparing ? "جارٍ التشغيل..." : (nativePlayerPlaying ? "❚❚ إيقاف التلاوة" : "▶ استماع للسورة"));
+        }
     }
 
     private View makeCapsuleButton(int iconType, String bgHex, String iconHex, String borderHex, Runnable onClick) {
@@ -2370,11 +2673,19 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 @CapacitorPlugin(
     name = "ZahedNative",
@@ -2876,6 +3187,166 @@ public class ZahedNativePlugin extends Plugin {
             }
         });
     }
+
+    @PluginMethod
+    public void getActiveOtaBuildId(PluginCall call) {
+        SharedPreferences prefs = getPrefs();
+        String buildId = prefs.getString("active_ota_build_id", "");
+        String vName = "";
+        long vCode = 0L;
+        try {
+            android.content.pm.PackageInfo pInfo = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            if (pInfo != null) {
+                vName = pInfo.versionName != null ? pInfo.versionName : "";
+                vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? pInfo.getLongVersionCode() : pInfo.versionCode;
+            }
+        } catch (Exception ignored) {
+        }
+        call.resolve(new JSObject()
+            .put("buildId", buildId != null ? buildId : "")
+            .put("nativeVersionName", vName)
+            .put("nativeVersionCode", vCode));
+    }
+
+    @PluginMethod
+    public void restartApp(PluginCall call) {
+        call.resolve(new JSObject().put("ok", true));
+        relaunchMainActivity();
+    }
+
+    @PluginMethod
+    public void applyLiveWebUpdate(PluginCall call) {
+        final String bundleUrl = call.getString("bundleUrl", "");
+        final String buildId = call.getString("buildId", "");
+        if (bundleUrl == null || !bundleUrl.startsWith("https://") || buildId == null || buildId.isEmpty()) {
+            call.resolve(new JSObject().put("ok", false).put("error", "invalid_params"));
+            return;
+        }
+        final Context ctx = getContext();
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            File stagingDir = new File(ctx.getFilesDir(), "live_ota_staging");
+            File currentDir = new File(ctx.getFilesDir(), "live_ota_current");
+            File backupDir = new File(ctx.getFilesDir(), "live_ota_backup");
+            try {
+                deleteDirRecursive(stagingDir);
+                if (!stagingDir.mkdirs()) {
+                    throw new Exception("staging_mkdir_failed");
+                }
+                URL u = new URL(bundleUrl);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(35000);
+                conn.setInstanceFollowRedirects(true);
+                if (conn.getResponseCode() != 200) {
+                    throw new Exception("http_" + conn.getResponseCode());
+                }
+                String stagingCanonical = stagingDir.getCanonicalPath() + File.separator;
+                try (InputStream is = new BufferedInputStream(conn.getInputStream());
+                     ZipInputStream zis = new ZipInputStream(is)) {
+                    ZipEntry entry;
+                    byte[] buffer = new byte[16384];
+                    while ((entry = zis.getNextEntry()) != null) {
+                        String name = entry.getName();
+                        if (name == null || name.isEmpty()) continue;
+                        File outFile = new File(stagingDir, name);
+                        String outCanonical = outFile.getCanonicalPath();
+                        if (!outCanonical.startsWith(stagingCanonical)) {
+                            throw new SecurityException("zip_slip_blocked");
+                        }
+                        if (entry.isDirectory()) {
+                            outFile.mkdirs();
+                        } else {
+                            File parent = outFile.getParentFile();
+                            if (parent != null && !parent.exists()) parent.mkdirs();
+                            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                int len;
+                                while ((len = zis.read(buffer)) > 0) {
+                                    fos.write(buffer, 0, len);
+                                }
+                            }
+                        }
+                        zis.closeEntry();
+                    }
+                }
+                File indexFile = new File(stagingDir, "index.html");
+                if (!indexFile.exists() || indexFile.length() < 200) {
+                    throw new Exception("missing_index_html");
+                }
+                deleteDirRecursive(backupDir);
+                if (currentDir.exists()) {
+                    currentDir.renameTo(backupDir);
+                }
+                if (!stagingDir.renameTo(currentDir)) {
+                    if (backupDir.exists()) backupDir.renameTo(currentDir);
+                    throw new Exception("swap_failed");
+                }
+                deleteDirRecursive(backupDir);
+
+                long vCode = 0L;
+                try {
+                    android.content.pm.PackageInfo pInfo = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                    if (pInfo != null) {
+                        vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? pInfo.getLongVersionCode() : pInfo.versionCode;
+                    }
+                } catch (Exception ignored) {
+                }
+                getPrefs().edit()
+                    .putString("active_ota_build_id", buildId)
+                    .putLong("active_ota_apk_vc", vCode)
+                    .commit();
+
+                call.resolve(new JSObject().put("ok", true).put("buildId", buildId));
+                relaunchMainActivity();
+            } catch (Exception e) {
+                deleteDirRecursive(stagingDir);
+                call.resolve(new JSObject().put("ok", false).put("error", e.getMessage() != null ? e.getMessage() : "ota_failed"));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    private void relaunchMainActivity() {
+        Activity act = getActivity();
+        Context ctx = act != null ? act : getContext();
+        if (ctx == null) return;
+        Runnable doRestart = () -> {
+            try {
+                if (getBridge() != null) {
+                    File currentDir = new File(ctx.getFilesDir(), "live_ota_current");
+                    File indexFile = new File(currentDir, "index.html");
+                    if (indexFile.exists() && indexFile.length() > 200) {
+                        getBridge().setServerBasePath(currentDir.getAbsolutePath());
+                    }
+                }
+                Intent intent = new Intent(ctx, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                ctx.startActivity(intent);
+                if (act != null) {
+                    act.finish();
+                }
+            } catch (Exception ignored) {
+            }
+        };
+        if (act != null) {
+            act.runOnUiThread(doRestart);
+        } else {
+            doRestart.run();
+        }
+    }
+
+    private static void deleteDirRecursive(File dir) {
+        if (dir == null || !dir.exists()) return;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isDirectory()) deleteDirRecursive(f);
+                else f.delete();
+            }
+        }
+        dir.delete();
+    }
 }
 `;
 
@@ -2883,13 +3354,16 @@ public class ZahedNativePlugin extends Plugin {
   //    - Remembers WebView Geolocation & Microphone grants permanently (ZERO repeat prompts!)
   //    - Auto-arms the unified background/floating jewel service when overlay permission is granted
   //    - Strictly enforces ONE jewel at a time (hides overlay in onResume, reveals in onStop)
+  //    - Automatically boots verified live OTA web updates seamlessly without reinstalling the APK!
   const mainActivityJava = `package com.alzahid.encyclopedia;
 
 import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.GeolocationPermissions;
@@ -2902,6 +3376,7 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -2912,10 +3387,37 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ZahedNativePlugin.class);
         super.onCreate(savedInstanceState);
+        applySavedLiveWebBundleIfValid();
         enableMixedContentAudioInWebView();
         installOfflineFallbackWebViewClient();
         installPersistentPermissionWebChromeClient();
         captureShortcutRoute(getIntent());
+    }
+
+    private void applySavedLiveWebBundleIfValid() {
+        try {
+            SharedPreferences prefs = getSharedPreferences("zahed_native_prefs", MODE_PRIVATE);
+            long savedApkVc = prefs.getLong("active_ota_apk_vc", 0L);
+            long currentApkVc = 0L;
+            try {
+                PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (pInfo != null) {
+                    currentApkVc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? pInfo.getLongVersionCode() : pInfo.versionCode;
+                }
+            } catch (Exception ignored) {
+            }
+            File liveDir = new File(getFilesDir(), "live_ota_current");
+            File indexFile = new File(liveDir, "index.html");
+            if (currentApkVc > 0L && savedApkVc > 0L && currentApkVc > savedApkVc) {
+                // Newer native APK installed — clear older OTA folder so new APK built-in bundle runs!
+                prefs.edit().remove("active_ota_build_id").remove("active_ota_apk_vc").commit();
+                return;
+            }
+            if (savedApkVc > 0L && indexFile.exists() && indexFile.length() > 200 && getBridge() != null) {
+                getBridge().setServerBasePath(liveDir.getAbsolutePath());
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void enableMixedContentAudioInWebView() {

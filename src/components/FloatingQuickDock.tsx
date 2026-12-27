@@ -10,7 +10,9 @@ import {
   EyeOff,
   Home,
   Loader2,
+  Maximize2,
   Menu,
+  Minimize2,
   MoonStar,
   Pause,
   Play,
@@ -278,9 +280,23 @@ export const FloatingQuickDock: React.FC = () => {
     loadingKind: null,
   });
   const [expanded, setExpanded] = useState(false);
-  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu' | 'tasbih'>('none');
+  const [subPanel, setSubPanel] = useState<'none' | 'audio' | 'alerts' | 'menu' | 'tasbih' | 'mushaf'>('none');
   const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
   const [showSleepRow, setShowSleepRow] = useState(false);
+
+  // Floating Mini Mushaf state (Expand/Shrink + Font Zoom + Offline Cached Uthmani Surahs + Direct Recitation!)
+  const [miniMushafExpanded, setMiniMushafExpanded] = useState(false);
+  const [miniMushafFontSize, setMiniMushafFontSize] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('zahed_mini_mushaf_font_v1'));
+      if (Number.isFinite(saved) && saved >= 16 && saved <= 30) return saved;
+    } catch {
+      // ignore
+    }
+    return 20;
+  });
+  const [miniMushafAyahs, setMiniMushafAyahs] = useState<Array<{ numberInSurah: number; text: string }>>([]);
+  const [miniMushafLoading, setMiniMushafLoading] = useState(false);
 
   // Floating Mini Tasbih state (Heart Mode + Beads Mode — works right over any page without navigating!)
   const MINI_TASBIH_PHRASES = useMemo(
@@ -479,6 +495,100 @@ export const FloatingQuickDock: React.FC = () => {
       setSelectedSurah(track.surahNumber);
     }
   }, [track?.surahNumber, selectedSurah]);
+
+  // Hydrate Floating Mini Mushaf Surah verses with instant offline built-ins + localStorage cache + live Uthmani fetch
+  useEffect(() => {
+    if (subPanel !== 'mushaf') return;
+    let cancelled = false;
+    const BUILTIN_SURAHS: Record<number, Array<{ numberInSurah: number; text: string }>> = {
+      1: [
+        { numberInSurah: 1, text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' },
+        { numberInSurah: 2, text: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ' },
+        { numberInSurah: 3, text: 'الرَّحْمَٰنِ الرَّحِيمِ' },
+        { numberInSurah: 4, text: 'مَالِكِ يَوْمِ الدِّينِ' },
+        { numberInSurah: 5, text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ' },
+        { numberInSurah: 6, text: 'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ' },
+        { numberInSurah: 7, text: 'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ' },
+      ],
+      112: [
+        { numberInSurah: 1, text: 'قُلْ هُوَ اللَّهُ أَحَدٌ' },
+        { numberInSurah: 2, text: 'اللَّهُ الصَّمَدُ' },
+        { numberInSurah: 3, text: 'لَمْ يَلِدْ وَلَمْ يُولَدْ' },
+        { numberInSurah: 4, text: 'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ' },
+      ],
+      113: [
+        { numberInSurah: 1, text: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ' },
+        { numberInSurah: 2, text: 'مِن شَرِّ مَا خَلَقَ' },
+        { numberInSurah: 3, text: 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ' },
+        { numberInSurah: 4, text: 'وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ' },
+        { numberInSurah: 5, text: 'وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ' },
+      ],
+      114: [
+        { numberInSurah: 1, text: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ' },
+        { numberInSurah: 2, text: 'مَلِكِ النَّاسِ' },
+        { numberInSurah: 3, text: 'إِلَٰهِ النَّاسِ' },
+        { numberInSurah: 4, text: 'مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ' },
+        { numberInSurah: 5, text: 'الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ' },
+        { numberInSurah: 6, text: 'مِنَ الْجِنَّةِ وَالنَّاسِ' },
+      ],
+    };
+
+    const cacheKey = `zahed_mini_mushaf_surah_${selectedSurah}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as Array<{ numberInSurah: number; text: string }>;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMiniMushafAyahs(parsed);
+          setMiniMushafLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
+    if (BUILTIN_SURAHS[selectedSurah]) {
+      setMiniMushafAyahs(BUILTIN_SURAHS[selectedSurah]);
+      setMiniMushafLoading(false);
+      return;
+    }
+
+    setMiniMushafLoading(true);
+    fetch(`https://api.alquran.cloud/v1/surah/${selectedSurah}/quran-uthmani`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (cancelled) return;
+        const ayahs = Array.isArray(payload?.data?.ayahs)
+          ? (payload.data.ayahs as Array<{ numberInSurah?: number; text?: string }>)
+              .filter((a) => typeof a.text === 'string' && a.text.trim())
+              .map((a, idx) => ({
+                numberInSurah: typeof a.numberInSurah === 'number' ? a.numberInSurah : idx + 1,
+                text: String(a.text || '').trim(),
+              }))
+          : [];
+        if (ayahs.length > 0) {
+          setMiniMushafAyahs(ayahs);
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(ayahs));
+          } catch {
+            // ignore quota errors
+          }
+        } else {
+          setMiniMushafAyahs([]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setMiniMushafAyahs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setMiniMushafLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subPanel, selectedSurah]);
 
   const wakeOrb = useCallback(() => {
     setIsIdleTucked(false);
@@ -871,7 +981,11 @@ export const FloatingQuickDock: React.FC = () => {
          ==================================================================== */}
       {expanded && subPanel !== 'none' && (
         <div
-          style={subCardStyle}
+          style={
+            subPanel === 'mushaf' && miniMushafExpanded
+              ? { top: '14px', bottom: '86px' }
+              : subCardStyle
+          }
           className="fixed inset-x-3 z-50 flex justify-center pointer-events-none"
         >
           {/* SUB-CARD A: CHARMING COMPACT VINTAGE MINI RADIO + QURAN & ADHKAR TABS */}
@@ -1576,12 +1690,259 @@ export const FloatingQuickDock: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* SUB-CARD E: FLOATING MINI MUSHAF (EXPAND/SHRINK + ZOOM + SURAH PICKER + RECITATION!) */}
+          {subPanel === 'mushaf' && (() => {
+            const currentSurahMeta =
+              QURAN_SURAHS.find((s) => s.number === selectedSurah) || QURAN_SURAHS[0];
+            const isThisSurahPlaying =
+              activeMode === 'quran' &&
+              track?.surahNumber === selectedSurah &&
+              bgIsPlaying;
+            const adjustMiniFont = (delta: number) => {
+              setMiniMushafFontSize((prev) => {
+                const next = Math.max(16, Math.min(30, prev + delta));
+                try {
+                  localStorage.setItem('zahed_mini_mushaf_font_v1', String(next));
+                } catch {
+                  // ignore
+                }
+                return next;
+              });
+            };
+            const stepSurah = (delta: number) => {
+              const next = ((selectedSurah - 1 + delta + 114) % 114) + 1;
+              setSelectedSurah(next);
+              try {
+                localStorage.setItem(ORB_SURAH_STORAGE_KEY, String(next));
+              } catch {
+                // ignore
+              }
+            };
+            return (
+              <div
+                role="region"
+                aria-label={isAr ? 'المصحف العائم' : 'Floating Mushaf'}
+                dir="rtl"
+                className={`pointer-events-auto flex flex-col rounded-2xl border-2 border-[#d4af37]/85 bg-gradient-to-b from-[#0d3b32] via-[#0b2c2d] to-[#071e22] text-[#faf6ee] shadow-[0_22px_54px_rgba(0,0,0,0.58)] overflow-hidden transition-all duration-200 ${
+                  miniMushafExpanded
+                    ? 'w-full max-w-[540px] h-full'
+                    : 'w-full max-w-[336px] max-h-[390px]'
+                }`}
+              >
+                {/* Header: Title + Font Zoom + Expand/Shrink + Full Page + Close */}
+                <div className="flex items-center justify-between gap-1.5 px-3 py-2.5 border-b border-[#d4af37]/30 bg-[#071e22]/70 shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <BookOpen className="w-4 h-4 text-[#f2d68a] shrink-0" />
+                    <span className="text-xs font-extrabold text-[#f2d68a] truncate">
+                      {isAr
+                        ? `سورة ${currentSurahMeta?.nameAr || ''}`
+                        : `Surah ${currentSurahMeta?.nameEn || ''}`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => adjustMiniFont(-2)}
+                      title={isAr ? 'تصغير الخط' : 'Smaller text'}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#faf6ee] text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer"
+                    >
+                      أ-
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustMiniFont(2)}
+                      title={isAr ? 'تكبير الخط' : 'Larger text'}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#faf6ee] text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer"
+                    >
+                      أ+
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMiniMushafExpanded((prev) => !prev)}
+                      title={
+                        miniMushafExpanded
+                          ? isAr
+                            ? 'تصغير النافذة'
+                            : 'Shrink'
+                          : isAr
+                            ? 'تكبير النافذة للقراءة'
+                            : 'Expand for reading'
+                      }
+                      className="w-7 h-7 rounded-lg bg-[#d4af37]/25 hover:bg-[#d4af37]/40 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      {miniMushafExpanded ? (
+                        <Minimize2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpanded(false);
+                        setSubPanel('none');
+                        setMiniMushafExpanded(false);
+                        navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+                      }}
+                      title={isAr ? 'فتح المصحف الكامل' : 'Open Full Mushaf'}
+                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubPanel('none');
+                        setMiniMushafExpanded(false);
+                      }}
+                      aria-label={isAr ? 'إغلاق المصحف العائم' : 'Close Floating Mushaf'}
+                      className="w-7 h-7 rounded-lg bg-rose-500/35 hover:bg-rose-500/55 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Surah Selector Row */}
+                <div className="flex items-center gap-1.5 px-3 py-2 bg-[#092425] border-b border-white/10 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => stepSurah(-1)}
+                    aria-label={isAr ? 'السورة السابقة' : 'Previous Surah'}
+                    className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <select
+                    value={selectedSurah}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      if (Number.isFinite(next) && next >= 1 && next <= 114) {
+                        setSelectedSurah(next);
+                        try {
+                          localStorage.setItem(ORB_SURAH_STORAGE_KEY, String(next));
+                        } catch {
+                          // ignore
+                        }
+                      }
+                    }}
+                    aria-label={isAr ? 'اختر السورة' : 'Select Surah'}
+                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#071e22] border border-[#d4af37]/40 px-2 text-xs font-bold text-[#faf6ee] focus:outline-none"
+                  >
+                    {QURAN_SURAHS.map((s) => (
+                      <option key={s.number} value={s.number}>
+                        {formatDigits(String(s.number), isAr)}. {s.nameAr}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => stepSurah(1)}
+                    aria-label={isAr ? 'السورة التالية' : 'Next Surah'}
+                    className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Scrollable Mushaf Reading Paper */}
+                <div
+                  className="flex-1 overflow-y-auto px-4 py-3.5 bg-[#fcf7ea] text-[#17221d] leading-[2.15] text-justify"
+                  style={{ fontSize: `${miniMushafFontSize}px`, fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                >
+                  {selectedSurah !== 1 && selectedSurah !== 9 && (
+                    <p className="text-center font-bold text-[#0b4635] mb-2.5 text-[0.95em]">
+                      بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                    </p>
+                  )}
+                  {miniMushafLoading ? (
+                    <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#0b4635]">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                      <span className="text-xs font-sans font-bold">
+                        {isAr ? 'جارٍ تحميل آيات السورة...' : 'Loading verses...'}
+                      </span>
+                    </div>
+                  ) : miniMushafAyahs.length > 0 ? (
+                    <div>
+                      {miniMushafAyahs.map((a) => (
+                        <span key={a.numberInSurah}>
+                          {a.text}{' '}
+                          <span className="inline-flex items-center justify-center px-1.5 py-0.5 mx-0.5 rounded-full bg-[#e9dfca] border border-[#c89b3c]/50 text-[#0b4635] text-[0.62em] font-sans font-extrabold align-middle">
+                            {formatDigits(String(a.numberInSurah), isAr)}
+                          </span>{' '}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-6 text-center text-xs font-sans font-bold text-[#5c513e]">
+                      {isAr
+                        ? 'يتطلب تحميل هذه السورة اتصالاً بالإنترنت لأول مرة ثم تُحفظ تلقائياً.'
+                        : 'Internet needed once to cache this Surah offline.'}
+                    </p>
+                  )}
+                </div>
+
+                {/* Built-in Recitation Control Footer */}
+                <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-[#d4af37]/30 bg-[#071e22] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isThisSurahPlaying) {
+                        togglePlayPause();
+                      } else {
+                        playSelectedQuran(selectedSurah, activeReciterChoice);
+                      }
+                    }}
+                    className="h-8 px-3 rounded-lg bg-[#d4af37] hover:bg-[#e3be4a] text-[#071e22] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    {isThisSurahPlaying ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'إيقاف مؤقت' : 'Pause'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'استماع للتلاوة' : 'Listen'}</span>
+                      </>
+                    )}
+                  </button>
+                  <select
+                    value={activeReciterChoice.id}
+                    onChange={(e) => {
+                      const found = reciterChoices.find((r) => r.id === e.target.value);
+                      if (found) {
+                        setSelectedReciterId(found.id);
+                        try {
+                          localStorage.setItem(ORB_RECITER_STORAGE_KEY, found.id);
+                        } catch {
+                          // ignore
+                        }
+                        if (isThisSurahPlaying) {
+                          playSelectedQuran(selectedSurah, found);
+                        }
+                      }
+                    }}
+                    aria-label={isAr ? 'اختر القارئ' : 'Select Reciter'}
+                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0b2c2d] border border-[#d4af37]/35 px-2 text-[11px] font-bold text-[#f2d68a] focus:outline-none truncate"
+                  >
+                    {reciterChoices.slice(0, 12).map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {isAr ? r.nameAr : r.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
       {/* ====================================================================
-          COMPACT 7-ICON CAPSULE — SNUG RIGHT BESIDE «جوهرة الزاهد»
-          Keeps BOTH Home AND 3-Lines Menu (≡) side by side with clean spacing!
+          COMPACT 6-ICON CAPSULE — SNUG RIGHT BESIDE «جوهرة الزاهد»
+          Keeps Mushaf, Tasbih, Radio, Alerts, Home & 3-Lines Menu (≡) cleanly spaced!
          ==================================================================== */}
       {expanded && (
         <div
@@ -1590,34 +1951,25 @@ export const FloatingQuickDock: React.FC = () => {
           style={capsuleSideStyle}
           className="fixed z-50 inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full border border-[var(--zahed-gold)]/70 bg-[var(--bg-surface)]/95 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.3)]"
         >
-          {/* 1. MUSHAF DIRECT — Rich Emerald */}
+          {/* 1. FLOATING MINI MUSHAF — Rich Emerald (Reads & Listens right over any page!) */}
           <button
             type="button"
-            onClick={() => {
-              setExpanded(false);
-              setSubPanel('none');
-              navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
-            }}
-            title={isAr ? 'المصحف الشريف' : 'Mushaf'}
-            aria-label={isAr ? 'المصحف الشريف' : 'Mushaf'}
-            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+            onClick={() =>
+              setSubPanel((prev) => {
+                if (prev === 'mushaf') {
+                  setMiniMushafExpanded(false);
+                  return 'none';
+                }
+                return 'mushaf';
+              })
+            }
+            title={isAr ? 'المصحف العائم (قراءة وتلاوة)' : 'Floating Mushaf'}
+            aria-label={isAr ? 'المصحف العائم (قراءة وتلاوة)' : 'Floating Mushaf'}
+            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
+              subPanel === 'mushaf' ? 'ring-2 ring-[var(--zahed-gold)]' : ''
+            }`}
           >
             <BookOpen className="w-4 h-4" />
-          </button>
-
-          {/* 2. ADHKAR — Vibrant Teal */}
-          <button
-            type="button"
-            onClick={() => {
-              setExpanded(false);
-              setSubPanel('none');
-              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
-            }}
-            title={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-            aria-label={isAr ? 'الأذكار اليومية' : 'Daily Adhkar'}
-            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-teal-600 hover:bg-teal-500 text-white shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-          >
-            <MoonStar className="w-4 h-4" />
           </button>
 
           {/* 3. FLOATING TASBIH OVERLAY (HEART MODE + BEADS MODE — OPENS RIGHT BESIDE THE JEWEL!) */}

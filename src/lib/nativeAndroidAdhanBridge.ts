@@ -75,6 +75,16 @@ interface ZahedNativePluginInterface {
     subtitle?: string;
     negativeText?: string;
   }): Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
+  getActiveOtaBuildId(): Promise<{
+    buildId: string;
+    nativeVersionName?: string;
+    nativeVersionCode?: number;
+  }>;
+  applyLiveWebUpdate(opts: {
+    bundleUrl: string;
+    buildId: string;
+  }): Promise<{ ok: boolean; buildId?: string; error?: string }>;
+  restartApp(): Promise<{ ok: boolean }>;
   addListener(
     eventName: 'nativeAuthCallback',
     listenerFunc: (data: { url?: string }) => void
@@ -276,6 +286,84 @@ export async function authenticateNativeAndroidBiometric(opts?: {
     };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function getActiveNativeOtaInfo(): Promise<{
+  buildId: string;
+  nativeVersionName: string;
+  nativeVersionCode: number;
+} | null> {
+  if (!isNativeAndroidApk()) return null;
+  try {
+    const res = await ZahedNative.getActiveOtaBuildId();
+    return {
+      buildId: typeof res?.buildId === 'string' ? res.buildId.trim() : '',
+      nativeVersionName: typeof res?.nativeVersionName === 'string' ? res.nativeVersionName.trim() : '',
+      nativeVersionCode: typeof res?.nativeVersionCode === 'number' ? res.nativeVersionCode : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function applyNativeLiveWebUpdate(
+  bundleUrl: string,
+  buildId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isNativeAndroidApk()) return { ok: false, error: 'not_native' };
+  try {
+    const res = await ZahedNative.applyLiveWebUpdate({ bundleUrl, buildId });
+    return {
+      ok: Boolean(res?.ok),
+      error: typeof res?.error === 'string' ? res.error : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'bridge_error' };
+  }
+}
+
+export async function restartNativeAndroidApp(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.restartApp();
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fires an immediate real Android OS notification (works inside Capacitor APK where
+ * browser WebView `window.Notification.permission` is never granted!).
+ */
+export async function fireInstantNativeNotification(
+  title: string,
+  body: string,
+  channelId: string = ADHKAR_CHANNEL_ID
+): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const granted = await ensureAllNativeChannelsAndPermission(false);
+    if (!granted) return false;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const id = 50000 + Math.floor(Math.random() * 40000);
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id,
+          title,
+          body,
+          channelId,
+          smallIcon: 'ic_stat_zahed',
+          iconColor: '#C89B3C',
+          schedule: { at: new Date(Date.now() + 800), allowWhileIdle: true },
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -594,26 +682,49 @@ export async function syncAllNativeAndroidWorshipAlerts(
     const batch = allAlerts.slice(0, MAX_ANDROID_PENDING_ALARMS);
     if (batch.length === 0) return 0;
 
-    await LocalNotifications.schedule({
-      notifications: batch.map((ev, idx) => ({
-        id: NATIVE_ALERT_ID_BASE + idx,
-        title: ev.title,
-        body: ev.body,
-        channelId: ev.channelId,
-        sound: ev.sound,
-        smallIcon: 'ic_stat_zahed',
-        iconColor: '#C89B3C',
-        schedule: {
-          at: new Date(ev.fireAtMs),
-          allowWhileIdle: true,
-        },
-        extra: {
-          kind: ev.kind,
-          prayerKey: ev.prayerKey || '',
-          route: ev.route,
-        },
-      })),
-    });
+    try {
+      await LocalNotifications.schedule({
+        notifications: batch.map((ev, idx) => ({
+          id: NATIVE_ALERT_ID_BASE + idx,
+          title: ev.title,
+          body: ev.body,
+          channelId: ev.channelId,
+          sound: ev.sound,
+          smallIcon: 'ic_stat_zahed',
+          iconColor: '#C89B3C',
+          schedule: {
+            at: new Date(ev.fireAtMs),
+            allowWhileIdle: true,
+          },
+          extra: {
+            kind: ev.kind,
+            prayerKey: ev.prayerKey || '',
+            route: ev.route,
+          },
+        })),
+      });
+    } catch {
+      // Fallback: schedule without custom sound field in case OEM rejects custom raw sound URI
+      await LocalNotifications.schedule({
+        notifications: batch.map((ev, idx) => ({
+          id: NATIVE_ALERT_ID_BASE + idx,
+          title: ev.title,
+          body: ev.body,
+          channelId: ev.channelId,
+          smallIcon: 'ic_stat_zahed',
+          iconColor: '#C89B3C',
+          schedule: {
+            at: new Date(ev.fireAtMs),
+            allowWhileIdle: true,
+          },
+          extra: {
+            kind: ev.kind,
+            prayerKey: ev.prayerKey || '',
+            route: ev.route,
+          },
+        })),
+      });
+    }
 
     return batch.length;
   } catch {

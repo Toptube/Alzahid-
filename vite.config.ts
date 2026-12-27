@@ -8,9 +8,15 @@ import {VitePWA} from 'vite-plugin-pwa';
 export default defineConfig(({command}) => {
   const rawBase = (process.env.VITE_BASE_PATH || '/').trim();
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const appBuildId = (process.env.VITE_APP_BUILD_ID || process.env.GITHUB_SHA || `local-${Date.now()}`).trim();
+  const appBuiltAt = new Date().toISOString();
 
   return {
     base: basePath,
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(appBuildId),
+      __APP_BUILT_AT__: JSON.stringify(appBuiltAt),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -44,7 +50,7 @@ export default defineConfig(({command}) => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ and generates dist/404.html SPA fallback for GitHub Pages.
+      // Copies src/assets into dist/, generates dist/404.html SPA fallback, and stamps dist/version.json for live update detection.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -62,6 +68,13 @@ export default defineConfig(({command}) => {
           const dist404 = path.resolve(distDir, '404.html');
           if (fs.existsSync(distIndex)) {
             fs.copyFileSync(distIndex, dist404);
+          }
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(
+              path.resolve(distDir, 'version.json'),
+              JSON.stringify({ buildId: appBuildId, builtAt: appBuiltAt }, null, 2),
+              'utf8'
+            );
           }
         },
       },

@@ -83,6 +83,7 @@ jobs:
       - name: Build web bundle for Android APK
         env:
           VITE_BASE_PATH: ./
+          VITE_APP_BUILD_ID: ${{ github.sha }}
           NODE_OPTIONS: --max-old-space-size=4096
         run: npx vite build
 
