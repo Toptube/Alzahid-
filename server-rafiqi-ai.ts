@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
-import { RAFIQI_TIMING } from './src/lib/rafiqiConfig.ts';
+import { RAFIQI_TIMING } from './shared/rafiqiTiming.ts';
 
 interface ChatHistoryTurn {
   role: 'user' | 'assistant';

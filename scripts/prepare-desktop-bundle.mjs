@@ -50,6 +50,12 @@ fs.writeFileSync(
   'utf8'
 );
 
+if (!apiBaseUrl) {
+  console.warn(
+    '::warning::[Al-Zahid Desktop] Neither ALZAHID_API_BASE_URL nor LIVE_APP_URL is configured. This desktop build will run in OFFLINE-ONLY mode (Rafiqi AI, TTS, and transcription will fall back to the local library).'
+  );
+}
+
 console.log(
   `[Al-Zahid Desktop] Prepared desktop/www, desktop/build/icon.png, and desktop/config.json (liveAppUrl=${liveAppUrl || 'offline-www'}, apiBaseUrl=${apiBaseUrl || 'offline-local'}).`
 );

@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -155,3 +156,9 @@ jobs:
               --notes "$NOTES"
           fi
           echo "DIRECT_APK_URL=https://github.com/${{ github.repository }}/releases/download/${TAG}/Al-Zahid-Android.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Refresh GitHub Pages OTA manifest with new native versionCode
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run deploy-pages.yml --repo "${{ github.repository }}" || echo "::warning::Could not auto-trigger deploy-pages.yml; ota-manifest.json will pick up the new versionCode on next Pages run."

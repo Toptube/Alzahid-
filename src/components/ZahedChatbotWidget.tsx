@@ -3137,23 +3137,30 @@ export const ZahedChatbotWidget: React.FC = () => {
 
         // True 9-language reply guarantee: when user chose es/fr/nl/de/tr/id/it,
         // live-translate Rafiqi's findings and fallback intro so both screen text AND male voice match 100%.
-        let localizedReplyText = aiSynthesizedReply || engineReply.text;
-        if (!aiSynthesizedReply && engineReply.isUnanswered && (aiReplyStatus === 'offline' || aiReplyStatus === 'timeout')) {
-          const notice =
-            locale === 'ar'
+        const localFallbackNote =
+          shouldUseConversationalAi && !aiSynthesizedReply
+            ? locale === 'ar'
               ? aiReplyStatus === 'timeout'
-                ? '\n\n(ملاحظة: استغرق الاتصال بالخادم وقتاً أطول من المعتاد، فتم البحث في مكتبة الزاهد المحلية — يمكنك إعادة المحاولة بعد لحظة.)'
-                : '\n\n(ملاحظة: رفيقي يعمل حالياً عبر مكتبة الزاهد المحلية بدون اتصال مباشر بالخادم.)'
+                ? '— تمت الإجابة من مكتبة الزاهد المحلية لانتهاء مهلة الاتصال.'
+                : aiReplyStatus === 'offline'
+                  ? '— تمت الإجابة من مكتبة الزاهد المحلية (بدون اتصال بالخادم).'
+                  : '— تمت الإجابة من مكتبة الزاهد المحلية.'
               : aiReplyStatus === 'timeout'
-                ? '\n\n(Note: The server took too long to respond, so Rafiqi answered from the local Al-Zahid library — please try again in a moment.)'
-                : '\n\n(Note: Rafiqi is currently answering from the offline Al-Zahid library.)';
-          localizedReplyText = `${localizedReplyText}${notice}`;
-        }
+                ? '— Answered from the local Al-Zahid library (connection timed out).'
+                : aiReplyStatus === 'offline'
+                  ? '— Answered from the local Al-Zahid library (offline mode).'
+                  : '— Answered from the local Al-Zahid library.'
+            : '';
+        let localizedReplyText = aiSynthesizedReply || engineReply.text;
+        let localizedNote = localFallbackNote;
         let localizedFindings = isCorrectionTurn && aiSynthesizedReply ? [] : engineReply.findings;
         let localizedClarification = isCorrectionTurn && aiSynthesizedReply ? undefined : engineReply.clarification;
         if (locale !== 'ar' && locale !== 'en') {
           try {
-            const batch: string[] = [aiSynthesizedReply ? '' : engineReply.text || ''];
+            const batch: string[] = [
+              aiSynthesizedReply ? '' : engineReply.text || '',
+              localFallbackNote,
+            ];
             const findingList = engineReply.findings || [];
             for (const f of findingList) {
               batch.push(f.sectionLabel || '');
@@ -3170,8 +3177,12 @@ export const ZahedChatbotWidget: React.FC = () => {
             const translated = await translateTextsForLocale(batch, locale);
             let cursor = 0;
             const translatedIntro = translated[cursor++];
+            const translatedNote = translated[cursor++];
             if (!aiSynthesizedReply) {
               localizedReplyText = translatedIntro || engineReply.text;
+              if (localFallbackNote) {
+                localizedNote = translatedNote || localFallbackNote;
+              }
             }
             if (findingList.length > 0) {
               localizedFindings = findingList.map((f) => {
@@ -3203,6 +3214,9 @@ export const ZahedChatbotWidget: React.FC = () => {
           } catch {
             // Keep original engineReply gracefully if offline
           }
+        }
+        if (localizedNote) {
+          localizedReplyText = `${localizedReplyText}\n\n${localizedNote}`;
         }
 
         // Remember latest findings so saying "أيوه / اقرأ لي هنا / افتحه / اللي بعده" acts immediately!

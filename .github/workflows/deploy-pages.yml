@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -41,24 +42,42 @@ jobs:
       - name: Build & package in-app live OTA update bundle for Android APK
         env:
           VITE_APP_BUILD_ID: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
           mv dist pages-dist
           npm run build:relative
           mkdir -p pages-dist/ota
           (cd dist && zip -qr ../pages-dist/ota/alzahid-ota.zip .)
-          node -e '
-            const fs = require("fs");
-            const meta = JSON.parse(fs.readFileSync("scripts/android-native-meta.json", "utf8"));
+          LATEST_APK_RUN=$(gh api "repos/${{ github.repository }}/actions/workflows/build-android-apk.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].run_number // 0')
+          if [ -z "$LATEST_APK_RUN" ] || [ "$LATEST_APK_RUN" -le 0 ]; then
+            echo "::error::Failed to derive latest successful build-android-apk.yml run_number for ota-manifest.json."
+            exit 1
+          fi
+          LATEST_APK_RUN="$LATEST_APK_RUN" node --input-type=module -e '
+            import fs from "fs";
+            import {
+              ANDROID_APK_DOWNLOAD_URL,
+              computeAndroidVersionCode,
+              computeAndroidVersionName,
+            } from "./scripts/android-version.mjs";
+            const runNum = Number(process.env.LATEST_APK_RUN || "0");
+            const minNativeVersionCode = computeAndroidVersionCode(runNum);
+            const latestNativeVersionName = computeAndroidVersionName(runNum);
+            if (minNativeVersionCode <= 370) {
+              console.error("Invalid derived minNativeVersionCode:", minNativeVersionCode);
+              process.exit(1);
+            }
             const manifest = {
               buildId: process.env.VITE_APP_BUILD_ID,
               builtAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
               bundleUrl: "https://toptube.github.io/Alzahid-/ota/alzahid-ota.zip",
-              minNativeVersionCode: Number(meta.minNativeVersionCode) || 0,
-              latestNativeVersionName: String(meta.latestNativeVersionName || ""),
-              apkUrl: String(meta.apkUrl || "https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk"),
+              minNativeVersionCode,
+              latestNativeVersionName,
+              apkUrl: ANDROID_APK_DOWNLOAD_URL,
             };
             fs.writeFileSync("pages-dist/ota/ota-manifest.json", JSON.stringify(manifest, null, 2) + "\n", "utf8");
+            console.log("[Al-Zahid OTA] Generated ota-manifest.json with derived minNativeVersionCode=" + minNativeVersionCode + " (" + latestNativeVersionName + ")");
           '
           rm -rf dist
           mv pages-dist dist

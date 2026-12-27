@@ -208,7 +208,8 @@ async function checkRemoteManifestUpdate(): Promise<void> {
 
         // If native Java features (e.g. Floating Jewel / Floating Mushaf) require a newer APK,
         // flag a native APK update explicitly instead of silently applying a WebView-only zip!
-        if (installedVc > 0 && minNativeVc > installedVc) {
+        // Note: older APKs prior to nativeVersionCode reporting return 0, which also satisfies 0 < minNativeVc.
+        if (minNativeVc > 0 && installedVc < minNativeVc) {
           pendingNativeApkUpdate = {
             minNativeVersionCode: minNativeVc,
             latestNativeVersionName: latestNativeVer,

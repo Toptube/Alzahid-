@@ -1,5 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import {
+  computeAndroidVersionCode,
+  computeAndroidVersionName,
+} from './android-version.mjs';
 
 const ROOT = process.cwd();
 const ANDROID_DIR = path.join(ROOT, 'android');
@@ -123,8 +127,8 @@ function patchAndroidManifest() {
 function patchAppVersionGradle() {
   if (!fs.existsSync(APP_GRADLE)) return;
   const runNum = Number(process.env.GITHUB_RUN_NUMBER || '0');
-  const versionCode = Number.isFinite(runNum) && runNum > 0 ? 370 + runNum : 370;
-  const versionName = `2.17.${Number.isFinite(runNum) && runNum > 0 ? runNum : 0}`;
+  const versionCode = computeAndroidVersionCode(runNum);
+  const versionName = computeAndroidVersionName(runNum);
   let gradle = fs.readFileSync(APP_GRADLE, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
@@ -445,6 +449,7 @@ public class ZahedBackgroundAudioService extends Service {
     private final List<String> mushafReciterServers = new ArrayList<>();
     private int mushafSurahNum = 1;
     private boolean mushafExpanded = false;
+    private boolean radioExpanded = false;
     private int mushafFontScalePct = 100;
     private int mushafReciterIdx = 0;
     private TextView mushafHeaderTitleView;
@@ -1730,12 +1735,12 @@ public class ZahedBackgroundAudioService extends Service {
             GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{ Color.parseColor("#FA3D2314"), Color.parseColor("#FA2B170C"), Color.parseColor("#FA1D0F07") }
         );
-        cardBg.setCornerRadius(dp(18));
+        cardBg.setCornerRadius(radioExpanded ? dp(12) : dp(18));
         cardBg.setStroke(dp(2), Color.parseColor("#D4AF37"));
         card.setBackground(cardBg);
         card.setElevation(dp(14));
 
-        // Top Header: Station Title + Full Page + Close
+        // Top Header (RTL): Station Title | Open-Radio Icon | Expand/Shrink Arrows (Next to X) | Close X
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1743,18 +1748,38 @@ public class ZahedBackgroundAudioService extends Service {
         radioTitleView = new TextView(this);
         radioTitleView.setText(getCurrentAudioTitle());
         radioTitleView.setTextColor(Color.parseColor("#F2D68A"));
-        radioTitleView.setTextSize(12.5f);
+        radioTitleView.setTextSize(radioExpanded ? 15f : 12.5f);
         radioTitleView.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         topRow.addView(radioTitleView, titleLp);
 
-        TextView fullBtn = makeMiniBadgeBtn("↗", "#26FFFFFF", "#F2D68A", () -> {
+        // Open Main Radio screen inside the app (clear vector Radio icon)
+        CapsuleIconView openRadioBtn = new CapsuleIconView(this, CapsuleIconView.ICON_RADIO, Color.parseColor("#FDE68A"));
+        GradientDrawable radioBtnBg = new GradientDrawable();
+        radioBtnBg.setCornerRadius(dp(9));
+        radioBtnBg.setColor(Color.parseColor("#2E10B981"));
+        radioBtnBg.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        openRadioBtn.setBackground(radioBtnBg);
+        LinearLayout.LayoutParams radioBtnLp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        radioBtnLp.setMarginStart(dp(5));
+        openRadioBtn.setLayoutParams(radioBtnLp);
+        openRadioBtn.setClickable(true);
+        openRadioBtn.setContentDescription("فتح صفحة الراديو داخل التطبيق");
+        openRadioBtn.setOnClickListener(v -> {
+            radioExpanded = false;
             closeCapsuleAndMenu();
-            launchAppAtRoute("/audio");
+            launchAppAtRoute("/radio");
         });
-        topRow.addView(fullBtn);
+        topRow.addView(openRadioBtn);
+
+        // Expand Fullscreen (outward arrows) <-> Shrink (inward arrows) RIGHT NEXT TO X
+        topRow.addView(makeExpandShrinkIconBtn(radioExpanded, () -> {
+            radioExpanded = !radioExpanded;
+            openNativeRadioCard();
+        }));
 
         TextView closeBtn = makeMiniBadgeBtn("✕", "#66F43F5E", "#FFE4E6", () -> {
+            radioExpanded = false;
             closeSubCardOnly();
             scheduleCapsuleAutoClose();
         });
@@ -2089,20 +2114,20 @@ public class ZahedBackgroundAudioService extends Service {
             loadSurahIntoNativeMushaf(mushafSurahNum);
         }));
 
-        // Font Zoom Capsule with Pen Icon + Percentage (replaces أ- / أ+)
+        // Unified Oval Pill Font Zoom Capsule: [ − | ✎ 100% | + ]
         LinearLayout fontCapsule = new LinearLayout(this);
         fontCapsule.setOrientation(LinearLayout.HORIZONTAL);
         fontCapsule.setGravity(Gravity.CENTER);
         fontCapsule.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         GradientDrawable fcBg = new GradientDrawable();
-        fcBg.setCornerRadius(dp(10));
-        fcBg.setColor(Color.parseColor("#24FFFFFF"));
-        fcBg.setStroke(dp(1), Color.parseColor("#55D4AF37"));
+        fcBg.setCornerRadius(dp(18));
+        fcBg.setColor(Color.parseColor("#28FFFFFF"));
+        fcBg.setStroke(dp(1), Color.parseColor("#80D4AF37"));
         fontCapsule.setBackground(fcBg);
-        fontCapsule.setPadding(dp(3), dp(2), dp(3), dp(2));
+        fontCapsule.setPadding(dp(4), dp(2), dp(4), dp(2));
         LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
-            dp(30)
+            dp(32)
         );
         fcLp.setMarginStart(dp(4));
         fcLp.setMarginEnd(dp(4));
@@ -2397,11 +2422,11 @@ public class ZahedBackgroundAudioService extends Service {
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean fullMushaf = "mushaf".equals(kind) && mushafExpanded;
-        int widthPx = fullMushaf
+        boolean fullOverlay = ("mushaf".equals(kind) && mushafExpanded) || ("radio".equals(kind) && radioExpanded);
+        int widthPx = fullOverlay
             ? WindowManager.LayoutParams.MATCH_PARENT
             : Math.min(dp(312), dm.widthPixels - dp(16));
-        int heightPx = fullMushaf
+        int heightPx = fullOverlay
             ? WindowManager.LayoutParams.MATCH_PARENT
             : WindowManager.LayoutParams.WRAP_CONTENT;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -2417,6 +2442,7 @@ public class ZahedBackgroundAudioService extends Service {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
                 lastOutsideCloseMs = SystemClock.uptimeMillis();
                 mushafExpanded = false;
+                radioExpanded = false;
                 closeCapsuleAndMenu();
                 wakeJewel(true);
                 return true;

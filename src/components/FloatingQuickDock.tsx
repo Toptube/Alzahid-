@@ -15,6 +15,7 @@ import {
   Minimize2,
   MoonStar,
   Pause,
+  PenLine,
   Play,
   Radio,
   Settings,
@@ -284,12 +285,13 @@ export const FloatingQuickDock: React.FC = () => {
   const [audioSourceTab, setAudioSourceTab] = useState<'radio' | 'quran' | 'adhkar'>('radio');
   const [showSleepRow, setShowSleepRow] = useState(false);
 
-  // Floating Mini Mushaf state (Expand/Shrink + Font Zoom + Offline Cached Uthmani Surahs + Direct Recitation!)
+  // Floating Mini Mushaf & Mini Radio state (True Fullscreen Expand/Shrink + Oval 100% Font Zoom + Offline Surahs)
+  const [miniRadioExpanded, setMiniRadioExpanded] = useState(false);
   const [miniMushafExpanded, setMiniMushafExpanded] = useState(false);
   const [miniMushafFontSize, setMiniMushafFontSize] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('zahed_mini_mushaf_font_v1'));
-      if (Number.isFinite(saved) && saved >= 16 && saved <= 30) return saved;
+      if (Number.isFinite(saved) && saved >= 16 && saved <= 32) return saved;
     } catch {
       // ignore
     }
@@ -979,25 +981,33 @@ export const FloatingQuickDock: React.FC = () => {
           SUB-CARDS: CUTE COMPACT VINTAGE RADIO RECEIVER / ALERTS
           Opens neatly right above (or below) the quick capsule on screen!
          ==================================================================== */}
-      {expanded && subPanel !== 'none' && (
+      {expanded && subPanel !== 'none' && (() => {
+        const isFullscreenSubCard =
+          (subPanel === 'mushaf' && miniMushafExpanded) ||
+          (subPanel === 'audio' && miniRadioExpanded);
+        return (
         <div
-          style={
-            subPanel === 'mushaf' && miniMushafExpanded
-              ? { top: '14px', bottom: '86px' }
-              : subCardStyle
+          style={isFullscreenSubCard ? undefined : subCardStyle}
+          className={
+            isFullscreenSubCard
+              ? 'fixed inset-0 z-[100] flex items-stretch justify-center bg-black/55 pointer-events-auto'
+              : 'fixed inset-x-3 z-50 flex justify-center pointer-events-none'
           }
-          className="fixed inset-x-3 z-50 flex justify-center pointer-events-none"
         >
           {/* SUB-CARD A: CHARMING COMPACT VINTAGE MINI RADIO + QURAN & ADHKAR TABS */}
           {subPanel === 'audio' && (
             <div
               role="region"
               aria-label={isAr ? 'راديو الزاهد المصغّر' : 'Al-Zahid Mini Radio'}
-              className="pointer-events-auto w-full max-w-[318px] rounded-2xl border-2 border-[#c89f3c]/80 bg-gradient-to-b from-[#3d2314] via-[#2b170c] to-[#1d0f07] text-[#fdf6e3] shadow-[0_20px_48px_rgba(0,0,0,0.52)] overflow-hidden"
+              className={`pointer-events-auto bg-gradient-to-b from-[#3d2314] via-[#2b170c] to-[#1d0f07] text-[#fdf6e3] shadow-[0_20px_48px_rgba(0,0,0,0.52)] overflow-hidden transition-all duration-200 ${
+                miniRadioExpanded
+                  ? 'w-full h-full max-w-none rounded-none border-0 flex flex-col justify-between p-2'
+                  : 'w-full max-w-[318px] rounded-2xl border-2 border-[#c89f3c]/80'
+              }`}
             >
               {/* Classic Vintage Radio Top Wood & Brass Faceplate */}
-              <div className="p-2.5 space-y-2">
-                {/* Tiny Brass Brand Header + Speaker Grille Dots + Action Icons */}
+              <div className={`${miniRadioExpanded ? 'p-4 space-y-4 flex-1 flex flex-col justify-center max-w-lg w-full mx-auto' : 'p-2.5 space-y-2'}`}>
+                {/* Top Header: Title | Sleep Timer | Open-Radio-in-App Icon | Expand/Shrink Arrows (Next to X) | Close X */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
@@ -1007,7 +1017,7 @@ export const FloatingQuickDock: React.FC = () => {
                           : 'bg-amber-400/60'
                       }`}
                     />
-                    <span className="text-[11px] font-extrabold text-[#f2d68a] truncate">
+                    <span className={`${miniRadioExpanded ? 'text-sm' : 'text-[11px]'} font-extrabold text-[#f2d68a] truncate`}>
                       {activeMode
                         ? activeTitle
                         : isAr
@@ -1020,43 +1030,76 @@ export const FloatingQuickDock: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowSleepRow((v) => !v)}
+                        title={isAr ? 'مؤقت النوم' : 'Sleep timer'}
                         aria-label={isAr ? 'مؤقت النوم' : 'Sleep timer'}
-                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer ${
+                        className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                           sleepTimerMode !== 'off'
                             ? 'bg-[#d4af37] text-[#1c1108]'
                             : 'bg-white/10 hover:bg-white/20 text-[#f2d68a]'
                         }`}
                       >
-                        <Timer className="w-3 h-3" />
+                        <Timer className="w-3.5 h-3.5" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => {
-                        if (activeMode) {
+                        setExpanded(false);
+                        setSubPanel('none');
+                        setMiniRadioExpanded(false);
+                        if (activeMode && activeMode !== 'radio') {
                           handleOpenSourceScreen();
                         } else {
-                          setExpanded(false);
-                          setSubPanel('none');
-                          navigate({ view: 'encyclopedia', slug: 'audio' });
+                          navigate({ view: 'radio' });
                         }
                       }}
-                      title={isAr ? 'فتح الصفحة الكاملة' : 'Open Full Page'}
-                      aria-label={isAr ? 'فتح الصفحة الكاملة' : 'Open Full Page'}
-                      className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                      title={isAr ? 'فتح صفحة الراديو داخل التطبيق' : 'Open Radio in App'}
+                      aria-label={isAr ? 'فتح صفحة الراديو داخل التطبيق' : 'Open Radio in App'}
+                      className="w-7 h-7 rounded-lg border border-[#d4af37]/50 bg-emerald-600/35 hover:bg-emerald-600/55 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
                     >
-                      <ExternalLink className="w-3 h-3" />
+                      <Radio className="w-3.5 h-3.5" />
                     </button>
-                    {activeMode && (
-                      <button
-                        type="button"
-                        onClick={handleStopActiveAudio}
-                        aria-label={isAr ? 'إيقاف' : 'Stop'}
-                        className="w-6 h-6 rounded-md bg-rose-500/30 hover:bg-rose-500/50 text-rose-100 inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setMiniRadioExpanded((prev) => !prev)}
+                      title={
+                        miniRadioExpanded
+                          ? isAr
+                            ? 'تصغير النافذة'
+                            : 'Shrink'
+                          : isAr
+                            ? 'تكبير بملء الشاشة'
+                            : 'Expand Fullscreen'
+                      }
+                      aria-label={
+                        miniRadioExpanded
+                          ? isAr
+                            ? 'تصغير النافذة'
+                            : 'Shrink'
+                          : isAr
+                            ? 'تكبير بملء الشاشة'
+                            : 'Expand Fullscreen'
+                      }
+                      className="w-7 h-7 rounded-lg bg-[#d4af37] hover:bg-[#e2be4a] text-[#1a1006] inline-flex items-center justify-center cursor-pointer shadow-sm"
+                    >
+                      {miniRadioExpanded ? (
+                        <Minimize2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubPanel('none');
+                        setMiniRadioExpanded(false);
+                      }}
+                      title={isAr ? 'إغلاق الراديو العائم' : 'Close Floating Radio'}
+                      aria-label={isAr ? 'إغلاق الراديو العائم' : 'Close Floating Radio'}
+                      className="w-7 h-7 rounded-lg bg-rose-500/40 hover:bg-rose-500/60 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -1701,7 +1744,7 @@ export const FloatingQuickDock: React.FC = () => {
               bgIsPlaying;
             const adjustMiniFont = (delta: number) => {
               setMiniMushafFontSize((prev) => {
-                const next = Math.max(16, Math.min(30, prev + delta));
+                const next = Math.max(16, Math.min(32, prev + delta));
                 try {
                   localStorage.setItem('zahed_mini_mushaf_font_v1', String(next));
                 } catch {
@@ -1710,6 +1753,15 @@ export const FloatingQuickDock: React.FC = () => {
                 return next;
               });
             };
+            const resetMiniFont = () => {
+              setMiniMushafFontSize(20);
+              try {
+                localStorage.setItem('zahed_mini_mushaf_font_v1', '20');
+              } catch {
+                // ignore
+              }
+            };
+            const fontScalePct = Math.round((miniMushafFontSize / 20) * 100);
             const stepSurah = (delta: number) => {
               const next = ((selectedSurah - 1 + delta + 114) % 114) + 1;
               setSelectedSurah(next);
@@ -1724,39 +1776,38 @@ export const FloatingQuickDock: React.FC = () => {
                 role="region"
                 aria-label={isAr ? 'المصحف العائم' : 'Floating Mushaf'}
                 dir="rtl"
-                className={`pointer-events-auto flex flex-col rounded-2xl border-2 border-[#d4af37]/85 bg-gradient-to-b from-[#0d3b32] via-[#0b2c2d] to-[#071e22] text-[#faf6ee] shadow-[0_22px_54px_rgba(0,0,0,0.58)] overflow-hidden transition-all duration-200 ${
+                className={`pointer-events-auto flex flex-col bg-gradient-to-b from-[#0d3b32] via-[#0b2c2d] to-[#071e22] text-[#faf6ee] shadow-[0_22px_54px_rgba(0,0,0,0.58)] overflow-hidden transition-all duration-200 ${
                   miniMushafExpanded
-                    ? 'w-full max-w-[540px] h-full'
-                    : 'w-full max-w-[336px] max-h-[390px]'
+                    ? 'w-full h-full max-w-none rounded-none border-0'
+                    : 'w-full max-w-[340px] max-h-[410px] rounded-2xl border-2 border-[#d4af37]/85'
                 }`}
               >
-                {/* Header: Title + Font Zoom + Expand/Shrink + Full Page + Close */}
-                <div className="flex items-center justify-between gap-1.5 px-3 py-2.5 border-b border-[#d4af37]/30 bg-[#071e22]/70 shrink-0">
+                {/* Header (RTL): Surah Title | Open-Mushaf Book Icon | Expand/Shrink Arrows (Next to X) | Close X */}
+                <div className="flex items-center justify-between gap-1.5 px-3 py-2.5 border-b border-[#d4af37]/30 bg-[#071e22]/85 shrink-0">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <BookOpen className="w-4 h-4 text-[#f2d68a] shrink-0" />
-                    <span className="text-xs font-extrabold text-[#f2d68a] truncate">
+                    <span className={`${miniMushafExpanded ? 'text-sm' : 'text-xs'} font-extrabold text-[#f2d68a] truncate`}>
                       {isAr
                         ? `سورة ${currentSurahMeta?.nameAr || ''}`
                         : `Surah ${currentSurahMeta?.nameEn || ''}`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Open main Mushaf page inside the app */}
                     <button
                       type="button"
-                      onClick={() => adjustMiniFont(-2)}
-                      title={isAr ? 'تصغير الخط' : 'Smaller text'}
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#faf6ee] text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer"
+                      onClick={() => {
+                        setExpanded(false);
+                        setSubPanel('none');
+                        setMiniMushafExpanded(false);
+                        navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+                      }}
+                      title={isAr ? 'فتح المصحف الرئيسي داخل التطبيق' : 'Open Main Mushaf in App'}
+                      aria-label={isAr ? 'فتح المصحف الرئيسي داخل التطبيق' : 'Open Main Mushaf in App'}
+                      className="w-7 h-7 rounded-lg border border-[#d4af37]/50 bg-emerald-600/35 hover:bg-emerald-600/55 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
                     >
-                      أ-
+                      <BookOpen className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => adjustMiniFont(2)}
-                      title={isAr ? 'تكبير الخط' : 'Larger text'}
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#faf6ee] text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer"
-                    >
-                      أ+
-                    </button>
+                    {/* Expand Fullscreen (outward arrows) <-> Shrink (inward arrows) RIGHT NEXT TO X */}
                     <button
                       type="button"
                       onClick={() => setMiniMushafExpanded((prev) => !prev)}
@@ -1766,10 +1817,19 @@ export const FloatingQuickDock: React.FC = () => {
                             ? 'تصغير النافذة'
                             : 'Shrink'
                           : isAr
-                            ? 'تكبير النافذة للقراءة'
-                            : 'Expand for reading'
+                            ? 'تكبير بملء الشاشة'
+                            : 'Expand Fullscreen'
                       }
-                      className="w-7 h-7 rounded-lg bg-[#d4af37]/25 hover:bg-[#d4af37]/40 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
+                      aria-label={
+                        miniMushafExpanded
+                          ? isAr
+                            ? 'تصغير النافذة'
+                            : 'Shrink'
+                          : isAr
+                            ? 'تكبير بملء الشاشة'
+                            : 'Expand Fullscreen'
+                      }
+                      className="w-7 h-7 rounded-lg bg-[#d4af37] hover:bg-[#e2be4a] text-[#071e22] inline-flex items-center justify-center cursor-pointer shadow-sm"
                     >
                       {miniMushafExpanded ? (
                         <Minimize2 className="w-3.5 h-3.5" />
@@ -1777,19 +1837,7 @@ export const FloatingQuickDock: React.FC = () => {
                         <Maximize2 className="w-3.5 h-3.5" />
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExpanded(false);
-                        setSubPanel('none');
-                        setMiniMushafExpanded(false);
-                        navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
-                      }}
-                      title={isAr ? 'فتح المصحف الكامل' : 'Open Full Mushaf'}
-                      className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
+                    {/* Close X */}
                     <button
                       type="button"
                       onClick={() => {
@@ -1797,15 +1845,15 @@ export const FloatingQuickDock: React.FC = () => {
                         setMiniMushafExpanded(false);
                       }}
                       aria-label={isAr ? 'إغلاق المصحف العائم' : 'Close Floating Mushaf'}
-                      className="w-7 h-7 rounded-lg bg-rose-500/35 hover:bg-rose-500/55 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-rose-500/40 hover:bg-rose-500/60 text-rose-100 inline-flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Surah Selector Row */}
-                <div className="flex items-center gap-1.5 px-3 py-2 bg-[#092425] border-b border-white/10 shrink-0">
+                {/* Toolbar Row 2: Surah Selector + Unified Oval Font Capsule [ − | ✎ 100% | + ] */}
+                <div className="flex items-center gap-1.5 px-2.5 py-2 bg-[#092425] border-b border-white/10 shrink-0">
                   <button
                     type="button"
                     onClick={() => stepSurah(-1)}
@@ -1836,6 +1884,39 @@ export const FloatingQuickDock: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                  {/* Unified Oval Font Zoom Pill: [ − | ✎ 100% | + ] */}
+                  <div
+                    dir="ltr"
+                    className="inline-flex items-center h-8 rounded-full bg-white/10 border border-[#d4af37]/55 overflow-hidden shrink-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => adjustMiniFont(-2)}
+                      title={isAr ? 'تصغير حجم الخط' : 'Smaller font'}
+                      aria-label={isAr ? 'تصغير حجم الخط' : 'Smaller font'}
+                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#fde68a] hover:bg-white/15 cursor-pointer"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetMiniFont}
+                      title={isAr ? 'إعادة حجم الخط إلى ١٠٠٪' : 'Reset font size to 100%'}
+                      className="px-2 h-full inline-flex items-center justify-center gap-1 border-x border-[#d4af37]/30 text-[11px] font-extrabold text-[#faf6ee] tabular-nums hover:bg-white/10 cursor-pointer"
+                    >
+                      <PenLine className="w-3 h-3 text-[#f2d68a]" />
+                      <span>{fontScalePct}%</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustMiniFont(2)}
+                      title={isAr ? 'تكبير حجم الخط' : 'Larger font'}
+                      aria-label={isAr ? 'تكبير حجم الخط' : 'Larger font'}
+                      className="w-7 h-full inline-flex items-center justify-center text-sm font-black text-[#fde68a] hover:bg-white/15 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => stepSurah(1)}
@@ -1938,7 +2019,8 @@ export const FloatingQuickDock: React.FC = () => {
             );
           })()}
         </div>
-      )}
+        );
+      })()}
 
       {/* ====================================================================
           COMPACT 6-ICON CAPSULE — SNUG RIGHT BESIDE «جوهرة الزاهد»
