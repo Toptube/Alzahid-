@@ -404,7 +404,15 @@ function validateScheduledEvents(raw: unknown): ScheduledPushEvent[] {
 }
 
 export function registerPrayerPushRoutes(app: Express): void {
-  const subject = (process.env.VAPID_SUBJECT || 'mailto:alerts@alzahid.app').trim();
+  const envPublic = (process.env.VAPID_PUBLIC_KEY || '').trim();
+  const envPrivate = (process.env.VAPID_PRIVATE_KEY || '').trim();
+  const envSubject = (process.env.VAPID_SUBJECT || '').trim();
+  const subject = envSubject || 'mailto:alerts@alzahid.app';
+
+  const missingVapidEnv: string[] = [];
+  if (!envPublic) missingVapidEnv.push('VAPID_PUBLIC_KEY');
+  if (!envPrivate) missingVapidEnv.push('VAPID_PRIVATE_KEY');
+  if (!envSubject) missingVapidEnv.push('VAPID_SUBJECT');
 
   let keys: { publicKey: string; privateKey: string; source: 'env' | 'disk' | 'memory' };
   try {
@@ -415,6 +423,21 @@ export function registerPrayerPushRoutes(app: Express): void {
   } catch (err) {
     console.error('[Al-Zahid Push] VAPID setup skipped:', err instanceof Error ? err.message : err);
     return;
+  }
+
+  if (keys.source !== 'env') {
+    console.warn(
+      `[Al-Zahid Push][WARN] Missing VAPID environment variable(s): ${missingVapidEnv.join(', ')}. ` +
+        `Loaded fallback VAPID keys from ${keys.source}. On ephemeral-disk hosting (Docker/Cloud Run/Render/Railway), ` +
+        `every redeploy will regenerate VAPID keys and invalidate existing Web Push subscriptions. ` +
+        `Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT in server environment variables.`
+    );
+  } else if (!envSubject) {
+    console.warn(
+      `[Al-Zahid Push][WARN] VAPID_SUBJECT is not set; defaulting to "${subject}". Set VAPID_SUBJECT in environment variables for production.`
+    );
+  } else {
+    console.info('[Al-Zahid Push] VAPID keys and subject loaded from environment variables.');
   }
 
   const jsonBody = express.json({ limit: '64kb' });

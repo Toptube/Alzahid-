@@ -1,0 +1,37 @@
+# Dependencies and build outputs
+node_modules
+**/node_modules
+dist
+dev-dist
+build
+coverage
+
+# Git and CI metadata
+.git
+.gitignore
+.github
+
+# Environment files and runtime secrets (inject secrets via hosting platform env vars)
+.env
+.env.*
+!.env.example
+.zahed-vapid-keys.json
+.zahed-push-subscriptions.json
+.zahed-push-broadcasts.json
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+*.cert
+
+# Native mobile and desktop packaging directories (not needed for web server container)
+android
+apk-output
+desktop
+
+# Logs and OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

@@ -15,7 +15,7 @@ import {
   registerRafiqiAiRoutes,
 } from './server-rafiqi-ai.ts';
 import { registerPrayerPushRoutes } from './server-push-routes.ts';
-import { createApiGuardMiddleware } from './server/apiGuard.ts';
+import { createApiGuardMiddleware, isAllowedRequestOrigin } from './server/apiGuard.ts';
 import { checkFfmpegAvailability, isFfmpegAvailable } from './server/ffmpegCheck.ts';
 
 process.on('unhandledRejection', (reason) => {
@@ -1886,7 +1886,7 @@ async function startServer() {
 
   // Security Shield 1: Block direct HTTP access to dotfiles, local secret stores, and server source files
   const BLOCKED_SERVER_PATHS_RE =
-    /^\/(?:server\/|server[^/]*\.ts|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts|capacitor\.config\.json|scripts\/|android\/|desktop\/)/i;
+    /^\/(?:server\/|server[^/]*\.ts|Dockerfile|firestore\.rules|firebase-blueprint\.json|package(?:-lock)?\.json|bun\.lockb?|tsconfig\.json|vite\.config\.ts|capacitor\.config\.json|scripts\/|android\/|desktop\/)/i;
   app.use((req, res, next) => {
     let decodedPath = req.path;
     try {
@@ -1928,7 +1928,26 @@ async function startServer() {
     next();
   });
 
-  // Security Shield 3: Modular API Guard (Origin verification on AI/audio routes + 3-tier per-IP rate limiting)
+  // Security Shield 3: Unified CORS policy (before all routes; no "*" in production; explicit OPTIONS 204)
+  app.use((req, res, next) => {
+    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (reqOrigin) {
+      res.setHeader('Vary', 'Origin');
+      if (reqOrigin !== 'null' && isAllowedRequestOrigin(reqOrigin, req)) {
+        res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+        res.setHeader('Access-Control-Max-Age', '86400');
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  // Security Shield 4: Modular API Guard (Origin verification on AI/audio routes + 3-tier per-IP rate limiting)
   app.use('/api', createApiGuardMiddleware());
 
   // Enable gzip/deflate compression for all text, JS, CSS, JSON, HTML & SVG responses
@@ -1947,9 +1966,35 @@ async function startServer() {
     })
   );
 
-  // 0. Instant Health Check Endpoint (always responds immediately on port 3000)
+  // 0. Instant Health Check Endpoint (liveness probe — always responds immediately on port 3000)
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ ok: true });
+  });
+
+  // 0A. Readiness Probe Endpoint (200 only when both dist/index.html and ffmpeg are ready, else 503)
+  app.get('/api/ready', (_req, res) => {
+    const distReady = fs.existsSync(path.resolve(process.cwd(), 'dist', 'index.html'));
+    const ffmpegReady = isFfmpegAvailable();
+    const missing: string[] = [];
+    if (!distReady) missing.push('dist/index.html');
+    if (!ffmpegReady) missing.push('ffmpeg');
+
+    res.setHeader('Cache-Control', 'no-store');
+    if (missing.length === 0) {
+      res.status(200).json({
+        ok: true,
+        ready: true,
+        checks: { dist: true, ffmpeg: true },
+        missing: [],
+      });
+      return;
+    }
+    res.status(503).json({
+      ok: false,
+      ready: false,
+      checks: { dist: distReady, ffmpeg: ffmpegReady },
+      missing,
+    });
   });
 
   // 0B. Street-Level Reverse Geocoding Proxy (OpenStreetMap Nominatim zoom=18 -> Street + District + City)
