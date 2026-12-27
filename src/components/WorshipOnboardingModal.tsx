@@ -232,6 +232,14 @@ export const WorshipOnboardingModal: React.FC = () => {
     void getNativeAndroidStatus().then((st) => {
       if (!st) return;
       setNativeStatus(st);
+      if (st.notifications || st.overlayPermission || st.location || st.microphone) {
+        try {
+          localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
+          localStorage.setItem(POST_LOGIN_PERMS_KEY, '1');
+        } catch {
+          // ignore
+        }
+      }
       if (st.notifications) {
         setBgStatus('done');
         setBgDetail(
@@ -256,15 +264,39 @@ export const WorshipOnboardingModal: React.FC = () => {
   useEffect(() => {
     if (!open || !isNativeApk) return;
     refreshNativeStatus();
-    const onFocus = () => {
+    let appStateRemove: (() => void) | null = null;
+    let delayedTimer: number | null = null;
+
+    const triggerRefresh = () => {
       if (document.visibilityState === 'hidden') return;
       refreshNativeStatus();
+      if (delayedTimer !== null) window.clearTimeout(delayedTimer);
+      delayedTimer = window.setTimeout(() => {
+        refreshNativeStatus();
+      }, 420);
     };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
+
+    window.addEventListener('focus', triggerRefresh);
+    document.addEventListener('visibilitychange', triggerRefresh);
+
+    void import('@capacitor/app')
+      .then(({ App }) =>
+        App.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) triggerRefresh();
+        })
+      )
+      .then((handle) => {
+        appStateRemove = () => {
+          void handle.remove();
+        };
+      })
+      .catch(() => {});
+
     return () => {
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
+      window.removeEventListener('focus', triggerRefresh);
+      document.removeEventListener('visibilitychange', triggerRefresh);
+      if (delayedTimer !== null) window.clearTimeout(delayedTimer);
+      if (appStateRemove) appStateRemove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isNativeApk]);
@@ -871,7 +903,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                   {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
                 </h2>
                 <span className="px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[10px] font-bold text-[var(--zahed-gold)]">
-                  {isAr ? 'الإصدار ٢.٥' : 'v2.5'}
+                  {isAr ? 'الإصدار ٢.٦' : 'v2.6'}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">

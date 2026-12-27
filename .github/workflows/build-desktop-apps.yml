@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'desktop/**'
+      - 'scripts/prepare-desktop-bundle.mjs'
+      - '.github/workflows/build-desktop-apps.yml'
 
 permissions:
   contents: write

@@ -296,19 +296,28 @@ app.whenReady().then(async () => {
     return true;
   });
 
-  const liveUrl = (process.env.LIVE_APP_URL || '').trim();
-  let startUrl = '';
-
-  if (liveUrl && liveUrl.startsWith('https://')) {
-    startUrl = liveUrl;
-  } else {
-    const started = await startLocalStaticServer();
-    localServer = started.server;
-    startUrl = `http://127.0.0.1:${started.port}/`;
-  }
+  const started = await startLocalStaticServer();
+  localServer = started.server;
+  const offlineFallbackUrl = `http://127.0.0.1:${started.port}/`;
+  const envUrl = (process.env.LIVE_APP_URL || '').trim();
+  const liveUrl =
+    envUrl.toLowerCase() === 'offline'
+      ? ''
+      : envUrl || 'https://toptube.github.io/Alzahid-/';
+  const startUrl = liveUrl && liveUrl.startsWith('https://') ? liveUrl : offlineFallbackUrl;
 
   createTray();
   createMainWindow(startUrl);
+
+  if (mainWindow && startUrl !== offlineFallbackUrl) {
+    let fellBackOffline = false;
+    mainWindow.webContents.on('did-fail-load', (_event, _errorCode, _errorDesc, _validatedUrl, isMainFrame) => {
+      if (isMainFrame && !fellBackOffline && mainWindow) {
+        fellBackOffline = true;
+        mainWindow.loadURL(offlineFallbackUrl).catch(() => {});
+      }
+    });
+  }
 });
 
 app.on('before-quit', () => {

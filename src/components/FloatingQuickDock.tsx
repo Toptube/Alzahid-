@@ -708,15 +708,14 @@ export const FloatingQuickDock: React.FC = () => {
   const anchored = getAnchoredXY();
   const displayX = dragCoords ? dragCoords.x : anchored.x;
   const displayY = dragCoords ? dragCoords.y : anchored.y;
-  // When idle, tuck ~50% of the 52px luxury orb into the screen edge & dim to 28% visibility (72% transparency)
-  // so only its glowing rotating golden rim peeks out cleanly without distracting the eye.
+  // When idle, tuck 75% of the 52px luxury orb into the screen edge & keep its rotating golden crescent rim gleaming (~25% visible)!
   const tuckShiftPx =
     !isDragging && !expanded && isIdleTucked
       ? orbPos.side === 'left'
-        ? -30
-        : 30
+        ? -38
+        : 38
       : 0;
-  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.28 : 1;
+  const orbOpacity = !isDragging && !expanded && isIdleTucked ? 0.62 : 1;
 
   const progressPct =
     activeMode === 'quran' && duration > 0
