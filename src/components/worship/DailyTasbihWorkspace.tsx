@@ -2986,7 +2986,18 @@ export const DailyTasbihWorkspace: React.FC = () => {
         open={sensoryModalOpen}
         onClose={() => setSensoryModalOpen(false)}
         settings={heartSensory}
-        onChange={setHeartSensory}
+        onChange={(next) => {
+          setHeartSensory(next);
+          if (
+            !next.silentMode &&
+            (next.beadSound || next.waterDropSound || next.heartbeatSound) &&
+            !prefs.soundEnabled
+          ) {
+            const updatedPrefs = { ...prefs, soundEnabled: true };
+            setPrefs(updatedPrefs);
+            saveWorshipPrefs(updatedPrefs);
+          }
+        }}
         autoAdvance={state.autoAdvance}
         onToggleAutoAdvance={() =>
           setState((prev) => ({ ...prev, autoAdvance: !prev.autoAdvance }))

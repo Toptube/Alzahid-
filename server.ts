@@ -1977,14 +1977,14 @@ async function startServer() {
     const ffmpegReady = isFfmpegAvailable();
     const missing: string[] = [];
     if (!distReady) missing.push('dist/index.html');
-    if (!ffmpegReady) missing.push('ffmpeg');
 
     res.setHeader('Cache-Control', 'no-store');
     if (missing.length === 0) {
       res.status(200).json({
         ok: true,
         ready: true,
-        checks: { dist: true, ffmpeg: true },
+        checks: { dist: true, ffmpeg: ffmpegReady },
+        optionalMissing: ffmpegReady ? [] : ['ffmpeg'],
         missing: [],
       });
       return;
@@ -1993,6 +1993,7 @@ async function startServer() {
       ok: false,
       ready: false,
       checks: { dist: distReady, ffmpeg: ffmpegReady },
+      optionalMissing: ffmpegReady ? [] : ['ffmpeg'],
       missing,
     });
   });

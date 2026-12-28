@@ -11,6 +11,7 @@
  */
 
 import { COMPREHENSIVE_VERIFIED_DUAS, type VerifiedDuaEntry } from './comprehensiveDuasData';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 
 export type AdhkarCategoryId =
   | 'morning'
@@ -408,7 +409,7 @@ export const MORNING_YASIN_EXTRAS: HisnAdhkarItem[] = [
 // ============================================================================
 // TAB 2: EVENING ADHKAR (أذكار المساء — 23 أذكار كاملة بالتعديلات الشرعية الدقيقة)
 // ============================================================================
-const LOCAL_AUDIO_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+const LOCAL_AUDIO_BASE = resolvePublicAssetUrl('assets/audio/');
 const makeEveningAudioUrls = (localFile: string): Record<AdhkarReciterId, string> => {
   const src = `${LOCAL_AUDIO_BASE}${localFile}?v=2`;
   return {

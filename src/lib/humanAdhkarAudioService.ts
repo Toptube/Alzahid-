@@ -8,6 +8,8 @@
  * - Automatic same-origin `/api/stream-proxy` failover if a browser blocks direct CDN audio.
  */
 
+import { resolvePublicAssetUrl } from './publicAssetUrl';
+
 export interface HumanAudioTrack {
   /** Direct HTTPS MP3 URLs in priority order for this track segment */
   candidates: string[];
@@ -171,7 +173,7 @@ const QURAN_CONTENT_SIGNATURES: Array<{
   },
 ];
 
-const LOCAL_AUDIO_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+const LOCAL_AUDIO_BASE = resolvePublicAssetUrl('assets/audio/');
 
 function buildHisnRealHumanTrack(hisnId: number): ResolvedHumanAudio {
   const direct = `https://www.hisnmuslim.com/audio/ar/${hisnId}.mp3`;

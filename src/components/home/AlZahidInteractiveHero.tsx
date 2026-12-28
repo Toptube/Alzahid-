@@ -29,6 +29,7 @@ import { ENCYCLOPEDIAS } from '../../data/encyclopedias';
 import { CATALOG_STATS } from '../../data/catalogStats';
 import type { AppLocale } from '../../i18n/languages';
 import type { AppRoute } from '../../types/zahed';
+import { resolvePublicAssetUrl } from '../../lib/publicAssetUrl';
 const openFounderLetterModal = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('zahed:open-founder-letter'));
@@ -366,11 +367,10 @@ const WhiteEnvelopeGreenHeartIcon: React.FC<{ className?: string }> = ({ classNa
 const EmbossedMosque3DIcon: React.FC<{ className?: string }> = ({
   className = 'w-11 h-11 sm:w-12 sm:h-12',
 }) => {
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
   return (
     <span className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
       <img
-        src={`${base}assets/icons/mosque-3d-gold.png`}
+        src={resolvePublicAssetUrl('assets/icons/mosque-3d-gold.png')}
         alt=""
         aria-hidden="true"
         loading="eager"
@@ -378,7 +378,7 @@ const EmbossedMosque3DIcon: React.FC<{ className?: string }> = ({
         className="hidden dark:block w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.52)]"
       />
       <img
-        src={`${base}assets/icons/mosque-3d-emerald.png`}
+        src={resolvePublicAssetUrl('assets/icons/mosque-3d-emerald.png')}
         alt=""
         aria-hidden="true"
         loading="eager"
@@ -1937,7 +1937,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-[#faf6ec]/12 border border-[#f4d78b]/30 p-2.5 flex flex-col items-center justify-center gap-1.5">
               <img
-                src="/assets/buds/grandpa_hussam_icon.webp"
+                src={resolvePublicAssetUrl('assets/buds/grandpa_hussam_icon.webp')}
                 alt={isAr ? 'جدّو حسام الزاهد' : 'Grandpa Hussam Al-Zahid'}
                 className="w-11 h-11 rounded-full object-cover border-2 border-[#f4d78b] bg-[#f6f1e3] shadow-sm"
               />

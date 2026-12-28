@@ -58,6 +58,7 @@ import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
 import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 import { loadSavedPrayerLocation } from '../lib/prayerTimesService';
 import {
   autoMaintainMonthlyPrayerSchedule,
@@ -2568,7 +2569,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             className="relative zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] cursor-pointer"
           >
             <img
-              src={`${import.meta.env.BASE_URL}assets/aistudio/____________________951f89fb.png`}
+              src={resolvePublicAssetUrl('assets/aistudio/____________________951f89fb.png')}
               alt={lang === 'ar' ? 'رفيقي' : 'Rafiqi'}
               loading="lazy"
               decoding="async"

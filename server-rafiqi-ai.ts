@@ -158,6 +158,11 @@ function isTimeoutError(err: unknown): boolean {
   return msg.includes('timeout') || msg.includes('abort');
 }
 
+const DEFAULT_TAYGOS_OPENAI_BASE_URL =
+  'https://taygos-apis-768687356856.europe-west2.run.app/api/v1';
+const DEFAULT_TAYGOS_GATEWAY_URL =
+  'https://taygos-apis-768687356856.europe-west2.run.app/api/v1/gateway';
+
 function resolveTaygosConfig(): {
   hasKey: boolean;
   endpoints: string[];
@@ -166,8 +171,16 @@ function resolveTaygosConfig(): {
 } {
   const secretKey = (process.env.TAYGOS_SECRET_KEY || '').trim();
   const publicKey = (process.env.TAYGOS_PUBLIC_KEY || '').trim();
-  const openaiBase = (process.env.TAYGOS_OPENAI_BASE_URL || '').trim().replace(/\/+$/, '');
-  const gatewayUrl = (process.env.TAYGOS_GATEWAY_URL || '').trim();
+  const openaiBase = (
+    process.env.TAYGOS_OPENAI_BASE_URL ||
+    (secretKey || publicKey ? DEFAULT_TAYGOS_OPENAI_BASE_URL : '')
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const gatewayUrl = (
+    process.env.TAYGOS_GATEWAY_URL ||
+    (secretKey || publicKey ? DEFAULT_TAYGOS_GATEWAY_URL : '')
+  ).trim();
 
   const missingReasons: string[] = [];
   const hasKey = Boolean(secretKey || publicKey);

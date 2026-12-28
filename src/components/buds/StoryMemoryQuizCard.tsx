@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { GRANDPA_HEAD_ICON_URL } from '../../data/budsBedtimeTalesData';
 import { formatDigits } from '../../lib/arabicDigits';
 import { loadWorshipPrefs, playCompletionChime } from '../../lib/worshipAudioEngine';
+import { resolvePublicAssetUrl } from '../../lib/publicAssetUrl';
 
 export interface StoryQuizQuestion {
   qAr: string;
@@ -1238,7 +1239,7 @@ export const StoryMemoryQuizCard: React.FC<StoryMemoryQuizCardProps> = ({
                 <img
                   src={
                     currentQ.image.startsWith('/')
-                      ? `${import.meta.env.BASE_URL}${currentQ.image.replace(/^\/+/, '')}`
+                      ? resolvePublicAssetUrl(currentQ.image)
                       : currentQ.image
                   }
                   alt=""

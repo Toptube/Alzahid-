@@ -4211,7 +4211,9 @@ public class MainActivity extends BridgeActivity {
     private void enableMixedContentAudioInWebView() {
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
-                getBridge().getWebView().getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                WebSettings ws = getBridge().getWebView().getSettings();
+                ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                ws.setMediaPlaybackRequiresUserGesture(false);
             }
         } catch (Exception ignored) {
         }

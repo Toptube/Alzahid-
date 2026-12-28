@@ -61,6 +61,7 @@ import {
   loadActiveChildMode,
   type ActiveChildModeState,
 } from '../lib/familyTreeService';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 
 const LAYER_IDS: KnowledgeLayerId[] = [
   'scripture',
@@ -1465,7 +1466,7 @@ export const HomePage: React.FC = () => {
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center">
           <div className="md:col-span-5 bg-[#0a3f4a]">
             <img
-              src={`${(import.meta.env.BASE_URL || '/').startsWith('/') ? (import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`) : '/'}og-image.jpg`}
+              src={resolvePublicAssetUrl('og-image.jpg')}
               alt={isAr ? 'موسوعة الزاهد الإسلامية — عن المؤلف' : 'Al-Zahid Islamic Encyclopedia — About the Author'}
               width={1200}
               height={630}

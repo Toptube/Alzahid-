@@ -6,6 +6,8 @@
  * today's Hijri & Gregorian date, and today's Hadith or Name of Allah.
  */
 
+import { resolvePublicAssetUrl } from './publicAssetUrl';
+
 export interface DailyGreetingCardParams {
   isAr: boolean;
   dateRibbon: string;
@@ -85,8 +87,8 @@ export async function renderDailyGreetingCardPng(
 
   // Load new transparent bilingual logo at top center (works on Web, GitHub Pages, Android APK & Desktop)
   const logoSrc = isAr
-    ? `${import.meta.env.BASE_URL}assets/brand/logo-ar.webp`
-    : `${import.meta.env.BASE_URL}assets/brand/logo-en.webp`;
+    ? resolvePublicAssetUrl('assets/brand/logo-ar.webp')
+    : resolvePublicAssetUrl('assets/brand/logo-en.webp');
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();

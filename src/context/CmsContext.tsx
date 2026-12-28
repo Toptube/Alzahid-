@@ -48,8 +48,9 @@ import type {
   ContentStatus,
   RightsStatus,
 } from '../types/zahed';
+import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 
-export const DEFAULT_HERO_MANIFESTO_BG_SRC = `${import.meta.env.BASE_URL}assets/aistudio/hero_manifesto_bg.webp`;
+export const DEFAULT_HERO_MANIFESTO_BG_SRC = resolvePublicAssetUrl('assets/aistudio/hero_manifesto_bg.webp');
 
 export const DEFAULT_ANDROID_APK_URL =
   'https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk';

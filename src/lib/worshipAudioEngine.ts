@@ -326,6 +326,7 @@ export function saveWorshipPrefs(prefs: WorshipPreferences): void {
 }
 
 let sharedAudioCtx: AudioContext | null = null;
+let audioCtxPrimed = false;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -335,6 +336,7 @@ function getAudioContext(): AudioContext | null {
   if (!Ctx) return null;
   if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
     sharedAudioCtx = new Ctx();
+    audioCtxPrimed = false;
   }
   if (sharedAudioCtx.state === 'suspended') {
     sharedAudioCtx.resume().catch(() => {});
@@ -342,8 +344,60 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
+/**
+ * Executes a WebAudio callback ONLY once the AudioContext is actually running.
+ * Prevents short 40–120ms sounds (Tasbih bead click, chimes, droplets) from being
+ * silently dropped while iOS Safari / Android WebView is still resuming the context.
+ */
+function withRunningAudioContext(fn: (ctx: AudioContext) => void): boolean {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  if (ctx.state === 'running') {
+    try {
+      fn(ctx);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  ctx
+    .resume()
+    .then(() => {
+      if (ctx.state === 'running') {
+        try {
+          fn(ctx);
+        } catch {
+          // ignore playback error
+        }
+      }
+    })
+    .catch(() => {});
+  return true;
+}
+
 export function unlockAudioContext(): void {
-  getAudioContext();
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    if (!audioCtxPrimed) {
+      // 1-sample silent buffer unlocks WebAudio synchronously inside the first tap gesture
+      // on iOS Safari, Android Chrome, and Capacitor Android WebView.
+      const silentBuf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silentBuf;
+      src.connect(ctx.destination);
+      src.start(0);
+      audioCtxPrimed = true;
+    }
+  } catch {
+    // ignore unlock errors
+  }
+  if (decodedHeartAudioCache.size === 0 && pendingHeartAudioLoads.size === 0) {
+    preloadHeartPurificationAudio();
+  }
 }
 
 /**
@@ -355,10 +409,7 @@ export function playBeadTick(variant: 'bead' | 'tap' | 'soft' = 'bead'): void {
     return;
   }
 
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -382,9 +433,7 @@ export function playBeadTick(variant: 'bead' | 'tap' | 'soft' = 'bead'): void {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.038);
-  } catch {
-    // ignore audio playback errors
-  }
+  });
 }
 
 export type BeadSoundVoice = 'wood' | 'crystal' | 'amber';
@@ -456,22 +505,120 @@ export function preloadHeartPurificationAudio(): void {
   Object.values(REAL_HEARTBEAT_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
 }
 
+/**
+ * Zero-latency WebAudio synthesized fallbacks used ONLY when a studio MP3 buffer
+ * hasn't finished decoding yet or HTMLAudio playback is blocked (e.g. inside a timer
+ * on mobile WebViews). Guarantees the user ALWAYS hears a realistic bead clack,
+ * mercy water droplet, or organic heartbeat — never silence.
+ */
+function playSynthTasbihFallback(
+  ctx: AudioContext,
+  profile: 'bead' | 'droplet' | 'heartbeat',
+  voiceKey: string,
+  gainValue: number
+): void {
+  const now = ctx.currentTime;
+
+  if (profile === 'bead') {
+    const baseFreq = voiceKey === 'crystal' ? 2150 : voiceKey === 'amber' ? 820 : 1240;
+    const decay = voiceKey === 'crystal' ? 0.055 : voiceKey === 'amber' ? 0.042 : 0.036;
+    const peak = Math.min(0.45, Math.max(0.18, gainValue * 0.42));
+
+    // Crisp physical contact transient (short filtered noise burst)
+    const noiseLen = Math.max(64, Math.floor(ctx.sampleRate * 0.014));
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (noiseLen * 0.28));
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(baseFreq * 1.15, now);
+    bp.Q.setValueAtTime(2.6, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(peak * 0.85, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+    noiseSrc.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noiseSrc.start(now);
+
+    // Resonant bead body tone
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = voiceKey === 'crystal' ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.52, now + decay);
+    oGain.gain.setValueAtTime(0.001, now);
+    oGain.gain.linearRampToValueAtTime(peak, now + 0.002);
+    oGain.gain.exponentialRampToValueAtTime(0.0008, now + decay);
+    osc.connect(oGain);
+    oGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + decay + 0.01);
+    return;
+  }
+
+  if (profile === 'droplet') {
+    const startFreq = voiceKey === 'deep' ? 420 : voiceKey === 'dew' ? 980 : 660;
+    const endFreq = voiceKey === 'deep' ? 980 : voiceKey === 'dew' ? 2150 : 1580;
+    const peak = Math.min(0.32, Math.max(0.12, gainValue * 0.45));
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.095);
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+    return;
+  }
+
+  // Organic double-thump heartbeat (lub-dub)
+  const lubFreq = voiceKey === 'deep' ? 68 : voiceKey === 'gentle' ? 88 : 78;
+  const dubFreq = voiceKey === 'deep' ? 56 : voiceKey === 'gentle' ? 74 : 64;
+  const peak = Math.min(0.55, Math.max(0.28, gainValue * 0.34));
+  const beats = [
+    { offset: 0, startF: lubFreq, endF: 36, amp: peak, dur: 0.14 },
+    { offset: 0.17, startF: dubFreq, endF: 32, amp: peak * 0.78, dur: 0.12 },
+  ];
+  beats.forEach(({ offset, startF, endF, amp, dur }) => {
+    const t = now + offset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(startF, t);
+    osc.frequency.exponentialRampToValueAtTime(endF, t + dur);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(amp, t + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  });
+}
+
 function playDecodedOrFallbackAudio(
   url: string,
   gainValue: number,
   playbackRate: number,
   profile: 'bead' | 'droplet' | 'heartbeat',
+  voiceKey: string,
   filterFreq?: number,
   eqBoostDb?: number
 ): void {
-  const ctx = getAudioContext();
   const cachedBuf = decodedHeartAudioCache.get(url);
 
-  if (ctx && cachedBuf) {
-    try {
-      if (ctx.state === 'suspended') {
-        void ctx.resume();
-      }
+  if (cachedBuf) {
+    const scheduled = withRunningAudioContext((ctx) => {
       const now = ctx.currentTime;
       const src = ctx.createBufferSource();
       src.buffer = cachedBuf;
@@ -518,23 +665,34 @@ function playDecodedOrFallbackAudio(
       }
 
       src.start(now);
-      return;
-    } catch {
-      // fall through to HTMLAudioElement
-    }
+    });
+    if (scheduled) return;
   }
 
   // Trigger background decode for subsequent taps while playing real MP3 immediately
+  // (with automatic WebAudio synthesized fallback if HTMLAudio fails or is blocked)
   void loadDecodedHeartBuffer(url);
+  let fallbackTriggered = false;
+  const triggerSynthFallback = () => {
+    if (fallbackTriggered) return;
+    fallbackTriggered = true;
+    withRunningAudioContext((ctx) => {
+      playSynthTasbihFallback(ctx, profile, voiceKey, gainValue);
+    });
+  };
+
   try {
     const audio = new Audio(url);
     audio.volume = Math.min(1, Math.max(0.15, gainValue));
     audio.playbackRate = playbackRate;
-    void audio.play().catch(() => {
-      // ignore autoplay block
-    });
+    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    audio.onerror = triggerSynthFallback;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(triggerSynthFallback);
+    }
   } catch {
-    // ignore
+    triggerSynthFallback();
   }
 }
 
@@ -548,24 +706,21 @@ export function playMisbahaBeadClack(beadIndex = 0, voice: BeadSoundVoice = 'woo
   const microJitter = (((beadIndex * 29) % 7) - 3) * 0.005;
   const url = REAL_BEAD_VOICE_URLS[voice] || REAL_BEAD_VOICE_URLS.wood;
   if (voice === 'crystal') {
-    playDecodedOrFallbackAudio(url, 0.72, 1.0 + microJitter, 'bead');
+    playDecodedOrFallbackAudio(url, 0.72, 1.0 + microJitter, 'bead', voice);
     return;
   }
   if (voice === 'amber') {
-    playDecodedOrFallbackAudio(url, 0.76, 0.98 + microJitter, 'bead');
+    playDecodedOrFallbackAudio(url, 0.76, 0.98 + microJitter, 'bead', voice);
     return;
   }
-  playDecodedOrFallbackAudio(url, 0.78, 1.0 + microJitter, 'bead');
+  playDecodedOrFallbackAudio(url, 0.78, 1.0 + microJitter, 'bead', voice);
 }
 
 /**
  * Warm harmonic 2-note chime when finishing a Dhikr, Tasbih round, or Task
  */
 export function playCompletionChime(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     const notes = [587.33, 880.0]; // D5 -> A5 calm fifth
     notes.forEach((freq, idx) => {
@@ -582,9 +737,7 @@ export function playCompletionChime(): void {
       osc.start(start);
       osc.stop(start + 0.36);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /**
@@ -601,14 +754,14 @@ export function playMercyWaterDroplet(
   const url = REAL_WATER_DROP_VOICE_URLS[voice] || REAL_WATER_DROP_VOICE_URLS.cavern;
   // Balanced gently beneath the louder real human heartbeat so the heartbeat feels unmistakably clear
   if (voice === 'deep') {
-    playDecodedOrFallbackAudio(url, 0.46, 0.99 + jitter, 'droplet', 3600);
+    playDecodedOrFallbackAudio(url, 0.46, 0.99 + jitter, 'droplet', voice, 3600);
     return;
   }
   if (voice === 'dew') {
-    playDecodedOrFallbackAudio(url, 0.42, 1.01 + jitter, 'droplet', 5200);
+    playDecodedOrFallbackAudio(url, 0.42, 1.01 + jitter, 'droplet', voice, 5200);
     return;
   }
-  playDecodedOrFallbackAudio(url, 0.46, 1.0 + jitter, 'droplet', 4600);
+  playDecodedOrFallbackAudio(url, 0.46, 1.0 + jitter, 'droplet', voice, 4600);
 }
 
 /**
@@ -624,24 +777,21 @@ export function playOrganicHeartbeat(
   const jitter = (((tapIndex * 13) % 5) - 2) * 0.004;
   const url = REAL_HEARTBEAT_VOICE_URLS[voice] || REAL_HEARTBEAT_VOICE_URLS.natural;
   if (voice === 'deep') {
-    playDecodedOrFallbackAudio(url, 1.55, 1.0 + jitter, 'heartbeat', 165, 2.8);
+    playDecodedOrFallbackAudio(url, 1.55, 1.0 + jitter, 'heartbeat', voice, 165, 2.8);
     return;
   }
   if (voice === 'gentle') {
-    playDecodedOrFallbackAudio(url, 1.38, 1.0 + jitter, 'heartbeat', 210, 2.2);
+    playDecodedOrFallbackAudio(url, 1.38, 1.0 + jitter, 'heartbeat', voice, 210, 2.2);
     return;
   }
-  playDecodedOrFallbackAudio(url, 1.48, 1.0 + jitter, 'heartbeat', 180, 2.5);
+  playDecodedOrFallbackAudio(url, 1.48, 1.0 + jitter, 'heartbeat', voice, 180, 2.5);
 }
 
 /**
  * Serene golden crystalline chord when the Heart Purification reaches 100% radiance
  */
 export function playHeartPurificationCompleteChime(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     const notes = [440.0, 554.37, 659.25, 880.0]; // A major serene warm uplift
     notes.forEach((freq, idx) => {
@@ -658,19 +808,14 @@ export function playHeartPurificationCompleteChime(): void {
       osc.start(start);
       osc.stop(start + 0.68);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /**
  * Celebratory calm 4-note chord when completing an entire Prayer's post-prayer Wird or the full Daily Wird
  */
 export function playPrayerWirdCompleteChime(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6 serene arpeggio
     notes.forEach((freq, idx) => {
@@ -687,19 +832,14 @@ export function playPrayerWirdCompleteChime(): void {
       osc.start(start);
       osc.stop(start + 0.48);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /**
  * Calm resonance tone when Qibla compass locks onto Makkah
  */
 export function playQiblaAlignedChime(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5
     notes.forEach((freq, idx) => {
@@ -716,19 +856,14 @@ export function playQiblaAlignedChime(): void {
       osc.start(start);
       osc.stop(start + 0.34);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /**
  * Gentle melodic offline reminder / Adhan fallback chime
  */
 export function playReminderMelody(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
+  withRunningAudioContext((ctx) => {
     const now = ctx.currentTime;
     // Hijaz-inspired calm contemplative interval
     const seq = [
@@ -752,9 +887,7 @@ export function playReminderMelody(): void {
       osc.start(start);
       osc.stop(start + d + 0.05);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 // =====================================================================
@@ -1113,8 +1246,8 @@ export function updateWorshipMediaSession(
         artist: meta.artist,
         album: meta.album || 'موسوعة الزاهد الإسلامية الشاملة',
         artwork: [
-          { src: './pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: './pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: resolvePublicAssetUrl('pwa-192x192.png'), sizes: '192x192', type: 'image/png' },
+          { src: resolvePublicAssetUrl('pwa-512x512.png'), sizes: '512x512', type: 'image/png' },
         ],
       });
     }
