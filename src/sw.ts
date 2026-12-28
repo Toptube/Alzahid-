@@ -13,10 +13,11 @@ declare const self: SwGlobal;
 
 const sw = self;
 
-const SHELL_CACHE = 'zahed-app-shell-v10';
-const CHUNKS_CACHE = 'zahed-route-chunks-v8';
-const DEV_MODULES_CACHE = 'zahed-dev-modules-v7';
-const MEDIA_CACHE = 'zahed-media-cache-v1';
+const CACHE_VERSION = 11;
+const SHELL_CACHE = `zahed-app-shell-v${CACHE_VERSION}`;
+const CHUNKS_CACHE = `zahed-route-chunks-v${CACHE_VERSION}`;
+const DEV_MODULES_CACHE = `zahed-dev-modules-v${CACHE_VERSION}`;
+const MEDIA_CACHE = `zahed-media-cache-v${CACHE_VERSION}`;
 const GOOGLE_FONTS_CACHE = 'google-fonts-cache';
 const GSTATIC_FONTS_CACHE = 'gstatic-fonts-cache';
 const QURAN_API_CACHE = 'zahed-quran-api-v1';
@@ -103,8 +104,9 @@ const OBSOLETE_SHELL_PREFIXES = [
   'zahed-app-shell-',
   'zahed-route-chunks-',
   'zahed-dev-modules-',
+  'zahed-media-cache-',
 ];
-const CURRENT_SHELL_CACHES = new Set([SHELL_CACHE, CHUNKS_CACHE, DEV_MODULES_CACHE]);
+const CURRENT_SHELL_CACHES = new Set([SHELL_CACHE, CHUNKS_CACHE, DEV_MODULES_CACHE, MEDIA_CACHE]);
 
 function getScopeBasePath(): string {
   try {
@@ -128,10 +130,11 @@ void _SW_SHELL_MANIFEST;
 const CORE_STATIC_RELATIVE = [
   'manifest.json',
   'favicon.ico',
+  'favicon-32x32.png',
   'apple-touch-icon.png',
   'pwa-192x192.png',
   'pwa-512x512.png',
-  'pwa-maskable-512x512.png',
+  'icon-512-maskable.png',
   'assets/brand/logo-ar.webp',
   'assets/brand/logo-en.webp',
 ];

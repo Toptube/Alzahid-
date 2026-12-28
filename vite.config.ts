@@ -28,10 +28,12 @@ export default defineConfig(({command}) => {
         includeAssets: [
           'manifest.json',
           'favicon.ico',
+          'favicon-32x32.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'icon-512-maskable.png',
+          'og-image.jpg',
         ],
         // Use public/manifest.json linked in index.html as the single authoritative manifest
         manifest: false,

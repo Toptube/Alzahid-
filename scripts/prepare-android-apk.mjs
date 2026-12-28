@@ -205,7 +205,7 @@ function patchArabicStrings() {
 function copyLauncherAndNotificationIcons() {
   const icon512 = path.join(ROOT, 'public', 'pwa-512x512.png');
   const icon192 = path.join(ROOT, 'public', 'pwa-192x192.png');
-  const maskable512 = path.join(ROOT, 'public', 'pwa-maskable-512x512.png');
+  const maskable512 = path.join(ROOT, 'public', 'icon-512-maskable.png');
 
   fs.mkdirSync(DRAWABLE_DIR, { recursive: true });
   if (fs.existsSync(icon192)) {
@@ -224,27 +224,26 @@ function copyLauncherAndNotificationIcons() {
     'mipmap-xxxhdpi',
   ];
   const srcLauncher = fs.existsSync(icon512) ? icon512 : icon192;
-  const srcRound = fs.existsSync(maskable512) ? maskable512 : srcLauncher;
+  const srcAdaptive = fs.existsSync(maskable512) ? maskable512 : srcLauncher;
 
   if (srcLauncher && fs.existsSync(srcLauncher)) {
     for (const dir of mipmapDirs) {
       const targetDir = path.join(RES_DIR, dir);
       if (!fs.existsSync(targetDir)) continue;
-      for (const name of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
-        fs.copyFileSync(srcLauncher, path.join(targetDir, name));
-      }
-      if (srcRound && fs.existsSync(srcRound)) {
-        fs.copyFileSync(srcRound, path.join(targetDir, 'ic_launcher_round.png'));
+      fs.copyFileSync(srcLauncher, path.join(targetDir, 'ic_launcher.png'));
+      if (srcAdaptive && fs.existsSync(srcAdaptive)) {
+        fs.copyFileSync(srcAdaptive, path.join(targetDir, 'ic_launcher_foreground.png'));
+        fs.copyFileSync(srcAdaptive, path.join(targetDir, 'ic_launcher_round.png'));
       }
     }
-    console.log('[Al-Zahid APK] Copied Al-Zahid launcher, jewel & notification icons.');
+    console.log('[Al-Zahid APK] Copied Al-Zahid launcher, adaptive maskable, jewel & notification icons.');
   }
 
   const icBgPath = path.join(RES_DIR, 'values', 'ic_launcher_background.xml');
   if (fs.existsSync(icBgPath)) {
     const bgXml = fs
       .readFileSync(icBgPath, 'utf8')
-      .replace(/#[0-9A-Fa-f]{6,8}/g, '#0B2C2D');
+      .replace(/#[0-9A-Fa-f]{6,8}/g, '#0a3f4a');
     fs.writeFileSync(icBgPath, bgXml, 'utf8');
   }
 }
@@ -1878,13 +1877,26 @@ public class ZahedBackgroundAudioService extends Service {
         dialLp.bottomMargin = dp(8);
         dialFrame.setLayoutParams(dialLp);
 
-        // Subtle brass speaker louver strip
-        View grilleBar = new View(this);
-        GradientDrawable grilleBg = new GradientDrawable();
-        grilleBg.setCornerRadius(dp(3));
-        grilleBg.setColor(Color.parseColor("#44D8B058"));
-        grilleBar.setBackground(grilleBg);
-        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
+        // Authentic slotted brass speaker acoustic louver grille (1:1 matching in-app Vintage Radio)
+        View grilleBar = new View(this) {
+            private final Paint slatPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                bgPaint.setColor(Color.parseColor("#120804"));
+                canvas.drawRoundRect(new RectF(0, 0, w, h), dp(4), dp(4), bgPaint);
+                slatPaint.setColor(Color.parseColor("#99D8B058"));
+                slatPaint.setStrokeWidth(Math.max(1.5f, dp(1)));
+                int rows = 3;
+                for (int r = 0; r < rows; r++) {
+                    float y = (h / (rows + 1)) * (r + 1);
+                    canvas.drawLine(dp(6), y, w - dp(6), y, slatPaint);
+                }
+            }
+        };
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(14));
         gLp.bottomMargin = dp(6);
         dialFrame.addView(grilleBar, gLp);
 
@@ -1898,6 +1910,45 @@ public class ZahedBackgroundAudioService extends Service {
         dialBg.setCornerRadius(dp(10));
         dialBg.setStroke(dp(1), Color.parseColor("#99D8B058"));
         dialBox.setBackground(dialBg);
+
+        // Glowing Backlit Analog Frequency Scale + Ruby Tuning Needle (1:1 matching in-app Vintage Radio)
+        final int activeDialSlot = Math.max(0, nativeAudioIndex);
+        View analogScale = new View(this) {
+            private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint needlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float w = getWidth();
+                float h = getHeight();
+                tickPaint.setColor(Color.parseColor("#88FDE68A"));
+                tickPaint.setStrokeWidth(Math.max(1f, dp(1)));
+                float baseY = h - dp(4);
+                canvas.drawLine(dp(6), baseY, w - dp(6), baseY, tickPaint);
+                int ticks = 24;
+                for (int i = 0; i <= ticks; i++) {
+                    float x = dp(8) + ((w - dp(16)) * i) / ticks;
+                    float th = (i % 4 == 0) ? dp(8) : dp(4);
+                    canvas.drawLine(x, baseY, x, baseY - th, tickPaint);
+                }
+                labelPaint.setColor(Color.parseColor("#CCF5DA8B"));
+                labelPaint.setTextSize(dp(8));
+                labelPaint.setTypeface(Typeface.MONOSPACE);
+                String[] marks = new String[]{ "88", "94", "98.2", "104", "108" };
+                for (int m = 0; m < marks.length; m++) {
+                    float x = dp(8) + ((w - dp(26)) * m) / (marks.length - 1);
+                    canvas.drawText(marks[m], x, dp(9), labelPaint);
+                }
+                float needleRatio = 0.16f + ((activeDialSlot % 7) * 0.11f);
+                float nx = dp(8) + (w - dp(16)) * Math.min(0.92f, needleRatio);
+                needlePaint.setColor(Color.parseColor("#EF4444"));
+                needlePaint.setStrokeWidth(dp(2));
+                canvas.drawLine(nx, dp(2), nx, h - dp(1), needlePaint);
+            }
+        };
+        LinearLayout.LayoutParams scaleLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22));
+        scaleLp.bottomMargin = dp(4);
+        dialBox.addView(analogScale, scaleLp);
 
         radioFreqView = new TextView(this);
         radioFreqView.setText(getCurrentAudioStatusLine());
@@ -2387,31 +2438,99 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         card.addView(navRow);
 
-        // EMERALD-GREEN ORNATE DOUBLE-BORDERED MADINAH MUSHAF PAGE SHELL
-        LinearLayout emeraldFrame = new LinearLayout(this);
-        emeraldFrame.setOrientation(LinearLayout.VERTICAL);
-        emeraldFrame.setPadding(dp(6), dp(6), dp(6), dp(6));
-        GradientDrawable outerEmeraldBg = new GradientDrawable();
-        outerEmeraldBg.setCornerRadius(dp(10));
-        outerEmeraldBg.setColor(Color.parseColor(mushafNightMode ? "#114A31" : "#1D7F54"));
-        outerEmeraldBg.setStroke(dp(2), Color.parseColor(mushafNightMode ? "#34A874" : "#0D442B"));
-        emeraldFrame.setBackground(outerEmeraldBg);
+        // EMERALD-GREEN ORNATE MADINAH ARABESQUE FILIGREE MUSHAF PAGE SHELL (1:1 matching in-app Floating Mushaf!)
+        final boolean nightFrame = mushafNightMode;
+        FrameLayout emeraldFrame = new FrameLayout(this) {
+            private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint diamondPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint pearlPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                float w = getWidth();
+                float h = getHeight();
+                fillPaint.setStyle(Paint.Style.FILL);
+                fillPaint.setColor(Color.parseColor(nightFrame ? "#114A31" : "#1B7A50"));
+                canvas.drawRoundRect(new RectF(0, 0, w, h), dp(10), dp(10), fillPaint);
+
+                strokePaint.setStyle(Paint.Style.STROKE);
+                strokePaint.setColor(Color.parseColor(nightFrame ? "#08291B" : "#0D442B"));
+                strokePaint.setStrokeWidth(dp(2));
+                canvas.drawRoundRect(new RectF(dp(1), dp(1), w - dp(1), h - dp(1)), dp(9), dp(9), strokePaint);
+
+                // Repeating Emerald Madinah Arabesque Diamond Filigree Motifs along all 4 sides
+                diamondPaint.setStyle(Paint.Style.STROKE);
+                diamondPaint.setColor(Color.parseColor(nightFrame ? "#89DDB3" : "#D3F4E1"));
+                diamondPaint.setStrokeWidth(Math.max(1.2f, dp(1)));
+                pearlPaint.setStyle(Paint.Style.FILL);
+                pearlPaint.setColor(Color.parseColor(nightFrame ? "#63C294" : "#EBF7F0"));
+                float step = dp(14);
+                float half = dp(4);
+                float margin = dp(6);
+                for (float x = step * 0.7f; x < w - step * 0.5f; x += step) {
+                    drawDiamondMotif(canvas, x, margin, half, diamondPaint, pearlPaint);
+                    drawDiamondMotif(canvas, x, h - margin, half, diamondPaint, pearlPaint);
+                }
+                for (float y = step * 0.7f; y < h - step * 0.5f; y += step) {
+                    drawDiamondMotif(canvas, margin, y, half, diamondPaint, pearlPaint);
+                    drawDiamondMotif(canvas, w - margin, y, half, diamondPaint, pearlPaint);
+                }
+            }
+            private void drawDiamondMotif(Canvas c, float cx, float cy, float r, Paint sp, Paint pp) {
+                Path p = new Path();
+                p.moveTo(cx, cy - r);
+                p.lineTo(cx + r, cy);
+                p.lineTo(cx, cy + r);
+                p.lineTo(cx - r, cy);
+                p.close();
+                c.drawPath(p, sp);
+                c.drawCircle(cx, cy, Math.max(1.2f, r * 0.28f), pp);
+            }
+        };
+        emeraldFrame.setWillNotDraw(false);
+        emeraldFrame.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout.LayoutParams efLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            mushafExpanded ? 0 : dp(220),
+            mushafExpanded ? 0 : dp(228),
             mushafExpanded ? 1f : 0f
         );
         emeraldFrame.setLayoutParams(efLp);
 
-        ScrollView scroll = new ScrollView(this);
+        LinearLayout innerPageCol = new LinearLayout(this);
+        innerPageCol.setOrientation(LinearLayout.VERTICAL);
+        innerPageCol.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         GradientDrawable paperBg = new GradientDrawable();
         paperBg.setCornerRadius(dp(6));
         paperBg.setColor(Color.parseColor(mushafNightMode ? "#0D1E17" : "#F4F2EB"));
         paperBg.setStroke(dp(2), Color.parseColor(mushafNightMode ? "#34A874" : "#135739"));
-        scroll.setBackground(paperBg);
+        innerPageCol.setBackground(paperBg);
+        innerPageCol.setLayoutParams(new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        // Top Ornate Madinah Cartouche Header Strip inside paper (matching in-app Floating Mushaf!)
+        TextView topCartouche = new TextView(this);
+        topCartouche.setText("۞  " + cachedName + "  •  المصحف الشريف  ۞");
+        topCartouche.setTextColor(Color.parseColor(mushafNightMode ? "#8ADAB2" : "#115336"));
+        topCartouche.setTextSize(10.5f);
+        topCartouche.setTypeface(null, Typeface.BOLD);
+        topCartouche.setGravity(Gravity.CENTER);
+        topCartouche.setPadding(dp(8), dp(5), dp(8), dp(5));
+        GradientDrawable topCartBg = new GradientDrawable();
+        topCartBg.setColor(Color.parseColor(mushafNightMode ? "#1A34A874" : "#1A1B7A50"));
+        topCartouche.setBackground(topCartBg);
+        innerPageCol.addView(topCartouche, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        ScrollView scroll = new ScrollView(this);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.MATCH_PARENT
+            0,
+            1f
         );
         scroll.setLayoutParams(scrollLp);
 
@@ -2419,11 +2538,26 @@ public class ZahedBackgroundAudioService extends Service {
         mushafBodyView.setTextColor(Color.parseColor(mushafNightMode ? "#F2ECDD" : "#121814"));
         mushafBodyView.setTextSize(getMushafFontSpFromPct());
         mushafBodyView.setLineSpacing(dp(7), 1.25f);
-        mushafBodyView.setPadding(dp(14), dp(12), dp(14), dp(14));
+        mushafBodyView.setPadding(dp(14), dp(10), dp(14), dp(12));
         mushafBodyView.setTextDirection(View.TEXT_DIRECTION_RTL);
         mushafBodyView.setText("جارٍ تحميل آيات السورة...");
         scroll.addView(mushafBodyView);
-        emeraldFrame.addView(scroll);
+        innerPageCol.addView(scroll);
+
+        // Bottom Madinah Emerald Number Cartouche Badge
+        TextView bottomCartouche = new TextView(this);
+        bottomCartouche.setText("﴿ سورة رقم " + mushafSurahNum + " ﴾");
+        bottomCartouche.setTextColor(Color.parseColor(mushafNightMode ? "#A7E3C3" : "#115336"));
+        bottomCartouche.setTextSize(10f);
+        bottomCartouche.setTypeface(null, Typeface.BOLD);
+        bottomCartouche.setGravity(Gravity.CENTER);
+        bottomCartouche.setPadding(dp(8), dp(3), dp(8), dp(4));
+        innerPageCol.addView(bottomCartouche, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        emeraldFrame.addView(innerPageCol);
         card.addView(emeraldFrame);
 
         // Reciters Horizontal Picker Strip (User's Favorites ★ + 5 Permanent Core Reciters)

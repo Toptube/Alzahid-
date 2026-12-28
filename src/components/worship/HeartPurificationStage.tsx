@@ -30,13 +30,13 @@ import {
   type WaterDropVoice,
 } from '../../lib/worshipAudioEngine';
 
-const BASE_ASSETS_URL = `${import.meta.env.BASE_URL}assets/worship/heart-purification/`;
+import { resolvePublicAssetUrl } from '../../lib/publicAssetUrl';
 
 export const HEART_PURIFICATION_ASSETS = {
-  cloud: `${BASE_ASSETS_URL}cloud-mercy.webp`,
-  heartBlack: `${BASE_ASSETS_URL}heart-black.webp`,
-  heartSilver: `${BASE_ASSETS_URL}heart-silver.webp`,
-  heartGold: `${BASE_ASSETS_URL}heart-gold.webp`,
+  cloud: resolvePublicAssetUrl('assets/worship/heart-purification/cloud-mercy.webp'),
+  heartBlack: resolvePublicAssetUrl('assets/worship/heart-purification/heart-black.webp'),
+  heartSilver: resolvePublicAssetUrl('assets/worship/heart-purification/heart-silver.webp'),
+  heartGold: resolvePublicAssetUrl('assets/worship/heart-purification/heart-gold.webp'),
 } as const;
 
 /** Shared timing constants (ms) so visual physics and real audio stay locked to the exact millisecond */
@@ -985,6 +985,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           <motion.img
             src={HEART_PURIFICATION_ASSETS.cloud}
             alt={isAr ? 'غيمة الرحمة — اللهم تب علينا لنتوب' : 'Cloud of Mercy'}
+            loading="eager"
+            decoding="sync"
             draggable={false}
             animate={cloudPulseControls}
             className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,61,46,0.12)] transition-[filter] duration-500 will-change-transform"
@@ -1187,6 +1189,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 <img
                   src={HEART_PURIFICATION_ASSETS.heartBlack}
                   alt=""
+                  loading="eager"
+                  decoding="sync"
                   draggable={false}
                   className="absolute inset-0 w-full h-full object-contain pointer-events-none"
                 />
@@ -1195,6 +1199,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 <img
                   src={HEART_PURIFICATION_ASSETS.heartSilver}
                   alt=""
+                  loading="eager"
+                  decoding="sync"
                   draggable={false}
                   style={silverLayerStyle}
                   className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-[opacity] duration-500"
@@ -1204,6 +1210,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
                 <img
                   src={HEART_PURIFICATION_ASSETS.heartGold}
                   alt=""
+                  loading="eager"
+                  decoding="sync"
                   draggable={false}
                   style={goldLayerStyle}
                   className="absolute inset-0 w-full h-full object-contain pointer-events-none transition-[opacity] duration-500"

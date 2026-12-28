@@ -7,6 +7,7 @@
  */
 
 import { claimExclusiveAudio, releaseAudioOwner } from './globalAudioCoordinator';
+import { resolvePublicAssetUrl } from './publicAssetUrl';
 
 export type AdhanVoiceId =
   | 'refaat'
@@ -390,7 +391,7 @@ export type BeadSoundVoice = 'wood' | 'crystal' | 'amber';
 export type WaterDropVoice = 'cavern' | 'deep' | 'dew';
 export type HeartbeatVoice = 'natural' | 'deep' | 'gentle';
 
-const HEART_AUDIO_BASE = `${import.meta.env.BASE_URL}assets/audio/`;
+const HEART_AUDIO_BASE = resolvePublicAssetUrl('assets/audio/');
 
 const REAL_BEAD_VOICE_URLS: Record<BeadSoundVoice, string> = {
   wood: `${HEART_AUDIO_BASE}bead-wood.mp3?v=5`,

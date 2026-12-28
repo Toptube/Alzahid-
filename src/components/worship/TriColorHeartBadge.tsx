@@ -1,11 +1,10 @@
 import React from 'react';
-
-const BASE_ASSETS_URL = `${import.meta.env.BASE_URL}assets/worship/heart-purification/`;
+import { resolvePublicAssetUrl } from '../../lib/publicAssetUrl';
 
 const HEART_BADGE_ASSETS = {
-  heartBlack: `${BASE_ASSETS_URL}heart-black.webp`,
-  heartSilver: `${BASE_ASSETS_URL}heart-silver.webp`,
-  heartGold: `${BASE_ASSETS_URL}heart-gold.webp`,
+  heartBlack: resolvePublicAssetUrl('assets/worship/heart-purification/heart-black.webp'),
+  heartSilver: resolvePublicAssetUrl('assets/worship/heart-purification/heart-silver.webp'),
+  heartGold: resolvePublicAssetUrl('assets/worship/heart-purification/heart-gold.webp'),
 } as const;
 
 const TASBIH_RING_BEADS: Array<{ cx: number; cy: number }> = Array.from({ length: 14 }, (_, i) => {

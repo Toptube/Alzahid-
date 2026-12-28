@@ -1454,6 +1454,40 @@ export const HomePage: React.FC = () => {
           </ul>
         </div>
       </section>
+
+      {/* =====================================================================
+          7. ABOUT THE AUTHOR («عن المؤلف»)
+          ===================================================================== */}
+      <section
+        aria-labelledby="about-author-heading"
+        className="pt-8 border-t border-[var(--border-hairline)]"
+      >
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center">
+          <div className="md:col-span-5 bg-[#0a3f4a]">
+            <img
+              src={`${(import.meta.env.BASE_URL || '/').startsWith('/') ? (import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`) : '/'}og-image.jpg`}
+              alt={isAr ? 'موسوعة الزاهد الإسلامية — عن المؤلف' : 'Al-Zahid Islamic Encyclopedia — About the Author'}
+              width={1200}
+              height={630}
+              loading="lazy"
+              className="w-full h-full object-cover aspect-[1200/630]"
+            />
+          </div>
+          <div className="md:col-span-7 p-6 sm:p-7 space-y-2.5">
+            <h2
+              id="about-author-heading"
+              className="font-editorial text-xl sm:text-2xl font-bold text-[var(--text-primary)]"
+            >
+              {isAr ? 'عن المؤلف' : 'About the Author'}
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+              {isAr
+                ? 'أعدّها وطوّرها المهندس حسام بسيوني — مؤسس موسوعة الزاهد الإسلامية — لتكون مرجعاً معرفياً إسلامياً موثّقاً يجمع بين القرآن والسنة والعلوم الشرعية بتجربة رقمية هادئة وميسّرة.'
+                : 'Founded and developed by Engineer Hossam Bassiouni as a verified Islamic knowledge encyclopedia uniting the Holy Quran, Sunnah, and classical scholarship in a serene, accessible digital experience.'}
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

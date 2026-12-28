@@ -14,6 +14,9 @@ on:
       - 'scripts/prepare-android-apk.mjs'
       - 'scripts/android-version.mjs'
       - 'capacitor.config.json'
+      - 'public/pwa-192x192.png'
+      - 'public/pwa-512x512.png'
+      - 'public/icon-512-maskable.png'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
