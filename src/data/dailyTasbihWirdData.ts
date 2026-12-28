@@ -399,7 +399,7 @@ export interface TasbihLocaleStrings {
 
 export const TASBIH_UI_STRINGS: Record<AppLocale, TasbihLocaleStrings> = {
   ar: {
-    pageTitle: 'ورد التسابيح اليومي',
+    pageTitle: 'السبحة',
     pageSubtitle: 'موسوعة الزاهد',
     prevBtn: 'السابق',
     nextBtn: 'التالي',
@@ -468,7 +468,7 @@ export const TASBIH_UI_STRINGS: Record<AppLocale, TasbihLocaleStrings> = {
     },
   },
   en: {
-    pageTitle: 'Daily Tasbih Wird',
+    pageTitle: 'Tasbih',
     pageSubtitle: 'Al-Zahid Encyclopedia',
     prevBtn: 'Previous',
     nextBtn: 'Next',

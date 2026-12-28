@@ -5,6 +5,7 @@ import {
   BookOpen,
   Clock,
   Headphones,
+  HeartPulse,
   History,
   MoonStar,
   Pause,
@@ -91,6 +92,47 @@ function readDailyWirdSnapshot(): DailyWirdSnapshot {
   return { pagesReadToday: 0, dailyGoalPages: 20, lastPage };
 }
 
+const TASBIH_WIRD_KEY = 'zahed_tasbih_wird_v3';
+const MINI_TASBIH_KEY = 'zahed_mini_tasbih_v1';
+
+interface DailyTasbihSnapshot {
+  todayTotal: number;
+  dailyGoal: number;
+  floatingTotal: number;
+}
+
+function readDailyTasbihSnapshot(): DailyTasbihSnapshot {
+  const today = new Date().toISOString().slice(0, 10);
+  let mainToday = 0;
+  let floatingTotal = 0;
+  try {
+    const raw = localStorage.getItem(TASBIH_WIRD_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<{ day: string; todayTotal: number }>;
+      if (!parsed.day || parsed.day === today) {
+        mainToday = Math.max(0, Number(parsed.todayTotal) || 0);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const rawMini = localStorage.getItem(MINI_TASBIH_KEY);
+    if (rawMini) {
+      const parsedMini = JSON.parse(rawMini) as Partial<{ total: number }>;
+      floatingTotal = Math.max(0, Number(parsedMini.total) || 0);
+    }
+  } catch {
+    // ignore
+  }
+  const combinedToday = mainToday > 0 ? mainToday : floatingTotal;
+  return {
+    todayTotal: combinedToday,
+    dailyGoal: 100,
+    floatingTotal,
+  };
+}
+
 const PRAYER_TITLES: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', { ar: string; en: string }> = {
   fajr: { ar: 'الفجر', en: 'Fajr' },
   dhuhr: { ar: 'الظهر', en: 'Dhuhr' },
@@ -120,6 +162,9 @@ export const DailyFaithModal: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [nowTick, setNowTick] = useState(() => new Date());
   const [wird, setWird] = useState<DailyWirdSnapshot>(() => readDailyWirdSnapshot());
+  const [tasbihStats, setTasbihStats] = useState<DailyTasbihSnapshot>(() =>
+    readDailyTasbihSnapshot()
+  );
   const [recentItems, setRecentItems] = useState<ReadingProgressItem[]>([]);
   const [worshipAudio, setWorshipAudio] = useState<WorshipAudioUiState>({
     activeKind: null,
@@ -132,6 +177,7 @@ export const DailyFaithModal: React.FC = () => {
         .__zahedPendingDailyFaithOpen;
       setNowTick(new Date());
       setWird(readDailyWirdSnapshot());
+      setTasbihStats(readDailyTasbihSnapshot());
       setOpen(true);
     };
     const win = window as unknown as { __zahedPendingDailyFaithOpen?: boolean };
@@ -146,16 +192,21 @@ export const DailyFaithModal: React.FC = () => {
     if (!open) return;
     const unsubProgress = subscribeReadingProgress(setRecentItems);
     const unsubWorship = subscribeWorshipAudioState(setWorshipAudio);
+    const syncTasbih = () => setTasbihStats(readDailyTasbihSnapshot());
     const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('zahed-tasbih-updated', syncTasbih);
+    window.addEventListener('storage', syncTasbih);
     return () => {
       unsubProgress();
       unsubWorship();
       window.clearInterval(timer);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('zahed-tasbih-updated', syncTasbih);
+      window.removeEventListener('storage', syncTasbih);
     };
   }, [open]);
 
@@ -207,6 +258,10 @@ export const DailyFaithModal: React.FC = () => {
   const wirdPct = Math.min(
     100,
     Math.round((wird.pagesReadToday / Math.max(1, wird.dailyGoalPages)) * 100)
+  );
+  const tasbihPct = Math.min(
+    100,
+    Math.round((tasbihStats.todayTotal / Math.max(1, tasbihStats.dailyGoal)) * 100)
   );
   const hourNow = nowTick.getHours();
   const isMorningPeriod = hourNow >= 4 && hourNow < 15;
@@ -369,6 +424,53 @@ export const DailyFaithModal: React.FC = () => {
                 className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{isAr ? 'افتح المصحف الآن' : 'Open Mushaf'}</span>
+                <DirArrow className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 2B. Daily Tasbih Live Progress */}
+          <div className="p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#7A5208] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
+                <HeartPulse className="w-3.5 h-3.5" />
+                <span>{isAr ? 'إنجاز السبحة اليومي' : "Today's Tasbih Progress"}</span>
+              </span>
+              <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                {isAr
+                  ? `${formatDigits(tasbihStats.todayTotal, true)} / ${formatDigits(tasbihStats.dailyGoal, true)} تسبيحة`
+                  : `${tasbihStats.todayTotal} / ${tasbihStats.dailyGoal}`}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0F5132] to-[#C8A24A] dark:from-emerald-400 dark:to-[#F0D27A] transition-all duration-300"
+                style={{ width: `${tasbihPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                {isAr
+                  ? `المنجز ${formatDigits(tasbihPct, true)}٪${
+                      tasbihStats.floatingTotal > 0
+                        ? ` · السبحة العائمة: ${formatDigits(tasbihStats.floatingTotal, true)}`
+                        : ''
+                    }`
+                  : `${tasbihPct}% completed${
+                      tasbihStats.floatingTotal > 0
+                        ? ` · Floating: ${tasbihStats.floatingTotal}`
+                        : ''
+                    }`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                }}
+                className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{isAr ? 'افتح السبحة' : 'Open Tasbih'}</span>
                 <DirArrow className="w-3.5 h-3.5" />
               </button>
             </div>

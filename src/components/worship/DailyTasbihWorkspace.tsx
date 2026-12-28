@@ -732,6 +732,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
           target: activeTarget,
         })
       );
+      window.dispatchEvent(new CustomEvent('zahed-tasbih-updated'));
     } catch {
       // ignore quota errors
     }
@@ -1625,10 +1626,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
 
-          {/* Center Proportional Mosque Dome Plaque — reflects Istighfar Wird when active */}
+          {/* Center Proportional Mosque Dome Plaque — unified clean "السبحة" title */}
           <div className="min-w-0 flex justify-center">
             <OrnateSanctuaryCartouche
-              title={activeIsIstighfar ? compactHeaderCopy.istighfarPageTitle : ui.pageTitle}
+              title={isAr ? 'السبحة' : 'Tasbih'}
               isDark={isDark}
             />
           </div>
@@ -2095,6 +2096,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
             {tasbihVisualMode === 'heart' ? (
               <HeartPurificationStage
                 key="heart-purification-stage"
+                dhikrId={activeItem?.id || 'default'}
+                isIstighfar={activeIsIstighfar}
+                dhikrCloudLabel={(displayDhikrText || '').trim() || 'سبحان الله'}
                 currentCount={activeCount}
                 targetCount={activeTarget}
                 remaining={remaining}

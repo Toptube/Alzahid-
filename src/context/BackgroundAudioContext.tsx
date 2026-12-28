@@ -40,9 +40,15 @@ export interface BackgroundRadioTrack {
   subtitleEn?: string;
   streamUrls: string[];
   isLive?: boolean;
+  /** Called automatically when a non-live track finishes (Rare Recitations / Adhkar auto-advance) */
+  onTrackEnded?: () => void;
+  /** Optional OS MediaSession next/prev track handlers */
+  onNextTrack?: () => void;
+  onPrevTrack?: () => void;
 }
 
 export type SleepTimerMode = 'off' | '15' | '30' | '45' | '60' | 'end_of_surah';
+export type QuranRepeatMode = 'continuous' | 'repeat_surah';
 
 interface BackgroundAudioContextValue {
   track: BackgroundQuranTrack | null;
@@ -50,6 +56,7 @@ interface BackgroundAudioContextValue {
   isPlaying: boolean;
   isLoading: boolean;
   autoContinue: boolean;
+  repeatMode: QuranRepeatMode;
   currentTime: number;
   duration: number;
   errorMsg: string | null;
@@ -57,6 +64,8 @@ interface BackgroundAudioContextValue {
   sleepRemainingSec: number | null;
   setSleepTimer: (mode: SleepTimerMode) => void;
   setAutoContinue: (next: boolean) => void;
+  setRepeatMode: (mode: QuranRepeatMode) => void;
+  toggleRepeatMode: () => void;
   startTrack: (track: BackgroundQuranTrack) => void;
   startRadioTrack: (radio: BackgroundRadioTrack) => void;
   togglePlayPause: () => void;
@@ -111,6 +120,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [autoContinue, setAutoContinue] = useState(true);
+  const [repeatMode, setRepeatModeState] = useState<QuranRepeatMode>('continuous');
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -120,6 +130,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   const trackRef = useRef<BackgroundQuranTrack | null>(null);
   const radioTrackRef = useRef<BackgroundRadioTrack | null>(null);
   const autoContinueRef = useRef<boolean>(true);
+  const repeatModeRef = useRef<QuranRepeatMode>('continuous');
   const sleepModeRef = useRef<SleepTimerMode>('off');
   const candidatesRef = useRef<string[]>([]);
   const candidateIdxRef = useRef<number>(0);
@@ -135,6 +146,19 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   useEffect(() => {
     autoContinueRef.current = autoContinue;
   }, [autoContinue]);
+
+  const setRepeatMode = useCallback((mode: QuranRepeatMode) => {
+    setRepeatModeState(mode);
+    repeatModeRef.current = mode;
+  }, []);
+
+  const toggleRepeatMode = useCallback(() => {
+    setRepeatModeState((prev) => {
+      const next: QuranRepeatMode = prev === 'repeat_surah' ? 'continuous' : 'repeat_surah';
+      repeatModeRef.current = next;
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     sleepModeRef.current = sleepTimerMode;
@@ -432,6 +456,8 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
           setIsPlaying(false);
         },
         onStop: stopAndClose,
+        onPreviousTrack: radioTrack.onPrevTrack,
+        onNextTrack: radioTrack.onNextTrack,
       });
     }
   }, [track, radioTrack, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
@@ -458,6 +484,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         isPlaying,
         isLoading,
         autoContinue,
+        repeatMode,
         currentTime,
         duration,
         errorMsg,
@@ -465,6 +492,8 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         sleepRemainingSec,
         setSleepTimer,
         setAutoContinue,
+        setRepeatMode,
+        toggleRepeatMode,
         startTrack: (t) => void loadAndPlayTrack(t),
         startRadioTrack: (r) => void loadAndPlayRadio(r),
         togglePlayPause,
@@ -523,7 +552,19 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
             if (audioRef.current) audioRef.current.volume = 1;
             return;
           }
-          if (autoContinueRef.current) {
+          if (radioTrackRef.current && !radioTrackRef.current.isLive && radioTrackRef.current.onTrackEnded) {
+            radioTrackRef.current.onTrackEnded();
+            return;
+          }
+          if (trackRef.current && repeatModeRef.current === 'repeat_surah' && audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current
+              .play()
+              .then(() => setIsPlaying(true))
+              .catch(() => setIsPlaying(false));
+            return;
+          }
+          if (autoContinueRef.current && trackRef.current) {
             stepSurah(1);
           } else {
             setIsPlaying(false);

@@ -25,6 +25,7 @@ import {
   type FiqhDailyChapter,
   type FiqhDailyModuleId,
 } from '../../data/fiqhDailyEncyclopediaData';
+import { FIQH_SUNNAH_BOOKS, FIQH_VOLUMES } from '../../data/fiqhSunnahData';
 import { VERIFIED_FATWAS } from '../../data/verifiedFatwasData';
 import { formatDigits } from '../../lib/arabicDigits';
 import type { SpeechSegment } from '../../lib/offlineSpeechService';
@@ -468,6 +469,112 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const lastFiqhProgress = useMemo(() => getSectionReadingProgress('fiqh'), [view]);
+  const [hubSearchQuery, setHubSearchQuery] = useState('');
+  const [sunnahTargetChapterId, setSunnahTargetChapterId] = useState<string | undefined>(undefined);
+
+  const fiqhSunnahTotalChapters = useMemo(
+    () => FIQH_SUNNAH_BOOKS.reduce((sum, b) => sum + b.chapters.length, 0),
+    []
+  );
+
+  const unifiedHubSearchHits = useMemo(() => {
+    const q = hubSearchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const results: Array<{
+      id: string;
+      badgeAr: string;
+      badgeEn: string;
+      titleAr: string;
+      titleEn: string;
+      summaryAr: string;
+      summaryEn: string;
+      onOpen: () => void;
+    }> = [];
+
+    // 1. Fiqh al-Sunnah chapters
+    for (const book of FIQH_SUNNAH_BOOKS) {
+      for (const ch of book.chapters) {
+        const hay = [
+          book.titleAr,
+          book.titleEn,
+          ch.titleAr,
+          ch.titleEn,
+          ch.summaryAr,
+          ch.summaryEn,
+          ...ch.keywords,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (hay.includes(q)) {
+          results.push({
+            id: `sunnah-${ch.id}`,
+            badgeAr: `فقه السنة · ${book.titleAr}`,
+            badgeEn: `Fiqh al-Sunnah · ${book.titleEn}`,
+            titleAr: ch.titleAr,
+            titleEn: ch.titleEn,
+            summaryAr: ch.summaryAr,
+            summaryEn: ch.summaryEn,
+            onOpen: () => {
+              setSunnahTargetChapterId(ch.id);
+              navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' });
+            },
+          });
+        }
+        if (results.length >= 6) break;
+      }
+      if (results.length >= 6) break;
+    }
+
+    // 2. Daily Muslim Fiqh chapters
+    for (const ch of FIQH_DAILY_CHAPTERS) {
+      const hay = [
+        ch.title.ar,
+        ch.title.en,
+        ch.subtitleAr,
+        ch.subtitleEn,
+        ch.editorialSummaryAr,
+        ...ch.keywords,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (hay.includes(q)) {
+        results.push({
+          id: `daily-${ch.id}`,
+          badgeAr: 'فقه المسلم المعاصر',
+          badgeEn: 'Daily Muslim Fiqh',
+          titleAr: ch.title.ar,
+          titleEn: ch.title.en,
+          summaryAr: ch.subtitleAr,
+          summaryEn: ch.subtitleEn,
+          onOpen: () => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: ch.id }),
+        });
+      }
+      if (results.length >= 10) break;
+    }
+
+    // 3. Verified Fatwas
+    for (const f of VERIFIED_FATWAS) {
+      const hay = [f.questionAr, f.questionEn, f.rulingSummaryAr, f.rulingSummaryEn]
+        .join(' ')
+        .toLowerCase();
+      if (hay.includes(q)) {
+        results.push({
+          id: `fatwa-${f.id}`,
+          badgeAr: 'فتاوى موثّقة',
+          badgeEn: 'Verified Fatwas',
+          titleAr: f.questionAr,
+          titleEn: f.questionEn,
+          summaryAr: f.rulingSummaryAr,
+          summaryEn: f.rulingSummaryEn,
+          onOpen: () =>
+            navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'verified-fatwas' }),
+        });
+      }
+      if (results.length >= 14) break;
+    }
+
+    return results;
+  }, [hubSearchQuery, navigate]);
 
   // Smooth scroll to top whenever moving between Hub, Module List, or Dedicated Topic Reader
   useEffect(() => {
@@ -655,9 +762,14 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         id: 'fiqh_sunnah',
         title: ui.moduleSunnahTitle,
         desc: ui.moduleSunnahDesc,
-        meta: isAr ? '٣ مجلدات · اختبار تفاعلي' : '3 Volumes · Interactive Quiz',
+        meta: isAr
+          ? `${formatDigits(FIQH_VOLUMES.length, true)} مجلدات · ${formatDigits(FIQH_SUNNAH_BOOKS.length, true)} كتاباً · ${formatDigits(fiqhSunnahTotalChapters, true)} باباً`
+          : `${FIQH_VOLUMES.length} Volumes · ${FIQH_SUNNAH_BOOKS.length} Books · ${fiqhSunnahTotalChapters} Chapters`,
         icon: BookOpenCheck,
-        onClick: () => navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' }),
+        onClick: () => {
+          setSunnahTargetChapterId(undefined);
+          navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'fiqh-sunnah' });
+        },
       },
       {
         id: 'kitab_al_umm',
@@ -691,14 +803,83 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         <ContinueReadingBanner sectionId="fiqh" />
 
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-6">
-          <div className="space-y-2 max-w-3xl">
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
-              {ui.hubHeading}
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
-              {ui.hubSubheading}
-            </p>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-3xl">
+              <h2 className="font-editorial text-[24px] sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-[1.45]">
+                {ui.hubHeading}
+              </h2>
+              <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
+                {ui.hubSubheading}
+              </p>
+            </div>
+
+            {/* Unified Live Search directly on main /fiqh Hub */}
+            <div className="relative w-full lg:w-96 shrink-0">
+              <Search
+                className="w-4 h-4 text-[var(--text-secondary)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={hubSearchQuery}
+                onChange={(e) => setHubSearchQuery(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'ابحث في فقه السنة والأحكام اليومية والفتاوى الموثّقة...'
+                    : 'Search Fiqh al-Sunnah, daily rulings & verified fatwas...'
+                }
+                className="w-full min-h-[44px] ps-10 pe-3.5 py-2 rounded-xl border border-[#C8A24A]/55 bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/75 focus:outline-none focus:border-[var(--zahed-gold)]"
+              />
+            </div>
           </div>
+
+          {/* Instant Unified /fiqh Hub Search Results */}
+          {hubSearchQuery.trim().length > 0 && (
+            <div className="rounded-2xl border border-[#C8A24A]/45 bg-[var(--bg-canvas)]/80 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
+                  {isAr
+                    ? `نتائج البحث الشامل في الفقه (${formatDigits(unifiedHubSearchHits.length, true)})`
+                    : `Fiqh Search Results (${unifiedHubSearchHits.length})`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHubSearchQuery('')}
+                  className="text-[13px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer"
+                >
+                  {isAr ? 'مسح البحث' : 'Clear'}
+                </button>
+              </div>
+              {unifiedHubSearchHits.length === 0 ? (
+                <p className="text-sm text-[var(--text-secondary)] py-2">
+                  {isAr
+                    ? 'لا توجد نتائج مطابقة لعبارة البحث في الفقه والفتاوى.'
+                    : 'No matching Fiqh rulings or fatwas found.'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {unifiedHubSearchHits.map((hit) => (
+                    <button
+                      key={hit.id}
+                      type="button"
+                      onClick={hit.onOpen}
+                      className="text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-3.5 transition-colors cursor-pointer space-y-1"
+                    >
+                      <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A] truncate">
+                        {isAr ? hit.badgeAr : hit.badgeEn}
+                      </div>
+                      <div className="font-editorial text-[15px] font-bold text-[var(--text-primary)] leading-snug">
+                        {isAr ? hit.titleAr : hit.titleEn}
+                      </div>
+                      <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2">
+                        {isAr ? hit.summaryAr : hit.summaryEn}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {hubSections.map((sec) => {
@@ -715,7 +896,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                       <span className="w-10 h-10 rounded-xl bg-[var(--zahed-petrol)]/10 dark:bg-[var(--zahed-gold)]/15 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
                         <IconComp className="w-5 h-5" />
                       </span>
-                      <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums">
+                      <span className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A] tabular-nums">
                         {sec.meta}
                       </span>
                     </div>
@@ -790,10 +971,12 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
 
   if (view.kind === 'fiqh_sunnah') {
     return (
-      <div className="space-y-4">
-        {renderStandaloneBackBar(ui.moduleSunnahTitle)}
-        <FiqhSunnahWorkspace initialMode={view.initialMode} />
-      </div>
+      <FiqhSunnahWorkspace
+        initialMode={view.initialMode}
+        initialChapterId={sunnahTargetChapterId}
+        onBackToHub={goToFiqhHub}
+        onGoHome={() => navigate({ view: 'home' })}
+      />
     );
   }
 
@@ -1172,8 +1355,9 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         </button>
       </nav>
 
-      {/* Dedicated Full-Width Topic Reader */}
+      {/* Dedicated Focused Editorial Topic Reader (max-w-700px · 18px / 1.8 · 24px / 1.55 title) */}
       <article className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-8 space-y-6 shadow-xs">
+        <div className="max-w-[700px] mx-auto space-y-6">
         {/* TOP ACTION TOOLBAR — STANDARD 2-ROW LAYOUT (ROW 1: LISTEN + COPY, ROW 2: SINGLE-LINE IMAGE · PDF · STUDIO) */}
         <EditorialActionToolbar
           speechId={`fiqh_chapter_${activeChapter.id}_${locale}`}
@@ -1197,17 +1381,17 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
 
         {/* Chapter Title & Subtitle */}
         <header className="space-y-2 border-b border-[var(--border-hairline)] pb-4">
-          <div className="text-xs font-bold text-[var(--accent-secondary)]">
+          <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
             {parentModuleTitle} ·{' '}
             {isAr
               ? `الباب ${formatDigits(currentIdx + 1, true)} من ${formatDigits(parentModChapters.length, true)}`
               : `Chapter ${currentIdx + 1} of ${parentModChapters.length}`}
           </div>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
+          <h2 className="font-editorial text-[24px] sm:text-[26px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-[1.55]">
             {activeChapter.title[locale] ||
               (isAr ? activeChapter.title.ar : activeChapter.title.en)}
           </h2>
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+          <p className="text-[17px] sm:text-[18px] text-[var(--text-secondary)] leading-[1.8]">
             {isAr
               ? activeChapter.subtitleAr
               : activeChapter.summaryByLocale[locale] || activeChapter.subtitleEn}
@@ -1221,7 +1405,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
               <BookOpen className="w-5 h-5 shrink-0" />
               <span>{ui.layer1Title}</span>
             </h3>
-            <span className="text-xs font-semibold text-[var(--accent-secondary)]">
+            <span className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
               {ui.layer1Badge}
             </span>
           </div>
@@ -1230,21 +1414,21 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
             {activeChapter.quranEvidences.map((q) => (
               <div
                 key={`${q.surah}_${q.ayah}`}
-                className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2.5"
+                className="rounded-2xl border border-[#C8A24A]/55 bg-[#FBF6E8] dark:bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2.5"
               >
                 <div
                   dir="rtl"
-                  className="font-scripture text-xl sm:text-2xl leading-[2.1] text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] font-semibold"
+                  className="font-scripture text-[21px] sm:text-2xl leading-[2.1] text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] font-semibold"
                 >
                   ﴿{q.arabicText}﴾
                 </div>
                 {!isAr && (
-                  <p className="text-sm text-[var(--text-secondary)] italic leading-relaxed">
+                  <p className="text-[16px] text-[var(--text-secondary)] italic leading-[1.8]">
                     “{q.translationEn}”
                   </p>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                  <span className="font-bold text-[var(--accent-secondary)] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px]">
+                  <span className="font-bold text-[#7A5208] dark:text-[#F0D27A] tabular-nums">
                     {isAr
                       ? `${q.surahNameAr} · الآية ${formatDigits(q.ayah, true)}${
                           q.endAyah ? `–${formatDigits(q.endAyah, true)}` : ''
@@ -1292,7 +1476,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
           </div>
 
           <div className="rounded-2xl border border-emerald-600/25 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
               <span className="font-bold text-emerald-900 dark:text-emerald-300">
                 {isAr
                   ? `من السنّة النبوية الصحيحة — ${activeChapter.hadithEvidence.narratorAr}`
@@ -1308,15 +1492,15 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
               dir={isAr ? 'rtl' : 'ltr'}
               className={
                 isAr
-                  ? 'font-editorial text-base sm:text-lg leading-[2] text-[var(--text-primary)]'
-                  : 'text-sm sm:text-base leading-relaxed text-[var(--text-primary)]'
+                  ? 'font-editorial text-[18px] leading-[1.85] text-[var(--text-primary)]'
+                  : 'text-[17px] sm:text-[18px] leading-[1.8] text-[var(--text-primary)]'
               }
             >
               {isAr
                 ? activeChapter.hadithEvidence.arabicText
                 : activeChapter.hadithEvidence.translationEn}
             </p>
-            <div className="text-xs font-semibold text-[var(--text-muted)]">
+            <div className="text-[13px] font-semibold text-[var(--text-secondary)]">
               {isAr
                 ? `التخريج والمصدر: ${activeChapter.hadithEvidence.sourceAr}`
                 : `Citation: ${activeChapter.hadithEvidence.sourceEn}`}
@@ -1328,12 +1512,12 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         <section className="space-y-4 pt-3 border-t border-[var(--border-hairline)]">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Scale className="w-5 h-5 text-[var(--zahed-gold)] shrink-0" />
+              <Scale className="w-5 h-5 text-[#7A5208] dark:text-[#F0D27A] shrink-0" />
               <span>
                 {isAr ? activeChapter.rulingTitleAr : activeChapter.rulingTitleEn}
               </span>
             </h3>
-            <span className="text-xs font-semibold text-[var(--accent-secondary)]">
+            <span className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
               {ui.layer2Badge}
             </span>
           </div>
@@ -1342,24 +1526,24 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
             {activeChapter.steps.map((step, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-1.5"
+                className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2"
               >
-                <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                <h4 className="font-editorial text-[19px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-[1.55]">
                   {isAr ? step.titleAr : step.titleEn}
                 </h4>
-                <p className="text-sm sm:text-base text-[var(--text-primary)] leading-[1.95]">
+                <p className="text-[18px] text-[var(--text-primary)] leading-[1.8]">
                   {isAr ? step.detailAr : step.detailEn}
                 </p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/70 p-4 space-y-1">
-            <div className="text-xs font-bold text-[var(--accent-secondary)] flex items-center gap-1.5">
+          <div className="rounded-2xl border border-[#C8A24A]/55 bg-[#FBF6E8] dark:bg-[var(--bg-canvas)]/70 p-4 space-y-1.5">
+            <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A] flex items-center gap-1.5">
               <Compass className="w-4 h-4 shrink-0" />
               <span>{ui.madhhabLabel}</span>
             </div>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-[16px] text-[var(--text-primary)] leading-[1.8]">
               {isAr ? activeChapter.madhhabNoteAr : activeChapter.madhhabNoteEn}
             </p>
           </div>
@@ -1369,31 +1553,31 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
         <section className="space-y-3.5 pt-3 border-t border-[var(--border-hairline)]">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               <span>{ui.layer3Title}</span>
             </h3>
-            <span className="text-xs font-semibold text-[var(--accent-secondary)]">
+            <span className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
               {ui.layer3Badge}
             </span>
           </div>
 
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-4">
-            <p className="text-sm sm:text-base text-[var(--text-primary)] leading-[1.95]">
+            <p className="text-[18px] text-[var(--text-primary)] leading-[1.8]">
               {isAr ? activeChapter.editorialSummaryAr : activeChapter.editorialSummaryEn}
             </p>
 
-            <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
-              <div className="text-xs font-bold text-amber-800 dark:text-amber-300">
+            <div className="space-y-2.5 pt-2 border-t border-[var(--border-hairline)]">
+              <div className="text-[13px] font-bold text-[#7A5208] dark:text-amber-300">
                 {ui.mistakesHeading}
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {(isAr ? activeChapter.commonMistakesAr : activeChapter.commonMistakesEn).map(
                   (m, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
+                      className="flex items-start gap-2.5 text-[16px] sm:text-[17px] text-[var(--text-primary)] leading-[1.75]"
                     >
-                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-1" />
+                      <AlertCircle className="w-4 h-4 text-[#7A5208] dark:text-amber-400 shrink-0 mt-1.5" />
                       <span>{m}</span>
                     </li>
                   )
@@ -1417,7 +1601,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                       navigate({ view: 'encyclopedia', slug: 'fiqh', branchId: 'traveler-fiqh' });
                     }
                   }}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Calculator className="w-4 h-4" />
                   <span>
@@ -1437,14 +1621,14 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
 
         {/* Verified References */}
         <footer className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
-          <div className="text-xs font-bold text-[var(--accent-secondary)]">
+          <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A]">
             {ui.referencesHeading}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {activeChapter.references.map((ref, idx) => (
               <div
                 key={idx}
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-xs space-y-0.5"
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 text-[13px] space-y-0.5"
               >
                 <div className="font-bold text-[var(--text-primary)]">
                   {isAr ? ref.bookAr : ref.bookEn}
@@ -1456,6 +1640,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
             ))}
           </div>
         </footer>
+        </div>
       </article>
     </div>
   );

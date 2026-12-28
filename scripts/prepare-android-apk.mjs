@@ -287,10 +287,14 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Handler;
@@ -301,6 +305,11 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -314,6 +323,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import androidx.core.app.NotificationCompat;
 import java.io.BufferedReader;
@@ -451,11 +461,15 @@ public class ZahedBackgroundAudioService extends Service {
     private int tasbihTotal = 0;
     private int tasbihDhikrIdx = 0;
     private boolean tasbihHeartMode = true;
+    private int tasbihBeadStyleIdx = 0; // 0 = emerald, 1 = amber, 2 = ruby
     private TextView tasbihDhikrView;
     private TextView tasbihCountView;
     private TextView tasbihTotalView;
     private TextView tasbihIconView;
     private FrameLayout tasbihMainBtnView;
+    private NativeEcgMonitorView tasbihEcgView;
+    private NativeBeadsArcView tasbihBeadsView;
+    private LinearLayout tasbihBeadSwatchesRow;
     private TextView tasbihModeHeartTab;
     private TextView tasbihModeBeadTab;
 
@@ -468,6 +482,9 @@ public class ZahedBackgroundAudioService extends Service {
     private TextView radioTitleView;
     private TextView radioFreqView;
     private TextView radioPlayBtnView;
+    private SeekBar radioSeekBar;
+    private TextView radioTimeView;
+    private boolean radioUserSeeking = false;
 
     // External Floating Mini Mushaf state (True Fullscreen Expand/Shrink + Pen 100% Font Zoom + Favorites + 5 Core Reciters)
     private static final String[] MUSHAF_CORE_RECITER_NAMES = new String[]{
@@ -490,13 +507,22 @@ public class ZahedBackgroundAudioService extends Service {
     private boolean mushafExpanded = false;
     private boolean mushafNightMode = false;
     private boolean radioExpanded = false;
+    private boolean mushafRepeatSurah = false;
     private int mushafFontScalePct = 100;
     private int mushafReciterIdx = 0;
+    private boolean nativePlayingMushaf = false;
     private TextView mushafHeaderTitleView;
+    private TextView mushafTopCartoucheView;
+    private TextView mushafBottomCartoucheView;
+    private ScrollView mushafScrollView;
     private TextView mushafBodyView;
     private TextView mushafFontPctView;
     private TextView mushafPlayBtnView;
+    private TextView mushafRepeatBtnView;
     private LinearLayout mushafReciterStripView;
+    private String mushafRawText = "";
+    private final List<int[]> mushafAyahRanges = new ArrayList<>();
+    private int lastHighlightedMushafAyahIdx = -1;
 
     private boolean dockedOnLeft = false;
     private float savedYRatio = 0.72f;
@@ -515,6 +541,24 @@ public class ZahedBackgroundAudioService extends Service {
         if ("radio".equals(activeSubCardKind) && !radioExpanded && subCardRoot != null && nativePlayerPlaying) {
             closeCapsuleAndMenu();
             applyIdleDockState();
+        }
+    };
+    private final Runnable mushafAyahTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            updateNativeMushafAyahHighlight();
+            if (nativePlayingMushaf && nativePlayerPlaying && "mushaf".equals(activeSubCardKind)) {
+                mainHandler.postDelayed(this, 450L);
+            }
+        }
+    };
+    private final Runnable radioSeekTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            updateNativeRadioSeekUi();
+            if (!nativePlayingMushaf && nativePlayerPlaying && "radio".equals(activeSubCardKind) && (nativeAudioMode == 1 || nativeAudioMode == 2)) {
+                mainHandler.postDelayed(this, 500L);
+            }
         }
     };
     private final Runnable hideDhikrRunnable = this::dismissGentleDhikrToast;
@@ -848,6 +892,10 @@ public class ZahedBackgroundAudioService extends Service {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private float dp(float value) {
+        return value * getResources().getDisplayMetrics().density;
     }
 
     private void vibrateLight() {
@@ -1536,7 +1584,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** NATIVE FLOATING TASBIH OVERLAY — Works directly over ANY app with Heart Mode + Beads Mode! */
+    /** NATIVE FLOATING TASBIH OVERLAY — 1:1 Parity with Web: ECG Heartbeat Monitor + Lub-Dub Sound & Interactive 3D Gemstone Misbaha Beads! */
     private void openNativeTasbihCard() {
         if (windowManager == null) return;
         mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
@@ -1547,6 +1595,7 @@ public class ZahedBackgroundAudioService extends Service {
         tasbihTotal = prefs.getInt("native_tasbih_total", 0);
         tasbihDhikrIdx = prefs.getInt("native_tasbih_dhikr_idx", 0) % TASBIH_DHIKR_LIST.length;
         tasbihHeartMode = prefs.getBoolean("native_tasbih_heart_mode", true);
+        tasbihBeadStyleIdx = prefs.getInt("native_tasbih_bead_style", 0) % 3;
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -1584,7 +1633,7 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         card.addView(topRow);
 
-        // Mode Switcher Row: Heart Mode vs Beads Mode
+        // Mode Switcher Row: Heart Mode (ECG) vs Beads Mode (3D Gemstone Arc)
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -1596,12 +1645,12 @@ public class ZahedBackgroundAudioService extends Service {
         modeRowLp.bottomMargin = dp(8);
         modeRow.setLayoutParams(modeRowLp);
 
-        tasbihModeHeartTab = makeModeTabBtn("♥ نظام القلب", tasbihHeartMode, "#D4AF37", "#071E22", () -> {
+        tasbihModeHeartTab = makeModeTabBtn("♥ رسم القلب", tasbihHeartMode, "#D4AF37", "#071E22", () -> {
             tasbihHeartMode = true;
             getPrefs().edit().putBoolean("native_tasbih_heart_mode", true).commit();
             updateNativeTasbihUi();
         });
-        tasbihModeBeadTab = makeModeTabBtn("📿 نظام السبحة", !tasbihHeartMode, "#059669", "#FFFFFF", () -> {
+        tasbihModeBeadTab = makeModeTabBtn("📿 خرزات السبحة", !tasbihHeartMode, "#059669", "#FFFFFF", () -> {
             tasbihHeartMode = false;
             getPrefs().edit().putBoolean("native_tasbih_heart_mode", false).commit();
             updateNativeTasbihUi();
@@ -1613,7 +1662,7 @@ public class ZahedBackgroundAudioService extends Service {
         // Tap-to-Cycle Dhikr Phrase Banner
         tasbihDhikrView = new TextView(this);
         tasbihDhikrView.setTextColor(Color.parseColor("#FAF6EE"));
-        tasbihDhikrView.setTextSize(14f);
+        tasbihDhikrView.setTextSize(13.5f);
         tasbihDhikrView.setTypeface(null, Typeface.BOLD);
         tasbihDhikrView.setGravity(Gravity.CENTER);
         tasbihDhikrView.setPadding(dp(10), dp(7), dp(10), dp(7));
@@ -1634,38 +1683,17 @@ public class ZahedBackgroundAudioService extends Service {
         });
         card.addView(tasbihDhikrView);
 
-        // Big Tactile Circular Tasbih / Heart Tap Button
-        int btnSize = dp(112);
-        FrameLayout tapCircle = new FrameLayout(this);
-        LinearLayout.LayoutParams tapLp = new LinearLayout.LayoutParams(btnSize, btnSize);
-        tapLp.gravity = Gravity.CENTER_HORIZONTAL;
-        tapLp.topMargin = dp(12);
-        tapLp.bottomMargin = dp(10);
-        tapCircle.setLayoutParams(tapLp);
-
-        LinearLayout innerStack = new LinearLayout(this);
-        innerStack.setOrientation(LinearLayout.VERTICAL);
-        innerStack.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+        // Shared Interactive Stage Container (switches between ECG Heartbeat Monitor & 3D Gemstone Misbaha Arc)
+        FrameLayout stageBox = new FrameLayout(this);
+        LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(136)
         );
-        innerLp.gravity = Gravity.CENTER;
+        stageLp.topMargin = dp(10);
+        stageLp.bottomMargin = dp(8);
+        stageBox.setLayoutParams(stageLp);
 
-        tasbihIconView = new TextView(this);
-        tasbihIconView.setTextSize(28f);
-        tasbihIconView.setGravity(Gravity.CENTER);
-        innerStack.addView(tasbihIconView);
-
-        tasbihCountView = new TextView(this);
-        tasbihCountView.setTextColor(Color.parseColor("#FAF6EE"));
-        tasbihCountView.setTextSize(17f);
-        tasbihCountView.setTypeface(null, Typeface.BOLD);
-        tasbihCountView.setGravity(Gravity.CENTER);
-        innerStack.addView(tasbihCountView);
-
-        tapCircle.addView(innerStack, innerLp);
-        tapCircle.setOnClickListener(v -> {
+        Runnable handleTap = () -> {
             tasbihCount += 1;
             tasbihTotal += 1;
             if (tasbihCount > 33) {
@@ -1675,14 +1703,87 @@ public class ZahedBackgroundAudioService extends Service {
                 .putInt("native_tasbih_count", tasbihCount)
                 .putInt("native_tasbih_total", tasbihTotal)
                 .commit();
-            vibrateLight();
-            tapCircle.animate().scaleX(0.92f).scaleY(0.92f).setDuration(65L).withEndAction(() ->
-                tapCircle.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
+            if (tasbihHeartMode) {
+                vibrateDoubleBeat();
+                playNativeLubDubSound();
+                if (tasbihEcgView != null) {
+                    tasbihEcgView.triggerBeat(tasbihCount);
+                }
+            } else {
+                vibrateLight();
+                playNativeBeadClickSound();
+                if (tasbihBeadsView != null) {
+                    tasbihBeadsView.advanceBead(tasbihCount, tasbihBeadStyleIdx);
+                }
+            }
+            stageBox.animate().scaleX(0.97f).scaleY(0.97f).setDuration(60L).withEndAction(() ->
+                stageBox.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
             ).start();
             updateNativeTasbihUi();
-        });
-        tasbihMainBtnView = tapCircle;
-        card.addView(tapCircle);
+        };
+
+        // 1. Live ECG Heartbeat Monitor View
+        tasbihEcgView = new NativeEcgMonitorView(this);
+        tasbihEcgView.setClickable(true);
+        tasbihEcgView.setOnClickListener(v -> handleTap.run());
+        stageBox.addView(tasbihEcgView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        // 2. Interactive 3D Gemstone Misbaha Bead Arc View
+        tasbihBeadsView = new NativeBeadsArcView(this);
+        tasbihBeadsView.setClickable(true);
+        tasbihBeadsView.setOnClickListener(v -> handleTap.run());
+        stageBox.addView(tasbihBeadsView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        tasbihMainBtnView = stageBox;
+        card.addView(stageBox);
+
+        // Bead Gemstone Swatch Selector (visible in Beads Mode — matching Web: زمرد / كهرمان / عقيق)
+        tasbihBeadSwatchesRow = new LinearLayout(this);
+        tasbihBeadSwatchesRow.setOrientation(LinearLayout.HORIZONTAL);
+        tasbihBeadSwatchesRow.setGravity(Gravity.CENTER);
+        tasbihBeadSwatchesRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        swLp.bottomMargin = dp(8);
+        tasbihBeadSwatchesRow.setLayoutParams(swLp);
+
+        String[] gemNames = new String[]{ "زمرد", "كهرمان", "عقيق" };
+        String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48" };
+        for (int g = 0; g < gemNames.length; g++) {
+            final int gIdx = g;
+            TextView chip = new TextView(this);
+            chip.setText("● " + gemNames[g]);
+            chip.setTextSize(10.5f);
+            chip.setTypeface(null, Typeface.BOLD);
+            chip.setTextColor(Color.parseColor("#FAF6EE"));
+            chip.setPadding(dp(9), dp(4), dp(9), dp(4));
+            GradientDrawable cBg = new GradientDrawable();
+            cBg.setCornerRadius(dp(99));
+            cBg.setColor(Color.parseColor("#1FFFFFFF"));
+            cBg.setStroke(dp(1), Color.parseColor(gemColors[g]));
+            chip.setBackground(cBg);
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            cLp.setMargins(dp(4), 0, dp(4), 0);
+            chip.setLayoutParams(cLp);
+            chip.setOnClickListener(v -> {
+                tasbihBeadStyleIdx = gIdx;
+                getPrefs().edit().putInt("native_tasbih_bead_style", gIdx).commit();
+                updateNativeTasbihUi();
+            });
+            tasbihBeadSwatchesRow.addView(chip);
+        }
+        card.addView(tasbihBeadSwatchesRow);
 
         // Bottom Row: Total count + Reset
         LinearLayout bottomRow = new LinearLayout(this);
@@ -1721,29 +1822,29 @@ public class ZahedBackgroundAudioService extends Service {
         if (tasbihDhikrView != null) {
             tasbihDhikrView.setText(TASBIH_DHIKR_LIST[Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length] + " ↻");
         }
-        if (tasbihCountView != null) {
-            tasbihCountView.setText(tasbihCount + " / 33");
-        }
         if (tasbihTotalView != null) {
             tasbihTotalView.setText("إجمالي التسبيح: " + tasbihTotal);
         }
-        if (tasbihIconView != null) {
-            tasbihIconView.setText(tasbihHeartMode ? "♥" : "📿");
-            int heartColor = tasbihHeartMode
-                ? (tasbihCount >= 33 ? Color.parseColor("#FDE68A") : tasbihCount >= 20 ? Color.parseColor("#F59E0B") : tasbihCount >= 10 ? Color.parseColor("#FB7185") : Color.parseColor("#E11D48"))
-                : Color.parseColor("#F2D68A");
-            tasbihIconView.setTextColor(heartColor);
+        if (tasbihEcgView != null) {
+            tasbihEcgView.setVisibility(tasbihHeartMode ? View.VISIBLE : View.GONE);
+            tasbihEcgView.setCountState(tasbihCount);
         }
-        if (tasbihMainBtnView != null) {
-            GradientDrawable circleBg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                tasbihHeartMode
-                    ? new int[]{ Color.parseColor("#1B4D3E"), Color.parseColor("#0B2C2D") }
-                    : new int[]{ Color.parseColor("#0F5132"), Color.parseColor("#07261C") }
-            );
-            circleBg.setShape(GradientDrawable.OVAL);
-            circleBg.setStroke(dp(3), Color.parseColor(tasbihCount >= 33 ? "#34D399" : "#D4AF37"));
-            tasbihMainBtnView.setBackground(circleBg);
+        if (tasbihBeadsView != null) {
+            tasbihBeadsView.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
+            tasbihBeadsView.setBeadState(tasbihCount, tasbihBeadStyleIdx);
+        }
+        if (tasbihBeadSwatchesRow != null) {
+            tasbihBeadSwatchesRow.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
+            String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48" };
+            for (int i = 0; i < tasbihBeadSwatchesRow.getChildCount(); i++) {
+                View child = tasbihBeadSwatchesRow.getChildAt(i);
+                GradientDrawable cBg = new GradientDrawable();
+                cBg.setCornerRadius(dp(99));
+                boolean active = i == tasbihBeadStyleIdx;
+                cBg.setColor(Color.parseColor(active ? "#44D4AF37" : "#16FFFFFF"));
+                cBg.setStroke(dp(active ? 2 : 1), Color.parseColor(active ? "#FDE68A" : gemColors[i % gemColors.length]));
+                child.setBackground(cBg);
+            }
         }
         if (tasbihModeHeartTab != null) {
             GradientDrawable bg = new GradientDrawable();
@@ -1977,6 +2078,74 @@ public class ZahedBackgroundAudioService extends Service {
         controls.addView(radioPlayBtnView);
         controls.addView(nextBtn);
         dialBox.addView(controls);
+
+        // Interactive Audio Seek Bar & Live mm:ss Clock for Non-Live Tracks (Rare Recitations & Adhkar)
+        if (nativeAudioMode == 1 || nativeAudioMode == 2) {
+            LinearLayout seekWrap = new LinearLayout(this);
+            seekWrap.setOrientation(LinearLayout.VERTICAL);
+            seekWrap.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            sLp.topMargin = dp(6);
+            seekWrap.setLayoutParams(sLp);
+
+            radioSeekBar = new SeekBar(this);
+            radioSeekBar.setMax(1000);
+            radioSeekBar.setProgress(0);
+            radioSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                    if (fromUser && radioTimeView != null && nativePlayer != null) {
+                        try {
+                            int dur = nativePlayer.getDuration();
+                            if (dur > 0) {
+                                int targetMs = (int) ((progress / 1000.0) * dur);
+                                radioTimeView.setText(formatDurationMs(targetMs) + " / " + formatDurationMs(dur));
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                @Override
+                public void onStartTrackingTouch(SeekBar sb) {
+                    radioUserSeeking = true;
+                    mainHandler.removeCallbacks(audioAutoCollapseRunnable);
+                }
+                @Override
+                public void onStopTrackingTouch(SeekBar sb) {
+                    radioUserSeeking = false;
+                    if (nativePlayer != null && !nativePlayingMushaf) {
+                        try {
+                            int dur = nativePlayer.getDuration();
+                            if (dur > 0) {
+                                int targetMs = (int) ((sb.getProgress() / 1000.0) * dur);
+                                nativePlayer.seekTo(targetMs);
+                                updateNativeRadioSeekUi();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            });
+            seekWrap.addView(radioSeekBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ));
+
+            radioTimeView = new TextView(this);
+            radioTimeView.setText("00:00 / 00:00");
+            radioTimeView.setTextColor(Color.parseColor("#EED99D"));
+            radioTimeView.setTextSize(10f);
+            radioTimeView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            radioTimeView.setGravity(Gravity.CENTER);
+            seekWrap.addView(radioTimeView);
+
+            dialBox.addView(seekWrap);
+            startNativeRadioSeekTicker();
+        }
+
         dialFrame.addView(dialBox);
         card.addView(dialFrame);
 
@@ -2363,6 +2532,9 @@ public class ZahedBackgroundAudioService extends Service {
             mushafSurahNum = mushafSurahNum <= 1 ? 114 : mushafSurahNum - 1;
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
             loadSurahIntoNativeMushaf(mushafSurahNum);
+            if (nativePlayingMushaf && nativePlayerPlaying) {
+                playCurrentNativeMushafSurah();
+            }
         }));
 
         // Unified Oval Pill Font Zoom Capsule: [ − | ✎ 100% | + ]
@@ -2435,6 +2607,9 @@ public class ZahedBackgroundAudioService extends Service {
             mushafSurahNum = mushafSurahNum >= 114 ? 1 : mushafSurahNum + 1;
             getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
             loadSurahIntoNativeMushaf(mushafSurahNum);
+            if (nativePlayingMushaf && nativePlayerPlaying) {
+                playCurrentNativeMushafSurah();
+            }
         }));
         card.addView(navRow);
 
@@ -2511,28 +2686,28 @@ public class ZahedBackgroundAudioService extends Service {
         ));
 
         // Top Ornate Madinah Cartouche Header Strip inside paper (matching in-app Floating Mushaf!)
-        TextView topCartouche = new TextView(this);
-        topCartouche.setText("۞  " + cachedName + "  •  المصحف الشريف  ۞");
-        topCartouche.setTextColor(Color.parseColor(mushafNightMode ? "#8ADAB2" : "#115336"));
-        topCartouche.setTextSize(10.5f);
-        topCartouche.setTypeface(null, Typeface.BOLD);
-        topCartouche.setGravity(Gravity.CENTER);
-        topCartouche.setPadding(dp(8), dp(5), dp(8), dp(5));
+        mushafTopCartoucheView = new TextView(this);
+        mushafTopCartoucheView.setText("۞  " + cachedName + "  •  المصحف الشريف  ۞");
+        mushafTopCartoucheView.setTextColor(Color.parseColor(mushafNightMode ? "#8ADAB2" : "#115336"));
+        mushafTopCartoucheView.setTextSize(10.5f);
+        mushafTopCartoucheView.setTypeface(null, Typeface.BOLD);
+        mushafTopCartoucheView.setGravity(Gravity.CENTER);
+        mushafTopCartoucheView.setPadding(dp(8), dp(5), dp(8), dp(5));
         GradientDrawable topCartBg = new GradientDrawable();
         topCartBg.setColor(Color.parseColor(mushafNightMode ? "#1A34A874" : "#1A1B7A50"));
-        topCartouche.setBackground(topCartBg);
-        innerPageCol.addView(topCartouche, new LinearLayout.LayoutParams(
+        mushafTopCartoucheView.setBackground(topCartBg);
+        innerPageCol.addView(mushafTopCartoucheView, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        ScrollView scroll = new ScrollView(this);
+        mushafScrollView = new ScrollView(this);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             0,
             1f
         );
-        scroll.setLayoutParams(scrollLp);
+        mushafScrollView.setLayoutParams(scrollLp);
 
         mushafBodyView = new TextView(this);
         mushafBodyView.setTextColor(Color.parseColor(mushafNightMode ? "#F2ECDD" : "#121814"));
@@ -2541,18 +2716,18 @@ public class ZahedBackgroundAudioService extends Service {
         mushafBodyView.setPadding(dp(14), dp(10), dp(14), dp(12));
         mushafBodyView.setTextDirection(View.TEXT_DIRECTION_RTL);
         mushafBodyView.setText("جارٍ تحميل آيات السورة...");
-        scroll.addView(mushafBodyView);
-        innerPageCol.addView(scroll);
+        mushafScrollView.addView(mushafBodyView);
+        innerPageCol.addView(mushafScrollView);
 
-        // Bottom Madinah Emerald Number Cartouche Badge
-        TextView bottomCartouche = new TextView(this);
-        bottomCartouche.setText("﴿ سورة رقم " + mushafSurahNum + " ﴾");
-        bottomCartouche.setTextColor(Color.parseColor(mushafNightMode ? "#A7E3C3" : "#115336"));
-        bottomCartouche.setTextSize(10f);
-        bottomCartouche.setTypeface(null, Typeface.BOLD);
-        bottomCartouche.setGravity(Gravity.CENTER);
-        bottomCartouche.setPadding(dp(8), dp(3), dp(8), dp(4));
-        innerPageCol.addView(bottomCartouche, new LinearLayout.LayoutParams(
+        // Bottom Madinah Emerald Number Cartouche Badge (also shows live Active Ayah while reciting!)
+        mushafBottomCartoucheView = new TextView(this);
+        mushafBottomCartoucheView.setText("﴿ سورة رقم " + mushafSurahNum + " ﴾");
+        mushafBottomCartoucheView.setTextColor(Color.parseColor(mushafNightMode ? "#A7E3C3" : "#115336"));
+        mushafBottomCartoucheView.setTextSize(10f);
+        mushafBottomCartoucheView.setTypeface(null, Typeface.BOLD);
+        mushafBottomCartoucheView.setGravity(Gravity.CENTER);
+        mushafBottomCartoucheView.setPadding(dp(8), dp(3), dp(8), dp(4));
+        innerPageCol.addView(mushafBottomCartoucheView, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ));
@@ -2579,9 +2754,10 @@ public class ZahedBackgroundAudioService extends Service {
         rebuildMushafReciterChips();
         card.addView(reciterScroller);
 
-        // Bottom Audio Bar: Play/Pause Current Surah with selected reciter
+        // Bottom Audio Bar: Play/Pause Current Surah + Continuous / Repeat Surah Toggle (1:1 parity with Web)
         LinearLayout audioRow = new LinearLayout(this);
         audioRow.setOrientation(LinearLayout.HORIZONTAL);
+        audioRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         audioRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2590,6 +2766,7 @@ public class ZahedBackgroundAudioService extends Service {
         aLp.topMargin = dp(7);
         audioRow.setLayoutParams(aLp);
 
+        mushafRepeatSurah = getPrefs().getBoolean("native_mushaf_repeat_surah", false);
         String activeReciterClean = mushafReciterNames.get(mushafReciterIdx).replace("★ ", "");
         mushafPlayBtnView = makeModeTabBtn(
             nativePlayerPlaying ? "❚❚ إيقاف — " + activeReciterClean : "▶ استماع — " + activeReciterClean,
@@ -2599,6 +2776,32 @@ public class ZahedBackgroundAudioService extends Service {
             this::toggleNativeMushafAudio
         );
         audioRow.addView(mushafPlayBtnView);
+
+        mushafRepeatBtnView = new TextView(this);
+        mushafRepeatBtnView.setText(mushafRepeatSurah ? "🔂 تكرار" : "🔁 متواصل");
+        mushafRepeatBtnView.setTextSize(11f);
+        mushafRepeatBtnView.setTypeface(null, Typeface.BOLD);
+        mushafRepeatBtnView.setGravity(Gravity.CENTER);
+        mushafRepeatBtnView.setPadding(dp(10), dp(7), dp(10), dp(7));
+        GradientDrawable repBg = new GradientDrawable();
+        repBg.setCornerRadius(dp(9));
+        repBg.setColor(Color.parseColor(mushafRepeatSurah ? "#D4AF37" : "#1CFFFFFF"));
+        mushafRepeatBtnView.setBackground(repBg);
+        mushafRepeatBtnView.setTextColor(Color.parseColor(mushafRepeatSurah ? "#071E22" : "#FDE68A"));
+        LinearLayout.LayoutParams repLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        repLp.setMarginStart(dp(5));
+        mushafRepeatBtnView.setLayoutParams(repLp);
+        mushafRepeatBtnView.setOnClickListener(v -> {
+            mushafRepeatSurah = !mushafRepeatSurah;
+            getPrefs().edit().putBoolean("native_mushaf_repeat_surah", mushafRepeatSurah).commit();
+            vibrateLight();
+            updateNativeRadioCardUi();
+        });
+        audioRow.addView(mushafRepeatBtnView);
+
         card.addView(audioRow);
 
         attachSubCardOverlay(card, "mushaf");
@@ -2606,14 +2809,25 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void toggleNativeMushafAudio() {
-        if (nativePlayer != null && nativePlayerPlaying) {
+        if (nativePlayer != null && nativePlayerPlaying && nativePlayingMushaf) {
             try {
                 nativePlayer.pause();
                 nativePlayerPlaying = false;
             } catch (Exception ignored) {
             }
+            mainHandler.removeCallbacks(mushafAyahTickRunnable);
             updateNativeRadioCardUi();
             return;
+        }
+        if (nativePlayer != null && !nativePlayerPreparing && nativePlayingMushaf) {
+            try {
+                nativePlayer.start();
+                nativePlayerPlaying = true;
+                updateNativeRadioCardUi();
+                startNativeMushafAyahTicker();
+                return;
+            } catch (Exception ignored) {
+            }
         }
         playCurrentNativeMushafSurah();
     }
@@ -2627,11 +2841,135 @@ public class ZahedBackgroundAudioService extends Service {
         String padded = String.format(java.util.Locale.US, "%03d", mushafSurahNum);
         String primary = mushafReciterServers.get(idx) + padded + ".mp3";
         String fallback = mushafReciterServers.get((idx + 1) % count) + padded + ".mp3";
-        nativeAudioMode = 1;
         stopNativeAudio();
+        nativePlayingMushaf = true;
         nativePlayerPreparing = true;
         updateNativeRadioCardUi();
         startNativePlayerWithFallback(primary, fallback);
+    }
+
+    private void parseMushafAyahRanges(String text) {
+        mushafRawText = text != null ? text : "";
+        mushafAyahRanges.clear();
+        lastHighlightedMushafAyahIdx = -1;
+        if (mushafRawText.isEmpty()) return;
+        int len = mushafRawText.length();
+        int start = 0;
+        int seq = 0;
+        int pos = 0;
+        while (pos < len) {
+            int openMarker = mushafRawText.indexOf("﴿", pos);
+            if (openMarker < 0) break;
+            int closeMarker = mushafRawText.indexOf("﴾", openMarker + 1);
+            if (closeMarker < 0) break;
+            seq++;
+            int ayahNum = seq;
+            try {
+                String digits = mushafRawText.substring(openMarker + 1, closeMarker).trim();
+                ayahNum = Integer.parseInt(digits);
+            } catch (Exception ignored) {
+            }
+            int end = closeMarker + 1;
+            while (start < end && Character.isWhitespace(mushafRawText.charAt(start))) {
+                start++;
+            }
+            if (end > start) {
+                mushafAyahRanges.add(new int[]{start, end, ayahNum});
+            }
+            pos = end;
+            start = end;
+        }
+    }
+
+    private void startNativeMushafAyahTicker() {
+        mainHandler.removeCallbacks(mushafAyahTickRunnable);
+        if (nativePlayingMushaf && nativePlayerPlaying && "mushaf".equals(activeSubCardKind)) {
+            mainHandler.post(mushafAyahTickRunnable);
+        }
+    }
+
+    private void updateNativeMushafAyahHighlight() {
+        if (!nativePlayingMushaf || nativePlayer == null || mushafBodyView == null || mushafAyahRanges.isEmpty()) {
+            return;
+        }
+        int dur = 0;
+        int cur = 0;
+        try {
+            dur = nativePlayer.getDuration();
+            cur = nativePlayer.getCurrentPosition();
+        } catch (Exception ignored) {
+            return;
+        }
+        if (dur <= 0) return;
+
+        double ratio = Math.max(0.0, Math.min(0.9999, (double) cur / (double) dur));
+        boolean hasBasmalah = mushafSurahNum != 1 && mushafSurahNum != 9;
+        double basmalahWeight = hasBasmalah ? 36.0 : 0.0;
+        double totalWeight = basmalahWeight;
+        for (int[] r : mushafAyahRanges) {
+            totalWeight += Math.max(12.0, (r[1] - r[0]) + 6.0);
+        }
+        if (totalWeight <= 0.0) return;
+
+        int activeIdx = mushafAyahRanges.size() - 1;
+        double cursor = basmalahWeight;
+        for (int i = 0; i < mushafAyahRanges.size(); i++) {
+            int[] r = mushafAyahRanges.get(i);
+            cursor += Math.max(12.0, (r[1] - r[0]) + 6.0);
+            if (ratio < (cursor / totalWeight)) {
+                activeIdx = i;
+                break;
+            }
+        }
+
+        if (activeIdx == lastHighlightedMushafAyahIdx) return;
+        lastHighlightedMushafAyahIdx = activeIdx;
+
+        int[] range = mushafAyahRanges.get(activeIdx);
+        int start = Math.max(0, Math.min(range[0], mushafRawText.length()));
+        int end = Math.max(start, Math.min(range[1], mushafRawText.length()));
+        int ayahNum = range[2];
+
+        SpannableStringBuilder ssb = new SpannableStringBuilder(mushafRawText);
+        int hlBg = Color.parseColor(mushafNightMode ? "#4DF5C542" : "#CCF8E7B2");
+        int hlFg = Color.parseColor(mushafNightMode ? "#FFF8DC" : "#0B3322");
+        ssb.setSpan(new BackgroundColorSpan(hlBg), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new ForegroundColorSpan(hlFg), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        mushafBodyView.setText(ssb);
+
+        if (mushafBottomCartoucheView != null) {
+            mushafBottomCartoucheView.setText("﴿ سورة رقم " + mushafSurahNum + "  •  الآية " + ayahNum + " 🔊 ﴾");
+        }
+        if (mushafScrollView != null && mushafBodyView.getLayout() != null) {
+            try {
+                int line = mushafBodyView.getLayout().getLineForOffset(start);
+                int lineTop = mushafBodyView.getLayout().getLineTop(line);
+                int targetY = Math.max(0, lineTop - dp(54));
+                mushafScrollView.smoothScrollTo(0, targetY);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void applyNativeMushafSurahText(int surahNum, String displayName, String versesText) {
+        if (mushafHeaderTitleView != null) {
+            mushafHeaderTitleView.setText(displayName);
+        }
+        if (mushafTopCartoucheView != null) {
+            mushafTopCartoucheView.setText("۞  " + displayName + "  •  المصحف الشريف  ۞");
+        }
+        if (mushafBottomCartoucheView != null) {
+            mushafBottomCartoucheView.setText("﴿ سورة رقم " + surahNum + " ﴾");
+        }
+        parseMushafAyahRanges(versesText);
+        if (mushafBodyView != null) {
+            mushafBodyView.setText(versesText);
+        }
+        if (mushafScrollView != null) {
+            mushafScrollView.scrollTo(0, 0);
+        }
+        startNativeMushafAyahTicker();
     }
 
     private void loadSurahIntoNativeMushaf(final int surahNum) {
@@ -2639,17 +2977,22 @@ public class ZahedBackgroundAudioService extends Service {
         String cachedName = prefs.getString("native_mushaf_name_" + surahNum, "");
         String cachedText = prefs.getString("native_mushaf_text_" + surahNum, "");
         if (!cachedText.isEmpty()) {
-            if (mushafHeaderTitleView != null) {
-                mushafHeaderTitleView.setText(!cachedName.isEmpty() ? cachedName : "سورة رقم " + surahNum);
-            }
-            if (mushafBodyView != null) {
-                mushafBodyView.setText(cachedText);
-            }
+            String title = !cachedName.isEmpty() ? cachedName : "سورة رقم " + surahNum;
+            applyNativeMushafSurahText(surahNum, title, cachedText);
             return;
         }
         if (mushafHeaderTitleView != null) {
             mushafHeaderTitleView.setText("سورة رقم " + surahNum);
         }
+        if (mushafTopCartoucheView != null) {
+            mushafTopCartoucheView.setText("۞  سورة رقم " + surahNum + "  •  المصحف الشريف  ۞");
+        }
+        if (mushafBottomCartoucheView != null) {
+            mushafBottomCartoucheView.setText("﴿ سورة رقم " + surahNum + " ﴾");
+        }
+        mushafRawText = "";
+        mushafAyahRanges.clear();
+        lastHighlightedMushafAyahIdx = -1;
         if (mushafBodyView != null) {
             mushafBodyView.setText("جارٍ تحميل آيات السورة وحفظها للقراءة بدون إنترنت...");
         }
@@ -2690,8 +3033,7 @@ public class ZahedBackgroundAudioService extends Service {
                             .commit();
                         mainHandler.post(() -> {
                             if (mushafSurahNum == surahNum && "mushaf".equals(activeSubCardKind)) {
-                                if (mushafHeaderTitleView != null) mushafHeaderTitleView.setText(finalName);
-                                if (mushafBodyView != null) mushafBodyView.setText(finalVerses);
+                                applyNativeMushafSurahText(surahNum, finalName, finalVerses);
                             }
                         });
                         return;
@@ -2943,6 +3285,7 @@ public class ZahedBackgroundAudioService extends Service {
     private void playCurrentNativeAudio() {
         mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         stopNativeAudio();
+        nativePlayingMushaf = false;
         String[] urls = getActiveAudioUrls();
         int idx = Math.abs(nativeAudioIndex) % urls.length;
         String url = urls[idx];
@@ -2977,24 +3320,74 @@ public class ZahedBackgroundAudioService extends Service {
                 }
                 mainHandler.post(() -> {
                     updateNativeRadioCardUi();
-                    // Automatically fold the Radio/Quran card & tuck the jewel after 2 seconds while audio keeps playing!
-                    scheduleAudioAutoCollapse();
+                    if (nativePlayingMushaf) {
+                        startNativeMushafAyahTicker();
+                    } else {
+                        if (nativeAudioMode == 1 || nativeAudioMode == 2) {
+                            startNativeRadioSeekTicker();
+                        }
+                        // Automatically fold the Radio card & tuck the jewel after 2 seconds while audio keeps playing!
+                        scheduleAudioAutoCollapse();
+                    }
                 });
             });
             mp.setOnCompletionListener(player -> {
                 nativePlayerPlaying = false;
-                mainHandler.post(this::updateNativeRadioCardUi);
+                mainHandler.removeCallbacks(mushafAyahTickRunnable);
+                mainHandler.removeCallbacks(radioSeekTickRunnable);
+                mainHandler.post(() -> {
+                    if (nativePlayingMushaf) {
+                        if (mushafRepeatSurah) {
+                            // Repeat Surah Mode: replay the exact same Surah smoothly from the beginning!
+                            try {
+                                player.seekTo(0);
+                                player.start();
+                                nativePlayerPlaying = true;
+                                lastHighlightedMushafAyahIdx = -1;
+                                updateNativeRadioCardUi();
+                                startNativeMushafAyahTicker();
+                                return;
+                            } catch (Exception ignored) {
+                                playCurrentNativeMushafSurah();
+                                return;
+                            }
+                        }
+                        // Continuous Quran recitation: automatically advance to next Surah & sync Mushaf text!
+                        mushafSurahNum = mushafSurahNum >= 114 ? 1 : mushafSurahNum + 1;
+                        getPrefs().edit().putInt("native_mushaf_surah", mushafSurahNum).commit();
+                        lastHighlightedMushafAyahIdx = -1;
+                        if ("mushaf".equals(activeSubCardKind)) {
+                            loadSurahIntoNativeMushaf(mushafSurahNum);
+                        }
+                        playCurrentNativeMushafSurah();
+                        return;
+                    }
+                    if (nativeAudioMode == 1 || nativeAudioMode == 2) {
+                        // Continuous Rare Recitations & Adhkar: automatically advance to next track!
+                        String[] urls = getActiveAudioUrls();
+                        if (urls.length > 0) {
+                            nativeAudioIndex = (nativeAudioIndex + 1) % urls.length;
+                            playCurrentNativeAudio();
+                            return;
+                        }
+                    }
+                    updateNativeRadioCardUi();
+                });
             });
             mp.setOnErrorListener((player, what, extra) -> {
                 if (fallbackUrl != null && !fallbackUrl.equals(url)) {
                     mainHandler.post(() -> {
+                        boolean keepMushaf = nativePlayingMushaf;
                         stopNativeAudio();
+                        nativePlayingMushaf = keepMushaf;
                         startNativePlayerWithFallback(fallbackUrl, null);
                     });
                     return true;
                 }
                 nativePlayerPreparing = false;
                 nativePlayerPlaying = false;
+                mainHandler.removeCallbacks(mushafAyahTickRunnable);
+                mainHandler.removeCallbacks(radioSeekTickRunnable);
                 mainHandler.post(this::updateNativeRadioCardUi);
                 return true;
             });
@@ -3012,6 +3405,8 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void stopNativeAudio() {
+        mainHandler.removeCallbacks(mushafAyahTickRunnable);
+        mainHandler.removeCallbacks(radioSeekTickRunnable);
         nativePlayerPreparing = false;
         nativePlayerPlaying = false;
         if (nativePlayer != null) {
@@ -3027,15 +3422,60 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
+    private void startNativeRadioSeekTicker() {
+        mainHandler.removeCallbacks(radioSeekTickRunnable);
+        updateNativeRadioSeekUi();
+        if (!nativePlayingMushaf && nativePlayerPlaying && "radio".equals(activeSubCardKind) && (nativeAudioMode == 1 || nativeAudioMode == 2)) {
+            mainHandler.postDelayed(radioSeekTickRunnable, 500L);
+        }
+    }
+
+    private void updateNativeRadioSeekUi() {
+        if (radioSeekBar == null || radioTimeView == null || radioUserSeeking) return;
+        if (nativePlayer == null || nativePlayingMushaf) {
+            radioSeekBar.setProgress(0);
+            radioTimeView.setText("00:00 / 00:00");
+            return;
+        }
+        try {
+            int dur = nativePlayer.getDuration();
+            int pos = nativePlayer.getCurrentPosition();
+            if (dur > 0 && pos >= 0) {
+                int progress = Math.max(0, Math.min(1000, (int) ((pos * 1000L) / dur)));
+                radioSeekBar.setProgress(progress);
+                radioTimeView.setText(formatDurationMs(pos) + " / " + formatDurationMs(dur));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String formatDurationMs(int ms) {
+        int totalSec = Math.max(0, ms / 1000);
+        int mins = totalSec / 60;
+        int secs = totalSec % 60;
+        return String.format(java.util.Locale.US, "%02d:%02d", mins, secs);
+    }
+
     private void updateNativeRadioCardUi() {
         if (radioTitleView != null) radioTitleView.setText(getCurrentAudioTitle());
         if (radioFreqView != null) radioFreqView.setText(getCurrentAudioStatusLine());
-        if (radioPlayBtnView != null) radioPlayBtnView.setText(nativePlayerPlaying ? "❚❚" : "▶");
+        if (radioPlayBtnView != null) radioPlayBtnView.setText((nativePlayerPlaying && !nativePlayingMushaf) ? "❚❚" : "▶");
+        updateNativeRadioSeekUi();
         if (mushafPlayBtnView != null) {
             String activeRecName = (!mushafReciterNames.isEmpty() && mushafReciterIdx >= 0 && mushafReciterIdx < mushafReciterNames.size())
                 ? mushafReciterNames.get(mushafReciterIdx).replace("★ ", "")
                 : "القارئ";
-            mushafPlayBtnView.setText(nativePlayerPreparing ? "جارٍ التشغيل..." : (nativePlayerPlaying ? "❚❚ إيقاف — " + activeRecName : "▶ استماع — " + activeRecName));
+            boolean mushafActive = nativePlayerPlaying && nativePlayingMushaf;
+            boolean mushafPrep = nativePlayerPreparing && nativePlayingMushaf;
+            mushafPlayBtnView.setText(mushafPrep ? "جارٍ التشغيل..." : (mushafActive ? "❚❚ إيقاف — " + activeRecName : "▶ استماع — " + activeRecName));
+        }
+        if (mushafRepeatBtnView != null) {
+            mushafRepeatBtnView.setText(mushafRepeatSurah ? "🔂 تكرار" : "🔁 متواصل");
+            GradientDrawable repBg = new GradientDrawable();
+            repBg.setCornerRadius(dp(9));
+            repBg.setColor(Color.parseColor(mushafRepeatSurah ? "#D4AF37" : "#1CFFFFFF"));
+            mushafRepeatBtnView.setBackground(repBg);
+            mushafRepeatBtnView.setTextColor(Color.parseColor(mushafRepeatSurah ? "#071E22" : "#FDE68A"));
         }
     }
 
@@ -3182,6 +3622,8 @@ public class ZahedBackgroundAudioService extends Service {
 
     private void closeSubCardOnly() {
         mainHandler.removeCallbacks(audioAutoCollapseRunnable);
+        mainHandler.removeCallbacks(mushafAyahTickRunnable);
+        mainHandler.removeCallbacks(radioSeekTickRunnable);
         if (subCardRoot != null && windowManager != null) {
             try {
                 windowManager.removeView(subCardRoot);
@@ -3193,11 +3635,26 @@ public class ZahedBackgroundAudioService extends Service {
         radioTitleView = null;
         radioFreqView = null;
         radioPlayBtnView = null;
+        radioSeekBar = null;
+        radioTimeView = null;
+        radioUserSeeking = false;
+        mushafHeaderTitleView = null;
+        mushafTopCartoucheView = null;
+        mushafBottomCartoucheView = null;
+        mushafScrollView = null;
+        mushafBodyView = null;
+        mushafFontPctView = null;
+        mushafPlayBtnView = null;
+        mushafRepeatBtnView = null;
+        mushafReciterStripView = null;
         tasbihDhikrView = null;
         tasbihCountView = null;
         tasbihTotalView = null;
         tasbihIconView = null;
         tasbihMainBtnView = null;
+        tasbihEcgView = null;
+        tasbihBeadsView = null;
+        tasbihBeadSwatchesRow = null;
         tasbihModeHeartTab = null;
         tasbihModeBeadTab = null;
     }
@@ -3282,6 +3739,347 @@ public class ZahedBackgroundAudioService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private void vibrateDoubleBeat() {
+        try {
+            Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib == null) return;
+            long[] pattern = new long[]{ 0L, 22L, 65L, 34L };
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createWaveform(pattern, -1));
+            } else {
+                vib.vibrate(pattern, -1);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Authentic Organic Lub-Dub Heartbeat PCM synthesizer for Outside-App Native Tasbih */
+    private void playNativeLubDubSound() {
+        new Thread(() -> {
+            AudioTrack track = null;
+            try {
+                int sampleRate = 22050;
+                int totalSamples = (int) (sampleRate * 0.34);
+                short[] pcm = new short[totalSamples];
+                for (int i = 0; i < totalSamples; i++) {
+                    double t = i / (double) sampleRate;
+                    double v = 0.0;
+                    // First thump ("Lub") around 0..110ms, 62Hz
+                    if (t < 0.11) {
+                        double env = Math.sin(Math.PI * Math.min(1.0, t / 0.018)) * Math.exp(-t * 28.0);
+                        v += Math.sin(2.0 * Math.PI * (64.0 - t * 140.0) * t) * env * 0.85;
+                    }
+                    // Second thump ("Dub") around 155ms..280ms, 52Hz
+                    if (t >= 0.155 && t < 0.29) {
+                        double td = t - 0.155;
+                        double env = Math.sin(Math.PI * Math.min(1.0, td / 0.015)) * Math.exp(-td * 32.0);
+                        v += Math.sin(2.0 * Math.PI * (54.0 - td * 120.0) * td) * env * 0.68;
+                    }
+                    pcm[i] = (short) Math.max(-32767, Math.min(32767, v * 29000.0));
+                }
+                track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .build();
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                Thread.sleep(360L);
+            } catch (Exception ignored) {
+            } finally {
+                if (track != null) {
+                    try {
+                        track.stop();
+                        track.release();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }).start();
+    }
+
+    /** Crisp Wooden/Gemstone Misbaha Bead Clack PCM synthesizer for Outside-App Native Tasbih */
+    private void playNativeBeadClickSound() {
+        new Thread(() -> {
+            AudioTrack track = null;
+            try {
+                int sampleRate = 22050;
+                int totalSamples = (int) (sampleRate * 0.065);
+                short[] pcm = new short[totalSamples];
+                for (int i = 0; i < totalSamples; i++) {
+                    double t = i / (double) sampleRate;
+                    double env = Math.exp(-t * 95.0);
+                    double s1 = Math.sin(2.0 * Math.PI * 1180.0 * t);
+                    double s2 = Math.sin(2.0 * Math.PI * 2340.0 * t) * 0.45;
+                    double v = (s1 + s2) * env * 0.72;
+                    pcm[i] = (short) Math.max(-32767, Math.min(32767, v * 28000.0));
+                }
+                track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .build();
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                Thread.sleep(90L);
+            } catch (Exception ignored) {
+            } finally {
+                if (track != null) {
+                    try {
+                        track.stop();
+                        track.release();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }).start();
+    }
+
+    /** Live ECG Heartbeat Monitor Canvas View (1:1 Parity with Web Floating Jewel Heart Mode) */
+    private class NativeEcgMonitorView extends View {
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tracePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint barBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint barFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path ecgPath = new Path();
+        private int countVal = 0;
+        private float pulseAmp = 0.25f;
+        private float sweepPhase = 0f;
+        private ValueAnimator pulseAnim;
+
+        NativeEcgMonitorView(Context ctx) {
+            super(ctx);
+            bgPaint.setColor(Color.parseColor("#041612"));
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setStrokeWidth(dp(1.5f));
+            borderPaint.setColor(Color.parseColor("#88D4AF37"));
+            gridPaint.setColor(Color.parseColor("#1A34D399"));
+            gridPaint.setStrokeWidth(1f);
+            tracePaint.setStyle(Paint.Style.STROKE);
+            tracePaint.setStrokeCap(Paint.Cap.ROUND);
+            tracePaint.setStrokeJoin(Paint.Join.ROUND);
+            tracePaint.setStrokeWidth(dp(2.4f));
+            glowPaint.setStyle(Paint.Style.STROKE);
+            glowPaint.setStrokeWidth(dp(6f));
+            textPaint.setColor(Color.parseColor("#FAF6EE"));
+            textPaint.setTextSize(dp(17));
+            textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            subPaint.setColor(Color.parseColor("#D9CEB8"));
+            subPaint.setTextSize(dp(10));
+            subPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            subPaint.setTextAlign(Paint.Align.CENTER);
+            barBgPaint.setColor(Color.parseColor("#24FFFFFF"));
+            barFillPaint.setColor(Color.parseColor("#D4AF37"));
+        }
+
+        void setCountState(int c) {
+            this.countVal = c;
+            invalidate();
+        }
+
+        void triggerBeat(int c) {
+            this.countVal = c;
+            if (pulseAnim != null) pulseAnim.cancel();
+            pulseAnim = ValueAnimator.ofFloat(1f, 0f);
+            pulseAnim.setDuration(520L);
+            pulseAnim.setInterpolator(new DecelerateInterpolator());
+            pulseAnim.addUpdateListener(a -> {
+                float frac = (float) a.getAnimatedValue();
+                pulseAmp = 0.25f + 0.95f * frac;
+                sweepPhase = 1f - frac;
+                invalidate();
+            });
+            pulseAnim.start();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth();
+            float h = getHeight();
+            RectF box = new RectF(dp(1), dp(1), w - dp(1), h - dp(1));
+            canvas.drawRoundRect(box, dp(16), dp(16), bgPaint);
+            canvas.drawRoundRect(box, dp(16), dp(16), borderPaint);
+
+            // Clinical ECG emerald grid
+            float step = dp(14);
+            for (float gx = step; gx < w; gx += step) {
+                canvas.drawLine(gx, dp(4), gx, h - dp(4), gridPaint);
+            }
+            for (float gy = step; gy < h; gy += step) {
+                canvas.drawLine(dp(4), gy, w - dp(4), gy, gridPaint);
+            }
+
+            // P-QRS-T ECG Heartbeat Waveform
+            float midY = h * 0.44f;
+            float amp = h * 0.26f * pulseAmp;
+            int lineColor = countVal >= 33
+                ? Color.parseColor("#34D399")
+                : (pulseAmp > 0.55f ? Color.parseColor("#FB7185") : Color.parseColor("#F2D68A"));
+            tracePaint.setColor(lineColor);
+            glowPaint.setColor((lineColor & 0x00FFFFFF) | 0x33000000);
+
+            ecgPath.reset();
+            float x0 = dp(12);
+            float usableW = w - dp(24);
+            float[] xs = new float[]{ 0f, 0.20f, 0.26f, 0.31f, 0.36f, 0.41f, 0.46f, 0.52f, 0.60f, 0.68f, 0.76f, 1.0f };
+            float[] ys = new float[]{ 0f, 0f, -0.18f, 0f, 0.16f, -1.0f, 0.36f, 0f, -0.26f, 0f, 0f, 0f };
+            ecgPath.moveTo(x0, midY);
+            for (int i = 1; i < xs.length; i++) {
+                ecgPath.lineTo(x0 + usableW * xs[i], midY + ys[i] * amp);
+            }
+            canvas.drawPath(ecgPath, glowPaint);
+            canvas.drawPath(ecgPath, tracePaint);
+
+            // Live heartbeat dot sweeping along the wave
+            float dotX = x0 + usableW * (0.20f + 0.62f * sweepPhase);
+            Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dotPaint.setColor(Color.parseColor("#FFFFFF"));
+            canvas.drawCircle(dotX, midY, dp(2.8f), dotPaint);
+
+            // Live Count + Prompt + Progress Bar
+            canvas.drawText("♥  " + countVal + " / 33", w * 0.5f, h * 0.76f, textPaint);
+            canvas.drawText("اضغط للنبض والذكر", w * 0.5f, h * 0.89f, subPaint);
+
+            float barMargin = dp(20);
+            float barY = h - dp(8);
+            float barW = w - barMargin * 2f;
+            float fillRatio = Math.min(1f, countVal / 33f);
+            canvas.drawRoundRect(new RectF(barMargin, barY, barMargin + barW, barY + dp(4)), dp(2), dp(2), barBgPaint);
+            canvas.drawRoundRect(new RectF(barMargin, barY, barMargin + barW * fillRatio, barY + dp(4)), dp(2), dp(2), barFillPaint);
+        }
+    }
+
+    /** Interactive 3D Gemstone Misbaha Bead Arc View (1:1 Parity with Web Floating Jewel Beads Mode) */
+    private class NativeBeadsArcView extends View {
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cordPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint beadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint specPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path cordPath = new Path();
+        private int countVal = 0;
+        private int styleIdx = 0;
+        private float shiftOffset = 0f;
+        private ValueAnimator slideAnim;
+
+        NativeBeadsArcView(Context ctx) {
+            super(ctx);
+            bgPaint.setColor(Color.parseColor("#061E19"));
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setStrokeWidth(dp(1.5f));
+            borderPaint.setColor(Color.parseColor("#88D4AF37"));
+            cordPaint.setStyle(Paint.Style.STROKE);
+            cordPaint.setStrokeWidth(dp(2.6f));
+            cordPaint.setColor(Color.parseColor("#D4AF37"));
+            specPaint.setColor(Color.parseColor("#AAFFFFFF"));
+            textPaint.setColor(Color.parseColor("#FAF6EE"));
+            textPaint.setTextSize(dp(17));
+            textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            subPaint.setColor(Color.parseColor("#D9CEB8"));
+            subPaint.setTextSize(dp(10));
+            subPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            subPaint.setTextAlign(Paint.Align.CENTER);
+        }
+
+        void setBeadState(int c, int sIdx) {
+            this.countVal = c;
+            this.styleIdx = Math.abs(sIdx) % 3;
+            invalidate();
+        }
+
+        void advanceBead(int c, int sIdx) {
+            this.countVal = c;
+            this.styleIdx = Math.abs(sIdx) % 3;
+            if (slideAnim != null) slideAnim.cancel();
+            slideAnim = ValueAnimator.ofFloat(1f, 0f);
+            slideAnim.setDuration(240L);
+            slideAnim.setInterpolator(new DecelerateInterpolator());
+            slideAnim.addUpdateListener(a -> {
+                shiftOffset = (float) a.getAnimatedValue();
+                invalidate();
+            });
+            slideAnim.start();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth();
+            float h = getHeight();
+            RectF box = new RectF(dp(1), dp(1), w - dp(1), h - dp(1));
+            canvas.drawRoundRect(box, dp(16), dp(16), bgPaint);
+            canvas.drawRoundRect(box, dp(16), dp(16), borderPaint);
+
+            // Braided golden silk quadratic arc
+            float xStart = dp(16);
+            float yStart = h * 0.25f;
+            float cx = w * 0.5f;
+            float cy = h * 0.72f;
+            float xEnd = w - dp(16);
+            float yEnd = h * 0.25f;
+
+            cordPath.reset();
+            cordPath.moveTo(xStart, yStart);
+            cordPath.quadTo(cx, cy, xEnd, yEnd);
+            canvas.drawPath(cordPath, cordPaint);
+
+            // Gemstone palette (0=Emerald, 1=Amber, 2=Ruby)
+            int lightCol = styleIdx == 1 ? Color.parseColor("#FDE68A") : (styleIdx == 2 ? Color.parseColor("#FDA4AF") : Color.parseColor("#6EE7B7"));
+            int midCol = styleIdx == 1 ? Color.parseColor("#D97706") : (styleIdx == 2 ? Color.parseColor("#BE123C") : Color.parseColor("#059669"));
+            int darkCol = styleIdx == 1 ? Color.parseColor("#78350F") : (styleIdx == 2 ? Color.parseColor("#4C0519") : Color.parseColor("#022C22"));
+
+            int beads = 9;
+            for (int i = 0; i < beads; i++) {
+                float baseT = (i + 0.5f) / beads;
+                float t = Math.max(0.05f, Math.min(0.95f, baseT - shiftOffset * (1f / beads) * 0.65f));
+                float inv = 1f - t;
+                float bx = inv * inv * xStart + 2f * inv * t * cx + t * t * xEnd;
+                float by = inv * inv * yStart + 2f * inv * t * cy + t * t * yEnd;
+                boolean isCenter = (i == 4);
+                float r = isCenter ? dp(12.5f) : dp(9.5f);
+
+                RadialGradient grad = new RadialGradient(
+                    bx - r * 0.32f,
+                    by - r * 0.32f,
+                    r * 1.25f,
+                    new int[]{ lightCol, midCol, darkCol },
+                    new float[]{ 0f, 0.55f, 1f },
+                    Shader.TileMode.CLAMP
+                );
+                beadPaint.setShader(grad);
+                canvas.drawCircle(bx, by, r, beadPaint);
+                canvas.drawCircle(bx - r * 0.32f, by - r * 0.32f, r * 0.24f, specPaint);
+            }
+
+            canvas.drawText(countVal + " / 33", w * 0.5f, h * 0.78f, textPaint);
+            canvas.drawText("اسحب أو اضغط لتحريك الخرزة", w * 0.5f, h * 0.92f, subPaint);
+        }
     }
 
     private void createChannel() {

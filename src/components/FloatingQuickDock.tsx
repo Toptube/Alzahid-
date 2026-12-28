@@ -9,6 +9,8 @@ import {
   Disc3,
   ExternalLink,
   EyeOff,
+  Headphones,
+  HeartPulse,
   Home,
   Loader2,
   Maximize2,
@@ -20,6 +22,8 @@ import {
   PenLine,
   Play,
   Radio,
+  Repeat,
+  Repeat1,
   Settings,
   Star,
   Sun,
@@ -61,12 +65,15 @@ import {
   loadWorshipPrefs,
   playAdhanVoice,
   playFajrAdhanVoice,
+  playMisbahaBeadClack,
+  playOrganicHeartbeat,
   skipWorshipAudioNext,
   skipWorshipAudioPrev,
   startBackgroundAdhkarPlaylist,
   stopAdhanAudio,
   subscribeWorshipAudioState,
   togglePauseWorshipAudio,
+  unlockAudioContext,
   unlockWorshipBackgroundAudio,
   type WorshipAudioUiState,
 } from '../lib/worshipAudioEngine';
@@ -281,11 +288,13 @@ export const FloatingQuickDock: React.FC = () => {
     radioTrack,
     isPlaying: bgIsPlaying,
     isLoading: bgIsLoading,
+    repeatMode,
     currentTime,
     duration,
     errorMsg,
     sleepTimerMode,
     setSleepTimer,
+    toggleRepeatMode,
     startTrack,
     startRadioTrack,
     togglePlayPause,
@@ -320,6 +329,8 @@ export const FloatingQuickDock: React.FC = () => {
   });
   const [miniMushafAyahs, setMiniMushafAyahs] = useState<Array<{ numberInSurah: number; text: string }>>([]);
   const [miniMushafLoading, setMiniMushafLoading] = useState(false);
+  const miniMushafScrollRef = useRef<HTMLDivElement | null>(null);
+  const miniMushafAyahRefs = useRef<Record<number, HTMLSpanElement | null>>({});
 
   // Floating Mini Tasbih state (Heart Mode + Beads Mode — works right over any page without navigating!)
   const MINI_TASBIH_PHRASES = useMemo(
@@ -361,6 +372,12 @@ export const FloatingQuickDock: React.FC = () => {
     return { mode: 'heart', dhikrIdx: 0, count: 0, total: 0 };
   });
 
+  const [ecgBeatSeq, setEcgBeatSeq] = useState(0);
+  const [ecgPulsing, setEcgPulsing] = useState(false);
+  const [beadShiftSeq, setBeadShiftSeq] = useState(0);
+  const [miniBeadStyle, setMiniBeadStyle] = useState<'emerald' | 'amber' | 'agate'>('emerald');
+  const ecgPulseTimerRef = useRef<number | null>(null);
+
   const updateMiniTasbih = useCallback(
     (
       updater: (prev: {
@@ -379,6 +396,7 @@ export const FloatingQuickDock: React.FC = () => {
         const next = updater(prev);
         try {
           localStorage.setItem('zahed_mini_tasbih_v1', JSON.stringify(next));
+          window.dispatchEvent(new CustomEvent('zahed-tasbih-updated'));
         } catch {
           // ignore
         }
@@ -577,8 +595,71 @@ export const FloatingQuickDock: React.FC = () => {
   useEffect(() => {
     if (track?.surahNumber && track.surahNumber !== selectedSurah) {
       setSelectedSurah(track.surahNumber);
+      try {
+        localStorage.setItem(ORB_SURAH_STORAGE_KEY, String(track.surahNumber));
+      } catch {
+        // ignore
+      }
     }
   }, [track?.surahNumber, selectedSurah]);
+
+  // Reset scroll to top smoothly when moving to a new Surah in Floating Mini Mushaf
+  useEffect(() => {
+    if (subPanel !== 'mushaf') return;
+    miniMushafAyahRefs.current = {};
+    if (miniMushafScrollRef.current) {
+      miniMushafScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [selectedSurah, subPanel]);
+
+  // Estimate per-Ayah audio time ratios weighted by verse text length for live active-Ayah tracking
+  const miniMushafAyahTimings = useMemo(() => {
+    if (miniMushafAyahs.length === 0) return [];
+    const hasLeadingBasmalah = selectedSurah !== 1 && selectedSurah !== 9;
+    const basmalahWeight = hasLeadingBasmalah ? 36 : 0;
+    const weights = miniMushafAyahs.map((a) => Math.max(12, a.text.length + 6));
+    const totalWeight = basmalahWeight + weights.reduce((acc, w) => acc + w, 0);
+    if (totalWeight <= 0) return [];
+    let cursor = basmalahWeight;
+    return miniMushafAyahs.map((a, idx) => {
+      const startRatio = cursor / totalWeight;
+      cursor += weights[idx];
+      const endRatio = cursor / totalWeight;
+      return {
+        numberInSurah: a.numberInSurah,
+        startRatio,
+        endRatio,
+      };
+    });
+  }, [miniMushafAyahs, selectedSurah]);
+
+  const activeMiniMushafAyah = useMemo<number | null>(() => {
+    if (!track || track.surahNumber !== selectedSurah) return null;
+    if (miniMushafAyahTimings.length === 0) return null;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return bgIsPlaying ? miniMushafAyahTimings[0].numberInSurah : null;
+    }
+    const ratio = Math.max(0, Math.min(0.9999, currentTime / duration));
+    for (let i = 0; i < miniMushafAyahTimings.length; i += 1) {
+      if (ratio < miniMushafAyahTimings[i].endRatio) {
+        return miniMushafAyahTimings[i].numberInSurah;
+      }
+    }
+    return miniMushafAyahTimings[miniMushafAyahTimings.length - 1].numberInSurah;
+  }, [track, selectedSurah, miniMushafAyahTimings, currentTime, duration, bgIsPlaying]);
+
+  // Gently keep the currently recited Ayah visible inside the Floating Mini Mushaf
+  useEffect(() => {
+    if (subPanel !== 'mushaf' || !activeMiniMushafAyah || !bgIsPlaying) return;
+    const el = miniMushafAyahRefs.current[activeMiniMushafAyah];
+    if (el) {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch {
+        // ignore
+      }
+    }
+  }, [subPanel, activeMiniMushafAyah, bgIsPlaying]);
 
   // Hydrate Floating Mini Mushaf Surah verses with instant offline built-ins + localStorage cache + live Uthmani fetch
   useEffect(() => {
@@ -847,39 +928,74 @@ export const FloatingQuickDock: React.FC = () => {
     });
   };
 
-  const handlePlayRareConcert = (rareTrack: RareConcertTrack) => {
+  const playRareConcertFromList = (list: RareConcertTrack[], startIdx: number) => {
+    if (list.length === 0) return;
+    const safeIdx = ((startIdx % list.length) + list.length) % list.length;
+    const target = list[safeIdx];
     unlockWorshipBackgroundAudio();
-    const streamUrl = getRareConcertStreamUrl(rareTrack);
+    const streamUrl = getRareConcertStreamUrl(target);
     startRadioTrack({
-      stationId: `rare:${rareTrack.id}`,
-      nameAr: rareTrack.titleAr,
-      nameEn: rareTrack.titleEn,
-      subtitleAr: rareTrack.masterAr,
-      subtitleEn: rareTrack.masterEn,
+      stationId: `rare:${target.id}`,
+      nameAr: target.titleAr,
+      nameEn: target.titleEn,
+      subtitleAr: target.masterAr,
+      subtitleEn: target.masterEn,
       streamUrls: [streamUrl],
       isLive: false,
+      onTrackEnded: () => playRareConcertFromList(list, safeIdx + 1),
+      onNextTrack: () => playRareConcertFromList(list, safeIdx + 1),
+      onPrevTrack: () => playRareConcertFromList(list, safeIdx - 1),
+    });
+  };
+
+  const handlePlayRareConcert = (rareTrack: RareConcertTrack) => {
+    const list = filteredRareTracks.length > 0 ? filteredRareTracks : RARE_CONCERT_TRACKS;
+    const idx = list.findIndex((t) => t.id === rareTrack.id);
+    if (idx >= 0) {
+      playRareConcertFromList(list, idx);
+    } else {
+      playRareConcertFromList([rareTrack, ...list], 0);
+    }
+  };
+
+  const resolveDhikrAudioUrl = (item: HisnAdhkarItem): string | undefined =>
+    item.audioUrls.afasy ||
+    item.audioUrls.jibril ||
+    item.audioUrls.hisn ||
+    item.audioUrls.shaarawy ||
+    item.audioUrls.husary ||
+    item.audioUrls.minshawi;
+
+  const playAdhkarItemFromList = (list: HisnAdhkarItem[], startIdx: number) => {
+    const playable = list.filter((entry) => Boolean(resolveDhikrAudioUrl(entry)));
+    if (playable.length === 0) return;
+    const safeIdx = ((startIdx % playable.length) + playable.length) % playable.length;
+    const target = playable[safeIdx];
+    const audioUrl = resolveDhikrAudioUrl(target);
+    if (!audioUrl) return;
+    unlockWorshipBackgroundAudio();
+    startRadioTrack({
+      stationId: `dhikr:${target.id}`,
+      nameAr: target.title,
+      nameEn: target.titleEn,
+      subtitleAr: 'الأذكار اليومية (تشغيل متواصل)',
+      subtitleEn: 'Daily Adhkar (Continuous)',
+      streamUrls: [audioUrl],
+      isLive: false,
+      onTrackEnded: () => playAdhkarItemFromList(playable, safeIdx + 1),
+      onNextTrack: () => playAdhkarItemFromList(playable, safeIdx + 1),
+      onPrevTrack: () => playAdhkarItemFromList(playable, safeIdx - 1),
     });
   };
 
   const handlePlaySingleDhikr = (item: HisnAdhkarItem) => {
     unlockWorshipBackgroundAudio();
-    const audioUrl =
-      item.audioUrls.afasy ||
-      item.audioUrls.jibril ||
-      item.audioUrls.hisn ||
-      item.audioUrls.shaarawy ||
-      item.audioUrls.husary ||
-      item.audioUrls.minshawi;
-    if (audioUrl) {
-      startRadioTrack({
-        stationId: `dhikr:${item.id}`,
-        nameAr: item.title,
-        nameEn: item.titleEn,
-        subtitleAr: 'الأذكار اليومية',
-        subtitleEn: 'Daily Adhkar',
-        streamUrls: [audioUrl],
-        isLive: false,
-      });
+    const playable = activeAdhkarItems.filter((entry) => Boolean(resolveDhikrAudioUrl(entry)));
+    const idx = playable.findIndex((entry) => entry.id === item.id);
+    if (idx >= 0) {
+      playAdhkarItemFromList(playable, idx);
+    } else if (resolveDhikrAudioUrl(item)) {
+      playAdhkarItemFromList([item, ...playable], 0);
     } else if (adhkarListCat === 'morning' || adhkarListCat === 'evening' || adhkarListCat === 'after_prayer') {
       void startBackgroundAdhkarPlaylist(adhkarListCat);
     }
@@ -1368,19 +1484,36 @@ export const FloatingQuickDock: React.FC = () => {
                       </div>
                     </div>
 
-                    {activeMode === 'quran' && (
-                      <input
-                        type="range"
-                        min={0}
-                        max={duration || 100}
-                        value={currentTime}
-                        onChange={(e) => seekTo(Number(e.target.value))}
-                        aria-label={isAr ? 'شريط التلاوة' : 'Seek'}
-                        className="w-full h-1 mt-1.5 rounded-full accent-[#d8b058] cursor-pointer bg-white/20"
-                        style={{
-                          background: `linear-gradient(to right, #d8b058 ${progressPct}%, rgba(255,255,255,0.2) ${progressPct}%)`,
-                        }}
-                      />
+                    {((activeMode === 'quran' ||
+                      (activeMode === 'radio' && radioTrack && !radioTrack.isLive)) &&
+                      duration > 0) && (
+                      <div className="mt-1.5 space-y-0.5" dir="ltr">
+                        <input
+                          type="range"
+                          min={0}
+                          max={duration || 100}
+                          step={0.5}
+                          value={Math.min(currentTime, duration || 100)}
+                          onChange={(e) => seekTo(Number(e.target.value))}
+                          aria-label={isAr ? 'شريط التقديم الصوتي' : 'Audio Seek Bar'}
+                          className="w-full h-1.5 rounded-full accent-[#d8b058] cursor-pointer bg-white/20"
+                          style={{
+                            background: `linear-gradient(to right, #d8b058 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                          }}
+                        />
+                        <div className="flex items-center justify-between text-[9.5px] font-mono text-amber-100/80 tabular-nums">
+                          <span>
+                            {`${String(Math.floor(currentTime / 60)).padStart(2, '0')}:${String(
+                              Math.floor(currentTime % 60)
+                            ).padStart(2, '0')}`}
+                          </span>
+                          <span>
+                            {`${String(Math.floor(duration / 60)).padStart(2, '0')}:${String(
+                              Math.floor(duration % 60)
+                            ).padStart(2, '0')}`}
+                          </span>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1915,52 +2048,279 @@ export const FloatingQuickDock: React.FC = () => {
                   : `${MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx].en} ↻`}
               </button>
 
-              {/* Big Circular Tactile Counter */}
-              <div className="flex justify-center py-1">
+              {/* Interactive Centerpiece: Live ECG Heartbeat Monitor (Heart Mode) OR 3D Gliding Gemstone Bead Arc (Beads Mode) */}
+              {miniTasbih.mode === 'heart' ? (
                 <button
                   type="button"
                   onClick={() => {
+                    unlockAudioContext();
+                    playOrganicHeartbeat(0, 'natural');
                     try {
-                      navigator.vibrate?.(18);
+                      navigator.vibrate?.([22, 65, 34]);
                     } catch {
                       // ignore
                     }
+                    setEcgBeatSeq((s) => s + 1);
+                    setEcgPulsing(true);
+                    if (ecgPulseTimerRef.current) {
+                      window.clearTimeout(ecgPulseTimerRef.current);
+                    }
+                    ecgPulseTimerRef.current = window.setTimeout(() => setEcgPulsing(false), 540);
                     updateMiniTasbih((p) => ({
                       ...p,
                       count: p.count >= 33 ? 1 : p.count + 1,
                       total: p.total + 1,
                     }));
                   }}
-                  className={`w-28 h-28 rounded-full border-[3px] flex flex-col items-center justify-center gap-0.5 shadow-xl active:scale-90 transition-transform cursor-pointer select-none ${
-                    miniTasbih.count >= 33
-                      ? 'border-emerald-400 bg-[linear-gradient(145deg,#135e47,#07261c)]'
-                      : miniTasbih.mode === 'heart'
-                        ? 'border-[#d4af37] bg-[linear-gradient(145deg,#1b4d3e,#0b2c2d)]'
-                        : 'border-[#d4af37] bg-[linear-gradient(145deg,#0f5132,#07261c)]'
-                  }`}
+                  aria-label={isAr ? 'تسبيح بالقلب ونبض رسم القلب' : 'Tap Heart ECG Tasbih'}
+                  className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] active:scale-[0.98] transition-transform cursor-pointer select-none space-y-2"
                 >
-                  <span
-                    className="text-3xl leading-none"
-                    style={{
-                      color:
-                        miniTasbih.mode === 'heart'
-                          ? miniTasbih.count >= 33
+                  {/* Top telemetry bar */}
+                  <div className="flex items-center justify-between text-[10.5px] font-bold">
+                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <HeartPulse
+                        className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                          ecgPulsing ? 'scale-125 text-rose-400' : 'text-emerald-300'
+                        }`}
+                      />
+                      <span>{isAr ? 'نبض الذكر · رسم القلب' : 'Dhikr ECG Pulse'}</span>
+                    </span>
+                    <span className="text-[#f5da8b] tabular-nums">
+                      {formatDigits(`${miniTasbih.count} / 33`, isAr)}
+                    </span>
+                  </div>
+
+                  {/* Live ECG Waveform Monitor SVG */}
+                  <div className="relative w-full h-[76px] rounded-xl bg-[#03120e] border border-emerald-400/25 overflow-hidden flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 240 68"
+                      className="w-full h-full"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <pattern
+                          id="zahedEcgGrid"
+                          width="12"
+                          height="12"
+                          patternUnits="userSpaceOnUse"
+                        >
+                          <path
+                            d="M 12 0 L 0 0 0 12"
+                            fill="none"
+                            stroke="rgba(16,185,129,0.14)"
+                            strokeWidth="0.7"
+                          />
+                        </pattern>
+                        <filter id="zahedEcgGlow" x="-15%" y="-25%" width="130%" height="150%">
+                          <feGaussianBlur stdDeviation="2.1" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                      </defs>
+                      <rect width="240" height="68" fill="url(#zahedEcgGrid)" />
+                      {/* Baseline trace */}
+                      <path
+                        d="M 0 36 L 240 36"
+                        fill="none"
+                        stroke="rgba(52,211,153,0.22)"
+                        strokeWidth="1"
+                        strokeDasharray="3 4"
+                      />
+                      {/* Authentic P-QRS-T heartbeat waveform */}
+                      <path
+                        key={`ecg-wave-${ecgBeatSeq}`}
+                        d={
+                          ecgPulsing
+                            ? 'M 0 36 L 44 36 Q 52 36 58 29 Q 64 36 74 36 L 84 42 L 96 8 L 108 58 L 118 28 L 128 36 Q 140 20 154 36 L 176 36 L 184 40 L 192 22 L 200 46 L 208 36 L 240 36'
+                            : 'M 0 36 L 68 36 Q 76 36 82 31 Q 88 36 96 36 L 103 40 L 112 18 L 121 50 L 129 33 L 136 36 Q 146 27 156 36 L 240 36'
+                        }
+                        fill="none"
+                        stroke={
+                          miniTasbih.count >= 33
                             ? '#fde68a'
-                            : miniTasbih.count >= 20
-                              ? '#f59e0b'
-                              : miniTasbih.count >= 10
-                                ? '#fb7185'
-                                : '#e11d48'
-                          : '#f2d68a',
-                    }}
-                  >
-                    {miniTasbih.mode === 'heart' ? '♥' : '📿'}
-                  </span>
-                  <span className="text-base font-extrabold text-[#faf6ee] tabular-nums">
-                    {formatDigits(`${miniTasbih.count} / 33`, isAr)}
-                  </span>
+                            : ecgPulsing
+                            ? '#fb7185'
+                            : '#34d399'
+                        }
+                        strokeWidth={ecgPulsing ? 2.6 : 1.9}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        filter="url(#zahedEcgGlow)"
+                      />
+                      {/* Glowing live pulse dot */}
+                      <circle
+                        cx={ecgPulsing ? 192 : 112}
+                        cy={ecgPulsing ? 22 : 18}
+                        r={ecgPulsing ? 3.8 : 2.6}
+                        fill={miniTasbih.count >= 33 ? '#fde68a' : '#fb7185'}
+                      />
+                    </svg>
+                    {/* Center subtle Heart Pulse Pill */}
+                    <div
+                      className={`absolute bottom-1.5 start-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold backdrop-blur-xs border transition-transform duration-150 ${
+                        ecgPulsing
+                          ? 'scale-110 bg-rose-500/30 border-rose-300/70 text-rose-100'
+                          : 'bg-emerald-950/75 border-emerald-400/35 text-emerald-200'
+                      }`}
+                    >
+                      ♥ {isAr ? 'اضغط للتسبيح' : 'Tap to Beat'}
+                    </div>
+                  </div>
+
+                  {/* Progress strip */}
+                  <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200"
+                      style={{ width: `${Math.min(100, Math.round((miniTasbih.count / 33) * 100))}%` }}
+                    />
+                  </div>
                 </button>
-              </div>
+              ) : (
+                /* BEADS MODE: Interactive 3D Gemstone Misbaha Bead Arc with smooth bead glide + bead clack audio */
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudioContext();
+                      playMisbahaBeadClack(1, miniBeadStyle === 'amber' ? 'amber' : miniBeadStyle === 'agate' ? 'crystal' : 'wood');
+                      try {
+                        navigator.vibrate?.(16);
+                      } catch {
+                        // ignore
+                      }
+                      setBeadShiftSeq((s) => s + 1);
+                      updateMiniTasbih((p) => ({
+                        ...p,
+                        count: p.count >= 33 ? 1 : p.count + 1,
+                        total: p.total + 1,
+                      }));
+                    }}
+                    aria-label={isAr ? 'سحب خرزة السبحة' : 'Slide Misbaha Bead'}
+                    className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_20%,#154f3d_0%,#09261d_70%,#051712_100%)] px-2 pt-2 pb-2.5 shadow-[0_10px_26px_rgba(0,0,0,0.42)] active:scale-[0.98] transition-transform cursor-pointer select-none"
+                  >
+                    <svg viewBox="0 0 240 108" className="w-full h-[104px] overflow-visible" aria-hidden="true">
+                      <defs>
+                        <radialGradient id="miniBeadEmerald" cx="35%" cy="30%" r="65%">
+                          <stop offset="0%" stopColor="#a7f3d0" />
+                          <stop offset="40%" stopColor="#10b981" />
+                          <stop offset="100%" stopColor="#064e3b" />
+                        </radialGradient>
+                        <radialGradient id="miniBeadAmber" cx="35%" cy="30%" r="65%">
+                          <stop offset="0%" stopColor="#fef3c7" />
+                          <stop offset="40%" stopColor="#f59e0b" />
+                          <stop offset="100%" stopColor="#78350f" />
+                        </radialGradient>
+                        <radialGradient id="miniBeadAgate" cx="35%" cy="30%" r="65%">
+                          <stop offset="0%" stopColor="#fbcfe8" />
+                          <stop offset="40%" stopColor="#be123c" />
+                          <stop offset="100%" stopColor="#4c0519" />
+                        </radialGradient>
+                        <radialGradient id="miniBeadGold" cx="35%" cy="30%" r="65%">
+                          <stop offset="0%" stopColor="#fffbeb" />
+                          <stop offset="45%" stopColor="#facc15" />
+                          <stop offset="100%" stopColor="#854d0e" />
+                        </radialGradient>
+                      </defs>
+                      {/* Braided golden Misbaha silk cord */}
+                      <path
+                        d="M 12 20 Q 120 112 228 20"
+                        fill="none"
+                        stroke="#d4af37"
+                        strokeWidth="2.6"
+                        strokeOpacity="0.82"
+                      />
+                      {/* 9 Glowing 3D Gemstone Beads gliding along the quadratic arc on every tap */}
+                      {Array.from({ length: 9 }).map((_, idx) => {
+                        const phase = ((idx + (beadShiftSeq % 9)) % 9) / 8;
+                        const t = 0.08 + phase * 0.84;
+                        const mt = 1 - t;
+                        const bx = mt * mt * 12 + 2 * mt * t * 120 + t * t * 228;
+                        const by = mt * mt * 20 + 2 * mt * t * 112 + t * t * 20;
+                        const isCenter = Math.abs(t - 0.5) < 0.09;
+                        const isSpacer = (idx + beadShiftSeq) % 11 === 0;
+                        const r = isCenter ? 14.5 : isSpacer ? 11.5 : 10.5;
+                        const fillId =
+                          miniTasbih.count >= 33 || isSpacer
+                            ? 'url(#miniBeadGold)'
+                            : miniBeadStyle === 'amber'
+                            ? 'url(#miniBeadAmber)'
+                            : miniBeadStyle === 'agate'
+                            ? 'url(#miniBeadAgate)'
+                            : 'url(#miniBeadEmerald)';
+                        return (
+                          <g key={idx} style={{ transition: 'transform 220ms cubic-bezier(0.22,1,0.36,1)' }}>
+                            <circle
+                              cx={bx}
+                              cy={by}
+                              r={r}
+                              fill={fillId}
+                              stroke={isCenter ? '#fde68a' : 'rgba(212,175,55,0.55)'}
+                              strokeWidth={isCenter ? 2 : 1}
+                            />
+                            <ellipse
+                              cx={bx - r * 0.28}
+                              cy={by - r * 0.3}
+                              rx={r * 0.28}
+                              ry={r * 0.16}
+                              fill="rgba(255,255,255,0.55)"
+                            />
+                          </g>
+                        );
+                      })}
+                      {/* Centered crystal count label above cord */}
+                      <text
+                        x="120"
+                        y="32"
+                        textAnchor="middle"
+                        fill="#faf6ee"
+                        fontSize="18"
+                        fontWeight="800"
+                      >
+                        {formatDigits(`${miniTasbih.count} / 33`, isAr)}
+                      </text>
+                      <text
+                        x="120"
+                        y="47"
+                        textAnchor="middle"
+                        fill="#fde68a"
+                        fontSize="9.5"
+                        fontWeight="700"
+                      >
+                        {isAr ? 'اضغط لتمرير الخرزة' : 'Tap to glide bead'}
+                      </text>
+                    </svg>
+                  </button>
+                  {/* Gemstone theme swatches */}
+                  <div className="flex items-center justify-center gap-2">
+                    {(
+                      [
+                        { id: 'emerald', labelAr: 'زمرد', color: '#10b981' },
+                        { id: 'amber', labelAr: 'كهرمان', color: '#f59e0b' },
+                        { id: 'agate', labelAr: 'عقيق', color: '#e11d48' },
+                      ] as const
+                    ).map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        onClick={() => setMiniBeadStyle(sw.id)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                          miniBeadStyle === sw.id
+                            ? 'border-[#fde68a] bg-white/15 text-[#fde68a]'
+                            : 'border-white/15 bg-black/20 text-white/75 hover:bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full inline-block"
+                          style={{ backgroundColor: sw.color }}
+                        />
+                        <span>{isAr ? sw.labelAr : sw.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Bottom Row: Total + Reset */}
               <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -2259,18 +2619,35 @@ export const FloatingQuickDock: React.FC = () => {
                     >
                       {isAr ? `سُورَةُ ${currentSurahMeta?.nameAr || ''}` : `Surah ${currentSurahMeta?.nameEn || ''}`}
                     </span>
-                    <span
-                      className={`px-3 py-0.5 rounded-full border text-[11px] font-bold shadow-sm ${
-                        isNightMushaf
-                          ? 'bg-[#0e231b] border-[#3da876] text-[#a7e3c3]'
-                          : 'bg-[#f4f2ea] border-[#135739] text-[#155a3b]'
-                      }`}
-                      style={{ fontFamily: 'var(--font-quran, "Amiri", serif)' }}
-                    >
-                      {isAr
-                        ? `${formatDigits(String(currentSurahMeta?.ayahCount || miniMushafAyahs.length || ''), true)} آية`
-                        : `${currentSurahMeta?.ayahCount || miniMushafAyahs.length} Ayahs`}
-                    </span>
+                    {activeMiniMushafAyah !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10.5px] font-extrabold tabular-nums shadow-sm ${
+                          isNightMushaf
+                            ? 'bg-amber-400/20 border-amber-300/75 text-amber-200'
+                            : 'bg-[#fff4cc] border-[#c89b2b] text-[#7a5209]'
+                        }`}
+                      >
+                        <Volume2 className={`w-3 h-3 shrink-0 ${isThisSurahPlaying ? 'animate-pulse' : ''}`} />
+                        <span>
+                          {isAr
+                            ? `الآية ${formatDigits(String(activeMiniMushafAyah), true)}`
+                            : `Ayah ${activeMiniMushafAyah}`}
+                        </span>
+                      </span>
+                    ) : (
+                      <span
+                        className={`px-3 py-0.5 rounded-full border text-[11px] font-bold shadow-sm ${
+                          isNightMushaf
+                            ? 'bg-[#0e231b] border-[#3da876] text-[#a7e3c3]'
+                            : 'bg-[#f4f2ea] border-[#135739] text-[#155a3b]'
+                        }`}
+                        style={{ fontFamily: 'var(--font-quran, "Amiri", serif)' }}
+                      >
+                        {isAr
+                          ? `${formatDigits(String(currentSurahMeta?.ayahCount || miniMushafAyahs.length || ''), true)} آية`
+                          : `${currentSurahMeta?.ayahCount || miniMushafAyahs.length} Ayahs`}
+                      </span>
+                    )}
                   </div>
 
                   {/* Double-Ruled Inner Paper Page */}
@@ -2282,6 +2659,7 @@ export const FloatingQuickDock: React.FC = () => {
                     }`}
                   >
                     <div
+                      ref={miniMushafScrollRef}
                       className={`flex-1 overflow-y-auto px-4 py-3.5 leading-[2.2] text-justify ${
                         isNightMushaf ? 'text-[#f1ebdc]' : 'text-[#141a16]'
                       }`}
@@ -2310,20 +2688,52 @@ export const FloatingQuickDock: React.FC = () => {
                         </div>
                       ) : miniMushafAyahs.length > 0 ? (
                         <div>
-                          {miniMushafAyahs.map((a) => (
-                            <span key={a.numberInSurah}>
-                              {a.text}{' '}
+                          {miniMushafAyahs.map((a, idx) => {
+                            const isActiveAyah = activeMiniMushafAyah === a.numberInSurah;
+                            const timing = miniMushafAyahTimings[idx];
+                            return (
                               <span
-                                className={`inline-flex items-center justify-center min-w-[1.55em] h-[1.55em] px-1 mx-0.5 rounded-full border text-[0.60em] font-sans font-extrabold align-middle ${
-                                  isNightMushaf
-                                    ? 'bg-[#143728] border-[#42b883] text-[#d6f5e5]'
-                                    : 'bg-[#e3efe8] border-[#1b7a50] text-[#114f34]'
+                                key={a.numberInSurah}
+                                ref={(el) => {
+                                  miniMushafAyahRefs.current[a.numberInSurah] = el;
+                                }}
+                                onClick={() => {
+                                  if (
+                                    timing &&
+                                    activeMode === 'quran' &&
+                                    track?.surahNumber === selectedSurah &&
+                                    duration > 0
+                                  ) {
+                                    seekTo(timing.startRatio * duration);
+                                  }
+                                }}
+                                className={`rounded-md transition-colors duration-300 ${
+                                  isActiveAyah
+                                    ? isNightMushaf
+                                      ? 'bg-amber-400/24 text-[#fff8dc] px-1 py-0.5 ring-1 ring-amber-300/45 shadow-[0_0_12px_rgba(245,197,66,0.22)]'
+                                      : 'bg-[#f8e7b2]/85 text-[#0b3322] px-1 py-0.5 ring-1 ring-[#c89b2b]/55'
+                                    : activeMode === 'quran' && track?.surahNumber === selectedSurah && duration > 0
+                                      ? 'cursor-pointer hover:bg-emerald-500/10'
+                                      : ''
                                 }`}
                               >
-                                {formatDigits(String(a.numberInSurah), isAr)}
-                              </span>{' '}
-                            </span>
-                          ))}
+                                {a.text}{' '}
+                                <span
+                                  className={`inline-flex items-center justify-center min-w-[1.55em] h-[1.55em] px-1 mx-0.5 rounded-full border text-[0.60em] font-sans font-extrabold align-middle transition-colors ${
+                                    isActiveAyah
+                                      ? isNightMushaf
+                                        ? 'bg-amber-400 border-amber-200 text-[#0c2419] shadow-sm'
+                                        : 'bg-[#0f4d32] border-[#c89b2b] text-[#fff6d6] shadow-sm'
+                                      : isNightMushaf
+                                        ? 'bg-[#143728] border-[#42b883] text-[#d6f5e5]'
+                                        : 'bg-[#e3efe8] border-[#1b7a50] text-[#114f34]'
+                                  }`}
+                                >
+                                  {formatDigits(String(a.numberInSurah), isAr)}
+                                </span>{' '}
+                              </span>
+                            );
+                          })}
                         </div>
                       ) : (
                         <p className={`py-6 text-center text-xs font-sans font-bold ${isNightMushaf ? 'text-emerald-200/80' : 'text-[#4c5b52]'}`}>
@@ -2345,6 +2755,11 @@ export const FloatingQuickDock: React.FC = () => {
                       }`}
                     >
                       {formatDigits(String(selectedSurah), isAr)} · {currentSurahMeta?.nameAr || ''}
+                      {activeMiniMushafAyah !== null
+                        ? isAr
+                          ? ` · الآية ${formatDigits(String(activeMiniMushafAyah), true)}`
+                          : ` · Ayah ${activeMiniMushafAyah}`
+                        : ''}
                     </span>
                   </div>
                 </div>
@@ -2377,6 +2792,36 @@ export const FloatingQuickDock: React.FC = () => {
                       <>
                         <Play className="w-3.5 h-3.5" />
                         <span>{isAr ? 'استماع للتلاوة' : 'Listen'}</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleRepeatMode}
+                    title={
+                      repeatMode === 'repeat_surah'
+                        ? isAr
+                          ? 'تكرار السورة الحالية — اضغط للتبديل إلى التلاوة المتواصلة'
+                          : 'Repeat Current Surah — Tap for Continuous'
+                        : isAr
+                        ? 'تلاوة متواصلة — اضغط لتكرار السورة الحالية'
+                        : 'Continuous Recitation — Tap to Repeat Surah'
+                    }
+                    className={`h-8 px-2 rounded-lg border text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+                      repeatMode === 'repeat_surah'
+                        ? 'bg-[#d4af37] border-[#fde68a] text-[#0b261b]'
+                        : 'bg-[#0c3925] border-[#9adbb9]/45 text-[#e8f8ee] hover:bg-[#135236]'
+                    }`}
+                  >
+                    {repeatMode === 'repeat_surah' ? (
+                      <>
+                        <Repeat1 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">{isAr ? 'تكرار' : 'Repeat'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Repeat className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">{isAr ? 'متواصل' : 'Auto'}</span>
                       </>
                     )}
                   </button>

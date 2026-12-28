@@ -4405,7 +4405,7 @@ export const ZahedChatbotWidget: React.FC = () => {
             src={ASSISTANT_AVATAR_URL}
             alt={isAr ? 'رفيقي' : 'Rafiqi'}
             draggable={false}
-            className="h-16 sm:h-24 w-auto object-contain select-none pointer-events-none transition-transform duration-200 group-hover:scale-105"
+            className="h-12 sm:h-14 w-auto object-contain select-none pointer-events-none opacity-90 group-hover:opacity-100 transition-all duration-200 group-hover:scale-105 drop-shadow-md"
           />
           {unreadSupportReplyCount > 0 && (
             <span

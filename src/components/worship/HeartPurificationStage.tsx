@@ -34,6 +34,7 @@ import { resolvePublicAssetUrl } from '../../lib/publicAssetUrl';
 
 export const HEART_PURIFICATION_ASSETS = {
   cloud: resolvePublicAssetUrl('assets/worship/heart-purification/cloud-mercy.webp'),
+  cloudBlank: resolvePublicAssetUrl('assets/worship/heart-purification/cloud-blank.webp'),
   heartBlack: resolvePublicAssetUrl('assets/worship/heart-purification/heart-black.webp'),
   heartSilver: resolvePublicAssetUrl('assets/worship/heart-purification/heart-silver.webp'),
   heartGold: resolvePublicAssetUrl('assets/worship/heart-purification/heart-gold.webp'),
@@ -530,17 +531,17 @@ export const IstighfarFormulaModal: React.FC<{
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-start justify-center pt-12 sm:pt-20 pb-6 px-3 sm:px-4 overflow-y-auto"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            initial={{ opacity: 0, y: -16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            exit={{ opacity: 0, y: -12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             dir={isAr ? 'rtl' : 'ltr'}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
+            className={`w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
               isDark
                 ? 'bg-[#09271F] border-[#C8A24A]/50 text-[#FAF2DC]'
                 : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
@@ -575,7 +576,7 @@ export const IstighfarFormulaModal: React.FC<{
               </button>
             </div>
 
-            <div className="p-4 space-y-2.5">
+            <div className="p-4 space-y-2.5 overflow-y-auto custom-scrollbar">
               {ISTIGHFAR_FORMULAS.map((formula) => {
                 const isSelected = formula.id === selectedId;
                 return (
@@ -653,6 +654,9 @@ interface ActiveParticle {
 }
 
 interface HeartPurificationStageProps {
+  dhikrId: string;
+  dhikrCloudLabel: string;
+  isIstighfar: boolean;
   currentCount: number;
   targetCount: number;
   remaining: number;
@@ -679,6 +683,9 @@ interface HeartPurificationStageProps {
 /**
  * Centerpiece: Cloud of Mercy & 3-Stage Heart Purification Animation Stage.
  * - Entrance choreography: Heart blooms gently from small in place; Cloud glides smoothly in from the side.
+ * - Dhikr transition choreography: Cloud smoothly enlarges & glides down over the heart to veil it,
+ *   engraves the new Dhikr inside the cloud while quietly resetting the heart behind it, then ascends
+ *   in lockstep back to its resting position unveiling the fresh heart!
  * - Zero key-remount flicker (uses useAnimationControls for silky uninterrupted spring motion).
  * - Exact natural sequence:
  *   t=0ms   -> Cloud releases crystal droplet (gravity-accelerated fall 0->320ms)
@@ -688,6 +695,9 @@ interface HeartPurificationStageProps {
  *   t=810ms -> Natural soft sand/earth water absorption bloom (ZERO drawn wireframe circles!)
  */
 export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
+  dhikrId,
+  dhikrCloudLabel,
+  isIstighfar,
   currentCount,
   targetCount,
   remaining,
@@ -712,7 +722,90 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
 
   // Imperative Framer Motion controls — NEVER unmount/remount DOM nodes on tap!
   const cloudPulseControls = useAnimationControls();
+  const cloudVeilControls = useAnimationControls();
   const heartBeatControls = useAnimationControls();
+
+  // Visual state held briefly during the Cloud Veil Transition so the previous heart
+  // stays intact behind the descending cloud and swaps cleanly while fully veiled!
+  const [displayedProgress, setDisplayedProgress] = useState(progress);
+  const [displayedIsIstighfar, setDisplayedIsIstighfar] = useState(isIstighfar);
+  const [displayedCloudLabel, setDisplayedCloudLabel] = useState(dhikrCloudLabel);
+  const [isVeiling, setIsVeiling] = useState(false);
+  const [cloudLabelSeq, setCloudLabelSeq] = useState(0);
+
+  const veilLockRef = useRef(false);
+  const latestProgressRef = useRef(progress);
+  const prevDhikrIdRef = useRef(dhikrId);
+  const veilTimersRef = useRef<number[]>([]);
+
+  latestProgressRef.current = progress;
+
+  useEffect(() => {
+    if (!veilLockRef.current) {
+      setDisplayedProgress(progress);
+    }
+  }, [progress]);
+
+  // Keep label in sync if user edits formula/text without changing dhikrId
+  useEffect(() => {
+    if (!veilLockRef.current && prevDhikrIdRef.current === dhikrId) {
+      setDisplayedIsIstighfar(isIstighfar);
+      setDisplayedCloudLabel(dhikrCloudLabel);
+    }
+  }, [dhikrId, isIstighfar, dhikrCloudLabel]);
+
+  // Cinematic Cloud Veil Transition when moving between Dhikr items
+  useEffect(() => {
+    if (prevDhikrIdRef.current === dhikrId) return;
+    prevDhikrIdRef.current = dhikrId;
+
+    veilTimersRef.current.forEach((id) => window.clearTimeout(id));
+    veilTimersRef.current = [];
+
+    if (prefersReducedMotion) {
+      veilLockRef.current = false;
+      setIsVeiling(false);
+      setDisplayedIsIstighfar(isIstighfar);
+      setDisplayedCloudLabel(dhikrCloudLabel);
+      setDisplayedProgress(latestProgressRef.current);
+      return;
+    }
+
+    // Freeze heart visual state so completed golden heart doesn't snap before being veiled
+    veilLockRef.current = true;
+    setIsVeiling(true);
+
+    // Phase 1 (0 -> 480ms): Cloud enlarges & glides smoothly down to veil the heart
+    void cloudVeilControls.start({
+      y: 120,
+      scale: 1.52,
+      transition: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+    });
+
+    // Phase 2 (at 480ms): Heart is veiled -> reveal new Dhikr on cloud & quietly swap heart behind it
+    const tSwap = window.setTimeout(() => {
+      setDisplayedIsIstighfar(isIstighfar);
+      setDisplayedCloudLabel(dhikrCloudLabel);
+      setCloudLabelSeq((s) => s + 1);
+      veilLockRef.current = false;
+      setDisplayedProgress(latestProgressRef.current);
+    }, 480);
+
+    // Phase 3 (at 1080ms): Glide cloud + engraved Dhikr text back up in lockstep, unveiling fresh heart!
+    const tAscend = window.setTimeout(() => {
+      void cloudVeilControls.start({
+        y: 0,
+        scale: 1,
+        transition: { duration: 0.64, ease: [0.22, 1, 0.36, 1] },
+      });
+    }, 1080);
+
+    const tFinish = window.setTimeout(() => {
+      setIsVeiling(false);
+    }, 1740);
+
+    veilTimersRef.current.push(tSwap, tAscend, tFinish);
+  }, [dhikrId, isIstighfar, dhikrCloudLabel, prefersReducedMotion, cloudVeilControls]);
 
   // Lightweight particle queues
   const [droplets, setDroplets] = useState<ActiveParticle[]>([]);
@@ -723,7 +816,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
   const timersRef = useRef<number[]>([]);
   const prevTapSeqRef = useRef(tapSeq);
 
-  // Preload all 4 optimized WebP assets so stage transitions have zero flash
+  // Preload all 5 optimized WebP assets so stage transitions have zero flash
   useEffect(() => {
     Object.values(HEART_PURIFICATION_ASSETS).forEach((src) => {
       const img = new Image();
@@ -735,6 +828,8 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current = [];
+      veilTimersRef.current.forEach((id) => window.clearTimeout(id));
+      veilTimersRef.current = [];
     };
   }, []);
 
@@ -803,53 +898,55 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
 
   // =========================================================================
   // 3-STAGE DYNAMIC COLOR WASH LOGIC (Divided evenly into THIRDS for ANY N)
+  // Driven by displayedProgress so the heart stays visually steady while veiled
   // =========================================================================
   const washStyles = useMemo(() => {
+    const p = displayedProgress;
     const THIRD = 1 / 3;
     const TWO_THIRDS = 2 / 3;
 
     let silverOpacity = 0;
     let silverMask: string | undefined;
-    if (progress > 0 && progress < THIRD) {
-      const t1 = progress / THIRD;
+    if (p > 0 && p < THIRD) {
+      const t1 = p / THIRD;
       const revealPct = t1 * 108;
       const solidStop = Math.max(0, revealPct - 20);
       const fadeStop = Math.min(100, revealPct + 18);
       silverOpacity = 0.28 + t1 * 0.72;
       silverMask = `linear-gradient(to bottom, #000 0%, #000 ${solidStop.toFixed(1)}%, transparent ${fadeStop.toFixed(1)}%)`;
-    } else if (progress >= THIRD) {
+    } else if (p >= THIRD) {
       silverOpacity = 1;
       silverMask = undefined;
     }
 
-    const isMiddleThird = progress >= THIRD && progress < TWO_THIRDS;
-    const silverPolishStrength = isMiddleThird ? (progress - THIRD) / THIRD : 0;
+    const isMiddleThird = p >= THIRD && p < TWO_THIRDS;
+    const silverPolishStrength = isMiddleThird ? (p - THIRD) / THIRD : 0;
 
     let goldOpacity = 0;
     let goldMask: string | undefined;
-    if (progress >= TWO_THIRDS && progress < 1) {
-      const t3 = (progress - TWO_THIRDS) / (1 - TWO_THIRDS);
+    if (p >= TWO_THIRDS && p < 1) {
+      const t3 = (p - TWO_THIRDS) / (1 - TWO_THIRDS);
       const revealPct = t3 * 110;
       const solidStop = Math.max(0, revealPct - 20);
       const fadeStop = Math.min(100, revealPct + 18);
       goldOpacity = 0.35 + t3 * 0.65;
       goldMask = `linear-gradient(to bottom, #000 0%, #000 ${solidStop.toFixed(1)}%, transparent ${fadeStop.toFixed(1)}%)`;
-    } else if (progress >= 1) {
+    } else if (p >= 1) {
       goldOpacity = 1;
       goldMask = undefined;
     }
 
     let cloudFilter = 'brightness(0.96) saturate(0.9)';
     let cloudAuraOpacity = 0.14;
-    if (progress >= TWO_THIRDS) {
-      const t3 = Math.min(1, (progress - TWO_THIRDS) / (1 - TWO_THIRDS));
+    if (p >= TWO_THIRDS) {
+      const t3 = Math.min(1, (p - TWO_THIRDS) / (1 - TWO_THIRDS));
       const b = 1.03 + t3 * 0.08;
       const s = 1.0 + t3 * 0.16;
       const glowAlpha = (0.22 + t3 * 0.34).toFixed(2);
       cloudFilter = `brightness(${b.toFixed(2)}) saturate(${s.toFixed(2)}) drop-shadow(0 0 18px rgba(212,175,55,${glowAlpha}))`;
       cloudAuraOpacity = 0.35 + t3 * 0.45;
-    } else if (progress >= THIRD) {
-      const t2 = (progress - THIRD) / THIRD;
+    } else if (p >= THIRD) {
+      const t2 = (p - THIRD) / THIRD;
       const b = 0.98 + t2 * 0.05;
       cloudFilter = `brightness(${b.toFixed(2)}) saturate(0.98) drop-shadow(0 0 12px rgba(235,240,245,0.28))`;
       cloudAuraOpacity = 0.22 + t2 * 0.15;
@@ -865,7 +962,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
       cloudFilter,
       cloudAuraOpacity,
     };
-  }, [progress]);
+  }, [displayedProgress]);
 
   // Curved golden progress arc geometry
   const arcMetrics = useMemo(() => {
@@ -928,7 +1025,7 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
       className="relative w-full max-w-[390px] mx-auto flex flex-col items-center select-none pt-1 pb-0.5 overflow-visible"
     >
       {/* ================================================================= */}
-      {/* 1. CLOUD OF MERCY — Glides gracefully in from side on entrance!   */}
+      {/* 1. CLOUD OF MERCY — Glides gracefully in & veils heart on switch  */}
       {/* ================================================================= */}
       <motion.div
         initial={
@@ -941,13 +1038,15 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           duration: 1.05,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className="relative w-[276px] sm:w-[308px] h-[112px] sm:h-[124px] flex items-center justify-center z-20 pointer-events-none"
+        className={`relative w-[326px] sm:w-[376px] h-[140px] sm:h-[160px] flex items-center justify-center pointer-events-none ${
+          isVeiling ? 'z-[46]' : 'z-20'
+        }`}
       >
         {/* Progressive atmospheric halo behind the cloud */}
         <motion.div
           aria-hidden="true"
           animate={{
-            opacity: washStyles.cloudAuraOpacity,
+            opacity: isVeiling ? 0.52 : washStyles.cloudAuraOpacity,
             scale: isComplete && !prefersReducedMotion ? [1, 1.06, 1] : 1,
           }}
           transition={
@@ -958,9 +1057,9 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           className="absolute inset-x-4 inset-y-2 rounded-full blur-2xl"
           style={{
             background:
-              progress >= 2 / 3
+              displayedProgress >= 2 / 3
                 ? 'radial-gradient(circle, rgba(212,175,55,0.48) 0%, rgba(244,239,225,0.22) 55%, transparent 78%)'
-                : progress >= 1 / 3
+                : displayedProgress >= 1 / 3
                 ? 'radial-gradient(circle, rgba(236,242,248,0.42) 0%, rgba(200,162,74,0.14) 60%, transparent 80%)'
                 : isDark
                 ? 'radial-gradient(circle, rgba(164,185,175,0.22) 0%, transparent 75%)'
@@ -968,36 +1067,101 @@ export const HeartPurificationStage: React.FC<HeartPurificationStageProps> = ({
           }}
         />
 
-        {/* Continuous serene organic floating drift */}
+        {/* Cloud Veil Transition Wrapper — scales & glides BOTH cloud + engraved text in 100% lockstep! */}
         <motion.div
-          animate={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  y: [0, -4.5, 0, -2.5, 0],
-                  x: [0, 2.5, 0, -2.5, 0],
-                }
-          }
-          transition={{ duration: 8.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="relative w-full h-full flex items-center justify-center"
+          animate={cloudVeilControls}
+          className="relative w-full h-full flex items-center justify-center will-change-transform"
         >
-          {/* Imperative tap pulse — NEVER remounts DOM node */}
-          <motion.img
-            src={HEART_PURIFICATION_ASSETS.cloud}
-            alt={isAr ? 'غيمة الرحمة — اللهم تب علينا لنتوب' : 'Cloud of Mercy'}
-            loading="eager"
-            decoding="sync"
-            draggable={false}
-            animate={cloudPulseControls}
-            className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,61,46,0.12)] transition-[filter] duration-500 will-change-transform"
-            style={{ filter: washStyles.cloudFilter }}
-          />
+          {/* Continuous serene organic floating drift */}
+          <motion.div
+            animate={
+              prefersReducedMotion || isVeiling
+                ? undefined
+                : {
+                    y: [0, -4.5, 0, -2.5, 0],
+                    x: [0, 2.5, 0, -2.5, 0],
+                  }
+            }
+            transition={{ duration: 8.5, repeat: Infinity, ease: 'easeInOut' }}
+            className="relative w-full h-full flex items-center justify-center"
+          >
+            {/* Imperative tap pulse — wraps BOTH cloud image & dynamic engraved calligraphy so they pulse as one! */}
+            <motion.div
+              animate={cloudPulseControls}
+              className="relative w-full h-full flex items-center justify-center will-change-transform"
+            >
+              <img
+                src={
+                  displayedIsIstighfar
+                    ? HEART_PURIFICATION_ASSETS.cloud
+                    : HEART_PURIFICATION_ASSETS.cloudBlank
+                }
+                alt={
+                  displayedIsIstighfar
+                    ? isAr
+                      ? 'غيمة الرحمة — اللهم تب علينا لنتوب'
+                      : 'Cloud of Mercy'
+                    : displayedCloudLabel || (isAr ? 'غيمة الذكر' : 'Cloud of Dhikr')
+                }
+                loading="eager"
+                decoding="sync"
+                draggable={false}
+                className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,61,46,0.12)] transition-[filter] duration-500"
+                style={{ filter: washStyles.cloudFilter }}
+              />
+
+              {/* Engraved Dynamic Dhikr Calligraphy inside the Blank Cloud (full text, zero truncation) */}
+              {!displayedIsIstighfar && displayedCloudLabel && (
+                <motion.div
+                  key={`cloud-dhikr-${cloudLabelSeq}-${displayedCloudLabel}`}
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                  dir="rtl"
+                  className={`absolute inset-0 flex items-center justify-center ${
+                    displayedCloudLabel.length > 52
+                      ? 'px-[13%] pt-[12%] pb-[13%]'
+                      : displayedCloudLabel.length > 28
+                      ? 'px-[15%] pt-[11%] pb-[12%]'
+                      : 'px-[18%] pt-[10%] pb-[11%]'
+                  }`}
+                >
+                  <span
+                    className={`font-arabic font-bold text-center select-none whitespace-normal break-words max-w-full ${
+                      displayedCloudLabel.length <= 13
+                        ? 'text-[21px] sm:text-[24px] leading-[1.35]'
+                        : displayedCloudLabel.length <= 22
+                        ? 'text-[17px] sm:text-[19.5px] leading-[1.35]'
+                        : displayedCloudLabel.length <= 36
+                        ? 'text-[14px] sm:text-[16px] leading-[1.35]'
+                        : displayedCloudLabel.length <= 56
+                        ? 'text-[12px] sm:text-[13.5px] leading-[1.38]'
+                        : displayedCloudLabel.length <= 84
+                        ? 'text-[10.5px] sm:text-[12px] leading-[1.38]'
+                        : 'text-[9.5px] sm:text-[11px] leading-[1.35]'
+                    }`}
+                    style={{
+                      color: displayedProgress >= 2 / 3 ? '#7B540B' : '#124635',
+                      textShadow:
+                        displayedProgress >= 2 / 3
+                          ? '0 1px 0 rgba(255,250,232,0.92), 0 0 10px rgba(212,175,55,0.45)'
+                          : '0 1px 0 rgba(255,255,255,0.88), 0 2px 6px rgba(15,61,46,0.16)',
+                    }}
+                  >
+                    {displayedCloudLabel}
+                  </span>
+                </motion.div>
+              )}
+            </motion.div>
+          </motion.div>
         </motion.div>
 
         {/* Falling Luminous Crystal Mercy Droplets (gravity fall: 0ms -> 320ms) */}
         <div
           aria-hidden="true"
-          className="absolute left-1/2 -translate-x-1/2 bottom-[6px] w-8 h-[72px] overflow-visible pointer-events-none z-30"
+          className={`absolute left-1/2 -translate-x-1/2 bottom-[6px] w-8 h-[72px] overflow-visible pointer-events-none z-30 transition-opacity duration-200 ${
+            isVeiling ? 'opacity-0' : 'opacity-100'
+          }`}
         >
           {/* Delicate ambient condensation bead at base of cloud */}
           {!isComplete && (
