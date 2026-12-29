@@ -373,12 +373,20 @@ export const WorshipOnboardingModal: React.FC = () => {
     setLoc(savedLoc);
     const ctx = resolveActivePrayerContext(savedLoc, new Date());
     if (savedLoc.customGps) {
-      setLocStatus('done');
-      const acc = savedLoc.customGps.accuracyMeters
+      const weakAcc =
+        savedLoc.customGps.weakAccuracyMeters && savedLoc.customGps.weakAccuracyMeters > 100
+          ? savedLoc.customGps.weakAccuracyMeters
+          : undefined;
+      setLocStatus(weakAcc ? 'limited' : 'done');
+      const acc = weakAcc
         ? isAr
-          ? ` (±${savedLoc.customGps.accuracyMeters}م)`
-          : ` (±${savedLoc.customGps.accuracyMeters}m)`
-        : '';
+          ? ` — دقة الموقع ضعيفة (±${weakAcc}م)`
+          : ` — Weak accuracy (±${weakAcc}m)`
+        : savedLoc.customGps.accuracyMeters
+          ? isAr
+            ? ` (±${savedLoc.customGps.accuracyMeters}م)`
+            : ` (±${savedLoc.customGps.accuracyMeters}m)`
+          : '';
       setLocDetail(`${isAr ? ctx.cityLabelAr : ctx.cityLabelEn}${acc}`);
     } else {
       setLocStatus('idle');
@@ -592,23 +600,22 @@ export const WorshipOnboardingModal: React.FC = () => {
     const result = await detectUserLocationSmart(loadSavedPrayerLocation());
     applyLocation(result.location);
 
-    if (result.source === 'gps') {
+    if (result.source === 'gps' && !result.weakAccuracy) {
       setLocStatus('done');
+      setLocDetail(isAr ? result.noteAr : result.noteEn);
+    } else if (result.weakAccuracy) {
+      setLocStatus('limited');
       setLocDetail(isAr ? result.noteAr : result.noteEn);
     } else if (result.gpsErrorReason === 'permission_denied') {
       setLocStatus('limited');
       setLocDetail(
         isAr
-          ? `تم ضبط الموقع عبر الشبكة (${result.labelAr}). لفتح GPS الدقيق اسمح للموقع من أيقونة القفل بجانب الرابط.`
-          : `Network location set (${result.labelEn}). Allow Location in browser site settings for exact GPS.`
+          ? `تم ضبط الموقع عبر الشبكة (${result.labelAr}). لفتح GPS الدقيق اسمح للموقع من إعدادات المتصفح.`
+          : `Network location set (${result.labelEn}). Allow Location in browser settings for exact GPS.`
       );
     } else {
       setLocStatus('done');
-      setLocDetail(
-        isAr
-          ? `تم الضبط تلقائياً: ${result.labelAr} — ويمكنك تعديل المدينة أدناه`
-          : `Auto-set: ${result.labelEn} — adjustable below`
-      );
+      setLocDetail(isAr ? result.noteAr : result.noteEn);
     }
   };
 

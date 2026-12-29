@@ -58,6 +58,13 @@ export const CALC_METHODS: Array<{ id: CalcMethodId; ar: string; en: string }> =
   { id: 'isna', ar: 'الجمعية الإسلامية لأمريكا الشمالية (ISNA)', en: 'ISNA (North America)' },
 ];
 
+export type ReverseGeoSource =
+  | 'android_geocoder'
+  | 'nominatim'
+  | 'bigdatacloud'
+  | 'coordinates'
+  | 'ip_auto';
+
 export interface SavedPrayerLocation {
   cityId: string;
   customGps: {
@@ -67,9 +74,18 @@ export interface SavedPrayerLocation {
     ianaTz?: string;
     labelAr?: string;
     labelEn?: string;
+    streetAr?: string;
+    streetEn?: string;
     districtAr?: string;
     districtEn?: string;
+    cityAr?: string;
+    cityEn?: string;
     accuracyMeters?: number;
+    weakAccuracyMeters?: number;
+    labelResolvedAt?: string;
+    labelResolvedLat?: number;
+    labelResolvedLng?: number;
+    labelSource?: ReverseGeoSource;
     source?: 'gps' | 'network' | 'timezone' | 'manual';
   } | null;
   methodOverride: CalcMethodId | 'auto';
@@ -568,6 +584,8 @@ export interface SmartLocationResult {
   noteAr: string;
   noteEn: string;
   accuracyMeters?: number;
+  weakAccuracy?: boolean;
+  labelSource?: ReverseGeoSource;
   gpsErrorReason?: GpsErrorReason;
 }
 
@@ -586,22 +604,36 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T
 }
 
 interface BigDataCloudGeoResp {
+  latitude?: number;
+  longitude?: number;
   locality?: string;
   city?: string;
   principalSubdivision?: string;
   countryName?: string;
+  localityInfo?: {
+    administrative?: Array<{
+      name?: string;
+      adminLevel?: number;
+      order?: number;
+    }>;
+  };
 }
 
-interface ReverseGeoResult {
+export interface ReverseGeoResult {
   labelAr: string | null;
   labelEn: string | null;
   districtAr?: string;
   districtEn?: string;
   streetAr?: string;
   streetEn?: string;
+  cityAr?: string;
+  cityEn?: string;
+  source?: ReverseGeoSource;
 }
 
 interface NominatimClientResp {
+  lat?: string;
+  lon?: string;
   address?: {
     road?: string;
     pedestrian?: string;
@@ -613,134 +645,298 @@ interface NominatimClientResp {
     village?: string;
     town?: string;
     city?: string;
+    county?: string;
     state?: string;
     country?: string;
   };
+  extratags?: Record<string, string>;
+}
+
+const MAX_ACCEPTABLE_CITY_DISTANCE_KM = 25;
+const LABEL_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const LABEL_CACHE_MOVE_THRESHOLD_M = 300;
+
+function normalizeGeoSpaces(val: string): string {
+  return val.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function cleanGeoAdminPart(val: string, isArabic: boolean): string {
+  if (!val) return '';
+  const cleaned = normalizeGeoSpaces(val)
+    .replace(/^محافظة\s+/, '')
+    .replace(/^قسم\s+(?:أول|ثان|ثاني|ثالث|رابع)\s+/, '')
+    .replace(/^قسم\s+/, '')
+    .replace(/^مركز\s+/, '')
+    .replace(/^شياخة\s+/, '')
+    .replace(/^ناحية\s+/, '')
+    .replace(/\s+Governorate$/i, '')
+    .trim();
+  if (isArabic && !/[\u0600-\u06FF]/.test(cleaned)) return '';
+  return cleaned;
+}
+
+function joinUniqueGeoParts(values: string[], sep: string, maxParts = 3): string | null {
+  const parts: string[] = [];
+  for (const raw of values) {
+    const val = raw.trim();
+    if (!val) continue;
+    if (parts.some((p) => p === val || p.includes(val) || val.includes(p))) continue;
+    parts.push(val);
+    if (parts.length >= maxParts) break;
+  }
+  return parts.length > 0 ? parts.join(sep) : null;
 }
 
 function formatNominatimClient(
   data: NominatimClientResp | null,
   sep: string,
-  isArabic: boolean
+  isArabic: boolean,
+  queryLat?: number,
+  queryLng?: number
 ) {
   const a = data?.address;
+  const extra = data?.extratags || {};
   if (!a) {
     return {
       label: null as string | null,
       district: undefined as string | undefined,
       street: undefined as string | undefined,
+      city: undefined as string | undefined,
     };
   }
-  const cleanAdmin = (val: string) => {
-    if (!val) return '';
-    const cleaned = val
-      .replace(/^محافظة\s+/, '')
-      .replace(/^قسم\s+(?:أول|ثان|ثاني|ثالث|رابع)\s+/, '')
-      .replace(/^قسم\s+/, '')
-      .replace(/^مركز\s+/, '')
-      .replace(/^شياخة\s+/, '')
-      .replace(/^ناحية\s+/, '')
-      .replace(/\s+Governorate$/i, '')
-      .trim();
-    if (isArabic && !/[\u0600-\u06FF]/.test(cleaned)) return '';
-    return cleaned;
+
+  // Haversine >25 km guard on returned feature coordinates
+  let featureTooFar = false;
+  if (
+    typeof queryLat === 'number' &&
+    typeof queryLng === 'number' &&
+    data?.lat != null &&
+    data?.lon != null
+  ) {
+    const fLat = Number(data.lat);
+    const fLng = Number(data.lon);
+    if (Number.isFinite(fLat) && Number.isFinite(fLng)) {
+      if (haversineKm(queryLat, queryLng, fLat, fLng) > MAX_ACCEPTABLE_CITY_DISTANCE_KM) {
+        featureTooFar = true;
+      }
+    }
+  }
+
+  const pickExtra = (key: string): string => {
+    if (isArabic) {
+      const arVal = extra[`addr:${key}:ar`] || '';
+      return arVal && /[\u0600-\u06FF]/.test(arVal) ? arVal : '';
+    }
+    return extra[`addr:${key}:en`] || '';
   };
 
-  const street = cleanAdmin((a.road || a.residential || '').trim());
-  const district = cleanAdmin(
-    (
-      a.neighbourhood ||
-      a.quarter ||
-      a.suburb ||
-      a.city_district ||
-      a.village ||
-      a.town ||
-      ''
-    ).trim()
+  const street = cleanGeoAdminPart(
+    (a.road || a.pedestrian || a.residential || pickExtra('street') || '').trim(),
+    isArabic
   );
-  const city = cleanAdmin((a.city || a.state || '').trim());
-  const country = cleanAdmin((a.country || '').trim());
+  const neighbourhood = cleanGeoAdminPart(
+    (a.neighbourhood || a.quarter || a.suburb || pickExtra('subdistrict') || '').trim(),
+    isArabic
+  );
+  const cityDistrict = cleanGeoAdminPart(
+    (a.city_district || pickExtra('district') || a.village || a.town || '').trim(),
+    isArabic
+  );
+  const city = featureTooFar
+    ? ''
+    : cleanGeoAdminPart(
+        (pickExtra('city') || pickExtra('province') || a.city || a.county || a.state || '').trim(),
+        isArabic
+      );
 
-  const parts: string[] = [];
-  const pushUnique = (val: string) => {
-    if (!val) return;
-    if (parts.some((p) => p === val || p.includes(val) || val.includes(p))) return;
-    parts.push(val);
-  };
-  pushUnique(district);
-  pushUnique(city);
-  if (parts.length === 0) pushUnique(street);
-  if (parts.length === 0) pushUnique(country);
+  // Strict field order: road -> neighbourhood|quarter|suburb -> city_district -> city (max 3 parts, preserving road)
+  const label = joinUniqueGeoParts([street, neighbourhood, cityDistrict, city], sep, 3);
+  const district = neighbourhood || cityDistrict || undefined;
+
   return {
-    label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
-    district: district || city || undefined,
+    label,
+    district,
     street: street || undefined,
+    city: city || undefined,
+  };
+}
+
+function formatBigDataCloudClient(
+  d: BigDataCloudGeoResp | null,
+  sep: string,
+  isArabic: boolean,
+  queryLat: number,
+  queryLng: number
+) {
+  if (!d) {
+    return {
+      label: null as string | null,
+      district: undefined as string | undefined,
+      city: undefined as string | undefined,
+      distKm: Infinity,
+    };
+  }
+  const distKm =
+    typeof d.latitude === 'number' &&
+    typeof d.longitude === 'number' &&
+    Number.isFinite(d.latitude) &&
+    Number.isFinite(d.longitude)
+      ? haversineKm(queryLat, queryLng, d.latitude, d.longitude)
+      : 0;
+  if (distKm > MAX_ACCEPTABLE_CITY_DISTANCE_KM) {
+    return {
+      label: null as string | null,
+      district: undefined as string | undefined,
+      city: undefined as string | undefined,
+      distKm,
+    };
+  }
+
+  const locality = cleanGeoAdminPart((d.locality || '').trim(), isArabic);
+  const adminList = d.localityInfo?.administrative || [];
+  const subAdmin = adminList
+    .filter((item) => typeof item.adminLevel === 'number' && item.adminLevel >= 6 && item.adminLevel <= 10)
+    .sort((a, b) => (b.adminLevel || 0) - (a.adminLevel || 0))
+    .map((item) => cleanGeoAdminPart(item.name || '', isArabic))
+    .find(Boolean) || '';
+  const city = cleanGeoAdminPart((d.city || d.principalSubdivision || '').trim(), isArabic);
+
+  const label = joinUniqueGeoParts([locality, subAdmin, city], sep, 3);
+  return {
+    label,
+    district: locality || subAdmin || undefined,
+    city: city || undefined,
+    distKm,
   };
 }
 
 /**
- * Pinpoint Street-Level Reverse Geocoding (like Uber / DiDi / Careem):
- * 1. Express server proxy `/api/reverse-geocode` -> OpenStreetMap Nominatim zoom=18 (District + City)
- * 2. Direct client-side OpenStreetMap Nominatim fallback (for static GitHub Pages builds)
- * 3. BigDataCloud fallback if Nominatim is unreachable
+ * Honest coordinate fallback when no reliable street or neighborhood exists:
+ * - Never invents a neighborhood name and never displays a distant city (>25 km).
+ */
+export function formatHonestCoordinateLabel(
+  lat: number,
+  lng: number,
+  accuracyMeters?: number,
+  streetAr?: string,
+  streetEn?: string
+): { labelAr: string; labelEn: string } {
+  const accAr = accuracyMeters ? ` (±${Math.round(accuracyMeters)}م)` : '';
+  const accEn = accuracyMeters ? ` (±${Math.round(accuracyMeters)}m)` : '';
+  const coordsAr = `${lat.toFixed(4)}°، ${lng.toFixed(4)}°${accAr}`;
+  const coordsEn = `${lat.toFixed(4)}°, ${lng.toFixed(4)}°${accEn}`;
+  return {
+    labelAr: streetAr ? `${streetAr} · ${coordsAr}` : coordsAr,
+    labelEn: streetEn || streetAr ? `${streetEn || streetAr} · ${coordsEn}` : coordsEn,
+  };
+}
+
+/**
+ * 100% Free Multi-Tier Universal Reverse Geocoding (works for any point on Earth):
+ * Tier 0: Android on-device `android.location.Geocoder` (when running in Capacitor Android APK)
+ * Tier 1: OpenStreetMap Nominatim (via `/api/reverse-geocode` proxy with Haversine guard, or direct client fallback)
+ * Tier 2: Free client-side BigDataCloud comparison whenever Nominatim fails or lacks street/district
  */
 export async function reverseGeocodeNeighborhood(
   lat: number,
   lng: number
 ): Promise<ReverseGeoResult> {
-  if (typeof window === 'undefined' || !navigator.onLine) {
-    return { labelAr: null, labelEn: null };
+  if (typeof window === 'undefined') {
+    return { labelAr: null, labelEn: null, source: 'coordinates' };
   }
 
-  // Tier A: Our Express server reverse-geocode proxy (clean district + city)
+  // Tier 0: On-device Android Geocoder (100% free, zero API keys)
+  try {
+    const { isNativeAndroidApk, reverseGeocodeNativeAndroid } = await import(
+      './nativeAndroidAdhanBridge'
+    );
+    if (isNativeAndroidApk()) {
+      const nativeGeo = await reverseGeocodeNativeAndroid(lat, lng);
+      if (nativeGeo && (nativeGeo.labelAr || nativeGeo.labelEn)) {
+        return {
+          labelAr: nativeGeo.labelAr || null,
+          labelEn: nativeGeo.labelEn || null,
+          streetAr: nativeGeo.streetAr,
+          streetEn: nativeGeo.streetEn,
+          districtAr: nativeGeo.districtAr,
+          districtEn: nativeGeo.districtEn,
+          cityAr: nativeGeo.cityAr,
+          cityEn: nativeGeo.cityEn,
+          source: 'android_geocoder',
+        };
+      }
+    }
+  } catch {
+    // fall through to online free sources
+  }
+
+  if (!navigator.onLine) {
+    return { labelAr: null, labelEn: null, source: 'coordinates' };
+  }
+
+  // Tier 1: OpenStreetMap Nominatim (Express proxy first, then direct client fallback)
+  let nomResult: ReverseGeoResult | null = null;
   try {
     const serverGeo = await fetchJsonWithTimeout<ReverseGeoResult>(
       `/api/reverse-geocode?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(
         lng.toFixed(6)
       )}`,
-      4200
+      4800
     );
-    if (serverGeo && (serverGeo.labelAr || serverGeo.labelEn)) {
-      return serverGeo;
+    if (serverGeo && (serverGeo.labelAr || serverGeo.labelEn || serverGeo.streetAr || serverGeo.districtAr)) {
+      nomResult = { ...serverGeo, source: 'nominatim' };
     }
   } catch {
     // fall through to direct client Nominatim
   }
 
-  // Tier B: Direct OpenStreetMap Nominatim (zoom=18)
-  try {
-    const [nomAr, nomEn] = await Promise.all([
-      fetchJsonWithTimeout<NominatimClientResp>(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
-          lat.toFixed(6)
-        )}&lon=${encodeURIComponent(lng.toFixed(6))}&zoom=18&addressdetails=1&accept-language=ar`,
-        4200
-      ),
-      fetchJsonWithTimeout<NominatimClientResp>(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
-          lat.toFixed(6)
-        )}&lon=${encodeURIComponent(lng.toFixed(6))}&zoom=18&addressdetails=1&accept-language=en`,
-        4200
-      ),
-    ]);
-    const ar = formatNominatimClient(nomAr, '، ', true);
-    const en = formatNominatimClient(nomEn, ', ', false);
-    if (ar.label || en.label) {
-      return {
-        labelAr: ar.label,
-        labelEn: en.label,
-        districtAr: ar.district,
-        districtEn: en.district,
-        streetAr: ar.street,
-        streetEn: en.street,
-      };
+  if (!nomResult) {
+    try {
+      const [nomAr, nomEn] = await Promise.all([
+        fetchJsonWithTimeout<NominatimClientResp>(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+            lat.toFixed(6)
+          )}&lon=${encodeURIComponent(
+            lng.toFixed(6)
+          )}&zoom=18&addressdetails=1&extratags=1&accept-language=ar`,
+          4200
+        ),
+        fetchJsonWithTimeout<NominatimClientResp>(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+            lat.toFixed(6)
+          )}&lon=${encodeURIComponent(
+            lng.toFixed(6)
+          )}&zoom=18&addressdetails=1&extratags=1&accept-language=en`,
+          4200
+        ),
+      ]);
+      const ar = formatNominatimClient(nomAr, '، ', true, lat, lng);
+      const en = formatNominatimClient(nomEn, ', ', false, lat, lng);
+      if (ar.label || en.label || ar.street || ar.district) {
+        nomResult = {
+          labelAr: ar.label,
+          labelEn: en.label,
+          districtAr: ar.district,
+          districtEn: en.district,
+          streetAr: ar.street,
+          streetEn: en.street,
+          cityAr: ar.city,
+          cityEn: en.city,
+          source: 'nominatim',
+        };
+      }
+    } catch {
+      // fall through to BigDataCloud
     }
-  } catch {
-    // fall through to BigDataCloud
   }
 
-  // Tier C: BigDataCloud neighborhood/locality fallback
-  const [arData, enData] = await Promise.all([
+  // If Nominatim returned BOTH a street AND a local district, accept immediately without extra call
+  if (nomResult && (nomResult.streetAr || nomResult.streetEn) && (nomResult.districtAr || nomResult.districtEn)) {
+    return nomResult;
+  }
+
+  // Tier 2: Compare with free client-side BigDataCloud when Nominatim lacked street or district
+  const [arBdc, enBdc] = await Promise.all([
     fetchJsonWithTimeout<BigDataCloudGeoResp>(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
         lat.toFixed(5)
@@ -755,29 +951,72 @@ export async function reverseGeocodeNeighborhood(
     ),
   ]);
 
-  const buildLabel = (d: BigDataCloudGeoResp | null, sep: string) => {
-    if (!d) return { label: null as string | null, district: undefined as string | undefined };
-    const locality = (d.locality || '').trim();
-    const city = (d.city || d.principalSubdivision || '').trim();
-    const country = (d.countryName || '').trim();
-    const parts: string[] = [];
-    if (locality) parts.push(locality);
-    if (city && city !== locality) parts.push(city);
-    if (parts.length === 0 && country) parts.push(country);
-    return {
-      label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
-      district: locality || city || undefined,
-    };
-  };
+  const bdcAr = formatBigDataCloudClient(arBdc, '، ', true, lat, lng);
+  const bdcEn = formatBigDataCloudClient(enBdc, ', ', false, lat, lng);
+  const hasBdc = Boolean(bdcAr.label || bdcEn.label);
 
-  const ar = buildLabel(arData, '، ');
-  const en = buildLabel(enData, ', ');
-  return {
-    labelAr: ar.label,
-    labelEn: en.label,
-    districtAr: ar.district,
-    districtEn: en.district,
-  };
+  // Compare Nominatim vs BigDataCloud:
+  // 1. Prefer whichever has `street` (road) — enrich with BDC local district if Nominatim missed district!
+  if (nomResult && (nomResult.streetAr || nomResult.streetEn)) {
+    if (!nomResult.districtAr && bdcAr.district) {
+      const mergedAr = joinUniqueGeoParts(
+        [nomResult.streetAr || '', bdcAr.district, nomResult.cityAr || bdcAr.city || ''],
+        '، ',
+        3
+      );
+      const mergedEn = joinUniqueGeoParts(
+        [nomResult.streetEn || '', bdcEn.district || '', nomResult.cityEn || bdcEn.city || ''],
+        ', ',
+        3
+      );
+      return {
+        labelAr: mergedAr || nomResult.labelAr,
+        labelEn: mergedEn || nomResult.labelEn,
+        streetAr: nomResult.streetAr,
+        streetEn: nomResult.streetEn,
+        districtAr: bdcAr.district,
+        districtEn: bdcEn.district,
+        cityAr: nomResult.cityAr || bdcAr.city,
+        cityEn: nomResult.cityEn || bdcEn.city,
+        source: 'nominatim',
+      };
+    }
+    return nomResult;
+  }
+
+  // 2. Neither has street: pick whichever gives a genuine local district closer to query point
+  const nomHasDistrict = Boolean(nomResult?.districtAr || nomResult?.districtEn);
+  const bdcHasDistrict = Boolean(bdcAr.district || bdcEn.district);
+
+  if (bdcHasDistrict && !nomHasDistrict) {
+    return {
+      labelAr: bdcAr.label,
+      labelEn: bdcEn.label,
+      districtAr: bdcAr.district,
+      districtEn: bdcEn.district,
+      cityAr: bdcAr.city,
+      cityEn: bdcEn.city,
+      source: 'bigdatacloud',
+    };
+  }
+
+  if (nomResult && (nomResult.labelAr || nomResult.labelEn)) {
+    return nomResult;
+  }
+
+  if (hasBdc) {
+    return {
+      labelAr: bdcAr.label,
+      labelEn: bdcEn.label,
+      districtAr: bdcAr.district,
+      districtEn: bdcEn.district,
+      cityAr: bdcAr.city,
+      cityEn: bdcEn.city,
+      source: 'bigdatacloud',
+    };
+  }
+
+  return { labelAr: null, labelEn: null, source: 'coordinates' };
 }
 
 function requestGeolocationOnce(
@@ -797,37 +1036,36 @@ function requestGeolocationOnce(
 }
 
 /**
- * Resilient Uber/Careem-grade GPS acquisition:
- * 1. Immediately requests high-accuracy GPS (accepts recent <=60s warm fix for instant lock)
- *    AND starts a fast A-GPS / Wi-Fi backup after 2.5s if satellites haven't responded yet indoors.
- * 2. If the first lock is coarse (>80m), briefly watches up to 2.5s to sharpen it — NEVER discarding
- *    an already-valid fix if the refinement times out!
+ * High-Precision GPS Fix Acquisition:
+ * - Always requests `enableHighAccuracy: true` and `maximumAge: 0` (never stale cached OS fixes).
+ * - Accepts immediately ONLY when `accuracy <= 50` meters.
+ * - Otherwise collects fixes for up to 8 seconds and picks the single sharpest (lowest accuracy) fix.
+ * - Records exact accuracy so callers can reject fixes worse than 100m for Qibla and label updates.
  */
 async function requestResilientGpsFix(): Promise<{
   pos: GeolocationPosition | null;
+  accuracyMeters?: number;
   errorCode: number | null;
 }> {
   if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
     return { pos: null, errorCode: 2 };
   }
 
-  const firstAttempt = await new Promise<{
+  const attempt = await new Promise<{
     pos: GeolocationPosition | null;
+    accuracyMeters?: number;
     errorCode: number | null;
   }>((resolve) => {
     let settled = false;
     let bestPos: GeolocationPosition | null = null;
+    let bestAcc = Infinity;
     let lastErr: number | null = null;
-    let fallbackTimer: number | null = null;
-    let refineTimer: number | null = null;
     let watchId: number | null = null;
 
     const finish = () => {
       if (settled) return;
       settled = true;
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-      if (refineTimer !== null) window.clearTimeout(refineTimer);
-      window.clearTimeout(hardTimer);
+      window.clearTimeout(collectTimer);
       if (watchId !== null) {
         try {
           navigator.geolocation.clearWatch(watchId);
@@ -835,76 +1073,63 @@ async function requestResilientGpsFix(): Promise<{
           // ignore
         }
       }
-      resolve({ pos: bestPos, errorCode: bestPos ? null : lastErr ?? 3 });
+      const recordedAcc =
+        bestPos && Number.isFinite(bestPos.coords.accuracy)
+          ? Math.max(1, Math.round(bestPos.coords.accuracy))
+          : undefined;
+      resolve({
+        pos: bestPos,
+        accuracyMeters: recordedAcc,
+        errorCode: bestPos ? null : lastErr ?? 3,
+      });
     };
 
-    const acceptPosition = (pos: GeolocationPosition) => {
+    const considerPosition = (pos: GeolocationPosition) => {
       const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 9999;
-      if (!bestPos || acc < (bestPos.coords.accuracy ?? 9999)) {
+      if (!bestPos || acc < bestAcc) {
         bestPos = pos;
+        bestAcc = acc;
       }
-      // Lock immediately once we have sharp street-level accuracy (<= 65m)
-      if (acc <= 65) {
+      // Accept immediately ONLY if accuracy <= 50 meters
+      if (acc <= 50) {
         finish();
-        return;
-      }
-      // Otherwise keep this valid fix safely and allow 2.5s for satellites to sharpen it
-      if (refineTimer === null) {
-        refineTimer = window.setTimeout(finish, 2500);
       }
     };
 
-    // Hard cap so UI never hangs forever
-    const hardTimer = window.setTimeout(finish, 9500);
-
-    // Trigger fast indoor Wi-Fi / A-GPS backup after 2.2s if satellite lock hasn't arrived yet
-    fallbackTimer = window.setTimeout(() => {
-      if (settled || bestPos) return;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => acceptPosition(pos),
-        (err) => {
-          if (lastErr === null) lastErr = err?.code ?? 2;
-        },
-        {
-          enableHighAccuracy: false,
-          maximumAge: 300000, // accept up to 5-min cached OS location indoors
-          timeout: 6500,
-        }
-      );
-    }, 2200);
+    // Collect up to 8 seconds to acquire the sharpest satellite fix
+    const collectTimer = window.setTimeout(finish, 8000);
 
     try {
       watchId = navigator.geolocation.watchPosition(
-        (pos) => acceptPosition(pos),
+        (pos) => considerPosition(pos),
         (err) => {
           lastErr = err?.code ?? 2;
-          // Permission explicitly denied by user -> stop right away
           if (err?.code === 1) {
             finish();
             return;
           }
-          // If high-accuracy immediately errored (e.g. desktop without GPS chip), run A-GPS immediately
+          // Fresh non-cached single-shot fallback (maximumAge: 0) if watchPosition errors
           if (!bestPos) {
             navigator.geolocation.getCurrentPosition(
               (pos) => {
-                acceptPosition(pos);
-                finish();
+                considerPosition(pos);
+                if (pos.coords.accuracy <= 50) finish();
               },
               (err2) => {
                 lastErr = err2?.code ?? lastErr;
-                finish();
+                if (!bestPos) finish();
               },
               {
-                enableHighAccuracy: false,
-                maximumAge: 300000,
-                timeout: 6000,
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 7000,
               }
             );
           }
         },
         {
           enableHighAccuracy: true,
-          maximumAge: 60000,
+          maximumAge: 0,
           timeout: 8000,
         }
       );
@@ -913,16 +1138,21 @@ async function requestResilientGpsFix(): Promise<{
     }
   });
 
-  if (firstAttempt.pos || firstAttempt.errorCode === 1) {
-    return firstAttempt;
+  if (attempt.pos || attempt.errorCode === 1) {
+    return attempt;
   }
 
-  // Final quick relaxed fallback for browsers that disallow watchPosition but allow getCurrentPosition
-  return requestGeolocationOnce({
-    enableHighAccuracy: false,
-    maximumAge: 600000,
-    timeout: 5500,
+  // Final fresh fallback (maximumAge: 0) for environments blocking watchPosition
+  const once = await requestGeolocationOnce({
+    enableHighAccuracy: true,
+    maximumAge: 0,
+    timeout: 6500,
   });
+  const acc =
+    once.pos && Number.isFinite(once.pos.coords.accuracy)
+      ? Math.max(1, Math.round(once.pos.coords.accuracy))
+      : undefined;
+  return { pos: once.pos, accuracyMeters: acc, errorCode: once.errorCode };
 }
 
 function mapGeolocationErrorCode(code: number | null): GpsErrorReason {
@@ -932,11 +1162,12 @@ function mapGeolocationErrorCode(code: number | null): GpsErrorReason {
 }
 
 /**
- * 3-Tier Pinpoint Location Detection (Uber / Careem Grade):
- * 1A. Resilient High-Accuracy Satellite + Indoor A-GPS lock (never drops indoors!)
- * 1B. Reverse-geocodes exact STREET + NEIGHBORHOOD + CITY via Nominatim zoom=18 (never generic "القاهرة"!)
- * 2. CORS IP Geolocation fallback (with reverse-geocoding & calm status)
- * 3. 100% Offline IANA Timezone City Match
+ * Universal Free Pinpoint Location Detection:
+ * 1A. High-accuracy GPS fix (<=50m immediate, else best fix over 8s, maximumAge: 0).
+ * 1B. Accuracy gate (<=100m required to overwrite address label; >100m keeps previous label and flags weak accuracy).
+ * 1C. Smart cache invalidation (re-geocodes when moved >300m or cached label >7 days old).
+ * 2. IP Geolocation fallback (coordinates for prayer times ONLY; labelAr is strictly «تحديد تلقائي»).
+ * 3. Offline IANA Timezone fallback.
  */
 export async function detectUserLocationSmart(
   baseLoc?: SavedPrayerLocation
@@ -949,7 +1180,7 @@ export async function detectUserLocationSmart(
 
   let gpsErrorReason: GpsErrorReason | undefined;
 
-  // Tier 1: Resilient Hardware GPS + Indoor A-GPS
+  // Tier 1: High-Precision Hardware GPS
   if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
     const attempt = await requestResilientGpsFix();
 
@@ -957,26 +1188,135 @@ export async function detectUserLocationSmart(
     if (gpsPos && Number.isFinite(gpsPos.coords.latitude) && Number.isFinite(gpsPos.coords.longitude)) {
       const lat = Number(gpsPos.coords.latitude.toFixed(6));
       const lng = Number(gpsPos.coords.longitude.toFixed(6));
-      const accuracyMeters = Number.isFinite(gpsPos.coords.accuracy)
-        ? Math.max(1, Math.round(gpsPos.coords.accuracy))
-        : undefined;
+      const accuracyMeters =
+        attempt.accuracyMeters ??
+        (Number.isFinite(gpsPos.coords.accuracy)
+          ? Math.max(1, Math.round(gpsPos.coords.accuracy))
+          : 9999);
       const nearest = findNearestCityPreset(lat, lng, 75);
-      const rev = await reverseGeocodeNeighborhood(lat, lng);
-
-      const labelAr =
-        rev.labelAr ||
-        (nearest
-          ? `${nearest.nameAr.split(' — ')[0]} (${lat.toFixed(4)}°، ${lng.toFixed(4)}°)`
-          : `موقعي الدقيق (${lat.toFixed(4)}°، ${lng.toFixed(4)}°)`);
-      const labelEn =
-        rev.labelEn ||
-        (nearest
-          ? `${nearest.nameEn.split(',')[0]} (${lat.toFixed(4)}°, ${lng.toFixed(4)}°)`
-          : `Exact GPS (${lat.toFixed(4)}°, ${lng.toFixed(4)}°)`);
-
       const tz = deviceTzName
         ? getDynamicTzOffsetHours(now, deviceTzName, deviceTzOffset)
         : deviceTzOffset;
+
+      // Accuracy Gate: if accuracy > 100m, DO NOT overwrite existing address label or accept for Qibla
+      if (accuracyMeters > 100) {
+        const prevGps = prev.customGps;
+        const honestFallback = formatHonestCoordinateLabel(lat, lng, accuracyMeters);
+        const preservedLabelAr = prevGps?.labelAr || honestFallback.labelAr;
+        const preservedLabelEn = prevGps?.labelEn || honestFallback.labelEn;
+
+        const location: SavedPrayerLocation = {
+          ...prev,
+          cityId: nearest?.id || prev.cityId,
+          customGps: prevGps
+            ? {
+                ...prevGps,
+                accuracyMeters,
+                weakAccuracyMeters: accuracyMeters,
+              }
+            : {
+                lat,
+                lng,
+                tz,
+                ianaTz: deviceTzName,
+                labelAr: preservedLabelAr,
+                labelEn: preservedLabelEn,
+                accuracyMeters,
+                weakAccuracyMeters: accuracyMeters,
+                labelSource: 'coordinates',
+                source: 'gps',
+              },
+        };
+
+        return {
+          location,
+          source: 'gps',
+          labelAr: preservedLabelAr,
+          labelEn: preservedLabelEn,
+          accuracyMeters,
+          weakAccuracy: true,
+          labelSource: location.customGps?.labelSource,
+          noteAr: `دقة الموقع ضعيفة (±${accuracyMeters}م) — ابعد عن المباني أو افتح المكان`,
+          noteEn: `Weak GPS accuracy (±${accuracyMeters}m) — move away from buildings or to an open area`,
+        };
+      }
+
+      // Accuracy <= 100m: check 300m distance & 7-day TTL cache invalidation before re-geocoding
+      const prevGps = prev.customGps;
+      const prevGeoLat = prevGps?.labelResolvedLat ?? prevGps?.lat;
+      const prevGeoLng = prevGps?.labelResolvedLng ?? prevGps?.lng;
+      const movedMeters =
+        typeof prevGeoLat === 'number' && typeof prevGeoLng === 'number'
+          ? haversineKm(prevGeoLat, prevGeoLng, lat, lng) * 1000
+          : Infinity;
+      const resolvedTs = prevGps?.labelResolvedAt ? Date.parse(prevGps.labelResolvedAt) : NaN;
+      const labelAgeMs = Number.isFinite(resolvedTs) ? Date.now() - resolvedTs : Infinity;
+      const hasUsableCachedLabel = Boolean(
+        prevGps?.labelAr &&
+          prevGps.labelSource &&
+          prevGps.labelSource !== 'ip_auto' &&
+          prevGps.labelSource !== 'coordinates' &&
+          movedMeters <= LABEL_CACHE_MOVE_THRESHOLD_M &&
+          labelAgeMs <= LABEL_CACHE_MAX_AGE_MS
+      );
+
+      let labelAr: string;
+      let labelEn: string;
+      let streetAr: string | undefined;
+      let streetEn: string | undefined;
+      let districtAr: string | undefined;
+      let districtEn: string | undefined;
+      let cityAr: string | undefined;
+      let cityEn: string | undefined;
+      let labelSource: ReverseGeoSource;
+      let labelResolvedAt: string;
+      let labelResolvedLat: number;
+      let labelResolvedLng: number;
+
+      if (hasUsableCachedLabel && prevGps) {
+        labelAr = prevGps.labelAr!;
+        labelEn = prevGps.labelEn || prevGps.labelAr!;
+        streetAr = prevGps.streetAr;
+        streetEn = prevGps.streetEn;
+        districtAr = prevGps.districtAr;
+        districtEn = prevGps.districtEn;
+        cityAr = prevGps.cityAr;
+        cityEn = prevGps.cityEn;
+        labelSource = prevGps.labelSource!;
+        labelResolvedAt = prevGps.labelResolvedAt!;
+        labelResolvedLat = prevGeoLat!;
+        labelResolvedLng = prevGeoLng!;
+      } else {
+        const rev = await reverseGeocodeNeighborhood(lat, lng);
+        streetAr = rev.streetAr;
+        streetEn = rev.streetEn;
+        districtAr = rev.districtAr;
+        districtEn = rev.districtEn;
+        cityAr = rev.cityAr;
+        cityEn = rev.cityEn;
+        labelResolvedAt = new Date().toISOString();
+        labelResolvedLat = lat;
+        labelResolvedLng = lng;
+
+        const hasDistrictOrCityAr = Boolean(rev.districtAr || rev.cityAr);
+        const hasDistrictOrCityEn = Boolean(rev.districtEn || rev.cityEn);
+
+        if (rev.labelAr && hasDistrictOrCityAr) {
+          labelAr = rev.labelAr;
+          labelSource = rev.source || 'nominatim';
+        } else {
+          const honest = formatHonestCoordinateLabel(lat, lng, accuracyMeters, rev.streetAr, rev.streetEn);
+          labelAr = honest.labelAr;
+          labelSource = rev.streetAr ? rev.source || 'nominatim' : 'coordinates';
+        }
+
+        if (rev.labelEn && hasDistrictOrCityEn) {
+          labelEn = rev.labelEn;
+        } else {
+          const honest = formatHonestCoordinateLabel(lat, lng, accuracyMeters, rev.streetAr, rev.streetEn);
+          labelEn = honest.labelEn;
+        }
+      }
 
       const location: SavedPrayerLocation = {
         ...prev,
@@ -988,15 +1328,21 @@ export async function detectUserLocationSmart(
           ianaTz: deviceTzName,
           labelAr,
           labelEn,
-          districtAr: rev.districtAr,
-          districtEn: rev.districtEn,
+          streetAr,
+          streetEn,
+          districtAr,
+          districtEn,
+          cityAr,
+          cityEn,
           accuracyMeters,
+          weakAccuracyMeters: undefined,
+          labelResolvedAt,
+          labelResolvedLat,
+          labelResolvedLng,
+          labelSource,
           source: 'gps',
         },
       };
-
-      const accTextAr = accuracyMeters ? ` (دقة ±${accuracyMeters}م)` : '';
-      const accTextEn = accuracyMeters ? ` (±${accuracyMeters}m)` : '';
 
       return {
         location,
@@ -1004,8 +1350,10 @@ export async function detectUserLocationSmart(
         labelAr,
         labelEn,
         accuracyMeters,
-        noteAr: `تم تحديد عنوانك الدقيق عبر GPS${accTextAr}: ${labelAr}`,
-        noteEn: `Exact street address locked via GPS${accTextEn}: ${labelEn}`,
+        weakAccuracy: false,
+        labelSource,
+        noteAr: `تم تحديد عنوانك الدقيق عبر GPS (±${accuracyMeters}م): ${labelAr}`,
+        noteEn: `Exact location locked via GPS (±${accuracyMeters}m): ${labelEn}`,
       };
     }
 
@@ -1014,28 +1362,22 @@ export async function detectUserLocationSmart(
     gpsErrorReason = 'unsupported';
   }
 
-  // Tier 2: Network / IP Geolocation (bypasses preview iframe GPS Permissions-Policy)
+  // Tier 2: Network / IP Geolocation — coordinates ONLY for prayer times; NEVER writes a guessed place name!
   if (typeof window !== 'undefined' && navigator.onLine) {
     interface GeoJsResp {
       latitude?: string | number;
       longitude?: string | number;
-      city?: string;
-      country?: string;
       timezone?: string;
     }
     interface IpWhoResp {
       success?: boolean;
       latitude?: number;
       longitude?: number;
-      city?: string;
-      country?: string;
       timezone?: { id?: string };
     }
 
     let lat: number | null = null;
     let lng: number | null = null;
-    let netCity = '';
-    let netCountry = '';
     let netTz: string | undefined;
 
     const geojs = await fetchJsonWithTimeout<GeoJsResp>('https://get.geojs.io/v1/ip/geo.json', 4500);
@@ -1045,8 +1387,6 @@ export async function detectUserLocationSmart(
       if (Number.isFinite(pLat) && Number.isFinite(pLng)) {
         lat = pLat;
         lng = pLng;
-        netCity = geojs.city || '';
-        netCountry = geojs.country || '';
         netTz = geojs.timezone;
       }
     }
@@ -1061,8 +1401,6 @@ export async function detectUserLocationSmart(
       ) {
         lat = ipwho.latitude;
         lng = ipwho.longitude;
-        netCity = ipwho.city || '';
-        netCountry = ipwho.country || '';
         netTz = ipwho.timezone?.id;
       }
     }
@@ -1071,16 +1409,10 @@ export async function detectUserLocationSmart(
       const nearest = findNearestCityPreset(lat, lng, 75);
       const ianaTz = netTz || deviceTzName;
       const tz = ianaTz ? getDynamicTzOffsetHours(now, ianaTz, deviceTzOffset) : deviceTzOffset;
-      const placeStr = [netCity, netCountry].filter(Boolean).join(' — ');
-      const labelAr = nearest
-        ? `${nearest.nameAr} (تحديد تلقائي)`
-        : placeStr
-          ? `${placeStr} (تحديد تلقائي)`
-          : `موقعك الحالي (${lat.toFixed(2)}°، ${lng.toFixed(2)}°)`;
-      const labelEn = nearest
-        ? `${nearest.nameEn} (Auto)`
-        : [netCity, netCountry].filter(Boolean).join(', ') ||
-          `Auto Location (${lat.toFixed(2)}°, ${lng.toFixed(2)}°)`;
+
+      // Strict Policy: IP geolocation NEVER writes a place name to labelAr
+      const labelAr = 'تحديد تلقائي';
+      const labelEn = 'Auto-detected';
 
       const location: SavedPrayerLocation = {
         ...prev,
@@ -1092,6 +1424,7 @@ export async function detectUserLocationSmart(
           ianaTz,
           labelAr,
           labelEn,
+          labelSource: 'ip_auto',
           source: 'network',
         },
       };
@@ -1100,14 +1433,15 @@ export async function detectUserLocationSmart(
         source: 'network',
         labelAr,
         labelEn,
+        labelSource: 'ip_auto',
         gpsErrorReason,
-        noteAr: `تعذّر الوصول لـ GPS الدقيق — تم التحديد التقريبي عبر الشبكة: ${nearest ? nearest.nameAr : placeStr || labelAr}`,
-        noteEn: `GPS unavailable — approximate network location used: ${labelEn}`,
+        noteAr: 'تعذّر الوصول لـ GPS الدقيق — تم استخدام الإحداثيات التقريبية لمواقيت الصلاة (تحديد تلقائي)',
+        noteEn: 'GPS unavailable — approximate coordinates used for prayer times (Auto-detected)',
       };
     }
   }
 
-  // Tier 3: 100% Offline IANA Timezone City Match
+  // Tier 3: 100% Offline IANA Timezone fallback
   const tzMatch =
     (deviceTzName && PRAYER_CITIES.find((c) => c.ianaTz === deviceTzName)) ||
     PRAYER_CITIES.find(
@@ -1126,8 +1460,8 @@ export async function detectUserLocationSmart(
     labelAr: tzMatch.nameAr,
     labelEn: tzMatch.nameEn,
     gpsErrorReason,
-    noteAr: `تعذّر الوصول لـ GPS — تم ضبط المدينة حسب المنطقة الزمنية: ${tzMatch.nameAr}`,
-    noteEn: `GPS unavailable — timezone city used: ${tzMatch.nameEn}`,
+    noteAr: `تعذّر الوصول لـ GPS — تم ضبط التوقيت حسب المنطقة الزمنية: ${tzMatch.nameAr}`,
+    noteEn: `GPS unavailable — timezone fallback used: ${tzMatch.nameEn}`,
   };
 }
 

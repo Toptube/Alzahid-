@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  AlertTriangle,
   CheckCircle2,
   Compass,
   LocateFixed,
@@ -11,7 +12,6 @@ import {
   Navigation,
   RefreshCw,
   Satellite,
-  Search,
   ShieldAlert,
   Smartphone,
 } from 'lucide-react';
@@ -19,8 +19,8 @@ import { useApp } from '../../context/AppContext';
 import type { AppLocale } from '../../i18n/languages';
 import {
   detectUserLocationSmart,
+  formatHonestCoordinateLabel,
   loadSavedPrayerLocation,
-  PRAYER_CITIES,
   resolveActivePrayerContext,
   reverseGeocodeNeighborhood,
   savePrayerLocation,
@@ -43,6 +43,7 @@ type CompassPlatformMode =
   | 'ios_needs_permission'
   | 'ios_live'
   | 'ios_denied'
+  | 'sensor_denied'
   | 'android_live'
   | 'no_absolute_sensor'
   | 'desktop_static';
@@ -386,11 +387,10 @@ export function computeTrueNorthQibla(lat: number, lng: number) {
 
 /**
  * Lightweight World Magnetic Model (WMM 2025) magnetic declination estimator in degrees East (+E / -W).
- * Converts Android magnetometer Magnetic North readings into True Geographic North so the Qibla needle
- * aligns cleanly with real-world Qibla (e.g., +5.1° in Egypt, +4.4° in Makkah/Riyadh, +6.2° in Istanbul, -12.8° in NYC).
+ * Converts Magnetic North sensor readings into True Geographic North globally, with smooth regional
+ * coverage across all of Egypt (22°–31.8°N, 24.7°–37.0°E) and MENA without breaking global accuracy.
  */
 function estimateMagneticDeclinationDeg(latDeg: number, lngDeg: number): number {
-  // 2025 North Magnetic Pole approximation (~86.0°N, 142.0°E) + dipole tilt correction
   const poleLat = 86.0 * D2R;
   const poleLng = 142.0 * D2R;
   const lat = latDeg * D2R;
@@ -401,9 +401,12 @@ function estimateMagneticDeclinationDeg(latDeg: number, lngDeg: number): number 
     Math.cos(lat) * Math.sin(poleLat) -
     Math.sin(lat) * Math.cos(poleLat) * Math.cos(dLng);
   let decl = Math.atan2(y, x) * R2D;
-  // Regional secular anomaly adjustment for MENA / Europe / Americas (keeps within ~1.5° of full WMM2025)
-  if (latDeg >= 10 && latDeg <= 45 && lngDeg >= 15 && lngDeg <= 60) {
-    // MENA / Egypt / Saudi / Levant / Turkey positive East anomaly (+3.5° to +6.5°)
+  // All of Egypt (WMM 2025: ~+4.3° in West/Siwa to ~+5.6° in East/Sinai, ~+5.0° in Cairo/Delta/Upper Egypt)
+  if (latDeg >= 22.0 && latDeg <= 31.8 && lngDeg >= 24.7 && lngDeg <= 37.0) {
+    const egyptModel = 4.25 + (lngDeg - 24.7) * 0.11 + (latDeg - 22.0) * 0.03;
+    decl = Math.max(decl, egyptModel);
+  } else if (latDeg >= 10 && latDeg <= 45 && lngDeg >= 15 && lngDeg <= 60) {
+    // Broader MENA / Levant / Arabian Peninsula / Turkey positive East anomaly (+3.5° to +6.5°)
     decl = Math.max(decl, 2.2 + (lngDeg - 15) * 0.08 + (latDeg - 15) * 0.04);
   }
   return Math.max(-25, Math.min(25, decl));
@@ -545,13 +548,60 @@ type DeviceOrientationCtorWithPermission = typeof DeviceOrientationEvent & {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 };
 
-type AbsoluteOrientationSensorCtor = new (opts?: { frequency?: number; referenceFrame?: 'device' | 'screen' }) => {
-  quaternion?: [number, number, number, number];
-  start: () => void;
-  stop: () => void;
-  addEventListener: (type: string, listener: EventListener) => void;
-  removeEventListener: (type: string, listener: EventListener) => void;
+type AbsoluteOrientationSensorCtor = {
+  new (opts?: { frequency?: number; referenceFrame?: 'device' | 'screen' }): {
+    quaternion?: [number, number, number, number];
+    start: () => void;
+    stop: () => void;
+    addEventListener: (type: string, listener: EventListener) => void;
+    removeEventListener: (type: string, listener: EventListener) => void;
+  };
+  requestPermission?: () => Promise<'granted' | 'denied'>;
 };
+
+/**
+ * Circular One Euro Filter for 0°/360° compass headings (no deadband, wraparound-safe).
+ * Responsive during rapid turns, rock-steady when held still.
+ */
+interface OneEuroAngleState {
+  x: number | null;
+  dx: number;
+  lastTs: number | null;
+}
+
+function oneEuroAlpha(cutoffHz: number, dtSec: number): number {
+  const tau = 1 / (2 * Math.PI * cutoffHz);
+  return 1 / (1 + tau / dtSec);
+}
+
+function stepCircularOneEuro(
+  state: OneEuroAngleState,
+  rawDeg: number,
+  nowMs: number,
+  minCutoff: number,
+  beta = 0.02,
+  dCutoff = 1.0
+): number {
+  const normalized = normalizeAngle(rawDeg);
+  if (state.x === null || state.lastTs === null) {
+    state.x = normalized;
+    state.dx = 0;
+    state.lastTs = nowMs;
+    return normalized;
+  }
+  const dtSec = Math.max(0.001, Math.min(0.25, (nowMs - state.lastTs) / 1000));
+  state.lastTs = nowMs;
+
+  const delta = shortestDelta(normalized, state.x);
+  const rawDeriv = delta / dtSec;
+  const aD = oneEuroAlpha(dCutoff, dtSec);
+  state.dx = state.dx + aD * (rawDeriv - state.dx);
+
+  const cutoff = minCutoff + beta * Math.abs(state.dx);
+  const aX = oneEuroAlpha(cutoff, dtSec);
+  state.x = normalizeAngle(state.x + aX * delta);
+  return state.x;
+}
 
 function isLikelyMobileDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -578,15 +628,26 @@ export const QiblaCompassWorkspace: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
-  const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [cityQuery, setCityQuery] = useState('');
 
   // Dedicated 2-tab view: Compass alone OR Full-Height Map alone (NEVER cramped together!)
   const [activeView, setActiveView] = useState<QiblaActiveTab>('compass');
   const [mapLayer, setMapLayer] = useState<'satellite' | 'streets'>('satellite');
 
+  // Respect prefers-reduced-motion for One Euro Filter minCutoff (3.0 Hz vs 1.2 Hz)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
   // Live Compass Sensor State — ALWAYS attempts real absolute-north sensors on all devices
-  // (never locked out by UA detection such as iPadOS or Android "Desktop site" mode!)
   const [platformMode, setPlatformMode] = useState<CompassPlatformMode>(() => {
     if (typeof window === 'undefined') return 'desktop_static';
     if ('DeviceOrientationEvent' in window) {
@@ -601,6 +662,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
   const [sensorWaitingTimedOut, setSensorWaitingTimedOut] = useState(false);
   const [gotRelativeOnlySensor, setGotRelativeOnlySensor] = useState(false);
   const [sensorErrorHint, setSensorErrorHint] = useState<string | null>(null);
+  const [needsCalibration, setNeedsCalibration] = useState(false);
   const isEmbeddedIframe = useMemo(() => {
     try {
       return typeof window !== 'undefined' && window.self !== window.top;
@@ -610,8 +672,20 @@ export const QiblaCompassWorkspace: React.FC = () => {
   }, []);
 
   const [heading, setHeading] = useState<number | null>(null);
+  // One Euro Filter + 60fps rAF loop refs (no deadband, 300ms stale snap)
+  const oneEuroRef = useRef<OneEuroAngleState>({ x: null, dx: 0, lastTs: null });
+  const latestRawHeadingRef = useRef<number | null>(null);
+  const lastRawEventTsRef = useRef<number>(0);
+  const lastRenderedHeadingRef = useRef<number | null>(null);
+  const prefersReducedMotionRef = useRef<boolean>(prefersReducedMotion);
+  prefersReducedMotionRef.current = prefersReducedMotion;
+
+  // Calibration variance tracker (Android/generic: >30° jump within 500ms sustained across 2s)
+  const headingWindowRef = useRef<Array<{ ts: number; deg: number }>>([]);
+  const jitterFirstTsRef = useRef<number | null>(null);
+  const jitterLastTsRef = useRef<number>(0);
+
   // Continuous unwrapped angles prevent ugly 359° -> 0° reverse-spin jumps
-  const smoothedHeadingRef = useRef<number | null>(null);
   const continuousDialRef = useRef<number>(0);
   const continuousPointerRef = useRef<number>(0);
   const alignedPlayedRef = useRef(false);
@@ -638,29 +712,124 @@ export const QiblaCompassWorkspace: React.FC = () => {
     [ctx.lat, ctx.lng]
   );
 
-  // Smooth Low-Pass Filter with 360° wraparound handling
-  const pushAbsoluteHeading = useCallback((rawDeg: number) => {
-    if (!Number.isFinite(rawDeg)) return;
-    const normalized = normalizeAngle(rawDeg);
-    if (smoothedHeadingRef.current === null) {
-      smoothedHeadingRef.current = normalized;
-    } else {
-      const delta = shortestDelta(normalized, smoothedHeadingRef.current);
-      if (Math.abs(delta) >= 0.35) {
-        smoothedHeadingRef.current = normalizeAngle(smoothedHeadingRef.current + delta * 0.25);
-      }
-    }
-    setHeading(smoothedHeadingRef.current);
-  }, []);
+  // Accuracy check: GPS fix > 100m is considered inaccurate for Qibla
+  const weakAccuracyMeters =
+    loc.customGps?.weakAccuracyMeters && loc.customGps.weakAccuracyMeters > 100
+      ? loc.customGps.weakAccuracyMeters
+      : loc.customGps?.source === 'gps' &&
+          typeof loc.customGps.accuracyMeters === 'number' &&
+          loc.customGps.accuracyMeters > 100
+        ? loc.customGps.accuracyMeters
+        : undefined;
+  const isInaccurateForQibla = Boolean(weakAccuracyMeters && weakAccuracyMeters > 100);
 
-  // Auto-clean previously cached non-Arabic GPS labels (e.g., raw English OSM tags) in the background
+  // Push raw true-north heading into One Euro Filter (NO deadband) + variance calibration monitor
+  const pushAbsoluteHeading = useCallback(
+    (rawDeg: number, opts?: { webkitAccuracy?: number }) => {
+      if (!Number.isFinite(rawDeg)) return;
+      const nowMs = performance.now();
+      const normalized = normalizeAngle(rawDeg);
+      latestRawHeadingRef.current = normalized;
+      lastRawEventTsRef.current = nowMs;
+
+      const minCutoff = prefersReducedMotionRef.current ? 3.0 : 1.2;
+      stepCircularOneEuro(oneEuroRef.current, normalized, nowMs, minCutoff, 0.02, 1.0);
+
+      // Calibration detection
+      if (typeof opts?.webkitAccuracy === 'number') {
+        setNeedsCalibration(opts.webkitAccuracy > 15 || opts.webkitAccuracy < 0);
+      } else {
+        const win = headingWindowRef.current;
+        win.push({ ts: nowMs, deg: normalized });
+        const cutoffTs = nowMs - 500;
+        while (win.length > 0 && win[0].ts < cutoffTs) {
+          win.shift();
+        }
+        let maxJump = 0;
+        for (let i = 0; i < win.length - 1; i += 1) {
+          const d = Math.abs(shortestDelta(normalized, win[i].deg));
+          if (d > maxJump) maxJump = d;
+        }
+        if (maxJump > 30) {
+          if (jitterFirstTsRef.current === null || nowMs - jitterLastTsRef.current > 900) {
+            jitterFirstTsRef.current = nowMs;
+          }
+          jitterLastTsRef.current = nowMs;
+          if (nowMs - jitterFirstTsRef.current >= 2000) {
+            setNeedsCalibration(true);
+          }
+        } else if (nowMs - jitterLastTsRef.current > 2500) {
+          jitterFirstTsRef.current = null;
+          setNeedsCalibration(false);
+        }
+      }
+    },
+    []
+  );
+
+  // 60fps requestAnimationFrame loop driving rendered heading + 300ms stale-reading snap
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (
+      platformMode === 'ios_needs_permission' ||
+      platformMode === 'ios_denied' ||
+      platformMode === 'sensor_denied' ||
+      platformMode === 'desktop_static'
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const raw = latestRawHeadingRef.current;
+      if (raw !== null) {
+        const nowMs = performance.now();
+        const elapsedSinceRaw = nowMs - lastRawEventTsRef.current;
+        let nextHeading: number;
+        if (elapsedSinceRaw >= 300) {
+          // No new sensor event for >= 300ms -> snap cleanly to latest raw reading
+          oneEuroRef.current.x = raw;
+          oneEuroRef.current.dx = 0;
+          oneEuroRef.current.lastTs = nowMs;
+          nextHeading = raw;
+        } else {
+          const minCutoff = prefersReducedMotionRef.current ? 3.0 : 1.2;
+          nextHeading = stepCircularOneEuro(
+            oneEuroRef.current,
+            raw,
+            nowMs,
+            minCutoff,
+            0.02,
+            1.0
+          );
+        }
+
+        const prevRendered = lastRenderedHeadingRef.current;
+        if (
+          prevRendered === null ||
+          Math.abs(shortestDelta(nextHeading, prevRendered)) >= 0.02
+        ) {
+          lastRenderedHeadingRef.current = nextHeading;
+          setHeading(nextHeading);
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [platformMode, sensorEpoch]);
+
+  // Auto-clean previously cached broken Arabic GPS labels only when accuracy <= 100m (never touch ip_auto)
   useEffect(() => {
     const cg = loc.customGps;
     if (!cg || !isAr) return;
+    if (cg.labelSource === 'ip_auto' || cg.source === 'network') return;
+    if (cg.source === 'gps' && cg.accuracyMeters && cg.accuracyMeters > 100) return;
     const currentAr = (cg.labelAr || '').trim();
     const looksWrongAr =
       !currentAr ||
-      !/[\u0600-\u06FF]/.test(currentAr) ||
+      (!/[\u0600-\u06FF]/.test(currentAr) && cg.labelSource !== 'coordinates') ||
       /^قسم\s|^شياخة\s|^محافظة\s/.test(currentAr);
     if (!looksWrongAr) return;
 
@@ -673,8 +842,16 @@ export const QiblaCompassWorkspace: React.FC = () => {
           ...cg,
           labelAr: rev.labelAr,
           labelEn: rev.labelEn || cg.labelEn,
+          streetAr: rev.streetAr || cg.streetAr,
+          streetEn: rev.streetEn || cg.streetEn,
           districtAr: rev.districtAr || cg.districtAr,
           districtEn: rev.districtEn || cg.districtEn,
+          cityAr: rev.cityAr || cg.cityAr,
+          cityEn: rev.cityEn || cg.cityEn,
+          labelResolvedAt: new Date().toISOString(),
+          labelResolvedLat: cg.lat,
+          labelResolvedLng: cg.lng,
+          labelSource: rev.source || cg.labelSource,
         },
       };
       setLoc(updated);
@@ -698,7 +875,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const isIosPermissionModel = Boolean(ctor && typeof ctor.requestPermission === 'function');
 
     if (isIosPermissionModel && platformMode !== 'ios_live') return;
-    if (platformMode === 'ios_denied') return;
+    if (platformMode === 'ios_denied' || platformMode === 'sensor_denied') return;
 
     let gotTrueAbsoluteReading = false;
     let winningSource: 'none' | 'quaternion' | 'webkit' | 'euler_abs' | 'euler_generic' = 'none';
@@ -715,7 +892,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
       .AbsoluteOrientationSensor;
     if (platformMode === 'android_live' && typeof SensorCtor === 'function') {
       try {
-        absSensor = new SensorCtor({ frequency: 30, referenceFrame: 'device' });
+        absSensor = new SensorCtor({ frequency: 60, referenceFrame: 'device' });
         sensorReadingListener = () => {
           const q = absSensor?.quaternion;
           if (!q || q.length !== 4) return;
@@ -750,26 +927,31 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const handleAbsoluteOrientationEvent = (ev: Event, forcedAbsolute: boolean) => {
       const e = ev as OrientationEventWithWebkit;
 
-      // iOS Safari / Chrome iOS native True North heading
+      // 2. iOS Safari / WebKit webkitCompassHeading (magnetic north -> apply declination ONCE)
       if (
         typeof e.webkitCompassHeading === 'number' &&
         Number.isFinite(e.webkitCompassHeading) &&
         e.webkitCompassHeading >= 0
       ) {
-        if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) return;
+        if (typeof e.webkitCompassAccuracy === 'number' && e.webkitCompassAccuracy < 0) {
+          setNeedsCalibration(true);
+          return;
+        }
         gotTrueAbsoluteReading = true;
         winningSource = 'webkit';
         setSensorWaitingTimedOut(false);
         setGotRelativeOnlySensor(false);
         setSensorErrorHint(null);
-        pushAbsoluteHeading(e.webkitCompassHeading);
+        pushAbsoluteHeading(e.webkitCompassHeading + magneticDeclinationDeg, {
+          webkitAccuracy:
+            typeof e.webkitCompassAccuracy === 'number' ? e.webkitCompassAccuracy : undefined,
+        });
         return;
       }
 
       // Never let Euler events fight an active AbsoluteOrientationSensor or iOS webkit stream
       if (winningSource === 'quaternion' || winningSource === 'webkit') return;
 
-      // Check if event has real numeric Euler angles
       const hasEuler =
         typeof e.alpha === 'number' &&
         Number.isFinite(e.alpha) &&
@@ -780,9 +962,10 @@ export const QiblaCompassWorkspace: React.FC = () => {
 
       if (!hasEuler) return;
 
+      // 3 & 4. deviceorientationabsolute OR deviceorientation ONLY when e.absolute === true
       const isTrulyAbsolute = forcedAbsolute || e.absolute === true;
       if (!isTrulyAbsolute) {
-        // Track that device emits relative-only orientation (gyroscope works, but no magnetic North!)
+        // Strict rule: NEVER compute Qibla heading from relative-only deviceorientation!
         if (!gotTrueAbsoluteReading) {
           setGotRelativeOnlySensor(true);
         }
@@ -813,11 +996,9 @@ export const QiblaCompassWorkspace: React.FC = () => {
     const onAbsolute = (ev: Event) => handleAbsoluteOrientationEvent(ev, true);
     const onOrientationIfAbsolute = (ev: Event) => handleAbsoluteOrientationEvent(ev, false);
 
-    // Always listen to BOTH events — keep them alive permanently (never tear down on timeout!)
     window.addEventListener('deviceorientationabsolute', onAbsolute, true);
     window.addEventListener('deviceorientation', onOrientationIfAbsolute, true);
 
-    // Soft 3.5-second status timer ONLY updates the UI hint — NEVER unsubscribes sensors!
     const statusTimer = window.setTimeout(() => {
       if (!gotTrueAbsoluteReading) {
         setSensorWaitingTimedOut(true);
@@ -842,11 +1023,33 @@ export const QiblaCompassWorkspace: React.FC = () => {
 
   const handleRequestOrReactivateCompass = async () => {
     unlockAudioContext();
-    smoothedHeadingRef.current = null;
+    oneEuroRef.current = { x: null, dx: 0, lastTs: null };
+    latestRawHeadingRef.current = null;
+    lastRenderedHeadingRef.current = null;
+    headingWindowRef.current = [];
+    jitterFirstTsRef.current = null;
+    setNeedsCalibration(false);
     setHeading(null);
     setSensorWaitingTimedOut(false);
     setSensorErrorHint(null);
 
+    // 1. Explicitly request AbsoluteOrientationSensor permission if exposed by runtime
+    const SensorCtor = (window as unknown as { AbsoluteOrientationSensor?: AbsoluteOrientationSensorCtor })
+      .AbsoluteOrientationSensor;
+    if (SensorCtor && typeof SensorCtor.requestPermission === 'function') {
+      try {
+        const perm = await SensorCtor.requestPermission();
+        if (perm === 'denied') {
+          setPlatformMode('sensor_denied');
+          return;
+        }
+      } catch {
+        setPlatformMode('sensor_denied');
+        return;
+      }
+    }
+
+    // 2. Explicitly request iOS DeviceOrientationEvent permission
     const ctor = window.DeviceOrientationEvent as DeviceOrientationCtorWithPermission | undefined;
     if (ctor && typeof ctor.requestPermission === 'function') {
       try {
@@ -863,7 +1066,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
       return;
     }
 
-    // Android / Chromium user-gesture re-activation (also clears any suspended sensor state)
+    // Android / Chromium user-gesture re-activation
     setPlatformMode('android_live');
     setSensorEpoch((n) => n + 1);
   };
@@ -875,14 +1078,17 @@ export const QiblaCompassWorkspace: React.FC = () => {
         : ctx.tzOffset;
       const cleanLat = Number(lat.toFixed(6));
       const cleanLng = Number(lng.toFixed(6));
+      const honest = formatHonestCoordinateLabel(cleanLat, cleanLng);
       const baseLoc: SavedPrayerLocation = {
         ...loc,
         customGps: {
           lat: cleanLat,
           lng: cleanLng,
           tz,
-          labelAr: `نقطة الخريطة (${cleanLat.toFixed(4)}°، ${cleanLng.toFixed(4)}°)`,
-          labelEn: `Map Pin (${cleanLat.toFixed(4)}°, ${cleanLng.toFixed(4)}°)`,
+          labelAr: honest.labelAr,
+          labelEn: honest.labelEn,
+          weakAccuracyMeters: undefined,
+          labelSource: 'coordinates',
           source: 'manual',
         },
       };
@@ -890,17 +1096,34 @@ export const QiblaCompassWorkspace: React.FC = () => {
       savePrayerLocation(baseLoc);
       setGpsNotice(null);
 
-      // Enrich the manual house pin with real neighborhood name in the background
+      // Enrich the exact map coordinate pin with free reverse geocoding in the background
       void reverseGeocodeNeighborhood(cleanLat, cleanLng).then((rev) => {
-        if (!rev.labelAr && !rev.labelEn) return;
+        if (!rev.labelAr && !rev.labelEn && !rev.streetAr) return;
+        const hasAdminAr = Boolean(rev.districtAr || rev.cityAr);
+        const hasAdminEn = Boolean(rev.districtEn || rev.cityEn);
+        const fallbackHonest = formatHonestCoordinateLabel(
+          cleanLat,
+          cleanLng,
+          undefined,
+          rev.streetAr,
+          rev.streetEn
+        );
         const enriched: SavedPrayerLocation = {
           ...baseLoc,
           customGps: {
             ...baseLoc.customGps!,
-            labelAr: rev.labelAr || baseLoc.customGps!.labelAr,
-            labelEn: rev.labelEn || baseLoc.customGps!.labelEn,
+            labelAr: rev.labelAr && hasAdminAr ? rev.labelAr : fallbackHonest.labelAr,
+            labelEn: rev.labelEn && hasAdminEn ? rev.labelEn : fallbackHonest.labelEn,
+            streetAr: rev.streetAr,
+            streetEn: rev.streetEn,
             districtAr: rev.districtAr,
             districtEn: rev.districtEn,
+            cityAr: rev.cityAr,
+            cityEn: rev.cityEn,
+            labelResolvedAt: new Date().toISOString(),
+            labelResolvedLat: cleanLat,
+            labelResolvedLng: cleanLng,
+            labelSource: rev.source || 'nominatim',
           },
         };
         setLoc(enriched);
@@ -917,33 +1140,46 @@ export const QiblaCompassWorkspace: React.FC = () => {
       const res = await detectUserLocationSmart(loc);
       setLoc(res.location);
       savePrayerLocation(res.location);
-      if (res.source === 'gps') {
+      if (res.source === 'gps' && !res.weakAccuracy) {
         setGpsNotice(null);
-        // Zoom right into the user's exact building/street if Map tab is open
-        if (mapInstanceRef.current) {
+        if (mapInstanceRef.current && res.location.customGps) {
           mapInstanceRef.current.setView(
-            [res.location.customGps!.lat, res.location.customGps!.lng],
+            [res.location.customGps.lat, res.location.customGps.lng],
             18,
             { animate: true }
           );
         }
+      } else if (res.weakAccuracy) {
+        setGpsNotice(
+          isAr
+            ? `الموقع غير دقيق — ابعد عن المباني أو افتح المكان (±${toArabicDigits(String(res.accuracyMeters ?? ''), true)}م)`
+            : `Location accuracy is weak (±${res.accuracyMeters ?? ''}m) — move away from buildings or to an open area.`
+        );
       } else if (res.gpsErrorReason === 'permission_denied') {
         setGpsNotice(
           isAr
-            ? 'المتصفح يرفض إذن GPS حالياً — فعّل إذن الموقع من أيقونة القفل بجانب الرابط، أو اضغط على تبويب «الخريطة» لتحديد منزلك مباشرة.'
-            : 'GPS permission was denied by the browser — allow Location in site settings or tap the Map tab to pin your house directly.'
+            ? 'المتصفح يرفض إذن GPS حالياً — فعّل إذن الموقع من إعدادات المتصفح، أو افتح «الخريطة» لتحديد موقعك بالإحداثيات.'
+            : 'GPS permission was denied — allow Location in browser settings or tap the Map tab to pin your exact coordinates.'
         );
       } else if (res.gpsErrorReason === 'timeout') {
         setGpsNotice(
           isAr
-            ? 'استغرق إشارة القمر الصناعي GPS وقتاً طويلاً داخل المبنى — حاول مجدداً قرب النافذة أو حدّد منزلك على تبويب «الخريطة».'
-            : 'GPS satellite lock timed out indoors — try again near a window or pin your exact location on the Map tab.'
+            ? 'استغرق إشارة القمر الصناعي GPS وقتاً طويلاً داخل المبنى — ابعد عن المباني أو حدّد موقعك على تبويب «الخريطة».'
+            : 'GPS satellite lock timed out indoors — move near a window or pin your exact coordinates on the Map tab.'
         );
       } else {
-        setGpsNotice(copy.gpsFailedFallback);
+        setGpsNotice(
+          isAr
+            ? 'تعذّر التقاط GPS دقيق — افتح تبويب «الخريطة» لتحديد موقعك مباشرة.'
+            : 'Exact GPS unavailable — open the Map tab to pin your exact coordinates.'
+        );
       }
     } catch {
-      setGpsNotice(copy.gpsFailedFallback);
+      setGpsNotice(
+        isAr
+          ? 'تعذّر التقاط GPS دقيق — افتح تبويب «الخريطة» لتحديد موقعك مباشرة.'
+          : 'Exact GPS unavailable — open the Map tab to pin your exact coordinates.'
+      );
     } finally {
       setGpsBusy(false);
     }
@@ -1059,17 +1295,37 @@ export const QiblaCompassWorkspace: React.FC = () => {
     tileLayerGroupRef.current = group;
   }, [mapLayer, activeView]);
 
+  const hasLiveSensor =
+    heading !== null &&
+    (platformMode === 'ios_live' || platformMode === 'android_live');
+  const effectiveHeading = hasLiveSensor ? heading : 0;
+  const qiblaPointerDeg = normalizeAngle(qibla.bearingDeg - effectiveHeading);
+  const signedDeltaToQibla = shortestDelta(qibla.bearingDeg, effectiveHeading);
+  const angularError = Math.abs(signedDeltaToQibla);
+  const isAligned = hasLiveSensor && !isInaccurateForQibla && angularError <= 4;
+
+  // Build user marker DivIcon with directional heading cone (hidden when heading === null)
+  const buildUserMarkerIcon = useCallback((liveHeadingDeg: number | null) => {
+    const showCone = liveHeadingDeg !== null && Number.isFinite(liveHeadingDeg);
+    const rot = showCone ? Number(liveHeadingDeg).toFixed(1) : '0';
+    const coneHtml = showCone
+      ? `<div class="zahed-heading-cone" style="position:absolute;inset:0;transform:rotate(${rot}deg);transform-origin:center center;pointer-events:none;transition:transform 40ms linear;"><svg viewBox="0 0 88 88" width="88" height="88" style="display:block;"><defs><linearGradient id="zahed-cone-grad" x1="50%" y1="100%" x2="50%" y2="0%"><stop offset="0%" stop-color="#10b981" stop-opacity="0.52"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.02"/></linearGradient></defs><path d="M44 44 L22 6 A44 44 0 0 1 66 6 Z" fill="url(#zahed-cone-grad)"/><line x1="44" y1="44" x2="44" y2="8" stroke="#34d399" stroke-width="2" stroke-dasharray="3 3" stroke-opacity="0.85"/></svg></div>`
+      : `<div class="zahed-heading-cone" style="display:none;position:absolute;inset:0;pointer-events:none;"></div>`;
+    return L.divIcon({
+      className: 'zahed-qibla-user-marker',
+      html: `<div style="position:relative;width:88px;height:88px;display:flex;align-items:center;justify-content:center;">${coneHtml}<div style="position:relative;z-index:2;width:20px;height:20px;border-radius:9999px;background:#10b981;border:3px solid #fff;box-shadow:0 0 0 6px rgba(16,185,129,0.38),0 3px 10px rgba(0,0,0,0.5);"></div></div>`,
+      iconSize: [88, 88],
+      iconAnchor: [44, 44],
+    });
+  }, []);
+
   // Render User Marker, Kaaba Marker, Directional Qibla Arrow & Great-Circle Geodesic Ray
+  // Updates coordinates (setLatLng) & Qibla line/arrow whenever coords or bearingDeg change.
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || activeView !== 'map') return;
 
-    const userIcon = L.divIcon({
-      className: 'zahed-qibla-user-marker',
-      html: `<div style="width:20px;height:20px;border-radius:9999px;background:#10b981;border:3px solid #fff;box-shadow:0 0 0 6px rgba(16,185,129,0.38),0 3px 10px rgba(0,0,0,0.5);"></div>`,
-      iconSize: [20, 20],
-      iconAnchor: [10, 10],
-    });
+    const userIcon = buildUserMarkerIcon(hasLiveSensor ? heading : null);
 
     const kaabaIcon = L.divIcon({
       className: 'zahed-qibla-kaaba-marker',
@@ -1120,16 +1376,30 @@ export const QiblaCompassWorkspace: React.FC = () => {
 
     map.setView([ctx.lat, ctx.lng], Math.max(map.getZoom(), 17), { animate: true });
     window.setTimeout(() => map.invalidateSize({ animate: false }), 160);
-  }, [ctx.lat, ctx.lng, qibla.bearingDeg, copy.kaabaPopup, copy.youPopup, activeView]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.lat, ctx.lng, qibla.bearingDeg, copy.kaabaPopup, copy.youPopup, activeView, buildUserMarkerIcon]);
 
-  const hasLiveSensor =
-    heading !== null &&
-    (platformMode === 'ios_live' || platformMode === 'android_live');
-  const effectiveHeading = hasLiveSensor ? heading : 0;
-  const qiblaPointerDeg = normalizeAngle(qibla.bearingDeg - effectiveHeading);
-  const signedDeltaToQibla = shortestDelta(qibla.bearingDeg, effectiveHeading);
-  const angularError = Math.abs(signedDeltaToQibla);
-  const isAligned = hasLiveSensor && angularError <= 4;
+  // Live 60fps Heading Cone Sync on Map (reacts to heading & platformMode without recreating Leaflet map!)
+  useEffect(() => {
+    if (activeView !== 'map' || !userMarkerRef.current) return;
+    const liveHeading = hasLiveSensor ? heading : null;
+    const markerEl = userMarkerRef.current.getElement();
+    const coneEl = markerEl?.querySelector<HTMLElement>('.zahed-heading-cone');
+    if (liveHeading === null) {
+      if (coneEl) {
+        coneEl.style.display = 'none';
+      } else {
+        userMarkerRef.current.setIcon(buildUserMarkerIcon(null));
+      }
+      return;
+    }
+    if (coneEl && coneEl.querySelector('svg')) {
+      coneEl.style.display = 'block';
+      coneEl.style.transform = `rotate(${liveHeading.toFixed(1)}deg)`;
+    } else {
+      userMarkerRef.current.setIcon(buildUserMarkerIcon(liveHeading));
+    }
+  }, [heading, platformMode, hasLiveSensor, activeView, buildUserMarkerIcon]);
 
   // Unwrap continuous SVG angles so rotating across 0°/360° stays silky smooth
   const targetDial = -effectiveHeading;
@@ -1150,18 +1420,11 @@ export const QiblaCompassWorkspace: React.FC = () => {
     }
   }, [isAligned, angularError]);
 
-  const filteredCities = useMemo(() => {
-    const q = cityQuery.trim().toLowerCase();
-    if (!q) return PRAYER_CITIES.slice(0, 12);
-    return PRAYER_CITIES.filter(
-      (c) =>
-        c.nameAr.toLowerCase().includes(q) ||
-        c.nameEn.toLowerCase().includes(q) ||
-        c.id.toLowerCase().includes(q)
-    ).slice(0, 16);
-  }, [cityQuery]);
-
   const bearingDisplay = toArabicDigits(`${qibla.bearingInt}°`, isAr);
+  const headingDisplay =
+    hasLiveSensor && heading !== null
+      ? toArabicDigits(`${Math.round(normalizeAngle(effectiveHeading))}°`, isAr)
+      : '--';
   const distanceDisplay = toArabicDigits(qibla.distanceKm.toLocaleString('en-US'), isAr);
   const directionLabel = copy.directions8[qibla.dirIndex] || copy.directions8[0];
 
@@ -1180,23 +1443,26 @@ export const QiblaCompassWorkspace: React.FC = () => {
               isDark ? 'border-[#cfa958]/45 bg-[#0a2d23]/92' : 'border-[#a88233]/45 bg-[#fcf8ee]'
             }`}
           >
-            {/* Location Half */}
+            {/* Location Half — Coordinates-only (GPS or Map Pin; no manual city/governorate override) */}
             <div className="px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-1.5 min-w-0 border-e border-[#cfa958]/25">
-              <button
-                type="button"
-                onClick={() => setCityPickerOpen((v) => !v)}
-                className="flex items-center gap-1.5 min-w-0 text-start cursor-pointer"
-              >
+              <div className="flex items-center gap-1.5 min-w-0 text-start">
                 <MapPin className="w-4 h-4 text-[#d6ae55] shrink-0" />
                 <div className="min-w-0 leading-tight">
-                  <div className="text-[10px] font-bold opacity-75 truncate flex items-center gap-1">
+                  <div className="text-[10px] font-bold opacity-75 flex flex-wrap items-center gap-1">
                     <span>{copy.yourLocation}</span>
-                    {loc.customGps?.source === 'gps' && (
+                    {loc.customGps?.source === 'gps' && !isInaccurateForQibla && (
                       <span className="text-emerald-400 font-extrabold">
                         • GPS
                         {loc.customGps.accuracyMeters
                           ? ` ±${toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}${isAr ? 'م' : 'm'}`
                           : ''}
+                      </span>
+                    )}
+                    {isInaccurateForQibla && weakAccuracyMeters && (
+                      <span className="text-amber-400 font-extrabold">
+                        • {isAr
+                          ? `دقة الموقع ضعيفة (±${toArabicDigits(String(weakAccuracyMeters), true)}م)`
+                          : `Weak GPS (±${weakAccuracyMeters}m)`}
                       </span>
                     )}
                     {loc.customGps?.source === 'manual' && (
@@ -1207,15 +1473,15 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   </div>
                   <div
                     dir="auto"
-                    className="text-xs sm:text-sm font-extrabold line-clamp-2 leading-snug break-words"
+                    className="text-xs sm:text-sm font-extrabold leading-snug break-words"
                   >
                     {isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
                   </div>
-                  <div className="text-[9.5px] font-mono opacity-60 truncate tabular-nums" dir="ltr">
+                  <div className="text-[9.5px] font-mono opacity-60 tabular-nums" dir="ltr">
                     {ctx.lat.toFixed(4)}°, {ctx.lng.toFixed(4)}°
                   </div>
                 </div>
-              </button>
+              </div>
               <button
                 type="button"
                 onClick={() => void handleQuickGps()}
@@ -1235,86 +1501,73 @@ export const QiblaCompassWorkspace: React.FC = () => {
             {/* True North Bearing & Distance Half */}
             <div className="px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
               <div className="min-w-0 leading-tight">
-                <div className="text-[10px] font-bold opacity-70 truncate">
+                <div className="text-[10px] font-bold opacity-70">
                   {copy.distanceLabel}: {distanceDisplay} {copy.kmUnit}
                 </div>
-                <div className="text-xs sm:text-sm font-extrabold truncate tabular-nums text-[#e6c26e]">
-                  {bearingDisplay} • {directionLabel}
+                <div className="text-xs sm:text-sm font-extrabold tabular-nums text-[#e6c26e]">
+                  {isInaccurateForQibla
+                    ? isAr
+                      ? 'بانتظار GPS دقيق'
+                      : 'Waiting for accurate GPS'
+                    : `${bearingDisplay} • ${directionLabel}`}
                 </div>
               </div>
               <Navigation className="w-4 h-4 text-[#e6c26e] shrink-0" />
             </div>
           </div>
 
-          {/* Inline City Search Fallback Drawer */}
-          {(cityPickerOpen || gpsNotice) && (
+          {/* Weak GPS Accuracy Banner (> 100m) — blocks showing inaccurate Qibla */}
+          {isInaccurateForQibla && (
             <div
-              className={`shrink-0 rounded-2xl border p-2.5 space-y-2 ${
+              role="alert"
+              className={`shrink-0 rounded-2xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+                isDark
+                  ? 'bg-amber-950/75 border-amber-400/55 text-amber-100'
+                  : 'bg-amber-50 border-amber-500/55 text-amber-950'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="text-xs font-extrabold leading-snug">
+                  {isAr
+                    ? `الموقع غير دقيق — ابعد عن المباني أو افتح المكان (±${toArabicDigits(String(weakAccuracyMeters ?? ''), true)}م)`
+                    : `Location is inaccurate (±${weakAccuracyMeters ?? ''}m) — move away from buildings or to an open area`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleQuickGps()}
+                disabled={gpsBusy}
+                className="px-3 py-1 rounded-lg bg-[#e6c26e] text-[#0c2b21] text-[11px] font-extrabold shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                {isAr ? 'إعادة التحديد' : 'Retry GPS'}
+              </button>
+            </div>
+          )}
+
+          {/* GPS Status Notice */}
+          {gpsNotice && !isInaccurateForQibla && (
+            <div
+              className={`shrink-0 rounded-2xl border p-2.5 ${
                 isDark
                   ? 'bg-[#08241c]/95 border-[#cfa958]/40 text-[#f2ead6]'
                   : 'bg-[#fffdf7] border-[#a88233]/40 text-[#133d2e]'
               }`}
             >
-              {gpsNotice && (
-                <div className="text-[11px] font-bold text-amber-400 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                    <span className="leading-snug">{gpsNotice}</span>
-                  </div>
-                  {activeView !== 'map' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveView('map');
-                        setCityPickerOpen(false);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#e6c26e] text-[#0c2b21] text-[10px] font-extrabold shrink-0 cursor-pointer"
-                    >
-                      {isAr ? 'افتح الخريطة' : 'Open Map'}
-                    </button>
-                  )}
+              <div className="text-[11px] font-bold text-amber-400 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                  <span className="leading-snug">{gpsNotice}</span>
                 </div>
-              )}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-3 opacity-65" />
-                <input
-                  type="search"
-                  value={cityQuery}
-                  onChange={(e) => setCityQuery(e.target.value)}
-                  placeholder={copy.searchCity}
-                  className={`w-full rounded-xl border ps-8 pe-3 py-1.5 text-xs font-semibold focus:outline-none ${
-                    isDark
-                      ? 'bg-[#051a14] border-[#cfa958]/35 text-[#f3ebd7]'
-                      : 'bg-white border-[#a88233]/35 text-[#133d2e]'
-                  }`}
-                />
-              </div>
-              <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-                {filteredCities.map((c) => (
+                {activeView !== 'map' && (
                   <button
-                    key={c.id}
                     type="button"
-                    onClick={() => {
-                      const nextLoc: SavedPrayerLocation = {
-                        ...loc,
-                        cityId: c.id,
-                        customGps: null,
-                        methodOverride: 'auto',
-                      };
-                      setLoc(nextLoc);
-                      savePrayerLocation(nextLoc);
-                      setCityPickerOpen(false);
-                      setGpsNotice(null);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                      isDark
-                        ? 'bg-[#0f382c] border-[#cfa958]/30 text-[#f3e6c0] hover:border-[#f0cf80]'
-                        : 'bg-[#f6eedb] border-[#a88233]/30 text-[#143d2e]'
-                    }`}
+                    onClick={() => setActiveView('map')}
+                    className="px-2.5 py-1 rounded-lg bg-[#e6c26e] text-[#0c2b21] text-[10px] font-extrabold shrink-0 cursor-pointer"
                   >
-                    {isAr ? c.nameAr : c.nameEn}
+                    {isAr ? 'افتح الخريطة' : 'Open Map'}
                   </button>
-                ))}
+                )}
               </div>
             </div>
           )}
@@ -1377,43 +1630,87 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   : 'bg-gradient-to-b from-[#fffef9] to-[#f2e7cf] border-[#a88233]/45'
               }`}
             >
-              {/* iOS Explicit Permission Button OR Live Alignment Status */}
-              {platformMode === 'ios_needs_permission' ? (
-                <button
-                  type="button"
-                  onClick={() => void handleRequestOrReactivateCompass()}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-b from-[#e8c673] to-[#b98d35] border border-[#fff0be] text-[#0c2b21] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer"
-                >
-                  <Smartphone className="w-4 h-4" />
-                  <span>{copy.enableLiveCompass}</span>
-                </button>
-              ) : (
-                <motion.div
-                  animate={isAligned ? { scale: [1, 1.04, 1] } : { scale: 1 }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className={`px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-colors ${
-                    isAligned
-                      ? 'bg-emerald-600 border-emerald-300 text-white shadow-[0_6px_20px_rgba(16,185,129,0.42)]'
-                      : isDark
-                      ? 'bg-[#08241c] border-[#cfa958]/35 text-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333]'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span className="tabular-nums">
-                    {hasLiveSensor
-                      ? isAligned
-                        ? copy.alignedNow
-                        : isAr
-                        ? signedDeltaToQibla > 0
-                          ? `أدِر الهاتف لليمين ${toArabicDigits(String(Math.round(angularError)), true)}°`
-                          : `أدِر الهاتف لليسار ${toArabicDigits(String(Math.round(angularError)), true)}°`
-                        : signedDeltaToQibla > 0
-                        ? `Turn right ${Math.round(angularError)}°`
-                        : `Turn left ${Math.round(angularError)}°`
-                      : `${bearingDisplay} ${copy.fromTrueNorth}`}
+              {/* Sensor Permission / Calibration / Relative-Only Badges OR Live Alignment Status */}
+              {platformMode === 'ios_needs_permission' ||
+              platformMode === 'ios_denied' ||
+              platformMode === 'sensor_denied' ? (
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleRequestOrReactivateCompass()}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-b from-[#e8c673] to-[#b98d35] border border-[#fff0be] text-[#0c2b21] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                    <span>{isAr ? 'فعّل الحساس' : 'Enable Sensor'}</span>
+                  </button>
+                  {(platformMode === 'ios_denied' || platformMode === 'sensor_denied') && (
+                    <span className="text-[11px] font-bold text-amber-400 text-center">
+                      {isAr
+                        ? 'تم رفض إذن حساس البوصلة — اسمح بالحركة والاتجاه في المتصفح ثم اضغط «فعّل الحساس».'
+                        : 'Compass sensor permission was denied — allow Motion & Orientation in browser settings and tap Enable Sensor.'}
+                    </span>
+                  )}
+                </div>
+              ) : isInaccurateForQibla ? (
+                <div className="px-3.5 py-2 rounded-xl border border-amber-400/60 bg-amber-500/15 text-amber-200 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 text-center">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    {isAr
+                      ? 'الموقع غير دقيق — ابعد عن المباني أو افتح المكان'
+                      : 'Location inaccurate — move away from buildings or to an open area'}
                   </span>
-                </motion.div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5">
+                  <motion.div
+                    animate={isAligned ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className={`px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-colors ${
+                      isAligned
+                        ? 'bg-emerald-600 border-emerald-300 text-white shadow-[0_6px_20px_rgba(16,185,129,0.42)]'
+                        : isDark
+                        ? 'bg-[#08241c] border-[#cfa958]/35 text-[#f0cf80]'
+                        : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333]'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span className="tabular-nums">
+                      {hasLiveSensor
+                        ? isAligned
+                          ? copy.alignedNow
+                          : isAr
+                          ? signedDeltaToQibla > 0
+                            ? `أدِر الهاتف لليمين ${toArabicDigits(String(Math.round(angularError)), true)}°`
+                            : `أدِر الهاتف لليسار ${toArabicDigits(String(Math.round(angularError)), true)}°`
+                          : signedDeltaToQibla > 0
+                          ? `Turn right ${Math.round(angularError)}°`
+                          : `Turn left ${Math.round(angularError)}°`
+                        : `${bearingDisplay} ${copy.fromTrueNorth}`}
+                    </span>
+                  </motion.div>
+
+                  {gotRelativeOnlySensor && !hasLiveSensor && (
+                    <div className="px-3 py-1 rounded-xl border border-amber-400/55 bg-amber-500/15 text-amber-300 text-[11px] font-extrabold inline-flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'الحساس المطلق غير متاح — الاتجاه غير مضمون'
+                          : 'Absolute sensor unavailable — heading not guaranteed'}
+                      </span>
+                    </div>
+                  )}
+
+                  {needsCalibration && hasLiveSensor && (
+                    <div className="px-3 py-1 rounded-xl border border-amber-400/55 bg-amber-500/15 text-amber-300 text-[11px] font-extrabold inline-flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'حرّك الموبايل في شكل ٨ لمعايرة البوصلة'
+                          : 'Move phone in a Figure-8 to calibrate compass'}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Large Precision True-North Compass Dial with Radiant Alignment Halo */}
@@ -1617,8 +1914,12 @@ export const QiblaCompassWorkspace: React.FC = () => {
               <div className="w-full flex flex-col items-center gap-2">
                 <p className="text-[11px] sm:text-xs leading-snug text-center opacity-85 px-2 max-w-md">
                   {hasLiveSensor
-                    ? copy.calibrateHint
-                    : platformMode === 'ios_denied'
+                    ? needsCalibration
+                      ? isAr
+                        ? 'حرّك الموبايل في شكل ٨ لمعايرة البوصلة'
+                        : 'Move phone in a Figure-8 to calibrate compass'
+                      : copy.calibrateHint
+                    : platformMode === 'ios_denied' || platformMode === 'sensor_denied'
                     ? copy.iosDeniedMsg
                     : (isEmbeddedIframe && (sensorWaitingTimedOut || sensorErrorHint))
                     ? isAr
@@ -1626,15 +1927,15 @@ export const QiblaCompassWorkspace: React.FC = () => {
                       : 'Embedded preview frames restrict the magnetic compass sensor — open the app directly in Chrome/Safari or install as PWA for live sensors, or use the Map tab now for 100% accuracy.'
                     : gotRelativeOnlySensor
                     ? isAr
-                      ? 'الهاتف يرسل حركة نسبية فقط بدون الشمال المغناطيسي المطلق (تأكد من تفعيل «إذن المستشعرات والحركة» في المتصفح وحرّك الهاتف على شكل 8)، أو استخدم «الخريطة» لمطابقة القبلة بالمباني.'
-                      : 'Device is reporting relative motion without Magnetic North — allow Motion Sensors in browser settings and move in a Figure-8, or use the Map tab.'
+                      ? 'الحساس المطلق غير متاح — الاتجاه غير مضمون. استخدم تبويب «الخريطة» لمطابقة خط القبلة بالمباني والشوارع.'
+                      : 'Absolute sensor unavailable — heading not guaranteed. Use the Map tab to align Qibla with nearby buildings.'
                     : sensorWaitingTimedOut
                     ? isLikelyMobileDevice()
                       ? copy.noAbsoluteSensorMsg
                       : copy.desktopModeMsg
                     : isAr
-                    ? 'جاري قراءة مستشعر البوصلة المغناطيسي — حرّك الهاتف بلطف على شكل 8...'
-                    : 'Reading magnetic compass sensor — gently move phone in a Figure-8...'}
+                    ? 'جاري قراءة مستشعر البوصلة المغناطيسي — حرّك الموبايل في شكل ٨ لمعايرة البوصلة...'
+                    : 'Reading magnetic compass sensor — move phone in a Figure-8 to calibrate...'}
                 </p>
 
                 {!hasLiveSensor && (
@@ -1649,7 +1950,7 @@ export const QiblaCompassWorkspace: React.FC = () => {
                       }`}
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'تفعيل المستشعرات' : 'Activate Sensors'}</span>
+                      <span>{isAr ? 'فعّل الحساس' : 'Enable Sensor'}</span>
                     </button>
                     <button
                       type="button"
@@ -1740,8 +2041,42 @@ export const QiblaCompassWorkspace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Full-Height Interactive Leaflet Map Canvas */}
-              <div ref={mapContainerRef} className="w-full flex-1 min-h-[340px] z-0" />
+              {/* Full-Height Interactive Leaflet Map Canvas + Fixed North Arrow Overlay */}
+              <div className="relative w-full flex-1 min-h-[340px]">
+                <div ref={mapContainerRef} className="w-full h-full min-h-[340px] z-0" />
+                {/* Fixed True North Arrow Indicator at Top of Map */}
+                <div
+                  aria-label={isAr ? 'اتجاه الشمال' : 'North'}
+                  className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-[400] px-2.5 py-1 rounded-full bg-[#071f18]/88 border border-[#f0cf80]/60 text-[#fef3d1] shadow-md inline-flex items-center gap-1 text-[11px] font-extrabold backdrop-blur-xs"
+                >
+                  <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                    <polygon points="8,1 13,14 8,11 3,14" fill="#ef4444" />
+                  </svg>
+                  <span>{isAr ? 'شمال' : 'N'}</span>
+                </div>
+              </div>
+
+              {/* Live Heading & Qibla Bearing Info Bar Synced with Compass */}
+              <div
+                className={`shrink-0 px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold tabular-nums ${
+                  isDark
+                    ? 'border-[#cfa958]/25 bg-[#0a2b22] text-[#f4e7c1]'
+                    : 'border-[#a88233]/25 bg-[#f4ead4] text-[#143d2e]'
+                }`}
+              >
+                <span>
+                  {isAr
+                    ? `اتجاهك: ${headingDisplay} · القبلة: ${bearingDisplay}`
+                    : `Heading: ${headingDisplay} · Qibla: ${bearingDisplay}`}
+                </span>
+                {gotRelativeOnlySensor && !hasLiveSensor && (
+                  <span className="text-[10.5px] font-bold text-amber-400">
+                    {isAr
+                      ? 'الحساس المطلق غير متاح — الاتجاه غير مضمون'
+                      : 'Absolute sensor unavailable'}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>

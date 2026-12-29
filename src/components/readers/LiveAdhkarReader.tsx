@@ -855,7 +855,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
       if (prefs.soundEnabled) playCompletionChime();
       triggerGentleVibration(prefs.vibrateEnabled, 18);
       setGpsStatusMsg({
-        tone: 'success',
+        tone: result.weakAccuracy ? 'error' : 'success',
         text: isAr ? result.noteAr : result.noteEn,
       });
     } catch {
@@ -1526,6 +1526,12 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                 {prayerLoc.customGps && (
                   <option value="gps">
                     {isAr ? prayerCtx.cityLabelAr : prayerCtx.cityLabelEn}
+                    {prayerLoc.customGps.weakAccuracyMeters &&
+                    prayerLoc.customGps.weakAccuracyMeters > 100
+                      ? isAr
+                        ? ` — دقة الموقع ضعيفة (±${prayerLoc.customGps.weakAccuracyMeters}م)`
+                        : ` — Weak GPS (±${prayerLoc.customGps.weakAccuracyMeters}m)`
+                      : ''}
                   </option>
                 )}
                 {PRAYER_CITIES.map((c) => (

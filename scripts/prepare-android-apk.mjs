@@ -5920,6 +5920,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
+import android.location.Address;
+import android.location.Geocoder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -5946,8 +5948,12 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -6804,6 +6810,146 @@ public class ZahedNativePlugin extends Plugin {
     public void restartApp(PluginCall call) {
         call.resolve(new JSObject().put("ok", true));
         relaunchMainActivity();
+    }
+
+    private String cleanNativeGeoPart(String raw) {
+        if (raw == null) return "";
+        return raw.replace('\\u00A0', ' ').replaceAll("\\\\s+", " ").trim();
+    }
+
+    private JSObject extractNativeGeoFields(List<Address> addresses, boolean isArabic) {
+        JSObject out = new JSObject();
+        if (addresses == null || addresses.isEmpty()) return out;
+        String street = "";
+        String district = "";
+        String city = "";
+        for (Address addr : addresses) {
+            if (addr == null) continue;
+            if (street.isEmpty()) {
+                String tf = cleanNativeGeoPart(addr.getThoroughfare());
+                if (!tf.isEmpty() && !tf.matches("^\\\\d+$")) {
+                    street = tf;
+                }
+            }
+            if (district.isEmpty()) {
+                String sub = cleanNativeGeoPart(addr.getSubLocality());
+                if (!sub.isEmpty()) {
+                    district = sub;
+                }
+            }
+            if (city.isEmpty()) {
+                String loc = cleanNativeGeoPart(addr.getLocality());
+                if (loc.isEmpty()) loc = cleanNativeGeoPart(addr.getSubAdminArea());
+                if (loc.isEmpty()) loc = cleanNativeGeoPart(addr.getAdminArea());
+                if (!loc.isEmpty()) {
+                    city = loc;
+                }
+            }
+            if (!street.isEmpty() && !district.isEmpty() && !city.isEmpty()) break;
+        }
+
+        List<String> parts = new ArrayList<>();
+        String[] ordered = new String[] { street, district, city };
+        for (String p : ordered) {
+            if (p == null || p.isEmpty()) continue;
+            boolean dup = false;
+            for (String existing : parts) {
+                if (existing.equals(p) || existing.contains(p) || p.contains(existing)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup && parts.size() < 3) {
+                parts.add(p);
+            }
+        }
+
+        String sep = isArabic ? "، " : ", ";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) sb.append(sep);
+            sb.append(parts.get(i));
+        }
+
+        if (sb.length() > 0) out.put("label", sb.toString());
+        if (!street.isEmpty()) out.put("street", street);
+        if (!district.isEmpty()) out.put("district", district);
+        if (!city.isEmpty()) out.put("city", city);
+        return out;
+    }
+
+    private List<Address> queryGeocoderForLocale(Context ctx, Locale locale, double lat, double lng) {
+        try {
+            Geocoder geocoder = new Geocoder(ctx, locale);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                final CountDownLatch latch = new CountDownLatch(1);
+                final AtomicReference<List<Address>> ref = new AtomicReference<>(null);
+                geocoder.getFromLocation(lat, lng, 3, new Geocoder.GeocodeListener() {
+                    @Override
+                    public void onGeocode(List<Address> addresses) {
+                        ref.set(addresses);
+                        latch.countDown();
+                    }
+                    @Override
+                    public void onError(String errorMessage) {
+                        latch.countDown();
+                    }
+                });
+                latch.await(3800, TimeUnit.MILLISECONDS);
+                return ref.get();
+            } else {
+                @SuppressWarnings("deprecation")
+                List<Address> list = geocoder.getFromLocation(lat, lng, 3);
+                return list;
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    @PluginMethod
+    public void reverseGeocode(PluginCall call) {
+        Double latObj = call.getDouble("lat");
+        Double lngObj = call.getDouble("lng");
+        if (latObj == null || lngObj == null || Double.isNaN(latObj) || Double.isNaN(lngObj)
+            || latObj < -90.0 || latObj > 90.0 || lngObj < -180.0 || lngObj > 180.0) {
+            call.resolve(new JSObject().put("ok", false).put("source", "android_geocoder"));
+            return;
+        }
+        final double lat = latObj;
+        final double lng = lngObj;
+        final Context ctx = getContext();
+        if (!Geocoder.isPresent()) {
+            call.resolve(new JSObject().put("ok", false).put("source", "android_geocoder"));
+            return;
+        }
+        new Thread(() -> {
+            try {
+                List<Address> arList = queryGeocoderForLocale(ctx, new Locale("ar"), lat, lng);
+                List<Address> enList = queryGeocoderForLocale(ctx, Locale.ENGLISH, lat, lng);
+                JSObject ar = extractNativeGeoFields(arList, true);
+                JSObject en = extractNativeGeoFields(enList, false);
+
+                String labelAr = ar.getString("label", "");
+                String labelEn = en.getString("label", "");
+                boolean hasAny = (labelAr != null && !labelAr.isEmpty()) || (labelEn != null && !labelEn.isEmpty());
+
+                JSObject res = new JSObject();
+                res.put("ok", hasAny);
+                res.put("source", "android_geocoder");
+                if (labelAr != null && !labelAr.isEmpty()) res.put("labelAr", labelAr);
+                if (labelEn != null && !labelEn.isEmpty()) res.put("labelEn", labelEn);
+                if (ar.has("street")) res.put("streetAr", ar.getString("street"));
+                if (en.has("street")) res.put("streetEn", en.getString("street"));
+                if (ar.has("district")) res.put("districtAr", ar.getString("district"));
+                if (en.has("district")) res.put("districtEn", en.getString("district"));
+                if (ar.has("city")) res.put("cityAr", ar.getString("city"));
+                if (en.has("city")) res.put("cityEn", en.getString("city"));
+                call.resolve(res);
+            } catch (Exception ignored) {
+                call.resolve(new JSObject().put("ok", false).put("source", "android_geocoder"));
+            }
+        }).start();
     }
 
     @PluginMethod

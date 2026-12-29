@@ -1998,7 +1998,22 @@ async function startServer() {
     });
   });
 
-  // 0B. Street-Level Reverse Geocoding Proxy (OpenStreetMap Nominatim zoom=18 -> Street + District + City)
+  // 0B. Street-Level Reverse Geocoding Proxy (100% Free OpenStreetMap Nominatim + Haversine Guard)
+  const distanceKm = (
+    a: { lat: number; lng: number },
+    b: { lat: number; lng: number }
+  ): number => {
+    const D2R = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * D2R;
+    const dLng = (b.lng - a.lng) * D2R;
+    const sinLat = Math.sin(dLat / 2);
+    const sinLng = Math.sin(dLng / 2);
+    const h =
+      sinLat * sinLat +
+      Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * sinLng * sinLng;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+  };
+
   const reverseGeoCache = new Map<
     string,
     {
@@ -2010,6 +2025,9 @@ async function startServer() {
         districtEn?: string;
         streetAr?: string;
         streetEn?: string;
+        cityAr?: string;
+        cityEn?: string;
+        source: 'nominatim';
       };
     }
   >();
@@ -2054,9 +2072,34 @@ async function startServer() {
       country?: string;
     }
     interface NominatimResp {
+      osm_type?: string;
+      osm_id?: number;
+      lat?: string;
+      lon?: string;
       address?: NominatimAddress;
+      extratags?: Record<string, string>;
       display_name?: string;
     }
+    interface NominatimDetailAddressItem {
+      localname?: string;
+      osm_type?: string;
+      class?: string;
+      type?: string;
+      rank_address?: number;
+      distance?: number;
+      isaddress?: boolean;
+    }
+    interface NominatimDetailsResp {
+      addresstags?: Record<string, string>;
+      extratags?: Record<string, string>;
+      centroid?: { coordinates?: [number, number] };
+      address?: NominatimDetailAddressItem[];
+    }
+
+    const nomHeaders = {
+      'User-Agent': 'AlZahidIslamicEncyclopedia/2.0 (https://al-zahid.app)',
+      Accept: 'application/json',
+    };
 
     const fetchNom = async (langCode: 'ar' | 'en'): Promise<NominatimResp | null> => {
       const ac = new AbortController();
@@ -2066,14 +2109,8 @@ async function startServer() {
           lat.toFixed(6)
         )}&lon=${encodeURIComponent(
           lng.toFixed(6)
-        )}&zoom=18&addressdetails=1&accept-language=${langCode}`;
-        const r = await fetch(url, {
-          signal: ac.signal,
-          headers: {
-            'User-Agent': 'AlZahidIslamicEncyclopedia/2.0 (https://al-zahid.app)',
-            Accept: 'application/json',
-          },
-        });
+        )}&zoom=18&addressdetails=1&extratags=1&accept-language=${langCode}`;
+        const r = await fetch(url, { signal: ac.signal, headers: nomHeaders });
         if (!r.ok) return null;
         return (await r.json()) as NominatimResp;
       } catch {
@@ -2083,25 +2120,119 @@ async function startServer() {
       }
     };
 
+    const fetchNomDetails = async (
+      osmType?: string,
+      osmId?: number
+    ): Promise<NominatimDetailsResp | null> => {
+      if (!osmType || !osmId || !Number.isFinite(osmId)) return null;
+      const prefix =
+        osmType === 'node' ? 'N' : osmType === 'way' ? 'W' : osmType === 'relation' ? 'R' : '';
+      if (!prefix) return null;
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 3800);
+      try {
+        const url = `https://nominatim.openstreetmap.org/details?osmtype=${prefix}&osmid=${encodeURIComponent(
+          String(osmId)
+        )}&addressdetails=1&format=json`;
+        const r = await fetch(url, { signal: ac.signal, headers: nomHeaders });
+        if (!r.ok) return null;
+        return (await r.json()) as NominatimDetailsResp;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const [arData, enData] = await Promise.all([fetchNom('ar'), fetchNom('en')]);
+    const refData = arData || enData;
+
+    // Fetch free OSM feature details when local subdistrict/district tags may exist or to verify city distance
+    const needsDetails = Boolean(
+      refData?.osm_type &&
+        refData?.osm_id &&
+        ((!refData.address?.neighbourhood &&
+          !refData.address?.quarter &&
+          !refData.address?.suburb &&
+          !refData.address?.city_district) ||
+          Boolean(refData.extratags?.['addr:district:en']) ||
+          Boolean(refData.extratags?.['addr:subdistrict:en']) ||
+          Boolean(refData.address?.city || refData.address?.county))
+    );
+    const detailsData = needsDetails
+      ? await fetchNomDetails(refData?.osm_type, refData?.osm_id)
+      : null;
+
+    // Evaluate whether Nominatim's inferred city/county is distant (>25km) or an approximate point-node
+    // contradicted by explicit local addr:* tags on the OSM object itself.
+    const addrTags = detailsData?.addresstags || {};
+    const extraTags = { ...(refData?.extratags || {}), ...(detailsData?.extratags || {}) };
+    const hasExplicitLocalAdmin = Boolean(
+      addrTags.district ||
+        addrTags.subdistrict ||
+        addrTags.city ||
+        addrTags.province ||
+        extraTags['addr:district:en'] ||
+        extraTags['addr:subdistrict:en'] ||
+        extraTags['addr:province:en']
+    );
+
+    const isDistantOrNodeCity = (
+      rawName: string,
+      resp: NominatimResp | null,
+      kind: 'city' | 'county'
+    ): boolean => {
+      if (!rawName) return false;
+      // 1. Check Haversine distance of the returned OSM feature itself
+      const fLat = Number(resp?.lat);
+      const fLng = Number(resp?.lon);
+      if (Number.isFinite(fLat) && Number.isFinite(fLng)) {
+        if (distanceKm({ lat, lng }, { lat: fLat, lng: fLng }) > 25) {
+          return true;
+        }
+      }
+      // 2. Check distance metadata from Nominatim details address hierarchy
+      const items = detailsData?.address || [];
+      const matched = items.find((item) => {
+        if (!item?.isaddress) return false;
+        const t = (item.type || '').toLowerCase();
+        const isCityLike =
+          kind === 'city'
+            ? t === 'city' || t === 'town' || t === 'municipality'
+            : t === 'county' || item.rank_address === 12;
+        if (!isCityLike) return false;
+        if (item.localname && rawName && item.localname.trim() === rawName.trim()) return true;
+        return true;
+      });
+      if (matched && typeof matched.distance === 'number' && Number.isFinite(matched.distance)) {
+        const approxDistKm = matched.distance * 111.32;
+        if (approxDistKm > 25) return true;
+        // Point-node city heuristic (`osm_type === 'N'`) is not a real polygon boundary;
+        // if the feature itself carries explicit addr:district/province tags, reject distant node guesses (> 5 km)
+        if (matched.osm_type === 'N' && hasExplicitLocalAdmin && approxDistKm > 5) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const normalizeSpaces = (val: string) =>
+      val.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
+
     const formatAddr = (data: NominatimResp | null, sep: string, isArabic: boolean) => {
       const a = data?.address;
-      if (!a) return { label: null as string | null, district: undefined, street: undefined };
-      const rawStreet = (a.road || a.residential || '').trim();
-      const rawDistrict = (
-        a.neighbourhood ||
-        a.quarter ||
-        a.suburb ||
-        a.city_district ||
-        a.village ||
-        a.town ||
-        ''
-      ).trim();
-      const rawCity = (a.city || a.state || a.county || '').trim();
-      const rawCountry = (a.country || '').trim();
+      if (!a && !hasExplicitLocalAdmin) {
+        return {
+          label: null as string | null,
+          district: undefined as string | undefined,
+          street: undefined as string | undefined,
+          city: undefined as string | undefined,
+        };
+      }
 
       const cleanAdmin = (val: string) => {
         if (!val) return '';
-        let cleaned = val
+        const cleaned = normalizeSpaces(val)
           .replace(/^محافظة\s+/, '')
           .replace(/^قسم\s+(?:أول|ثان|ثاني|ثالث|رابع)\s+/, '')
           .replace(/^قسم\s+/, '')
@@ -2116,11 +2247,70 @@ async function startServer() {
         return cleaned;
       };
 
-      const district = cleanAdmin(rawDistrict);
-      const city = cleanAdmin(rawCity);
-      const street = cleanAdmin(rawStreet);
-      const country = cleanAdmin(rawCountry);
+      const pickTag = (key: string): string => {
+        if (isArabic) {
+          const arExtra = extraTags[`addr:${key}:ar`] || '';
+          if (arExtra && /[\u0600-\u06FF]/.test(arExtra)) return arExtra;
+          const base = addrTags[key] || '';
+          if (base && /[\u0600-\u06FF]/.test(base)) return base;
+          return '';
+        }
+        const enExtra = extraTags[`addr:${key}:en`] || '';
+        if (enExtra) return enExtra;
+        const base = addrTags[key] || '';
+        if (base && !/[\u0600-\u06FF]/.test(base)) return base;
+        return '';
+      };
 
+      const rawRoad = (
+        a?.road ||
+        a?.pedestrian ||
+        a?.residential ||
+        pickTag('street') ||
+        ''
+      ).trim();
+
+      const rawNeighbourhood = (
+        a?.neighbourhood ||
+        a?.quarter ||
+        a?.suburb ||
+        pickTag('subdistrict') ||
+        ''
+      ).trim();
+
+      const rawCityDistrict = (
+        a?.city_district ||
+        pickTag('district') ||
+        a?.village ||
+        a?.town ||
+        ''
+      ).trim();
+
+      // Validate city / county against the 25km Haversine / node-distance guard
+      const rawCityTag = pickTag('city') || pickTag('province');
+      let rawCityCandidate = (a?.city || '').trim();
+      if (rawCityCandidate && isDistantOrNodeCity(rawCityCandidate, data, 'city')) {
+        rawCityCandidate = '';
+      }
+      let rawCountyCandidate = (a?.county || '').trim();
+      if (rawCountyCandidate && isDistantOrNodeCity(rawCountyCandidate, data, 'county')) {
+        rawCountyCandidate = '';
+      }
+      // Prefer explicit addr:city / addr:province over distant/border state fallback
+      const rawCity = (
+        rawCityTag ||
+        rawCityCandidate ||
+        rawCountyCandidate ||
+        (!hasExplicitLocalAdmin ? (a?.state || '').trim() : '')
+      ).trim();
+
+      const street = cleanAdmin(rawRoad);
+      const neighbourhood = cleanAdmin(rawNeighbourhood);
+      const cityDistrict = cleanAdmin(rawCityDistrict);
+      const city = cleanAdmin(rawCity);
+
+      // Strict field priority: road -> neighbourhood|quarter|suburb -> city_district -> city
+      // Max 3 parts, ALWAYS preserving road when present!
       const parts: string[] = [];
       const pushUnique = (val: string) => {
         if (!val) return;
@@ -2128,20 +2318,20 @@ async function startServer() {
         parts.push(val);
       };
 
-      // Always lead with clear District + City so mobile UI never truncates the real area name
-      pushUnique(district);
+      pushUnique(street);
+      pushUnique(neighbourhood);
+      pushUnique(cityDistrict);
       pushUnique(city);
-      if (parts.length === 0) pushUnique(street);
-      if (parts.length === 0) pushUnique(country);
 
+      const districtOut = neighbourhood || cityDistrict || undefined;
       return {
-        label: parts.length > 0 ? parts.slice(0, 2).join(sep) : null,
-        district: district || city || undefined,
+        label: parts.length > 0 ? parts.slice(0, 3).join(sep) : null,
+        district: districtOut,
         street: street || undefined,
+        city: city || undefined,
       };
     };
 
-    const [arData, enData] = await Promise.all([fetchNom('ar'), fetchNom('en')]);
     const ar = formatAddr(arData, '، ', true);
     const en = formatAddr(enData, ', ', false);
 
@@ -2152,6 +2342,9 @@ async function startServer() {
       districtEn: en.district,
       streetAr: ar.street,
       streetEn: en.street,
+      cityAr: ar.city,
+      cityEn: en.city,
+      source: 'nominatim' as const,
     };
 
     if (payload.labelAr || payload.labelEn) {

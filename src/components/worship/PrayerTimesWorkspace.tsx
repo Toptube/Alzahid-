@@ -539,12 +539,21 @@ export const PrayerTimesWorkspace: React.FC = () => {
               title={isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
             >
               <MapPin className="w-2.5 h-2.5 shrink-0" />
-              <span className="truncate">{isAr ? ctx.cityLabelAr : ctx.cityLabelEn}</span>
-              {loc.customGps?.source === 'gps' && loc.customGps.accuracyMeters && (
-                <span className="opacity-75 text-[9px] shrink-0">
-                  ±{toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}
-                  {isAr ? 'م' : 'm'}
+              <span>{isAr ? ctx.cityLabelAr : ctx.cityLabelEn}</span>
+              {loc.customGps?.weakAccuracyMeters && loc.customGps.weakAccuracyMeters > 100 ? (
+                <span className="text-amber-400 text-[9px] font-extrabold shrink-0">
+                  {isAr
+                    ? `دقة الموقع ضعيفة (±${toArabicDigits(String(loc.customGps.weakAccuracyMeters), true)}م)`
+                    : `Weak GPS (±${loc.customGps.weakAccuracyMeters}m)`}
                 </span>
+              ) : (
+                loc.customGps?.source === 'gps' &&
+                loc.customGps.accuracyMeters && (
+                  <span className="opacity-75 text-[9px] shrink-0">
+                    ±{toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}
+                    {isAr ? 'م' : 'm'}
+                  </span>
+                )
               )}
             </button>
             <button

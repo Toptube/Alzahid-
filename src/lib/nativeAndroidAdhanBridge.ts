@@ -99,6 +99,7 @@ interface ZahedNativePluginInterface {
     apkUrl: string;
   }): Promise<{ ok: boolean; needsInstallPermission?: boolean; error?: string }>;
   restartApp(): Promise<{ ok: boolean }>;
+  reverseGeocode(opts: { lat: number; lng: number }): Promise<NativeReverseGeocodeResult>;
   addListener(
     eventName: 'nativeAuthCallback',
     listenerFunc: (data: { url?: string }) => void
@@ -107,6 +108,19 @@ interface ZahedNativePluginInterface {
     eventName: 'nativeMediaCommand',
     listenerFunc: (data: { command?: string }) => void
   ): Promise<{ remove: () => Promise<void> }>;
+}
+
+export interface NativeReverseGeocodeResult {
+  ok?: boolean;
+  labelAr?: string;
+  labelEn?: string;
+  streetAr?: string;
+  streetEn?: string;
+  districtAr?: string;
+  districtEn?: string;
+  cityAr?: string;
+  cityEn?: string;
+  source?: 'android_geocoder';
 }
 
 const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
@@ -123,6 +137,22 @@ export async function getNativeAndroidStatus(): Promise<NativeAndroidStatus | nu
   if (!isNativeAndroidApk()) return null;
   try {
     return await ZahedNative.getPermissionsStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function reverseGeocodeNativeAndroid(
+  lat: number,
+  lng: number
+): Promise<NativeReverseGeocodeResult | null> {
+  if (!isNativeAndroidApk()) return null;
+  try {
+    const res = await ZahedNative.reverseGeocode({ lat, lng });
+    if (res && res.ok && (res.labelAr || res.labelEn || res.streetAr || res.districtAr)) {
+      return { ...res, source: 'android_geocoder' };
+    }
+    return null;
   } catch {
     return null;
   }
