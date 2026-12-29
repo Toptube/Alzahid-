@@ -723,15 +723,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
     const boot = (async () => {
-      const [{ auth, testFirestoreConnection }, { getRedirectResult, onAuthStateChanged }] =
+      const [{ auth, testFirestoreConnection }, { onAuthStateChanged }] =
         await Promise.all([loadFirebaseCore(), loadFirebaseAuth()]);
 
       void testFirestoreConnection().then((status) => {
         if (mountedRef.current) setFirebaseStatus(status);
-      });
-
-      getRedirectResult(auth).catch(() => {
-        // ignore if no redirect was pending
       });
 
       await new Promise<void>((resolveInitial) => {
@@ -1088,11 +1084,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup
-    const [{ auth, googleProvider }, { signInWithPopup }] = await Promise.all([
-      loadFirebaseCore(),
-      loadFirebaseAuth(),
-    ]);
-    await signInWithPopup(auth, googleProvider);
+    const [{ auth, googleProvider }, { signInWithPopup, browserPopupRedirectResolver }] =
+      await Promise.all([loadFirebaseCore(), loadFirebaseAuth()]);
+    await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     markAuthSessionActive(true);
   }, [ensureAuthStarted]);
 

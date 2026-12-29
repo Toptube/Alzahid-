@@ -14,6 +14,7 @@ import { formatDigits } from '../../lib/arabicDigits';
 import { renderDailyGreetingCardPng } from '../../lib/dailyCardExporter';
 import { getTodayKey } from '../../lib/dailyTasksService';
 import { getHijriDateInfo } from '../../lib/hijriCalendarService';
+import { DhikrChallengesCard } from '../worship/DhikrChallengesCard';
 
 const STORAGE_KEY = 'zahed_daily_wird_check_v1';
 
@@ -240,6 +241,14 @@ export const DailyWirdStrip: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Continuous Dhikr Challenges (Million Salawat ﷺ, Million Istighfar & Custom Dhikr Challenges) */}
+      <DhikrChallengesCard
+        isAr={isAr}
+        onStartCounting={() =>
+          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })
+        }
+      />
 
       {/* 4 Compact Daily Shortcuts for Immediate Mobile Access */}
       <div className="pt-1 border-t border-[var(--border-hairline)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold">

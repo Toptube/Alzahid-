@@ -17,6 +17,12 @@ import {
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
 import { isDataSaverEnabled } from '../lib/dataSaverService';
 import { scheduleUnifiedPrefsNativeSync } from '../lib/unifiedPrefsMap';
+import {
+  addNativeMediaCommandListener,
+  ensureNativeBatteryExemptionOnce,
+  isNativeAndroidApk,
+  setNativeBackgroundAudioService,
+} from '../lib/nativeAndroidAdhanBridge';
 
 export interface BackgroundQuranTrack {
   surahNumber: number;
@@ -130,6 +136,46 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
   const sleepModeRef = useRef<SleepTimerMode>('off');
   const candidatesRef = useRef<string[]>([]);
   const candidateIdxRef = useRef<number>(0);
+  const nativeStopTimerRef = useRef<number | null>(null);
+
+  const syncNativeBgAudio = useCallback(
+    (active: boolean, meta?: { title?: string; body?: string }) => {
+      if (!isNativeAndroidApk()) return;
+      if (nativeStopTimerRef.current !== null) {
+        window.clearTimeout(nativeStopTimerRef.current);
+        nativeStopTimerRef.current = null;
+      }
+      if (active) {
+        let resolvedMeta = meta;
+        if (!resolvedMeta) {
+          if (trackRef.current) {
+            const s = QURAN_SURAHS.find((x) => x.number === trackRef.current?.surahNumber);
+            resolvedMeta = {
+              title: s ? `سورة ${s.nameAr}` : 'القرآن الكريم — موسوعة الزاهد',
+              body: trackRef.current.reciterNameAr,
+            };
+          } else if (radioTrackRef.current) {
+            resolvedMeta = {
+              title: radioTrackRef.current.nameAr,
+              body: radioTrackRef.current.subtitleAr || 'راديو الزاهد الإسلامي',
+            };
+          }
+        }
+        void setNativeBackgroundAudioService(true, resolvedMeta);
+        void ensureNativeBatteryExemptionOnce();
+      } else {
+        // Short debounce avoids tearing down FGS/WakeLock during Surah-to-Surah auto-advance
+        nativeStopTimerRef.current = window.setTimeout(() => {
+          nativeStopTimerRef.current = null;
+          const el = audioRef.current;
+          if (!el || el.paused) {
+            void setNativeBackgroundAudioService(false);
+          }
+        }, 650);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     trackRef.current = track;
@@ -258,6 +304,11 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       await audio.play();
       setIsPlaying(true);
       setIsLoading(false);
+      const sMeta = QURAN_SURAHS.find((s) => s.number === nextTrack.surahNumber);
+      syncNativeBgAudio(true, {
+        title: sMeta ? `سورة ${sMeta.nameAr}` : 'القرآن الكريم — موسوعة الزاهد',
+        body: nextTrack.reciterNameAr,
+      });
       if (!isOffline && !isDataSaverEnabled()) {
         void import('../lib/quranOfflineService').then((m) =>
           m.cacheAudioUrlInBackground(matchedUrl)
@@ -274,6 +325,11 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
           await audio.play();
           setIsPlaying(true);
           setIsLoading(false);
+          const sMeta = QURAN_SURAHS.find((s) => s.number === nextTrack.surahNumber);
+          syncNativeBgAudio(true, {
+            title: sMeta ? `سورة ${sMeta.nameAr}` : 'القرآن الكريم — موسوعة الزاهد',
+            body: nextTrack.reciterNameAr,
+          });
           return;
         } catch {
           // ignore
@@ -281,8 +337,9 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       }
       setIsPlaying(false);
       setIsLoading(false);
+      syncNativeBgAudio(false);
     }
-  }, []);
+  }, [syncNativeBgAudio]);
 
   const loadAndPlayRadio = useCallback(async (nextRadio: BackgroundRadioTrack) => {
     const audio = audioRef.current;
@@ -321,6 +378,10 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       await audio.play();
       setIsPlaying(true);
       setIsLoading(false);
+      syncNativeBgAudio(true, {
+        title: nextRadio.nameAr,
+        body: nextRadio.subtitleAr || 'إذاعة القرآن المباشرة · الزاهد',
+      });
     } catch {
       if (candidateIdxRef.current + 1 < candidates.length) {
         candidateIdxRef.current += 1;
@@ -330,6 +391,10 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
           await audio.play();
           setIsPlaying(true);
           setIsLoading(false);
+          syncNativeBgAudio(true, {
+            title: nextRadio.nameAr,
+            body: nextRadio.subtitleAr || 'إذاعة القرآن المباشرة · الزاهد',
+          });
           return;
         } catch {
           // ignore
@@ -337,8 +402,9 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       }
       setIsPlaying(false);
       setIsLoading(false);
+      syncNativeBgAudio(false);
     }
-  }, []);
+  }, [syncNativeBgAudio]);
 
   const stepSurah = useCallback(
     (delta: 1 | -1) => {
@@ -411,6 +477,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     setSleepTimerMode('off');
     sleepModeRef.current = 'off';
     setSleepRemainingSec(null);
+    syncNativeBgAudio(false);
     void import('../lib/quranOfflineService').then((m) =>
       m.updateQuranMediaSession({
         title: 'الزاهد | القرآن الكريم',
@@ -419,7 +486,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
         playbackState: 'none',
       })
     );
-  }, []);
+  }, [syncNativeBgAudio]);
 
   // Keep OS Lock-Screen & Notification Center Media Session in sync!
   useEffect(() => {
@@ -487,6 +554,39 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     return () => window.removeEventListener(AUDIO_CONFLICT_EVENT, onAudioConflict);
   }, []);
 
+  // Respond to Android Lock-Screen MediaStyle notification Play/Pause/Stop buttons
+  useEffect(() => {
+    if (!isNativeAndroidApk()) return;
+    let cleanup: (() => void) | null = null;
+    void addNativeMediaCommandListener((command) => {
+      const audio = audioRef.current;
+      if (!audio || (!trackRef.current && !radioTrackRef.current)) return;
+      if (command === 'stop') {
+        stopAndClose();
+      } else if (command === 'pause') {
+        if (!audio.paused) {
+          audio.pause();
+          setIsPlaying(false);
+        }
+      } else if (command === 'play') {
+        if (audio.paused) {
+          audio.play().then(() => setIsPlaying(true)).catch(() => {});
+        }
+      } else if (command === 'toggle') {
+        togglePlayPause();
+      }
+    }).then((unsub) => {
+      cleanup = unsub;
+    });
+    return () => {
+      cleanup?.();
+      if (nativeStopTimerRef.current !== null) {
+        window.clearTimeout(nativeStopTimerRef.current);
+        nativeStopTimerRef.current = null;
+      }
+    };
+  }, [stopAndClose, togglePlayPause]);
+
   return (
     <BackgroundAudioContext.Provider
       value={{
@@ -535,10 +635,12 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
           setIsPlaying(true);
           setIsLoading(false);
           setErrorMsg(null);
+          syncNativeBgAudio(true);
         }}
         onPause={() => {
           setIsPlaying(false);
           releaseAudioOwner('bg-quran-audio');
+          syncNativeBgAudio(false);
         }}
         onWaiting={() => setIsLoading(true)}
         onTimeUpdate={(e) => {

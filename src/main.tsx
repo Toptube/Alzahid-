@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import {initAutoAppUpdater} from './lib/appUpdateManager';
 import {initBackgroundWorkersOnBoot} from './lib/backgroundWorkerService';
+import {requestPersistentOfflineStorageOnce} from './lib/offlineStoragePersistence';
 
 const win = window as unknown as {
   __ZAHED_BOOTED__?: boolean;
@@ -72,6 +73,7 @@ const bootBackgroundServices = () => {
   }
   initAutoAppUpdater();
   initBackgroundWorkersOnBoot();
+  void requestPersistentOfflineStorageOnce();
 };
 
 if (typeof window !== 'undefined') {

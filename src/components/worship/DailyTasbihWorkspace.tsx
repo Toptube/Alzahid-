@@ -32,13 +32,32 @@ import {
   getWirdItemsForPrayer,
   ISTIGHFAR_FORMULAS,
   isIstighfarWirdItem,
+  isSalawatWirdItem,
   PRAYER_ORDER,
+  SALAWAT_FORMULAS,
   TASBIH_UI_STRINGS,
   type CustomTasbihItem,
   type IstighfarFormulaOption,
   type PrayerKey,
+  type SalawatFormulaOption,
   type WirdSectionId,
 } from '../../data/dailyTasbihWirdData';
+import {
+  addSharedCustomTasbih,
+  CUSTOM_TASBIH_UPDATED_EVENT,
+  DHIKR_CHALLENGES_UPDATED_EVENT,
+  FORMULA_UPDATED_EVENT,
+  loadActiveSalawatFormulaId,
+  loadDhikrChallenges,
+  loadSharedCustomTasbihs,
+  normalizeArabicForMatch,
+  recordDhikrTapForChallenges,
+  removeSharedCustomTasbih,
+  saveActiveIstighfarFormulaId,
+  saveActiveSalawatFormulaId,
+  type DhikrChallenge,
+} from '../../lib/dhikrChallengeEngine';
+import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
 import {
   loadWorshipPrefs,
   playCompletionChime,
@@ -61,6 +80,7 @@ import {
   TriColorHeartBadge,
   type HeartSensorySettings,
 } from './HeartPurificationStage';
+import { SalawatFormulaModal } from './DhikrChallengesCard';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 import { DailyAchievementModal } from './DailyAchievementModal';
@@ -492,18 +512,92 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   const handleSelectIstighfarFormula = useCallback((id: IstighfarFormulaOption['id']) => {
     setIstighfarFormulaId(id);
+    saveActiveIstighfarFormulaId(id);
     try {
       localStorage.setItem(ISTIGHFAR_FORMULA_STORAGE_KEY, id);
       localStorage.setItem(ISTIGHFAR_PROMPTED_STORAGE_KEY, '1');
     } catch {
       // ignore
     }
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
   }, []);
 
   const selectedIstighfarFormula = useMemo(
     () => ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0],
     [istighfarFormulaId]
   );
+
+  // Salawat Formula Picker state (persisted & synced with Floating Jewel & Android!)
+  const [salawatFormulaId, setSalawatFormulaId] = useState<SalawatFormulaOption['id']>(() =>
+    loadActiveSalawatFormulaId()
+  );
+  const [salawatModalOpen, setSalawatModalOpen] = useState(false);
+
+  const handleSelectSalawatFormula = useCallback((id: SalawatFormulaOption['id']) => {
+    setSalawatFormulaId(id);
+    saveActiveSalawatFormulaId(id);
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
+  }, []);
+
+  const selectedSalawatFormula = useMemo(
+    () => SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0],
+    [salawatFormulaId]
+  );
+
+  // Sync shared custom tasbihs, active formulas, and live dhikr challenges across Floating Jewel & Main Tasbih
+  const [dhikrChallenges, setDhikrChallenges] = useState<DhikrChallenge[]>(() =>
+    loadDhikrChallenges()
+  );
+
+  useEffect(() => {
+    const syncSharedCustom = () => {
+      const shared = loadSharedCustomTasbihs();
+      if (shared.length === 0) return;
+      setState((prev) => {
+        const existingNorms = new Set(prev.customItems.map((c) => normalizeArabicForMatch(c.textAr)));
+        const missing: CustomTasbihItem[] = shared
+          .filter((s) => !existingNorms.has(normalizeArabicForMatch(s.ar)))
+          .map((s) => ({
+            id: s.id,
+            textAr: s.ar,
+            target: s.target,
+            prayers: [...PRAYER_ORDER],
+            createdAt: s.createdAt,
+          }));
+        if (missing.length === 0) return prev;
+        return {
+          ...prev,
+          customItems: [...prev.customItems, ...missing],
+        };
+      });
+    };
+    const syncFormulas = () => {
+      setSalawatFormulaId(loadActiveSalawatFormulaId());
+      try {
+        const raw = localStorage.getItem(ISTIGHFAR_FORMULA_STORAGE_KEY);
+        if (raw === 'short' || raw === 'azim' || raw === 'hayy_qayyum') {
+          setIstighfarFormulaId(raw);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    const syncChallenges = () => setDhikrChallenges(loadDhikrChallenges());
+
+    syncSharedCustom();
+    window.addEventListener(CUSTOM_TASBIH_UPDATED_EVENT, syncSharedCustom);
+    window.addEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
+    window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+    window.addEventListener('zahed:unified-prefs-hydrated', syncSharedCustom);
+    window.addEventListener('zahed:unified-prefs-hydrated', syncChallenges);
+    return () => {
+      window.removeEventListener(CUSTOM_TASBIH_UPDATED_EVENT, syncSharedCustom);
+      window.removeEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
+      window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+      window.removeEventListener('zahed:unified-prefs-hydrated', syncSharedCustom);
+      window.removeEventListener('zahed:unified-prefs-hydrated', syncChallenges);
+    };
+  }, []);
 
   // Custom Goal Modal
   const [customGoalModalOpen, setCustomGoalModalOpen] = useState(false);
@@ -668,6 +762,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   const activeItem = activePrayerItems[activeItemIndex] || activePrayerItems[0];
   const activeIsIstighfar = useMemo(() => isIstighfarWirdItem(activeItem), [activeItem]);
+  const activeIsSalawat = useMemo(
+    () => !activeIsIstighfar && isSalawatWirdItem(activeItem),
+    [activeItem, activeIsIstighfar]
+  );
 
   // Automatically activate Heart Purification Mode whenever an Istighfar dhikr is selected
   useEffect(() => {
@@ -690,11 +788,30 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   const displayDhikrText = activeIsIstighfar
     ? selectedIstighfarFormula.textAr
-    : activeItem?.textAr || 'سُبْحَانَ اللَّهِ';
+    : activeIsSalawat
+      ? selectedSalawatFormula.textAr
+      : activeItem?.textAr || 'سُبْحَانَ اللَّهِ';
 
   const displayTransliteration = activeIsIstighfar
     ? selectedIstighfarFormula.transliteration
-    : activeItem?.transliteration || '';
+    : activeIsSalawat
+      ? selectedSalawatFormula.transliteration
+      : activeItem?.transliteration || '';
+
+  const activeMatchingChallenge = useMemo(() => {
+    const phrase = activeItem?.textAr || displayDhikrText;
+    return dhikrChallenges.find((ch) => {
+      if (!ch.active) return false;
+      if (activeIsSalawat && ch.category === 'salawat') return true;
+      if (activeIsIstighfar && ch.category === 'istighfar') return true;
+      if (ch.category === 'custom' && ch.phraseMatchAr) {
+        const a = normalizeArabicForMatch(phrase);
+        const b = normalizeArabicForMatch(ch.phraseMatchAr);
+        return Boolean(a && b && (a === b || a.includes(b) || b.includes(a)));
+      }
+      return false;
+    });
+  }, [activeIsIstighfar, activeIsSalawat, activeItem?.textAr, dhikrChallenges, displayDhikrText]);
 
   const getItemTarget = useCallback(
     (prayer: PrayerKey, itemId: string, defaultTarget: number) => {
@@ -1026,6 +1143,14 @@ export const DailyTasbihWorkspace: React.FC = () => {
       };
     });
 
+    // Accumulate seamlessly onto continuous Dhikr Challenges (Million Salawat / Million Istighfar / Custom)
+    recordDhikrTapForChallenges({
+      category: activeIsSalawat ? 'salawat' : activeIsIstighfar ? 'istighfar' : undefined,
+      phraseAr: activeItem.textAr || displayDhikrText,
+      delta: 1,
+    });
+    scheduleUnifiedPrefsNativeSync(undefined, 600);
+
     // Classic Beads only: auto-advance smoothly to the next uncompleted dhikr
     // (In Heart Mode, keep the user on the radiant golden heart & Completion Banner until they click Repeat or Next Dhikr)
     if (justCompletedItem && state.autoAdvance && !inHeartMode) {
@@ -1121,17 +1246,20 @@ export const DailyTasbihWorkspace: React.FC = () => {
       const prayersToUse = newTasbihPrayers.length > 0 ? newTasbihPrayers : [...PRAYER_ORDER];
       if (!trimmed) return;
 
+      const sharedCreated = addSharedCustomTasbih(trimmed, parsedTarget >= 100 ? 100 : 33);
       const created: CustomTasbihItem = {
-        id: `custom-${Date.now()}`,
+        id: sharedCreated?.id || `custom-${Date.now()}`,
         textAr: trimmed,
         target: parsedTarget,
         prayers: prayersToUse,
-        createdAt: new Date().toISOString(),
+        createdAt: sharedCreated?.createdAt || new Date().toISOString(),
       };
 
       setState((prev) => ({
         ...prev,
-        customItems: [...prev.customItems, created],
+        customItems: prev.customItems.some((c) => c.id === created.id)
+          ? prev.customItems
+          : [...prev.customItems, created],
         activePrayer: prayersToUse.includes(prev.activePrayer)
           ? prev.activePrayer
           : prayersToUse[0],
@@ -1146,16 +1274,19 @@ export const DailyTasbihWorkspace: React.FC = () => {
       setNewTasbihTarget('33');
       setNewTasbihPrayers([...PRAYER_ORDER]);
       setCustomTasbihModalOpen(false);
+      scheduleUnifiedPrefsNativeSync(undefined, 300);
     },
     [newTasbihText, newTasbihTarget, newTasbihPrayers]
   );
 
   const handleDeleteCustomTasbih = useCallback((customId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    removeSharedCustomTasbih(customId);
     setState((prev) => ({
       ...prev,
       customItems: prev.customItems.filter((c) => c.id !== customId),
     }));
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
   }, []);
 
   const toggleSound = useCallback(() => {
@@ -1793,12 +1924,16 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   >
                     <span
                       dir="rtl"
-                      className={`font-arabic font-bold leading-snug transition-colors ${
-                        displayDhikrText.length > 42
-                          ? 'text-base sm:text-xl'
-                          : displayDhikrText.length > 24
-                          ? 'text-xl sm:text-2xl'
-                          : 'text-2xl sm:text-3xl'
+                      className={`font-arabic font-bold transition-colors whitespace-normal break-words ${
+                        displayDhikrText.length > 180
+                          ? 'text-sm sm:text-base leading-relaxed'
+                          : displayDhikrText.length > 85
+                            ? 'text-base sm:text-lg leading-relaxed'
+                            : displayDhikrText.length > 42
+                              ? 'text-lg sm:text-xl leading-snug'
+                              : displayDhikrText.length > 24
+                                ? 'text-xl sm:text-2xl leading-snug'
+                                : 'text-2xl sm:text-3xl leading-snug'
                       } ${isDark ? 'text-[#FCF3DA] group-hover:text-[#FFF9E8]' : 'text-[#0F3D2E] group-hover:text-[#15523D]'}`}
                     >
                       {displayDhikrText}
@@ -1854,6 +1989,38 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         <ListChecks className="w-3 h-3 text-[#C8A24A]" />
                         <span>{compactHeaderCopy.changeFormula}</span>
                       </button>
+                    )}
+
+                    {activeIsSalawat && (
+                      <button
+                        type="button"
+                        onClick={() => setSalawatModalOpen(true)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
+                          isDark
+                            ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
+                            : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
+                        }`}
+                      >
+                        <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                        <span>{isAr ? 'صيغ الصلاة ﷺ' : 'Salawat Formulas'}</span>
+                      </button>
+                    )}
+
+                    {activeMatchingChallenge && (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border tabular-nums ${
+                          isDark
+                            ? 'bg-[#C8A24A]/18 border-[#C8A24A]/55 text-[#F6E2A8]'
+                            : 'bg-[#F3E9CE] border-[#C8A24A]/55 text-[#6F4B08]'
+                        }`}
+                      >
+                        <Award className="w-3 h-3 shrink-0" />
+                        <span>
+                          {isAr ? activeMatchingChallenge.titleAr : activeMatchingChallenge.titleEn}:{' '}
+                          {formatCountDigits(activeMatchingChallenge.count, isAr)} /{' '}
+                          {formatCountDigits(activeMatchingChallenge.target, isAr)}
+                        </span>
+                      </span>
                     )}
 
                     {/* Mobile Prayer Wird Drawer Button */}
@@ -3015,6 +3182,14 @@ export const DailyTasbihWorkspace: React.FC = () => {
         selectedId={istighfarFormulaId}
         onSelect={handleSelectIstighfarFormula}
         onClose={() => setIstighfarModalOpen(false)}
+        isDark={isDark}
+        isAr={isAr}
+      />
+      <SalawatFormulaModal
+        open={salawatModalOpen}
+        selectedId={salawatFormulaId}
+        onSelect={handleSelectSalawatFormula}
+        onClose={() => setSalawatModalOpen(false)}
         isDark={isDark}
         isAr={isAr}
       />

@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
-  browserPopupRedirectResolver,
   getAuth,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
@@ -50,9 +49,12 @@ function createPersistentFirestore(): Firestore {
 
 function createReliableAuth(): Auth {
   try {
+    // Do NOT attach popupRedirectResolver eagerly here: on mobile/Safari/preview iframes
+    // Firebase proactively opens a cross-origin gapi iframe (/__/auth/iframe) and throws
+    // auth/network-request-failed when its 5s ping times out. Instead, pass
+    // browserPopupRedirectResolver explicitly only when invoking signInWithPopup/Redirect.
     return initializeAuth(firebaseApp, {
       persistence: [browserLocalPersistence, indexedDBLocalPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
     });
   } catch {
     const fallbackAuth = getAuth(firebaseApp);

@@ -48,9 +48,47 @@ function sanitizeSafeDownloadUrl(raw?: string): string {
 
 function isRunningInDesktopApp(): boolean {
   if (typeof window === 'undefined') return false;
-  const bridge = (window as unknown as { __ZAHED_DESKTOP__?: { isDesktopApp?: boolean } })
-    .__ZAHED_DESKTOP__;
-  return Boolean(bridge?.isDesktopApp);
+  const win = window as unknown as {
+    __ZAHED_DESKTOP__?: { isDesktopApp?: boolean };
+    __TAURI__?: unknown;
+    __TAURI_INTERNALS__?: unknown;
+    electronAPI?: unknown;
+    process?: { versions?: { electron?: string } };
+  };
+  if (
+    Boolean(win.__ZAHED_DESKTOP__?.isDesktopApp) ||
+    Boolean(win.__TAURI__) ||
+    Boolean(win.__TAURI_INTERNALS__) ||
+    Boolean(win.electronAPI) ||
+    Boolean(win.process?.versions?.electron)
+  ) {
+    return true;
+  }
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  return /\bElectron\//i.test(ua);
+}
+
+function isRunningInStandaloneInstalledApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches
+    ) {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  if ((window.navigator as unknown as { standalone?: boolean }).standalone === true) {
+    return true;
+  }
+  if (typeof document !== 'undefined' && document.referrer.startsWith('android-app://')) {
+    return true;
+  }
+  return false;
 }
 
 function detectInitialPlatform(isIOS: boolean): DownloadPlatformTab {
@@ -86,6 +124,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const inNativeApk = isNativeAndroidApk();
   const inDesktopApp = isRunningInDesktopApp();
+  const inInstalledApp =
+    inNativeApk || inDesktopApp || isInstalled || isRunningInStandaloneInstalledApp();
 
   const envApkUrl = sanitizeSafeDownloadUrl(
     (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_ANDROID_APK_URL
@@ -101,9 +141,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const activeLinuxDebUrl =
     sanitizeSafeDownloadUrl(settings.theme.linuxDebUrl) || DEFAULT_LINUX_DEB_URL;
 
-  // Hide sidebar/footer promo if already inside installed native app (except for Super Admin),
-  // while keeping the compact top-header download hub always accessible for downloading other platforms.
-  if (variant !== 'header' && !isSuperAdmin && (inNativeApk || inDesktopApp)) return null;
+  // Inside an already-installed app (Android APK, Windows/Linux EXE, or installed standalone PWA),
+  // hide the top header Download/Install icon so only the Refresh/Updates button appears there.
+  if (inInstalledApp && variant === 'header') return null;
+  if (inInstalledApp && !isSuperAdmin) return null;
 
   const openDownloadModal = () => {
     setSelectedTab(detectInitialPlatform(isIOS));

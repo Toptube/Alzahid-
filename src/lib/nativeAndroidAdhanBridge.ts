@@ -103,6 +103,10 @@ interface ZahedNativePluginInterface {
     eventName: 'nativeAuthCallback',
     listenerFunc: (data: { url?: string }) => void
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: 'nativeMediaCommand',
+    listenerFunc: (data: { command?: string }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
 }
 
 const ZahedNative = registerPlugin<ZahedNativePluginInterface>('ZahedNative');
@@ -214,6 +218,8 @@ export async function readAllUnifiedPrefsFromNative(): Promise<Partial<UnifiedNa
   }
 }
 
+let autoBatteryExemptionChecked = false;
+
 export async function requestNativeBatteryExemption(): Promise<boolean> {
   if (!isNativeAndroidApk()) return false;
   try {
@@ -221,6 +227,23 @@ export async function requestNativeBatteryExemption(): Promise<boolean> {
     return Boolean(res?.ok);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Automatically checks battery optimization status once when audio starts playing on Android APK.
+ * If battery optimization exemption is not yet granted, opens the Android system exemption dialog once.
+ */
+export async function ensureNativeBatteryExemptionOnce(): Promise<void> {
+  if (!isNativeAndroidApk() || autoBatteryExemptionChecked) return;
+  autoBatteryExemptionChecked = true;
+  try {
+    const status = await ZahedNative.getPermissionsStatus();
+    if (status && status.batteryOptimizationIgnored === false) {
+      await ZahedNative.requestBatteryOptimizationExemption();
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -326,6 +349,25 @@ export async function addNativeAuthCallbackListener(
     const handle = await ZahedNative.addListener('nativeAuthCallback', (data) => {
       const url = typeof data?.url === 'string' ? data.url.trim() : '';
       if (url) callback(url);
+    });
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export async function addNativeMediaCommandListener(
+  callback: (command: 'play' | 'pause' | 'toggle' | 'stop') => void
+): Promise<() => void> {
+  if (!isNativeAndroidApk()) return () => {};
+  try {
+    const handle = await ZahedNative.addListener('nativeMediaCommand', (data) => {
+      const cmd = typeof data?.command === 'string' ? data.command.trim().toLowerCase() : '';
+      if (cmd === 'play' || cmd === 'pause' || cmd === 'toggle' || cmd === 'stop') {
+        callback(cmd);
+      }
     });
     return () => {
       void handle.remove();

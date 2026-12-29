@@ -665,6 +665,55 @@ export async function refreshOfflineAudioCount(): Promise<OfflineCacheStats> {
   }
 }
 
+export interface QuranOfflineAudioBucketSnapshot {
+  bucketName: string;
+  fileCount: number;
+  approxBytes: number;
+}
+
+/**
+ * Inspects the `zahed-quran-audio-v1` Cache Storage bucket directly
+ * and returns the actual number of saved audio files plus approximate total bytes.
+ */
+export async function inspectQuranOfflineAudioBucket(): Promise<QuranOfflineAudioBucketSnapshot> {
+  if (!hasCacheStorage()) {
+    return { bucketName: AUDIO_CACHE_NAME, fileCount: 0, approxBytes: 0 };
+  }
+  try {
+    const existingBuckets = await window.caches.keys();
+    if (!existingBuckets.includes(AUDIO_CACHE_NAME)) {
+      return { bucketName: AUDIO_CACHE_NAME, fileCount: 0, approxBytes: 0 };
+    }
+    const cache = await window.caches.open(AUDIO_CACHE_NAME);
+    const keys = await cache.keys();
+    const fileCount = keys.length;
+    if (fileCount === 0) {
+      return { bucketName: AUDIO_CACHE_NAME, fileCount: 0, approxBytes: 0 };
+    }
+
+    // Sample up to 60 entries to measure exact Content-Length headers quickly,
+    // and extrapolate cleanly when hundreds of verses are stored.
+    const sampleLimit = Math.min(fileCount, 60);
+    let sampledBytes = 0;
+    for (let i = 0; i < sampleLimit; i++) {
+      const resp = await cache.match(keys[i]);
+      if (!resp) continue;
+      const cl = Number(resp.headers.get('content-length') || 0);
+      if (cl > 0) {
+        sampledBytes += cl;
+      } else {
+        sampledBytes += 42000;
+      }
+    }
+
+    const avgBytes = sampleLimit > 0 ? sampledBytes / sampleLimit : 42000;
+    const approxBytes = Math.round(avgBytes * fileCount);
+    return { bucketName: AUDIO_CACHE_NAME, fileCount, approxBytes };
+  } catch {
+    return { bucketName: AUDIO_CACHE_NAME, fileCount: 0, approxBytes: 0 };
+  }
+}
+
 export async function clearOfflineQuranCache(): Promise<OfflineCacheStats> {
   activeBlobUrls.forEach((blobUrl) => {
     try {

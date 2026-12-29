@@ -22,6 +22,7 @@ import {
   Pause,
   PenLine,
   Play,
+  Plus,
   Radio,
   Repeat,
   Repeat1,
@@ -29,6 +30,8 @@ import {
   Star,
   Sun,
   Timer,
+  Trash2,
+  Trophy,
   Volume2,
   X,
 } from 'lucide-react';
@@ -53,6 +56,33 @@ import {
   OTHER_ADHKAR_DATA,
   type HisnAdhkarItem,
 } from '../data/dailyAdhkarData';
+import {
+  ISTIGHFAR_FORMULAS,
+  SALAWAT_FORMULAS,
+  type IstighfarFormulaOption,
+  type SalawatFormulaOption,
+} from '../data/dailyTasbihWirdData';
+import {
+  addSharedCustomTasbih,
+  CUSTOM_TASBIH_UPDATED_EVENT,
+  DHIKR_CHALLENGES_UPDATED_EVENT,
+  FORMULA_UPDATED_EVENT,
+  isIstighfarPhraseText,
+  isSalawatPhraseText,
+  loadActiveIstighfarFormulaId,
+  loadActiveSalawatFormulaId,
+  loadDhikrChallenges,
+  loadSharedCustomTasbihs,
+  normalizeArabicForMatch,
+  recordDhikrTapForChallenges,
+  removeSharedCustomTasbih,
+  saveActiveIstighfarFormulaId,
+  saveActiveSalawatFormulaId,
+  setSharedCustomTasbihTarget,
+  toggleSharedCustomTasbihEnabled,
+  type DhikrChallenge,
+  type SharedCustomTasbih,
+} from '../lib/dhikrChallengeEngine';
 import { OFFICIAL_LOGO_AR_SRC, OFFICIAL_LOGO_EN_SRC } from './BrandMark';
 import { TriColorHeartBadge } from './worship/TriColorHeartBadge';
 import {
@@ -559,10 +589,79 @@ export const FloatingQuickDock: React.FC = () => {
       { ar: 'الله أكبر', en: 'Allahu Akbar' },
       { ar: 'لا إله إلا الله', en: 'La ilaha illallah' },
       { ar: 'أستغفر الله العظيم', en: 'Astaghfirullah' },
-      { ar: 'اللهم صلِّ على نبينا محمد ﷺ', en: 'Allahumma salli ala Muhammad' },
+      { ar: 'صَلَّى اللَّهُ عَلَى مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ.', en: 'Sallallahu ala Muhammad' },
     ],
     []
   );
+  const [customMiniTasbihs, setCustomMiniTasbihs] = useState<SharedCustomTasbih[]>(() =>
+    loadSharedCustomTasbihs()
+  );
+  const [salawatFormulaId, setSalawatFormulaId] = useState<SalawatFormulaOption['id']>(() =>
+    loadActiveSalawatFormulaId()
+  );
+  const [istighfarFormulaId, setIstighfarFormulaId] = useState<IstighfarFormulaOption['id']>(() =>
+    loadActiveIstighfarFormulaId()
+  );
+  const [dhikrChallenges, setDhikrChallenges] = useState<DhikrChallenge[]>(() =>
+    loadDhikrChallenges()
+  );
+  const [formulaDrawerOpen, setFormulaDrawerOpen] = useState(false);
+  const [showAddCustomInput, setShowAddCustomInput] = useState(false);
+  const [newCustomPhrase, setNewCustomPhrase] = useState('');
+  const [newCustomTarget, setNewCustomTarget] = useState<33 | 100>(33);
+  const [longFormulaCardText, setLongFormulaCardText] = useState<{
+    title: string;
+    body: string;
+  } | null>(null);
+  const longFormulaTimerRef = useRef<number | null>(null);
+  const lastPreviewedFormulaKeyRef = useRef<string>('');
+
+  const allMiniPhrases = useMemo(
+    () => [
+      ...MINI_TASBIH_PHRASES.map((p, idx) => ({
+        id: `builtin-${idx}`,
+        ar: p.ar,
+        en: p.en,
+        isCustom: false,
+        customItem: null as SharedCustomTasbih | null,
+      })),
+      ...customMiniTasbihs.map((c) => ({
+        id: c.id,
+        ar: c.ar,
+        en: c.en || c.ar,
+        isCustom: true,
+        customItem: c,
+      })),
+    ],
+    [MINI_TASBIH_PHRASES, customMiniTasbihs]
+  );
+
+  const allMiniPhrasesRef = useRef(allMiniPhrases);
+  allMiniPhrasesRef.current = allMiniPhrases;
+
+  useEffect(() => {
+    const onCustom = () => setCustomMiniTasbihs(loadSharedCustomTasbihs());
+    const onChallenges = () => setDhikrChallenges(loadDhikrChallenges());
+    const onFormula = () => {
+      setSalawatFormulaId(loadActiveSalawatFormulaId());
+      setIstighfarFormulaId(loadActiveIstighfarFormulaId());
+    };
+    window.addEventListener(CUSTOM_TASBIH_UPDATED_EVENT, onCustom);
+    window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, onChallenges);
+    window.addEventListener(FORMULA_UPDATED_EVENT, onFormula);
+    window.addEventListener('zahed:unified-prefs-hydrated', onCustom);
+    window.addEventListener('zahed:unified-prefs-hydrated', onChallenges);
+    window.addEventListener('zahed:unified-prefs-hydrated', onFormula);
+    return () => {
+      window.removeEventListener(CUSTOM_TASBIH_UPDATED_EVENT, onCustom);
+      window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, onChallenges);
+      window.removeEventListener(FORMULA_UPDATED_EVENT, onFormula);
+      window.removeEventListener('zahed:unified-prefs-hydrated', onCustom);
+      window.removeEventListener('zahed:unified-prefs-hydrated', onChallenges);
+      window.removeEventListener('zahed:unified-prefs-hydrated', onFormula);
+    };
+  }, []);
+
   const [miniTasbih, setMiniTasbih] = useState<{
     mode: 'heart' | 'beads';
     dhikrIdx: number;
@@ -584,8 +683,10 @@ export const FloatingQuickDock: React.FC = () => {
         }>;
         const enabledMask = normalizeTasbihEnabledMask(p.enabledMask);
         const targetsMask = normalizeTasbihTargetsMask(p.targetsMask);
-        let dhikrIdx = typeof p.dhikrIdx === 'number' && p.dhikrIdx >= 0 ? p.dhikrIdx % 6 : 0;
-        if ((enabledMask & (1 << dhikrIdx)) === 0) {
+        const totalLen = 6 + loadSharedCustomTasbihs().length;
+        let dhikrIdx =
+          typeof p.dhikrIdx === 'number' && p.dhikrIdx >= 0 ? p.dhikrIdx % Math.max(6, totalLen) : 0;
+        if (dhikrIdx < 6 && (enabledMask & (1 << dhikrIdx)) === 0) {
           dhikrIdx = getNextEnabledTasbihIdx(enabledMask, dhikrIdx, 1);
         }
         return {
@@ -632,15 +733,89 @@ export const FloatingQuickDock: React.FC = () => {
     }
   }, []);
 
+  const dismissLongFormulaCard = useCallback(() => {
+    if (longFormulaTimerRef.current !== null) {
+      window.clearTimeout(longFormulaTimerRef.current);
+      longFormulaTimerRef.current = null;
+    }
+    setLongFormulaCardText(null);
+  }, []);
+
+  const showLongFormulaCard = useCallback((title: string, body: string) => {
+    if (longFormulaTimerRef.current !== null) {
+      window.clearTimeout(longFormulaTimerRef.current);
+      longFormulaTimerRef.current = null;
+    }
+    setLongFormulaCardText({ title, body });
+    longFormulaTimerRef.current = window.setTimeout(() => {
+      longFormulaTimerRef.current = null;
+      setLongFormulaCardText(null);
+    }, 5500);
+  }, []);
+
   useEffect(() => {
     if (subPanel !== 'tasbih') {
       setDhikrPickerOpen(false);
+      setFormulaDrawerOpen(false);
+      setShowAddCustomInput(false);
       clearTasbihAutoAdvance();
+      dismissLongFormulaCard();
+      lastPreviewedFormulaKeyRef.current = '';
     }
     return () => {
       clearTasbihAutoAdvance();
+      if (longFormulaTimerRef.current !== null) {
+        window.clearTimeout(longFormulaTimerRef.current);
+        longFormulaTimerRef.current = null;
+      }
     };
-  }, [subPanel, clearTasbihAutoAdvance]);
+  }, [subPanel, clearTasbihAutoAdvance, dismissLongFormulaCard]);
+
+  // Automatically open a large readable preview card when a long Salawat / Dhikr formula becomes active
+  useEffect(() => {
+    if (subPanel !== 'tasbih') return;
+    const safeIdx =
+      miniTasbih.dhikrIdx >= 0 && miniTasbih.dhikrIdx < allMiniPhrases.length
+        ? miniTasbih.dhikrIdx
+        : 0;
+    const activeP = allMiniPhrases[safeIdx] || allMiniPhrases[0];
+    if (!activeP) return;
+    const isSal = isSalawatPhraseText(activeP.ar);
+    const isIst = !isSal && isIstighfarPhraseText(activeP.ar);
+    const salObj =
+      SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0];
+    const istObj =
+      ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0];
+    const text = isSal ? salObj.textAr : isIst ? istObj.textAr : activeP.ar;
+    const visibleLen = text.replace(/[\u064B-\u065F\u0670]/g, '').length;
+    const key = `${safeIdx}:${salObj.id}:${istObj.id}:${text}`;
+    if (visibleLen >= 70 && key !== lastPreviewedFormulaKeyRef.current) {
+      lastPreviewedFormulaKeyRef.current = key;
+      const cardTitle =
+        isSal && salObj.id === 'ibrahimiyyah'
+          ? 'الصلاة الإبراهيمية'
+          : isSal
+            ? isAr
+              ? 'الصلاة على النبي ﷺ'
+              : 'Salawat Formula'
+            : isAr
+              ? 'صيغة الذكر'
+              : 'Dhikr Formula';
+      showLongFormulaCard(cardTitle, text);
+    } else if (visibleLen < 70) {
+      lastPreviewedFormulaKeyRef.current = key;
+      dismissLongFormulaCard();
+    }
+  }, [
+    subPanel,
+    miniTasbih.dhikrIdx,
+    allMiniPhrases,
+    salawatFormulaId,
+    istighfarFormulaId,
+    isAr,
+    showLongFormulaCard,
+    dismissLongFormulaCard,
+  ]);
 
   const handleSelectMiniBeadStyle = useCallback((id: UnifiedBeadMaterialId) => {
     setMiniBeadStyle(id);
@@ -720,9 +895,44 @@ export const FloatingQuickDock: React.FC = () => {
     []
   );
 
+  const getAnyMiniTarget = useCallback(
+    (targetsMask: number, idx: number): 33 | 100 => {
+      const list = allMiniPhrasesRef.current;
+      const item = list[idx];
+      if (item?.isCustom && item.customItem) {
+        return item.customItem.target;
+      }
+      return getTasbihTargetForIndex(targetsMask, idx);
+    },
+    []
+  );
+
+  const isAnyMiniEnabled = useCallback((enabledMask: number, idx: number): boolean => {
+    const list = allMiniPhrasesRef.current;
+    const item = list[idx];
+    if (!item) return false;
+    if (item.isCustom && item.customItem) return item.customItem.enabled;
+    return (enabledMask & (1 << idx)) !== 0;
+  }, []);
+
+  const getNextAnyMiniIdx = useCallback(
+    (enabledMask: number, currentIdx: number, step: 1 | -1): number => {
+      const list = allMiniPhrasesRef.current;
+      const len = Math.max(1, list.length);
+      const base = ((currentIdx % len) + len) % len;
+      for (let offset = 1; offset <= len; offset++) {
+        const cand = (base + step * offset + len * 2) % len;
+        if (isAnyMiniEnabled(enabledMask, cand)) return cand;
+      }
+      return getNextEnabledTasbihIdx(enabledMask, Math.min(5, base), step);
+    },
+    [isAnyMiniEnabled]
+  );
+
   const handleStepMiniDhikr = useCallback(
     (step: 1 | -1) => {
       clearTasbihAutoAdvance();
+      setFormulaDrawerOpen(false);
       try {
         navigator.vibrate?.(12);
       } catch {
@@ -730,11 +940,11 @@ export const FloatingQuickDock: React.FC = () => {
       }
       updateMiniTasbih((p) => ({
         ...p,
-        dhikrIdx: getNextEnabledTasbihIdx(p.enabledMask, p.dhikrIdx, step),
+        dhikrIdx: getNextAnyMiniIdx(p.enabledMask, p.dhikrIdx, step),
         count: 0,
       }));
     },
-    [clearTasbihAutoAdvance, updateMiniTasbih]
+    [clearTasbihAutoAdvance, getNextAnyMiniIdx, updateMiniTasbih]
   );
 
   const handleMiniTasbihTap = useCallback(
@@ -754,10 +964,14 @@ export const FloatingQuickDock: React.FC = () => {
       }
 
       let completedRound = false;
+      let countedPhraseAr = '';
       updateMiniTasbih((p) => {
-        const target = getTasbihTargetForIndex(p.targetsMask, p.dhikrIdx);
+        const list = allMiniPhrasesRef.current;
+        const safeIdx = p.dhikrIdx >= 0 && p.dhikrIdx < list.length ? p.dhikrIdx : 0;
+        const target = getAnyMiniTarget(p.targetsMask, safeIdx);
         if (p.count >= target) {
-          const nextIdx = getNextEnabledTasbihIdx(p.enabledMask, p.dhikrIdx, 1);
+          const nextIdx = getNextAnyMiniIdx(p.enabledMask, safeIdx, 1);
+          countedPhraseAr = list[nextIdx]?.ar || '';
           return {
             ...p,
             dhikrIdx: nextIdx,
@@ -765,16 +979,22 @@ export const FloatingQuickDock: React.FC = () => {
             total: p.total + 1,
           };
         }
+        countedPhraseAr = list[safeIdx]?.ar || '';
         const nextCount = p.count + 1;
         if (nextCount >= target) {
           completedRound = true;
         }
         return {
           ...p,
+          dhikrIdx: safeIdx,
           count: nextCount,
           total: p.total + 1,
         };
       });
+
+      if (countedPhraseAr) {
+        recordDhikrTapForChallenges({ phraseAr: countedPhraseAr, delta: 1 });
+      }
 
       try {
         if (completedRound) {
@@ -790,9 +1010,9 @@ export const FloatingQuickDock: React.FC = () => {
         tasbihAutoAdvanceTimerRef.current = window.setTimeout(() => {
           tasbihAutoAdvanceTimerRef.current = null;
           updateMiniTasbih((cur) => {
-            const curTarget = getTasbihTargetForIndex(cur.targetsMask, cur.dhikrIdx);
+            const curTarget = getAnyMiniTarget(cur.targetsMask, cur.dhikrIdx);
             if (cur.count < curTarget) return cur;
-            const nextIdx = getNextEnabledTasbihIdx(cur.enabledMask, cur.dhikrIdx, 1);
+            const nextIdx = getNextAnyMiniIdx(cur.enabledMask, cur.dhikrIdx, 1);
             return {
               ...cur,
               dhikrIdx: nextIdx,
@@ -802,39 +1022,55 @@ export const FloatingQuickDock: React.FC = () => {
         }, 420);
       }
     },
-    [clearTasbihAutoAdvance, miniBeadStyle, miniTasbih.count, updateMiniTasbih]
+    [
+      clearTasbihAutoAdvance,
+      getAnyMiniTarget,
+      getNextAnyMiniIdx,
+      miniBeadStyle,
+      miniTasbih.count,
+      updateMiniTasbih,
+    ]
   );
 
   const handleToggleMiniDhikrEnabled = useCallback(
     (idx: number) => {
       clearTasbihAutoAdvance();
+      const item = allMiniPhrasesRef.current[idx];
+      if (item?.isCustom && item.customItem) {
+        toggleSharedCustomTasbihEnabled(item.customItem.id);
+        scheduleUnifiedPrefsNativeSync(undefined, 350);
+        return;
+      }
       const bit = 1 << idx;
       updateMiniTasbih((p) => {
         const isCurrentlyOn = (p.enabledMask & bit) !== 0;
         const nextMask = isCurrentlyOn ? p.enabledMask & ~bit : p.enabledMask | bit;
-        if (nextMask === 0) return p; // Always keep at least 1 selected
+        const hasEnabledCustom = customMiniTasbihs.some((c) => c.enabled);
+        if (nextMask === 0 && !hasEnabledCustom) return p; // Always keep at least 1 selected
         let nextIdx = p.dhikrIdx;
         let nextCount = p.count;
-        if ((nextMask & (1 << nextIdx)) === 0) {
-          nextIdx = getNextEnabledTasbihIdx(nextMask, nextIdx, 1);
+        if (nextIdx < 6 && (nextMask & (1 << nextIdx)) === 0) {
+          nextIdx = getNextAnyMiniIdx(nextMask, nextIdx, 1);
           nextCount = 0;
         }
         return {
           ...p,
-          enabledMask: nextMask,
+          enabledMask: nextMask || DEFAULT_TASBIH_ENABLED_MASK,
           dhikrIdx: nextIdx,
           count: nextCount,
         };
       });
     },
-    [clearTasbihAutoAdvance, updateMiniTasbih]
+    [clearTasbihAutoAdvance, customMiniTasbihs, getNextAnyMiniIdx, updateMiniTasbih]
   );
 
   const handleToggleAllMiniDhikrs = useCallback(() => {
     clearTasbihAutoAdvance();
     updateMiniTasbih((p) => {
-      const allSelected = p.enabledMask === DEFAULT_TASBIH_ENABLED_MASK;
-      const nextMask = allSelected ? 1 << p.dhikrIdx : DEFAULT_TASBIH_ENABLED_MASK;
+      const allBuiltInSelected = p.enabledMask === DEFAULT_TASBIH_ENABLED_MASK;
+      const nextMask = allBuiltInSelected
+        ? 1 << Math.min(5, Math.max(0, p.dhikrIdx))
+        : DEFAULT_TASBIH_ENABLED_MASK;
       return {
         ...p,
         enabledMask: nextMask,
@@ -845,6 +1081,12 @@ export const FloatingQuickDock: React.FC = () => {
   const handleSetMiniDhikrTarget = useCallback(
     (idx: number, target: 33 | 100) => {
       clearTasbihAutoAdvance();
+      const item = allMiniPhrasesRef.current[idx];
+      if (item?.isCustom && item.customItem) {
+        setSharedCustomTasbihTarget(item.customItem.id, target);
+        scheduleUnifiedPrefsNativeSync(undefined, 350);
+        return;
+      }
       const bit = 1 << idx;
       updateMiniTasbih((p) => {
         const nextTargets = target === 100 ? p.targetsMask | bit : p.targetsMask & ~bit;
@@ -862,16 +1104,57 @@ export const FloatingQuickDock: React.FC = () => {
   const handleJumpToMiniDhikr = useCallback(
     (idx: number) => {
       clearTasbihAutoAdvance();
-      const bit = 1 << idx;
+      setFormulaDrawerOpen(false);
+      const item = allMiniPhrasesRef.current[idx];
+      if (item?.isCustom && item.customItem && !item.customItem.enabled) {
+        toggleSharedCustomTasbihEnabled(item.customItem.id);
+      }
       updateMiniTasbih((p) => ({
         ...p,
-        enabledMask: p.enabledMask | bit,
+        enabledMask: idx < 6 ? p.enabledMask | (1 << idx) : p.enabledMask,
         dhikrIdx: idx,
         count: 0,
       }));
       setDhikrPickerOpen(false);
     },
     [clearTasbihAutoAdvance, updateMiniTasbih]
+  );
+
+  const handleAddCustomMiniTasbih = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = newCustomPhrase.trim();
+      if (!trimmed) return;
+      const created = addSharedCustomTasbih(trimmed, newCustomTarget);
+      if (!created) return;
+      const updatedList = loadSharedCustomTasbihs();
+      setCustomMiniTasbihs(updatedList);
+      const newIdx = 6 + updatedList.findIndex((c) => c.id === created.id);
+      setNewCustomPhrase('');
+      setShowAddCustomInput(false);
+      setDhikrPickerOpen(false);
+      updateMiniTasbih((p) => ({
+        ...p,
+        dhikrIdx: newIdx >= 6 ? newIdx : 0,
+        count: 0,
+      }));
+      scheduleUnifiedPrefsNativeSync(undefined, 300);
+    },
+    [newCustomPhrase, newCustomTarget, updateMiniTasbih]
+  );
+
+  const handleDeleteCustomMiniTasbih = useCallback(
+    (id: string) => {
+      const next = removeSharedCustomTasbih(id);
+      setCustomMiniTasbihs(next);
+      updateMiniTasbih((p) => ({
+        ...p,
+        dhikrIdx: p.dhikrIdx >= 6 + next.length ? 0 : p.dhikrIdx,
+        count: 0,
+      }));
+      scheduleUnifiedPrefsNativeSync(undefined, 300);
+    },
+    [updateMiniTasbih]
   );
 
   const [orbPos, setOrbPos] = useState<OrbPosition>(() => loadSavedOrbPos(defaultSide));
@@ -1926,13 +2209,16 @@ export const FloatingQuickDock: React.FC = () => {
         const isFullscreenSubCard =
           (subPanel === 'mushaf' && miniMushafExpanded) ||
           (subPanel === 'audio' && miniRadioExpanded);
+        const isCenteredClampedCard = subPanel === 'tasbih';
         return (
         <div
-          style={isFullscreenSubCard ? undefined : subCardStyle}
+          style={isFullscreenSubCard || isCenteredClampedCard ? undefined : subCardStyle}
           className={
             isFullscreenSubCard
               ? 'fixed inset-0 z-[100] flex items-stretch justify-center bg-black/55 pointer-events-auto'
-              : 'fixed inset-x-3 z-50 flex justify-center pointer-events-none'
+              : isCenteredClampedCard
+                ? 'fixed inset-0 z-50 flex items-center justify-center p-3 pointer-events-none'
+                : 'fixed inset-x-3 z-50 flex justify-center pointer-events-none'
           }
         >
           {/* SUB-CARD A: AUTHENTIC VINTAGE WALNUT WOOD RADIO + RARE RECITATIONS + ADHKAR */}
@@ -2802,12 +3088,54 @@ export const FloatingQuickDock: React.FC = () => {
             </div>
           )}
 
-          {/* SUB-CARD D: FLOATING MINI TASBIH OVERLAY (HEART MODE + BEADS MODE — NEVER LEAVES CURRENT PAGE!) */}
+          {/* SUB-CARD D: FLOATING MINI TASBIH OVERLAY (HEART MODE + BEADS MODE — CLAMPED INSIDE VIEWPORT!) */}
           {subPanel === 'tasbih' && (() => {
-            const activeTarget = getTasbihTargetForIndex(miniTasbih.targetsMask, miniTasbih.dhikrIdx);
-            const activePhrase = MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx] || MINI_TASBIH_PHRASES[0];
-            const enabledCount = MINI_TASBIH_PHRASES.reduce(
-              (acc, _, i) => acc + ((miniTasbih.enabledMask & (1 << i)) !== 0 ? 1 : 0),
+            const safeDhikrIdx =
+              miniTasbih.dhikrIdx >= 0 && miniTasbih.dhikrIdx < allMiniPhrases.length
+                ? miniTasbih.dhikrIdx
+                : 0;
+            const activeTarget = getAnyMiniTarget(miniTasbih.targetsMask, safeDhikrIdx);
+            const activePhrase = allMiniPhrases[safeDhikrIdx] || allMiniPhrases[0];
+            const isSalawatActive = isSalawatPhraseText(activePhrase.ar);
+            const isIstighfarActive = !isSalawatActive && isIstighfarPhraseText(activePhrase.ar);
+            const selectedSalawatObj =
+              SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0];
+            const selectedIstighfarObj =
+              ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0];
+            const displayedDhikrText = isSalawatActive
+              ? isAr
+                ? selectedSalawatObj.textAr
+                : selectedSalawatObj.shortLabelEn
+              : isIstighfarActive
+                ? isAr
+                  ? selectedIstighfarObj.textAr
+                  : selectedIstighfarObj.transliteration
+                : isAr
+                  ? activePhrase.ar
+                  : activePhrase.en;
+
+            const matchingChallenge = dhikrChallenges.find((ch) => {
+              if (!ch.active) return false;
+              if (isSalawatActive && ch.category === 'salawat') return true;
+              if (isIstighfarActive && ch.category === 'istighfar') return true;
+              if (ch.category === 'custom' && ch.phraseMatchAr) {
+                const a = normalizeArabicForMatch(activePhrase.ar);
+                const b = normalizeArabicForMatch(ch.phraseMatchAr);
+                return Boolean(a && b && (a === b || a.includes(b) || b.includes(a)));
+              }
+              return false;
+            });
+
+            const enabledCount = allMiniPhrases.reduce(
+              (acc, item, i) =>
+                acc +
+                (item.isCustom
+                  ? item.customItem?.enabled
+                    ? 1
+                    : 0
+                  : (miniTasbih.enabledMask & (1 << i)) !== 0
+                    ? 1
+                    : 0),
               0
             );
             const allEnabled = miniTasbih.enabledMask === DEFAULT_TASBIH_ENABLED_MASK;
@@ -2822,7 +3150,7 @@ export const FloatingQuickDock: React.FC = () => {
               <div
                 role="region"
                 aria-label={isAr ? 'عداد الزاهد' : 'Al-Zahid Counter'}
-                className="pointer-events-auto relative w-full max-w-[292px] rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-2.5"
+                className="pointer-events-auto relative w-full max-w-[326px] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-[#f2d68a]">
@@ -2833,6 +3161,7 @@ export const FloatingQuickDock: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setDhikrPickerOpen(false);
+                        setFormulaDrawerOpen(false);
                         setExpanded(false);
                         setSubPanel('none');
                         navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
@@ -2847,6 +3176,7 @@ export const FloatingQuickDock: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setDhikrPickerOpen(false);
+                        setFormulaDrawerOpen(false);
                         setSubPanel('none');
                       }}
                       aria-label={isAr ? 'إغلاق' : 'Close'}
@@ -2883,33 +3213,46 @@ export const FloatingQuickDock: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Compact Dhikr Bar: [ ◀ ] [ سبحان الله ] [ ▶ ] + Top Multi-Select & 33/100 Popover */}
-                <div className="relative">
+                {/* Inline Clamped Multi-Select & Custom Tasbih Picker (never clips off top of screen!) */}
+                <div className="space-y-1.5">
                   {dhikrPickerOpen && (
                     <div
                       role="dialog"
                       aria-label={isAr ? 'اختيار التسابيح' : 'Select Dhikr'}
-                      className="absolute bottom-full inset-x-0 mb-1.5 z-30 rounded-xl border border-[#d4af37]/80 bg-[#07211b] shadow-[0_14px_34px_rgba(0,0,0,0.68)] p-2 space-y-1"
+                      className="rounded-xl border border-[#d4af37]/80 bg-[#07211b] shadow-[0_10px_24px_rgba(0,0,0,0.45)] p-2 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-1.5 pb-1 border-b border-white/10">
-                        <button
-                          type="button"
-                          onClick={handleToggleAllMiniDhikrs}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold cursor-pointer transition-colors ${
-                            allEnabled
-                              ? 'bg-[#d4af37] text-[#071e22]'
-                              : 'bg-white/10 text-[#fde68a] hover:bg-white/20'
-                          }`}
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>{isAr ? 'الكل' : 'All'}</span>
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={handleToggleAllMiniDhikrs}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                              allEnabled
+                                ? 'bg-[#d4af37] text-[#071e22]'
+                                : 'bg-white/10 text-[#fde68a] hover:bg-white/20'
+                            }`}
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{isAr ? 'الكل' : 'All'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddCustomInput((s) => !s)}
+                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-emerald-600/80 hover:bg-emerald-600 text-white cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>{isAr ? 'إضافة تسبيح' : 'Add'}</span>
+                          </button>
+                        </div>
                         <span className="text-[10.5px] font-bold text-[#d9ceb8] tabular-nums">
-                          {formatDigits(`${enabledCount}/${MINI_TASBIH_PHRASES.length}`, isAr)}
+                          {formatDigits(`${enabledCount}/${allMiniPhrases.length}`, isAr)}
                         </span>
                         <button
                           type="button"
-                          onClick={() => setDhikrPickerOpen(false)}
+                          onClick={() => {
+                            setDhikrPickerOpen(false);
+                            setShowAddCustomInput(false);
+                          }}
                           aria-label={isAr ? 'إغلاق القائمة' : 'Close list'}
                           className="w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
                         >
@@ -2917,14 +3260,56 @@ export const FloatingQuickDock: React.FC = () => {
                         </button>
                       </div>
 
-                      <div className="space-y-1 max-h-[210px] overflow-y-auto">
-                        {MINI_TASBIH_PHRASES.map((item, idx) => {
-                          const isEnabled = (miniTasbih.enabledMask & (1 << idx)) !== 0;
-                          const isActive = miniTasbih.dhikrIdx === idx;
-                          const itemTarget = getTasbihTargetForIndex(miniTasbih.targetsMask, idx);
+                      {showAddCustomInput && (
+                        <form
+                          onSubmit={handleAddCustomMiniTasbih}
+                          className="rounded-lg border border-emerald-400/35 bg-black/30 p-1.5 space-y-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={newCustomPhrase}
+                            onChange={(e) => setNewCustomPhrase(e.target.value)}
+                            placeholder={isAr ? 'اكتب التسبيح المخصص...' : 'Enter custom dhikr...'}
+                            maxLength={120}
+                            className="w-full h-8 px-2 rounded-md bg-[#0a2d24] border border-[#d4af37]/40 text-[11.5px] text-[#faf6ee] placeholder:text-[#d9ceb8]/60 focus:outline-none focus:border-[#fde68a]"
+                          />
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="inline-flex items-center rounded-md bg-black/40 border border-white/15 p-0.5">
+                              {([33, 100] as const).map((t) => (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  onClick={() => setNewCustomTarget(t)}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-extrabold cursor-pointer ${
+                                    newCustomTarget === t
+                                      ? 'bg-[#d4af37] text-[#071e22]'
+                                      : 'text-[#d9ceb8]'
+                                  }`}
+                                >
+                                  {formatDigits(String(t), isAr)}
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="submit"
+                              className="px-2.5 py-1 rounded-md bg-[#d4af37] text-[#071e22] text-[10.5px] font-extrabold cursor-pointer hover:opacity-95"
+                            >
+                              {isAr ? 'حفظ وإضافة' : 'Save'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      <div className="space-y-1 max-h-[190px] overflow-y-auto">
+                        {allMiniPhrases.map((item, idx) => {
+                          const isEnabled = item.isCustom
+                            ? Boolean(item.customItem?.enabled)
+                            : (miniTasbih.enabledMask & (1 << idx)) !== 0;
+                          const isActive = safeDhikrIdx === idx;
+                          const itemTarget = getAnyMiniTarget(miniTasbih.targetsMask, idx);
                           return (
                             <div
-                              key={item.ar}
+                              key={item.id}
                               className={`flex items-center gap-1.5 px-1.5 py-1 rounded-lg border transition-colors ${
                                 isActive
                                   ? 'border-[#d4af37]/75 bg-[#d4af37]/15'
@@ -2948,11 +3333,15 @@ export const FloatingQuickDock: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleJumpToMiniDhikr(idx)}
-                                className={`flex-1 min-w-0 text-start text-[11px] font-bold truncate cursor-pointer ${
+                                className={`flex-1 min-w-0 text-start text-[11px] font-bold leading-snug whitespace-normal break-words cursor-pointer ${
                                   isEnabled ? 'text-[#faf6ee]' : 'text-[#faf6ee]/45'
                                 }`}
                               >
-                                {isAr ? item.ar : item.en}
+                                {isAr
+                                  ? idx === 5 && !item.isCustom
+                                    ? selectedSalawatObj.textAr
+                                    : item.ar
+                                  : item.en}
                               </button>
 
                               <div className="inline-flex items-center rounded-md bg-black/35 border border-white/12 p-0.5 shrink-0">
@@ -2979,6 +3368,17 @@ export const FloatingQuickDock: React.FC = () => {
                                   {formatDigits('100', isAr)}
                                 </button>
                               </div>
+
+                              {item.isCustom && item.customItem && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCustomMiniTasbih(item.customItem!.id)}
+                                  aria-label={isAr ? 'حذف التسبيح' : 'Delete custom dhikr'}
+                                  className="w-5 h-5 rounded-md bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -2986,48 +3386,203 @@ export const FloatingQuickDock: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleStepMiniDhikr(-1)}
-                      aria-label={isAr ? 'التسبيحة السابقة' : 'Previous dhikr'}
-                      className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
-                    >
-                      {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-                    </button>
+                  {/* Compact Dhikr Bar: [ ◀ ] [ التسبيح كامل بدون قص أو نقط ] [ ▶ ] */}
+                  {(() => {
+                    const visibleLen = displayedDhikrText.replace(/[\u064B-\u065F\u0670]/g, '').length;
+                    const adaptiveDhikrTextClass =
+                      visibleLen > 130
+                        ? 'text-[9.5px] leading-[1.6]'
+                        : visibleLen > 65
+                          ? 'text-[10.5px] leading-[1.55]'
+                          : visibleLen > 36
+                            ? 'text-[11.5px] leading-snug'
+                            : 'text-[12.5px] leading-snug';
+                    const isLongFormula = visibleLen >= 70;
+                    return (
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStepMiniDhikr(-1)}
+                          aria-label={isAr ? 'التسبيحة السابقة' : 'Previous dhikr'}
+                          className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                        >
+                          {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setDhikrPickerOpen((o) => !o)}
-                      aria-expanded={dhikrPickerOpen}
-                      aria-label={isAr ? 'فتح قائمة التسابيح' : 'Open dhikr list'}
-                      className={`flex-1 max-w-[196px] py-1 px-2.5 rounded-lg border text-[11.5px] font-extrabold text-[#faf6ee] truncate text-center cursor-pointer transition-colors ${
-                        dhikrPickerOpen
-                          ? 'border-[#fde68a] bg-[#d4af37]/25'
-                          : 'border-[#d4af37]/45 bg-white/10 hover:bg-white/15'
-                      }`}
-                    >
-                      {isAr ? activePhrase.ar : activePhrase.en}
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDhikrPickerOpen((o) => !o);
+                            setFormulaDrawerOpen(false);
+                          }}
+                          aria-expanded={dhikrPickerOpen}
+                          aria-label={isAr ? 'فتح قائمة التسابيح' : 'Open dhikr list'}
+                          className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg border font-extrabold text-[#faf6ee] whitespace-normal break-words text-center cursor-pointer transition-colors ${adaptiveDhikrTextClass} ${
+                            dhikrPickerOpen
+                              ? 'border-[#fde68a] bg-[#d4af37]/25'
+                              : 'border-[#d4af37]/45 bg-white/10 hover:bg-white/15'
+                          }`}
+                        >
+                          {displayedDhikrText}
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleStepMiniDhikr(1)}
-                      aria-label={isAr ? 'التسبيحة التالية' : 'Next dhikr'}
-                      className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
-                    >
-                      {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                    </button>
-                  </div>
+                        {isLongFormula && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              showLongFormulaCard(
+                                isSalawatActive && selectedSalawatObj.id === 'ibrahimiyyah'
+                                  ? 'الصلاة الإبراهيمية'
+                                  : isAr
+                                    ? 'الصلاة على النبي ﷺ'
+                                    : 'Salawat Formula',
+                                displayedDhikrText
+                              )
+                            }
+                            title={isAr ? 'عرض الصيغة مكبّرة' : 'Enlarge formula'}
+                            aria-label={isAr ? 'عرض الصيغة مكبّرة' : 'Enlarge formula'}
+                            className="w-7 h-7 rounded-lg border border-[#d4af37]/55 bg-[#d4af37]/15 hover:bg-[#d4af37]/30 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleStepMiniDhikr(1)}
+                          aria-label={isAr ? 'التسبيحة التالية' : 'Next dhikr'}
+                          className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                        >
+                          {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Salawat / Istighfar Formula Selector Chip + Inline Clamped Picker */}
+                  {(isSalawatActive || isIstighfarActive) && (
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormulaDrawerOpen((o) => !o);
+                          setDhikrPickerOpen(false);
+                        }}
+                        className="w-full py-1 px-2.5 rounded-lg border border-[#d4af37]/35 bg-[#d4af37]/12 hover:bg-[#d4af37]/20 text-[10.5px] font-bold text-[#fde68a] flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="whitespace-normal break-words text-start leading-snug">
+                          {isSalawatActive
+                            ? isAr
+                              ? `صيغة الصلاة ﷺ: ${selectedSalawatObj.shortLabelAr}`
+                              : `Salawat Formula: ${selectedSalawatObj.shortLabelEn}`
+                            : isAr
+                              ? 'تغيير صيغة الاستغفار'
+                              : 'Change Istighfar Formula'}
+                        </span>
+                        <span className="shrink-0 text-[10px]">
+                          {formulaDrawerOpen ? '▲' : '▾'}
+                        </span>
+                      </button>
+
+                      {formulaDrawerOpen && (
+                        <div className="rounded-xl border border-[#d4af37]/70 bg-[#061e19] p-1.5 space-y-1 max-h-[210px] overflow-y-auto">
+                          {isSalawatActive
+                            ? SALAWAT_FORMULAS.map((formula) => {
+                                const selected = formula.id === selectedSalawatObj.id;
+                                return (
+                                  <button
+                                    key={formula.id}
+                                    type="button"
+                                    onClick={() => {
+                                      saveActiveSalawatFormulaId(formula.id);
+                                      setSalawatFormulaId(formula.id);
+                                      setFormulaDrawerOpen(false);
+                                      scheduleUnifiedPrefsNativeSync(undefined, 300);
+                                    }}
+                                    className={`w-full text-start px-2 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'border-[#fde68a] bg-[#d4af37]/20 text-[#faf6ee]'
+                                        : 'border-white/10 bg-white/[0.04] text-[#e8dfcb] hover:bg-white/10'
+                                    }`}
+                                  >
+                                    <div className="text-[10px] font-extrabold text-[#f2d68a]">
+                                      {isAr ? formula.shortLabelAr : formula.shortLabelEn}
+                                    </div>
+                                    <div className="text-[11px] font-bold leading-relaxed whitespace-normal break-words mt-0.5">
+                                      {formula.textAr}
+                                    </div>
+                                  </button>
+                                );
+                              })
+                            : ISTIGHFAR_FORMULAS.map((formula) => {
+                                const selected = formula.id === selectedIstighfarObj.id;
+                                return (
+                                  <button
+                                    key={formula.id}
+                                    type="button"
+                                    onClick={() => {
+                                      saveActiveIstighfarFormulaId(formula.id);
+                                      setIstighfarFormulaId(formula.id);
+                                      setFormulaDrawerOpen(false);
+                                      scheduleUnifiedPrefsNativeSync(undefined, 300);
+                                    }}
+                                    className={`w-full text-start px-2 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'border-[#fde68a] bg-[#d4af37]/20 text-[#faf6ee]'
+                                        : 'border-white/10 bg-white/[0.04] text-[#e8dfcb] hover:bg-white/10'
+                                    }`}
+                                  >
+                                    <div className="text-[11px] font-bold leading-relaxed whitespace-normal break-words">
+                                      {formula.textAr}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Interactive Centerpiece: Live ECG Heartbeat Monitor (Heart Mode) OR 33-Bead Circular Rosary Ring (Beads Mode) */}
+                {/* Initial Large Readable Card for Long Salawat Formulas (appears clearly first, then settles smoothly back into its normal place!) */}
+                {longFormulaCardText && (
+                  <div
+                    role="dialog"
+                    aria-label={longFormulaCardText.title}
+                    onClick={dismissLongFormulaCard}
+                    className="rounded-2xl border-2 border-[#fde68a] bg-[linear-gradient(160deg,#0f4438_0%,#07251f_65%,#051915_100%)] p-3.5 shadow-[0_14px_34px_rgba(0,0,0,0.55)] space-y-2.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#d4af37]/35">
+                      <span className="text-xs font-extrabold text-[#fde68a]">
+                        {longFormulaCardText.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          dismissLongFormulaCard();
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-[#d4af37] text-[#071e22] text-[10.5px] font-extrabold cursor-pointer"
+                      >
+                        {isAr ? 'ابدأ التسبيح' : 'Start'}
+                      </button>
+                    </div>
+                    <p
+                      dir="rtl"
+                      className="font-arabic text-[15px] font-bold leading-[1.95] text-[#fffaf0] text-center whitespace-normal break-words"
+                    >
+                      {longFormulaCardText.body}
+                    </p>
+                  </div>
+                )}
+
+                {/* Interactive Centerpiece: Live ECG Heartbeat Monitor (Heart Mode) OR 33-Bead Circular Rosary Ring (Beads Mode) — Outer & Inner frames locked 100% steady via .zahed-steady-frame! */}
                 {miniTasbih.mode === 'heart' ? (
                   <button
                     type="button"
                     onClick={() => handleMiniTasbihTap('heart')}
                     aria-label={isAr ? 'تسبيح بالقلب ونبض رسم القلب' : 'Tap Heart ECG Tasbih'}
-                    className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] active:scale-[0.98] transition-transform cursor-pointer select-none space-y-2"
+                    className="zahed-steady-frame w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] cursor-pointer select-none space-y-2"
                   >
                     {/* Top telemetry bar */}
                     <div className="flex items-center justify-between text-[11px] font-bold">
@@ -3052,9 +3607,9 @@ export const FloatingQuickDock: React.FC = () => {
                       />
                       {/* Subtle Heart Pulse Hint */}
                       <div
-                        className={`absolute bottom-1.5 start-2 px-2 py-0.5 rounded-full text-[11px] font-extrabold backdrop-blur-xs border transition-transform duration-150 ${
+                        className={`absolute bottom-1.5 start-2 px-2 py-0.5 rounded-full text-[11px] font-extrabold backdrop-blur-xs border transition-colors duration-150 ${
                           ecgPulsing
-                            ? 'scale-105 bg-rose-500/30 border-rose-300/70 text-rose-100'
+                            ? 'bg-rose-500/30 border-rose-300/70 text-rose-100'
                             : 'bg-emerald-950/75 border-emerald-400/35 text-emerald-200'
                         }`}
                       >
@@ -3073,13 +3628,13 @@ export const FloatingQuickDock: React.FC = () => {
                     </div>
                   </button>
                 ) : (
-                  /* BEADS MODE: Circular 33-Bead Fixed-Position Rosary Ring (off-white -> selected material color per tap) */
+                  /* BEADS MODE: Circular 33-Bead Fixed-Position Rosary Ring (off-white -> selected material color per tap; outer & inner frames completely steady!) */
                   <div className="space-y-2">
                     <button
                       type="button"
                       onClick={() => handleMiniTasbihTap('beads')}
                       aria-label={isAr ? 'تسبيح بالسبحة الدائرية' : 'Tap Circular Tasbih'}
-                      className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_45%,#154f3d_0%,#09261d_72%,#051712_100%)] px-2 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.42)] active:scale-[0.985] transition-transform cursor-pointer select-none flex items-center justify-center"
+                      className="zahed-steady-frame w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_45%,#154f3d_0%,#09261d_72%,#051712_100%)] px-2 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.42)] cursor-pointer select-none flex items-center justify-center"
                     >
                       <svg
                         viewBox="0 0 220 220"
@@ -3233,6 +3788,34 @@ export const FloatingQuickDock: React.FC = () => {
                           <span className="truncate">{isAr ? sw.labelAr : sw.labelEn}</span>
                         </button>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Continuous Active Challenge Live Badge (e.g. Million Salawat / Million Istighfar) */}
+                {matchingChallenge && (
+                  <div className="rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-2.5 py-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10.5px] font-extrabold">
+                      <span className="inline-flex items-center gap-1 text-[#fde68a] truncate">
+                        <Trophy className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          {isAr ? matchingChallenge.titleAr : matchingChallenge.titleEn}
+                        </span>
+                      </span>
+                      <span className="text-[#faf6ee] tabular-nums shrink-0">
+                        {formatDigits(
+                          `${matchingChallenge.count.toLocaleString('en-US')} / ${matchingChallenge.target.toLocaleString('en-US')}`,
+                          isAr
+                        )}
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-black/35 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#d4af37] to-emerald-400 transition-all duration-200"
+                        style={{
+                          width: `${Math.min(100, (matchingChallenge.count / Math.max(1, matchingChallenge.target)) * 100)}%`,
+                        }}
+                      />
                     </div>
                   </div>
                 )}

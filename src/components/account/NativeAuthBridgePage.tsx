@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
@@ -187,21 +188,34 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
       }
     });
 
-    getRedirectResult(auth)
-      .then((result) => {
-        if (!active) return;
-        try {
-          sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
-        } catch {
-          // ignore
-        }
-        if (result?.user && !completedRef.current) {
-          void completeWithFirebaseUser(result.user);
-        }
-      })
-      .catch(() => {
-        // ignore if no redirect was pending
-      });
+    let hasPendingRedirect = false;
+    try {
+      const saved = sessionStorage.getItem(BRIDGE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<StoredBridgeState>;
+        hasPendingRedirect = parsed.redirectPending === true;
+      }
+    } catch {
+      hasPendingRedirect = false;
+    }
+
+    if (hasPendingRedirect) {
+      getRedirectResult(auth, browserPopupRedirectResolver)
+        .then((result) => {
+          if (!active) return;
+          try {
+            sessionStorage.removeItem(BRIDGE_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          if (result?.user && !completedRef.current) {
+            void completeWithFirebaseUser(result.user);
+          }
+        })
+        .catch(() => {
+          // ignore if no redirect was pending
+        });
+    }
 
     return () => {
       active = false;
@@ -213,7 +227,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
     setErrorMsg(null);
     setBusy(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
       await completeWithFirebaseUser(result.user);
     } catch (err) {
       const code =
@@ -232,7 +246,7 @@ export const NativeAuthBridgePage: React.FC<{ params: BridgeParams }> = ({ param
             savedAt: Date.now(),
           };
           sessionStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify(state));
-          await signInWithRedirect(auth, googleProvider);
+          await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
           return;
         } catch {
           try {

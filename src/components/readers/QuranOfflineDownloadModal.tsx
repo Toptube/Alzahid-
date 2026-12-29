@@ -8,6 +8,7 @@ import {
   Headphones,
   Layers,
   Loader2,
+  RefreshCw,
   ScrollText,
   Trash2,
   WifiOff,
@@ -19,14 +20,17 @@ import {
   downloadQuranOfflineBundle,
   estimateBundleBytes,
   formatCompactBytes,
+  inspectQuranOfflineAudioBucket,
   loadOfflineStats,
   loadQuranScriptPref,
   OFFLINE_RECITERS,
   QURAN_SCRIPT_OPTIONS,
+  refreshOfflineAudioCount,
   saveQuranScriptPref,
   type OfflineCacheStats,
   type OfflineDownloadProgress,
   type OfflineTafsirChoice,
+  type QuranOfflineAudioBucketSnapshot,
   type QuranScriptId,
 } from '../../lib/quranOfflineService';
 
@@ -67,12 +71,29 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
   const [audioReciterChoice, setAudioReciterChoice] = useState<string>('none');
 
   const [stats, setStats] = useState<OfflineCacheStats>(() => loadOfflineStats());
+  const [audioBucket, setAudioBucket] = useState<QuranOfflineAudioBucketSnapshot | null>(null);
+  const [verifyingSaved, setVerifyingSaved] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [progress, setProgress] = useState<OfflineDownloadProgress | null>(null);
+
+  const handleVerifySavedAudio = async () => {
+    setVerifyingSaved(true);
+    try {
+      const [updatedStats, bucketSnapshot] = await Promise.all([
+        refreshOfflineAudioCount(),
+        inspectQuranOfflineAudioBucket(),
+      ]);
+      setStats(updatedStats);
+      setAudioBucket(bucketSnapshot);
+    } finally {
+      setVerifyingSaved(false);
+    }
+  };
 
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    void handleVerifySavedAudio();
     return () => {
       document.body.style.overflow = prev;
       abortRef.current?.abort();
@@ -124,6 +145,8 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
     );
 
     setStats(finalStats);
+    const bucketSnapshot = await inspectQuranOfflineAudioBucket();
+    setAudioBucket(bucketSnapshot);
     setDownloading(false);
     abortRef.current = null;
   };
@@ -136,6 +159,7 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
     if (downloading) return;
     const empty = await clearOfflineQuranCache();
     setStats(empty);
+    setAudioBucket({ bucketName: 'zahed-quran-audio-v1', fileCount: 0, approxBytes: 0 });
     setProgress(null);
     window.dispatchEvent(new CustomEvent('zahed-quran-offline-updated'));
   };
@@ -455,36 +479,66 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
           )}
         </div>
 
-        {/* Clean Bottom Footer: Live Size + Download Button */}
-        <footer className="px-4 sm:px-5 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <HardDrive className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-            <span>
-              {isAr ? 'الحجم: ' : 'Size: '}
-              <strong className="text-[var(--text-primary)] tabular-nums">
-                {formatCompactBytes(estimatedBytes, isAr)}
-              </strong>
-            </span>
+        {/* Clean Bottom Footer: Real Saved Audio Bucket Counter + Verify + Live Size + Download Button */}
+        <footer className="px-4 sm:px-5 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] space-y-2.5 shrink-0">
+          {/* Real counter directly from caches ('zahed-quran-audio-v1') + Verify Saved button */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] sm:text-xs">
+            <div className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] min-w-0">
+              <Headphones className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">
+                {isAr ? 'الصوت المحفوظ فعلياً: ' : 'Saved audio files: '}
+                <strong className="text-[var(--text-primary)] tabular-nums">
+                  {audioBucket
+                    ? isAr
+                      ? `${audioBucket.fileCount.toLocaleString('ar-EG')} ملف (${formatCompactBytes(audioBucket.approxBytes, true)})`
+                      : `${audioBucket.fileCount.toLocaleString('en-US')} files (${formatCompactBytes(audioBucket.approxBytes, false)})`
+                    : isAr
+                      ? 'جارٍ الفحص...'
+                      : 'Checking...'}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={verifyingSaved || downloading}
+              onClick={() => void handleVerifySavedAudio()}
+              className="h-7 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 hover:opacity-90 cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3 h-3 ${verifyingSaved ? 'animate-spin' : ''}`} />
+              <span>{isAr ? 'تحقق من المحفوظ' : 'Verify Saved'}</span>
+            </button>
           </div>
 
-          {downloading ? (
-            <button
-              type="button"
-              onClick={handleCancelDownload}
-              className="h-11 px-4 rounded-xl border border-[var(--status-alert)] text-[var(--status-alert)] text-xs sm:text-sm font-bold cursor-pointer shrink-0"
-            >
-              {isAr ? 'إيقاف' : 'Stop'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleStartDownload}
-              className="h-11 px-5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:opacity-95 cursor-pointer shadow-xs shrink-0"
-            >
-              <Download className="w-4 h-4" />
-              <span>{isAr ? 'تحميل أوفلاين' : 'Download Offline'}</span>
-            </button>
-          )}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <HardDrive className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
+              <span>
+                {isAr ? 'الحجم: ' : 'Size: '}
+                <strong className="text-[var(--text-primary)] tabular-nums">
+                  {formatCompactBytes(estimatedBytes, isAr)}
+                </strong>
+              </span>
+            </div>
+
+            {downloading ? (
+              <button
+                type="button"
+                onClick={handleCancelDownload}
+                className="h-11 px-4 rounded-xl border border-[var(--status-alert)] text-[var(--status-alert)] text-xs sm:text-sm font-bold cursor-pointer shrink-0"
+              >
+                {isAr ? 'إيقاف' : 'Stop'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartDownload}
+                className="h-11 px-5 rounded-xl bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 hover:opacity-95 cursor-pointer shadow-xs shrink-0"
+              >
+                <Download className="w-4 h-4" />
+                <span>{isAr ? 'تحميل أوفلاين' : 'Download Offline'}</span>
+              </button>
+            )}
+          </div>
         </footer>
       </div>
     </div>

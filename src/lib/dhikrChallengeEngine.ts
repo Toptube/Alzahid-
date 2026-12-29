@@ -1,0 +1,589 @@
+/**
+ * Unified Dhikr Challenges, Shared Custom Tasbihs, & Salawat/Istighfar Formulas Engine
+ * ------------------------------------------------------------------------------------
+ * Single source of truth shared across:
+ *  - Floating Jewel (Web / Desktop / Mobile)
+ *  - Android Native Floating Overlay (via unifiedPrefsMap.ts)
+ *  - Main Tasbih Workspace (DailyTasbihWorkspace.tsx)
+ *  - Daily Wird Strip (DailyWirdStrip.tsx)
+ */
+
+import {
+  ISTIGHFAR_FORMULAS,
+  SALAWAT_FORMULAS,
+  type IstighfarFormulaOption,
+  type SalawatFormulaOption,
+} from '../data/dailyTasbihWirdData';
+
+export const CUSTOM_TASBIH_SHARED_KEY = 'zahed_custom_tasbih_phrases_v1';
+export const SALAWAT_FORMULA_KEY = 'zahed_salawat_formula_v1';
+export const ISTIGHFAR_FORMULA_KEY = 'zahed_istighfar_formula_v1';
+export const DHIKR_CHALLENGES_KEY = 'zahed_dhikr_challenges_v1';
+
+export const DHIKR_CHALLENGES_UPDATED_EVENT = 'zahed:dhikr-challenges-updated';
+export const CUSTOM_TASBIH_UPDATED_EVENT = 'zahed:custom-tasbih-updated';
+export const FORMULA_UPDATED_EVENT = 'zahed:dhikr-formula-updated';
+
+export interface SharedCustomTasbih {
+  id: string;
+  ar: string;
+  en: string;
+  target: 33 | 100;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export type DhikrChallengeCategory = 'salawat' | 'istighfar' | 'custom';
+
+export interface DhikrChallenge {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  category: DhikrChallengeCategory;
+  /** Used when category === 'custom' to match counted phrases automatically */
+  phraseMatchAr?: string;
+  target: number;
+  count: number;
+  durationDays: number;
+  startDateIso: string; // YYYY-MM-DD
+  active: boolean;
+  isFlagship?: boolean;
+  updatedAt: string;
+}
+
+function getTodayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function normalizeArabicForMatch(text: string): string {
+  return (text || '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06EDﷺ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isSalawatPhraseText(text?: string): boolean {
+  if (!text) return false;
+  const norm = normalizeArabicForMatch(text);
+  return (
+    norm.includes('اللهم صل') ||
+    norm.includes('صلي الله علي محمد') ||
+    norm.includes('صلي الله عليه') ||
+    norm.includes('الصلاه الابراهيميه') ||
+    norm.includes('نبينا محمد') ||
+    norm.includes('سيدنا محمد')
+  );
+}
+
+export function isIstighfarPhraseText(text?: string): boolean {
+  if (!text) return false;
+  const norm = normalizeArabicForMatch(text);
+  return norm.includes('استغفر') || norm.includes('الاستغفار');
+}
+
+// ============================================================================
+// 1. SHARED CUSTOM TASBIH PHRASES (Floating Jewel <-> Main Tasbih <-> Android)
+// ============================================================================
+export function loadSharedCustomTasbihs(): SharedCustomTasbih[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_TASBIH_SHARED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x) => x && typeof x.ar === 'string' && x.ar.trim().length > 0)
+      .slice(0, 20)
+      .map((x, idx) => ({
+        id: typeof x.id === 'string' && x.id.trim() ? x.id : `ct-${idx + 1}`,
+        ar: String(x.ar).trim().slice(0, 140),
+        en: typeof x.en === 'string' && x.en.trim() ? x.en.trim().slice(0, 140) : String(x.ar).trim().slice(0, 140),
+        target: Number(x.target) === 100 ? 100 : 33,
+        enabled: x.enabled !== false,
+        createdAt: typeof x.createdAt === 'string' ? x.createdAt : new Date().toISOString(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveSharedCustomTasbihs(items: SharedCustomTasbih[]): SharedCustomTasbih[] {
+  const clean = items
+    .filter((x) => x && x.ar.trim().length > 0)
+    .slice(0, 20);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(CUSTOM_TASBIH_SHARED_KEY, JSON.stringify(clean));
+      window.dispatchEvent(new CustomEvent(CUSTOM_TASBIH_UPDATED_EVENT, { detail: clean }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return clean;
+}
+
+export function addSharedCustomTasbih(
+  arText: string,
+  target: 33 | 100 = 33,
+  enText?: string
+): SharedCustomTasbih | null {
+  const trimmed = arText.trim().slice(0, 140);
+  if (!trimmed) return null;
+  const existing = loadSharedCustomTasbihs();
+  const normNew = normalizeArabicForMatch(trimmed);
+  const dup = existing.find((item) => normalizeArabicForMatch(item.ar) === normNew);
+  if (dup) {
+    const updated = existing.map((item) =>
+      item.id === dup.id ? { ...item, enabled: true, target } : item
+    );
+    saveSharedCustomTasbihs(updated);
+    return { ...dup, enabled: true, target };
+  }
+  const created: SharedCustomTasbih = {
+    id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    ar: trimmed,
+    en: (enText || trimmed).trim().slice(0, 140),
+    target,
+    enabled: true,
+    createdAt: new Date().toISOString(),
+  };
+  saveSharedCustomTasbihs([...existing, created]);
+  return created;
+}
+
+export function removeSharedCustomTasbih(id: string): SharedCustomTasbih[] {
+  const next = loadSharedCustomTasbihs().filter((item) => item.id !== id);
+  return saveSharedCustomTasbihs(next);
+}
+
+export function toggleSharedCustomTasbihEnabled(id: string): SharedCustomTasbih[] {
+  const next = loadSharedCustomTasbihs().map((item) =>
+    item.id === id ? { ...item, enabled: !item.enabled } : item
+  );
+  return saveSharedCustomTasbihs(next);
+}
+
+export function setSharedCustomTasbihTarget(id: string, target: 33 | 100): SharedCustomTasbih[] {
+  const next = loadSharedCustomTasbihs().map((item) =>
+    item.id === id ? { ...item, target } : item
+  );
+  return saveSharedCustomTasbihs(next);
+}
+
+export function serializeCustomTasbihsForNative(): string {
+  const items = loadSharedCustomTasbihs();
+  return JSON.stringify(
+    items.map((x) => ({
+      id: x.id,
+      ar: x.ar,
+      target: x.target,
+      enabled: x.enabled,
+    }))
+  );
+}
+
+export function mergeCustomTasbihsFromNativeJson(rawJson?: string): SharedCustomTasbih[] {
+  if (!rawJson || !rawJson.trim()) return loadSharedCustomTasbihs();
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return loadSharedCustomTasbihs();
+    const current = loadSharedCustomTasbihs();
+    const byNorm = new Map<string, SharedCustomTasbih>();
+    for (const c of current) {
+      byNorm.set(normalizeArabicForMatch(c.ar), c);
+    }
+    for (const row of parsed) {
+      if (!row || typeof row.ar !== 'string' || !row.ar.trim()) continue;
+      const norm = normalizeArabicForMatch(row.ar);
+      if (!byNorm.has(norm)) {
+        byNorm.set(norm, {
+          id: typeof row.id === 'string' && row.id.trim() ? row.id : `native-${Date.now().toString(36)}`,
+          ar: String(row.ar).trim().slice(0, 140),
+          en: String(row.ar).trim().slice(0, 140),
+          target: Number(row.target) === 100 ? 100 : 33,
+          enabled: row.enabled !== false,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        const existing = byNorm.get(norm)!;
+        byNorm.set(norm, {
+          ...existing,
+          target: Number(row.target) === 100 ? 100 : 33,
+          enabled: row.enabled !== false,
+        });
+      }
+    }
+    return saveSharedCustomTasbihs(Array.from(byNorm.values()));
+  } catch {
+    return loadSharedCustomTasbihs();
+  }
+}
+
+// ============================================================================
+// 2. ACTIVE SALAWAT & ISTIGHFAR FORMULAS (Synced Everywhere)
+// ============================================================================
+export function loadActiveSalawatFormulaId(): SalawatFormulaOption['id'] {
+  if (typeof window === 'undefined') return 'sallallahu';
+  try {
+    const raw = window.localStorage.getItem(SALAWAT_FORMULA_KEY);
+    const match = SALAWAT_FORMULAS.find((f) => f.id === raw);
+    if (match) return match.id;
+  } catch {
+    // ignore
+  }
+  return 'sallallahu';
+}
+
+export function getActiveSalawatFormula(): SalawatFormulaOption {
+  const id = loadActiveSalawatFormulaId();
+  return SALAWAT_FORMULAS.find((f) => f.id === id) || SALAWAT_FORMULAS[0];
+}
+
+export function getActiveSalawatFormulaIndex(): number {
+  const id = loadActiveSalawatFormulaId();
+  const idx = SALAWAT_FORMULAS.findIndex((f) => f.id === id);
+  return idx >= 0 ? idx : 0;
+}
+
+export function saveActiveSalawatFormulaId(id: SalawatFormulaOption['id']): SalawatFormulaOption {
+  const found = SALAWAT_FORMULAS.find((f) => f.id === id) || SALAWAT_FORMULAS[0];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(SALAWAT_FORMULA_KEY, found.id);
+      window.dispatchEvent(
+        new CustomEvent(FORMULA_UPDATED_EVENT, { detail: { kind: 'salawat', id: found.id } })
+      );
+    } catch {
+      // ignore
+    }
+  }
+  return found;
+}
+
+export function saveActiveSalawatFormulaByIndex(idx: number): SalawatFormulaOption {
+  const safe = ((Math.floor(idx) % SALAWAT_FORMULAS.length) + SALAWAT_FORMULAS.length) % SALAWAT_FORMULAS.length;
+  return saveActiveSalawatFormulaId(SALAWAT_FORMULAS[safe].id);
+}
+
+export function loadActiveIstighfarFormulaId(): IstighfarFormulaOption['id'] {
+  if (typeof window === 'undefined') return 'short';
+  try {
+    const raw = window.localStorage.getItem(ISTIGHFAR_FORMULA_KEY);
+    const match = ISTIGHFAR_FORMULAS.find((f) => f.id === raw);
+    if (match) return match.id;
+  } catch {
+    // ignore
+  }
+  return 'short';
+}
+
+export function getActiveIstighfarFormula(): IstighfarFormulaOption {
+  const id = loadActiveIstighfarFormulaId();
+  return ISTIGHFAR_FORMULAS.find((f) => f.id === id) || ISTIGHFAR_FORMULAS[0];
+}
+
+export function getActiveIstighfarFormulaIndex(): number {
+  const id = loadActiveIstighfarFormulaId();
+  const idx = ISTIGHFAR_FORMULAS.findIndex((f) => f.id === id);
+  return idx >= 0 ? idx : 0;
+}
+
+export function saveActiveIstighfarFormulaId(
+  id: IstighfarFormulaOption['id']
+): IstighfarFormulaOption {
+  const found = ISTIGHFAR_FORMULAS.find((f) => f.id === id) || ISTIGHFAR_FORMULAS[0];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ISTIGHFAR_FORMULA_KEY, found.id);
+      window.dispatchEvent(
+        new CustomEvent(FORMULA_UPDATED_EVENT, { detail: { kind: 'istighfar', id: found.id } })
+      );
+    } catch {
+      // ignore
+    }
+  }
+  return found;
+}
+
+export function saveActiveIstighfarFormulaByIndex(idx: number): IstighfarFormulaOption {
+  const safe =
+    ((Math.floor(idx) % ISTIGHFAR_FORMULAS.length) + ISTIGHFAR_FORMULAS.length) %
+    ISTIGHFAR_FORMULAS.length;
+  return saveActiveIstighfarFormulaId(ISTIGHFAR_FORMULAS[safe].id);
+}
+
+// ============================================================================
+// 3. CONTINUOUS DHIKR CHALLENGES (Million Salawat, Million Istighfar & Any Dhikr)
+// ============================================================================
+function createDefaultChallenges(): DhikrChallenge[] {
+  const today = getTodayIso();
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: 'million-salawat',
+      titleAr: 'تحدي المليون صلاة على النبي ﷺ',
+      titleEn: 'Million Salawat Challenge ﷺ',
+      category: 'salawat',
+      target: 1_000_000,
+      count: 0,
+      durationDays: 365,
+      startDateIso: today,
+      active: true,
+      isFlagship: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'million-istighfar',
+      titleAr: 'تحدي المليون استغفار',
+      titleEn: 'Million Istighfar Challenge',
+      category: 'istighfar',
+      target: 1_000_000,
+      count: 0,
+      durationDays: 365,
+      startDateIso: today,
+      active: true,
+      isFlagship: true,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+export function loadDhikrChallenges(): DhikrChallenge[] {
+  if (typeof window === 'undefined') return createDefaultChallenges();
+  try {
+    const raw = window.localStorage.getItem(DHIKR_CHALLENGES_KEY);
+    if (!raw) {
+      const defaults = createDefaultChallenges();
+      window.localStorage.setItem(DHIKR_CHALLENGES_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      const defaults = createDefaultChallenges();
+      window.localStorage.setItem(DHIKR_CHALLENGES_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+    const list: DhikrChallenge[] = parsed.map((c) => ({
+      id: String(c.id || `ch-${Date.now()}`),
+      titleAr: String(c.titleAr || 'تحدي ذكر'),
+      titleEn: String(c.titleEn || c.titleAr || 'Dhikr Challenge'),
+      category:
+        c.category === 'salawat' || c.category === 'istighfar' ? c.category : 'custom',
+      phraseMatchAr: typeof c.phraseMatchAr === 'string' ? c.phraseMatchAr : undefined,
+      target: Math.max(10, Math.floor(Number(c.target) || 1000)),
+      count: Math.max(0, Math.floor(Number(c.count) || 0)),
+      durationDays: Math.max(1, Math.min(3650, Math.floor(Number(c.durationDays) || 30))),
+      startDateIso: typeof c.startDateIso === 'string' ? c.startDateIso : getTodayIso(),
+      active: c.active !== false,
+      isFlagship: Boolean(c.isFlagship),
+      updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString(),
+    }));
+
+    // Ensure flagship challenges exist
+    const defaults = createDefaultChallenges();
+    for (const def of defaults) {
+      if (!list.some((x) => x.id === def.id)) {
+        list.unshift(def);
+      }
+    }
+    return list;
+  } catch {
+    return createDefaultChallenges();
+  }
+}
+
+export function saveDhikrChallenges(list: DhikrChallenge[]): DhikrChallenge[] {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DHIKR_CHALLENGES_KEY, JSON.stringify(list));
+      window.dispatchEvent(new CustomEvent(DHIKR_CHALLENGES_UPDATED_EVENT, { detail: list }));
+    } catch {
+      // ignore
+    }
+  }
+  return list;
+}
+
+export function createCustomDhikrChallenge(opts: {
+  titleAr: string;
+  phraseMatchAr: string;
+  target: number;
+  durationDays: number;
+}): DhikrChallenge[] {
+  const titleAr = opts.titleAr.trim().slice(0, 90);
+  const phraseMatchAr = opts.phraseMatchAr.trim().slice(0, 140);
+  if (!titleAr || !phraseMatchAr) return loadDhikrChallenges();
+
+  const category: DhikrChallengeCategory = isSalawatPhraseText(phraseMatchAr)
+    ? 'salawat'
+    : isIstighfarPhraseText(phraseMatchAr)
+      ? 'istighfar'
+      : 'custom';
+
+  const nextItem: DhikrChallenge = {
+    id: `ch-${Date.now().toString(36)}`,
+    titleAr,
+    titleEn: titleAr,
+    category,
+    phraseMatchAr: category === 'custom' ? phraseMatchAr : undefined,
+    target: Math.max(10, Math.min(100_000_000, Math.floor(opts.target) || 10_000)),
+    count: 0,
+    durationDays: Math.max(1, Math.min(3650, Math.floor(opts.durationDays) || 30)),
+    startDateIso: getTodayIso(),
+    active: true,
+    isFlagship: false,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const list = loadDhikrChallenges();
+  return saveDhikrChallenges([...list, nextItem]);
+}
+
+export function updateDhikrChallenge(
+  id: string,
+  patch: Partial<Pick<DhikrChallenge, 'titleAr' | 'target' | 'durationDays' | 'active' | 'count' | 'startDateIso'>>
+): DhikrChallenge[] {
+  const nowIso = new Date().toISOString();
+  const list = loadDhikrChallenges().map((c) => {
+    if (c.id !== id) return c;
+    return {
+      ...c,
+      ...(patch.titleAr !== undefined ? { titleAr: patch.titleAr.trim().slice(0, 90) || c.titleAr } : {}),
+      ...(patch.target !== undefined
+        ? { target: Math.max(10, Math.min(100_000_000, Math.floor(patch.target) || c.target)) }
+        : {}),
+      ...(patch.durationDays !== undefined
+        ? { durationDays: Math.max(1, Math.min(3650, Math.floor(patch.durationDays) || c.durationDays)) }
+        : {}),
+      ...(patch.active !== undefined ? { active: patch.active } : {}),
+      ...(patch.count !== undefined ? { count: Math.max(0, Math.floor(patch.count)) } : {}),
+      ...(patch.startDateIso !== undefined ? { startDateIso: patch.startDateIso } : {}),
+      updatedAt: nowIso,
+    };
+  });
+  return saveDhikrChallenges(list);
+}
+
+export function deleteDhikrChallenge(id: string): DhikrChallenge[] {
+  const list = loadDhikrChallenges().filter((c) => c.id !== id || c.isFlagship);
+  return saveDhikrChallenges(list);
+}
+
+export function resetDhikrChallenge(id: string): DhikrChallenge[] {
+  return updateDhikrChallenge(id, { count: 0, startDateIso: getTodayIso() });
+}
+
+/**
+ * Automatically accumulates taps from ANY Salawat formula, ANY Istighfar formula,
+ * or ANY matching dhikr phrase across Floating Jewel (Web/Android) & Main Tasbih Workspace.
+ */
+export function recordDhikrTapForChallenges(opts: {
+  category?: DhikrChallengeCategory;
+  phraseAr?: string;
+  delta?: number;
+}): DhikrChallenge[] {
+  const delta = Math.max(1, Math.floor(opts.delta ?? 1));
+  const detectedCategory: DhikrChallengeCategory | null =
+    opts.category ||
+    (isSalawatPhraseText(opts.phraseAr)
+      ? 'salawat'
+      : isIstighfarPhraseText(opts.phraseAr)
+        ? 'istighfar'
+        : null);
+
+  const normPhrase = opts.phraseAr ? normalizeArabicForMatch(opts.phraseAr) : '';
+  const list = loadDhikrChallenges();
+  let changed = false;
+  const nowIso = new Date().toISOString();
+
+  const updated = list.map((ch) => {
+    if (!ch.active) return ch;
+    let matches = false;
+    if (detectedCategory && ch.category === detectedCategory) {
+      matches = true;
+    } else if (ch.category === 'custom' && ch.phraseMatchAr && normPhrase) {
+      const targetNorm = normalizeArabicForMatch(ch.phraseMatchAr);
+      if (targetNorm && (normPhrase === targetNorm || normPhrase.includes(targetNorm) || targetNorm.includes(normPhrase))) {
+        matches = true;
+      }
+    }
+    if (!matches) return ch;
+    changed = true;
+    return {
+      ...ch,
+      count: ch.count + delta,
+      updatedAt: nowIso,
+    };
+  });
+
+  return changed ? saveDhikrChallenges(updated) : list;
+}
+
+export function mergeNativeChallengeCounts(nativeData: {
+  salawatChallengeCount?: number;
+  salawatChallengeTarget?: number;
+  istighfarChallengeCount?: number;
+  istighfarChallengeTarget?: number;
+}): DhikrChallenge[] {
+  const list = loadDhikrChallenges();
+  let changed = false;
+  const nowIso = new Date().toISOString();
+
+  const next = list.map((ch) => {
+    if (ch.id === 'million-salawat') {
+      const nextCount =
+        typeof nativeData.salawatChallengeCount === 'number'
+          ? Math.max(ch.count, Math.floor(nativeData.salawatChallengeCount))
+          : ch.count;
+      if (nextCount !== ch.count) {
+        changed = true;
+        return { ...ch, count: nextCount, updatedAt: nowIso };
+      }
+    }
+    if (ch.id === 'million-istighfar') {
+      const nextCount =
+        typeof nativeData.istighfarChallengeCount === 'number'
+          ? Math.max(ch.count, Math.floor(nativeData.istighfarChallengeCount))
+          : ch.count;
+      if (nextCount !== ch.count) {
+        changed = true;
+        return { ...ch, count: nextCount, updatedAt: nowIso };
+      }
+    }
+    return ch;
+  });
+
+  return changed ? saveDhikrChallenges(next) : list;
+}
+
+export function getChallengeRemainingDays(ch: DhikrChallenge): number {
+  try {
+    const start = new Date(`${ch.startDateIso}T00:00:00`);
+    const now = new Date();
+    const elapsedDays = Math.max(
+      0,
+      Math.floor((now.getTime() - start.getTime()) / (24 * 60 * 60 * 1000))
+    );
+    return Math.max(0, ch.durationDays - elapsedDays);
+  } catch {
+    return ch.durationDays;
+  }
+}
+
+export function getChallengeDailyPace(ch: DhikrChallenge): number {
+  const remaining = Math.max(0, ch.target - ch.count);
+  if (remaining === 0) return 0;
+  const daysLeft = Math.max(1, getChallengeRemainingDays(ch));
+  return Math.ceil(remaining / daysLeft);
+}
+
+export function getFlagshipChallenge(id: 'million-salawat' | 'million-istighfar'): DhikrChallenge {
+  const list = loadDhikrChallenges();
+  return list.find((c) => c.id === id) || createDefaultChallenges()[id === 'million-salawat' ? 0 : 1];
+}

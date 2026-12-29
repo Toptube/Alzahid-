@@ -231,8 +231,20 @@ export async function getCachedAudioBlobUrl(
 ): Promise<string | null> {
   try {
     if (typeof caches === 'undefined') return null;
-    const cache = await caches.open(AUDIO_CACHE_NAME);
-    const match = await cache.match(url);
+    const buckets = [
+      'zahid-mushaf-audio-v1',
+      'zahed-quran-audio-v1',
+      'zahed-auto-audio-v1',
+    ];
+    let match: Response | undefined;
+    for (const bucketName of buckets) {
+      const cache = await caches.open(bucketName);
+      const found = await cache.match(url);
+      if (found) {
+        match = found;
+        break;
+      }
+    }
     if (!match) return null;
     const blob = await match.blob();
     if (!blob || blob.size === 0) return null;

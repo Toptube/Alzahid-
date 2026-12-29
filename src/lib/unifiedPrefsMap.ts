@@ -10,6 +10,16 @@
  */
 
 import { isNativeAndroidApk, loadNativeAndroidBridge } from './nativeAndroidRuntime';
+import {
+  getActiveIstighfarFormulaIndex,
+  getActiveSalawatFormulaIndex,
+  getFlagshipChallenge,
+  mergeCustomTasbihsFromNativeJson,
+  mergeNativeChallengeCounts,
+  saveActiveIstighfarFormulaByIndex,
+  saveActiveSalawatFormulaByIndex,
+  serializeCustomTasbihsForNative,
+} from './dhikrChallengeEngine';
 
 export type UnifiedBeadMaterialId =
   | 'emerald'
@@ -240,6 +250,13 @@ export interface UnifiedNativePrefsPayload {
   tasbihBeadStyleIdx?: number;
   tasbihEnabledMask?: number;
   tasbihTargetsMask?: number;
+  tasbihSalawatIdx?: number;
+  tasbihIstighfarIdx?: number;
+  tasbihCustomJson?: string;
+  salawatChallengeCount?: number;
+  salawatChallengeTarget?: number;
+  istighfarChallengeCount?: number;
+  istighfarChallengeTarget?: number;
   jewelOnLeft?: boolean;
   jewelYRatio?: number;
   darkMode?: boolean;
@@ -312,7 +329,7 @@ export function readUnifiedPrefsFromWeb(): UnifiedNativePrefsPayload {
           payload.tasbihTotal = Math.max(0, Math.floor(parsed.total));
         }
         if (typeof parsed.dhikrIdx === 'number' && Number.isFinite(parsed.dhikrIdx)) {
-          payload.tasbihDhikrIdx = Math.max(0, Math.min(5, Math.floor(parsed.dhikrIdx)));
+          payload.tasbihDhikrIdx = Math.max(0, Math.min(25, Math.floor(parsed.dhikrIdx)));
         }
         if (typeof parsed.mode === 'string') {
           payload.tasbihHeartMode = parsed.mode === 'heart';
@@ -325,6 +342,20 @@ export function readUnifiedPrefsFromWeb(): UnifiedNativePrefsPayload {
         }
       }
     }
+  } catch {
+    // ignore
+  }
+
+  try {
+    payload.tasbihSalawatIdx = getActiveSalawatFormulaIndex();
+    payload.tasbihIstighfarIdx = getActiveIstighfarFormulaIndex();
+    payload.tasbihCustomJson = serializeCustomTasbihsForNative();
+    const salCh = getFlagshipChallenge('million-salawat');
+    const istCh = getFlagshipChallenge('million-istighfar');
+    payload.salawatChallengeCount = salCh.count;
+    payload.salawatChallengeTarget = salCh.target;
+    payload.istighfarChallengeCount = istCh.count;
+    payload.istighfarChallengeTarget = istCh.target;
   } catch {
     // ignore
   }
@@ -463,7 +494,7 @@ export function applyUnifiedPrefsToWeb(nativePrefs: Partial<UnifiedNativePrefsPa
       if (typeof nativePrefs.tasbihTotal === 'number')
         existing.total = Math.max(0, Math.floor(nativePrefs.tasbihTotal));
       if (typeof nativePrefs.tasbihDhikrIdx === 'number')
-        existing.dhikrIdx = Math.max(0, Math.min(5, Math.floor(nativePrefs.tasbihDhikrIdx)));
+        existing.dhikrIdx = Math.max(0, Math.min(25, Math.floor(nativePrefs.tasbihDhikrIdx)));
       if (typeof nativePrefs.tasbihHeartMode === 'boolean')
         existing.mode = nativePrefs.tasbihHeartMode ? 'heart' : 'beads';
       if (typeof nativePrefs.tasbihEnabledMask === 'number')
@@ -474,6 +505,31 @@ export function applyUnifiedPrefsToWeb(nativePrefs: Partial<UnifiedNativePrefsPa
         UNIFIED_PREFS_KEY_MAP.tasbihState.webKey,
         JSON.stringify(existing)
       );
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    if (typeof nativePrefs.tasbihSalawatIdx === 'number') {
+      saveActiveSalawatFormulaByIndex(nativePrefs.tasbihSalawatIdx);
+    }
+    if (typeof nativePrefs.tasbihIstighfarIdx === 'number') {
+      saveActiveIstighfarFormulaByIndex(nativePrefs.tasbihIstighfarIdx);
+    }
+    if (typeof nativePrefs.tasbihCustomJson === 'string' && nativePrefs.tasbihCustomJson.trim()) {
+      mergeCustomTasbihsFromNativeJson(nativePrefs.tasbihCustomJson);
+    }
+    if (
+      typeof nativePrefs.salawatChallengeCount === 'number' ||
+      typeof nativePrefs.istighfarChallengeCount === 'number'
+    ) {
+      mergeNativeChallengeCounts({
+        salawatChallengeCount: nativePrefs.salawatChallengeCount,
+        salawatChallengeTarget: nativePrefs.salawatChallengeTarget,
+        istighfarChallengeCount: nativePrefs.istighfarChallengeCount,
+        istighfarChallengeTarget: nativePrefs.istighfarChallengeTarget,
+      });
     }
   } catch {
     // ignore

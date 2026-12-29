@@ -1,0 +1,556 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Calendar,
+  Check,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Trophy,
+  X,
+} from 'lucide-react';
+import {
+  SALAWAT_FORMULAS,
+  type SalawatFormulaOption,
+} from '../../data/dailyTasbihWirdData';
+import { formatDigits } from '../../lib/arabicDigits';
+import {
+  createCustomDhikrChallenge,
+  deleteDhikrChallenge,
+  DHIKR_CHALLENGES_UPDATED_EVENT,
+  getChallengeDailyPace,
+  getChallengeRemainingDays,
+  loadDhikrChallenges,
+  resetDhikrChallenge,
+  updateDhikrChallenge,
+  type DhikrChallenge,
+} from '../../lib/dhikrChallengeEngine';
+import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
+
+const TARGET_PRESETS = [1_000, 10_000, 100_000, 1_000_000] as const;
+const DURATION_PRESETS: Array<{ days: number; ar: string; en: string }> = [
+  { days: 1, ar: 'يوم', en: '1 Day' },
+  { days: 7, ar: 'أسبوع', en: '1 Week' },
+  { days: 30, ar: 'شهر', en: '1 Month' },
+  { days: 90, ar: '٣ أشهر', en: '3 Months' },
+  { days: 365, ar: 'سنة', en: '1 Year' },
+];
+
+const QUICK_DHIKR_SUGGESTIONS: Array<{ titleAr: string; phraseAr: string }> = [
+  { titleAr: 'تحدي سبحان الله وبحمده', phraseAr: 'سبحان الله وبحمده' },
+  { titleAr: 'تحدي لا حول ولا قوة إلا بالله', phraseAr: 'لا حول ولا قوة إلا بالله' },
+  { titleAr: 'تحدي لا إله إلا الله', phraseAr: 'لا إله إلا الله' },
+  { titleAr: 'تحدي الحمد لله', phraseAr: 'الحمد لله' },
+];
+
+interface DhikrChallengesCardProps {
+  isAr: boolean;
+  onStartCounting?: (category: DhikrChallenge['category']) => void;
+  compact?: boolean;
+}
+
+export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
+  isAr,
+  onStartCounting,
+  compact = false,
+}) => {
+  const [challenges, setChallenges] = useState<DhikrChallenge[]>(() => loadDhikrChallenges());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<string>('1000000');
+  const [editDays, setEditDays] = useState<string>('365');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newPhrase, setNewPhrase] = useState('');
+  const [newTarget, setNewTarget] = useState<number>(10_000);
+  const [newDays, setNewDays] = useState<number>(30);
+
+  useEffect(() => {
+    const sync = () => setChallenges(loadDhikrChallenges());
+    window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, sync);
+    window.addEventListener('zahed:unified-prefs-hydrated', sync);
+    return () => {
+      window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, sync);
+      window.removeEventListener('zahed:unified-prefs-hydrated', sync);
+    };
+  }, []);
+
+  const openEditor = (ch: DhikrChallenge) => {
+    setEditingId(ch.id);
+    setEditTarget(String(ch.target));
+    setEditDays(String(ch.durationDays));
+    setCreateOpen(false);
+  };
+
+  const handleSaveEdit = (id: string) => {
+    const t = Math.max(10, parseInt(editTarget, 10) || 1000);
+    const d = Math.max(1, parseInt(editDays, 10) || 30);
+    const next = updateDhikrChallenge(id, { target: t, durationDays: d });
+    setChallenges(next);
+    setEditingId(null);
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
+  };
+
+  const handleCreateChallenge = (e: React.FormEvent) => {
+    e.preventDefault();
+    const phrase = newPhrase.trim();
+    if (!phrase) return;
+    const title = newTitle.trim() || `تحدي ${phrase}`;
+    const next = createCustomDhikrChallenge({
+      titleAr: title,
+      phraseMatchAr: phrase,
+      target: newTarget,
+      durationDays: newDays,
+    });
+    setChallenges(next);
+    setNewTitle('');
+    setNewPhrase('');
+    setNewTarget(10_000);
+    setNewDays(30);
+    setCreateOpen(false);
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
+  };
+
+  return (
+    <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/18 border border-[var(--accent-gold-line)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
+            <Trophy className="w-3.5 h-3.5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] leading-tight">
+              {isAr ? 'تحديات الذكر المستمرة (المليون وغيرها)' : 'Continuous Dhikr Challenges'}
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {isAr
+                ? 'كل تسبيحة أو صلاة على النبي ﷺ تعدّ تلقائياً من الجوهرة العائمة أو السبحة الكاملة.'
+                : 'Every tap in Floating Jewel or Main Tasbih accumulates continuously toward your goal.'}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCreateOpen((o) => !o);
+            setEditingId(null);
+          }}
+          className="min-h-[32px] px-2.5 py-1 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{isAr ? 'تحدي ذكر جديد' : 'New Challenge'}</span>
+        </button>
+      </div>
+
+      {/* Create New Custom Dhikr Challenge Form */}
+      {createOpen && (
+        <form
+          onSubmit={handleCreateChallenge}
+          className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-[var(--text-primary)]">
+              {isAr ? 'إنشاء تحدي جديد لأي ذكر' : 'Create a Challenge for Any Dhikr'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="w-6 h-6 rounded-md hover:bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Quick suggestions */}
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_DHIKR_SUGGESTIONS.map((s) => (
+              <button
+                key={s.phraseAr}
+                type="button"
+                onClick={() => {
+                  setNewTitle(s.titleAr);
+                  setNewPhrase(s.phraseAr);
+                }}
+                className="px-2 py-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-secondary)] hover:border-[var(--zahed-gold)] cursor-pointer"
+              >
+                {s.phraseAr}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              value={newPhrase}
+              onChange={(e) => setNewPhrase(e.target.value)}
+              placeholder={isAr ? 'صيغة الذكر (مثلاً: سبحان الله وبحمده)' : 'Dhikr phrase...'}
+              className="h-9 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
+            />
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder={isAr ? 'اسم التحدي (اختياري)' : 'Challenge title (optional)'}
+              className="h-9 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                {isAr ? 'الهدف:' : 'Target:'}
+              </span>
+              {TARGET_PRESETS.map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setNewTarget(val)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums cursor-pointer ${
+                    newTarget === val
+                      ? 'bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {formatDigits(val.toLocaleString('en-US'), isAr)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                {isAr ? 'المدة:' : 'Duration:'}
+              </span>
+              {DURATION_PRESETS.map((d) => (
+                <button
+                  key={d.days}
+                  type="button"
+                  onClick={() => setNewDays(d.days)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
+                    newDays === d.days
+                      ? 'bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
+                  }`}
+                >
+                  {isAr ? d.ar : d.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer"
+            >
+              {isAr ? 'بدء التحدي الآن' : 'Start Challenge'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Challenges Grid */}
+      <div className={`grid grid-cols-1 ${compact ? '' : 'md:grid-cols-2'} gap-2.5`}>
+        {challenges.map((ch) => {
+          const pct = Math.min(100, (ch.count / Math.max(1, ch.target)) * 100);
+          const pctDisplay = pct > 0 && pct < 0.1 ? '<0.1' : pct.toFixed(pct >= 10 ? 0 : 1);
+          const daysLeft = getChallengeRemainingDays(ch);
+          const dailyPace = getChallengeDailyPace(ch);
+          const isEditing = editingId === ch.id;
+          const isComplete = ch.count >= ch.target;
+
+          return (
+            <div
+              key={ch.id}
+              className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
+                    <h4 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] truncate">
+                      {isAr ? ch.titleAr : ch.titleEn}
+                    </h4>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    <span>
+                      <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                        {formatDigits(ch.count.toLocaleString('en-US'), isAr)}
+                      </strong>{' '}
+                      / {formatDigits(ch.target.toLocaleString('en-US'), isAr)} (
+                      {formatDigits(pctDisplay, isAr)}%)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {isComplete
+                        ? isAr
+                          ? 'مكتمل ما شاء الله ✓'
+                          : 'Completed ✓'
+                        : isAr
+                          ? `متبقي ${formatDigits(daysLeft, true)} يوم · ورد يومي ~${formatDigits(dailyPace.toLocaleString('en-US'), true)}`
+                          : `${daysLeft}d left · ~${dailyPace.toLocaleString('en-US')}/day`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => (isEditing ? setEditingId(null) : openEditor(ch))}
+                    title={isAr ? 'تعديل الهدف والمدة' : 'Edit target & duration'}
+                    aria-label={isAr ? 'تعديل الهدف والمدة' : 'Edit target & duration'}
+                    className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  {!ch.isFlagship && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChallenges(deleteDhikrChallenge(ch.id));
+                        scheduleUnifiedPrefsNativeSync(undefined, 300);
+                      }}
+                      title={isAr ? 'حذف التحدي' : 'Delete challenge'}
+                      aria-label={isAr ? 'حذف التحدي' : 'Delete challenge'}
+                      className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-rose-500/50 text-[var(--text-muted)] hover:text-rose-600 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Progress bar */}
+              <div className="h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-emerald-600 transition-all duration-300"
+                  style={{ width: `${Math.max(ch.count > 0 ? 2 : 0, pct)}%` }}
+                />
+              </div>
+
+              {/* Inline Target & Duration Editor */}
+              {isEditing ? (
+                <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-2">
+                  <div className="flex flex-wrap gap-1">
+                    {TARGET_PRESETS.map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setEditTarget(String(val))}
+                        className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer ${
+                          Number(editTarget) === val
+                            ? 'bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                            : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
+                        }`}
+                      >
+                        {formatDigits(val.toLocaleString('en-US'), isAr)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] space-y-0.5">
+                      <span>{isAr ? 'العدد المستهدف' : 'Target Count'}</span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={100000000}
+                        value={editTarget}
+                        onChange={(e) => setEditTarget(e.target.value)}
+                        className="w-full h-8 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)]"
+                      />
+                    </label>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] space-y-0.5">
+                      <span>{isAr ? 'المدة (بالأيام)' : 'Duration (days)'}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={3650}
+                        value={editDays}
+                        onChange={(e) => setEditDays(e.target.value)}
+                        className="w-full h-8 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)]"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChallenges(resetDhikrChallenge(ch.id));
+                        setEditingId(null);
+                        scheduleUnifiedPrefsNativeSync(undefined, 300);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-[var(--text-muted)] hover:text-rose-600 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>{isAr ? 'تصفير التحدي' : 'Reset'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEdit(ch.id)}
+                      className="px-3 py-1 rounded-lg bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-extrabold cursor-pointer"
+                    >
+                      {isAr ? 'حفظ' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                onStartCounting && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onStartCounting(ch.category)}
+                      className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] border border-[var(--border-hairline)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer transition-colors"
+                    >
+                      {isAr ? 'واصل العد في السبحة ←' : 'Continue Counting →'}
+                    </button>
+                  </div>
+                )
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+interface SalawatFormulaModalProps {
+  open: boolean;
+  selectedId: SalawatFormulaOption['id'];
+  onSelect: (id: SalawatFormulaOption['id']) => void;
+  onClose: () => void;
+  isDark: boolean;
+  isAr: boolean;
+}
+
+export const SalawatFormulaModal: React.FC<SalawatFormulaModalProps> = ({
+  open,
+  selectedId,
+  onSelect,
+  onClose,
+  isDark,
+  isAr,
+}) => {
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? 'اختيار صيغة الصلاة على النبي ﷺ' : 'Choose Salawat Formula'}
+      onClick={onClose}
+      className="fixed inset-0 z-[90] flex items-start justify-center pt-6 sm:pt-12 px-3 pb-4 bg-black/55 backdrop-blur-xs"
+    >
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md max-h-[82vh] flex flex-col rounded-3xl border overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${
+          isDark
+            ? 'bg-[#09271F] border-[#C8A24A]/55 text-[#FAF2DC]'
+            : 'bg-[#F8F3E6] border-[#C8A24A]/60 text-[#0F3D2E]'
+        }`}
+      >
+        <div
+          className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-[#0E372B] border-[#C8A24A]/25'
+              : 'bg-[#EFE8D5] border-[#C8A24A]/28'
+          }`}
+        >
+          <div className="min-w-0">
+            <h3 className="font-editorial text-sm sm:text-base font-bold leading-snug">
+              {isAr
+                ? 'اختر صيغة الصلاة على النبي ﷺ'
+                : 'Choose Your Salawat Formula ﷺ'}
+            </h3>
+            <p className={`text-[11px] mt-0.5 ${isDark ? 'text-[#D6B86C]' : 'text-[#5C4A1F]'}`}>
+              {isAr
+                ? 'كل الصيغ تصبّ معاً في رصيدك وتحدي المليون صلاة على النبي ﷺ'
+                : 'All formulas count together toward your Million Salawat Challenge ﷺ'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            className={`p-1.5 rounded-xl transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'text-[#E3C67D] hover:bg-white/10'
+                : 'text-[#0F3D2E] hover:bg-[#0F3D2E]/10'
+            }`}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-2.5 overflow-y-auto">
+          {SALAWAT_FORMULAS.map((formula) => {
+            const isSelected = formula.id === selectedId;
+            return (
+              <button
+                key={formula.id}
+                type="button"
+                onClick={() => {
+                  onSelect(formula.id);
+                  onClose();
+                }}
+                className={`w-full text-start rounded-2xl p-3.5 border transition-colors cursor-pointer flex items-start gap-3 ${
+                  isSelected
+                    ? isDark
+                      ? 'bg-[#124636] border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                      : 'bg-[#FFFDF8] border-[#C8A24A] shadow-[0_6px_18px_rgba(15,61,46,0.12)] ring-1 ring-[#C8A24A]/45'
+                    : isDark
+                      ? 'bg-[#0B2F25]/70 border-[#C8A24A]/22 hover:border-[#C8A24A]/55'
+                      : 'bg-[#F4EFE1]/85 border-[#C8A24A]/28 hover:bg-[#FFFDF8] hover:border-[#C8A24A]/65'
+                }`}
+              >
+                <span
+                  className={`mt-1 w-5 h-5 rounded-full shrink-0 flex items-center justify-center border transition-colors ${
+                    isSelected
+                      ? 'bg-[#0F3D2E] border-[#D4AF37] text-[#F5DC93]'
+                      : isDark
+                        ? 'border-[#C8A24A]/45'
+                        : 'border-[#9B7A2C]/45'
+                  }`}
+                >
+                  {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+                    <span
+                      className={`text-[11px] font-extrabold ${
+                        isDark ? 'text-[#E8CB7D]' : 'text-[#7A5208]'
+                      }`}
+                    >
+                      {isAr ? formula.shortLabelAr : formula.shortLabelEn}
+                    </span>
+                  </div>
+                  <p
+                    dir="rtl"
+                    className={`font-arabic text-base sm:text-lg font-bold leading-relaxed whitespace-normal break-words ${
+                      isDark ? 'text-[#FCF4DD]' : 'text-[#0F3D2E]'
+                    }`}
+                  >
+                    {formula.textAr}
+                  </p>
+                  {!isAr && (
+                    <p
+                      className={`text-xs mt-1 leading-snug ${
+                        isDark ? 'text-[#C2D4CB]' : 'text-[#3F574C]'
+                      }`}
+                    >
+                      {formula.meaningEn}
+                    </p>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

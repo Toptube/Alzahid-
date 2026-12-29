@@ -34,6 +34,12 @@ import {
   type TravelModeProgress,
   type TravelModeStatus,
 } from '../../lib/dataSaverService';
+import {
+  getOfflineStoragePersistenceStatus,
+  requestPersistentOfflineStorageOnce,
+  subscribeOfflineStoragePersistence,
+  type OfflineStoragePersistenceStatus,
+} from '../../lib/offlineStoragePersistence';
 
 const CATEGORY_ICONS: Record<StorageCategoryId, React.ReactNode> = {
   quran_data: <BookOpen className="w-4 h-4 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />,
@@ -55,6 +61,9 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
   const [travelStatus, setTravelStatus] = useState<TravelModeStatus | null>(null);
   const [travelProgress, setTravelProgress] = useState<TravelModeProgress | null>(null);
   const [travelDownloading, setTravelDownloading] = useState(false);
+  const [persistStatus, setPersistStatus] = useState<OfflineStoragePersistenceStatus>(() =>
+    getOfflineStoragePersistenceStatus()
+  );
   const travelAbortRef = useRef<AbortController | null>(null);
 
   const refreshBreakdown = useCallback(async () => {
@@ -73,11 +82,14 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
 
   useEffect(() => {
     void refreshBreakdown();
+    void requestPersistentOfflineStorageOnce().then((st) => setPersistStatus(st));
+    const unsubPersist = subscribeOfflineStoragePersistence((st) => setPersistStatus(st));
     const unsubSaver = subscribeDataSaver((enabled) => setDataSaver(enabled));
     const onStorageChange = () => void refreshBreakdown();
     window.addEventListener(STORAGE_UPDATED_EVENT, onStorageChange);
     window.addEventListener('zahed-quran-offline-updated', onStorageChange);
     return () => {
+      unsubPersist();
       unsubSaver();
       window.removeEventListener(STORAGE_UPDATED_EVENT, onStorageChange);
       window.removeEventListener('zahed-quran-offline-updated', onStorageChange);
@@ -149,6 +161,28 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
               {isAr
                 ? 'تحكّم في استهلاك الإنترنت والمساحة المحفوظة على جهازك لكل قسم على حدة'
                 : 'Control mobile data usage and manage cached offline sections independently'}
+            </p>
+            <p className="text-[11px] font-semibold mt-1 text-[var(--text-secondary)]">
+              {isAr ? 'التخزين الأوفلاين: ' : 'Offline Storage: '}
+              <span
+                className={
+                  persistStatus === 'persisted'
+                    ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                    : 'text-amber-800 dark:text-amber-300 font-bold'
+                }
+              >
+                {persistStatus === 'persisted'
+                  ? isAr
+                    ? 'مثبّت'
+                    : 'Persistent'
+                  : persistStatus === 'checking'
+                    ? isAr
+                      ? 'جارٍ التحقق...'
+                      : 'Checking...'
+                    : isAr
+                      ? 'غير مثبّت'
+                      : 'Not persistent'}
+              </span>
             </p>
           </div>
         </div>

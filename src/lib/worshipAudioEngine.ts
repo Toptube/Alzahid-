@@ -8,6 +8,12 @@
 
 import { claimExclusiveAudio, releaseAudioOwner } from './globalAudioCoordinator';
 import { resolvePublicAssetUrl } from './publicAssetUrl';
+import {
+  addNativeMediaCommandListener,
+  ensureNativeBatteryExemptionOnce,
+  isNativeAndroidApk,
+  setNativeBackgroundAudioService,
+} from './nativeAndroidAdhanBridge';
 
 export type AdhanVoiceId =
   | 'refaat'
@@ -1026,6 +1032,61 @@ let worshipAudioState: WorshipAudioUiState = { activeKind: null, loadingKind: nu
 const adhanStateListeners = new Set<(playing: boolean) => void>();
 const worshipAudioStateListeners = new Set<(state: WorshipAudioUiState) => void>();
 
+let nativeWorshipStopTimer: number | null = null;
+let nativeWorshipCommandBound = false;
+
+function ensureNativeWorshipCommandListener(): void {
+  if (nativeWorshipCommandBound || !isNativeAndroidApk()) return;
+  nativeWorshipCommandBound = true;
+  void addNativeMediaCommandListener((command) => {
+    const hasAdhan = Boolean(activeAdhanAudio && worshipAudioState.activeKind);
+    const hasAdhkar = Boolean(activeAdhkarAudio && (adhkarStatus === 'playing' || adhkarStatus === 'paused'));
+    if (!hasAdhan && !hasAdhkar) return;
+    if (command === 'stop') {
+      if (hasAdhan) stopAdhanAudio();
+      if (hasAdhkar) stopAdhkarAudio();
+    } else if (command === 'pause') {
+      if (hasAdhan && activeAdhanAudio && !activeAdhanAudio.paused) togglePauseWorshipAudio();
+      if (hasAdhkar) pauseAdhkarAudio();
+    } else if (command === 'play') {
+      if (hasAdhan && activeAdhanAudio && activeAdhanAudio.paused) togglePauseWorshipAudio();
+      if (hasAdhkar) void resumeAdhkarAudio();
+    } else if (command === 'toggle') {
+      if (hasAdhan) togglePauseWorshipAudio();
+      else if (hasAdhkar) {
+        if (adhkarStatus === 'playing') pauseAdhkarAudio();
+        else void resumeAdhkarAudio();
+      }
+    }
+  });
+}
+
+function syncNativeWorshipAudioService(
+  playing: boolean,
+  meta?: { title?: string; body?: string }
+): void {
+  if (!isNativeAndroidApk()) return;
+  ensureNativeWorshipCommandListener();
+  if (nativeWorshipStopTimer !== null) {
+    window.clearTimeout(nativeWorshipStopTimer);
+    nativeWorshipStopTimer = null;
+  }
+  if (playing) {
+    void setNativeBackgroundAudioService(true, meta);
+    void ensureNativeBatteryExemptionOnce();
+  } else {
+    nativeWorshipStopTimer = window.setTimeout(() => {
+      nativeWorshipStopTimer = null;
+      const anyActive =
+        (activeAdhanAudio && !activeAdhanAudio.paused) ||
+        (activeAdhkarAudio && !activeAdhkarAudio.paused);
+      if (!anyActive) {
+        void setNativeBackgroundAudioService(false);
+      }
+    }, 650);
+  }
+}
+
 /**
  * Generates a tiny 1-second silent PCM WAV Blob URL (zero network, ~16 KB).
  * Used ONLY to unlock mobile <audio> elements on first tap and maintain
@@ -1243,6 +1304,7 @@ export function stopAdhanAudio(): void {
   }
   setMediaSessionPlaybackState('none');
   emitWorshipAudioState({ activeKind: null, loadingKind: null, title: undefined, subtitle: undefined, isPaused: false });
+  syncNativeWorshipAudioService(false);
   resumeKeepAliveIfDesired();
 }
 
@@ -1254,6 +1316,7 @@ export function togglePauseWorshipAudio(): void {
       audio.pause();
       setMediaSessionPlaybackState('paused');
       emitWorshipAudioState({ ...worshipAudioState, isPaused: true });
+      syncNativeWorshipAudioService(false);
     } catch {
       // ignore
     }
@@ -1263,6 +1326,10 @@ export function togglePauseWorshipAudio(): void {
       .then(() => {
         setMediaSessionPlaybackState('playing');
         emitWorshipAudioState({ ...worshipAudioState, isPaused: false });
+        syncNativeWorshipAudioService(true, {
+          title: worshipAudioState.title,
+          body: worshipAudioState.subtitle,
+        });
       })
       .catch(() => {});
   }
@@ -1495,6 +1562,7 @@ async function tryPlaySingleSrcOnSharedAudio(
           isPaused: false,
         });
         setMediaSessionPlaybackState('playing');
+        syncNativeWorshipAudioService(true, { title: meta.title, body: meta.artist });
         updateWorshipMediaSession(meta, {
           onPlay: () => {
             if (activeAdhanAudio?.paused) togglePauseWorshipAudio();
@@ -1808,6 +1876,10 @@ export async function playHumanArabicAnnouncement(
         }
         emitWorshipAudioState({ activeKind: kind, loadingKind: null });
         setMediaSessionPlaybackState('playing');
+        syncNativeWorshipAudioService(true, {
+          title: cleanText.slice(0, 64),
+          body: 'تنبيه صوتي — موسوعة الزاهد',
+        });
         updateWorshipMediaSession(
           { title: cleanText.slice(0, 64), artist: 'تنبيه صوتي — موسوعة الزاهد' },
           { onPause: () => stopAdhanAudio(), onStop: () => stopAdhanAudio() }
@@ -1939,6 +2011,7 @@ export function stopAdhkarAudio(): void {
   }
   setMediaSessionPlaybackState('none');
   setAdhkarStatus('idle');
+  syncNativeWorshipAudioService(false);
 }
 
 export function pauseAdhkarAudio(): void {
@@ -1947,6 +2020,7 @@ export function pauseAdhkarAudio(): void {
       activeAdhkarAudio.pause();
       setMediaSessionPlaybackState('paused');
       setAdhkarStatus('paused');
+      syncNativeWorshipAudioService(false);
     } catch {
       // ignore
     }
@@ -1959,6 +2033,10 @@ export async function resumeAdhkarAudio(): Promise<boolean> {
       await activeAdhkarAudio.play();
       setMediaSessionPlaybackState('playing');
       setAdhkarStatus('playing');
+      syncNativeWorshipAudioService(true, {
+        title: 'الأذكار اليومية — موسوعة الزاهد',
+        body: 'تشغيل الأذكار في الخلفية',
+      });
       return true;
     } catch {
       return false;
@@ -2041,6 +2119,7 @@ export async function playAdhkarAudioTrack(options: {
           }
           setAdhkarStatus('playing');
           setMediaSessionPlaybackState('playing');
+          syncNativeWorshipAudioService(true, { title: options.title, body: options.artist });
           updateWorshipMediaSession(
             {
               title: options.title,

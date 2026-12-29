@@ -78,6 +78,98 @@ export function isIstighfarWirdItem(item: { id: string; textAr?: string; shortTi
   return /أَسْتَغْفِر|أستغفر|استغفر/i.test(combined);
 }
 
+export interface SalawatFormulaOption {
+  id:
+    | 'sallallahu'
+    | 'sayyidina'
+    | 'salli_wasallim'
+    | 'ummi'
+    | 'taslima'
+    | 'al_ashab_ansar'
+    | 'ibrahimiyyah';
+  shortLabelAr: string;
+  shortLabelEn: string;
+  textAr: string;
+  transliteration: string;
+  meaningEn: string;
+}
+
+export const SALAWAT_FORMULAS: ReadonlyArray<SalawatFormulaOption> = [
+  {
+    id: 'sallallahu',
+    shortLabelAr: 'الصيغة الأولى',
+    shortLabelEn: 'Formula 1',
+    textAr: 'صَلَّى اللَّهُ عَلَى مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ.',
+    transliteration: 'Sallallahu ala Muhammadin sallallahu alayhi wa sallam.',
+    meaningEn: 'May Allah send prayers upon Muhammad, may Allah send prayers and peace upon him.',
+  },
+  {
+    id: 'sayyidina',
+    shortLabelAr: 'الصيغة الثانية',
+    shortLabelEn: 'Formula 2',
+    textAr: 'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ.',
+    transliteration: 'Allahumma salli ala Sayyidina Muhammad.',
+    meaningEn: 'O Allah, send prayers upon our master Muhammad.',
+  },
+  {
+    id: 'salli_wasallim',
+    shortLabelAr: 'الصيغة الثالثة',
+    shortLabelEn: 'Formula 3',
+    textAr: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى سَيِّدِنَا مُحَمَّدٍ.',
+    transliteration: 'Allahumma salli wa sallim ala Sayyidina Muhammad.',
+    meaningEn: 'O Allah, send prayers and peace upon our master Muhammad.',
+  },
+  {
+    id: 'ummi',
+    shortLabelAr: 'الصيغة الرابعة',
+    shortLabelEn: 'Formula 4',
+    textAr: 'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ النَّبِيِّ الْأُمِّيِّ وَعَلَى آلِهِ وَصَحْبِهِ وَسَلِّمْ.',
+    transliteration: 'Allahumma salli ala Sayyidina Muhammadin-Nabiyyil-Ummiyyi wa ala alihi wa sahbihi wa sallim.',
+    meaningEn: 'O Allah, send prayers and peace upon our master Muhammad, the Unlettered Prophet, and upon his family and companions.',
+  },
+  {
+    id: 'taslima',
+    shortLabelAr: 'الصيغة الخامسة',
+    shortLabelEn: 'Formula 5',
+    textAr: 'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ وَسَلِّمْ تَسْلِيمًا كَثِيرًا.',
+    transliteration: 'Allahumma salli ala Sayyidina Muhammadin wa ala alihi wa sahbihi wa sallim tasliman kathira.',
+    meaningEn: 'O Allah, send prayers and abundant peace upon our master Muhammad, his family, and his companions.',
+  },
+  {
+    id: 'al_ashab_ansar',
+    shortLabelAr: 'الصيغة السادسة',
+    shortLabelEn: 'Formula 6',
+    textAr:
+      'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ وَعَلَى أَصْحَابِ سَيِّدِنَا مُحَمَّدٍ وَعَلَى أَنْصَارِ سَيِّدِنَا مُحَمَّدٍ وَعَلَى أَزْوَاجِ سَيِّدِنَا مُحَمَّدٍ وَعَلَى ذُرِّيَّةِ سَيِّدِنَا مُحَمَّدٍ وَسَلِّمْ تَسْلِيمًا كَثِيرًا.',
+    transliteration:
+      'Allahumma salli ala Sayyidina Muhammadin wa ala ali Sayyidina Muhammadin wa ala ashabi Sayyidina Muhammadin wa ala ansari Sayyidina Muhammadin wa ala azwaji Sayyidina Muhammadin wa ala dhurriyyati Sayyidina Muhammadin wa sallim tasliman kathira.',
+    meaningEn:
+      'O Allah, send prayers and abundant peace upon our master Muhammad, his family, his companions, his helpers, his wives, and his offspring.',
+  },
+  {
+    id: 'ibrahimiyyah',
+    shortLabelAr: 'الصلاة الإبراهيمية',
+    shortLabelEn: 'Al-Salat Al-Ibrahimiyyah',
+    textAr:
+      'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى سَيِّدِنَا إِبْرَاهِيمَ وَعَلَى آلِ سَيِّدِنَا إِبْرَاهِيمَ، وَبَارِكْ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ كَمَا بَارَكْتَ عَلَى سَيِّدِنَا إِبْرَاهِيمَ وَعَلَى آلِ سَيِّدِنَا إِبْرَاهِيمَ فِي الْعَالَمِينَ إِنَّكَ حَمِيدٌ مَجِيدٌ.',
+    transliteration:
+      'Allahumma salli ala Sayyidina Muhammadin wa ala ali Sayyidina Muhammadin kama sallayta ala Sayyidina Ibrahima wa ala ali Sayyidina Ibrahim, wa barik ala Sayyidina Muhammadin wa ala ali Sayyidina Muhammadin kama barakta ala Sayyidina Ibrahima wa ala ali Sayyidina Ibrahima fil-alamina innaka Hamidun Majid.',
+    meaningEn:
+      'O Allah, send prayers upon our master Muhammad and the family of our master Muhammad as You sent prayers upon our master Ibrahim and the family of our master Ibrahim, and bless our master Muhammad and the family of our master Muhammad as You blessed our master Ibrahim and the family of our master Ibrahim among all the worlds; indeed You are Praiseworthy, Glorious.',
+  },
+];
+
+export function isSalawatWirdItem(item: { id: string; textAr?: string; shortTitleAr?: string } | null | undefined): boolean {
+  if (!item) return false;
+  if (item.id === 'wird-salawat-short' || item.id === 'wird-salawat-ibrahimiyyah') {
+    return true;
+  }
+  const combined = `${item.textAr || ''} ${item.shortTitleAr || ''}`;
+  return /اللَّهُمَّ\s*صَلِّ|اللهم\s*صل|صَلَّى\s*اللَّهُ\s*عَلَى\s*مُحَمَّد|صلى\s*الله\s*على\s*محمد|الصلاة\s*الإبراهيمية|نبينا\s*محمد/i.test(
+    combined
+  );
+}
+
 export const VERIFIED_POST_PRAYER_WIRD: PostPrayerWirdItem[] = [
   // =========================================================================
   // أولاً: أوراد الصلوات الأساسية (التسبيح المائة وورد الاستغفار)
