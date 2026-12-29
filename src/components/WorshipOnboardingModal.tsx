@@ -1107,9 +1107,23 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                 )}
-                {/* 30-Day Offline Calendar Export inside the Notifications Card */}
+                {/* 30-Day Offline Calendar Export + Honest Web Adhan Notice inside the Notifications Card */}
                 {row.id === 'alerts_bg' && (
                   <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2.5 space-y-2">
+                    {!isNativeApk && (
+                      <div className="rounded-lg border border-amber-500/35 bg-amber-50/90 dark:bg-amber-950/35 px-2.5 py-2 text-[11px] leading-relaxed text-[#4A320A] dark:text-amber-100 space-y-1">
+                        <p className="font-bold">
+                          {isAr
+                            ? 'تنبيه صريح لنسخة الويب: المتصفح لا يضمن تشغيل صوت الأذان والتطبيق مغلق تماماً.'
+                            : 'Web Browser Note: Browsers cannot guarantee Adhan audio playback while the tab/browser is closed.'}
+                        </p>
+                        <p className="opacity-95">
+                          {isAr
+                            ? 'لتنبيهات الأذان المضمونة في الخلفية استخدم ملف التقويم أدناه أو تطبيق الأندرويد. يوفر الويب والأندرويد نفس الوظائف الأساسية، مع ٤ مزايا حصرية للأندرويد: الدخول بالبصمة البيومترية، الخدمة الخلفية المستمرة، المصحف العائم فوق التطبيقات، وجوهرة الزاهد فوق التطبيقات.'
+                            : 'For reliable background Adhan alerts, export the 30-day calendar below or use the Android app. Web and Android share the same core features, with 4 Android-exclusive capabilities: Biometric sign-in, persistent background service, Floating Mushaf over other apps, and Al-Zahid Floating Jewel over other apps.'}
+                        </p>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={handleExport30DayCalendar}

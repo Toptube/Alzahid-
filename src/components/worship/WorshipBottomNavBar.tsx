@@ -166,18 +166,52 @@ function renderTabIcon(id: WorshipNavTab, cls: string): React.ReactNode {
   }
 }
 
-export const WorshipBottomNavBar: React.FC<WorshipBottomNavBarProps> = ({
+export const WorshipBottomNavBar: React.FC<WorshipBottomNavBarProps & { variant?: 'bottom' | 'desktopTop' }> = ({
   activeTab,
   className = '',
+  variant = 'bottom',
 }) => {
   const { locale, navigate, theme } = useApp();
   const labels = WORSHIP_ONE_WORD_LABELS[locale] || WORSHIP_ONE_WORD_LABELS.en;
   const isDark = theme === 'dark';
 
+  if (variant === 'desktopTop') {
+    return (
+      <nav
+        aria-label={locale === 'ar' ? 'أقسام العبادات اليومية' : 'Daily Worship Tabs'}
+        className={`hidden lg:grid w-full grid-cols-6 gap-1.5 pt-1 ${className}`}
+      >
+        {WORSHIP_SCREEN_ORDER.map((item) => {
+          const isActive = item.id === activeTab;
+          return (
+            <button
+              key={`top_${item.id}`}
+              type="button"
+              onClick={() => navigate(item.route)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`min-h-[36px] px-2.5 py-1.5 rounded-xl border inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer select-none ${
+                isActive
+                  ? isDark
+                    ? 'border-[#d8b464]/70 bg-[#144335] text-[#f8e4a8]'
+                    : 'border-[#1c5e46]/45 bg-[#1c5e46] text-[#faf7f0]'
+                  : isDark
+                    ? 'border-[#c9a85c]/25 bg-[#08241c]/80 text-[#dfd2b0] hover:border-[#d8b464]/60 hover:text-[#f8e4a8]'
+                    : 'border-[#9e7a2b]/28 bg-[#faf5e7]/90 text-[#1F3A2E] hover:border-[#7A5208]'
+              }`}
+            >
+              {renderTabIcon(item.id, 'w-4 h-4 shrink-0')}
+              <span className="truncate">{labels[item.id]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    );
+  }
+
   return (
     <nav
       aria-label={locale === 'ar' ? 'شريط العبادات اليومية' : 'Daily Worship Navigation'}
-      className={`w-full border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
+      className={`lg:hidden w-full border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
         isDark
           ? 'bg-[#07211a]/96 border-[#c9a85c]/30 text-[#d7c79e]'
           : 'bg-[#f4eddc]/96 border-[#9e7a2b]/28 text-[#3b4e43]'
@@ -219,7 +253,7 @@ export const WorshipBottomNavBar: React.FC<WorshipBottomNavBarProps> = ({
                   isActive ? 'scale-105' : ''
                 }`
               )}
-              <span className="text-[10px] sm:text-[11px] font-bold leading-tight text-center whitespace-nowrap">
+              <span className="text-[11px] font-bold leading-tight text-center whitespace-nowrap">
                 {labels[item.id]}
               </span>
             </button>

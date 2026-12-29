@@ -42,6 +42,7 @@ interface MushafPageFrameProps {
   theme: MushafTheme;
   pageNumber: number;
   surahName: string;
+  centerLabelOverride?: string;
   juzName: string;
   rubName?: string;
   rubTooltip?: string;
@@ -371,6 +372,7 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
   theme,
   pageNumber,
   surahName,
+  centerLabelOverride,
   juzName,
   rubName,
   rubTooltip,
@@ -537,10 +539,10 @@ export const MushafPageFrame: React.FC<MushafPageFrameProps> = ({
             </button>
           </div>
 
-          {/* Center: Prominent Centered Surah Name Cartouche */}
+          {/* Center: Prominent Centered Surah Name Cartouche (or Page indicator on Surah-opening pages to avoid duplicating the SurahBanner) */}
           <div className="flex items-center justify-center min-w-0">
             <PointedCartouche
-              label={`${t.surahPrefix} ${surahName}`}
+              label={centerLabelOverride || `${t.surahPrefix} ${surahName}`}
               theme={theme}
               onClick={onOpenSearch}
             />

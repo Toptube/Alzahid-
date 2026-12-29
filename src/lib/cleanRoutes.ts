@@ -223,7 +223,7 @@ export function parseHrefToRoute(rawInput: string): AppRoute {
     return { view: 'encyclopedia', slug: 'my-library' };
   }
 
-  return { view: 'home' };
+  return { view: 'not_found', attemptedPath: `/${segments.join('/')}` };
 }
 
 /**
@@ -398,6 +398,10 @@ export function buildCleanPath(route: AppRoute): string {
       return route.tab
         ? `/admin/${encodeURIComponent(route.tab)}`
         : '/admin';
+    case 'not_found':
+      return route.attemptedPath && route.attemptedPath.startsWith('/')
+        ? route.attemptedPath
+        : '/404';
   }
 }
 
@@ -567,6 +571,8 @@ export function getDocumentTitleForRoute(
     }
     case 'account':
       return isAr ? `حسابي وشجرة العائلة | ${brandName}` : `My Account | ${brandName}`;
+    case 'not_found':
+      return isAr ? `الصفحة غير موجودة (404) | ${brandName}` : `Page Not Found (404) | ${brandName}`;
     default:
       return `${brandName} | ${brandSubtitle}`;
   }

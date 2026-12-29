@@ -78,6 +78,9 @@ const PromoCardsPage = lazyWithRetry(() =>
 const GroupKhatmahPage = lazyWithRetry(() =>
   import('./pages/GroupKhatmahPage').then((m) => ({ default: m.GroupKhatmahPage }))
 );
+const NotFoundPage = lazyWithRetry(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 const FounderMessageModal = lazyWithRetry(
   () => import('./components/home/FounderMessageModal').then((m) => ({ default: m.FounderMessageModal })),
   { retries: 2, silentFallback: true, label: 'FounderMessage' }
@@ -268,6 +271,8 @@ const AppRouter: React.FC = () => {
         return <AccountPage initialTab={route.tab} />;
       case 'admin':
         return <AdminCmsPage initialTab={route.tab} />;
+      case 'not_found':
+        return <NotFoundPage attemptedPath={route.attemptedPath} />;
       default:
         return <HomePage />;
     }

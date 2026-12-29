@@ -1720,6 +1720,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
         </header>
+        <WorshipBottomNavBar activeTab="tasbih" variant="desktopTop" />
       </div>
 
       {/* Scrollable Middle Workspace (fits cleanly between top header and pinned bottom bar) */}
@@ -2680,7 +2681,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
       {/* =================================================================
           PINNED 6-ICON BOTTOM WORSHIP NAVIGATION BAR
          ================================================================= */}
-      <div className="relative z-10 shrink-0">
+      <div className="lg:hidden relative z-10 shrink-0">
         <WorshipBottomNavBar activeTab="tasbih" />
       </div>
 

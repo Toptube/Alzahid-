@@ -86,11 +86,24 @@ import {
 import { openDailyFaithModal } from './home/DailyFaithHeroCard';
 import { formatDigits } from '../lib/arabicDigits';
 import {
+  isNativeAndroidApk,
+  readAllUnifiedPrefsFromNative,
   setNativeFloatingJewel,
+  syncAllUnifiedPrefsToNative,
   syncNativeFavoriteRadioStations,
   syncNativeFavoriteReciters,
   syncNativeJewelPosition,
 } from '../lib/nativeAndroidAdhanBridge';
+import {
+  applyUnifiedPrefsToWeb,
+  beadIdToNativeIndex,
+  getBeadMaterialDef,
+  nativeIndexToBeadId,
+  normalizeBeadMaterialId,
+  UNIFIED_BEAD_MATERIALS,
+  UNIFIED_PREFS_KEY_MAP,
+  type UnifiedBeadMaterialId,
+} from '../lib/unifiedPrefsMap';
 
 const ORB_POS_STORAGE_KEY = 'zahed_floating_orb_pos_v2';
 const ORB_SURAH_STORAGE_KEY = 'zahed_orb_selected_surah_v1';
@@ -375,8 +388,24 @@ export const FloatingQuickDock: React.FC = () => {
   const [ecgBeatSeq, setEcgBeatSeq] = useState(0);
   const [ecgPulsing, setEcgPulsing] = useState(false);
   const [beadShiftSeq, setBeadShiftSeq] = useState(0);
-  const [miniBeadStyle, setMiniBeadStyle] = useState<'emerald' | 'amber' | 'agate'>('emerald');
+  const [miniBeadStyle, setMiniBeadStyle] = useState<UnifiedBeadMaterialId>(() => {
+    try {
+      return normalizeBeadMaterialId(
+        localStorage.getItem(UNIFIED_PREFS_KEY_MAP.tasbihBeadStyle.webKey)
+      );
+    } catch {
+      return 'emerald';
+    }
+  });
   const ecgPulseTimerRef = useRef<number | null>(null);
+  const handleSelectMiniBeadStyle = useCallback((id: UnifiedBeadMaterialId) => {
+    setMiniBeadStyle(id);
+    try {
+      localStorage.setItem(UNIFIED_PREFS_KEY_MAP.tasbihBeadStyle.webKey, id);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const updateMiniTasbih = useCallback(
     (
@@ -460,9 +489,58 @@ export const FloatingQuickDock: React.FC = () => {
     const unsubOrbPrefs = subscribeZahidOrbPrefs(setOrbPrefs);
     void hydrateLiveMp3QuranReciters();
 
+    const hydrateFromNative = () => {
+      if (!isNativeAndroidApk()) return;
+      void readAllUnifiedPrefsFromNative().then((nativePrefs) => {
+        if (!nativePrefs) return;
+        applyUnifiedPrefsToWeb(nativePrefs);
+        if (typeof nativePrefs.mushafSurah === 'number' && nativePrefs.mushafSurah >= 1 && nativePrefs.mushafSurah <= 114) {
+          setSelectedSurah(Math.floor(nativePrefs.mushafSurah));
+        }
+        if (typeof nativePrefs.mushafFontSp === 'number' && nativePrefs.mushafFontSp >= 16 && nativePrefs.mushafFontSp <= 32) {
+          setMiniMushafFontSize(Math.round(nativePrefs.mushafFontSp));
+        }
+        if (typeof nativePrefs.tasbihBeadStyleIdx === 'number') {
+          setMiniBeadStyle(nativeIndexToBeadId(nativePrefs.tasbihBeadStyleIdx));
+        }
+        if (
+          typeof nativePrefs.tasbihCount === 'number' ||
+          typeof nativePrefs.tasbihTotal === 'number' ||
+          typeof nativePrefs.tasbihDhikrIdx === 'number' ||
+          typeof nativePrefs.tasbihHeartMode === 'boolean'
+        ) {
+          setMiniTasbih((prev) => ({
+            mode:
+              typeof nativePrefs.tasbihHeartMode === 'boolean'
+                ? nativePrefs.tasbihHeartMode
+                  ? 'heart'
+                  : 'beads'
+                : prev.mode,
+            dhikrIdx:
+              typeof nativePrefs.tasbihDhikrIdx === 'number'
+                ? Math.abs(Math.floor(nativePrefs.tasbihDhikrIdx)) % 6
+                : prev.dhikrIdx,
+            count:
+              typeof nativePrefs.tasbihCount === 'number'
+                ? Math.max(0, Math.floor(nativePrefs.tasbihCount))
+                : prev.count,
+            total:
+              typeof nativePrefs.tasbihTotal === 'number'
+                ? Math.max(prev.total, Math.floor(nativePrefs.tasbihTotal))
+                : prev.total,
+          }));
+        }
+      });
+    };
+    hydrateFromNative();
+
+    const handleVis = () => {
+      if (document.visibilityState === 'visible') hydrateFromNative();
+    };
     const syncNotifs = () => setNotifications(loadRecentNotifications());
     window.addEventListener('zahed:notification-logged', syncNotifs);
     window.addEventListener('storage', syncNotifs);
+    document.addEventListener('visibilitychange', handleVis);
 
     return () => {
       unsubWorship();
@@ -470,8 +548,37 @@ export const FloatingQuickDock: React.FC = () => {
       unsubOrbPrefs();
       window.removeEventListener('zahed:notification-logged', syncNotifs);
       window.removeEventListener('storage', syncNotifs);
+      document.removeEventListener('visibilitychange', handleVis);
     };
   }, []);
+
+  // Push unified Web Mini Mushaf / Mini Tasbih / Bead Material changes to Android SharedPreferences
+  useEffect(() => {
+    if (!isNativeAndroidApk()) return;
+    void syncAllUnifiedPrefsToNative({
+      mushafSurah: selectedSurah,
+      mushafFontSp: miniMushafFontSize,
+      mushafNightMode: orbPrefs.mushafThemeMode === 'night',
+      tasbihCount: miniTasbih.count,
+      tasbihTotal: miniTasbih.total,
+      tasbihDhikrIdx: miniTasbih.dhikrIdx,
+      tasbihHeartMode: miniTasbih.mode === 'heart',
+      tasbihBeadStyleIdx: beadIdToNativeIndex(miniBeadStyle),
+      jewelOnLeft: orbPos.side === 'left',
+      jewelYRatio: orbPos.yRatio,
+    });
+  }, [
+    selectedSurah,
+    miniMushafFontSize,
+    orbPrefs.mushafThemeMode,
+    miniTasbih.count,
+    miniTasbih.total,
+    miniTasbih.dhikrIdx,
+    miniTasbih.mode,
+    miniBeadStyle,
+    orbPos.side,
+    orbPos.yRatio,
+  ]);
 
   const reciterChoices = useMemo<ReciterChoice[]>(() => {
     void catalogTick;
@@ -1284,7 +1391,7 @@ export const FloatingQuickDock: React.FC = () => {
                             : currentStation?.names.en || 'Al-Zahid Vintage Radio'}
                       </div>
                       {radioTrack?.subtitleAr && activeMode === 'radio' && (
-                        <div className="text-[9.5px] text-[#e7cda0]/80 truncate">
+                        <div className="text-[11px] text-[#FCEBB8] truncate">
                           {isAr ? radioTrack.subtitleAr : radioTrack.subtitleEn}
                         </div>
                       )}
@@ -1385,10 +1492,10 @@ export const FloatingQuickDock: React.FC = () => {
 
                   {/* Glowing Backlit Vintage Frequency Scale */}
                   <div className="rounded-lg border border-[#d8b058]/55 bg-gradient-to-b from-[#0b2e23] via-[#0f3f30] to-[#081f18] px-2.5 py-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)]">
-                    <div className="flex items-center justify-between text-[8.5px] font-mono font-bold text-[#ecd084]/85 tabular-nums">
+                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#FCEBB8] tabular-nums">
                       <span>88</span>
                       <span>92</span>
-                      <span className="text-[#fde68a]">98.2</span>
+                      <span className="text-[#FFF0C2]">98.2</span>
                       <span>102</span>
                       <span>108</span>
                     </div>
@@ -1412,7 +1519,7 @@ export const FloatingQuickDock: React.FC = () => {
                     </div>
 
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold text-amber-200 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-[#FFF0C2] tabular-nums">
                         {activeMode === 'quran'
                           ? `${formatAudioClock(currentTime)} / ${formatAudioClock(duration)}`
                           : activeRareIdx >= 0
@@ -1501,7 +1608,7 @@ export const FloatingQuickDock: React.FC = () => {
                             background: `linear-gradient(to right, #d8b058 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
                           }}
                         />
-                        <div className="flex items-center justify-between text-[9.5px] font-mono text-amber-100/80 tabular-nums">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#FFF0C2] tabular-nums">
                           <span>
                             {`${String(Math.floor(currentTime / 60)).padStart(2, '0')}:${String(
                               Math.floor(currentTime % 60)
@@ -1519,7 +1626,7 @@ export const FloatingQuickDock: React.FC = () => {
                 </div>
 
                 {errorMsg && activeMode !== 'adhkar' && (
-                  <p className="text-[10px] text-amber-200 px-1">{errorMsg}</p>
+                  <p className="text-[11px] text-[#FFF0C2] px-1">{errorMsg}</p>
                 )}
 
                 {showSleepRow && activeMode !== 'adhkar' && (
@@ -1532,10 +1639,10 @@ export const FloatingQuickDock: React.FC = () => {
                           setSleepTimer(opt.mode);
                           setShowSleepRow(false);
                         }}
-                        className={`min-h-[26px] rounded-lg text-[10px] font-bold cursor-pointer ${
+                        className={`min-h-[26px] rounded-lg text-[11px] font-bold cursor-pointer ${
                           sleepTimerMode === opt.mode
                             ? 'bg-[#d8b058] text-[#1a1006]'
-                            : 'bg-black/30 text-amber-100/85'
+                            : 'bg-black/30 text-[#FFF0C2]'
                         }`}
                       >
                         {isAr ? opt.ar : opt.en}
@@ -1922,6 +2029,12 @@ export const FloatingQuickDock: React.FC = () => {
                     navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'prayer' }),
                 },
                 {
+                  icon: <Radio className="w-4 h-4 text-emerald-300" />,
+                  labelAr: 'إذاعة القرآن والتلاوة',
+                  labelEn: 'Quran Radio & Recitations',
+                  action: () => navigate({ view: 'radio' }),
+                },
+                {
                   icon: <CalendarHeart className="w-4 h-4 text-rose-300" />,
                   labelAr: 'يومك الإيماني والورد اليومي',
                   labelEn: 'Your Daily Faith Card',
@@ -2184,7 +2297,7 @@ export const FloatingQuickDock: React.FC = () => {
                     type="button"
                     onClick={() => {
                       unlockAudioContext();
-                      playMisbahaBeadClack(1, miniBeadStyle === 'amber' ? 'amber' : miniBeadStyle === 'agate' ? 'crystal' : 'wood');
+                      playMisbahaBeadClack(1, getBeadMaterialDef(miniBeadStyle).audioMaterial);
                       try {
                         navigator.vibrate?.(16);
                       } catch {
@@ -2202,21 +2315,13 @@ export const FloatingQuickDock: React.FC = () => {
                   >
                     <svg viewBox="0 0 240 108" className="w-full h-[104px] overflow-visible" aria-hidden="true">
                       <defs>
-                        <radialGradient id="miniBeadEmerald" cx="35%" cy="30%" r="65%">
-                          <stop offset="0%" stopColor="#a7f3d0" />
-                          <stop offset="40%" stopColor="#10b981" />
-                          <stop offset="100%" stopColor="#064e3b" />
-                        </radialGradient>
-                        <radialGradient id="miniBeadAmber" cx="35%" cy="30%" r="65%">
-                          <stop offset="0%" stopColor="#fef3c7" />
-                          <stop offset="40%" stopColor="#f59e0b" />
-                          <stop offset="100%" stopColor="#78350f" />
-                        </radialGradient>
-                        <radialGradient id="miniBeadAgate" cx="35%" cy="30%" r="65%">
-                          <stop offset="0%" stopColor="#fbcfe8" />
-                          <stop offset="40%" stopColor="#be123c" />
-                          <stop offset="100%" stopColor="#4c0519" />
-                        </radialGradient>
+                        {UNIFIED_BEAD_MATERIALS.map((mat) => (
+                          <radialGradient key={mat.id} id={mat.svgGradientId} cx="35%" cy="30%" r="65%">
+                            <stop offset="0%" stopColor={mat.lightHex} />
+                            <stop offset="45%" stopColor={mat.midHex} />
+                            <stop offset="100%" stopColor={mat.darkHex} />
+                          </radialGradient>
+                        ))}
                         <radialGradient id="miniBeadGold" cx="35%" cy="30%" r="65%">
                           <stop offset="0%" stopColor="#fffbeb" />
                           <stop offset="45%" stopColor="#facc15" />
@@ -2241,14 +2346,11 @@ export const FloatingQuickDock: React.FC = () => {
                         const isCenter = Math.abs(t - 0.5) < 0.09;
                         const isSpacer = (idx + beadShiftSeq) % 11 === 0;
                         const r = isCenter ? 14.5 : isSpacer ? 11.5 : 10.5;
+                        const activeGradId = getBeadMaterialDef(miniBeadStyle).svgGradientId;
                         const fillId =
                           miniTasbih.count >= 33 || isSpacer
                             ? 'url(#miniBeadGold)'
-                            : miniBeadStyle === 'amber'
-                            ? 'url(#miniBeadAmber)'
-                            : miniBeadStyle === 'agate'
-                            ? 'url(#miniBeadAgate)'
-                            : 'url(#miniBeadEmerald)';
+                            : `url(#${activeGradId})`;
                         return (
                           <g key={idx} style={{ transition: 'transform 220ms cubic-bezier(0.22,1,0.36,1)' }}>
                             <circle
@@ -2285,37 +2387,31 @@ export const FloatingQuickDock: React.FC = () => {
                         y="47"
                         textAnchor="middle"
                         fill="#fde68a"
-                        fontSize="9.5"
+                        fontSize="11"
                         fontWeight="700"
                       >
                         {isAr ? 'اضغط لتمرير الخرزة' : 'Tap to glide bead'}
                       </text>
                     </svg>
                   </button>
-                  {/* Gemstone theme swatches */}
-                  <div className="flex items-center justify-center gap-2">
-                    {(
-                      [
-                        { id: 'emerald', labelAr: 'زمرد', color: '#10b981' },
-                        { id: 'amber', labelAr: 'كهرمان', color: '#f59e0b' },
-                        { id: 'agate', labelAr: 'عقيق', color: '#e11d48' },
-                      ] as const
-                    ).map((sw) => (
+                  {/* 6 Unified Gemstone & Wood Swatches (identical across Web & Android) */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {UNIFIED_BEAD_MATERIALS.map((sw) => (
                       <button
                         key={sw.id}
                         type="button"
-                        onClick={() => setMiniBeadStyle(sw.id)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                        onClick={() => handleSelectMiniBeadStyle(sw.id)}
+                        className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 border cursor-pointer transition-colors ${
                           miniBeadStyle === sw.id
                             ? 'border-[#fde68a] bg-white/15 text-[#fde68a]'
-                            : 'border-white/15 bg-black/20 text-white/75 hover:bg-white/10'
+                            : 'border-white/15 bg-black/20 text-white/85 hover:bg-white/10'
                         }`}
                       >
                         <span
-                          className="w-2.5 h-2.5 rounded-full inline-block"
-                          style={{ backgroundColor: sw.color }}
+                          className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                          style={{ backgroundColor: sw.swatchHex }}
                         />
-                        <span>{isAr ? sw.labelAr : sw.id}</span>
+                        <span className="truncate">{isAr ? sw.labelAr : sw.labelEn}</span>
                       </button>
                     ))}
                   </div>

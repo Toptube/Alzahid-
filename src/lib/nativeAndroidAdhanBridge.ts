@@ -25,6 +25,7 @@ import {
 } from './prayerTimesService';
 import { getHijriFastingStatus } from './ramadanFastingEngine';
 import type { PrayerAlertKey, WorshipPreferences } from './worshipAudioEngine';
+import type { UnifiedNativePrefsPayload } from './unifiedPrefsMap';
 
 const ADHAN_CHANNEL_ID = 'alzahid_adhan_v1';
 const FAJR_CHANNEL_ID = 'alzahid_adhan_fajr_v1';
@@ -61,6 +62,8 @@ interface ZahedNativePluginInterface {
   syncJewelPosition(opts: { onLeft: boolean; yRatio: number }): Promise<{ ok: boolean }>;
   syncFavoriteReciters(opts: { recitersJson: string }): Promise<{ ok: boolean }>;
   syncFavoriteRadioStations(opts: { stationsJson: string }): Promise<{ ok: boolean }>;
+  syncAllNativePrefs(opts: UnifiedNativePrefsPayload): Promise<{ ok: boolean }>;
+  readAllNativePrefs(): Promise<Partial<UnifiedNativePrefsPayload> & { ok?: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
@@ -180,6 +183,28 @@ export async function syncNativeFavoriteRadioStations(
     await ZahedNative.syncFavoriteRadioStations({ stationsJson: JSON.stringify(clean) });
   } catch {
     // ignore
+  }
+}
+
+export async function syncAllUnifiedPrefsToNative(
+  payload: UnifiedNativePrefsPayload
+): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.syncAllNativePrefs(payload);
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function readAllUnifiedPrefsFromNative(): Promise<Partial<UnifiedNativePrefsPayload> | null> {
+  if (!isNativeAndroidApk()) return null;
+  try {
+    const res = await ZahedNative.readAllNativePrefs();
+    return res && typeof res === 'object' ? res : null;
+  } catch {
+    return null;
   }
 }
 

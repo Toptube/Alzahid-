@@ -141,7 +141,7 @@ const WOOD_FINISHES: WoodFinishPreset[] = [
     cabinetBg:
       'linear-gradient(160deg, #cfb082 0%, #ad8b5c 38%, #87673d 75%, #694e2c 100%)',
     deckBg:
-      'linear-gradient(180deg, #a68557 0%, #86673f 55%, #664c2b 100%)',
+      'linear-gradient(180deg, #4b351b 0%, #372512 55%, #24170a 100%)',
     outerEdge: '#e6cba0',
     metalOuter: 'linear-gradient(135deg, #ffffff 0%, #b7b9bc 35%, #f2f2f2 65%, #77797d 100%)',
     metalInner: '#d2aa52',
@@ -205,7 +205,7 @@ const WOOD_FINISHES: WoodFinishPreset[] = [
     cabinetBg:
       'linear-gradient(160deg, #9d6229 0%, #774417 40%, #562f0d 76%, #3b1e07 100%)',
     deckBg:
-      'linear-gradient(180deg, #734217 0%, #57300e 55%, #3d2008 100%)',
+      'linear-gradient(180deg, #522d0e 0%, #3d2008 55%, #291404 100%)',
     outerEdge: '#ca8948',
     metalOuter: 'linear-gradient(135deg, #ffffff 0%, #c6c7ca 35%, #f4f4f6 65%, #7e8085 100%)',
     metalInner: '#e7c36f',
@@ -2930,12 +2930,49 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
           >
             <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
             {sleepRemainingSec !== null && (
-              <span className="absolute -bottom-1 -end-1 px-1 rounded text-[9px] font-bold bg-[#d4a442] text-[#08221a]">
+              <span className="absolute -bottom-1 -end-1 px-1 rounded text-[11px] font-bold bg-[#d4a442] text-[#08221a]">
                 {Math.ceil(sleepRemainingSec / 60)}m
               </span>
             )}
           </button>
         </div>
+
+        {/* Desktop 4-Tab Bar (replaces mobile bottom bar at >= 1024px) */}
+        <nav
+          aria-label="Radio Sanctuary Desktop Navigation"
+          className="hidden lg:grid max-w-4xl mx-auto mt-1.5 grid-cols-4 gap-1.5"
+        >
+          {(
+            [
+              { id: 'radio', icon: Radio, label: ui.tabs.radio },
+              { id: 'rare', icon: Headphones, label: ui.tabs.rare },
+              { id: 'ibtihalat', icon: Music2, label: ui.tabs.ibtihalat },
+              { id: 'duas', icon: HeartHandshake, label: ui.tabs.duas },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={`desktop_${item.id}`}
+                type="button"
+                onClick={() => handleSelectTab(item.id)}
+                className={`min-h-[38px] rounded-xl border flex items-center justify-center gap-2 px-3 text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? isDark
+                      ? 'border-[#f0cb71]/70 bg-gradient-to-b from-[#17513f] to-[#0d3327] text-[#FFF0C2]'
+                      : 'border-[#9e7a2b]/60 bg-gradient-to-b from-[#eedcb4] to-[#e0c68d] text-[#10382a]'
+                    : isDark
+                      ? 'border-[#cfa958]/25 bg-[#09241b]/80 text-[#d8e6df] hover:text-[#FFF0C2]'
+                      : 'border-[#a88233]/25 bg-[#f8f0dc]/80 text-[#1F3A2E] hover:bg-[#efe3c6]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* ===================================================================== */}
@@ -3042,7 +3079,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         <h2 className="font-editorial text-[14px] sm:text-[17px] font-extrabold text-[#faebC5] leading-tight truncate drop-shadow-[0_1px_6px_rgba(244,193,93,0.38)]">
                           {radioDisplayTitle}
                         </h2>
-                        <p className="text-[10px] sm:text-[11px] text-[#cfb986] truncate">
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#FCEBB8] truncate">
                           {radioDisplaySubtitle}
                         </p>
                       </div>
@@ -3050,7 +3087,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                       {/* Blinking Red Live Lamp + Emerald Status Text on ALL 4 Screens when Audio Plays */}
                       <div className="shrink-0">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10.5px] sm:text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors ${
                             isCurrentTabActivelyPlaying || activeTab === 'radio'
                               ? 'border-[#4ade80]/35 bg-[#091e14]/85'
                               : 'border-[#d6ae5a]/45 bg-[#292011]/85'
@@ -3132,10 +3169,10 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               key={slot.id}
                               type="button"
                               onClick={slot.onSelect}
-                              className={`text-[8.5px] sm:text-[10px] font-bold truncate text-center transition-colors cursor-pointer px-0.5 py-0.5 rounded ${
+                              className={`text-[11px] font-bold truncate text-center transition-colors cursor-pointer px-0.5 py-0.5 rounded ${
                                 slot.active
-                                  ? 'text-[#ffe699] bg-[#f4c057]/22 shadow-[0_0_6px_rgba(244,192,87,0.32)]'
-                                  : 'text-[#cdb47b] hover:text-[#ffe699]'
+                                  ? 'text-[#FFF4CC] bg-[#f4c057]/25 shadow-[0_0_6px_rgba(244,192,87,0.32)]'
+                                  : 'text-[#FCEBB8] hover:text-[#FFF4CC]'
                               }`}
                             >
                               {slot.label}
@@ -3144,9 +3181,9 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         </div>
 
                         {/* Frequency Scale & Dead-Center Orange Tuning Needle (ONLY moves with Wave/Selection!) */}
-                        <div dir="ltr" className="relative h-4 sm:h-5 flex flex-col justify-center">
+                        <div dir="ltr" className="relative h-5 flex flex-col justify-center">
                           <div className="h-[1px] w-full bg-[#c6a152]/60" />
-                          <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono text-[#bfa060] select-none px-0.5">
+                          <div className="flex items-center justify-between text-[11px] font-mono text-[#F7E3AC] select-none px-0.5">
                             <span>
                               {isRtl
                                 ? dialWindowStart + visibleDialCount < dialSlots.length
@@ -3190,7 +3227,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
 
                       {/* Beloved Breathing Dual-Vane Emerald Magic Eye (العين السحرية) */}
                       <div className="shrink-0 flex flex-col items-center gap-0.5">
-                        <span className="text-[7.5px] sm:text-[8.5px] font-semibold text-[#cbb481] leading-none whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-[#FCEBB8] leading-none whitespace-nowrap">
                           {ui.magicEye}
                         </span>
                         <div
@@ -3227,9 +3264,9 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                     </div>
 
                     {/* Now Playing Strip */}
-                    <div className="relative z-10 mt-1 pt-1 border-t border-[#c6a152]/20 flex items-center justify-between gap-2 text-[9.5px] sm:text-[10.5px] text-[#e7d09c]">
+                    <div className="relative z-10 mt-1 pt-1 border-t border-[#c6a152]/25 flex items-center justify-between gap-2 text-[11px] text-[#FFF0C2]">
                       <p className="truncate flex-1">
-                        <span className="font-bold text-[#f2c96b]">{ui.nowPlaying}: </span>
+                        <span className="font-bold text-[#FFE28A]">{ui.nowPlaying}: </span>
                         {hasError ? (
                           <span className="text-[#ff9c92]">{ui.streamError}</span>
                         ) : (
@@ -3237,7 +3274,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         )}
                       </p>
                       {activeTab !== 'radio' && duration > 0 && playingMode === activeTab && (
-                        <span className="shrink-0 font-mono text-[9.5px] text-[#f3d485]">
+                        <span className="shrink-0 font-mono text-[11px] text-[#FFF0C2]">
                           {formatDurationSec(currentTime)} / {formatDurationSec(duration)}
                         </span>
                       )}
@@ -3260,7 +3297,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                   <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
                     {/* LEFT: TRUE DRAGGABLE ROTARY VOLUME KNOB (الصوت Min–Max) */}
                     <div className="flex flex-col items-center gap-0.5 select-none">
-                      <span className="text-[9.5px] sm:text-[10.5px] font-bold text-[#f0d590] leading-none">
+                      <span className="text-[11px] font-bold text-[#FFF0C2] leading-none">
                         {ui.volume}
                       </span>
                       <div
@@ -3331,14 +3368,14 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               />
                             ) : (
                               <Volume2
-                                className="w-3.5 h-3.5 text-[#f0d590]"
+                                className="w-3.5 h-3.5 text-[#FFF0C2]"
                                 style={{ transform: `rotate(${-volumeKnobDeg}deg)` }}
                               />
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className="w-full flex items-center justify-between text-[7.5px] font-mono text-[#cbb076] px-0.5">
+                      <div className="w-full flex items-center justify-between text-[11px] font-mono text-[#FCEBB8] px-0.5">
                         <span>Min</span>
                         <span>{Math.round((isMuted ? 0 : volume) * 100)}%</span>
                         <span>Max</span>
@@ -3351,7 +3388,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         type="button"
                         onClick={handleShare}
                         aria-label="Share"
-                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#24160a] text-[#f0d590] hover:brightness-125 active:scale-90 inline-flex items-center justify-center shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer transition-transform"
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#24160a] text-[#FFF0C2] hover:brightness-125 active:scale-90 inline-flex items-center justify-center shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer transition-transform"
                       >
                         <Share2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </button>
@@ -3363,7 +3400,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border inline-flex items-center justify-center shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-90 transition-all ${
                           isCurrentFavorite
                             ? 'border-[#f0c76b] bg-[#66191e] text-[#ff8b94]'
-                            : 'border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#24160a] text-[#f0d590] hover:brightness-125'
+                            : 'border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#24160a] text-[#FFF0C2] hover:brightness-125'
                         }`}
                       >
                         <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isCurrentFavorite ? 'fill-current' : ''}`} />
@@ -3415,12 +3452,12 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         type="button"
                         onClick={handleRecordOrOffline}
                         disabled={savingOfflineId !== null}
-                        className={`h-8 sm:h-9 px-2.5 rounded-lg border text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-95 whitespace-nowrap transition-all ${
+                        className={`h-8 sm:h-9 px-2.5 rounded-lg border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-95 whitespace-nowrap transition-all ${
                           isRecording
                             ? 'border-[#ff7b70] bg-[#7f1818] text-[#ffe1de]'
                             : isCurrentTrackSavedOffline && activeTab !== 'radio'
                               ? 'border-[#73d49b]/70 bg-[#12462e] text-[#cdfae0]'
-                              : 'border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#231509] text-[#f0d590] hover:brightness-125'
+                              : 'border-[#d6ae5a]/65 bg-gradient-to-b from-[#452e16] to-[#231509] text-[#FFF0C2] hover:brightness-125'
                         }`}
                       >
                         {activeTab === 'radio' ? (
@@ -3463,9 +3500,9 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             ? 'الاستماع في الخلفية'
                             : 'Listen in background'
                         }
-                        className="h-8 sm:h-9 px-2.5 rounded-lg border border-[#73d49b]/60 bg-[#12462e] hover:bg-[#17583a] text-[#cdfae0] text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-95 whitespace-nowrap transition-all"
+                        className="h-8 sm:h-9 px-2.5 rounded-lg border border-[#73d49b]/60 bg-[#12462e] hover:bg-[#17583a] text-[#cdfae0] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 shadow-[0_3px_8px_rgba(0,0,0,0.55)] cursor-pointer active:scale-95 whitespace-nowrap transition-all"
                       >
-                        <Headphones className="w-3.5 h-3.5 text-[#f0c76b]" />
+                        <Headphones className="w-3.5 h-3.5 text-[#FFF0C2]" />
                         <span className="hidden sm:inline">
                           {locale === 'ar' ? 'استماع بالخلفية' : 'Background'}
                         </span>
@@ -3474,7 +3511,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
 
                     {/* RIGHT: TRUE ROTATING WAVE / CHANNEL TUNER KNOB (الموجة — RIGHT SIDE!) */}
                     <div className="flex flex-col items-center gap-0.5 select-none">
-                      <span className="text-[9.5px] sm:text-[10.5px] font-bold text-[#f0d590] leading-none">
+                      <span className="text-[11px] font-bold text-[#FFF0C2] leading-none">
                         {ui.band}
                       </span>
                       <div
@@ -3512,7 +3549,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#e8c670] to-[#7c5a1e]" />
                         </div>
                       </div>
-                      <span className="text-[7.5px] font-bold text-[#e2c786] truncate max-w-[66px] text-center">
+                      <span className="text-[11px] font-bold text-[#FCEBB8] truncate max-w-[78px] text-center">
                         {dialSlots[activeDialIndex]?.label || ui.band}
                       </span>
                     </div>
@@ -3536,7 +3573,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               : 'bg-[#7c5b22]'
                           }`}
                         />
-                        <span className="font-mono text-[9.5px] sm:text-[10.5px] font-bold text-[#fbe2a0] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#FFF0C2] tabular-nums">
                           {duration > 0 && playingMode === activeTab
                             ? formatDurationSec(duration)
                             : displayedTrack?.duration && displayedTrack.duration !== 'MP3'
@@ -3545,7 +3582,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         </span>
                       </div>
                     ) : (
-                      <span className="hidden sm:inline text-[10px] font-bold text-[#dec385] whitespace-nowrap">
+                      <span className="hidden sm:inline text-[11px] font-bold text-[#FCEBB8] whitespace-nowrap">
                         {ui.dial}
                       </span>
                     )}
@@ -3598,7 +3635,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               : 'bg-[#2a5c3d]'
                           }`}
                         />
-                        <span dir="ltr" className="font-mono text-[9.5px] sm:text-[10.5px] font-bold text-[#9ff7c0] tabular-nums">
+                        <span dir="ltr" className="font-mono text-[11px] font-bold text-[#9ff7c0] tabular-nums">
                           {duration > 0 && playingMode === activeTab
                             ? `-${formatDurationSec(trackRemainingSec)}`
                             : '-00:00'}
@@ -3609,7 +3646,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         title={isRtl ? 'رقم المحطة على الشاشة' : 'Dial Channel'}
                         className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-[#d6ae5a]/45 bg-[#121912] shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)]"
                       >
-                        <span className="font-mono text-[9px] sm:text-[10px] font-bold text-[#fbe2a0] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#FFF0C2] tabular-nums">
                           {activeDialIndex + 1}/{dialSlots.length}
                         </span>
                       </div>
@@ -4052,7 +4089,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                                 {isRtl ? tr.performerAr : tr.performerEn}
                               </p>
                             </div>
-                            <span className="shrink-0 text-[10.5px] font-mono opacity-75">
+                            <span className="shrink-0 text-[11px] font-mono opacity-85">
                               {tr.duration}
                             </span>
                             {isFav && (
@@ -4070,7 +4107,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         type="button"
                         onClick={handleLoadMoreArchive}
                         disabled={isLoadingLive}
-                        className="px-4 py-2 rounded-xl border border-[#e6c26e]/50 bg-[#124334] text-[#f3d485] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#195744] cursor-pointer"
+                        className="px-4 py-2 rounded-xl border border-[#e6c26e]/50 bg-[#124334] text-[#FFF0C2] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#195744] cursor-pointer"
                       >
                         {isLoadingLive && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         <span>{ui.loadMore}</span>
@@ -4085,11 +4122,11 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
       </main>
 
       {/* ===================================================================== */}
-      {/* PINNED 4-TAB BOTTOM NAVIGATION BAR                                    */}
+      {/* PINNED 4-TAB MOBILE BOTTOM NAVIGATION BAR (hidden on desktop >= 1024px) */}
       {/* ===================================================================== */}
       <nav
         aria-label="Radio Sanctuary Navigation"
-        className={`relative z-20 shrink-0 w-full border-t backdrop-blur-md pb-[env(safe-area-inset-bottom)] ${
+        className={`lg:hidden relative z-20 shrink-0 w-full border-t backdrop-blur-md pb-[env(safe-area-inset-bottom)] ${
           isDark
             ? 'bg-[#061c16]/95 border-[#cfa958]/30'
             : 'bg-[#f8f0dc]/96 border-[#a88233]/30'
@@ -4114,11 +4151,11 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                 className={`relative min-h-[50px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition-all cursor-pointer ${
                   active
                     ? isDark
-                      ? 'bg-gradient-to-b from-[#17513f] to-[#0d3327] text-[#f6d98a] shadow-[inset_0_1px_0_rgba(246,217,138,0.45)]'
+                      ? 'bg-gradient-to-b from-[#17513f] to-[#0d3327] text-[#FFF0C2] shadow-[inset_0_1px_0_rgba(246,217,138,0.45)]'
                       : 'bg-gradient-to-b from-[#eedcb4] to-[#e0c68d] text-[#10382a]'
                     : isDark
-                      ? 'text-[#a5c0b4] hover:text-[#e7d4a5]'
-                      : 'text-[#4c695d] hover:text-[#123c2d]'
+                      ? 'text-[#c2d8ce] hover:text-[#FFF0C2]'
+                      : 'text-[#1F3A2E] hover:text-[#10382a]'
                 }`}
               >
                 {active && (
@@ -4128,7 +4165,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                   />
                 )}
                 <Icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                <span className="text-[10.5px] sm:text-xs font-bold whitespace-nowrap truncate max-w-full">
+                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap truncate max-w-full">
                   {item.label}
                 </span>
               </button>

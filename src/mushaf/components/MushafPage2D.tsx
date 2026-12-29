@@ -2253,6 +2253,13 @@ export const MushafPage2D: React.FC<MushafPage2DProps> = ({
         theme={theme}
         pageNumber={pageData.pageNumber}
         surahName={isAr ? primarySurah.nameArabic : primarySurah.nameSimple}
+        centerLabelOverride={
+          pageData.verses[0]?.verseNumber === 1
+            ? isAr
+              ? `صفحة ${formatNum(pageData.pageNumber)}`
+              : `Page ${formatNum(pageData.pageNumber)}`
+            : undefined
+        }
         juzName={
           isAr ? juzInfo.nameAr : `${t.juzPrefix} ${formatNum(juzInfo.juzNumber)}`
         }

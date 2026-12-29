@@ -64,7 +64,7 @@ export const ShareDirectLinkButton: React.FC<ShareDirectLinkButtonProps> = ({
   const btnTone =
     variant === 'onDark'
       ? 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
-      : 'border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)]';
+      : 'border-[#1F3A2E]/25 bg-white/85 text-[#1F3A2E] hover:border-[#7A5208] hover:bg-white dark:border-white/20 dark:bg-white/10 dark:text-[var(--zahed-ivory)] dark:hover:bg-white/20';
 
   const copiedTone =
     variant === 'onDark'

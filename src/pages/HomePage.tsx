@@ -151,7 +151,8 @@ function incrementSharedTasbihToday(): number {
 }
 
 export const HomePage: React.FC = () => {
-  const { lang, locale, uiStrings, t, navigate } = useApp();
+  const { lang, locale, uiStrings, t, navigate, theme } = useApp();
+  const isDark = theme === 'dark';
   const { settings, getPublishedHomePage } = useCms();
   const isAr = lang === 'ar';
 
@@ -498,14 +499,14 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* Interactive Card A: Upgraded Emerald-Gold 33-Bead Misbaha & Worship Sanctuary Card */}
-          <div className="lg:col-span-4 rounded-2xl border-2 border-[#cfa958]/55 bg-[radial-gradient(ellipse_at_top,_#164b3a_0%,_#0a2b22_62%,_#061a14_100%)] text-[#f5ecd6] p-5 flex flex-col justify-between gap-3.5 shadow-[0_14px_32px_rgba(0,0,0,0.28)]">
+          {/* Interactive Card A: Theme-Aware 33-Bead Misbaha & Worship Sanctuary Card */}
+          <div className="lg:col-span-4 rounded-2xl border-2 border-[#C8A24A]/65 bg-[#F7F2E4] text-[#1F3A2E] dark:border-[#cfa958]/55 dark:bg-[#0A2B22] dark:bg-[radial-gradient(ellipse_at_top,_#164b3a_0%,_#0a2b22_62%,_#061a14_100%)] dark:text-[#f5ecd6] p-5 flex flex-col justify-between gap-3.5 shadow-sm dark:shadow-[0_14px_32px_rgba(0,0,0,0.28)]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-[#f3d485] inline-flex items-center gap-1.5">
+              <span className="text-xs font-extrabold text-[#7A5208] dark:text-[#f3d485] inline-flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5" />
                 <span>{isAr ? 'ورد التسابيح والسبحة' : 'Daily Tasbih & Misbaha'}</span>
               </span>
-              <span className="text-[11px] font-bold text-[#e5d8b8]/85 tabular-nums">
+              <span className="text-[11px] font-bold text-[#1F3A2E] dark:text-[#e5d8b8]/90 tabular-nums">
                 {isAr
                   ? `اليوم: ${formatDigits(progress.tasbihToday, true)}`
                   : `Today: ${progress.tasbihToday}`}
@@ -521,7 +522,7 @@ export const HomePage: React.FC = () => {
                 className="relative w-36 h-36 flex items-center justify-center cursor-pointer select-none active:scale-[0.97] transition-transform focus:outline-none"
                 aria-label={isAr ? activeTasbih.ar : activeTasbih.en}
               >
-                <svg viewBox="0 0 160 160" className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]">
+                <svg viewBox="0 0 160 160" className="w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.2)] dark:drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]">
                   <defs>
                     <radialGradient id="home-bead-em" cx="35%" cy="30%" r="68%">
                       <stop offset="0%" stopColor="#56c78d" />
@@ -534,8 +535,8 @@ export const HomePage: React.FC = () => {
                       <stop offset="100%" stopColor="#b89347" />
                     </radialGradient>
                   </defs>
-                  <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(229,193,106,0.35)" strokeWidth="1.2" />
-                  <circle cx="80" cy="80" r="48" fill="#08261e" stroke="#d8b464" strokeWidth="2" />
+                  <circle cx="80" cy="80" r="66" fill="none" stroke={isDark ? 'rgba(229,193,106,0.35)' : 'rgba(156,121,56,0.45)'} strokeWidth="1.2" />
+                  <circle cx="80" cy="80" r="48" fill={isDark ? '#08261e' : '#FAF7F0'} stroke={isDark ? '#d8b464' : '#9C7938'} strokeWidth="2" />
                   {Array.from({ length: 33 }).map((_, idx) => {
                     const ang = ((idx / 33) * 360 - 90) * (Math.PI / 180);
                     const cx = 80 + 66 * Math.cos(ang);
@@ -556,10 +557,10 @@ export const HomePage: React.FC = () => {
                   })}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4">
-                  <span className="font-editorial text-3xl font-extrabold tabular-nums text-[#f7e1a0] leading-none">
+                  <span className="font-editorial text-3xl font-extrabold tabular-nums text-[#1F3A2E] dark:text-[#f7e1a0] leading-none">
                     {formatDigits(miniCount, isAr)}
                   </span>
-                  <span className="text-[11px] font-bold text-[#e9dec2] mt-1 leading-tight line-clamp-1">
+                  <span className="text-[11px] font-bold text-[#1F3A2E] dark:text-[#e9dec2] mt-1 leading-tight line-clamp-1">
                     {isAr ? activeTasbih.ar : activeTasbih.en}
                   </span>
                 </div>
@@ -574,10 +575,10 @@ export const HomePage: React.FC = () => {
                       setTasbihIdx(idx);
                       setMiniCount(0);
                     }}
-                    className={`min-h-[28px] px-2 rounded-lg text-[10.5px] font-bold cursor-pointer transition-colors ${
+                    className={`min-h-[28px] px-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
                       tasbihIdx === idx
-                        ? 'bg-gradient-to-b from-[#eed186] to-[#be9238] text-[#0c2b21]'
-                        : 'bg-[#0f392d] border border-[#cfa958]/25 text-[#e6dcc4] hover:border-[#cfa958]/60'
+                        ? 'bg-[#1F3A2E] text-[#F7F2E4] dark:bg-gradient-to-b dark:from-[#eed186] dark:to-[#be9238] dark:text-[#0c2b21]'
+                        : 'bg-[#EFE7D3] border border-[#C8A24A]/50 text-[#1F3A2E] hover:border-[#7A5208] dark:bg-[#0f392d] dark:border-[#cfa958]/25 dark:text-[#e6dcc4] dark:hover:border-[#cfa958]/60'
                     }`}
                   >
                     {isAr ? phrase.ar : phrase.en}
@@ -602,18 +603,18 @@ export const HomePage: React.FC = () => {
                   key={item.branch}
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: item.branch })}
-                  className="py-1.5 px-1.5 rounded-xl border border-[#cfa958]/35 bg-[#0f392d]/90 hover:bg-[#17503e] text-[#f5dfa0] text-[11px] font-extrabold text-center cursor-pointer transition-colors"
+                  className="py-1.5 px-1.5 rounded-xl border border-[#C8A24A]/55 bg-[#EFE7D3] hover:bg-[#E5D9BD] text-[#1F3A2E] dark:border-[#cfa958]/35 dark:bg-[#0f392d]/90 dark:hover:bg-[#17503e] dark:text-[#f5dfa0] text-[11px] font-extrabold text-center cursor-pointer transition-colors"
                 >
                   {isAr ? item.ar : item.en}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#cfa958]/25 text-xs">
+            <div className="flex items-center justify-between pt-2 border-t border-[#C8A24A]/35 dark:border-[#cfa958]/25 text-xs">
               <button
                 type="button"
                 onClick={() => setMiniCount(0)}
-                className="inline-flex items-center gap-1 text-[#dfd4b8]/80 hover:text-[#f7e1a0] cursor-pointer"
+                className="inline-flex items-center gap-1 text-[#354E43] hover:text-[#1F3A2E] dark:text-[#dfd4b8]/85 dark:hover:text-[#f7e1a0] cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{isAr ? 'تصفير' : 'Reset'}</span>
@@ -621,7 +622,7 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })}
-                className="inline-flex items-center gap-1 font-extrabold text-[#f3d485] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 font-extrabold text-[#7A5208] dark:text-[#f3d485] hover:underline cursor-pointer"
               >
                 <span>{isAr ? 'افتح السبحة الكاملة' : 'Open Full Misbaha'}</span>
                 <DirArrow className="w-3.5 h-3.5" />

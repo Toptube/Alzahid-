@@ -2270,7 +2270,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                   key={st.id}
                   type="button"
                   onClick={() => navigate({ view: 'encyclopedia', slug: 'buds', branchId: 'yalla-nalab' })}
-                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border border-amber-400/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-white shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
+                  className="group relative overflow-hidden min-h-[44px] px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border border-[#C8A24A] bg-[#F7F2E4] bg-gradient-to-r from-[#F7F2E4] via-[#E9F5EE] to-[#F8EBD0] text-[#1F3A2E] dark:border-amber-400/80 dark:bg-[#0F3D30] dark:bg-gradient-to-r dark:from-emerald-800 dark:via-teal-800 dark:to-amber-700 dark:text-[#FAF6EE] shadow-xs hover:shadow-md hover:border-[#2D5A27] dark:hover:border-[var(--zahed-gold)] hover:scale-[1.02] active:scale-[0.98] transition-all inline-flex items-center justify-start gap-1.5 text-start leading-snug cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
@@ -2278,7 +2278,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                   >
                     🎮
                   </span>
-                  <span className="min-w-0 drop-shadow-xs">{getShortLabel(st.id)}</span>
+                  <span className="min-w-0">{getShortLabel(st.id)}</span>
                 </button>
               );
             }

@@ -144,11 +144,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     }
   };
 
-  const sidebarTitle = isAr ? 'تحميل تطبيق الزاهد' : 'Download Al-Zahid App';
+  const sidebarTitle = isAr ? 'تحميل وتثبيت تطبيق الزاهد' : 'Install Al-Zahid App';
   const sidebarSub = isAr
-    ? 'أندرويد • ويندوز • لينكس • آيفون وآيباد'
-    : 'Android • Windows • Linux • iOS';
-  const footerLabel = isAr ? 'تحميل التطبيق (لكل الأجهزة)' : 'Download App (All Devices)';
+    ? 'أندرويد · ويندوز · لينكس — تحميل ملفات | آيفون وآيباد — إضافة إلى الشاشة الرئيسية'
+    : 'Android · Windows · Linux — Downloads | iOS — Add to Home Screen';
+  const footerLabel = isAr
+    ? 'تحميل التطبيق (أندرويد · ويندوز · لينكس) أو إضافة للآيفون'
+    : 'Download App (Android · Windows · Linux) or Add on iOS';
 
   const tabs: Array<{
     id: DownloadPlatformTab;
@@ -189,13 +191,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={openDownloadModal}
         aria-label={
           isAr
-            ? 'تحميل تطبيق الزاهد (أندرويد، ويندوز، لينكس، آيفون)'
-            : 'Download Al-Zahid App (Android, Windows, Linux, iOS)'
+            ? 'أندرويد · ويندوز · لينكس — تحميل ملفات | آيفون وآيباد — إضافة إلى الشاشة الرئيسية'
+            : 'Android · Windows · Linux — Download files | iPhone & iPad — Add to Home Screen'
         }
         title={
           isAr
-            ? 'تحميل التطبيق (أندرويد • ويندوز • لينكس • آيفون)'
-            : 'Download App (Android • Windows • Linux • iOS)'
+            ? 'أندرويد · ويندوز · لينكس — تحميل ملفات | آيفون وآيباد — إضافة إلى الشاشة الرئيسية'
+            : 'Android · Windows · Linux — Download files | iPhone & iPad — Add to Home Screen'
         }
         className={
           variant === 'header'
@@ -224,7 +226,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={isAr ? 'تحميل تطبيق الزاهد لجميع الأجهزة' : 'Download Al-Zahid App'}
+            aria-label={isAr ? 'تثبيت تطبيق الزاهد على جهازك' : 'Install Al-Zahid App'}
             className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-4"
             onClick={() => setShowModal(false)}
           >
@@ -240,12 +242,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-editorial text-base font-bold leading-tight">
-                      {isAr ? 'تحميل تطبيق «الزاهد» لجميع الأجهزة' : 'Download Al-Zahid for All Devices'}
+                      {isAr ? 'تثبيت تطبيق «الزاهد» على جهازك' : 'Install Al-Zahid on Your Device'}
                     </h3>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    <p className="text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
                       {isAr
-                        ? 'اختر نوع جهازك للتحميل المباشر والتثبيت'
-                        : 'Select your device platform for direct download'}
+                        ? 'أندرويد · ويندوز · لينكس — تحميل ملفات | آيفون وآيباد — إضافة إلى الشاشة الرئيسية'
+                        : 'Android · Windows · Linux — Direct downloads | iPhone & iPad — Add to Home Screen'}
                     </p>
                   </div>
                 </div>
@@ -284,21 +286,42 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               {/* TAB 1: ANDROID & ANDROID TABLETS */}
               {selectedTab === 'android' && (
                 <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3.5 space-y-3">
+                  <p className="text-xs font-bold text-[var(--text-primary)] leading-relaxed">
+                    {isAr
+                      ? 'نفس الوظائف الأساسية للويب، مع ٤ مزايا حصرية لتطبيق الأندرويد:'
+                      : 'Same core features as Web, plus 4 Android-exclusive capabilities:'}
+                  </p>
                   <ul className="text-xs text-[var(--text-secondary)] space-y-1.5 leading-relaxed">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <span>
                         {isAr
-                          ? 'يعمل على جميع هواتف أندرويد وأجهزة التابلت (سامسونج وهواوي ولينوفو وشاومي).'
-                          : 'Works natively on all Android phones and Android tablets.'}
+                          ? '١) الدخول بالبصمة البيومترية لحماية حسابك وإعداداتك.'
+                          : '1) Biometric fingerprint sign-in protection.'}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <span>
                         {isAr
-                          ? 'أذان وإقامة وأذكار أوفلاين + استمرار القرآن بالخلفية + جوهرة الزاهد فوق التطبيقات.'
-                          : 'Offline Adhan & Adhkar + Background Quran + Floating Al-Zahid Jewel.'}
+                          ? '٢) الخدمة الخلفية المستمرة للأذان والإقامة وأذكار الصباح والمساء أوفلاين واستمرار القرآن بالخلفية.'
+                          : '2) Persistent foreground/background service for offline Adhan, Adhkar, and continuous Quran playback.'}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        {isAr
+                          ? '٣) المصحف العائم فوق التطبيقات للقراءة والاستماع أثناء استخدام الهاتف.'
+                          : '3) Floating Mushaf overlay above other apps.'}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        {isAr
+                          ? '٤) جوهرة الزاهد العائمة فوق التطبيقات (السبحة والمصحف والراديو والتنبيهات من أي شاشة).'
+                          : '4) Al-Zahid Floating Jewel system overlay across all apps.'}
                       </span>
                     </li>
                   </ul>
@@ -446,10 +469,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               {/* TAB 4: IPHONE & IPAD (iOS / iPadOS) */}
               {selectedTab === 'ios' && (
                 <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3.5 space-y-3">
+                  <div className="rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] px-3 py-2 text-[11px] font-bold text-[var(--text-primary)]">
+                    {isAr
+                      ? 'آيفون وآيباد — إضافة إلى الشاشة الرئيسية (بدون ملف تحميل)'
+                      : 'iPhone & iPad — Add to Home Screen (No installer file)'}
+                  </div>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     {isAr
-                      ? 'لأن شركة أبل تمنع تثبيت التطبيقات من خارج متجرها الرسمي، يمكنك تثبيت «الزاهد» على الآيفون والآيباد مجاناً وبأيقونة مستقلة على الشاشة الرئيسية خلال ثوانٍ:'
-                      : 'Because Apple restricts direct file installs outside the App Store, install Al-Zahid on iPhone & iPad directly via Safari in seconds:'}
+                      ? 'لأن شركة أبل تمنع تثبيت التطبيقات من خارج متجرها الرسمي، يمكنك إضافة «الزاهد» إلى الشاشة الرئيسية للآيفون والآيباد مجاناً عبر سفاري خلال ثوانٍ:'
+                      : 'Because Apple restricts direct file installs outside the App Store, add Al-Zahid to your iPhone or iPad Home Screen via Safari in seconds:'}
                   </p>
                   <ol className="text-xs sm:text-sm text-[var(--text-primary)] space-y-2.5 leading-relaxed list-decimal ps-5">
                     <li>
@@ -482,6 +510,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                         : 'The app icon will appear on your Home Screen and run full-screen.'}
                     </li>
                   </ol>
+                </div>
+              )}
+
+              {/* Honest Web Adhan Background Limitation Notice */}
+              {!inNativeApk && (
+                <div className="rounded-xl border border-amber-600/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-[var(--text-primary)] leading-relaxed">
+                  <strong>{isAr ? 'ملاحظة مهمة لمستخدمي المتصفح (الويب): ' : 'Important Web Browser Note: '}</strong>
+                  {isAr
+                    ? 'تمنع المتصفحات تشغيل صوت الأذان تلقائياً عند إغلاق التبويب أو المتصفح بالكامل. لضمان الأذان التلقائي بدون إنترنت والعمل في الخلفية، نوصي بتثبيت تطبيق الأندرويد (أو تصدير مواقيت ٣٠ يوماً لتقويم جهازك).'
+                    : 'Web browsers restrict automatic Adhan audio once the tab or browser is closed. For reliable offline background Adhan, install the Android app or export 30-day prayer times to your device calendar.'}
                 </div>
               )}
 

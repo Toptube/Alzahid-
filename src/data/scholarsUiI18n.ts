@@ -160,11 +160,11 @@ export const SCHOLARS_UI_I18N: Record<AppLocale, ScholarsUiStrings> = {
     sectionKicker: 'Biblioteca Académica Verificada · Estándar Al-Azhar',
     sectionTitle: 'Biblioteca de Grandes Sabios',
     sectionSubtitle:
-      '15 enciclopedias completas con volúmenes, clasificaciones y pruebas verificadas según la metodología equilibrada de Al-Azhar — diseñada para seguir creciendo.',
+      '19 enciclopedias completas con volúmenes, clasificaciones y pruebas verificadas según la metodología equilibrada de Al-Azhar — diseñada para seguir creciendo.',
     azharSealTitle: 'Alineada con Al-Azhar Al-Sharif y Dar al-Ifta',
     azharSealBody:
       'Todos los capítulos y resúmenes legales siguen la metodología sunita equilibrada de Al-Azhar con fuentes verificadas. Las consultas personales específicas deben confirmarse con muftís cualificados.',
-    extensibleNote: '15 enciclopedias completas · Ampliable con más sabios en el futuro',
+    extensibleNote: '19 enciclopedias completas · Ampliable con más sabios en el futuro',
     searchDirectoryPlaceholder: 'Buscar por sabio, obra o tema...',
     searchScholarPlaceholder: 'Buscar en volúmenes y capítulos...',
     allCategories: 'Todos',

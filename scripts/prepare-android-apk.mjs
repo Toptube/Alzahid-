@@ -461,7 +461,7 @@ public class ZahedBackgroundAudioService extends Service {
     private int tasbihTotal = 0;
     private int tasbihDhikrIdx = 0;
     private boolean tasbihHeartMode = true;
-    private int tasbihBeadStyleIdx = 0; // 0 = emerald, 1 = amber, 2 = ruby
+    private int tasbihBeadStyleIdx = 0; // 0 = emerald, 1 = amber, 2 = ruby, 3 = sapphire, 4 = oud, 5 = amethyst
     private TextView tasbihDhikrView;
     private TextView tasbihCountView;
     private TextView tasbihTotalView;
@@ -1584,7 +1584,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** NATIVE FLOATING TASBIH OVERLAY — 1:1 Parity with Web: ECG Heartbeat Monitor + Lub-Dub Sound & Interactive 3D Gemstone Misbaha Beads! */
+    /** NATIVE FLOATING TASBIH OVERLAY — Core Feature Parity with Web: ECG Heartbeat Monitor + Lub-Dub Sound & Interactive 3D Gemstone Misbaha Beads (6 unified materials). */
     private void openNativeTasbihCard() {
         if (windowManager == null) return;
         mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
@@ -1595,7 +1595,7 @@ public class ZahedBackgroundAudioService extends Service {
         tasbihTotal = prefs.getInt("native_tasbih_total", 0);
         tasbihDhikrIdx = prefs.getInt("native_tasbih_dhikr_idx", 0) % TASBIH_DHIKR_LIST.length;
         tasbihHeartMode = prefs.getBoolean("native_tasbih_heart_mode", true);
-        tasbihBeadStyleIdx = prefs.getInt("native_tasbih_bead_style", 0) % 3;
+        tasbihBeadStyleIdx = Math.abs(prefs.getInt("native_tasbih_bead_style", 0)) % 6;
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -1743,10 +1743,10 @@ public class ZahedBackgroundAudioService extends Service {
         tasbihMainBtnView = stageBox;
         card.addView(stageBox);
 
-        // Bead Gemstone Swatch Selector (visible in Beads Mode — matching Web: زمرد / كهرمان / عقيق)
+        // 6 Unified Gemstone & Wood Swatches (2 rows x 3 chips — identical across Web & Android)
         tasbihBeadSwatchesRow = new LinearLayout(this);
-        tasbihBeadSwatchesRow.setOrientation(LinearLayout.HORIZONTAL);
-        tasbihBeadSwatchesRow.setGravity(Gravity.CENTER);
+        tasbihBeadSwatchesRow.setOrientation(LinearLayout.VERTICAL);
+        tasbihBeadSwatchesRow.setGravity(Gravity.CENTER_HORIZONTAL);
         tasbihBeadSwatchesRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1755,33 +1755,47 @@ public class ZahedBackgroundAudioService extends Service {
         swLp.bottomMargin = dp(8);
         tasbihBeadSwatchesRow.setLayoutParams(swLp);
 
-        String[] gemNames = new String[]{ "زمرد", "كهرمان", "عقيق" };
-        String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48" };
-        for (int g = 0; g < gemNames.length; g++) {
-            final int gIdx = g;
-            TextView chip = new TextView(this);
-            chip.setText("● " + gemNames[g]);
-            chip.setTextSize(10.5f);
-            chip.setTypeface(null, Typeface.BOLD);
-            chip.setTextColor(Color.parseColor("#FAF6EE"));
-            chip.setPadding(dp(9), dp(4), dp(9), dp(4));
-            GradientDrawable cBg = new GradientDrawable();
-            cBg.setCornerRadius(dp(99));
-            cBg.setColor(Color.parseColor("#1FFFFFFF"));
-            cBg.setStroke(dp(1), Color.parseColor(gemColors[g]));
-            chip.setBackground(cBg);
-            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+        String[] gemNames = new String[]{ "زمرد", "كهرمان", "عقيق", "ياقوت أزرق", "عود", "جمشت" };
+        String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48", "#2563EB", "#92400E", "#9333EA" };
+        for (int row = 0; row < 2; row++) {
+            LinearLayout rowBox = new LinearLayout(this);
+            rowBox.setOrientation(LinearLayout.HORIZONTAL);
+            rowBox.setGravity(Gravity.CENTER);
+            rowBox.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             );
-            cLp.setMargins(dp(4), 0, dp(4), 0);
-            chip.setLayoutParams(cLp);
-            chip.setOnClickListener(v -> {
-                tasbihBeadStyleIdx = gIdx;
-                getPrefs().edit().putInt("native_tasbih_bead_style", gIdx).commit();
-                updateNativeTasbihUi();
-            });
-            tasbihBeadSwatchesRow.addView(chip);
+            if (row == 0) rowLp.bottomMargin = dp(5);
+            rowBox.setLayoutParams(rowLp);
+
+            for (int col = 0; col < 3; col++) {
+                final int gIdx = row * 3 + col;
+                TextView chip = new TextView(this);
+                chip.setText("● " + gemNames[gIdx]);
+                chip.setTextSize(11f);
+                chip.setTypeface(null, Typeface.BOLD);
+                chip.setTextColor(Color.parseColor("#FAF6EE"));
+                chip.setPadding(dp(8), dp(4), dp(8), dp(4));
+                GradientDrawable cBg = new GradientDrawable();
+                cBg.setCornerRadius(dp(99));
+                cBg.setColor(Color.parseColor("#1FFFFFFF"));
+                cBg.setStroke(dp(1), Color.parseColor(gemColors[gIdx]));
+                chip.setBackground(cBg);
+                LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                cLp.setMargins(dp(3), 0, dp(3), 0);
+                chip.setLayoutParams(cLp);
+                chip.setOnClickListener(v -> {
+                    tasbihBeadStyleIdx = gIdx;
+                    getPrefs().edit().putInt("native_tasbih_bead_style", gIdx).commit();
+                    updateNativeTasbihUi();
+                });
+                rowBox.addView(chip);
+            }
+            tasbihBeadSwatchesRow.addView(rowBox);
         }
         card.addView(tasbihBeadSwatchesRow);
 
@@ -1835,15 +1849,23 @@ public class ZahedBackgroundAudioService extends Service {
         }
         if (tasbihBeadSwatchesRow != null) {
             tasbihBeadSwatchesRow.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
-            String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48" };
-            for (int i = 0; i < tasbihBeadSwatchesRow.getChildCount(); i++) {
-                View child = tasbihBeadSwatchesRow.getChildAt(i);
-                GradientDrawable cBg = new GradientDrawable();
-                cBg.setCornerRadius(dp(99));
-                boolean active = i == tasbihBeadStyleIdx;
-                cBg.setColor(Color.parseColor(active ? "#44D4AF37" : "#16FFFFFF"));
-                cBg.setStroke(dp(active ? 2 : 1), Color.parseColor(active ? "#FDE68A" : gemColors[i % gemColors.length]));
-                child.setBackground(cBg);
+            String[] gemColors = new String[]{ "#10B981", "#F59E0B", "#E11D48", "#2563EB", "#92400E", "#9333EA" };
+            int flatIdx = 0;
+            for (int r = 0; r < tasbihBeadSwatchesRow.getChildCount(); r++) {
+                View rowView = tasbihBeadSwatchesRow.getChildAt(r);
+                if (rowView instanceof LinearLayout) {
+                    LinearLayout rowLayout = (LinearLayout) rowView;
+                    for (int c = 0; c < rowLayout.getChildCount(); c++) {
+                        View chip = rowLayout.getChildAt(c);
+                        GradientDrawable cBg = new GradientDrawable();
+                        cBg.setCornerRadius(dp(99));
+                        boolean active = flatIdx == tasbihBeadStyleIdx;
+                        cBg.setColor(Color.parseColor(active ? "#44D4AF37" : "#16FFFFFF"));
+                        cBg.setStroke(dp(active ? 2 : 1), Color.parseColor(active ? "#FDE68A" : gemColors[flatIdx % gemColors.length]));
+                        chip.setBackground(cBg);
+                        flatIdx++;
+                    }
+                }
             }
         }
         if (tasbihModeHeartTab != null) {
@@ -3532,7 +3554,7 @@ public class ZahedBackgroundAudioService extends Service {
         addMenuItem(card, "مواقيت الصلاة والأذان", "/adhkar/prayer");
         addMenuItem(card, "إذاعة القرآن والتلاوة", "/audio");
         addMenuItem(card, "يومك الإيماني والورد اليومي", "/__daily-faith");
-        addMenuItem(card, "إعدادات الأذان والأذونات", "/__permissions");
+        addMenuItem(card, "إعدادات الأذان وأذونات الجوهرة", "/__permissions");
 
         TextView hideBtn = new TextView(this);
         hideBtn.setText("إخفاء الجوهرة مؤقتاً (تعود عند فتح التطبيق)");
@@ -3973,7 +3995,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** Interactive 3D Gemstone Misbaha Bead Arc View (1:1 Parity with Web Floating Jewel Beads Mode) */
+    /** Interactive 3D Gemstone Misbaha Bead Arc View (Core Feature Parity with Web Floating Jewel Beads Mode — 6 unified materials) */
     private class NativeBeadsArcView extends View {
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4003,20 +4025,20 @@ public class ZahedBackgroundAudioService extends Service {
             textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
             textPaint.setTextAlign(Paint.Align.CENTER);
             subPaint.setColor(Color.parseColor("#D9CEB8"));
-            subPaint.setTextSize(dp(10));
+            subPaint.setTextSize(dp(11));
             subPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             subPaint.setTextAlign(Paint.Align.CENTER);
         }
 
         void setBeadState(int c, int sIdx) {
             this.countVal = c;
-            this.styleIdx = Math.abs(sIdx) % 3;
+            this.styleIdx = Math.abs(sIdx) % 6;
             invalidate();
         }
 
         void advanceBead(int c, int sIdx) {
             this.countVal = c;
-            this.styleIdx = Math.abs(sIdx) % 3;
+            this.styleIdx = Math.abs(sIdx) % 6;
             if (slideAnim != null) slideAnim.cancel();
             slideAnim = ValueAnimator.ofFloat(1f, 0f);
             slideAnim.setDuration(240L);
@@ -4049,10 +4071,14 @@ public class ZahedBackgroundAudioService extends Service {
             cordPath.quadTo(cx, cy, xEnd, yEnd);
             canvas.drawPath(cordPath, cordPaint);
 
-            // Gemstone palette (0=Emerald, 1=Amber, 2=Ruby)
-            int lightCol = styleIdx == 1 ? Color.parseColor("#FDE68A") : (styleIdx == 2 ? Color.parseColor("#FDA4AF") : Color.parseColor("#6EE7B7"));
-            int midCol = styleIdx == 1 ? Color.parseColor("#D97706") : (styleIdx == 2 ? Color.parseColor("#BE123C") : Color.parseColor("#059669"));
-            int darkCol = styleIdx == 1 ? Color.parseColor("#78350F") : (styleIdx == 2 ? Color.parseColor("#4C0519") : Color.parseColor("#022C22"));
+            // 6 Canonical Bead Materials (0=Emerald, 1=Amber, 2=Ruby, 3=Sapphire, 4=Oud, 5=Amethyst)
+            String[] lightCols = new String[]{ "#6EE7B7", "#FDE68A", "#FDA4AF", "#93C5FD", "#D6B28C", "#D8B4FE" };
+            String[] midCols   = new String[]{ "#059669", "#D97706", "#BE123C", "#1D4ED8", "#7C4A22", "#7E22CE" };
+            String[] darkCols  = new String[]{ "#022C22", "#78350F", "#4C0519", "#172554", "#2E180A", "#3B0764" };
+            int safeIdx = Math.abs(styleIdx) % 6;
+            int lightCol = Color.parseColor(lightCols[safeIdx]);
+            int midCol   = Color.parseColor(midCols[safeIdx]);
+            int darkCol  = Color.parseColor(darkCols[safeIdx]);
 
             int beads = 9;
             for (int i = 0; i < beads; i++) {
@@ -4357,6 +4383,71 @@ public class ZahedNativePlugin extends Plugin {
             .putString("native_radio_fav_stations_json", stationsJson)
             .commit();
         call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** Unified Web → Android preferences sync (shared key map: Mushaf, Tasbih, 6 Bead Materials, Jewel, Theme). */
+    @PluginMethod
+    public void syncAllNativePrefs(PluginCall call) {
+        SharedPreferences.Editor ed = getPrefs().edit();
+        if (call.hasOption("mushafSurah")) {
+            int s = call.getInt("mushafSurah", 1);
+            if (s >= 1 && s <= 114) ed.putInt("native_mushaf_surah", s);
+        }
+        if (call.hasOption("mushafFontSp")) {
+            int f = call.getInt("mushafFontSp", 20);
+            ed.putInt("native_mushaf_font_sp", Math.max(16, Math.min(32, f)));
+        }
+        if (call.hasOption("mushafNightMode")) {
+            ed.putBoolean("native_mushaf_night", Boolean.TRUE.equals(call.getBoolean("mushafNightMode", false)));
+        }
+        if (call.hasOption("tasbihCount")) {
+            ed.putInt("native_tasbih_count", Math.max(0, call.getInt("tasbihCount", 0)));
+        }
+        if (call.hasOption("tasbihTotal")) {
+            ed.putInt("native_tasbih_total", Math.max(0, call.getInt("tasbihTotal", 0)));
+        }
+        if (call.hasOption("tasbihDhikrIdx")) {
+            ed.putInt("native_tasbih_dhikr_idx", Math.max(0, call.getInt("tasbihDhikrIdx", 0)) % 6);
+        }
+        if (call.hasOption("tasbihHeartMode")) {
+            ed.putBoolean("native_tasbih_heart_mode", Boolean.TRUE.equals(call.getBoolean("tasbihHeartMode", true)));
+        }
+        if (call.hasOption("tasbihBeadStyleIdx")) {
+            ed.putInt("native_tasbih_bead_style", Math.abs(call.getInt("tasbihBeadStyleIdx", 0)) % 6);
+        }
+        if (call.hasOption("jewelOnLeft")) {
+            ed.putBoolean("jewel_on_left", Boolean.TRUE.equals(call.getBoolean("jewelOnLeft", false)));
+        }
+        if (call.hasOption("jewelYRatio")) {
+            float yr = call.getFloat("jewelYRatio", 0.72f);
+            ed.putFloat("jewel_y_ratio", Math.max(0.08f, Math.min(0.88f, yr)));
+        }
+        if (call.hasOption("darkMode")) {
+            ed.putBoolean("native_theme_dark", Boolean.TRUE.equals(call.getBoolean("darkMode", false)));
+        }
+        ed.commit();
+        ZahedBackgroundAudioService.reloadConfigFromPrefs();
+        call.resolve(new JSObject().put("ok", true));
+    }
+
+    /** Unified Android → Web preferences read (bidirectional hydration on WebView mount / resume). */
+    @PluginMethod
+    public void readAllNativePrefs(PluginCall call) {
+        SharedPreferences p = getPrefs();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        if (p.contains("native_mushaf_surah")) ret.put("mushafSurah", p.getInt("native_mushaf_surah", 1));
+        if (p.contains("native_mushaf_font_sp")) ret.put("mushafFontSp", p.getInt("native_mushaf_font_sp", 20));
+        if (p.contains("native_mushaf_night")) ret.put("mushafNightMode", p.getBoolean("native_mushaf_night", false));
+        if (p.contains("native_tasbih_count")) ret.put("tasbihCount", p.getInt("native_tasbih_count", 0));
+        if (p.contains("native_tasbih_total")) ret.put("tasbihTotal", p.getInt("native_tasbih_total", 0));
+        if (p.contains("native_tasbih_dhikr_idx")) ret.put("tasbihDhikrIdx", p.getInt("native_tasbih_dhikr_idx", 0));
+        if (p.contains("native_tasbih_heart_mode")) ret.put("tasbihHeartMode", p.getBoolean("native_tasbih_heart_mode", true));
+        if (p.contains("native_tasbih_bead_style")) ret.put("tasbihBeadStyleIdx", Math.abs(p.getInt("native_tasbih_bead_style", 0)) % 6);
+        if (p.contains("jewel_on_left")) ret.put("jewelOnLeft", p.getBoolean("jewel_on_left", false));
+        if (p.contains("jewel_y_ratio")) ret.put("jewelYRatio", p.getFloat("jewel_y_ratio", 0.72f));
+        if (p.contains("native_theme_dark")) ret.put("darkMode", p.getBoolean("native_theme_dark", false));
+        call.resolve(ret);
     }
 
     /** Downloads a signed APK update in-app and launches Android's native in-place package installer dialog. */

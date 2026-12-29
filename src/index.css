@@ -13,7 +13,7 @@
   --zahed-petrol-hover: #0d2e37;
   --zahed-midnight: #102a3a;
   --zahed-olive: #68734b;
-  --zahed-olive-soft: #87906a;
+  --zahed-olive-soft: #aab28e;
   --zahed-sand: #d8c6a5;
   --zahed-ivory: #f4efe4;
   --zahed-gold: #c6a15b;
@@ -79,7 +79,7 @@
   --border-hairline: rgba(216, 198, 165, 0.14);
   --border-strong: rgba(216, 198, 165, 0.28);
   --accent-primary: #c6a15b;
-  --accent-secondary: #87906a;
+  --accent-secondary: #aab28e;
   --accent-gold: #c6a15b;
   --accent-gold-line: rgba(198, 161, 91, 0.35);
   --focus-ring: #c6a15b;
@@ -195,25 +195,24 @@ html.dark[data-reading-scale="senior"] {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
-}
+  /* Unified Editorial Display Typography (inside @layer base so utilities like leading-[...] always win) */
+  .font-editorial {
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
 
-/* Unified Editorial Display Typography (harmonious with body font across all 8 languages) */
-.font-editorial {
-  text-wrap: balance;
-  letter-spacing: -0.01em;
-}
+  html[dir="rtl"] .font-editorial,
+  html[lang="ar"] .font-editorial {
+    font-family: var(--font-display-ar);
+    line-height: 1.55;
+    letter-spacing: 0;
+  }
 
-html[dir="rtl"] .font-editorial,
-html[lang="ar"] .font-editorial {
-  font-family: var(--font-display-ar);
-  line-height: 1.38;
-  letter-spacing: 0;
-}
-
-html[dir="ltr"] .font-editorial,
-html:not([lang="ar"]) .font-editorial {
-  font-family: var(--font-display-en);
-  line-height: 1.24;
+  html[dir="ltr"] .font-editorial,
+  html:not([lang="ar"]) .font-editorial {
+    font-family: var(--font-display-en);
+    line-height: 1.32;
+  }
 }
 
 /* Authentic Classical Naskh / Quranic & Hadith Arabic Typography */

@@ -546,7 +546,7 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                   <ShieldCheck className="w-4 h-4 text-[#7A5208] dark:text-[#F0D27A] shrink-0" />
                   <span>{nf.fiqhMadhhabHeading}</span>
                 </div>
-                <p className="text-[16px] sm:text-[17px] text-[var(--text-primary)] leading-[1.8]">
+                <p className="text-[18px] text-[var(--text-primary)] leading-[1.8]">
                   {isAr ? activeEntry.chapter.madhhabNoteAr : activeEntry.chapter.madhhabNoteEn}
                 </p>
               </div>
@@ -556,7 +556,7 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                   <Lightbulb className="w-4 h-4 shrink-0" />
                   <span>{nf.fiqhPracticalHeading}</span>
                 </div>
-                <p className="text-[16px] sm:text-[17px] text-[var(--text-primary)] leading-[1.8]">
+                <p className="text-[18px] text-[var(--text-primary)] leading-[1.8]">
                   {isAr ? activeEntry.chapter.practicalTipAr : activeEntry.chapter.practicalTipEn}
                 </p>
               </div>

@@ -603,4 +603,5 @@ export type AppRoute =
   | { view: 'methodology'; tab?: MethodologyTab }
   | { view: 'search'; query?: string }
   | { view: 'account'; tab?: AccountTab }
-  | { view: 'admin'; tab?: AdminTab };
+  | { view: 'admin'; tab?: AdminTab }
+  | { view: 'not_found'; attemptedPath: string };

@@ -1391,7 +1391,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
             {activeChapter.title[locale] ||
               (isAr ? activeChapter.title.ar : activeChapter.title.en)}
           </h2>
-          <p className="text-[17px] sm:text-[18px] text-[var(--text-secondary)] leading-[1.8]">
+          <p className="text-[18px] text-[var(--text-secondary)] leading-[1.8]">
             {isAr
               ? activeChapter.subtitleAr
               : activeChapter.summaryByLocale[locale] || activeChapter.subtitleEn}
@@ -1423,7 +1423,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                   ﴿{q.arabicText}﴾
                 </div>
                 {!isAr && (
-                  <p className="text-[16px] text-[var(--text-secondary)] italic leading-[1.8]">
+                  <p className="text-[18px] text-[var(--text-secondary)] italic leading-[1.8]">
                     “{q.translationEn}”
                   </p>
                 )}
@@ -1493,7 +1493,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
               className={
                 isAr
                   ? 'font-editorial text-[18px] leading-[1.85] text-[var(--text-primary)]'
-                  : 'text-[17px] sm:text-[18px] leading-[1.8] text-[var(--text-primary)]'
+                  : 'text-[18px] leading-[1.8] text-[var(--text-primary)]'
               }
             >
               {isAr
@@ -1543,7 +1543,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
               <Compass className="w-4 h-4 shrink-0" />
               <span>{ui.madhhabLabel}</span>
             </div>
-            <p className="text-[16px] text-[var(--text-primary)] leading-[1.8]">
+            <p className="text-[18px] text-[var(--text-primary)] leading-[1.8]">
               {isAr ? activeChapter.madhhabNoteAr : activeChapter.madhhabNoteEn}
             </p>
           </div>
@@ -1575,7 +1575,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                   (m, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 text-[16px] sm:text-[17px] text-[var(--text-primary)] leading-[1.75]"
+                      className="flex items-start gap-2.5 text-[18px] text-[var(--text-primary)] leading-[1.8]"
                     >
                       <AlertCircle className="w-4 h-4 text-[#7A5208] dark:text-amber-400 shrink-0 mt-1.5" />
                       <span>{m}</span>

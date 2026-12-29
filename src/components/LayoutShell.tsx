@@ -483,6 +483,33 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     setOpenAccordionId(null);
   };
 
+  // Item #6: Collapse desktop sidebar by default on reading routes (/library, /scholar/*)
+  // while preserving user's explicit toggle choice in localStorage
+  const READING_SIDEBAR_PREF_KEY = 'zahed_reading_sidebar_open_v1';
+  const isReadingRoute =
+    (route.view === 'encyclopedia' &&
+      (route.slug === 'library' || route.slug === 'scholars')) ||
+    route.view === 'scholar';
+  const [readingSidebarOpen, setReadingSidebarOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(READING_SIDEBAR_PREF_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleReadingSidebar = () => {
+    setReadingSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(READING_SIDEBAR_PREF_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+  const showDesktopSidebar = !isReadingRoute || readingSidebarOpen;
+
   const handleGoToEncyclopedia = (slug: string, branchId?: string) => {
     if (slug === 'quran' && (branchId === 'hifz' || branchId === 'quran-memorization')) {
       navigate({ view: 'memorization' });
@@ -594,9 +621,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         {groupedEncyclopedias.map((group) => (
           <div key={group.id}>
             <div className="px-2 mb-2 flex items-center">
-              <h2 className="text-xs font-bold text-[var(--text-muted)] whitespace-nowrap truncate">
+              <p className="text-xs font-bold text-[var(--text-muted)] whitespace-nowrap truncate">
                 {group.meta.title}
-              </h2>
+              </p>
             </div>
 
             <ul className="space-y-0.5">
@@ -2376,11 +2403,13 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
         </div>
       )}
 
-      {/* Main Workspace: Persistent Desktop Sidebar + Content Column */}
+      {/* Main Workspace: Persistent Desktop Sidebar (auto-collapsed on reading routes with toggle) + Content Column */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
-        <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
-          {sidebarContent}
-        </aside>
+        {showDesktopSidebar && (
+          <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
+            {sidebarContent}
+          </aside>
+        )}
 
         <div className="flex-1 min-w-0 flex flex-col">
           {route.view !== 'home' && (
@@ -2455,15 +2484,45 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={goHome}
-                aria-label={t.nav.home}
-                className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
-              >
-                <Home className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.nav.home}</span>
-              </button>
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                {isReadingRoute && (
+                  <button
+                    type="button"
+                    onClick={toggleReadingSidebar}
+                    aria-expanded={readingSidebarOpen}
+                    aria-label={
+                      lang === 'ar'
+                        ? readingSidebarOpen
+                          ? 'إخفاء القائمة الجانبية لتوسيع القراءة'
+                          : 'إظهار القائمة الجانبية'
+                        : readingSidebarOpen
+                          ? 'Hide sidebar for wider reading'
+                          : 'Show navigation sidebar'
+                    }
+                    className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--zahed-gold)] items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Menu className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {lang === 'ar'
+                        ? readingSidebarOpen
+                          ? 'إخفاء القائمة الجانبية'
+                          : 'إظهار القائمة الجانبية'
+                        : readingSidebarOpen
+                          ? 'Hide Sidebar'
+                          : 'Show Sidebar'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={goHome}
+                  aria-label={t.nav.home}
+                  className="min-h-[36px] px-3 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:border-[var(--zahed-gold)] inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                >
+                  <Home className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.nav.home}</span>
+                </button>
+              </div>
             </nav>
           )}
           <main className="flex-1 px-3 sm:px-6 lg:px-10 py-4 sm:py-7">

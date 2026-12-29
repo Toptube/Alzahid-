@@ -395,7 +395,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
             }
             description={encyclopedia.subtitle[lang]}
             compact
-            variant="onDark"
+            variant={effectiveSlug === 'library' || effectiveSlug === 'fiqh' ? 'surface' : 'onDark'}
           />
           <button
             type="button"
@@ -414,7 +414,9 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                 ? 'border-emerald-400 bg-emerald-600 text-white scale-105 shadow-md'
                 : savedEnc
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                  : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
+                  : effectiveSlug === 'library' || effectiveSlug === 'fiqh'
+                    ? 'border-[#1F3A2E]/25 bg-white/85 text-[#1F3A2E] hover:border-[#7A5208] hover:bg-white dark:border-white/20 dark:bg-white/10 dark:text-[var(--zahed-ivory)] dark:hover:bg-white/20'
+                    : 'border-white/20 bg-white/10 text-[var(--zahed-ivory)] hover:bg-white/20'
             }`}
           >
             {savedEnc ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}

@@ -563,6 +563,7 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
             </div>
           </div>
         )}
+        <WorshipBottomNavBar activeTab={activeTab} variant="desktopTop" />
       </header>
 
       {/* Scrollable Middle Content Area (fills remaining mobile viewport cleanly) */}
@@ -584,8 +585,8 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
         </div>
       </div>
 
-      {/* Unified 6-Icon 1-Word Bottom Worship Navigation Bar (Pinned at bottom) */}
-      <div className="relative z-10 shrink-0">
+      {/* Unified 6-Icon 1-Word Mobile Bottom Worship Navigation Bar (Hidden on desktop >= 1024px) */}
+      <div className="lg:hidden relative z-10 shrink-0">
         <WorshipBottomNavBar activeTab={activeTab} />
       </div>
 
