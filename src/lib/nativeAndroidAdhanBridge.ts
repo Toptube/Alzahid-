@@ -38,6 +38,7 @@ export interface NativeAndroidStatus {
   notifications: boolean;
   exactAlarms: boolean;
   batteryOptimizationIgnored: boolean;
+  powerSaveModeActive?: boolean;
   overlayPermission: boolean;
   location?: boolean;
   microphone?: boolean;
@@ -64,7 +65,12 @@ interface ZahedNativePluginInterface {
   syncFavoriteRadioStations(opts: { stationsJson: string }): Promise<{ ok: boolean }>;
   syncAllNativePrefs(opts: UnifiedNativePrefsPayload): Promise<{ ok: boolean }>;
   readAllNativePrefs(): Promise<Partial<UnifiedNativePrefsPayload> & { ok?: boolean }>;
-  requestBatteryOptimizationExemption(): Promise<{ ok: boolean }>;
+  requestBatteryOptimizationExemption(): Promise<{
+    ok: boolean;
+    openedDialog?: boolean;
+    openedOemSettings?: boolean;
+  }>;
+  openOemBatterySettings(): Promise<{ ok: boolean }>;
   requestExactAlarmPermission(): Promise<{ ok: boolean }>;
   requestOverlayPermission(): Promise<{ granted: boolean; openedSettings: boolean }>;
   startBackgroundService(opts?: { title?: string; body?: string }): Promise<{ ok: boolean }>;
@@ -212,6 +218,16 @@ export async function requestNativeBatteryExemption(): Promise<boolean> {
   if (!isNativeAndroidApk()) return false;
   try {
     const res = await ZahedNative.requestBatteryOptimizationExemption();
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function openNativeOemBatterySettings(): Promise<boolean> {
+  if (!isNativeAndroidApk()) return false;
+  try {
+    const res = await ZahedNative.openOemBatterySettings();
     return Boolean(res?.ok);
   } catch {
     return false;

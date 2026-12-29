@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BatteryCharging,
   Bell,
   CalendarPlus,
   CheckCircle2,
@@ -68,6 +69,7 @@ import {
 import {
   getNativeAndroidStatus,
   isNativeAndroidApk,
+  openNativeOemBatterySettings,
   requestAllNativeRuntimePermissions,
   requestNativeBatteryExemption,
   requestNativeExactAlarmPermission,
@@ -157,6 +159,19 @@ export const WorshipOnboardingModal: React.FC = () => {
   // 4. Biometrics
   const [bioStatus, setBioStatus] = useState<StepStatus>('idle');
   const [bioDetail, setBioDetail] = useState<string>('');
+
+  // 4b. Always-On & Power-Saver Survival (Android Battery Exemption + OEM Power Saver / Web Keep-Alive)
+  const [powerStatus, setPowerStatus] = useState<StepStatus>(() => {
+    try {
+      const prefs = loadWorshipPrefs();
+      return !isNativeAndroidApk() && (localStorage.getItem('zahed_always_on_power_v1') === '1' || prefs.backgroundAudioKeepAlive)
+        ? 'done'
+        : 'idle';
+    } catch {
+      return 'idle';
+    }
+  });
+  const [powerDetail, setPowerDetail] = useState<string>('');
 
   // 5. Native Android APK Permissions & Services Status (active ONLY inside compiled Android APK)
   const isNativeApk = isNativeAndroidApk();
@@ -254,6 +269,25 @@ export const WorshipOnboardingModal: React.FC = () => {
       if (st.microphone) {
         setMicStatus('done');
         setMicDetail(isAr ? 'إذن الميكروفون مفعّل ✓' : 'Microphone permission granted ✓');
+      }
+      if (st.batteryOptimizationIgnored) {
+        setPowerStatus('done');
+        setPowerDetail(
+          st.powerSaveModeActive
+            ? isAr
+              ? 'مستثنى من البطارية ✓ (وضع توفير الطاقة نشط — يمكنك ضبط «غير مقيد» من إعدادات الجهاز)'
+              : 'Battery unrestricted ✓ (Power Saver is ON — check device power settings if needed)'
+            : isAr
+              ? 'يعمل في جميع الأوضاع وتوفير البطارية ✓'
+              : 'Unrestricted in background & Power Saver ✓'
+        );
+      } else {
+        setPowerStatus('idle');
+        setPowerDetail(
+          isAr
+            ? 'اضغط «تفعيل» لمنع اختفاء الجوهرة أو توقف التنبيهات عند قفل الشاشة'
+            : 'Tap Enable so the Jewel & alerts stay active when screen locks'
+        );
       }
       if (sequentialRunningRef.current) {
         void advanceAndroidSequentialToggle(st);
@@ -729,6 +763,63 @@ export const WorshipOnboardingModal: React.FC = () => {
     setBioDetail(isAr ? 'سترتبط تلقائياً عند تسجيل الدخول ✓' : 'Links automatically on sign-in ✓');
   };
 
+  /** Unified Action 5: Always-On & Power-Saver Survival (Android + Web/Desktop/iOS) */
+  const activateAlwaysOnPower = async () => {
+    setPowerStatus('working');
+    unlockWorshipBackgroundAudio();
+    const currentPrefs = loadWorshipPrefs();
+    saveWorshipPrefs({
+      ...currentPrefs,
+      backgroundNotificationsEnabled: true,
+      backgroundAudioKeepAlive: true,
+    });
+    try {
+      localStorage.setItem('zahed_always_on_power_v1', '1');
+    } catch {
+      // ignore
+    }
+
+    if (isNativeApk) {
+      await setNativeBackgroundAudioService(true);
+      const stBefore = await getNativeAndroidStatus();
+      if (stBefore?.overlayPermission && !stBefore.floatingJewelRunning) {
+        await setNativeFloatingJewel(true);
+      }
+      if (stBefore && !stBefore.batteryOptimizationIgnored) {
+        await requestNativeBatteryExemption();
+      } else {
+        await openNativeOemBatterySettings();
+      }
+      const stAfter = await getNativeAndroidStatus();
+      if (stAfter) {
+        setNativeStatus(stAfter);
+        setPowerStatus(stAfter.batteryOptimizationIgnored ? 'done' : 'limited');
+        setPowerDetail(
+          stAfter.batteryOptimizationIgnored
+            ? isAr
+              ? 'يعمل في جميع الأوضاع وتوفير البطارية ✓'
+              : 'Unrestricted in background & Power Saver ✓'
+            : isAr
+              ? 'اختر «السماح» أو «غير مقيد» في البطارية ليبقى الزاهد نشطاً دائماً'
+              : 'Choose Allow / Unrestricted in Battery settings to stay active'
+        );
+      } else {
+        setPowerStatus('done');
+      }
+      return;
+    }
+
+    await startBackgroundKeepAlive();
+    void requestWorshipWakeLock();
+    void enableBackgroundWorkerAndNotifications();
+    setPowerStatus('done');
+    setPowerDetail(
+      isAr
+        ? 'تم تفعيل وضع الاستمرار في الخلفية ومنع السكون ✓'
+        : 'Always-on background keep-alive enabled ✓'
+    );
+  };
+
   const handleEnableAll = async () => {
     setBusyAll(true);
     setAllDoneBanner(null);
@@ -821,6 +912,9 @@ export const WorshipOnboardingModal: React.FC = () => {
     if (bgStatus !== 'done') {
       await activateAlertsAndBackground();
     }
+    if (powerStatus !== 'done') {
+      await activateAlwaysOnPower();
+    }
     if (locStatus !== 'done') {
       await activateLocationAndCompass();
     }
@@ -849,8 +943,8 @@ export const WorshipOnboardingModal: React.FC = () => {
         ? 'الموقع الجغرافي (GPS)، القبلة، والمواقيت'
         : 'Location (GPS), Qibla Compass & Prayer Times',
       desc: isAr
-        ? 'تحديد عنوانك تلقائياً، ضبط المواقيت، وتشغيل البوصلة الحية.'
-        : 'Auto street-level GPS, prayer schedule, and live Qibla sensor.',
+        ? 'ضبط المواقيت والقبلة تلقائياً حسب موقعك.'
+        : 'Auto GPS, prayer schedule, and live Qibla compass.',
       status: locStatus,
       detail: locDetail,
       onRun: activateLocationAndCompass,
@@ -860,21 +954,39 @@ export const WorshipOnboardingModal: React.FC = () => {
       id: 'alerts_bg',
       icon: Bell,
       title: isAr
-        ? 'الأذان والأذكار والعمل في الخلفية'
-        : 'Adhan, Adhkar & Background Playback',
+        ? 'الأذان والأذكار والإشعارات'
+        : 'Adhan, Adhkar & Alerts',
       desc: isAr
-        ? 'إشعارات الأذان والإقامة وأذكار الصباح والمساء مع استمرار الصوت عند قفل الشاشة.'
-        : 'Adhan, Iqamah, Morning/Evening Adhkar alerts + lock-screen audio.',
+        ? 'تنبيهات الأذان والإقامة والأذكار حتى مع قفل الشاشة.'
+        : 'Adhan, Iqamah, and Adhkar alerts even on lock screen.',
       status: bgStatus,
       detail: bgDetail,
       onRun: activateAlertsAndBackground,
       hasDrawer: false,
     },
     {
+      id: 'always_on_power',
+      icon: BatteryCharging,
+      title: isAr
+        ? 'العمل الدائم حتى في وضع توفير البطارية'
+        : 'Always-On & Power Saver Mode',
+      desc: isNativeApk
+        ? isAr
+          ? 'يمنع اختفاء الجوهرة أو توقف الإشعارات عند قفل الشاشة أو توفير الطاقة.'
+          : 'Prevents the Floating Jewel or alerts from stopping in Power Saver / Doze.'
+        : isAr
+          ? 'يبقي الإشعارات والصوت والجوهرة نشطة دون توقف أثناء عمل الجهاز.'
+          : 'Keeps alerts, audio, and floating tools active continuously.',
+      status: powerStatus,
+      detail: powerDetail,
+      onRun: activateAlwaysOnPower,
+      hasDrawer: false,
+    },
+    {
       id: 'mic',
       icon: Mic,
       title: isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation',
-      desc: isAr ? 'لمدرّب الحفظ والتسميع والتسجيل الصوتي.' : 'For Hifz recitation & voice notes.',
+      desc: isAr ? 'لمدرّب الحفظ والتسميع الصوتي.' : 'For Hifz recitation & voice notes.',
       status: micStatus,
       detail: micDetail,
       onRun: activateMicrophone,
@@ -1107,33 +1219,26 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                 )}
-                {/* 30-Day Offline Calendar Export + Honest Web Adhan Notice inside the Notifications Card */}
+                {/* Concise 30-Day Offline Calendar Export + Short Web Note inside Alerts Card */}
                 {row.id === 'alerts_bg' && (
-                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2.5 space-y-2">
+                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2 space-y-1.5">
                     {!isNativeApk && (
-                      <div className="rounded-lg border border-amber-500/35 bg-amber-50/90 dark:bg-amber-950/35 px-2.5 py-2 text-[11px] leading-relaxed text-[#4A320A] dark:text-amber-100 space-y-1">
-                        <p className="font-bold">
-                          {isAr
-                            ? 'تنبيه صريح لنسخة الويب: المتصفح لا يضمن تشغيل صوت الأذان والتطبيق مغلق تماماً.'
-                            : 'Web Browser Note: Browsers cannot guarantee Adhan audio playback while the tab/browser is closed.'}
-                        </p>
-                        <p className="opacity-95">
-                          {isAr
-                            ? 'لتنبيهات الأذان المضمونة في الخلفية استخدم ملف التقويم أدناه أو تطبيق الأندرويد. يوفر الويب والأندرويد نفس الوظائف الأساسية، مع ٤ مزايا حصرية للأندرويد: الدخول بالبصمة البيومترية، الخدمة الخلفية المستمرة، المصحف العائم فوق التطبيقات، وجوهرة الزاهد فوق التطبيقات.'
-                            : 'For reliable background Adhan alerts, export the 30-day calendar below or use the Android app. Web and Android share the same core features, with 4 Android-exclusive capabilities: Biometric sign-in, persistent background service, Floating Mushaf over other apps, and Al-Zahid Floating Jewel over other apps.'}
-                        </p>
-                      </div>
+                      <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                        {isAr
+                          ? 'ملاحظة الويب: لأذان مضمون والموبايل مغلق تماماً أضف التقويم أدناه أو استخدم تطبيق الأندرويد.'
+                          : 'Web note: For guaranteed closed-screen Adhan alerts, add the 30-day calendar below or use the Android app.'}
+                      </p>
                     )}
                     <button
                       type="button"
                       onClick={handleExport30DayCalendar}
-                      className="w-full px-3 py-2 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
                       <span>
                         {isAr
-                          ? 'تصدير مواقيت ٣٠ يوماً لتقويم الهاتف (تعمل بدون إنترنت)'
-                          : 'Export 30-Day Prayer Calendar (.ics — 100% offline)'}
+                          ? 'تصدير مواقيت ٣٠ يوماً للتقويم (بدون إنترنت)'
+                          : 'Export 30-Day Prayer Calendar (.ics)'}
                       </span>
                     </button>
                     {calendarExportNote && (
@@ -1141,6 +1246,27 @@ export const WorshipOnboardingModal: React.FC = () => {
                         {calendarExportNote}
                       </p>
                     )}
+                  </div>
+                )}
+
+                {/* 1-Tap OEM Power-Saving / Unrestricted Battery Shortcut on Android */}
+                {row.id === 'always_on_power' && isNativeApk && (
+                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      {isAr
+                        ? 'لهواتف سامسونج وشاومي وهواوي (اختر البطارية ← غير مقيد):'
+                        : 'Samsung / Xiaomi / Huawei (set Battery → Unrestricted):'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await openNativeOemBatterySettings();
+                        refreshNativeStatus();
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] shrink-0 cursor-pointer"
+                    >
+                      {isAr ? 'فتح إعدادات الطاقة' : 'Power Settings'}
+                    </button>
                   </div>
                 )}
               </div>
@@ -1307,7 +1433,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <button
                     type="button"
                     onClick={async () => {
@@ -1325,29 +1451,8 @@ export const WorshipOnboardingModal: React.FC = () => {
                         ? '✓ المنبّه الدقيق مفعّل'
                         : '✓ Exact Alarms Ready'
                       : isAr
-                        ? 'منح إذن المنبّه الدقيق'
+                        ? 'تفعيل المنبّه الدقيق'
                         : 'Grant Exact Alarms'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await requestNativeBatteryExemption();
-                      refreshNativeStatus();
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
-                      nativeStatus?.batteryOptimizationIgnored
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {nativeStatus?.batteryOptimizationIgnored
-                      ? isAr
-                        ? '✓ مستثنى من إغلاق البطارية'
-                        : '✓ Battery Unrestricted'
-                      : isAr
-                        ? 'منع إغلاق البطارية للخلفية'
-                        : 'Disable Battery Kill'}
                   </button>
 
                   <button
@@ -1356,7 +1461,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                       await requestNativeOverlayPermission();
                       refreshNativeStatus();
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer col-span-2 ${
+                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
                       nativeStatus?.overlayPermission
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                         : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
@@ -1364,11 +1469,11 @@ export const WorshipOnboardingModal: React.FC = () => {
                   >
                     {nativeStatus?.overlayPermission
                       ? isAr
-                        ? '✓ إذن الظهور فوق التطبيقات الأخرى مفعّل'
-                        : '✓ Display Over Other Apps Granted'
+                        ? '✓ الظهور فوق التطبيقات مفعّل'
+                        : '✓ Overlay Granted'
                       : isAr
-                        ? 'منح إذن الظهور فوق التطبيقات الأخرى (لجوهرة الزاهد)'
-                        : 'Grant Display Over Other Apps (for Floating Jewel)'}
+                        ? 'تفعيل الظهور فوق التطبيقات'
+                        : 'Grant Overlay'}
                   </button>
                 </div>
 

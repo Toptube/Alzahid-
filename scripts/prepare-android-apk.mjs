@@ -51,6 +51,7 @@ const SERVICE_AND_RECEIVER_XML = `
             android:name=".ZahedBackgroundAudioService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="mediaPlayback|specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -65,6 +66,10 @@ const SERVICE_AND_RECEIVER_XML = `
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.alzahid.encyclopedia.ACTION_REVIVE_SERVICE" />
+                <action android:name="com.alzahid.encyclopedia.ACTION_GENTLE_DHIKR_TICK" />
             </intent-filter>
         </receiver>
 `;
@@ -271,13 +276,16 @@ function writeNativeAndroidSources() {
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Canvas;
@@ -343,7 +351,13 @@ public class ZahedBackgroundAudioService extends Service {
     public static volatile boolean isRunning = false;
     public static volatile boolean isBackgroundAudioActive = false;
     public static volatile boolean isJewelOverlayActive = false;
-    public static volatile boolean appInForeground = true;
+    public static final String ACTION_REVIVE_SERVICE = "com.alzahid.encyclopedia.ACTION_REVIVE_SERVICE";
+    public static final String ACTION_GENTLE_DHIKR_TICK = "com.alzahid.encyclopedia.ACTION_GENTLE_DHIKR_TICK";
+    private static final int WATCHDOG_REQ_CODE = 7788;
+    private static final int GENTLE_DHIKR_REQ_CODE = 7789;
+    // IMPORTANT: Must default to FALSE so when Android restarts this service in background after Doze/Power-Saver,
+    // the Floating Jewel & Gentle Screen Adhkar immediately appear! MainActivity.onResume() sets it to true when app opens.
+    public static volatile boolean appInForeground = false;
     public static volatile boolean temporarilyHiddenUntilNextOpen = false;
 
     private static volatile ZahedBackgroundAudioService activeInstance = null;
@@ -763,6 +777,74 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
+    private BroadcastReceiver screenAndPowerReceiver;
+
+    private void registerScreenAndPowerRecoveryReceiver() {
+        if (screenAndPowerReceiver != null) return;
+        screenAndPowerReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null || intent.getAction() == null) return;
+                String act = intent.getAction();
+                if (Intent.ACTION_USER_PRESENT.equals(act)
+                    || Intent.ACTION_SCREEN_ON.equals(act)
+                    || PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(act)) {
+                    mainHandler.post(() -> {
+                        applyStateFromPrefs();
+                        if (!appInForeground && isJewelOverlayActive && jewelRoot != null && !temporarilyHiddenUntilNextOpen) {
+                            jewelRoot.setVisibility(View.VISIBLE);
+                            wakeJewel(true);
+                        }
+                    });
+                }
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_USER_PRESENT);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenAndPowerReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenAndPowerReceiver, filter);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void scheduleKeepAliveWatchdog(Context ctx, long delayMs) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences("zahed_native_prefs", Context.MODE_PRIVATE);
+            boolean wantBg = prefs.getBoolean("bg_service_enabled", false);
+            boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
+                && !prefs.getBoolean("floating_jewel_user_disabled", false);
+            if (!wantBg && !wantJewel) return;
+
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(ctx, ZahedBootReceiver.class);
+            intent.setAction(ACTION_REVIVE_SERVICE);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, WATCHDOG_REQ_CODE, intent, flags);
+            long triggerAt = SystemClock.elapsedRealtime() + Math.max(1500L, delayMs);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -776,6 +858,7 @@ public class ZahedBackgroundAudioService extends Service {
             wakeLock.setReferenceCounted(false);
         }
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        registerScreenAndPowerRecoveryReceiver();
         isRunning = true;
     }
 
@@ -783,7 +866,24 @@ public class ZahedBackgroundAudioService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         startUnifiedQuietForeground();
         applyStateFromPrefs();
+        scheduleKeepAliveWatchdog(this, 15 * 60_000L);
+        if (intent != null && ACTION_GENTLE_DHIKR_TICK.equals(intent.getAction())) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean screenInteractive = pm == null || pm.isInteractive();
+            if (screenInteractive && !appInForeground && !temporarilyHiddenUntilNextOpen && isJewelOverlayActive && Settings.canDrawOverlays(this)) {
+                mainHandler.post(this::showGentleDhikrToast);
+            }
+            scheduleNextGentleDhikr();
+        }
         return START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // User swiped app from Recents or OEM cleaner ran -> keep Jewel & Background Service alive!
+        appInForeground = false;
+        scheduleKeepAliveWatchdog(getApplicationContext(), 1500L);
+        super.onTaskRemoved(rootIntent);
     }
 
     private SharedPreferences getPrefs() {
@@ -1132,6 +1232,24 @@ public class ZahedBackgroundAudioService extends Service {
         if (intervalMin > 180) intervalMin = 60;
         long delayMs = intervalMin * 60_000L;
         mainHandler.postDelayed(gentleDhikrTickRunnable, delayMs);
+        // Also arm a Doze-safe AlarmManager wakeup so long screen-off / Power Saver NEVER freezes gentle adhkar!
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am != null) {
+                Intent intent = new Intent(this, ZahedBootReceiver.class);
+                intent.setAction(ACTION_GENTLE_DHIKR_TICK);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                    | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                PendingIntent pi = PendingIntent.getBroadcast(this, GENTLE_DHIKR_REQ_CODE, intent, flags);
+                long triggerAt = SystemClock.elapsedRealtime() + delayMs;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+                } else {
+                    am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void showGentleDhikrToast() {
@@ -3756,6 +3874,22 @@ public class ZahedBackgroundAudioService extends Service {
 
     @Override
     public void onDestroy() {
+        boolean shouldRevive = false;
+        try {
+            SharedPreferences prefs = getPrefs();
+            boolean wantBg = prefs.getBoolean("bg_service_enabled", false);
+            boolean wantJewel = prefs.getBoolean("floating_jewel_enabled", false)
+                && !prefs.getBoolean("floating_jewel_user_disabled", false);
+            shouldRevive = wantBg || wantJewel;
+        } catch (Exception ignored) {
+        }
+        if (screenAndPowerReceiver != null) {
+            try {
+                unregisterReceiver(screenAndPowerReceiver);
+            } catch (Exception ignored) {
+            }
+            screenAndPowerReceiver = null;
+        }
         isRunning = false;
         isBackgroundAudioActive = false;
         isJewelOverlayActive = false;
@@ -3768,6 +3902,9 @@ public class ZahedBackgroundAudioService extends Service {
                 wakeLock.release();
             } catch (Exception ignored) {
             }
+        }
+        if (shouldRevive) {
+            scheduleKeepAliveWatchdog(getApplicationContext(), 2500L);
         }
         super.onDestroy();
     }
@@ -4350,19 +4487,37 @@ public class ZahedBackgroundAudioService extends Service {
 }
 `;
 
-  // 2. ZahedBootReceiver.java — Restores the single unified service cleanly after reboot!
+  // 2. ZahedBootReceiver.java — Restores the single unified service cleanly after reboot, Doze watchdog, or task removal!
   const bootReceiverJava = `package com.alzahid.encyclopedia;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 public class ZahedBootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null || intent.getAction() == null) return;
-        ZahedBackgroundAudioService.appInForeground = false;
+        String action = intent.getAction();
+        if (ZahedBackgroundAudioService.ACTION_GENTLE_DHIKR_TICK.equals(action)) {
+            Intent svc = new Intent(context, ZahedBackgroundAudioService.class);
+            svc.setAction(ZahedBackgroundAudioService.ACTION_GENTLE_DHIKR_TICK);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(svc);
+                } else {
+                    context.startService(svc);
+                }
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        if (!ZahedBackgroundAudioService.isRunning) {
+            ZahedBackgroundAudioService.appInForeground = false;
+        }
         ZahedBackgroundAudioService.ensureStarted(context);
+        ZahedBackgroundAudioService.scheduleKeepAliveWatchdog(context, 15 * 60_000L);
     }
 }
 `;
@@ -4375,6 +4530,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.KeyguardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -4513,10 +4669,18 @@ public class ZahedNativePlugin extends Plugin {
         } catch (Exception ignored) {
         }
 
+        boolean powerSaveModeActive = false;
+        try {
+            PowerManager pmCheck = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            powerSaveModeActive = pmCheck != null && pmCheck.isPowerSaveMode();
+        } catch (Exception ignored) {
+        }
+
         JSObject ret = new JSObject();
         ret.put("notifications", notifications);
         ret.put("exactAlarms", exactAlarms);
         ret.put("batteryOptimizationIgnored", batteryIgnored);
+        ret.put("powerSaveModeActive", powerSaveModeActive);
         ret.put("overlayPermission", overlay);
         ret.put("location", location);
         ret.put("microphone", microphone);
@@ -4773,6 +4937,43 @@ public class ZahedNativePlugin extends Plugin {
         }).start();
     }
 
+    private boolean openOemPowerSavingSettingsInternal(Context ctx) {
+        // Try OEM-specific AutoStart / Power Saving Unrestricted screens (Samsung, Xiaomi, Oppo, Vivo, Huawei, OnePlus)
+        Intent[] oemIntents = new Intent[]{
+            new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
+            new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+            new Intent().setComponent(new ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+            new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+            new Intent().setComponent(new ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+            new Intent().setComponent(new ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")),
+        };
+        PackageManager pm = ctx.getPackageManager();
+        for (Intent candidate : oemIntents) {
+            try {
+                if (pm.resolveActivity(candidate, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(candidate);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        // Universal fallback on Samsung / Pixel / all Android versions: App Info -> Battery -> Unrestricted
+        try {
+            Intent appDetails = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            appDetails.setData(Uri.parse("package:" + ctx.getPackageName()));
+            appDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(appDetails);
+            return true;
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
     @PluginMethod
     public void requestBatteryOptimizationExemption(PluginCall call) {
         Context ctx = getContext();
@@ -4784,12 +4985,23 @@ public class ZahedNativePlugin extends Plugin {
                     intent.setData(Uri.parse("package:" + ctx.getPackageName()));
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     ctx.startActivity(intent);
+                    call.resolve(new JSObject().put("ok", true).put("openedDialog", true));
+                    return;
                 }
             }
-            call.resolve(new JSObject().put("ok", true));
+            // Already exempt at AOSP level -> open OEM Power Saving / App Battery Unrestricted settings directly
+            boolean opened = openOemPowerSavingSettingsInternal(ctx);
+            call.resolve(new JSObject().put("ok", opened).put("openedOemSettings", opened));
         } catch (Exception e) {
-            call.resolve(new JSObject().put("ok", false));
+            boolean opened = openOemPowerSavingSettingsInternal(ctx);
+            call.resolve(new JSObject().put("ok", opened));
         }
+    }
+
+    @PluginMethod
+    public void openOemBatterySettings(PluginCall call) {
+        boolean opened = openOemPowerSavingSettingsInternal(getContext());
+        call.resolve(new JSObject().put("ok", opened));
     }
 
     @PluginMethod
