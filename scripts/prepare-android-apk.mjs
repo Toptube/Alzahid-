@@ -477,7 +477,11 @@ public class ZahedBackgroundAudioService extends Service {
     private int tasbihDhikrIdx = 0;
     private boolean tasbihHeartMode = true;
     private int tasbihBeadStyleIdx = 0; // 0 = emerald, 1 = amber, 2 = ruby, 3 = sapphire, 4 = oud, 5 = amethyst
+    private int tasbihEnabledMask = 63; // 6-bit mask (default all 6 enabled)
+    private int tasbihTargetsMask = 0;  // 6-bit mask (bit=0 => 33, bit=1 => 100)
+    private boolean tasbihPickerOpen = false;
     private TextView tasbihDhikrView;
+    private LinearLayout tasbihPickerPanel;
     private TextView tasbihCountView;
     private TextView tasbihTotalView;
     private TextView tasbihIconView;
@@ -487,6 +491,18 @@ public class ZahedBackgroundAudioService extends Service {
     private LinearLayout tasbihBeadSwatchesRow;
     private TextView tasbihModeHeartTab;
     private TextView tasbihModeBeadTab;
+    private final Runnable tasbihAutoAdvanceRunnable = () -> {
+        if (!"tasbih".equals(activeSubCardKind) || subCardRoot == null) return;
+        int curTarget = getNativeTasbihTarget(tasbihDhikrIdx);
+        if (tasbihCount < curTarget) return;
+        tasbihDhikrIdx = getNextEnabledNativeDhikrIdx(tasbihDhikrIdx, 1);
+        tasbihCount = 0;
+        getPrefs().edit()
+            .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
+            .putInt("native_tasbih_count", 0)
+            .commit();
+        updateNativeTasbihUi();
+    };
 
     // Real native MediaPlayer for outside-app Mini Vintage Radio!
     private MediaPlayer nativePlayer;
@@ -1703,23 +1719,272 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** NATIVE FLOATING TASBIH OVERLAY — Core Feature Parity with Web: ECG Heartbeat Monitor + Lub-Dub Sound & Interactive 3D Gemstone Misbaha Beads (6 unified materials). */
+    private int normalizeNativeEnabledMask(int raw) {
+        int m = raw & 63;
+        return m == 0 ? 63 : m;
+    }
+
+    private int getNativeTasbihTarget(int idx) {
+        int safeIdx = Math.abs(idx) % TASBIH_DHIKR_LIST.length;
+        return ((tasbihTargetsMask & (1 << safeIdx)) != 0) ? 100 : 33;
+    }
+
+    private int getNextEnabledNativeDhikrIdx(int curIdx, int step) {
+        int mask = normalizeNativeEnabledMask(tasbihEnabledMask);
+        int len = TASBIH_DHIKR_LIST.length;
+        int base = ((curIdx % len) + len) % len;
+        for (int offset = 1; offset <= len; offset++) {
+            int cand = (base + step * offset + len * 2) % len;
+            if ((mask & (1 << cand)) != 0) return cand;
+        }
+        return base;
+    }
+
+    private void stepNativeTasbihDhikr(int step) {
+        mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+        tasbihDhikrIdx = getNextEnabledNativeDhikrIdx(tasbihDhikrIdx, step);
+        tasbihCount = 0;
+        getPrefs().edit()
+            .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
+            .putInt("native_tasbih_count", 0)
+            .commit();
+        vibrateLight();
+        updateNativeTasbihUi();
+    }
+
+    private void rebuildNativeTasbihPickerRows() {
+        if (tasbihPickerPanel == null) return;
+        tasbihPickerPanel.removeAllViews();
+        if (!tasbihPickerOpen) {
+            tasbihPickerPanel.setVisibility(View.GONE);
+            return;
+        }
+        tasbihPickerPanel.setVisibility(View.VISIBLE);
+
+        int enabledCount = 0;
+        for (int i = 0; i < TASBIH_DHIKR_LIST.length; i++) {
+            if ((tasbihEnabledMask & (1 << i)) != 0) enabledCount++;
+        }
+        boolean allOn = (tasbihEnabledMask & 63) == 63;
+
+        // Compact header row: [✓ الكل]  [6/6]  [✕]
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        hLp.bottomMargin = dp(5);
+        headerRow.setLayoutParams(hLp);
+
+        TextView allBtn = new TextView(this);
+        allBtn.setText("✓ الكل");
+        allBtn.setTextSize(10.5f);
+        allBtn.setTypeface(null, Typeface.BOLD);
+        allBtn.setTextColor(Color.parseColor(allOn ? "#071E22" : "#FDE68A"));
+        allBtn.setPadding(dp(8), dp(3), dp(8), dp(3));
+        GradientDrawable allBg = new GradientDrawable();
+        allBg.setCornerRadius(dp(7));
+        allBg.setColor(Color.parseColor(allOn ? "#D4AF37" : "#22FFFFFF"));
+        allBtn.setBackground(allBg);
+        allBtn.setOnClickListener(v -> {
+            mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+            tasbihEnabledMask = ((tasbihEnabledMask & 63) == 63) ? (1 << (Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length)) : 63;
+            getPrefs().edit().putInt("native_tasbih_enabled_mask", tasbihEnabledMask).commit();
+            vibrateLight();
+            updateNativeTasbihUi();
+        });
+        headerRow.addView(allBtn);
+
+        TextView countBadge = new TextView(this);
+        countBadge.setText(enabledCount + "/" + TASBIH_DHIKR_LIST.length);
+        countBadge.setTextSize(10.5f);
+        countBadge.setTypeface(null, Typeface.BOLD);
+        countBadge.setTextColor(Color.parseColor("#D9CEB8"));
+        countBadge.setGravity(Gravity.CENTER);
+        headerRow.addView(countBadge, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView closeListBtn = new TextView(this);
+        closeListBtn.setText("✕");
+        closeListBtn.setTextSize(11f);
+        closeListBtn.setTypeface(null, Typeface.BOLD);
+        closeListBtn.setTextColor(Color.parseColor("#FDE68A"));
+        closeListBtn.setGravity(Gravity.CENTER);
+        GradientDrawable clBg = new GradientDrawable();
+        clBg.setCornerRadius(dp(6));
+        clBg.setColor(Color.parseColor("#22FFFFFF"));
+        closeListBtn.setBackground(clBg);
+        closeListBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
+        closeListBtn.setOnClickListener(v -> {
+            tasbihPickerOpen = false;
+            updateNativeTasbihUi();
+        });
+        headerRow.addView(closeListBtn);
+        tasbihPickerPanel.addView(headerRow);
+
+        for (int i = 0; i < TASBIH_DHIKR_LIST.length; i++) {
+            final int idx = i;
+            final int bit = 1 << idx;
+            boolean isOn = (tasbihEnabledMask & bit) != 0;
+            boolean isActive = (Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length) == idx;
+            int itemTarget = getNativeTasbihTarget(idx);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setPadding(dp(6), dp(4), dp(6), dp(4));
+            GradientDrawable rBg = new GradientDrawable();
+            rBg.setCornerRadius(dp(9));
+            rBg.setColor(Color.parseColor(isActive ? "#2CD4AF37" : "#12FFFFFF"));
+            rBg.setStroke(dp(1), Color.parseColor(isActive ? "#B8D4AF37" : "#22FFFFFF"));
+            row.setBackground(rBg);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            if (i > 0) rLp.topMargin = dp(4);
+            row.setLayoutParams(rLp);
+
+            // Compact Checkbox Icon
+            TextView checkBox = new TextView(this);
+            checkBox.setText(isOn ? "✓" : "");
+            checkBox.setTextSize(10.5f);
+            checkBox.setTypeface(null, Typeface.BOLD);
+            checkBox.setTextColor(Color.parseColor("#051A14"));
+            checkBox.setGravity(Gravity.CENTER);
+            GradientDrawable cbBg = new GradientDrawable();
+            cbBg.setCornerRadius(dp(5));
+            cbBg.setColor(Color.parseColor(isOn ? "#10B981" : "#33000000"));
+            cbBg.setStroke(dp(1), Color.parseColor(isOn ? "#6EE7B7" : "#66FFFFFF"));
+            checkBox.setBackground(cbBg);
+            LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            cbLp.setMarginEnd(dp(6));
+            checkBox.setLayoutParams(cbLp);
+            checkBox.setOnClickListener(v -> {
+                mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+                int nextMask = isOn ? (tasbihEnabledMask & ~bit) : (tasbihEnabledMask | bit);
+                if ((nextMask & 63) == 0) return; // Always keep at least 1 selected
+                tasbihEnabledMask = nextMask & 63;
+                if ((tasbihEnabledMask & (1 << tasbihDhikrIdx)) == 0) {
+                    tasbihDhikrIdx = getNextEnabledNativeDhikrIdx(tasbihDhikrIdx, 1);
+                    tasbihCount = 0;
+                }
+                getPrefs().edit()
+                    .putInt("native_tasbih_enabled_mask", tasbihEnabledMask)
+                    .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
+                    .putInt("native_tasbih_count", tasbihCount)
+                    .commit();
+                vibrateLight();
+                updateNativeTasbihUi();
+            });
+            row.addView(checkBox);
+
+            // Phrase label (tap to jump straight to it & close picker)
+            TextView label = new TextView(this);
+            label.setText(TASBIH_DHIKR_LIST[idx]);
+            label.setTextSize(11f);
+            label.setTypeface(null, Typeface.BOLD);
+            label.setSingleLine(true);
+            label.setTextColor(Color.parseColor(isOn ? "#FAF6EE" : "#77FAF6EE"));
+            label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            label.setOnClickListener(v -> {
+                mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+                tasbihEnabledMask = (tasbihEnabledMask | bit) & 63;
+                tasbihDhikrIdx = idx;
+                tasbihCount = 0;
+                tasbihPickerOpen = false;
+                getPrefs().edit()
+                    .putInt("native_tasbih_enabled_mask", tasbihEnabledMask)
+                    .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
+                    .putInt("native_tasbih_count", 0)
+                    .commit();
+                vibrateLight();
+                updateNativeTasbihUi();
+            });
+            row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            // Compact [33 | 100] Toggle Pill
+            LinearLayout targetGroup = new LinearLayout(this);
+            targetGroup.setOrientation(LinearLayout.HORIZONTAL);
+            targetGroup.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            targetGroup.setPadding(dp(2), dp(2), dp(2), dp(2));
+            GradientDrawable tgBg = new GradientDrawable();
+            tgBg.setCornerRadius(dp(7));
+            tgBg.setColor(Color.parseColor("#55000000"));
+            tgBg.setStroke(dp(1), Color.parseColor("#24FFFFFF"));
+            targetGroup.setBackground(tgBg);
+            LinearLayout.LayoutParams tgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            tgLp.setMarginStart(dp(5));
+            targetGroup.setLayoutParams(tgLp);
+
+            int[] targetChoices = new int[]{ 33, 100 };
+            for (int tVal : targetChoices) {
+                final int chosenTarget = tVal;
+                boolean tActive = itemTarget == chosenTarget;
+                TextView tBtn = new TextView(this);
+                tBtn.setText(chosenTarget == 33 ? "٣٣" : "١٠٠");
+                tBtn.setTextSize(10f);
+                tBtn.setTypeface(null, Typeface.BOLD);
+                tBtn.setTextColor(Color.parseColor(tActive ? "#071E22" : "#D9CEB8"));
+                tBtn.setPadding(dp(6), dp(2), dp(6), dp(2));
+                GradientDrawable tbBg = new GradientDrawable();
+                tbBg.setCornerRadius(dp(5));
+                tbBg.setColor(Color.parseColor(tActive ? "#D4AF37" : "#00000000"));
+                tBtn.setBackground(tbBg);
+                tBtn.setOnClickListener(v -> {
+                    mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+                    if (chosenTarget == 100) {
+                        tasbihTargetsMask = (tasbihTargetsMask | bit) & 63;
+                    } else {
+                        tasbihTargetsMask = (tasbihTargetsMask & ~bit) & 63;
+                    }
+                    if (idx == (Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length) && tasbihCount >= chosenTarget) {
+                        tasbihCount = 0;
+                    }
+                    getPrefs().edit()
+                        .putInt("native_tasbih_targets_mask", tasbihTargetsMask)
+                        .putInt("native_tasbih_count", tasbihCount)
+                        .commit();
+                    vibrateLight();
+                    updateNativeTasbihUi();
+                });
+                targetGroup.addView(tBtn);
+            }
+            row.addView(targetGroup);
+            tasbihPickerPanel.addView(row);
+        }
+    }
+
+    /** NATIVE FLOATING TASBIH OVERLAY — Core Feature Parity with Web: Auto-advance, L/R arrows, Multi-select 33/100 Picker, ECG Heartbeat & 33-Bead Circular Rosary (6 unified materials). */
     private void openNativeTasbihCard() {
         if (windowManager == null) return;
         mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
+        mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
         closeSubCardOnly();
 
         SharedPreferences prefs = getPrefs();
         tasbihCount = prefs.getInt("native_tasbih_count", 0);
         tasbihTotal = prefs.getInt("native_tasbih_total", 0);
-        tasbihDhikrIdx = prefs.getInt("native_tasbih_dhikr_idx", 0) % TASBIH_DHIKR_LIST.length;
+        tasbihEnabledMask = normalizeNativeEnabledMask(prefs.getInt("native_tasbih_enabled_mask", 63));
+        tasbihTargetsMask = prefs.getInt("native_tasbih_targets_mask", 0) & 63;
+        tasbihDhikrIdx = Math.abs(prefs.getInt("native_tasbih_dhikr_idx", 0)) % TASBIH_DHIKR_LIST.length;
+        if ((tasbihEnabledMask & (1 << tasbihDhikrIdx)) == 0) {
+            tasbihDhikrIdx = getNextEnabledNativeDhikrIdx(tasbihDhikrIdx, 1);
+        }
         tasbihHeartMode = prefs.getBoolean("native_tasbih_heart_mode", true);
         tasbihBeadStyleIdx = Math.abs(prefs.getInt("native_tasbih_bead_style", 0)) % 6;
+        tasbihPickerOpen = false;
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         GradientDrawable cardBg = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1736,9 +2001,9 @@ public class ZahedBackgroundAudioService extends Service {
         topRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText("السبحة العائمة");
+        title.setText("عداد الزاهد");
         title.setTextColor(Color.parseColor("#F2D68A"));
-        title.setTextSize(13.5f);
+        title.setTextSize(13f);
         title.setTypeface(null, Typeface.BOLD);
         topRow.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -1752,7 +2017,7 @@ public class ZahedBackgroundAudioService extends Service {
         }));
         card.addView(topRow);
 
-        // Mode Switcher Row: Heart Mode (ECG) vs Beads Mode (3D Gemstone Arc)
+        // Mode Switcher Row: Heart Mode vs Beads Mode
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -1760,16 +2025,16 @@ public class ZahedBackgroundAudioService extends Service {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        modeRowLp.topMargin = dp(8);
-        modeRowLp.bottomMargin = dp(8);
+        modeRowLp.topMargin = dp(7);
+        modeRowLp.bottomMargin = dp(7);
         modeRow.setLayoutParams(modeRowLp);
 
-        tasbihModeHeartTab = makeModeTabBtn("♥ رسم القلب", tasbihHeartMode, "#D4AF37", "#071E22", () -> {
+        tasbihModeHeartTab = makeModeTabBtn("♥ القلب", tasbihHeartMode, "#D4AF37", "#071E22", () -> {
             tasbihHeartMode = true;
             getPrefs().edit().putBoolean("native_tasbih_heart_mode", true).commit();
             updateNativeTasbihUi();
         });
-        tasbihModeBeadTab = makeModeTabBtn("📿 خرزات السبحة", !tasbihHeartMode, "#059669", "#FFFFFF", () -> {
+        tasbihModeBeadTab = makeModeTabBtn("◉ السبحة", !tasbihHeartMode, "#059669", "#FFFFFF", () -> {
             tasbihHeartMode = false;
             getPrefs().edit().putBoolean("native_tasbih_heart_mode", false).commit();
             updateNativeTasbihUi();
@@ -1778,29 +2043,85 @@ public class ZahedBackgroundAudioService extends Service {
         modeRow.addView(tasbihModeBeadTab);
         card.addView(modeRow);
 
-        // Tap-to-Cycle Dhikr Phrase Banner
+        // Top Multi-Select & 33/100 Picker Panel (opens right above the dhikr bar!)
+        tasbihPickerPanel = new LinearLayout(this);
+        tasbihPickerPanel.setOrientation(LinearLayout.VERTICAL);
+        tasbihPickerPanel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        tasbihPickerPanel.setPadding(dp(7), dp(7), dp(7), dp(7));
+        GradientDrawable pickerBg = new GradientDrawable();
+        pickerBg.setCornerRadius(dp(12));
+        pickerBg.setColor(Color.parseColor("#F507211B"));
+        pickerBg.setStroke(dp(1), Color.parseColor("#B8D4AF37"));
+        tasbihPickerPanel.setBackground(pickerBg);
+        LinearLayout.LayoutParams pickerLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pickerLp.bottomMargin = dp(6);
+        tasbihPickerPanel.setLayoutParams(pickerLp);
+        tasbihPickerPanel.setVisibility(View.GONE);
+        card.addView(tasbihPickerPanel);
+
+        // Compact 3-Part Dhikr Row: [ › ] [ سبحان الله ] [ ‹ ] (clean text only, no ↻ or bead icon!)
+        LinearLayout dhikrRow = new LinearLayout(this);
+        dhikrRow.setOrientation(LinearLayout.HORIZONTAL);
+        dhikrRow.setGravity(Gravity.CENTER_VERTICAL);
+        dhikrRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        TextView prevDhikrBtn = new TextView(this);
+        prevDhikrBtn.setText("›");
+        prevDhikrBtn.setTextColor(Color.parseColor("#FDE68A"));
+        prevDhikrBtn.setTextSize(16f);
+        prevDhikrBtn.setTypeface(null, Typeface.BOLD);
+        prevDhikrBtn.setGravity(Gravity.CENTER);
+        GradientDrawable arrowBg1 = new GradientDrawable();
+        arrowBg1.setCornerRadius(dp(9));
+        arrowBg1.setColor(Color.parseColor("#1FFFFFFF"));
+        arrowBg1.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        prevDhikrBtn.setBackground(arrowBg1);
+        LinearLayout.LayoutParams arrLp1 = new LinearLayout.LayoutParams(dp(28), dp(28));
+        arrLp1.setMarginEnd(dp(6));
+        prevDhikrBtn.setLayoutParams(arrLp1);
+        prevDhikrBtn.setOnClickListener(v -> stepNativeTasbihDhikr(-1));
+        dhikrRow.addView(prevDhikrBtn);
+
         tasbihDhikrView = new TextView(this);
         tasbihDhikrView.setTextColor(Color.parseColor("#FAF6EE"));
-        tasbihDhikrView.setTextSize(13.5f);
+        tasbihDhikrView.setTextSize(12f);
         tasbihDhikrView.setTypeface(null, Typeface.BOLD);
+        tasbihDhikrView.setSingleLine(true);
         tasbihDhikrView.setGravity(Gravity.CENTER);
-        tasbihDhikrView.setPadding(dp(10), dp(7), dp(10), dp(7));
+        tasbihDhikrView.setPadding(dp(8), dp(5), dp(8), dp(5));
         GradientDrawable dhikrBg = new GradientDrawable();
-        dhikrBg.setCornerRadius(dp(12));
+        dhikrBg.setCornerRadius(dp(9));
         dhikrBg.setColor(Color.parseColor("#1FFFFFFF"));
         dhikrBg.setStroke(dp(1), Color.parseColor("#66D4AF37"));
         tasbihDhikrView.setBackground(dhikrBg);
         tasbihDhikrView.setOnClickListener(v -> {
-            tasbihDhikrIdx = (tasbihDhikrIdx + 1) % TASBIH_DHIKR_LIST.length;
-            tasbihCount = 0;
-            getPrefs().edit()
-                .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
-                .putInt("native_tasbih_count", 0)
-                .commit();
+            tasbihPickerOpen = !tasbihPickerOpen;
             vibrateLight();
             updateNativeTasbihUi();
         });
-        card.addView(tasbihDhikrView);
+        dhikrRow.addView(tasbihDhikrView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView nextDhikrBtn = new TextView(this);
+        nextDhikrBtn.setText("‹");
+        nextDhikrBtn.setTextColor(Color.parseColor("#FDE68A"));
+        nextDhikrBtn.setTextSize(16f);
+        nextDhikrBtn.setTypeface(null, Typeface.BOLD);
+        nextDhikrBtn.setGravity(Gravity.CENTER);
+        GradientDrawable arrowBg2 = new GradientDrawable();
+        arrowBg2.setCornerRadius(dp(9));
+        arrowBg2.setColor(Color.parseColor("#1FFFFFFF"));
+        arrowBg2.setStroke(dp(1), Color.parseColor("#66D4AF37"));
+        nextDhikrBtn.setBackground(arrowBg2);
+        LinearLayout.LayoutParams arrLp2 = new LinearLayout.LayoutParams(dp(28), dp(28));
+        arrLp2.setMarginStart(dp(6));
+        nextDhikrBtn.setLayoutParams(arrLp2);
+        nextDhikrBtn.setOnClickListener(v -> stepNativeTasbihDhikr(1));
+        dhikrRow.addView(nextDhikrBtn);
+
+        card.addView(dhikrRow);
 
         // Shared Interactive Stage Container (switches between Frame-by-Frame ECG Monitor & 33-Bead Circular Rosary Ring)
         FrameLayout stageBox = new FrameLayout(this);
@@ -1808,17 +2129,28 @@ public class ZahedBackgroundAudioService extends Service {
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(tasbihHeartMode ? 142 : 202)
         );
-        stageLp.topMargin = dp(10);
+        stageLp.topMargin = dp(8);
         stageLp.bottomMargin = dp(8);
         stageBox.setLayoutParams(stageLp);
 
         Runnable handleTap = () -> {
-            tasbihCount += 1;
-            tasbihTotal += 1;
-            if (tasbihCount > 33) {
+            mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+            int curTarget = getNativeTasbihTarget(tasbihDhikrIdx);
+            boolean completedRound = false;
+            if (tasbihCount >= curTarget) {
+                tasbihDhikrIdx = getNextEnabledNativeDhikrIdx(tasbihDhikrIdx, 1);
                 tasbihCount = 1;
+                tasbihTotal += 1;
+            } else {
+                tasbihCount += 1;
+                tasbihTotal += 1;
+                if (tasbihCount >= curTarget) {
+                    completedRound = true;
+                }
             }
+            int updatedTarget = getNativeTasbihTarget(tasbihDhikrIdx);
             getPrefs().edit()
+                .putInt("native_tasbih_dhikr_idx", tasbihDhikrIdx)
                 .putInt("native_tasbih_count", tasbihCount)
                 .putInt("native_tasbih_total", tasbihTotal)
                 .commit();
@@ -1826,19 +2158,26 @@ public class ZahedBackgroundAudioService extends Service {
                 vibrateDoubleBeat();
                 playNativeLubDubSound();
                 if (tasbihEcgView != null) {
-                    tasbihEcgView.triggerBeat(tasbihCount);
+                    tasbihEcgView.triggerBeat(tasbihCount, updatedTarget);
                 }
             } else {
-                vibrateLight();
+                if (completedRound) {
+                    vibrateDoubleBeat();
+                } else {
+                    vibrateLight();
+                }
                 playNativeBeadClickSound();
                 if (tasbihBeadsView != null) {
-                    tasbihBeadsView.advanceBead(tasbihCount, tasbihBeadStyleIdx);
+                    tasbihBeadsView.advanceBead(tasbihCount, updatedTarget, tasbihBeadStyleIdx);
                 }
             }
             stageBox.animate().scaleX(0.97f).scaleY(0.97f).setDuration(60L).withEndAction(() ->
                 stageBox.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
             ).start();
             updateNativeTasbihUi();
+            if (completedRound) {
+                mainHandler.postDelayed(tasbihAutoAdvanceRunnable, 420L);
+            }
         };
 
         // 1. Live ECG Heartbeat Monitor View
@@ -1940,6 +2279,7 @@ public class ZahedBackgroundAudioService extends Service {
         rBg.setColor(Color.parseColor("#24FFFFFF"));
         resetBtn.setBackground(rBg);
         resetBtn.setOnClickListener(v -> {
+            mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
             tasbihCount = 0;
             getPrefs().edit().putInt("native_tasbih_count", 0).commit();
             updateNativeTasbihUi();
@@ -1952,11 +2292,18 @@ public class ZahedBackgroundAudioService extends Service {
     }
 
     private void updateNativeTasbihUi() {
+        int activeTarget = getNativeTasbihTarget(tasbihDhikrIdx);
         if (tasbihDhikrView != null) {
-            tasbihDhikrView.setText(TASBIH_DHIKR_LIST[Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length] + " ↻");
+            tasbihDhikrView.setText(TASBIH_DHIKR_LIST[Math.abs(tasbihDhikrIdx) % TASBIH_DHIKR_LIST.length]);
+            GradientDrawable dhikrBg = new GradientDrawable();
+            dhikrBg.setCornerRadius(dp(9));
+            dhikrBg.setColor(Color.parseColor(tasbihPickerOpen ? "#40D4AF37" : "#1FFFFFFF"));
+            dhikrBg.setStroke(dp(1), Color.parseColor(tasbihPickerOpen ? "#FDE68A" : "#66D4AF37"));
+            tasbihDhikrView.setBackground(dhikrBg);
         }
+        rebuildNativeTasbihPickerRows();
         if (tasbihTotalView != null) {
-            tasbihTotalView.setText("إجمالي التسبيح: " + tasbihTotal);
+            tasbihTotalView.setText("الإجمالي: " + tasbihTotal);
         }
         if (tasbihMainBtnView != null) {
             ViewGroup.LayoutParams lp = tasbihMainBtnView.getLayoutParams();
@@ -1968,7 +2315,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
         if (tasbihEcgView != null) {
             tasbihEcgView.setVisibility(tasbihHeartMode ? View.VISIBLE : View.GONE);
-            tasbihEcgView.setCountState(tasbihCount);
+            tasbihEcgView.setCountState(tasbihCount, activeTarget);
             if (tasbihHeartMode) {
                 tasbihEcgView.startSweepLoop();
             } else {
@@ -1977,7 +2324,7 @@ public class ZahedBackgroundAudioService extends Service {
         }
         if (tasbihBeadsView != null) {
             tasbihBeadsView.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
-            tasbihBeadsView.setBeadState(tasbihCount, tasbihBeadStyleIdx);
+            tasbihBeadsView.setBeadState(tasbihCount, activeTarget, tasbihBeadStyleIdx);
         }
         if (tasbihBeadSwatchesRow != null) {
             tasbihBeadSwatchesRow.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
@@ -3778,6 +4125,9 @@ public class ZahedBackgroundAudioService extends Service {
         mainHandler.removeCallbacks(audioAutoCollapseRunnable);
         mainHandler.removeCallbacks(mushafAyahTickRunnable);
         mainHandler.removeCallbacks(radioSeekTickRunnable);
+        mainHandler.removeCallbacks(tasbihAutoAdvanceRunnable);
+        tasbihPickerOpen = false;
+        tasbihPickerPanel = null;
         if (subCardRoot != null && windowManager != null) {
             try {
                 windowManager.removeView(subCardRoot);
@@ -4139,6 +4489,7 @@ public class ZahedBackgroundAudioService extends Service {
         private long lastFrameNs = 0L;
         private boolean sweepRunning = false;
         private int countVal = 0;
+        private int targetVal = 33;
 
         private final Runnable sweepFrameRunnable = new Runnable() {
             @Override
@@ -4225,13 +4576,15 @@ public class ZahedBackgroundAudioService extends Service {
             super.onDetachedFromWindow();
         }
 
-        void setCountState(int c) {
+        void setCountState(int c, int target) {
             this.countVal = c;
+            this.targetVal = target >= 100 ? 100 : 33;
             invalidate();
         }
 
-        void triggerBeat(int c) {
+        void triggerBeat(int c, int target) {
             this.countVal = c;
+            this.targetVal = target >= 100 ? 100 : 33;
             beatGlow = 1f;
             if (qSize > 48) {
                 qSize = 12;
@@ -4272,7 +4625,7 @@ public class ZahedBackgroundAudioService extends Service {
             // Subtle baseline
             canvas.drawLine(x0, midY, x0 + usableW, midY, baselinePaint);
 
-            int baseRgb = countVal >= 33
+            int baseRgb = countVal >= targetVal
                 ? 0x00FDE68A
                 : (beatGlow > 0.25f ? 0x00FB7185 : 0x0034D399);
 
@@ -4315,13 +4668,13 @@ public class ZahedBackgroundAudioService extends Service {
             canvas.drawCircle(headX, headY, dp(2.3f), dotPaint);
 
             // Live Count + Prompt + Progress Bar
-            canvas.drawText("♥  " + countVal + " / 33", w * 0.5f, h * 0.77f, textPaint);
-            canvas.drawText("اضغط للتسبيح", w * 0.5f, h * 0.89f, subPaint);
+            canvas.drawText("♥  " + countVal + " / " + targetVal, w * 0.5f, h * 0.77f, textPaint);
+            canvas.drawText(countVal >= targetVal ? "تمّت ✓" : "اضغط للتسبيح", w * 0.5f, h * 0.89f, subPaint);
 
             float barMargin = dp(20);
             float barY = h - dp(8);
             float barW = w - barMargin * 2f;
-            float fillRatio = Math.min(1f, countVal / 33f);
+            float fillRatio = Math.min(1f, countVal / (float) Math.max(1, targetVal));
             canvas.drawRoundRect(new RectF(barMargin, barY, barMargin + barW, barY + dp(4)), dp(2), dp(2), barBgPaint);
             canvas.drawRoundRect(new RectF(barMargin, barY, barMargin + barW * fillRatio, barY + dp(4)), dp(2), dp(2), barFillPaint);
         }
@@ -4341,6 +4694,7 @@ public class ZahedBackgroundAudioService extends Service {
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int countVal = 0;
+        private int targetVal = 33;
         private int styleIdx = 0;
 
         NativeBeadsArcView(Context ctx) {
@@ -4371,14 +4725,16 @@ public class ZahedBackgroundAudioService extends Service {
             subPaint.setTextAlign(Paint.Align.CENTER);
         }
 
-        void setBeadState(int c, int sIdx) {
+        void setBeadState(int c, int target, int sIdx) {
             this.countVal = c;
+            this.targetVal = target >= 100 ? 100 : 33;
             this.styleIdx = Math.abs(sIdx) % 6;
             invalidate();
         }
 
-        void advanceBead(int c, int sIdx) {
+        void advanceBead(int c, int target, int sIdx) {
             this.countVal = c;
+            this.targetVal = target >= 100 ? 100 : 33;
             this.styleIdx = Math.abs(sIdx) % 6;
             invalidate();
         }
@@ -4418,6 +4774,7 @@ public class ZahedBackgroundAudioService extends Service {
             int offDark  = Color.parseColor("#A9A08B");
 
             int totalBeads = 33;
+            int filledBeads = countVal <= 0 ? 0 : (countVal >= targetVal ? totalBeads : ((countVal - 1) % totalBeads) + 1);
             float baseBeadR = Math.max(dp(4.6f), (float) ((2.0 * Math.PI * ringR) / totalBeads) * 0.37f);
 
             for (int i = 0; i < totalBeads; i++) {
@@ -4425,8 +4782,8 @@ public class ZahedBackgroundAudioService extends Service {
                 float bx = cx + (float) (ringR * Math.cos(angle));
                 float by = cy + (float) (ringR * Math.sin(angle));
 
-                boolean isCounted = i < countVal;
-                boolean isLatest = countVal > 0 && i == countVal - 1;
+                boolean isCounted = i < filledBeads;
+                boolean isLatest = filledBeads > 0 && i == filledBeads - 1;
                 float r = isLatest ? baseBeadR * 1.2f : baseBeadR;
 
                 if (isLatest) {
@@ -4454,13 +4811,14 @@ public class ZahedBackgroundAudioService extends Service {
                 canvas.drawCircle(bx - r * 0.28f, by - r * 0.28f, r * 0.24f, specPaint);
             }
 
-            // Inner medallion + live 33 counter
+            // Inner medallion + live counter (33 or 100)
             float innerR = ringR * 0.65f;
             canvas.drawCircle(cx, cy, innerR, innerDiscPaint);
             canvas.drawCircle(cx, cy, innerR, innerBorderPaint);
-            canvas.drawText(countVal + " / 33", cx, cy + dp(2), textPaint);
+            textPaint.setTextSize(dp(targetVal >= 100 ? 17 : 20));
+            canvas.drawText(countVal + " / " + targetVal, cx, cy + dp(2), textPaint);
             canvas.drawText(
-                countVal >= 33 ? "تمّت ٣٣ · لدورة جديدة" : "اضغط للتسبيح",
+                countVal >= targetVal ? "تمّت ✓" : "اضغط للتسبيح",
                 cx,
                 cy + dp(20),
                 subPaint
@@ -4821,6 +5179,15 @@ public class ZahedNativePlugin extends Plugin {
             Integer v = call.getInt("tasbihBeadStyleIdx", 0);
             ed.putInt("native_tasbih_bead_style", Math.abs(v != null ? v : 0) % 6);
         }
+        if (hasCallKey(call, "tasbihEnabledMask")) {
+            Integer v = call.getInt("tasbihEnabledMask", 63);
+            int m = (v != null ? v : 63) & 63;
+            ed.putInt("native_tasbih_enabled_mask", m == 0 ? 63 : m);
+        }
+        if (hasCallKey(call, "tasbihTargetsMask")) {
+            Integer v = call.getInt("tasbihTargetsMask", 0);
+            ed.putInt("native_tasbih_targets_mask", (v != null ? v : 0) & 63);
+        }
         if (hasCallKey(call, "jewelOnLeft")) {
             ed.putBoolean("jewel_on_left", Boolean.TRUE.equals(call.getBoolean("jewelOnLeft", false)));
         }
@@ -4853,6 +5220,8 @@ public class ZahedNativePlugin extends Plugin {
         if (p.contains("native_tasbih_dhikr_idx")) ret.put("tasbihDhikrIdx", p.getInt("native_tasbih_dhikr_idx", 0));
         if (p.contains("native_tasbih_heart_mode")) ret.put("tasbihHeartMode", p.getBoolean("native_tasbih_heart_mode", true));
         if (p.contains("native_tasbih_bead_style")) ret.put("tasbihBeadStyleIdx", Math.abs(p.getInt("native_tasbih_bead_style", 0)) % 6);
+        if (p.contains("native_tasbih_enabled_mask")) ret.put("tasbihEnabledMask", p.getInt("native_tasbih_enabled_mask", 63));
+        if (p.contains("native_tasbih_targets_mask")) ret.put("tasbihTargetsMask", p.getInt("native_tasbih_targets_mask", 0));
         if (p.contains("jewel_on_left")) ret.put("jewelOnLeft", p.getBoolean("jewel_on_left", false));
         if (p.contains("jewel_y_ratio")) ret.put("jewelYRatio", p.getFloat("jewel_y_ratio", 0.72f));
         if (p.contains("native_theme_dark")) ret.put("darkMode", p.getBoolean("native_theme_dark", false));

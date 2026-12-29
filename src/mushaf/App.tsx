@@ -415,6 +415,8 @@ export default function App({
       alafasy: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
       afasy: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
       jibril: 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
+      jibreel: 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
+      'muhammad-jibreel': 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
       banna: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/',
     };
     const list: Array<{ name: string; server: string }> = [];

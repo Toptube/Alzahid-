@@ -77,7 +77,7 @@ const CORE_FIVE_RECITERS: ReciterOptionItem[] = [
     id: 'jibreel',
     nameAr: 'الشيخ محمد جبريل',
     nameEn: 'Sheikh Muhammad Jibreel',
-    server: 'https://download.quranicaudio.com/quran/muhammad_jibreel/',
+    server: 'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
   },
   {
     id: 'ajmy',

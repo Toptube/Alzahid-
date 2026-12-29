@@ -92,10 +92,16 @@ import {
 } from '../lib/nativeAndroidRuntime';
 import {
   beadIdToNativeIndex,
+  DEFAULT_TASBIH_ENABLED_MASK,
+  DEFAULT_TASBIH_TARGETS_MASK,
   getBeadMaterialDef,
+  getNextEnabledTasbihIdx,
+  getTasbihTargetForIndex,
   hydrateUnifiedPrefsFromNative,
   nativeIndexToBeadId,
   normalizeBeadMaterialId,
+  normalizeTasbihEnabledMask,
+  normalizeTasbihTargetsMask,
   scheduleUnifiedPrefsNativeSync,
   UNIFIED_BEAD_MATERIALS,
   UNIFIED_PREFS_KEY_MAP,
@@ -196,7 +202,9 @@ const CLASSIC_BG_RECITERS: Array<{
     nameAr: 'الشيخ محمد جبريل',
     nameEn: 'Sheikh Muhammad Jibreel',
     baseServers: [
-      'https://download.quranicaudio.com/quran/muhammad_jibreel/',
+      'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
+      'https://download.quranicaudio.com/quran/muhammad_jibreel/complete/',
+      'https://server8.mp3quran.net/jbrl/',
     ],
   },
   {
@@ -226,7 +234,11 @@ function resolveServersForUnifiedReciter(rec: UnifiedMushafReciter): string[] {
   } else if (lower.includes('maher')) {
     servers.push('https://download.quranicaudio.com/quran/maher_256/');
   } else if (lower.includes('jibr')) {
-    servers.push('https://download.quranicaudio.com/quran/muhammad_jibreel/');
+    servers.push(
+      'https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/',
+      'https://download.quranicaudio.com/quran/muhammad_jibreel/complete/',
+      'https://server8.mp3quran.net/jbrl/'
+    );
   }
   if (rec.mp3QuranServer) {
     servers.push(rec.mp3QuranServer);
@@ -556,6 +568,8 @@ export const FloatingQuickDock: React.FC = () => {
     dhikrIdx: number;
     count: number;
     total: number;
+    enabledMask: number;
+    targetsMask: number;
   }>(() => {
     try {
       const raw = localStorage.getItem('zahed_mini_tasbih_v1');
@@ -565,20 +579,38 @@ export const FloatingQuickDock: React.FC = () => {
           dhikrIdx: number;
           count: number;
           total: number;
+          enabledMask: number;
+          targetsMask: number;
         }>;
+        const enabledMask = normalizeTasbihEnabledMask(p.enabledMask);
+        const targetsMask = normalizeTasbihTargetsMask(p.targetsMask);
+        let dhikrIdx = typeof p.dhikrIdx === 'number' && p.dhikrIdx >= 0 ? p.dhikrIdx % 6 : 0;
+        if ((enabledMask & (1 << dhikrIdx)) === 0) {
+          dhikrIdx = getNextEnabledTasbihIdx(enabledMask, dhikrIdx, 1);
+        }
         return {
           mode: p.mode === 'beads' ? 'beads' : 'heart',
-          dhikrIdx: typeof p.dhikrIdx === 'number' && p.dhikrIdx >= 0 ? p.dhikrIdx % 6 : 0,
+          dhikrIdx,
           count: typeof p.count === 'number' && p.count >= 0 ? p.count : 0,
           total: typeof p.total === 'number' && p.total >= 0 ? p.total : 0,
+          enabledMask,
+          targetsMask,
         };
       }
     } catch {
       // ignore
     }
-    return { mode: 'heart', dhikrIdx: 0, count: 0, total: 0 };
+    return {
+      mode: 'heart',
+      dhikrIdx: 0,
+      count: 0,
+      total: 0,
+      enabledMask: DEFAULT_TASBIH_ENABLED_MASK,
+      targetsMask: DEFAULT_TASBIH_TARGETS_MASK,
+    };
   });
 
+  const [dhikrPickerOpen, setDhikrPickerOpen] = useState(false);
   const [ecgBeatSeq, setEcgBeatSeq] = useState(0);
   const [ecgPulsing, setEcgPulsing] = useState(false);
   const [miniBeadStyle, setMiniBeadStyle] = useState<UnifiedBeadMaterialId>(() => {
@@ -591,6 +623,25 @@ export const FloatingQuickDock: React.FC = () => {
     }
   });
   const ecgPulseTimerRef = useRef<number | null>(null);
+  const tasbihAutoAdvanceTimerRef = useRef<number | null>(null);
+
+  const clearTasbihAutoAdvance = useCallback(() => {
+    if (tasbihAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tasbihAutoAdvanceTimerRef.current);
+      tasbihAutoAdvanceTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (subPanel !== 'tasbih') {
+      setDhikrPickerOpen(false);
+      clearTasbihAutoAdvance();
+    }
+    return () => {
+      clearTasbihAutoAdvance();
+    };
+  }, [subPanel, clearTasbihAutoAdvance]);
+
   const handleSelectMiniBeadStyle = useCallback((id: UnifiedBeadMaterialId) => {
     setMiniBeadStyle(id);
     try {
@@ -608,11 +659,15 @@ export const FloatingQuickDock: React.FC = () => {
         dhikrIdx: number;
         count: number;
         total: number;
+        enabledMask: number;
+        targetsMask: number;
       }) => {
         mode: 'heart' | 'beads';
         dhikrIdx: number;
         count: number;
         total: number;
+        enabledMask: number;
+        targetsMask: number;
       }
     ) => {
       setMiniTasbih((prev) => {
@@ -654,6 +709,8 @@ export const FloatingQuickDock: React.FC = () => {
             tasbihTotal: next.total,
             tasbihDhikrIdx: next.dhikrIdx,
             tasbihHeartMode: next.mode === 'heart',
+            tasbihEnabledMask: next.enabledMask,
+            tasbihTargetsMask: next.targetsMask,
           },
           350
         );
@@ -661,6 +718,160 @@ export const FloatingQuickDock: React.FC = () => {
       });
     },
     []
+  );
+
+  const handleStepMiniDhikr = useCallback(
+    (step: 1 | -1) => {
+      clearTasbihAutoAdvance();
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // ignore
+      }
+      updateMiniTasbih((p) => ({
+        ...p,
+        dhikrIdx: getNextEnabledTasbihIdx(p.enabledMask, p.dhikrIdx, step),
+        count: 0,
+      }));
+    },
+    [clearTasbihAutoAdvance, updateMiniTasbih]
+  );
+
+  const handleMiniTasbihTap = useCallback(
+    (kind: 'heart' | 'beads') => {
+      clearTasbihAutoAdvance();
+      unlockAudioContext();
+      if (kind === 'heart') {
+        playOrganicHeartbeat(0, 'natural');
+        setEcgBeatSeq((s) => s + 1);
+        setEcgPulsing(true);
+        if (ecgPulseTimerRef.current) {
+          window.clearTimeout(ecgPulseTimerRef.current);
+        }
+        ecgPulseTimerRef.current = window.setTimeout(() => setEcgPulsing(false), 540);
+      } else {
+        playMisbahaBeadClack(miniTasbih.count, getBeadMaterialDef(miniBeadStyle).audioMaterial);
+      }
+
+      let completedRound = false;
+      updateMiniTasbih((p) => {
+        const target = getTasbihTargetForIndex(p.targetsMask, p.dhikrIdx);
+        if (p.count >= target) {
+          const nextIdx = getNextEnabledTasbihIdx(p.enabledMask, p.dhikrIdx, 1);
+          return {
+            ...p,
+            dhikrIdx: nextIdx,
+            count: 1,
+            total: p.total + 1,
+          };
+        }
+        const nextCount = p.count + 1;
+        if (nextCount >= target) {
+          completedRound = true;
+        }
+        return {
+          ...p,
+          count: nextCount,
+          total: p.total + 1,
+        };
+      });
+
+      try {
+        if (completedRound) {
+          navigator.vibrate?.([24, 55, 36]);
+        } else {
+          navigator.vibrate?.(kind === 'heart' ? [22, 65, 34] : 16);
+        }
+      } catch {
+        // ignore
+      }
+
+      if (completedRound) {
+        tasbihAutoAdvanceTimerRef.current = window.setTimeout(() => {
+          tasbihAutoAdvanceTimerRef.current = null;
+          updateMiniTasbih((cur) => {
+            const curTarget = getTasbihTargetForIndex(cur.targetsMask, cur.dhikrIdx);
+            if (cur.count < curTarget) return cur;
+            const nextIdx = getNextEnabledTasbihIdx(cur.enabledMask, cur.dhikrIdx, 1);
+            return {
+              ...cur,
+              dhikrIdx: nextIdx,
+              count: 0,
+            };
+          });
+        }, 420);
+      }
+    },
+    [clearTasbihAutoAdvance, miniBeadStyle, miniTasbih.count, updateMiniTasbih]
+  );
+
+  const handleToggleMiniDhikrEnabled = useCallback(
+    (idx: number) => {
+      clearTasbihAutoAdvance();
+      const bit = 1 << idx;
+      updateMiniTasbih((p) => {
+        const isCurrentlyOn = (p.enabledMask & bit) !== 0;
+        const nextMask = isCurrentlyOn ? p.enabledMask & ~bit : p.enabledMask | bit;
+        if (nextMask === 0) return p; // Always keep at least 1 selected
+        let nextIdx = p.dhikrIdx;
+        let nextCount = p.count;
+        if ((nextMask & (1 << nextIdx)) === 0) {
+          nextIdx = getNextEnabledTasbihIdx(nextMask, nextIdx, 1);
+          nextCount = 0;
+        }
+        return {
+          ...p,
+          enabledMask: nextMask,
+          dhikrIdx: nextIdx,
+          count: nextCount,
+        };
+      });
+    },
+    [clearTasbihAutoAdvance, updateMiniTasbih]
+  );
+
+  const handleToggleAllMiniDhikrs = useCallback(() => {
+    clearTasbihAutoAdvance();
+    updateMiniTasbih((p) => {
+      const allSelected = p.enabledMask === DEFAULT_TASBIH_ENABLED_MASK;
+      const nextMask = allSelected ? 1 << p.dhikrIdx : DEFAULT_TASBIH_ENABLED_MASK;
+      return {
+        ...p,
+        enabledMask: nextMask,
+      };
+    });
+  }, [clearTasbihAutoAdvance, updateMiniTasbih]);
+
+  const handleSetMiniDhikrTarget = useCallback(
+    (idx: number, target: 33 | 100) => {
+      clearTasbihAutoAdvance();
+      const bit = 1 << idx;
+      updateMiniTasbih((p) => {
+        const nextTargets = target === 100 ? p.targetsMask | bit : p.targetsMask & ~bit;
+        const nextCount = idx === p.dhikrIdx && p.count >= target ? 0 : p.count;
+        return {
+          ...p,
+          targetsMask: nextTargets,
+          count: nextCount,
+        };
+      });
+    },
+    [clearTasbihAutoAdvance, updateMiniTasbih]
+  );
+
+  const handleJumpToMiniDhikr = useCallback(
+    (idx: number) => {
+      clearTasbihAutoAdvance();
+      const bit = 1 << idx;
+      updateMiniTasbih((p) => ({
+        ...p,
+        enabledMask: p.enabledMask | bit,
+        dhikrIdx: idx,
+        count: 0,
+      }));
+      setDhikrPickerOpen(false);
+    },
+    [clearTasbihAutoAdvance, updateMiniTasbih]
   );
 
   const [orbPos, setOrbPos] = useState<OrbPosition>(() => loadSavedOrbPos(defaultSide));
@@ -742,28 +953,46 @@ export const FloatingQuickDock: React.FC = () => {
         typeof nativePrefs.tasbihCount === 'number' ||
         typeof nativePrefs.tasbihTotal === 'number' ||
         typeof nativePrefs.tasbihDhikrIdx === 'number' ||
-        typeof nativePrefs.tasbihHeartMode === 'boolean'
+        typeof nativePrefs.tasbihHeartMode === 'boolean' ||
+        typeof nativePrefs.tasbihEnabledMask === 'number' ||
+        typeof nativePrefs.tasbihTargetsMask === 'number'
       ) {
-        setMiniTasbih((prev) => ({
-          mode:
-            typeof nativePrefs.tasbihHeartMode === 'boolean'
-              ? nativePrefs.tasbihHeartMode
-                ? 'heart'
-                : 'beads'
-              : prev.mode,
-          dhikrIdx:
+        setMiniTasbih((prev) => {
+          const enabledMask =
+            typeof nativePrefs.tasbihEnabledMask === 'number'
+              ? normalizeTasbihEnabledMask(nativePrefs.tasbihEnabledMask)
+              : prev.enabledMask;
+          const targetsMask =
+            typeof nativePrefs.tasbihTargetsMask === 'number'
+              ? normalizeTasbihTargetsMask(nativePrefs.tasbihTargetsMask)
+              : prev.targetsMask;
+          let dhikrIdx =
             typeof nativePrefs.tasbihDhikrIdx === 'number'
               ? Math.abs(Math.floor(nativePrefs.tasbihDhikrIdx)) % 6
-              : prev.dhikrIdx,
-          count:
-            typeof nativePrefs.tasbihCount === 'number'
-              ? Math.max(0, Math.floor(nativePrefs.tasbihCount))
-              : prev.count,
-          total:
-            typeof nativePrefs.tasbihTotal === 'number'
-              ? Math.max(prev.total, Math.floor(nativePrefs.tasbihTotal))
-              : prev.total,
-        }));
+              : prev.dhikrIdx;
+          if ((enabledMask & (1 << dhikrIdx)) === 0) {
+            dhikrIdx = getNextEnabledTasbihIdx(enabledMask, dhikrIdx, 1);
+          }
+          return {
+            mode:
+              typeof nativePrefs.tasbihHeartMode === 'boolean'
+                ? nativePrefs.tasbihHeartMode
+                  ? 'heart'
+                  : 'beads'
+                : prev.mode,
+            dhikrIdx,
+            count:
+              typeof nativePrefs.tasbihCount === 'number'
+                ? Math.max(0, Math.floor(nativePrefs.tasbihCount))
+                : prev.count,
+            total:
+              typeof nativePrefs.tasbihTotal === 'number'
+                ? Math.max(prev.total, Math.floor(nativePrefs.tasbihTotal))
+                : prev.total,
+            enabledMask,
+            targetsMask,
+          };
+        });
       }
     };
 
@@ -816,6 +1045,8 @@ export const FloatingQuickDock: React.FC = () => {
         tasbihDhikrIdx: miniTasbih.dhikrIdx,
         tasbihHeartMode: miniTasbih.mode === 'heart',
         tasbihBeadStyleIdx: beadIdToNativeIndex(miniBeadStyle),
+        tasbihEnabledMask: miniTasbih.enabledMask,
+        tasbihTargetsMask: miniTasbih.targetsMask,
         jewelOnLeft: orbPos.side === 'left',
         jewelYRatio: orbPos.yRatio,
       },
@@ -831,6 +1062,8 @@ export const FloatingQuickDock: React.FC = () => {
     miniTasbih.total,
     miniTasbih.dhikrIdx,
     miniTasbih.mode,
+    miniTasbih.enabledMask,
+    miniTasbih.targetsMask,
     miniBeadStyle,
     orbPos.side,
     orbPos.yRatio,
@@ -2570,352 +2803,461 @@ export const FloatingQuickDock: React.FC = () => {
           )}
 
           {/* SUB-CARD D: FLOATING MINI TASBIH OVERLAY (HEART MODE + BEADS MODE — NEVER LEAVES CURRENT PAGE!) */}
-          {subPanel === 'tasbih' && (
-            <div
-              role="region"
-              aria-label={isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
-              className="pointer-events-auto w-full max-w-[292px] rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3.5 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#f2d68a]">
-                  {isAr ? 'السبحة العائمة' : 'Floating Tasbih'}
-                </span>
-                <div className="flex items-center gap-1">
+          {subPanel === 'tasbih' && (() => {
+            const activeTarget = getTasbihTargetForIndex(miniTasbih.targetsMask, miniTasbih.dhikrIdx);
+            const activePhrase = MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx] || MINI_TASBIH_PHRASES[0];
+            const enabledCount = MINI_TASBIH_PHRASES.reduce(
+              (acc, _, i) => acc + ((miniTasbih.enabledMask & (1 << i)) !== 0 ? 1 : 0),
+              0
+            );
+            const allEnabled = miniTasbih.enabledMask === DEFAULT_TASBIH_ENABLED_MASK;
+            const filledBeads =
+              miniTasbih.count <= 0
+                ? 0
+                : miniTasbih.count >= activeTarget
+                  ? 33
+                  : ((miniTasbih.count - 1) % 33) + 1;
+
+            return (
+              <div
+                role="region"
+                aria-label={isAr ? 'عداد الزاهد' : 'Al-Zahid Counter'}
+                className="pointer-events-auto relative w-full max-w-[292px] rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#f2d68a]">
+                    {isAr ? 'عداد الزاهد' : 'Al-Zahid Counter'}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDhikrPickerOpen(false);
+                        setExpanded(false);
+                        setSubPanel('none');
+                        navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                      }}
+                      title={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
+                      aria-label={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
+                      className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDhikrPickerOpen(false);
+                        setSubPanel('none');
+                      }}
+                      aria-label={isAr ? 'إغلاق' : 'Close'}
+                      className="w-6 h-6 rounded-md bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Mode Switcher: Heart Mode vs Beads Mode */}
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setExpanded(false);
-                      setSubPanel('none');
-                      navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-                    }}
-                    title={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
-                    aria-label={isAr ? 'فتح صفحة السبحة الكاملة' : 'Open full Tasbih page'}
-                    className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-[#f2d68a] inline-flex items-center justify-center cursor-pointer"
+                    onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'heart' }))}
+                    className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      miniTasbih.mode === 'heart'
+                        ? 'bg-[#d4af37] text-[#071e22] shadow'
+                        : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                    }`}
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    {isAr ? '♥ القلب' : '♥ Heart'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSubPanel('none')}
-                    aria-label={isAr ? 'إغلاق' : 'Close'}
-                    className="w-6 h-6 rounded-md bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 inline-flex items-center justify-center cursor-pointer"
+                    onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'beads' }))}
+                    className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
+                      miniTasbih.mode === 'beads'
+                        ? 'bg-emerald-600 text-white shadow'
+                        : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
+                    }`}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    {isAr ? '◉ السبحة' : '◉ Beads'}
                   </button>
                 </div>
-              </div>
 
-              {/* Mode Switcher: Heart Mode vs Beads Mode */}
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'heart' }))}
-                  className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
-                    miniTasbih.mode === 'heart'
-                      ? 'bg-[#d4af37] text-[#071e22] shadow'
-                      : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
-                  }`}
-                >
-                  {isAr ? '♥ نظام القلب' : '♥ Heart Mode'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateMiniTasbih((p) => ({ ...p, mode: 'beads' }))}
-                  className={`py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition-colors cursor-pointer ${
-                    miniTasbih.mode === 'beads'
-                      ? 'bg-emerald-600 text-white shadow'
-                      : 'bg-white/10 text-[#fde68a] hover:bg-white/15'
-                  }`}
-                >
-                  {isAr ? '📿 نظام السبحة' : '📿 Beads Mode'}
-                </button>
-              </div>
-
-              {/* Tap-to-Cycle Dhikr Phrase */}
-              <button
-                type="button"
-                onClick={() => {
-                  try {
-                    navigator.vibrate?.(14);
-                  } catch {
-                    // ignore
-                  }
-                  updateMiniTasbih((p) => ({
-                    ...p,
-                    dhikrIdx: (p.dhikrIdx + 1) % MINI_TASBIH_PHRASES.length,
-                    count: 0,
-                  }));
-                }}
-                className="w-full py-2 px-3 rounded-xl border border-[#d4af37]/45 bg-white/10 hover:bg-white/15 text-xs font-extrabold text-[#faf6ee] text-center cursor-pointer transition-colors"
-              >
-                {isAr
-                  ? `${MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx].ar} ↻`
-                  : `${MINI_TASBIH_PHRASES[miniTasbih.dhikrIdx].en} ↻`}
-              </button>
-
-              {/* Interactive Centerpiece: Live ECG Heartbeat Monitor (Heart Mode) OR 3D Gliding Gemstone Bead Arc (Beads Mode) */}
-              {miniTasbih.mode === 'heart' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    unlockAudioContext();
-                    playOrganicHeartbeat(0, 'natural');
-                    try {
-                      navigator.vibrate?.([22, 65, 34]);
-                    } catch {
-                      // ignore
-                    }
-                    setEcgBeatSeq((s) => s + 1);
-                    setEcgPulsing(true);
-                    if (ecgPulseTimerRef.current) {
-                      window.clearTimeout(ecgPulseTimerRef.current);
-                    }
-                    ecgPulseTimerRef.current = window.setTimeout(() => setEcgPulsing(false), 540);
-                    updateMiniTasbih((p) => ({
-                      ...p,
-                      count: p.count >= 33 ? 1 : p.count + 1,
-                      total: p.total + 1,
-                    }));
-                  }}
-                  aria-label={isAr ? 'تسبيح بالقلب ونبض رسم القلب' : 'Tap Heart ECG Tasbih'}
-                  className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] active:scale-[0.98] transition-transform cursor-pointer select-none space-y-2"
-                >
-                  {/* Top telemetry bar */}
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
-                      <HeartPulse
-                        className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                          ecgPulsing ? 'scale-125 text-rose-400' : 'text-emerald-300'
-                        }`}
-                      />
-                      <span>{isAr ? 'نبض الذكر · رسم القلب' : 'Dhikr ECG Pulse'}</span>
-                    </span>
-                    <span className="text-[#f5da8b] tabular-nums">
-                      {formatDigits(`${miniTasbih.count} / 33`, isAr)}
-                    </span>
-                  </div>
-
-                  {/* Live Frame-by-Frame Rolling ECG Waveform Monitor Canvas */}
-                  <div className="relative w-full h-[80px] rounded-xl bg-[#03120e] border border-emerald-400/25 overflow-hidden">
-                    <MiniEcgCanvasMonitor
-                      beatSeq={ecgBeatSeq}
-                      isComplete={miniTasbih.count >= 33}
-                    />
-                    {/* Subtle Heart Pulse Hint */}
+                {/* Compact Dhikr Bar: [ ◀ ] [ سبحان الله ] [ ▶ ] + Top Multi-Select & 33/100 Popover */}
+                <div className="relative">
+                  {dhikrPickerOpen && (
                     <div
-                      className={`absolute bottom-1.5 start-2 px-2 py-0.5 rounded-full text-[11px] font-extrabold backdrop-blur-xs border transition-transform duration-150 ${
-                        ecgPulsing
-                          ? 'scale-105 bg-rose-500/30 border-rose-300/70 text-rose-100'
-                          : 'bg-emerald-950/75 border-emerald-400/35 text-emerald-200'
+                      role="dialog"
+                      aria-label={isAr ? 'اختيار التسابيح' : 'Select Dhikr'}
+                      className="absolute bottom-full inset-x-0 mb-1.5 z-30 rounded-xl border border-[#d4af37]/80 bg-[#07211b] shadow-[0_14px_34px_rgba(0,0,0,0.68)] p-2 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-1.5 pb-1 border-b border-white/10">
+                        <button
+                          type="button"
+                          onClick={handleToggleAllMiniDhikrs}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                            allEnabled
+                              ? 'bg-[#d4af37] text-[#071e22]'
+                              : 'bg-white/10 text-[#fde68a] hover:bg-white/20'
+                          }`}
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>{isAr ? 'الكل' : 'All'}</span>
+                        </button>
+                        <span className="text-[10.5px] font-bold text-[#d9ceb8] tabular-nums">
+                          {formatDigits(`${enabledCount}/${MINI_TASBIH_PHRASES.length}`, isAr)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDhikrPickerOpen(false)}
+                          aria-label={isAr ? 'إغلاق القائمة' : 'Close list'}
+                          className="w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-1 max-h-[210px] overflow-y-auto">
+                        {MINI_TASBIH_PHRASES.map((item, idx) => {
+                          const isEnabled = (miniTasbih.enabledMask & (1 << idx)) !== 0;
+                          const isActive = miniTasbih.dhikrIdx === idx;
+                          const itemTarget = getTasbihTargetForIndex(miniTasbih.targetsMask, idx);
+                          return (
+                            <div
+                              key={item.ar}
+                              className={`flex items-center gap-1.5 px-1.5 py-1 rounded-lg border transition-colors ${
+                                isActive
+                                  ? 'border-[#d4af37]/75 bg-[#d4af37]/15'
+                                  : 'border-white/10 bg-white/[0.04]'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleToggleMiniDhikrEnabled(idx)}
+                                aria-label={isAr ? `تحديد ${item.ar}` : `Toggle ${item.en}`}
+                                aria-pressed={isEnabled}
+                                className={`w-4 h-4 rounded-[5px] border shrink-0 inline-flex items-center justify-center cursor-pointer transition-colors ${
+                                  isEnabled
+                                    ? 'bg-emerald-500 border-emerald-300 text-[#051a14]'
+                                    : 'border-white/35 bg-black/25 text-transparent hover:border-[#d4af37]/70'
+                                }`}
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleJumpToMiniDhikr(idx)}
+                                className={`flex-1 min-w-0 text-start text-[11px] font-bold truncate cursor-pointer ${
+                                  isEnabled ? 'text-[#faf6ee]' : 'text-[#faf6ee]/45'
+                                }`}
+                              >
+                                {isAr ? item.ar : item.en}
+                              </button>
+
+                              <div className="inline-flex items-center rounded-md bg-black/35 border border-white/12 p-0.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetMiniDhikrTarget(idx, 33)}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums cursor-pointer transition-colors ${
+                                    itemTarget === 33
+                                      ? 'bg-[#d4af37] text-[#071e22]'
+                                      : 'text-[#d9ceb8] hover:text-white'
+                                  }`}
+                                >
+                                  {formatDigits('33', isAr)}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetMiniDhikrTarget(idx, 100)}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums cursor-pointer transition-colors ${
+                                    itemTarget === 100
+                                      ? 'bg-[#d4af37] text-[#071e22]'
+                                      : 'text-[#d9ceb8] hover:text-white'
+                                  }`}
+                                >
+                                  {formatDigits('100', isAr)}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStepMiniDhikr(-1)}
+                      aria-label={isAr ? 'التسبيحة السابقة' : 'Previous dhikr'}
+                      className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
+                    >
+                      {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDhikrPickerOpen((o) => !o)}
+                      aria-expanded={dhikrPickerOpen}
+                      aria-label={isAr ? 'فتح قائمة التسابيح' : 'Open dhikr list'}
+                      className={`flex-1 max-w-[196px] py-1 px-2.5 rounded-lg border text-[11.5px] font-extrabold text-[#faf6ee] truncate text-center cursor-pointer transition-colors ${
+                        dhikrPickerOpen
+                          ? 'border-[#fde68a] bg-[#d4af37]/25'
+                          : 'border-[#d4af37]/45 bg-white/10 hover:bg-white/15'
                       }`}
                     >
-                      ♥ {isAr ? 'اضغط للتسبيح' : 'Tap to Beat'}
-                    </div>
-                  </div>
+                      {isAr ? activePhrase.ar : activePhrase.en}
+                    </button>
 
-                  {/* Progress strip */}
-                  <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200"
-                      style={{ width: `${Math.min(100, Math.round((miniTasbih.count / 33) * 100))}%` }}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => handleStepMiniDhikr(1)}
+                      aria-label={isAr ? 'التسبيحة التالية' : 'Next dhikr'}
+                      className="w-7 h-7 rounded-lg border border-[#d4af37]/45 bg-white/10 hover:bg-white/20 text-[#fde68a] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
+                    >
+                      {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    </button>
                   </div>
-                </button>
-              ) : (
-                /* BEADS MODE: Circular 33-Bead Fixed-Position Rosary Ring (off-white -> selected material color per tap) */
-                <div className="space-y-2">
+                </div>
+
+                {/* Interactive Centerpiece: Live ECG Heartbeat Monitor (Heart Mode) OR 33-Bead Circular Rosary Ring (Beads Mode) */}
+                {miniTasbih.mode === 'heart' ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      unlockAudioContext();
-                      playMisbahaBeadClack(miniTasbih.count, getBeadMaterialDef(miniBeadStyle).audioMaterial);
-                      try {
-                        navigator.vibrate?.(16);
-                      } catch {
-                        // ignore
-                      }
-                      updateMiniTasbih((p) => ({
-                        ...p,
-                        count: p.count >= 33 ? 1 : p.count + 1,
-                        total: p.total + 1,
-                      }));
-                    }}
-                    aria-label={isAr ? 'تسبيح بالسبحة الدائرية (33 خرزة)' : 'Tap 33-Bead Circular Tasbih'}
-                    className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_45%,#154f3d_0%,#09261d_72%,#051712_100%)] px-2 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.42)] active:scale-[0.985] transition-transform cursor-pointer select-none flex items-center justify-center"
+                    onClick={() => handleMiniTasbihTap('heart')}
+                    aria-label={isAr ? 'تسبيح بالقلب ونبض رسم القلب' : 'Tap Heart ECG Tasbih'}
+                    className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[linear-gradient(160deg,#051a15_0%,#092b23_60%,#041410_100%)] p-2.5 shadow-[inset_0_0_24px_rgba(16,185,129,0.14),0_10px_26px_rgba(0,0,0,0.4)] active:scale-[0.98] transition-transform cursor-pointer select-none space-y-2"
                   >
-                    <svg
-                      viewBox="0 0 220 220"
-                      className="w-[188px] h-[188px] overflow-visible"
-                      aria-hidden="true"
+                    {/* Top telemetry bar */}
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 text-emerald-300">
+                        <HeartPulse
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            ecgPulsing ? 'scale-125 text-rose-400' : 'text-emerald-300'
+                          }`}
+                        />
+                        <span>{isAr ? 'نبض الذكر' : 'Dhikr ECG'}</span>
+                      </span>
+                      <span className="text-[#f5da8b] tabular-nums">
+                        {formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
+                      </span>
+                    </div>
+
+                    {/* Live Frame-by-Frame Rolling ECG Waveform Monitor Canvas */}
+                    <div className="relative w-full h-[80px] rounded-xl bg-[#03120e] border border-emerald-400/25 overflow-hidden">
+                      <MiniEcgCanvasMonitor
+                        beatSeq={ecgBeatSeq}
+                        isComplete={miniTasbih.count >= activeTarget}
+                      />
+                      {/* Subtle Heart Pulse Hint */}
+                      <div
+                        className={`absolute bottom-1.5 start-2 px-2 py-0.5 rounded-full text-[11px] font-extrabold backdrop-blur-xs border transition-transform duration-150 ${
+                          ecgPulsing
+                            ? 'scale-105 bg-rose-500/30 border-rose-300/70 text-rose-100'
+                            : 'bg-emerald-950/75 border-emerald-400/35 text-emerald-200'
+                        }`}
+                      >
+                        ♥ {isAr ? 'اضغط للتسبيح' : 'Tap'}
+                      </div>
+                    </div>
+
+                    {/* Progress strip */}
+                    <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200"
+                        style={{
+                          width: `${Math.min(100, Math.round((miniTasbih.count / activeTarget) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </button>
+                ) : (
+                  /* BEADS MODE: Circular 33-Bead Fixed-Position Rosary Ring (off-white -> selected material color per tap) */
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => handleMiniTasbihTap('beads')}
+                      aria-label={isAr ? 'تسبيح بالسبحة الدائرية' : 'Tap Circular Tasbih'}
+                      className="w-full rounded-2xl border-2 border-[#d4af37]/75 bg-[radial-gradient(circle_at_50%_45%,#154f3d_0%,#09261d_72%,#051712_100%)] px-2 py-2 shadow-[0_10px_26px_rgba(0,0,0,0.42)] active:scale-[0.985] transition-transform cursor-pointer select-none flex items-center justify-center"
                     >
-                      <defs>
-                        {UNIFIED_BEAD_MATERIALS.map((mat) => (
-                          <radialGradient key={mat.id} id={mat.svgGradientId} cx="35%" cy="30%" r="65%">
-                            <stop offset="0%" stopColor={mat.lightHex} />
-                            <stop offset="48%" stopColor={mat.midHex} />
-                            <stop offset="100%" stopColor={mat.darkHex} />
+                      <svg
+                        viewBox="0 0 220 220"
+                        className="w-[188px] h-[188px] overflow-visible"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          {UNIFIED_BEAD_MATERIALS.map((mat) => (
+                            <radialGradient key={mat.id} id={mat.svgGradientId} cx="35%" cy="30%" r="65%">
+                              <stop offset="0%" stopColor={mat.lightHex} />
+                              <stop offset="48%" stopColor={mat.midHex} />
+                              <stop offset="100%" stopColor={mat.darkHex} />
+                            </radialGradient>
+                          ))}
+                          <radialGradient id="miniBeadOffWhite" cx="35%" cy="30%" r="65%">
+                            <stop offset="0%" stopColor="#FFFDF7" />
+                            <stop offset="55%" stopColor="#E6DEC9" />
+                            <stop offset="100%" stopColor="#A9A08B" />
                           </radialGradient>
-                        ))}
-                        <radialGradient id="miniBeadOffWhite" cx="35%" cy="30%" r="65%">
-                          <stop offset="0%" stopColor="#FFFDF7" />
-                          <stop offset="55%" stopColor="#E6DEC9" />
-                          <stop offset="100%" stopColor="#A9A08B" />
-                        </radialGradient>
-                        <radialGradient id="miniBeadGold" cx="35%" cy="30%" r="65%">
-                          <stop offset="0%" stopColor="#fffbeb" />
-                          <stop offset="45%" stopColor="#facc15" />
-                          <stop offset="100%" stopColor="#854d0e" />
-                        </radialGradient>
-                      </defs>
+                          <radialGradient id="miniBeadGold" cx="35%" cy="30%" r="65%">
+                            <stop offset="0%" stopColor="#fffbeb" />
+                            <stop offset="45%" stopColor="#facc15" />
+                            <stop offset="100%" stopColor="#854d0e" />
+                          </radialGradient>
+                        </defs>
 
-                      {/* Circular braided golden silk thread */}
-                      <circle
-                        cx="110"
-                        cy="110"
-                        r="86"
-                        fill="none"
-                        stroke="#d4af37"
-                        strokeWidth="2.2"
-                        strokeOpacity="0.58"
-                      />
+                        {/* Circular braided golden silk thread */}
+                        <circle
+                          cx="110"
+                          cy="110"
+                          r="86"
+                          fill="none"
+                          stroke="#d4af37"
+                          strokeWidth="2.2"
+                          strokeOpacity="0.58"
+                        />
 
-                      {/* Subtle golden Imam clasp accent at 12 o'clock */}
-                      <circle
-                        cx="110"
-                        cy="14"
-                        r="3.2"
-                        fill="url(#miniBeadGold)"
-                        stroke="#fde68a"
-                        strokeWidth="0.9"
-                      />
+                        {/* Subtle golden Imam clasp accent at 12 o'clock */}
+                        <circle
+                          cx="110"
+                          cy="14"
+                          r="3.2"
+                          fill="url(#miniBeadGold)"
+                          stroke="#fde68a"
+                          strokeWidth="0.9"
+                        />
 
-                      {/* 33 Fixed Circular Beads: Off-White -> Selected Material Color one-by-one */}
-                      {Array.from({ length: 33 }).map((_, idx) => {
-                        const angle = -Math.PI / 2 + ((idx + 0.5) / 33) * Math.PI * 2;
-                        const bx = 110 + 86 * Math.cos(angle);
-                        const by = 110 + 86 * Math.sin(angle);
-                        const isCounted = idx < miniTasbih.count;
-                        const isLatest = miniTasbih.count > 0 && idx === miniTasbih.count - 1;
-                        const r = isLatest ? 7.3 : 6.1;
-                        const activeGradId = getBeadMaterialDef(miniBeadStyle).svgGradientId;
-                        const fillId = isCounted ? `url(#${activeGradId})` : 'url(#miniBeadOffWhite)';
+                        {/* 33 Fixed Circular Beads: Off-White -> Selected Material Color one-by-one */}
+                        {Array.from({ length: 33 }).map((_, idx) => {
+                          const angle = -Math.PI / 2 + ((idx + 0.5) / 33) * Math.PI * 2;
+                          const bx = 110 + 86 * Math.cos(angle);
+                          const by = 110 + 86 * Math.sin(angle);
+                          const isCounted = idx < filledBeads;
+                          const isLatest = filledBeads > 0 && idx === filledBeads - 1;
+                          const r = isLatest ? 7.3 : 6.1;
+                          const activeGradId = getBeadMaterialDef(miniBeadStyle).svgGradientId;
+                          const fillId = isCounted ? `url(#${activeGradId})` : 'url(#miniBeadOffWhite)';
 
-                        return (
-                          <g key={idx}>
-                            {isLatest && (
+                          return (
+                            <g key={idx}>
+                              {isLatest && (
+                                <circle
+                                  cx={bx}
+                                  cy={by}
+                                  r={r + 2.4}
+                                  fill="none"
+                                  stroke="#fde68a"
+                                  strokeWidth="1.4"
+                                  strokeOpacity="0.85"
+                                />
+                              )}
                               <circle
                                 cx={bx}
                                 cy={by}
-                                r={r + 2.4}
-                                fill="none"
-                                stroke="#fde68a"
-                                strokeWidth="1.4"
-                                strokeOpacity="0.85"
+                                r={r}
+                                fill={fillId}
+                                stroke={
+                                  isLatest
+                                    ? '#fde68a'
+                                    : isCounted
+                                      ? 'rgba(212,175,55,0.65)'
+                                      : 'rgba(255,253,245,0.45)'
+                                }
+                                strokeWidth={isLatest ? 1.5 : 0.85}
                               />
-                            )}
-                            <circle
-                              cx={bx}
-                              cy={by}
-                              r={r}
-                              fill={fillId}
-                              stroke={
-                                isLatest
-                                  ? '#fde68a'
-                                  : isCounted
-                                    ? 'rgba(212,175,55,0.65)'
-                                    : 'rgba(255,253,245,0.45)'
-                              }
-                              strokeWidth={isLatest ? 1.5 : 0.85}
-                            />
-                            <ellipse
-                              cx={bx - r * 0.28}
-                              cy={by - r * 0.3}
-                              rx={r * 0.28}
-                              ry={r * 0.17}
-                              fill={isCounted ? 'rgba(255,255,255,0.58)' : 'rgba(255,255,255,0.78)'}
-                            />
-                          </g>
-                        );
-                      })}
+                              <ellipse
+                                cx={bx - r * 0.28}
+                                cy={by - r * 0.3}
+                                rx={r * 0.28}
+                                ry={r * 0.17}
+                                fill={isCounted ? 'rgba(255,255,255,0.58)' : 'rgba(255,255,255,0.78)'}
+                              />
+                            </g>
+                          );
+                        })}
 
-                      {/* Center Counter & Subtle Prompt inside the 33-Bead Ring */}
-                      <circle
-                        cx="110"
-                        cy="110"
-                        r="56"
-                        fill="rgba(4, 22, 17, 0.55)"
-                        stroke="rgba(212, 175, 55, 0.28)"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="110"
-                        y="108"
-                        textAnchor="middle"
-                        fill="#faf6ee"
-                        fontSize="24"
-                        fontWeight="800"
-                      >
-                        {formatDigits(`${miniTasbih.count} / 33`, isAr)}
-                      </text>
-                      <text
-                        x="110"
-                        y="128"
-                        textAnchor="middle"
-                        fill="#fde68a"
-                        fontSize="11.5"
-                        fontWeight="700"
-                      >
-                        {miniTasbih.count >= 33
-                          ? isAr
-                            ? 'تمّت ٣٣ · اضغط لدورة جديدة'
-                            : '33 Done · Tap for next'
-                          : isAr
-                            ? 'اضغط للتسبيح'
-                            : 'Tap to count'}
-                      </text>
-                    </svg>
-                  </button>
-                  {/* 6 Unified Gemstone & Wood Swatches (identical across Web & Android) */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {UNIFIED_BEAD_MATERIALS.map((sw) => (
-                      <button
-                        key={sw.id}
-                        type="button"
-                        onClick={() => handleSelectMiniBeadStyle(sw.id)}
-                        className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 border cursor-pointer transition-colors ${
-                          miniBeadStyle === sw.id
-                            ? 'border-[#fde68a] bg-white/15 text-[#fde68a]'
-                            : 'border-white/15 bg-black/20 text-white/85 hover:bg-white/10'
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                          style={{ backgroundColor: sw.swatchHex }}
+                        {/* Center Counter & Subtle Prompt inside the 33-Bead Ring */}
+                        <circle
+                          cx="110"
+                          cy="110"
+                          r="56"
+                          fill="rgba(4, 22, 17, 0.55)"
+                          stroke="rgba(212, 175, 55, 0.28)"
+                          strokeWidth="1"
                         />
-                        <span className="truncate">{isAr ? sw.labelAr : sw.labelEn}</span>
-                      </button>
-                    ))}
+                        <text
+                          x="110"
+                          y="108"
+                          textAnchor="middle"
+                          fill="#faf6ee"
+                          fontSize={activeTarget >= 100 ? '20' : '24'}
+                          fontWeight="800"
+                        >
+                          {formatDigits(`${miniTasbih.count} / ${activeTarget}`, isAr)}
+                        </text>
+                        <text
+                          x="110"
+                          y="128"
+                          textAnchor="middle"
+                          fill="#fde68a"
+                          fontSize="11.5"
+                          fontWeight="700"
+                        >
+                          {miniTasbih.count >= activeTarget
+                            ? isAr
+                              ? 'تمّت ✓'
+                              : 'Done ✓'
+                            : isAr
+                              ? 'اضغط للتسبيح'
+                              : 'Tap to count'}
+                        </text>
+                      </svg>
+                    </button>
+                    {/* 6 Unified Gemstone & Wood Swatches (identical across Web & Android) */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {UNIFIED_BEAD_MATERIALS.map((sw) => (
+                        <button
+                          key={sw.id}
+                          type="button"
+                          onClick={() => handleSelectMiniBeadStyle(sw.id)}
+                          className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 border cursor-pointer transition-colors ${
+                            miniBeadStyle === sw.id
+                              ? 'border-[#fde68a] bg-white/15 text-[#fde68a]'
+                              : 'border-white/15 bg-black/20 text-white/85 hover:bg-white/10'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                            style={{ backgroundColor: sw.swatchHex }}
+                          />
+                          <span className="truncate">{isAr ? sw.labelAr : sw.labelEn}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Bottom Row: Total + Reset */}
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#d9ceb8]">
-                  {isAr
-                    ? `إجمالي التسبيح: ${formatDigits(String(miniTasbih.total), isAr)}`
-                    : `Total: ${miniTasbih.total}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => updateMiniTasbih((p) => ({ ...p, count: 0 }))}
-                  className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
-                >
-                  {isAr ? 'تصفير' : 'Reset'}
-                </button>
+                {/* Bottom Row: Total + Reset */}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-[#d9ceb8]">
+                    {isAr
+                      ? `الإجمالي: ${formatDigits(String(miniTasbih.total), isAr)}`
+                      : `Total: ${miniTasbih.total}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearTasbihAutoAdvance();
+                      updateMiniTasbih((p) => ({ ...p, count: 0 }));
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[#fde68a] font-bold cursor-pointer"
+                  >
+                    {isAr ? 'تصفير' : 'Reset'}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* SUB-CARD E: FLOATING MINI MUSHAF — EMERALD MADINAH ORNATE DESIGN (DAY / NIGHT) */}
           {subPanel === 'mushaf' && (() => {

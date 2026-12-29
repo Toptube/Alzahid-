@@ -10,10 +10,11 @@ export const DEFAULT_ORB_FAVORITE_RADIO_IDS: string[] = [
   'ibtihalat-naqshabandi-fajr',
 ];
 
-/** Default 5 core reciters for the Floating Jewel */
+/** Default core reciters for the Floating Jewel */
 export const DEFAULT_ORB_FAVORITE_RECITER_IDS: string[] = [
   'husary',
   'minshawi',
+  'jibreel',
   'abdulbasit',
   'afasy',
   'sudais',

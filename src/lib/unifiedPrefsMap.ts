@@ -140,6 +140,40 @@ export function nativeIndexToBeadId(idx: number | undefined): UnifiedBeadMateria
   return UNIFIED_BEAD_MATERIALS[safe].id;
 }
 
+export const TASBIH_PHRASES_COUNT = 6;
+export const DEFAULT_TASBIH_ENABLED_MASK = (1 << TASBIH_PHRASES_COUNT) - 1; // 63 (all 6 enabled)
+export const DEFAULT_TASBIH_TARGETS_MASK = 0; // 0 = all 33 (bit=1 => 100)
+
+export function normalizeTasbihEnabledMask(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_TASBIH_ENABLED_MASK;
+  const masked = Math.floor(raw) & DEFAULT_TASBIH_ENABLED_MASK;
+  return masked === 0 ? DEFAULT_TASBIH_ENABLED_MASK : masked;
+}
+
+export function normalizeTasbihTargetsMask(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_TASBIH_TARGETS_MASK;
+  return Math.floor(raw) & DEFAULT_TASBIH_ENABLED_MASK;
+}
+
+export function getTasbihTargetForIndex(targetsMask: number, idx: number): 33 | 100 {
+  const safeIdx = ((idx % TASBIH_PHRASES_COUNT) + TASBIH_PHRASES_COUNT) % TASBIH_PHRASES_COUNT;
+  return (targetsMask & (1 << safeIdx)) !== 0 ? 100 : 33;
+}
+
+export function getNextEnabledTasbihIdx(
+  enabledMask: number,
+  currentIdx: number,
+  step: 1 | -1
+): number {
+  const mask = normalizeTasbihEnabledMask(enabledMask);
+  const base = ((currentIdx % TASBIH_PHRASES_COUNT) + TASBIH_PHRASES_COUNT) % TASBIH_PHRASES_COUNT;
+  for (let offset = 1; offset <= TASBIH_PHRASES_COUNT; offset++) {
+    const cand = (base + step * offset + TASBIH_PHRASES_COUNT * 2) % TASBIH_PHRASES_COUNT;
+    if ((mask & (1 << cand)) !== 0) return cand;
+  }
+  return base;
+}
+
 /**
  * Canonical mapping between Web localStorage keys and Android SharedPreferences (`zahed_native_prefs`).
  */
@@ -172,6 +206,8 @@ export const UNIFIED_PREFS_KEY_MAP = {
       total: 'native_tasbih_total',
       dhikrIdx: 'native_tasbih_dhikr_idx',
       heartMode: 'native_tasbih_heart_mode',
+      enabledMask: 'native_tasbih_enabled_mask',
+      targetsMask: 'native_tasbih_targets_mask',
     },
   },
   tasbihBeadStyle: {
@@ -202,6 +238,8 @@ export interface UnifiedNativePrefsPayload {
   tasbihDhikrIdx?: number;
   tasbihHeartMode?: boolean;
   tasbihBeadStyleIdx?: number;
+  tasbihEnabledMask?: number;
+  tasbihTargetsMask?: number;
   jewelOnLeft?: boolean;
   jewelYRatio?: number;
   darkMode?: boolean;
@@ -278,6 +316,12 @@ export function readUnifiedPrefsFromWeb(): UnifiedNativePrefsPayload {
         }
         if (typeof parsed.mode === 'string') {
           payload.tasbihHeartMode = parsed.mode === 'heart';
+        }
+        if (typeof parsed.enabledMask === 'number' && Number.isFinite(parsed.enabledMask)) {
+          payload.tasbihEnabledMask = normalizeTasbihEnabledMask(parsed.enabledMask);
+        }
+        if (typeof parsed.targetsMask === 'number' && Number.isFinite(parsed.targetsMask)) {
+          payload.tasbihTargetsMask = normalizeTasbihTargetsMask(parsed.targetsMask);
         }
       }
     }
@@ -408,7 +452,9 @@ export function applyUnifiedPrefsToWeb(nativePrefs: Partial<UnifiedNativePrefsPa
       typeof nativePrefs.tasbihCount === 'number' ||
       typeof nativePrefs.tasbihTotal === 'number' ||
       typeof nativePrefs.tasbihDhikrIdx === 'number' ||
-      typeof nativePrefs.tasbihHeartMode === 'boolean'
+      typeof nativePrefs.tasbihHeartMode === 'boolean' ||
+      typeof nativePrefs.tasbihEnabledMask === 'number' ||
+      typeof nativePrefs.tasbihTargetsMask === 'number'
     ) {
       const existingRaw = window.localStorage.getItem(UNIFIED_PREFS_KEY_MAP.tasbihState.webKey);
       const existing = existingRaw ? JSON.parse(existingRaw) : {};
@@ -420,6 +466,10 @@ export function applyUnifiedPrefsToWeb(nativePrefs: Partial<UnifiedNativePrefsPa
         existing.dhikrIdx = Math.max(0, Math.min(5, Math.floor(nativePrefs.tasbihDhikrIdx)));
       if (typeof nativePrefs.tasbihHeartMode === 'boolean')
         existing.mode = nativePrefs.tasbihHeartMode ? 'heart' : 'beads';
+      if (typeof nativePrefs.tasbihEnabledMask === 'number')
+        existing.enabledMask = normalizeTasbihEnabledMask(nativePrefs.tasbihEnabledMask);
+      if (typeof nativePrefs.tasbihTargetsMask === 'number')
+        existing.targetsMask = normalizeTasbihTargetsMask(nativePrefs.tasbihTargetsMask);
       window.localStorage.setItem(
         UNIFIED_PREFS_KEY_MAP.tasbihState.webKey,
         JSON.stringify(existing)
