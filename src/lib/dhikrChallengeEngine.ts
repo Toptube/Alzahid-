@@ -17,12 +17,14 @@ import {
 
 export const CUSTOM_TASBIH_SHARED_KEY = 'zahed_custom_tasbih_phrases_v1';
 export const SALAWAT_FORMULA_KEY = 'zahed_salawat_formula_v1';
+export const SALAWAT_OVERRIDE_BY_ITEM_KEY = 'zahed_salawat_override_by_item_v1';
 export const ISTIGHFAR_FORMULA_KEY = 'zahed_istighfar_formula_v1';
 export const DHIKR_CHALLENGES_KEY = 'zahed_dhikr_challenges_v1';
 
 export const DHIKR_CHALLENGES_UPDATED_EVENT = 'zahed:dhikr-challenges-updated';
 export const CUSTOM_TASBIH_UPDATED_EVENT = 'zahed:custom-tasbih-updated';
 export const FORMULA_UPDATED_EVENT = 'zahed:dhikr-formula-updated';
+export const SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT = 'zahed:salawat-override-by-item-updated';
 
 export interface SharedCustomTasbih {
   id: string;
@@ -316,6 +318,53 @@ export function saveActiveSalawatFormulaId(id: SalawatFormulaOption['id']): Sala
 export function saveActiveSalawatFormulaByIndex(idx: number): SalawatFormulaOption {
   const safe = ((Math.floor(idx) % SALAWAT_FORMULAS.length) + SALAWAT_FORMULAS.length) % SALAWAT_FORMULAS.length;
   return saveActiveSalawatFormulaId(SALAWAT_FORMULAS[safe].id);
+}
+
+export function loadSalawatOverrideByItemMap(): Record<string, SalawatFormulaOption['id']> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SALAWAT_OVERRIDE_BY_ITEM_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const validIds = new Set<string>(SALAWAT_FORMULAS.map((f) => f.id));
+    const clean: Record<string, SalawatFormulaOption['id']> = {};
+    for (const [itemId, formulaId] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof itemId === 'string' && itemId.trim() && typeof formulaId === 'string' && validIds.has(formulaId)) {
+        clean[itemId] = formulaId as SalawatFormulaOption['id'];
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function setSalawatOverrideForItem(
+  itemId: string,
+  formulaId: SalawatFormulaOption['id'] | null
+): Record<string, SalawatFormulaOption['id']> {
+  const current = loadSalawatOverrideByItemMap();
+  if (!itemId || !itemId.trim()) return current;
+  const next: Record<string, SalawatFormulaOption['id']> = { ...current };
+  if (formulaId === null) {
+    delete next[itemId];
+  } else {
+    const valid = SALAWAT_FORMULAS.some((f) => f.id === formulaId);
+    if (!valid) return current;
+    next[itemId] = formulaId;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(SALAWAT_OVERRIDE_BY_ITEM_KEY, JSON.stringify(next));
+      window.dispatchEvent(
+        new CustomEvent(SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT, { detail: next })
+      );
+    } catch {
+      // ignore
+    }
+  }
+  return next;
 }
 
 export function loadActiveIstighfarFormulaId(): IstighfarFormulaOption['id'] {

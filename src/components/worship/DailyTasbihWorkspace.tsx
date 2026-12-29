@@ -49,12 +49,15 @@ import {
   FORMULA_UPDATED_EVENT,
   loadActiveSalawatFormulaId,
   loadDhikrChallenges,
+  loadSalawatOverrideByItemMap,
   loadSharedCustomTasbihs,
   normalizeArabicForMatch,
   recordDhikrTapForChallenges,
   removeSharedCustomTasbih,
+  SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT,
   saveActiveIstighfarFormulaId,
   saveActiveSalawatFormulaId,
+  setSalawatOverrideForItem,
   type DhikrChallenge,
 } from '../../lib/dhikrChallengeEngine';
 import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
@@ -534,7 +537,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const [salawatModalOpen, setSalawatModalOpen] = useState(false);
   const [salawatOverrideByItemId, setSalawatOverrideByItemId] = useState<
     Record<string, SalawatFormulaOption['id']>
-  >({});
+  >(() => loadSalawatOverrideByItemMap());
   const activeItemIdRef = useRef<string | undefined>(undefined);
 
   const handleSelectSalawatFormula = useCallback((id: SalawatFormulaOption['id']) => {
@@ -542,9 +545,15 @@ export const DailyTasbihWorkspace: React.FC = () => {
     saveActiveSalawatFormulaId(id);
     const currentItemId = activeItemIdRef.current;
     if (currentItemId) {
-      setSalawatOverrideByItemId((prev) => ({ ...prev, [currentItemId]: id }));
+      setSalawatOverrideByItemId(setSalawatOverrideForItem(currentItemId, id));
     }
     scheduleUnifiedPrefsNativeSync(undefined, 300);
+  }, []);
+
+  const handleResetSalawatOverrideForActiveItem = useCallback(() => {
+    const currentItemId = activeItemIdRef.current;
+    if (!currentItemId) return;
+    setSalawatOverrideByItemId(setSalawatOverrideForItem(currentItemId, null));
   }, []);
 
   const selectedSalawatFormula = useMemo(
@@ -591,17 +600,20 @@ export const DailyTasbihWorkspace: React.FC = () => {
       }
     };
     const syncChallenges = () => setDhikrChallenges(loadDhikrChallenges());
+    const syncSalawatOverrides = () => setSalawatOverrideByItemId(loadSalawatOverrideByItemMap());
 
     syncSharedCustom();
     window.addEventListener(CUSTOM_TASBIH_UPDATED_EVENT, syncSharedCustom);
     window.addEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
     window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+    window.addEventListener(SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT, syncSalawatOverrides);
     window.addEventListener('zahed:unified-prefs-hydrated', syncSharedCustom);
     window.addEventListener('zahed:unified-prefs-hydrated', syncChallenges);
     return () => {
       window.removeEventListener(CUSTOM_TASBIH_UPDATED_EVENT, syncSharedCustom);
       window.removeEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
       window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+      window.removeEventListener(SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT, syncSalawatOverrides);
       window.removeEventListener('zahed:unified-prefs-hydrated', syncSharedCustom);
       window.removeEventListener('zahed:unified-prefs-hydrated', syncChallenges);
     };
@@ -3239,6 +3251,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
         open={salawatModalOpen}
         selectedId={activeItemSalawatOverrideId || salawatFormulaId}
         onSelect={handleSelectSalawatFormula}
+        hasItemOverride={Boolean(activeItemSalawatOverrideId)}
+        onResetToOriginal={handleResetSalawatOverrideForActiveItem}
         onClose={() => setSalawatModalOpen(false)}
         isDark={isDark}
         isAr={isAr}

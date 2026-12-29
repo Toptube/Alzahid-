@@ -72,12 +72,15 @@ import {
   loadActiveIstighfarFormulaId,
   loadActiveSalawatFormulaId,
   loadDhikrChallenges,
+  loadSalawatOverrideByItemMap,
   loadSharedCustomTasbihs,
   normalizeArabicForMatch,
   recordDhikrTapForChallenges,
   removeSharedCustomTasbih,
+  SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT,
   saveActiveIstighfarFormulaId,
   saveActiveSalawatFormulaId,
+  setSalawatOverrideForItem,
   setSharedCustomTasbihTarget,
   toggleSharedCustomTasbihEnabled,
   type DhikrChallenge,
@@ -601,7 +604,7 @@ export const FloatingQuickDock: React.FC = () => {
   );
   const [customSalawatOverrideById, setCustomSalawatOverrideById] = useState<
     Record<string, SalawatFormulaOption['id']>
-  >({});
+  >(() => loadSalawatOverrideByItemMap());
   const [istighfarFormulaId, setIstighfarFormulaId] = useState<IstighfarFormulaOption['id']>(() =>
     loadActiveIstighfarFormulaId()
   );
@@ -649,9 +652,13 @@ export const FloatingQuickDock: React.FC = () => {
       setSalawatFormulaId(loadActiveSalawatFormulaId());
       setIstighfarFormulaId(loadActiveIstighfarFormulaId());
     };
+    const onSalawatOverrides = () => {
+      setCustomSalawatOverrideById(loadSalawatOverrideByItemMap());
+    };
     window.addEventListener(CUSTOM_TASBIH_UPDATED_EVENT, onCustom);
     window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, onChallenges);
     window.addEventListener(FORMULA_UPDATED_EVENT, onFormula);
+    window.addEventListener(SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT, onSalawatOverrides);
     window.addEventListener('zahed:unified-prefs-hydrated', onCustom);
     window.addEventListener('zahed:unified-prefs-hydrated', onChallenges);
     window.addEventListener('zahed:unified-prefs-hydrated', onFormula);
@@ -659,6 +666,7 @@ export const FloatingQuickDock: React.FC = () => {
       window.removeEventListener(CUSTOM_TASBIH_UPDATED_EVENT, onCustom);
       window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, onChallenges);
       window.removeEventListener(FORMULA_UPDATED_EVENT, onFormula);
+      window.removeEventListener(SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT, onSalawatOverrides);
       window.removeEventListener('zahed:unified-prefs-hydrated', onCustom);
       window.removeEventListener('zahed:unified-prefs-hydrated', onChallenges);
       window.removeEventListener('zahed:unified-prefs-hydrated', onFormula);
@@ -3504,6 +3512,19 @@ export const FloatingQuickDock: React.FC = () => {
 
                       {formulaDrawerOpen && (
                         <div className="rounded-xl border border-[#d4af37]/70 bg-[#061e19] p-1.5 space-y-1 max-h-[210px] overflow-y-auto">
+                          {isSalawatActive && activePhrase.isCustom && activePhrase.customItem?.id && activeCustomSalawatOverrideId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const customId = activePhrase.customItem!.id;
+                                setCustomSalawatOverrideById(setSalawatOverrideForItem(customId, null));
+                                setFormulaDrawerOpen(false);
+                              }}
+                              className="w-full text-center px-2 py-1.5 rounded-lg border border-[#d4af37]/50 bg-white/10 text-[10px] font-extrabold text-[#fde68a] hover:bg-white/15 cursor-pointer"
+                            >
+                              {isAr ? 'استعادة النص الأصلي للبند' : 'Restore Original Item Text'}
+                            </button>
+                          )}
                           {isSalawatActive
                             ? SALAWAT_FORMULAS.map((formula) => {
                                 const selected = formula.id === selectedSalawatObj.id;
@@ -3516,10 +3537,9 @@ export const FloatingQuickDock: React.FC = () => {
                                       setSalawatFormulaId(formula.id);
                                       if (activePhrase.isCustom && activePhrase.customItem?.id) {
                                         const customId = activePhrase.customItem.id;
-                                        setCustomSalawatOverrideById((prev) => ({
-                                          ...prev,
-                                          [customId]: formula.id,
-                                        }));
+                                        setCustomSalawatOverrideById(
+                                          setSalawatOverrideForItem(customId, formula.id)
+                                        );
                                       }
                                       setFormulaDrawerOpen(false);
                                       scheduleUnifiedPrefsNativeSync(undefined, 300);

@@ -683,6 +683,8 @@ interface SalawatFormulaModalProps {
   open: boolean;
   selectedId: SalawatFormulaOption['id'];
   onSelect: (id: SalawatFormulaOption['id']) => void;
+  hasItemOverride?: boolean;
+  onResetToOriginal?: () => void;
   onClose: () => void;
   isDark: boolean;
   isAr: boolean;
@@ -692,6 +694,8 @@ export const SalawatFormulaModal: React.FC<SalawatFormulaModalProps> = ({
   open,
   selectedId,
   onSelect,
+  hasItemOverride = false,
+  onResetToOriginal,
   onClose,
   isDark,
   isAr,
@@ -749,6 +753,22 @@ export const SalawatFormulaModal: React.FC<SalawatFormulaModalProps> = ({
         </div>
 
         <div className="p-4 space-y-2.5 overflow-y-auto">
+          {hasItemOverride && onResetToOriginal && (
+            <button
+              type="button"
+              onClick={() => {
+                onResetToOriginal();
+                onClose();
+              }}
+              className={`w-full text-center rounded-xl px-3.5 py-2 border text-xs font-extrabold transition-colors cursor-pointer ${
+                isDark
+                  ? 'bg-white/5 border-[#C8A24A]/35 text-[#F0D588] hover:bg-white/10'
+                  : 'bg-[#FFFDF8] border-[#C8A24A]/45 text-[#0F3D2E] hover:bg-[#EFE8D5]'
+              }`}
+            >
+              {isAr ? 'استعادة النص الأصلي للبند (بدون صيغة مخصّصة)' : 'Restore Original Item Text'}
+            </button>
+          )}
           {SALAWAT_FORMULAS.map((formula) => {
             const isSelected = formula.id === selectedId;
             return (

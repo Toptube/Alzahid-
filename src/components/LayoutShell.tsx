@@ -2226,10 +2226,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             </button>
           </nav>
 
-          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] [Download] */}
+          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <PWAInstallButton lang={lang} variant="header" />
-
             <button
               type="button"
               onClick={handleForceRefreshApp}
@@ -2677,7 +2675,6 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 >
                   {t.footer.libraryLink}
                 </button>
-                <PWAInstallButton lang={lang} variant="footer" />
               </div>
             </div>
             {footerButtons.length > 0 && (

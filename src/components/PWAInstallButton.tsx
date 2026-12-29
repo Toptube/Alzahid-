@@ -148,8 +148,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     sanitizeSafeDownloadUrl(settings.theme.linuxDebUrl) || DEFAULT_LINUX_DEB_URL;
 
   // Inside any already-installed app (Android APK, Windows/Linux Tauri/Electron, iOS standalone, or PWA standalone),
-  // hide the install button everywhere (header, sidebar, and footer) for all users.
-  if (inInstalledApp) return null;
+  // hide the install button for regular users while allowing Super Admin to access multi-platform downloads.
+  if (inInstalledApp && !isSuperAdmin) return null;
 
   const openDownloadModal = () => {
     setSelectedTab(detectInitialPlatform(isIOS));
