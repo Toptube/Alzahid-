@@ -198,7 +198,7 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
                       </span>
                     </div>
                     <p
-                      className={`text-[11px] line-clamp-1 ${
+                      className={`text-[11px] break-words leading-snug ${
                         active ? 'opacity-85' : 'text-[var(--text-secondary)]'
                       }`}
                     >
@@ -332,7 +332,7 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p dir="rtl" className="font-quran text-base text-[var(--text-secondary)] line-clamp-2">
+            <p dir="rtl" className="font-quran text-base text-[var(--text-secondary)] break-words leading-snug">
               ﴿{noteVerse.textAr}﴾
             </p>
             <div className="flex flex-wrap gap-1.5">

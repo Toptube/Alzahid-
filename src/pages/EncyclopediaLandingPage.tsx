@@ -355,7 +355,7 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
               <EncyclopediaIcon iconKey={encyclopedia.iconKey} className="w-3.5 h-3.5" />
             </span>
             <h1
-              className={`font-editorial text-sm sm:text-base font-bold leading-tight truncate ${
+              className={`font-editorial text-sm sm:text-base font-bold leading-tight break-words leading-snug ${
                 effectiveSlug === 'library' || effectiveSlug === 'fiqh'
                   ? 'text-[#0F3D2E] dark:text-[var(--zahed-ivory)]'
                   : 'text-[var(--zahed-ivory)]'
@@ -706,13 +706,13 @@ export const EncyclopediaLandingPage: React.FC<EncyclopediaLandingPageProps> = (
                       {displayTitle}
                     </h3>
 
-                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-3 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] break-words leading-snug leading-relaxed">
                       {displaySummary}
                     </p>
                   </div>
 
                   <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[var(--text-muted)] truncate">
+                    <span className="text-[var(--text-muted)] break-words leading-snug">
                       {isAr ? 'المصدر:' : 'Source:'}{' '}
                       <strong className="text-[var(--text-secondary)]">{displaySource}</strong>
                     </span>

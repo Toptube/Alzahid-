@@ -14,6 +14,7 @@ import {
   Play,
   Square,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   loadMushafPrefs,
@@ -415,11 +416,11 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <BookOpen className="w-4 h-4 text-[#b8924f] shrink-0" />
                 <div className="min-w-0">
-                  <h2 className="font-editorial text-sm sm:text-base font-bold truncate leading-tight">
+                  <h2 className="font-editorial text-sm sm:text-base font-bold break-words leading-snug leading-tight">
                     {isAr ? `سورة ${surahNameAr}` : `Surah ${surahNameEn}`}
                   </h2>
                   {currentPage && (
-                    <p className={`text-[11px] truncate tabular-nums ${theme.mutedCls}`}>
+                    <p className={`text-[11px] break-words leading-snug tabular-nums ${theme.mutedCls}`}>
                       {isAr
                         ? `صفحة ${toArabicIndicDigits(currentPage.pageNumber)} · الجزء ${toArabicIndicDigits(currentPage.juz)}`
                         : `Page ${currentPage.pageNumber} · Juz ${currentPage.juz}`}
@@ -719,9 +720,9 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                   type="button"
                   onClick={() => stepFontSize(fontSize === 'xl' ? -1 : 1)}
                   aria-label={isAr ? 'حجم الخط' : 'Font Size'}
-                  className={`h-9 px-2.5 rounded-xl border text-xs font-bold shadow-sm backdrop-blur-md cursor-pointer ${theme.floatBarCls}`}
+                  className={`h-9 px-2.5 rounded-xl border text-xs font-bold shadow-sm backdrop-blur-md inline-flex items-center justify-center cursor-pointer ${theme.floatBarCls}`}
                 >
-                  أ±
+                  <ZoomIn className="w-4 h-4" />
                 </button>
                 <button
                   type="button"

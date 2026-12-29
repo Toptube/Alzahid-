@@ -694,7 +694,7 @@ export const KidsQuranCinemaPanel: React.FC<KidsQuranCinemaPanelProps> = ({
                     <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)]">
                       {ep.title[locale] || ep.title.ar}
                     </h4>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                       {cardSynopsis}
                     </p>
                   </div>

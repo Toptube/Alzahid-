@@ -264,7 +264,7 @@ export function EncyclopediaDetailView({
                         {vr.pageCount.toLocaleString()} {t.bookPageLabel}
                       </span>
                     </div>
-                    <h3 className="font-editorial text-base sm:text-lg font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] line-clamp-2">
+                    <h3 className="font-editorial text-base sm:text-lg font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] break-words leading-snug">
                       {firstHeading
                         ? firstHeading.title
                         : `${formatTurathVolumeTitle(vr.volume, idx, isArUr)} (${vr.pageCount} ${t.bookPageLabel})`}
@@ -365,7 +365,7 @@ export function EncyclopediaDetailView({
                                 : `Surah ${ch.page}`
                               : `${t.bookPageLabel} ${ch.page.toLocaleString()}`}
                           </p>
-                          <p className="font-editorial text-sm font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] line-clamp-2">
+                          <p className="font-editorial text-sm font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] break-words leading-snug">
                             {ch.title}
                           </p>
                         </div>

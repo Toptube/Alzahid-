@@ -862,7 +862,7 @@ export const KidsQuranIllustratedPanel: React.FC<KidsQuranIllustratedPanelProps>
                   <h4 className="font-editorial text-base font-bold text-[var(--text-primary)] leading-snug">
                     {title}
                   </h4>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {cardTagline}
                   </p>
                 </div>

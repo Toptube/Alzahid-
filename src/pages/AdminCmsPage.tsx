@@ -1201,7 +1201,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                         <button
                           type="button"
                           onClick={() => setEditingPage(cp)}
-                          className="flex-1 text-start font-semibold truncate cursor-pointer"
+                          className="flex-1 text-start font-semibold break-words leading-snug cursor-pointer"
                         >
                           {isAr ? cp.titleAr : cp.titleEn || cp.titleAr}
                         </button>
@@ -1251,7 +1251,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                           : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      <span className="truncate">
+                      <span className="break-words leading-snug">
                         {String(enc.order).padStart(2, '0')}. {enc.shortTitle[lang]}
                       </span>
                       {cmsRec && (
@@ -1998,7 +1998,7 @@ export const AdminCmsPage: React.FC<AdminCmsPageProps> = ({ initialTab }) => {
                     className="w-full h-40 object-cover bg-[var(--bg-surface-subtle)]"
                   />
                   <div className="p-3.5 space-y-2">
-                    <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    <div className="text-xs font-bold text-[var(--text-primary)] break-words leading-snug">
                       {m.name}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] tabular-nums">

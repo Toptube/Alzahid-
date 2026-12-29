@@ -281,7 +281,7 @@ export const StoryShareExportModal: React.FC<StoryShareExportModalProps> = ({
             <div className="text-[11px] font-extrabold text-[var(--zahed-gold)]">
               {isAr ? 'مشاركة وتصدير القصة — عالم الزاهد' : 'Share & Export Story — Alzahed'}
             </div>
-            <h3 className="font-editorial text-lg font-extrabold text-[var(--text-primary)] truncate">
+            <h3 className="font-editorial text-lg font-extrabold text-[var(--text-primary)] break-words leading-snug">
               {payload.title}
             </h3>
           </div>

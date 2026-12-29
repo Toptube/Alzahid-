@@ -341,7 +341,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">{deepUi.tabEncyclopedia}</span>
+            <span className="break-words leading-snug">{deepUi.tabEncyclopedia}</span>
           </button>
 
           <button
@@ -354,7 +354,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
             }`}
           >
             <Layers className="w-4 h-4 shrink-0" />
-            <span className="truncate">{expUi.tabPairingsAndRules}</span>
+            <span className="break-words leading-snug">{expUi.tabPairingsAndRules}</span>
           </button>
 
           <button
@@ -367,7 +367,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
             }`}
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span className="truncate">{deepUi.tabMemorization}</span>
+            <span className="break-words leading-snug">{deepUi.tabMemorization}</span>
           </button>
 
           <button
@@ -380,7 +380,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
             }`}
           >
             <HelpCircle className="w-4 h-4 shrink-0" />
-            <span className="truncate">{deepUi.tabQuiz}</span>
+            <span className="break-words leading-snug">{deepUi.tabQuiz}</span>
           </button>
         </div>
 
@@ -975,7 +975,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
                           {item.transliteration}
                         </div>
                         <p
-                          className={`text-xs line-clamp-2 leading-relaxed ${
+                          className={`text-xs break-words leading-snug leading-relaxed ${
                             isSelected ? 'text-[var(--zahed-ivory)]/90' : 'text-[var(--text-secondary)]'
                           }`}
                         >
@@ -1360,7 +1360,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? heart.heartImpactAr : heart.heartImpactEn}
                   </p>
                 </div>

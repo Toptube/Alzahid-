@@ -250,7 +250,7 @@ export const SignsTimelineView: React.FC<SignsTimelineViewProps> = ({
                           <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug">
                             {getNodeTitle(node)}
                           </h3>
-                          <p className="mt-1 text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                          <p className="mt-1 text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                             {getNodeShort(node)}
                           </p>
                         </div>
@@ -325,7 +325,7 @@ export const SignsTimelineView: React.FC<SignsTimelineViewProps> = ({
                                       <span className="font-semibold">
                                         {isAr ? sch?.nameAr : sch?.nameEn}:
                                       </span>
-                                      <span className="truncate max-w-[220px] text-[var(--text-secondary)]">
+                                      <span className="break-words leading-snug max-w-[220px] text-[var(--text-secondary)]">
                                         {isAr ? ep.titleAr : ep.titleEn}
                                       </span>
                                     </button>

@@ -951,7 +951,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
     <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex items-center gap-2 min-w-0">
         <HeartHandshake className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-        <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 truncate">
+        <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 break-words leading-snug">
           {currentLabel}
         </span>
       </div>
@@ -1290,7 +1290,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                 className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs sm:text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer max-w-full sm:max-w-[46%]"
               >
                 <BackArrow className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
-                <span className="truncate">{isAr ? prevDossier.titleAr : prevDossier.titleEn}</span>
+                <span className="break-words leading-snug">{isAr ? prevDossier.titleAr : prevDossier.titleEn}</span>
               </button>
             ) : (
               <span />
@@ -1302,7 +1302,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                 onClick={() => openDossier(nextDossier, returnSection)}
                 className="px-4 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer hover:opacity-95 max-w-full sm:max-w-[46%]"
               >
-                <span className="truncate">{isAr ? nextDossier.titleAr : nextDossier.titleEn}</span>
+                <span className="break-words leading-snug">{isAr ? nextDossier.titleAr : nextDossier.titleEn}</span>
                 <DirArrow className="w-4 h-4 shrink-0 text-[var(--zahed-gold)]" />
               </button>
             )}
@@ -1497,7 +1497,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                 <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
                   {isAr ? dossier.titleAr : dossier.titleEn}
                 </h3>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                   {isAr ? dossier.summaryAr : dossier.summaryEn}
                 </p>
               </div>
@@ -2244,10 +2244,10 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                   <div className="text-[11px] font-bold text-[var(--accent-secondary)]">
                     {wisdomUi.heading} · {isAr ? w.authorAr : w.authorEn}
                   </div>
-                  <div className="font-editorial text-base font-bold text-[var(--text-primary)] line-clamp-2">
+                  <div className="font-editorial text-base font-bold text-[var(--text-primary)] break-words leading-snug">
                     «{isAr ? w.textAr : w.textEn}»
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                  <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {isAr ? w.reflectionAr : w.reflectionEn}
                   </p>
                 </button>
@@ -2265,7 +2265,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                   <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                     {st.title[locale] || (isAr ? st.title.ar : st.title.en)}
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {isAr ? st.subtitleAr : st.subtitleEn}
                   </p>
                 </button>
@@ -2283,7 +2283,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                   <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                     {ch.title[locale] || (isAr ? ch.title.ar : ch.title.en)}
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {ch.summaryByLocale[locale] || (isAr ? ch.summaryByLocale.ar : ch.summaryByLocale.en)}
                   </p>
                 </button>
@@ -2301,7 +2301,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                   <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                     {isAr ? d.titleAr : d.titleEn}
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {isAr ? d.summaryAr : d.summaryEn}
                   </p>
                 </button>
@@ -2319,7 +2319,7 @@ export const TazkiyahTracksWorkspace: React.FC<TazkiyahTracksWorkspaceProps> = (
                   <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                     {isAr ? c.diseaseAr : c.diseaseEn}
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {isAr ? c.dailyExerciseAr : c.dailyExerciseEn}
                   </p>
                 </button>

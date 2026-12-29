@@ -348,7 +348,7 @@ export const AlZahidCommunityWorkspace: React.FC<AlZahidCommunityWorkspaceProps>
         <div className="p-4 sm:p-5 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[var(--zahed-gold)] truncate">
+              <div className="text-xs font-semibold text-[var(--zahed-gold)] break-words leading-snug">
                 {isAr ? session.titleAr : session.titleEn}
                 {trackMeta ? ` · ${isAr ? trackMeta.titleAr : trackMeta.titleEn}` : ''}
               </div>
@@ -553,7 +553,7 @@ export const AlZahidCommunityWorkspace: React.FC<AlZahidCommunityWorkspaceProps>
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer truncate ${
+              className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer break-words leading-snug ${
                 activeTab === t.id
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                   : 'text-white/85 hover:text-white'

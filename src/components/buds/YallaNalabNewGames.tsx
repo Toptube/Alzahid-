@@ -1355,7 +1355,7 @@ export const SeerahMazeGamePanel: React.FC<NewKidsGameCommonProps> = ({
               }`}
             >
               <div className="text-xl">{passed ? '✅' : m.emoji}</div>
-              <div className="text-[11px] font-bold mt-1 truncate">{m.locationAr.split('—')[0]}</div>
+              <div className="text-[11px] font-bold mt-1 break-words leading-snug">{m.locationAr.split('—')[0]}</div>
             </div>
           );
         })}
@@ -1560,7 +1560,7 @@ export const WaqfBuilderGamePanel: React.FC<NewKidsGameCommonProps> = ({
               }`}
             >
               <div className="text-2xl leading-none">{b.emoji}</div>
-              <div className="text-[11px] font-bold mt-1 truncate">{isAr ? b.nameAr : b.nameEn}</div>
+              <div className="text-[11px] font-bold mt-1 break-words leading-snug">{isAr ? b.nameAr : b.nameEn}</div>
               <div className="text-[10px] opacity-85">🪙 {b.cost}</div>
             </button>
           );

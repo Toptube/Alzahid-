@@ -1085,7 +1085,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                 }
                 setMode(tabItem.id);
               }}
-              className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer truncate ${
+              className={`h-10 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer break-words leading-snug ${
                 mode === tabItem.id
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                   : 'text-white/85 hover:text-white'
@@ -1249,7 +1249,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
                       <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1 min-w-0">
                         <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
-                        <span className="truncate">{isAr ? item.sourceAr : item.sourceEn}</span>
+                        <span className="break-words leading-snug">{isAr ? item.sourceAr : item.sourceEn}</span>
                       </span>
 
                       <div className="flex items-center gap-1 shrink-0">
@@ -1725,7 +1725,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                   }`}
                 >
                   <Compass className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{isAr ? 'الحساس' : 'Sensor'}</span>
+                  <span className="break-words leading-snug">{isAr ?'الحساس' :'Sensor'}</span>
                 </button>
 
                 <button
@@ -1742,7 +1742,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                   }`}
                 >
                   <Sun className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{isAr ? 'بالشمس' : 'By Sun'}</span>
+                  <span className="break-words leading-snug">{isAr ?'بالشمس' :'By Sun'}</span>
                 </button>
 
                 <button
@@ -1759,7 +1759,7 @@ export const LiveAdhkarReader: React.FC<LiveAdhkarReaderProps> = ({ initialBranc
                   }`}
                 >
                   <Hand className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{isAr ? 'باللمس' : 'Touch'}</span>
+                  <span className="break-words leading-snug">{isAr ?'باللمس' :'Touch'}</span>
                 </button>
               </div>
 

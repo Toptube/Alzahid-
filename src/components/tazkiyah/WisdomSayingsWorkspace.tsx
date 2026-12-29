@@ -255,7 +255,7 @@ export const WisdomSayingsWorkspace: React.FC<WisdomSayingsWorkspaceProps> = ({
       <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <Quote className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-          <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 truncate">
+          <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 break-words leading-snug">
             {activeChapterMeta
               ? `${ui.heading} — ${activeChapterMeta.title[locale] || activeChapterMeta.title.ar}`
               : ui.heading}
@@ -499,7 +499,7 @@ export const WisdomSayingsWorkspace: React.FC<WisdomSayingsWorkspaceProps> = ({
                   <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
                     {ch.title[locale] || ch.title.ar}
                   </h3>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? ch.subtitleAr : ch.subtitleEn}
                   </p>
                 </div>

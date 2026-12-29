@@ -305,7 +305,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{tab.label}</span>
+              <span className="break-words leading-snug">{tab.label}</span>
             </button>
           );
         })}
@@ -338,7 +338,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{sub.label}</span>
+                  <span className="break-words leading-snug">{sub.label}</span>
                 </button>
               );
             })}
@@ -628,7 +628,7 @@ export const KidsDeenAcademyPanel: React.FC<KidsDeenAcademyPanelProps> = ({
                     <p className="text-xs font-bold text-[var(--color-text-primary)] leading-snug">
                       {medal.title[locale] ?? medal.title.ar}
                     </p>
-                    <p className="text-[11px] text-[var(--color-text-secondary)] line-clamp-2">
+                    <p className="text-[11px] text-[var(--color-text-secondary)] break-words leading-snug">
                       {unlocked
                         ? ui.medalUnlocked
                         : isAr

@@ -1591,7 +1591,7 @@ export const ProphetsEncyclopediaWorkspace: React.FC<ProphetsEncyclopediaWorkspa
                     <div className="text-xs font-semibold text-[var(--accent-secondary)]">
                       {isAr ? p.titleAr : p.titleEn}
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                       {isAr ? p.summaryAr : p.summaryEn}
                     </p>
                   </div>

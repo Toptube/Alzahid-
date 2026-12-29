@@ -200,7 +200,7 @@ export const WorshipBottomNavBar: React.FC<WorshipBottomNavBarProps & { variant?
               }`}
             >
               {renderTabIcon(item.id, 'w-4 h-4 shrink-0')}
-              <span className="truncate">{labels[item.id]}</span>
+              <span className="break-words leading-snug">{labels[item.id]}</span>
             </button>
           );
         })}

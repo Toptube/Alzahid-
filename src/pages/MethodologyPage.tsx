@@ -676,10 +676,10 @@ export const MethodologyPage: React.FC<MethodologyPageProps> = ({
                   onClick={() => handleSwitchTab(tab.id)}
                   className="text-start min-w-0 flex-1 cursor-pointer group"
                 >
-                  <div className="text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] truncate">
+                  <div className="text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] break-words leading-snug">
                     {isAr ? tab.labelAr : tab.labelEn}
                   </div>
-                  <div className="text-[11px] font-mono text-[var(--text-muted)] truncate" dir="ltr">
+                  <div className="text-[11px] font-mono text-[var(--text-muted)] break-words leading-snug" dir="ltr">
                     {tab.shortUrlPath}
                   </div>
                 </button>

@@ -400,7 +400,7 @@ export const ShaarawiDuasView: React.FC<ShaarawiDuasViewProps> = ({ focusDuaId }
                 <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
                   {ui.nowPlayingLabel}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[var(--zahed-ivory)] truncate">
+                <div className="text-xs sm:text-sm font-bold text-[var(--zahed-ivory)] break-words leading-snug">
                   {translatedByIndex.get(activeDua.id)?.title || activeDua.titleAr}
                 </div>
               </div>

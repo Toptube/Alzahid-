@@ -396,7 +396,7 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
         <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
               {isAr ? 'اختبار الآداب والأخلاق النبوية التفاعلي (٢٠ موقفاً)' : 'Interactive Prophetic Etiquette Quiz (20 Scenarios)'}
             </span>
           </div>
@@ -501,7 +501,7 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
                 setSelectedChapterId(null);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline truncate cursor-pointer"
+              className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline break-words leading-snug cursor-pointer"
             >
               {ui.heading}
             </button>
@@ -795,7 +795,7 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
       <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-          <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+          <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
             {ui.heading}
           </span>
         </div>
@@ -946,13 +946,13 @@ export const PropheticAdabWorkspace: React.FC<PropheticAdabWorkspaceProps> = ({
                         {ch.title[locale] || (isAr ? ch.title.ar : ch.title.en)}
                       </h3>
 
-                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                         {isAr ? ch.subtitleAr : ch.summaryByLocale[locale] || ch.subtitleEn}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                      <span className="text-[var(--text-muted)] font-normal truncate max-w-[60%]">
+                      <span className="text-[var(--text-muted)] font-normal break-words leading-snug max-w-[60%]">
                         {isAr ? ch.quranEvidence.surahNameAr : ch.quranEvidence.surahNameEn}
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0">

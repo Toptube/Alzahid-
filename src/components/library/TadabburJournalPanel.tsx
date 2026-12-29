@@ -353,7 +353,7 @@ export const TadabburJournalPanel: React.FC = () => {
                   {entry.excerpt && (
                     <p
                       dir="rtl"
-                      className="font-quran text-sm text-[var(--text-secondary)] line-clamp-2 border-b border-[var(--border-hairline)] pb-2"
+                      className="font-quran text-sm text-[var(--text-secondary)] break-words leading-snug border-b border-[var(--border-hairline)] pb-2"
                     >
                       {entry.excerpt}
                     </p>

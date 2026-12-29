@@ -587,7 +587,7 @@ export const AdminBulkImportPanel: React.FC<AdminBulkImportPanelProps> = ({ onNo
                     </div>
 
                     {row.entry && (
-                      <p className="text-[var(--text-secondary)] line-clamp-2">
+                      <p className="text-[var(--text-secondary)] break-words leading-snug">
                         {row.entry.bodyAr}
                       </p>
                     )}

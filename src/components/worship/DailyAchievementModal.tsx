@@ -637,7 +637,7 @@ export const DailyAchievementModal: React.FC<DailyAchievementModalProps> = ({
                         <div className="font-editorial text-lg font-extrabold tabular-nums mt-0.5 text-[#D4AF37]">
                           {card.value}
                         </div>
-                        <div className="text-[10.5px] opacity-75 font-semibold truncate mt-0.5">
+                        <div className="text-[10.5px] opacity-75 font-semibold break-words leading-snug mt-0.5">
                           {card.sub}
                         </div>
                       </div>

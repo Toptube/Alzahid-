@@ -519,7 +519,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                 {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
                 <span>{ui.prevStudy}</span>
               </span>
-              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] line-clamp-1">
+              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                 {isAr ? prevStudy.titleAr : prevStudy.titleEn}
               </p>
             </button>
@@ -537,7 +537,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                 <span>{ui.nextStudy}</span>
                 {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               </span>
-              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] line-clamp-1">
+              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                 {isAr ? nextStudy.titleAr : nextStudy.titleEn}
               </p>
             </button>
@@ -646,7 +646,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                 </div>
 
                 <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
-                  <span className="text-xs text-[var(--text-muted)] line-clamp-1">{refText}</span>
+                  <span className="text-xs text-[var(--text-muted)] break-words leading-snug">{refText}</span>
 
                   {/* Compact Side-by-Side Icon Row */}
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -748,7 +748,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                 <h2 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
                   {isAr ? st.titleAr : tr(`s-t:${st.id}`, st.titleEn)}
                 </h2>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                   {isAr ? st.subtitleAr : tr(`s-s:${st.id}`, st.subtitleEn)}
                 </p>
               </div>
@@ -846,7 +846,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                     <h3 className="text-base font-bold text-[var(--text-primary)]">
                       {isAr ? st.titleAr : tr(`s-t:${st.id}`, st.titleEn)}
                     </h3>
-                    <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-1">
+                    <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] break-words leading-snug">
                       {isAr ? st.subtitleAr : tr(`s-s:${st.id}`, st.subtitleEn)}
                     </p>
                   </div>
@@ -869,7 +869,7 @@ export const MotherEncyclopediaWorkspace: React.FC<MotherEncyclopediaWorkspacePr
                     <h3 className="text-base font-bold text-[var(--text-primary)]">
                       {isAr ? dua.titleAr : dua.titleEn}
                     </h3>
-                    <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2">
+                    <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] break-words leading-snug">
                       {isAr ? dua.textAr : dua.textEn}
                     </p>
                   </div>

@@ -1987,9 +1987,9 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   isDark ? 'border-[#cfa958]/20 bg-[#0d3328]' : 'border-[#a88233]/20 bg-[#f4ead4]'
                 }`}
               >
-                <span className="text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 truncate">
+                <span className="text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 break-words leading-snug">
                   <MapIcon className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
-                  <span className="truncate">{copy.tapMapHint}</span>
+                  <span className="break-words leading-snug">{copy.tapMapHint}</span>
                 </span>
 
                 <div className="flex items-center gap-1.5 shrink-0">

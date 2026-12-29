@@ -274,7 +274,7 @@ export const WeeklyHarvestPanel: React.FC = () => {
                   />
                 </div>
                 <span
-                  className={`text-[11px] font-bold truncate max-w-full ${
+                  className={`text-[11px] font-bold break-words leading-snug max-w-full ${
                     isSelected
                       ? 'text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
                       : 'text-[var(--text-muted)]'

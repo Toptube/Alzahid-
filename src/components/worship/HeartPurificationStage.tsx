@@ -183,7 +183,7 @@ export const TasbihSensorySettingsModal: React.FC<{
               {opts.enabled && !isDisabledBySilent && <Check className="w-3 h-3 stroke-[3.2]" />}
             </span>
             <span className={isDark ? 'text-[#DFC178]' : 'text-[#0F3D2E]'}>{opts.icon}</span>
-            <span className="text-xs sm:text-sm font-bold truncate">{opts.title}</span>
+            <span className="text-xs sm:text-sm font-bold break-words leading-snug">{opts.title}</span>
           </button>
 
           {opts.enabled && !isDisabledBySilent && (
@@ -259,7 +259,7 @@ export const TasbihSensorySettingsModal: React.FC<{
                         >
                           {active && <Check className="w-2.5 h-2.5 stroke-[3.2]" />}
                         </span>
-                        <span className="text-xs font-bold truncate">
+                        <span className="text-xs font-bold break-words leading-snug">
                           {isAr ? voice.labelAr : voice.labelEn}
                         </span>
                       </button>

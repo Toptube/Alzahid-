@@ -1137,7 +1137,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
                   <div className="text-[11px] font-bold text-[var(--zahed-gold)]">
                     {ui.resumeLabel}
                   </div>
-                  <div className="font-editorial text-sm font-bold text-white truncate">
+                  <div className="font-editorial text-sm font-bold text-white break-words leading-snug">
                     {resumeStory.title[locale] || resumeStory.title.en} ·{' '}
                     {formatDigits(resumeCp.pageIdx + 1, isAr)} /{' '}
                     {formatDigits(resumeStory.pages.length, isAr)}
@@ -1231,7 +1231,7 @@ export const GrandpaStoriesPanel: React.FC<GrandpaStoriesPanelProps> = ({
                   <h4 className="font-editorial text-lg font-extrabold text-[var(--text-primary)] leading-snug group-hover:text-[#2D5A27] dark:group-hover:text-[var(--zahed-gold)]">
                     {title}
                   </h4>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {subtitle}
                   </p>
                 </div>

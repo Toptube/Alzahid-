@@ -339,7 +339,7 @@ export const DailyFaithModal: React.FC = () => {
             <h2 className="font-editorial text-lg sm:text-xl font-bold text-white leading-tight">
               {isAr ? 'يومك الإيماني' : 'Your Daily Faith'}
             </h2>
-            <p className="text-[11px] text-[var(--zahed-gold)] truncate mt-0.5">
+            <p className="text-[11px] text-[var(--zahed-gold)] break-words leading-snug mt-0.5">
               {isAr ? hijri.formattedAr : hijri.formattedEn} · {livePrayer.cityLabel}
             </p>
           </div>
@@ -484,7 +484,7 @@ export const DailyFaithModal: React.FC = () => {
                   <History className="w-3.5 h-3.5" />
                   <span>{isAr ? 'أكمل من حيث توقفت' : 'Continue Reading'}</span>
                 </div>
-                <div className="font-editorial text-base font-bold text-[var(--text-primary)] truncate">
+                <div className="font-editorial text-base font-bold text-[var(--text-primary)] break-words leading-snug">
                   {isAr ? primaryResume.titleAr : primaryResume.titleEn}
                 </div>
               </div>

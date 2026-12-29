@@ -712,7 +712,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
     <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 min-w-0">
         <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-        <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+        <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
           {currentLabel}
         </span>
       </div>
@@ -1846,7 +1846,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                     <MapPin className="w-3 h-3 shrink-0" />
                     <span>{isAr ? m.locationAr : m.locationEn}</span>
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? m.summaryAr.replace(/\n+/g, ' ') : m.summaryEn}
                   </p>
                 </div>
@@ -1923,7 +1923,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                   <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
                     {isAr ? item.titleAr : item.titleEn}
                   </h3>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? item.summaryAr : item.summaryEn}
                   </p>
                 </div>
@@ -2030,7 +2030,7 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                     <MapPin className="w-3 h-3 shrink-0" />
                     <span>{isAr ? g.locationAr : g.locationEn}</span>
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? g.summaryAr : g.summaryEn}
                   </p>
                 </div>
@@ -2224,11 +2224,11 @@ export const SeerahTimelineWorkspace: React.FC<SeerahTimelineWorkspaceProps> = (
                       {isAr ? b.epithetAr : b.epithetEn}
                     </div>
 
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                       {isAr ? b.summaryAr : b.summaryEn}
                     </p>
 
-                    <div className="pt-1 text-[11px] text-[var(--text-muted)] truncate">
+                    <div className="pt-1 text-[11px] text-[var(--text-muted)] break-words leading-snug">
                       {isAr ? card.kunyahAndTitleAr : card.kunyahAndTitleEn}
                     </div>
                   </div>

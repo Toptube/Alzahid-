@@ -480,10 +480,10 @@ export const KidsProphetVideosPanel: React.FC<KidsProphetVideosPanelProps> = ({ 
 
               <div className="p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="font-editorial text-sm font-bold leading-snug truncate">
+                  <div className="font-editorial text-sm font-bold leading-snug break-words">
                     {getLocalizedProphetName(ep, locale)}
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)] truncate">
+                  <div className="text-[11px] text-[var(--text-muted)] break-words leading-snug">
                     {isAr ? ep.quranRefAr : ep.quranRefEn}
                   </div>
                 </div>

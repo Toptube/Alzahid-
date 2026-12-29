@@ -52,7 +52,7 @@ export function applyZoomStep(step: ZoomStep): ZoomStep {
   const scale = ZOOM_STEPS[safe];
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
-    root.style.setProperty('--zahed-zoom', String(scale));
+    root.style.setProperty('--zahed-text-scale', String(scale));
     root.dataset.zoomStep = String(safe);
     if ('readingScale' in root.dataset) {
       delete root.dataset.readingScale;

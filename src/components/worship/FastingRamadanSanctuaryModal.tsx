@@ -280,10 +280,10 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
                   <Moon className="w-4.5 h-4.5 fill-current" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="font-editorial text-base sm:text-lg font-extrabold leading-tight truncate">
+                  <h2 className="font-editorial text-base sm:text-lg font-extrabold leading-tight break-words leading-snug">
                     {isAr ? 'محراب رمضان وصيام السنة' : 'Ramadan & Sunnah Fasting Sanctuary'}
                   </h2>
-                  <p className="text-[11px] font-bold opacity-80 truncate">
+                  <p className="text-[11px] font-bold opacity-80 break-words leading-snug">
                     {isAr
                       ? `${toArabicDigits(String(fastingStatus.hijri.day), true)} ${fastingStatus.hijri.monthNameAr} ${toArabicDigits(String(fastingStatus.hijri.year), true)} هـ · ${ctx.cityLabelAr}`
                       : `${fastingStatus.hijri.day} ${fastingStatus.hijri.monthNameEn} ${fastingStatus.hijri.year} AH · ${ctx.cityLabelEn}`}
@@ -315,7 +315,7 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#F3D485]/45 text-[#FFE7A3] text-[10.5px] font-extrabold">
                       <Moon className="w-3 h-3 shrink-0" />
-                      <span className="truncate">
+                      <span className="break-words leading-snug">
                         {isAr ? fastingStatus.occasionTitleAr : fastingStatus.occasionTitleEn}
                       </span>
                     </div>

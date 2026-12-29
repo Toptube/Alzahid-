@@ -264,10 +264,10 @@ export const KidsIllustratedAdhkarPanel: React.FC<KidsIllustratedAdhkarPanelProp
                 <KidsDhikrSceneIllustration scene={item.scene} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent flex items-end justify-between px-3.5 py-2.5">
                   <div className="min-w-0">
-                    <h4 className="font-editorial text-sm sm:text-base font-extrabold text-white leading-tight truncate">
+                    <h4 className="font-editorial text-sm sm:text-base font-extrabold text-white leading-tight break-words leading-snug">
                       {cardTitle}
                     </h4>
-                    <p className="text-[11px] text-white/85 truncate">
+                    <p className="text-[11px] text-white/85 break-words leading-snug">
                       {cardWhen}
                     </p>
                   </div>

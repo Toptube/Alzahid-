@@ -181,7 +181,7 @@ export const HajjUmrahWorkspace: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setMode(tab.id)}
-              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer truncate ${
+              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer break-words leading-snug ${
                 mode === tab.id
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                   : 'text-white/85 hover:text-white'

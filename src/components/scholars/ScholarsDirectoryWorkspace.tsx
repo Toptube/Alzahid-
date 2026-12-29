@@ -233,7 +233,7 @@ export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProp
           }`}
         >
           <Library className="w-4 h-4 shrink-0" />
-          <span className="truncate">
+          <span className="break-words leading-snug">
             {modeTabs.directory} ({totalScholarsStr})
           </span>
         </button>
@@ -250,7 +250,7 @@ export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProp
           }`}
         >
           <Scale className="w-4 h-4 shrink-0" />
-          <span className="truncate">{modeTabs.compare}</span>
+          <span className="break-words leading-snug">{modeTabs.compare}</span>
         </button>
       </div>
 
@@ -351,7 +351,7 @@ export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProp
                       className="text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] px-3.5 py-2.5 transition-colors cursor-pointer flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="text-[13px] font-bold text-[#7A5208] dark:text-[var(--zahed-gold-soft)] truncate">
+                        <div className="text-[13px] font-bold text-[#7A5208] dark:text-[var(--zahed-gold-soft)] break-words leading-snug">
                           {hit.scholarName} · {hit.volumeTitle}
                         </div>
                         <div className="text-sm font-bold text-[var(--text-primary)] leading-snug">
@@ -438,7 +438,7 @@ export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProp
                       </h3>
 
                       {/* Signature Quote / Scholarly Excerpt */}
-                      <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed line-clamp-2 border-s-2 border-[#C8A24A]/65 ps-2.5">
+                      <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed break-words leading-snug border-s-2 border-[#C8A24A]/65 ps-2.5">
                         {quoteText || pickLoc8(scholar.epithet, locale)}
                       </p>
 
@@ -462,9 +462,9 @@ export const ScholarsDirectoryWorkspace: React.FC<ScholarsDirectoryWorkspaceProp
                                     chapterId: ch.id,
                                   });
                                 }}
-                                className="w-full text-start px-2.5 py-1.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[#0F3D2E]/8 dark:hover:bg-white/10 border border-[var(--border-hairline)] hover:border-[var(--zahed-gold)]/70 text-[13px] font-semibold text-[var(--text-primary)] truncate transition-colors cursor-pointer flex items-center justify-between gap-2"
+                                className="w-full text-start px-2.5 py-1.5 rounded-lg bg-[var(--bg-canvas)] hover:bg-[#0F3D2E]/8 dark:hover:bg-white/10 border border-[var(--border-hairline)] hover:border-[var(--zahed-gold)]/70 text-[13px] font-semibold text-[var(--text-primary)] break-words leading-snug transition-colors cursor-pointer flex items-center justify-between gap-2"
                               >
-                                <span className="truncate">{pickLoc8(ch.title, locale)}</span>
+                                <span className="break-words leading-snug">{pickLoc8(ch.title, locale)}</span>
                                 <ArrowIcon className="w-3.5 h-3.5 text-[#7A5208] dark:text-[var(--zahed-gold)] shrink-0 opacity-75" />
                               </button>
                             ))}

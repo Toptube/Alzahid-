@@ -635,7 +635,7 @@ export const FastingTrackerWorkspace: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer truncate ${
+              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer break-words leading-snug ${
                 subTab === tab.id
                   ? 'bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
                   : 'text-white/85 hover:text-white'

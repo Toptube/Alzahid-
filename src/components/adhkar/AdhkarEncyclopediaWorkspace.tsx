@@ -821,7 +821,7 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
     <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2 min-w-0">
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-        <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+        <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
           {subTitle}
         </span>
       </div>
@@ -1273,14 +1273,14 @@ export const AdhkarEncyclopediaWorkspace: React.FC<AdhkarEncyclopediaWorkspacePr
 
                       <p
                         dir={isAr ? 'rtl' : 'ltr'}
-                        className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2"
+                        className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug"
                       >
                         {isAr ? dua.textAr : dua.textEn}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[var(--text-muted)] truncate max-w-[65%]">
+                      <span className="text-[var(--text-muted)] break-words leading-snug max-w-[65%]">
                         {isAr ? dua.sourceAr : dua.sourceEn}
                       </span>
                       <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1 shrink-0">

@@ -647,7 +647,7 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                         <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                           {isAr ? chapter.titleAr : chapter.titleEn}
                         </div>
-                        <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2">
+                        <p className="text-[13px] text-[var(--text-secondary)] break-words leading-snug">
                           {isAr ? chapter.summaryAr : chapter.summaryEn}
                         </p>
                       </div>
@@ -771,7 +771,7 @@ export const FiqhSunnahWorkspace: React.FC<FiqhSunnahWorkspaceProps> = ({
                                             <div className="text-[15px] font-bold text-[var(--text-primary)] leading-snug">
                                               {isAr ? chapter.titleAr : chapter.titleEn}
                                             </div>
-                                            <div className="text-[13px] text-[var(--text-secondary)] line-clamp-1 mt-0.5">
+                                            <div className="text-[13px] text-[var(--text-secondary)] break-words leading-snug mt-0.5">
                                               {isAr ? chapter.summaryAr : chapter.summaryEn}
                                             </div>
                                           </div>

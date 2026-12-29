@@ -335,7 +335,7 @@ export const HadithEncyclopediaWorkspace: React.FC<HadithEncyclopediaWorkspacePr
             </>
           )}
           <span className="text-[var(--text-muted)]">/</span>
-          <span className="font-semibold text-[var(--text-primary)] truncate">{activeLabel}</span>
+          <span className="font-semibold text-[var(--text-primary)] break-words leading-snug">{activeLabel}</span>
         </div>
 
         <button

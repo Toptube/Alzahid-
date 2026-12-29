@@ -170,7 +170,7 @@ function SingleLiveBookSheet({
       <div className="space-y-5">
         {/* Running Book Sheet Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E3DDD1] dark:border-[#1E343D] text-[11px] font-semibold text-[#4B5E63] dark:text-[#A4B7BD] tabular-nums">
-          <span className="truncate">{bookTitle}</span>
+          <span className="break-words leading-snug">{bookTitle}</span>
           <div className="flex items-center gap-2.5 shrink-0">
             <span className="text-[#9A6616] dark:text-[#E5B254]">
               {pageData.volume && !/^\d+$/.test(pageData.volume) ? `${pageData.volume} · ` : ''}
@@ -817,7 +817,7 @@ export function BookReaderView({
                       {t.bookPageLabel} {hit.page}
                       {hit.volume ? ` · ${hit.volume}` : ''}
                     </p>
-                    <p className="text-xs text-[#0F1F24] dark:text-[#F2EDE2] line-clamp-2">
+                    <p className="text-xs text-[#0F1F24] dark:text-[#F2EDE2] break-words leading-snug">
                       {hit.snippet}
                     </p>
                   </button>
@@ -911,7 +911,7 @@ export function BookReaderView({
                         : 'border-[#E3DDD1] dark:border-[#1E343D] bg-[#F8F6F1] dark:bg-[#081216] hover:border-[#0D414F] dark:hover:border-[#E5B254]'
                     }`}
                   >
-                    <span className="line-clamp-2">{h.title}</span>
+                    <span className="break-words leading-snug">{h.title}</span>
                     <span className="shrink-0 tabular-nums text-[11px] opacity-80">
                       {t.bookPageLabel} {h.page}
                     </span>

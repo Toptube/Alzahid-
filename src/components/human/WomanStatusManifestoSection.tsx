@@ -560,7 +560,7 @@ export const WomanStatusManifestoSection: React.FC<WomanStatusManifestoSectionPr
                   <h4 className="font-editorial text-lg font-bold text-[var(--text-primary)] leading-snug">
                     {title}
                   </h4>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {subtitle}
                   </p>
                 </div>

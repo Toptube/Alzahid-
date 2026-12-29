@@ -2113,7 +2113,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           <div className="space-y-2 pb-3 border-b border-[var(--accent-gold-line)]/55">
             {/* ROW 1: Guaranteed Single Line — Envelope right next to the title, ZERO background box */}
             <div className="flex flex-nowrap items-center justify-start gap-2">
-              <h1 className="font-editorial text-[18px] sm:text-2xl lg:text-[28px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight whitespace-nowrap min-w-0 truncate">
+              <h1 className="font-editorial text-[18px] sm:text-2xl lg:text-[28px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-tight whitespace-nowrap min-w-0 break-words leading-snug">
                 {copy.welcomeTitle}
               </h1>
               <button
@@ -2387,7 +2387,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           </div>
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums">
             <Moon className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
-            <span className="truncate">
+            <span className="break-words leading-snug">
               {hijriFormatted} · {livePrayer.cityLabel}
             </span>
           </div>

@@ -357,7 +357,7 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
                       <td className="py-1.5 px-0.5 font-extrabold tabular-nums">
                         {toArabicDigits(String(row.dayIndex), isAr)}
                       </td>
-                      <td className="py-1.5 px-1 text-start font-bold truncate">
+                      <td className="py-1.5 px-1 text-start font-bold break-words leading-snug">
                         <span className="sm:hidden">{row.weekdayShort}</span>
                         <span className="hidden sm:inline">{row.weekdayLabel}</span>
                         {row.isToday && (

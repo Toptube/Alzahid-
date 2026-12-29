@@ -666,7 +666,7 @@ export const AdminChatbotPanel: React.FC<AdminChatbotPanelProps> = ({
                   <div className="text-sm font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
                     {entry.colloquial}
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)] truncate">
+                  <div className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                     {entry.formalTerms.join(' · ')}
                   </div>
                 </div>

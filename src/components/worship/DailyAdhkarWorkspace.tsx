@@ -834,7 +834,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     <Check className="w-2.5 h-2.5" />
                     {toArabicDigits(String(categoryCompletedCount), isAr)}
                   </span>
-                  <h2 className="font-editorial text-xs sm:text-sm font-extrabold truncate">
+                  <h2 className="font-editorial text-xs sm:text-sm font-extrabold break-words leading-snug">
                     {isAr ? currentItem.title : currentItem.titleEn}
                   </h2>
                   {audioStatus === 'playing' && (
@@ -1221,7 +1221,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                         : 'bg-[#f6ebd3] border-[#a88233]/40 text-[#153f30]'
                     }`}
                   >
-                    <span className="truncate">{labels.asrReminder}</span>
+                    <span className="break-words leading-snug">{labels.asrReminder}</span>
                     <button
                       type="button"
                       onClick={() => setCategory('evening')}
@@ -1311,7 +1311,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                         setDuaMenuOpen(false);
                       }
                     }}
-                    className={`px-1.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer truncate ${
+                    className={`px-1.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer break-words leading-snug text-center ${
                       isSelected
                         ? isDark
                           ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21] shadow-md'
@@ -1322,7 +1322,7 @@ export const DailyAdhkarWorkspace: React.FC = () => {
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">
+                    <span className="break-words leading-snug">
                       {isDuasTab && isSelected && duaFilter !== 'all'
                         ? `${labels.tabs.duas} · ${labels.duaFilters[duaFilter]}`
                         : labels.tabs[tab.id]}

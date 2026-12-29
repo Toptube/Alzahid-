@@ -245,7 +245,7 @@ export const NotificationBellPopover: React.FC = () => {
           <div className="px-3.5 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Bell className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
-              <span className="text-xs sm:text-sm font-bold truncate">
+              <span className="text-xs sm:text-sm font-bold break-words leading-snug">
                 {isStaff
                   ? isAr
                     ? 'إشعارات السوبر أدمن والتنبيهات'
@@ -284,11 +284,11 @@ export const NotificationBellPopover: React.FC = () => {
               <div className="min-w-0">
                 <p className="text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                   <BellRing className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
-                  <span className="truncate">
+                  <span className="break-words leading-snug">
                     {isAr ? 'إشعارات المتصفح والتنبيهات الخارجية' : 'Browser & PWA Alerts'}
                   </span>
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                <p className="text-[10px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                   {pushStatus === 'granted' && pushPrefs.enabled
                     ? isAr
                       ? 'مفعّلة للأذان والورد ورسائل الدعم ✓'

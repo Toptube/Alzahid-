@@ -146,7 +146,7 @@ export const LittleTravelerJourneyMap: React.FC<LittleTravelerJourneyMapProps> =
 
                 {/* Station Label */}
                 <span
-                  className={`text-[11px] font-extrabold leading-snug line-clamp-2 ${
+                  className={`text-[11px] font-extrabold leading-snug break-words ${
                     isDone
                       ? 'text-[#183C2B] dark:text-[#F5DFAA]'
                       : isNext

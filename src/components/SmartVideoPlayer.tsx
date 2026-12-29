@@ -131,7 +131,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   if (closed) {
     return (
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+        <span className="text-xs font-medium text-[var(--text-secondary)] break-words leading-snug">
           {title || (isAr ? 'تم إغلاق مشغّل الفيديو' : 'Video player closed')}
         </span>
         <button
@@ -220,7 +220,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
                       : 'Embedded Video'}
             </span>
             {title && (
-              <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+              <span className="text-xs font-medium text-[var(--text-primary)] break-words leading-snug">
                 · {title}
               </span>
             )}
@@ -286,7 +286,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         >
           <div className="w-full max-w-5xl rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--zahed-midnight)] overflow-hidden">
             <div className="px-4 py-2.5 flex items-center justify-between text-[var(--zahed-ivory)] border-b border-white/10">
-              <span className="text-sm font-semibold truncate">
+              <span className="text-sm font-semibold break-words leading-snug">
                 {title || (isAr ? 'عرض بملء الشاشة' : 'Fullscreen View')}
               </span>
               <button

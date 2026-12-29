@@ -313,7 +313,7 @@ export const YaqeenAtlasShell: React.FC<YaqeenAtlasShellProps> = ({
       <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-          <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 truncate">
+          <span className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-100 break-words leading-snug">
             {currentTitle}
           </span>
         </div>

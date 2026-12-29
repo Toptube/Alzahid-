@@ -278,7 +278,7 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
                   <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
                     {isAr ? tr.titleAr : tr.titleEn}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? tr.executiveSummaryAr : tr.executiveSummaryEn}
                   </p>
                 </div>
@@ -423,14 +423,14 @@ export const MiraclesEncyclopediaWorkspace: React.FC<MiraclesEncyclopediaWorkspa
               <button
                 type="button"
                 onClick={() => openRoute(view.pillar.id)}
-                className="font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer truncate max-w-[200px]"
+                className="font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer break-words leading-snug max-w-[200px]"
               >
                 {pillarTxt.title}
               </button>
             </>
           )}
           <span className="text-[var(--text-muted)]">/</span>
-          <span className="font-semibold text-[var(--text-primary)] truncate">{currentTitle}</span>
+          <span className="font-semibold text-[var(--text-primary)] break-words leading-snug">{currentTitle}</span>
         </div>
 
         <button

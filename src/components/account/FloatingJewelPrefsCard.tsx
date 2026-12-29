@@ -372,7 +372,7 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
                     : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                <span className="truncate flex items-center gap-1.5 min-w-0">
+                <span className="break-words leading-snug flex items-center gap-1.5 min-w-0">
                   <Star
                     className={`w-3.5 h-3.5 shrink-0 ${
                       active
@@ -380,7 +380,7 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
                         : 'text-[var(--text-muted)]'
                     }`}
                   />
-                  <span className="truncate">{isAr ? st.names.ar : st.names.en}</span>
+                  <span className="break-words leading-snug">{isAr ? st.names.ar : st.names.en}</span>
                 </span>
                 {active && (
                   <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -404,7 +404,7 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
                     : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                <span className="truncate flex items-center gap-1.5 min-w-0">
+                <span className="break-words leading-snug flex items-center gap-1.5 min-w-0">
                   <Star
                     className={`w-3.5 h-3.5 shrink-0 ${
                       active
@@ -412,7 +412,7 @@ export const FloatingJewelPrefsCard: React.FC<{ isAr: boolean }> = ({ isAr }) =>
                         : 'text-[var(--text-muted)]'
                     }`}
                   />
-                  <span className="truncate">{isAr ? rec.nameAr : rec.nameEn}</span>
+                  <span className="break-words leading-snug">{isAr ? rec.nameAr : rec.nameEn}</span>
                 </span>
                 {active && (
                   <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />

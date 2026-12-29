@@ -428,7 +428,7 @@ export const YaqeenCertificateModal: React.FC<YaqeenCertificateModalProps> = ({
         <div className="px-4 py-3 bg-[var(--zahed-petrol)] text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Award className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
-            <h3 className="text-sm font-bold truncate">{ui.modalTitle}</h3>
+            <h3 className="text-sm font-bold break-words leading-snug">{ui.modalTitle}</h3>
           </div>
           <button
             type="button"

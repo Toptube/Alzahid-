@@ -165,7 +165,7 @@ export function EpisodeDetailView({
           className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-md border border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] text-xs sm:text-sm font-semibold text-[#0F1F24] dark:text-[#F2EDE2] disabled:opacity-40 cursor-pointer disabled:cursor-default hover:border-[#0D414F] dark:hover:border-[#E5B254]"
         >
           <PrevIcon className="h-4 w-4 shrink-0" />
-          <span className="truncate max-w-[220px] sm:max-w-xs">
+          <span className="break-words leading-snug max-w-[220px] sm:max-w-xs">
             {prevEp
               ? prevEp.titleByLang[lang] ?? prevEp.titleByLang.ar
               : t.playerPrevEpisode}
@@ -178,7 +178,7 @@ export function EpisodeDetailView({
           onClick={() => nextEp && onSwitchEpisode(nextEp.id)}
           className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-md border border-[#E3DDD1] dark:border-[#1E343D] bg-white dark:bg-[#0E1C22] text-xs sm:text-sm font-semibold text-[#0D414F] dark:text-[#E5B254] disabled:opacity-40 cursor-pointer disabled:cursor-default hover:border-[#0D414F] dark:hover:border-[#E5B254]"
         >
-          <span className="truncate max-w-[220px] sm:max-w-xs">
+          <span className="break-words leading-snug max-w-[220px] sm:max-w-xs">
             {nextEp
               ? nextEp.titleByLang[lang] ?? nextEp.titleByLang.ar
               : t.playerNextEpisode}

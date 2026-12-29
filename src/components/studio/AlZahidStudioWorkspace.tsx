@@ -660,7 +660,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                         <Volume2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{isAr ? 'الصوت المرفق للفيديو' : 'Attached Video Audio'}</span>
                       </div>
-                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      <div className="text-xs font-bold text-[var(--text-primary)] break-words leading-snug">
                         {isAr ? attachedAudio.labelAr : attachedAudio.labelEn}
                       </div>
                     </div>
@@ -956,7 +956,7 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                         }}
                         className="w-full text-start p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)] transition-colors cursor-pointer"
                       >
-                        <div className="text-xs font-semibold text-[var(--text-primary)] line-clamp-2 leading-relaxed">
+                        <div className="text-xs font-semibold text-[var(--text-primary)] break-words leading-snug leading-relaxed">
                           {isAr ? item.textAr : item.textEn}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1">
@@ -1396,10 +1396,10 @@ export const AlZahidStudioWorkspace: React.FC = () => {
                             }}
                             className="flex-1 text-start min-w-0 cursor-pointer"
                           >
-                            <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            <div className="text-xs font-bold text-[var(--text-primary)] break-words leading-snug">
                               {item.title}
                             </div>
-                            <div className="text-[11px] text-[var(--text-muted)] truncate">
+                            <div className="text-[11px] text-[var(--text-muted)] break-words leading-snug">
                               {item.config.mainText}
                             </div>
                           </button>

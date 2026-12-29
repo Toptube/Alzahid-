@@ -683,7 +683,7 @@ export const ClassicalFiqhBookWorkspace: React.FC<ClassicalFiqhBookWorkspaceProp
                       <h3 className="font-editorial text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] leading-snug">
                         {pickLoc8(ch.title, locale)}
                       </h3>
-                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-[var(--text-secondary)] break-words leading-snug leading-relaxed">
                         {pickLoc8(ch.subtitle, locale)}
                       </p>
                     </button>
@@ -733,7 +733,7 @@ export const ClassicalFiqhBookWorkspace: React.FC<ClassicalFiqhBookWorkspaceProp
                       {pickLoc8(vol.subtitle, locale)}
                     </p>
 
-                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                       {volOverview}
                     </p>
                   </div>
@@ -813,7 +813,7 @@ export const ClassicalFiqhBookWorkspace: React.FC<ClassicalFiqhBookWorkspaceProp
                         {formatDigits(idx + 1, isAr)}
                       </span>
                       <span className="text-[var(--text-muted)]">·</span>
-                      <span className="text-[var(--text-muted)] truncate">
+                      <span className="text-[var(--text-muted)] break-words leading-snug">
                         {isAr ? ch.sourceCitationAr : ch.sourceCitationEn}
                       </span>
                     </div>

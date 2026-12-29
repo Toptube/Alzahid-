@@ -677,7 +677,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
       <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-          <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+          <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
             {currentLabel}
           </span>
         </div>
@@ -865,13 +865,13 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                       onClick={hit.onOpen}
                       className="text-start rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] p-3.5 transition-colors cursor-pointer space-y-1"
                     >
-                      <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A] truncate">
+                      <div className="text-[13px] font-bold text-[#7A5208] dark:text-[#F0D27A] break-words leading-snug">
                         {isAr ? hit.badgeAr : hit.badgeEn}
                       </div>
                       <div className="font-editorial text-[15px] font-bold text-[var(--text-primary)] leading-snug">
                         {isAr ? hit.titleAr : hit.titleEn}
                       </div>
-                      <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2">
+                      <p className="text-[13px] text-[var(--text-secondary)] break-words leading-snug">
                         {isAr ? hit.summaryAr : hit.summaryEn}
                       </p>
                     </button>
@@ -1168,13 +1168,13 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
                         {ch.title[locale] || (isAr ? ch.title.ar : ch.title.en)}
                       </h3>
 
-                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                         {isAr ? ch.subtitleAr : ch.summaryByLocale[locale] || ch.subtitleEn}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                      <span className="text-[var(--text-muted)] font-normal truncate max-w-[65%]">
+                      <span className="text-[var(--text-muted)] font-normal break-words leading-snug max-w-[65%]">
                         {isAr ? ch.quranEvidences[0]?.surahNameAr : ch.quranEvidences[0]?.surahNameEn}
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0">
@@ -1287,7 +1287,7 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
           <button
             type="button"
             onClick={() => goToModule(activeChapter.moduleId)}
-            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline truncate cursor-pointer"
+            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline break-words leading-snug cursor-pointer"
           >
             {parentModuleTitle}
           </button>

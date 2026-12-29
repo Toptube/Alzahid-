@@ -142,7 +142,7 @@ export const WorshipSavedWorkspace: React.FC = () => {
                       : 'bg-[#fcf8ee]/92 border-[#a88233]/35 text-[#143d2e] hover:bg-[#efe4cc]'
                   }`}
                 >
-                  <span className="truncate">{tab.label}</span>
+                  <span className="break-words leading-snug">{tab.label}</span>
                 </button>
               );
             })}

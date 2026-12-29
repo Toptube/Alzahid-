@@ -785,7 +785,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                 <span>{isAr ? 'براعم الزاهد' : 'Buds Home'}</span>
               </button>
             )}
-            <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug truncate">
+            <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug break-words">
               {activeSectionTitle}
             </h2>
           </div>
@@ -1370,7 +1370,7 @@ export const AlZahidBudsWorkspace: React.FC<AlZahidBudsWorkspaceProps> = ({
                     <h3 className="font-editorial text-sm sm:text-base font-bold text-[var(--text-primary)] leading-snug">
                       {loc.title}
                     </h3>
-                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                       {loc.subtitle}
                     </p>
                   </div>

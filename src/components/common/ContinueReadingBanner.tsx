@@ -67,11 +67,11 @@ export const ContinueReadingBanner: React.FC<ContinueReadingBannerProps> = ({
             )}
           </div>
 
-          <div className="font-editorial text-lg sm:text-xl font-bold text-[#1F3A2E] dark:text-white truncate">
+          <div className="font-editorial text-lg sm:text-xl font-bold text-[#1F3A2E] dark:text-white break-words leading-snug">
             {isAr ? primary.titleAr : primary.titleEn}
           </div>
           {(isAr ? primary.subtitleAr : primary.subtitleEn) && (
-            <div className="text-xs text-[#354E43] dark:text-white/80 truncate">
+            <div className="text-xs text-[#354E43] dark:text-white/80 break-words leading-snug">
               {isAr ? primary.subtitleAr : primary.subtitleEn}
             </div>
           )}
@@ -98,7 +98,7 @@ export const ContinueReadingBanner: React.FC<ContinueReadingBannerProps> = ({
               key={item.sectionId}
               type="button"
               onClick={() => navigateByHref(item.routePath)}
-              className="px-2.5 py-1 rounded-lg bg-[#1F3A2E]/10 hover:bg-[#1F3A2E]/20 text-[11px] font-semibold text-[#1F3A2E] dark:bg-white/10 dark:hover:bg-white/20 dark:text-white/95 cursor-pointer transition-colors truncate max-w-[240px]"
+              className="px-2.5 py-1 rounded-lg bg-[#1F3A2E]/10 hover:bg-[#1F3A2E]/20 text-[11px] font-semibold text-[#1F3A2E] dark:bg-white/10 dark:hover:bg-white/20 dark:text-white/95 cursor-pointer transition-colors break-words leading-snug max-w-[240px]"
             >
               {isAr ? item.titleAr : item.titleEn}
             </button>

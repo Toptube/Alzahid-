@@ -1018,7 +1018,7 @@ export const PrayerTimesWorkspace: React.FC = () => {
 
                     <div className="min-w-0 flex-1 leading-tight">
                       <div className="flex items-baseline gap-1 sm:gap-1.5 flex-nowrap whitespace-nowrap">
-                        <span className="font-editorial text-xs sm:text-base font-extrabold truncate">
+                        <span className="font-editorial text-xs sm:text-base font-extrabold break-words leading-snug">
                           {ui.prayers6[row.key]}
                         </span>
                         <span className="text-xs sm:text-sm font-extrabold tabular-nums shrink-0">

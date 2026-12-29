@@ -310,11 +310,11 @@ export const QuickShareSheetModal: React.FC<{
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Share2 className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
-              <h3 className="text-sm font-bold truncate">
+              <h3 className="text-sm font-bold break-words leading-snug">
                 {isAr ? `مشاركة: ${target.title}` : `Share: ${target.title}`}
               </h3>
             </div>
-            <p className="text-[11px] text-[var(--zahed-ivory)]/75 mt-0.5 truncate" dir="ltr">
+            <p className="text-[11px] text-[var(--zahed-ivory)]/75 mt-0.5 break-words leading-snug" dir="ltr">
               {cleanPath}
             </p>
           </div>
@@ -343,7 +343,7 @@ export const QuickShareSheetModal: React.FC<{
               <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
                 {target.title}
               </p>
-              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                 {safeDesc}
               </p>
             </div>

@@ -94,6 +94,7 @@ import { ZahedSwitch } from './common/ZahedSwitch';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useContainedScroll } from '../hooks/useContainedScroll';
 import { DEFAULT_ZOOM_STEP, formatZoomPercent } from '../lib/zoomPreference';
+import { isTextZoomRoute } from '../lib/textZoomScope';
 import type { ZoomStep } from '../types/zahed';
 import {
   loadParentLockState,
@@ -2258,7 +2259,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             </button>
           </nav>
 
-          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [Globe] [Theme] [أ+] [Bookmark] [Bell] [Refresh] */}
+          {/* Zone 3: Clean Action Bar — RTL Far-Left Order: [Globe] [Theme] [Zoom] [Bookmark] [Bell] [Refresh] */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
@@ -2313,29 +2314,42 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            {/* Explicit 7-Step Zoom Popover (85% -> 130%) */}
+            {/* Explicit 7-Step Text Zoom Popover (85% -> 130%) — active only on text routes */}
             <div ref={zoomMenuRef} className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => setZoomMenuOpen((v) => !v)}
+                disabled={!isTextZoomRoute(route)}
+                aria-disabled={!isTextZoomRoute(route)}
+                onClick={() => {
+                  if (!isTextZoomRoute(route)) return;
+                  setZoomMenuOpen((v) => !v);
+                }}
                 aria-haspopup="dialog"
-                aria-expanded={zoomMenuOpen}
-                aria-label={lang === 'ar' ? 'تكبير وتصغير الشاشة' : 'Screen zoom controls'}
-                title={
-                  lang === 'ar'
-                    ? `تكبير وتصغير الشاشة (${formatZoomPercent(zoomStep, true)})`
-                    : `Screen Zoom (${formatZoomPercent(zoomStep, false)})`
+                aria-expanded={zoomMenuOpen && isTextZoomRoute(route)}
+                aria-label={
+                  !isTextZoomRoute(route)
+                    ? 'الزوم للنص بس'
+                    : lang === 'ar'
+                      ? 'تكبير وتصغير النص'
+                      : 'Text zoom controls'
                 }
-                className={`w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
-                  zoomStep !== DEFAULT_ZOOM_STEP || zoomMenuOpen
-                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                title={
+                  !isTextZoomRoute(route)
+                    ? 'الزوم للنص بس'
+                    : lang === 'ar'
+                      ? `تكبير وتصغير النص (${formatZoomPercent(zoomStep, true)})`
+                      : `Text Zoom (${formatZoomPercent(zoomStep, false)})`
+                }
+                className={`w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isTextZoomRoute(route) && (zoomStep !== DEFAULT_ZOOM_STEP || zoomMenuOpen)
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] cursor-pointer'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer'
                 }`}
               >
                 <ZoomIn className="w-4 h-4 shrink-0" />
               </button>
 
-              {zoomMenuOpen && (
+              {zoomMenuOpen && isTextZoomRoute(route) && (
                 <div
                   role="dialog"
                   aria-label={lang === 'ar' ? 'تكبير وتصغير الشاشة' : 'Screen zoom controls'}
@@ -2690,7 +2704,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             </nav>
           )}
           <main className="flex-1 px-3 sm:px-6 lg:px-10 py-4 sm:py-7">
-            {children}
+            <div className={isTextZoomRoute(route) ? 'zahed-text-zoom' : undefined}>
+              {children}
+            </div>
           </main>
 
           {/* Quiet Institutional Footer */}

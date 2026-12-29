@@ -2968,7 +2968,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="break-words leading-snug">{item.label}</span>
               </button>
             );
           })}
@@ -3076,10 +3076,10 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                     {/* Dial Top Row: Concise Title + High-Contrast "البث المباشر" + Blinking Red Lamp */}
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <h2 className="font-editorial text-[14px] sm:text-[17px] font-extrabold text-[#FFF4CC] leading-tight truncate drop-shadow-[0_1px_6px_rgba(244,193,93,0.38)]">
+                        <h2 className="font-editorial text-[14px] sm:text-[17px] font-extrabold text-[#FFF4CC] leading-tight break-words leading-snug drop-shadow-[0_1px_6px_rgba(244,193,93,0.38)]">
                           {radioDisplayTitle}
                         </h2>
-                        <p className="text-[11px] sm:text-xs font-semibold text-[#FCEBB8] truncate">
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#FCEBB8] break-words leading-snug">
                           {radioDisplaySubtitle}
                         </p>
                       </div>
@@ -3169,7 +3169,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               key={slot.id}
                               type="button"
                               onClick={slot.onSelect}
-                              className={`text-[11px] font-bold truncate text-center transition-colors cursor-pointer px-0.5 py-0.5 rounded ${
+                              className={`text-[11px] font-bold break-words leading-snug text-center transition-colors cursor-pointer px-0.5 py-0.5 rounded ${
                                 slot.active
                                   ? 'text-[#FFF4CC] bg-[#f4c057]/25 shadow-[0_0_6px_rgba(244,192,87,0.32)]'
                                   : 'text-[#FCEBB8] hover:text-[#FFF4CC]'
@@ -3265,7 +3265,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
 
                     {/* Now Playing Strip */}
                     <div className="relative z-10 mt-1 pt-1 border-t border-[#c6a152]/25 flex items-center justify-between gap-2 text-[11px] text-[#FFF0C2]">
-                      <p className="truncate flex-1">
+                      <p className="break-words leading-snug flex-1">
                         <span className="font-bold text-[#FFE28A]">{ui.nowPlaying}: </span>
                         {hasError ? (
                           <span className="text-[#ff9c92]">{ui.streamError}</span>
@@ -3549,7 +3549,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#e8c670] to-[#7c5a1e]" />
                         </div>
                       </div>
-                      <span className="text-[11px] font-bold text-[#FCEBB8] truncate max-w-[78px] text-center">
+                      <span className="text-[11px] font-bold text-[#FCEBB8] break-words leading-snug max-w-[78px] text-center">
                         {dialSlots[activeDialIndex]?.label || ui.band}
                       </span>
                     </div>
@@ -4008,10 +4008,10 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           )}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] sm:text-sm font-bold truncate">
+                          <p className="text-[13px] sm:text-sm font-bold break-words leading-snug">
                             {st.names[lang] || st.names.ar}
                           </p>
-                          <p className="text-[11px] opacity-80 truncate">
+                          <p className="text-[11px] opacity-80 break-words leading-snug">
                             {st.subtitles[lang] || st.subtitles.ar}
                           </p>
                         </div>
@@ -4082,10 +4082,10 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                               )}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <p className="text-[13px] sm:text-sm font-bold truncate">
+                              <p className="text-[13px] sm:text-sm font-bold break-words leading-snug">
                                 {isRtl ? tr.shortTitleAr : tr.shortTitleEn}
                               </p>
-                              <p className="text-[11px] opacity-80 truncate">
+                              <p className="text-[11px] opacity-80 break-words leading-snug">
                                 {isRtl ? tr.performerAr : tr.performerEn}
                               </p>
                             </div>
@@ -4165,7 +4165,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                   />
                 )}
                 <Icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap truncate max-w-full">
+                <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap break-words leading-snug max-w-full">
                   {item.label}
                 </span>
               </button>
@@ -4296,7 +4296,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
           >
             {/* Modal Header */}
             <div className="shrink-0 px-4 py-3 border-b border-current/15 flex items-center justify-between gap-2">
-              <h3 className="font-editorial text-base sm:text-lg font-extrabold text-[#e6c26e] truncate">
+              <h3 className="font-editorial text-base sm:text-lg font-extrabold text-[#e6c26e] break-words leading-snug">
                 {ui.customizeTitle[activeTab]}
               </h3>
               <button
@@ -4369,7 +4369,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             >
                               {checked && <Check className="w-3 h-3" />}
                             </span>
-                            <span className="truncate">{st.names[lang] || st.names.ar}</span>
+                            <span className="break-words leading-snug">{st.names[lang] || st.names.ar}</span>
                           </button>
                         );
                       })}
@@ -4402,7 +4402,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           >
                             {checked && <Check className="w-3 h-3" />}
                           </span>
-                          <span className="truncate">{isRtl ? m.ar : m.en}</span>
+                          <span className="break-words leading-snug">{isRtl ? m.ar : m.en}</span>
                         </button>
                       );
                     })}
@@ -4434,7 +4434,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           >
                             {checked && <Check className="w-3 h-3" />}
                           </span>
-                          <span className="truncate">{isRtl ? m.ar : m.en}</span>
+                          <span className="break-words leading-snug">{isRtl ? m.ar : m.en}</span>
                         </button>
                       );
                     })}
@@ -4560,7 +4560,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           className="w-4 h-4 rounded-full shrink-0 ring-1 ring-black/40"
                           style={{ background: preset.beadBg }}
                         />
-                        <span className="truncate">{isRtl ? preset.nameAr : preset.nameEn}</span>
+                        <span className="break-words leading-snug">{isRtl ? preset.nameAr : preset.nameEn}</span>
                       </button>
                     );
                   })}

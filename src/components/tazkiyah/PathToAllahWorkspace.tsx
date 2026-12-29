@@ -705,7 +705,7 @@ export const PathToAllahWorkspace: React.FC<PathToAllahWorkspaceProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
               >
                 <BackArrow className="w-4 h-4" />
-                <span className="truncate max-w-[220px] sm:max-w-xs">
+                <span className="break-words leading-snug max-w-[220px] sm:max-w-xs">
                   {ui.prevStation}: {prevStation.title[locale] || prevStation.title.ar}
                 </span>
               </button>
@@ -719,7 +719,7 @@ export const PathToAllahWorkspace: React.FC<PathToAllahWorkspaceProps> = ({
                 onClick={() => setSelectedId(nextStation.id)}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-xs sm:text-sm font-bold hover:opacity-95 cursor-pointer"
               >
-                <span className="truncate max-w-[220px] sm:max-w-xs">
+                <span className="break-words leading-snug max-w-[220px] sm:max-w-xs">
                   {ui.nextStation}: {nextStation.title[locale] || nextStation.title.ar}
                 </span>
                 <ForwardArrow className="w-4 h-4" />
@@ -863,10 +863,10 @@ export const PathToAllahWorkspace: React.FC<PathToAllahWorkspaceProps> = ({
                   <h2 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-secondary)] transition-colors leading-snug">
                     {station.title[locale] || (isAr ? station.title.ar : station.title.en)}
                   </h2>
-                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                     {isAr ? station.subtitleAr : station.subtitleEn}
                   </p>
-                  <p className="text-xs text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)]">
+                  <p className="text-xs text-[var(--text-muted)] break-words leading-snug pt-1 border-t border-[var(--border-hairline)]">
                     {isAr ? station.sourceBooksAr : station.sourceBooksEn}
                   </p>
                 </div>

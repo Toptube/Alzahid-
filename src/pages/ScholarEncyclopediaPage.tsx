@@ -447,10 +447,10 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
           <div className="flex items-center gap-2.5 min-w-0">
             <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
+              <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                 {ui.accreditationTitle} · {ui.biographyTitle}
               </div>
-              <p className="text-[13px] text-[var(--text-secondary)] truncate">
+              <p className="text-[13px] text-[var(--text-secondary)] break-words leading-snug">
                 {pickLoc8(scholar.fatwaAlignmentNote, locale)}
               </p>
             </div>
@@ -677,7 +677,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                                 : 'bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] border border-transparent'
                             }`}
                           >
-                            <span className="truncate">{pickLoc8(ch.title, locale)}</span>
+                            <span className="break-words leading-snug">{pickLoc8(ch.title, locale)}</span>
                             {readSet.has(ch.id) && (
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 opacity-85" />
                             )}
@@ -1063,7 +1063,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
                                     {pickLoc8(ch.title, locale)}
                                   </h4>
                                 </div>
-                                <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                                <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                                   {pickLoc8(ch.summary, locale)}
                                 </p>
                               </div>
@@ -1096,7 +1096,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
               className="min-h-[42px] px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <PrevChevron className="w-4 h-4 shrink-0" />
-              <span className="truncate max-w-[140px] sm:max-w-[220px]">
+              <span className="break-words leading-snug max-w-[140px] sm:max-w-[220px]">
                 {pickLoc8(adjacent.prev.shortName, locale)}
               </span>
             </button>
@@ -1106,7 +1106,7 @@ export const ScholarEncyclopediaPage: React.FC<ScholarEncyclopediaPageProps> = (
               onClick={() => navigate({ view: 'scholar', scholarId: adjacent.next.id })}
               className="min-h-[42px] px-3.5 rounded-xl bg-[var(--zahed-petrol)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
             >
-              <span className="truncate max-w-[140px] sm:max-w-[220px]">
+              <span className="break-words leading-snug max-w-[140px] sm:max-w-[220px]">
                 {pickLoc8(adjacent.next.shortName, locale)}
               </span>
               <NextChevron className="w-4 h-4 shrink-0" />

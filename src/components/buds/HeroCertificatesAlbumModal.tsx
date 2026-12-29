@@ -117,7 +117,7 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
               <Award className="w-5 h-5 text-[#F2D58B]" />
             </span>
             <div className="min-w-0">
-              <h3 className="font-editorial text-sm sm:text-base font-extrabold truncate">
+              <h3 className="font-editorial text-sm sm:text-base font-extrabold break-words leading-snug">
                 {isAr
                   ? activeChild
                     ? `ألبوم شهادات البطل ${activeChild.name}`
@@ -126,7 +126,7 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
                     ? `${activeChild.name}’s Hero Certificates Album`
                     : 'Hero Certificates & Medals Album'}
               </h3>
-              <p className="text-[11px] text-white/80 truncate">
+              <p className="text-[11px] text-white/80 break-words leading-snug">
                 {isAr
                   ? 'كل شهادة يتم حفظها أو مشاركتها تُحفظ هنا تلقائياً لتبقى ذكرى جميلة'
                   : 'Every certificate saved or shared is archived here automatically'}
@@ -150,7 +150,7 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
             <div className="rounded-2xl border border-[#C9A24B]/55 bg-[var(--bg-canvas)] p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-editorial text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
+                  <div className="font-editorial text-sm sm:text-base font-extrabold text-[var(--text-primary)] break-words leading-snug">
                     {previewCert.childName} · {previewCert.storyTitle}
                   </div>
                 </div>
@@ -249,10 +249,10 @@ export const HeroCertificatesAlbumModal: React.FC<HeroCertificatesAlbumModalProp
                     </button>
                     <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
                       <div>
-                        <div className="font-editorial text-sm font-extrabold text-[var(--text-primary)] truncate">
+                        <div className="font-editorial text-sm font-extrabold text-[var(--text-primary)] break-words leading-snug">
                           {cert.childName}
                         </div>
-                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                        <div className="text-xs text-[var(--text-secondary)] break-words leading-snug">
                           {cert.storyTitle}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1 flex items-center gap-2">

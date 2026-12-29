@@ -242,7 +242,7 @@ export const GroupKhatmahPage: React.FC<GroupKhatmahPageProps> = ({ code }) => {
             <div className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <h1 className="font-editorial text-sm sm:text-base font-bold leading-tight truncate">
+            <h1 className="font-editorial text-sm sm:text-base font-bold leading-tight break-words leading-snug">
               {isAr ? 'الختمة الجماعية للقرآن الكريم بالرابط' : 'Live Group Quran Khatmah'}
             </h1>
           </div>
@@ -453,11 +453,11 @@ export const GroupKhatmahPage: React.FC<GroupKhatmahPageProps> = ({ code }) => {
                       className="w-full text-start p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
+                        <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                           {item.title}
                         </p>
                         {item.dedication && (
-                          <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                          <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                             {item.dedication}
                           </p>
                         )}
@@ -495,7 +495,7 @@ export const GroupKhatmahPage: React.FC<GroupKhatmahPageProps> = ({ code }) => {
           <div className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
             <Users className="w-4 h-4" />
           </div>
-          <h1 className="font-editorial text-sm sm:text-base font-bold leading-tight truncate">
+          <h1 className="font-editorial text-sm sm:text-base font-bold leading-tight break-words leading-snug">
             {khatmah?.title || (isAr ? 'الختمة الجماعية' : 'Group Khatmah')}
           </h1>
         </div>

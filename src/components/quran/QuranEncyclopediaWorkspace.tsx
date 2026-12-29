@@ -432,7 +432,7 @@ export const QuranEncyclopediaWorkspace: React.FC<QuranEncyclopediaWorkspaceProp
             <span>{ui.homeLabel}</span>
           </button>
           <span className="text-[var(--text-muted)]">/</span>
-          <span className="font-semibold text-[var(--text-primary)] truncate">
+          <span className="font-semibold text-[var(--text-primary)] break-words leading-snug">
             {activeBreadcrumbLabel}
           </span>
         </div>

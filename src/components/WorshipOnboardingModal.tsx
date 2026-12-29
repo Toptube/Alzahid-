@@ -1115,10 +1115,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                         {isAr ? 'الموقع (GPS) والقبلة والمواقيت' : 'Location (GPS), Qibla & Times'}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                         {locDetail || (isAr ? 'ضبط المواقيت والقبلة تلقائياً' : 'Auto GPS & Qibla')}
                       </p>
                     </div>
@@ -1186,7 +1186,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                               setLocStatus('done');
                               setLocDetail(isAr ? city.nameAr : city.nameEn);
                             }}
-                            className={`px-2 py-1.5 rounded-lg border text-start text-[11px] font-bold truncate cursor-pointer transition-colors ${
+                            className={`px-2 py-1.5 rounded-lg border text-start text-[11px] font-bold break-words leading-snug cursor-pointer transition-colors ${
                               isSelected
                                 ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-gold)]'
                                 : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]/60'
@@ -1253,10 +1253,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                         {isAr ? 'الأذان والأذكار والإشعارات' : 'Adhan, Adhkar & Alerts'}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                         {bgDetail || (isAr ? 'تنبيهات الأذان والإقامة والأذكار' : 'Prayer & Adhkar notifications')}
                       </p>
                     </div>
@@ -1287,7 +1287,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                 {alertsDrawerOpen && (
                   <div className="px-3 pb-2.5 pt-2 border-t border-[var(--border-hairline)]/60 space-y-1.5 bg-[var(--bg-surface)]/50">
                     {!isNativeApk && (
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug">
                         {isAr
                           ? 'لتنبيهات والشاشة مغلقة: صدّر التقويم أو استخدم تطبيق الأندرويد.'
                           : 'For closed-screen alerts on web, export the 30-day calendar.'}
@@ -1333,10 +1333,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                       {isAr ? 'العمل الدائم في توفير البطارية' : 'Always-On & Battery Mode'}
                     </div>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                       {powerDetail ||
                         (isAr
                           ? 'يبقي الأذان والجوهرة نشطة دون توقف'
@@ -1392,10 +1392,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                       {isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation'}
                     </div>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                       {micDetail || (isAr ? 'لمدرّب الحفظ والتسميع الصوتي' : 'For Hifz recitation & voice')}
                     </p>
                   </div>
@@ -1434,10 +1434,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                       {isAr ? 'الدخول السريع بالبصمة' : 'Biometric Quick Sign-In'}
                     </div>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                       {bioDetail || (isAr ? 'دخول آمن ببصمة الإصبع أو الوجه' : 'Fingerprint or Face ID')}
                     </p>
                   </div>
@@ -1496,7 +1496,7 @@ export const WorshipOnboardingModal: React.FC = () => {
                           </div>
                         )}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                         {isAr ? 'الاختصارات والسبحة والراديو السريع' : 'Quick bar, Tasbih & Mini Radio'}
                       </p>
                     </div>
@@ -1697,10 +1697,10 @@ export const WorshipOnboardingModal: React.FC = () => {
                       <MessageSquareQuote className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight break-words leading-snug">
                         {isAr ? 'أذكار الشاشة الهادئة' : 'Gentle Screen Adhkar'}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                         {isAr
                           ? 'تذكير قصير وهادئ أعلى الشاشة تلقائياً'
                           : 'Brief serene remembrance ribbon at top of screen'}
@@ -1747,7 +1747,7 @@ export const WorshipOnboardingModal: React.FC = () => {
 
           {inIframe && (
             <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] px-3 py-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--text-primary)] truncate">
+              <span className="text-[11px] font-semibold text-[var(--text-primary)] break-words leading-snug">
                 {isAr
                   ? 'افتح في المتصفح الكامل لـ GPS والبوصلة.'
                   : 'Open in full browser for GPS & sensors.'}

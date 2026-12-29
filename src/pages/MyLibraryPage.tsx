@@ -668,7 +668,7 @@ export const MyLibraryPage: React.FC = () => {
                   <h3 className="font-editorial text-lg font-bold text-[var(--text-primary)]">
                     {enc.title[lang]}
                   </h3>
-                  <p className="text-sm text-[var(--text-secondary)] line-clamp-2">
+                  <p className="text-sm text-[var(--text-secondary)] break-words leading-snug">
                     {enc.subtitle[lang]}
                   </p>
                 </div>

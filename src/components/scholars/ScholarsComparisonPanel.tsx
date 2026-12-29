@@ -505,7 +505,7 @@ export const ScholarsComparisonPanel: React.FC = () => {
                   ))}
                 </select>
 
-                <p className="text-[11px] text-white/85 leading-relaxed line-clamp-2">
+                <p className="text-[11px] text-white/85 leading-relaxed break-words leading-snug">
                   {pickLoc8(scholar.epithet, locale)}
                 </p>
               </div>

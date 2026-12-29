@@ -728,7 +728,7 @@ export const VerifiedFatwasWorkspace: React.FC<VerifiedFatwasWorkspaceProps> = (
                   </span>
                 </div>
                 <p
-                  className={`text-[11px] mt-1 line-clamp-1 ${
+                  className={`text-[11px] mt-1 break-words leading-snug ${
                     active ? 'text-[var(--zahed-midnight)]/80' : 'text-white/70'
                   }`}
                 >
@@ -833,13 +833,13 @@ export const VerifiedFatwasWorkspace: React.FC<VerifiedFatwasWorkspaceProps> = (
                         {isAr ? item.questionAr : item.questionEn}
                       </h3>
 
-                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                         {isAr ? item.rulingSummaryAr : item.rulingSummaryEn}
                       </p>
                     </div>
 
                     <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                      <span className="text-[var(--text-muted)] font-normal truncate max-w-[65%]">
+                      <span className="text-[var(--text-muted)] font-normal break-words leading-snug max-w-[65%]">
                         {isAr ? item.sourceRefAr : item.sourceRefEn}
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0">

@@ -340,11 +340,11 @@ export const PreSleepSanctuaryModal: React.FC<PreSleepSanctuaryModalProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <Volume2 className="w-4 h-4 text-[#DFC070] shrink-0" />
-                      <h3 className="font-editorial text-sm sm:text-base font-extrabold text-[#F4E1A6] truncate">
+                      <h3 className="font-editorial text-sm sm:text-base font-extrabold text-[#F4E1A6] break-words leading-snug">
                         {isAr ? 'سورة الملك (المانعة من عذاب القبر)' : 'Surah Al-Mulk (Nightly Recitation)'}
                       </h3>
                     </div>
-                    <p className="text-[11px] text-[#A9C0B5] font-semibold mt-0.5 truncate">
+                    <p className="text-[11px] text-[#A9C0B5] font-semibold mt-0.5 break-words leading-snug">
                       {isAr ? currentReciter.nameAr : currentReciter.nameEn}
                     </p>
                   </div>
@@ -452,7 +452,7 @@ export const PreSleepSanctuaryModal: React.FC<PreSleepSanctuaryModalProps> = ({
                       <span className="px-2 py-0.5 rounded-lg bg-[#143F30] border border-[#DFC070]/35 text-[10.5px] font-extrabold text-[#F3DB98] tabular-nums shrink-0">
                         {toArabicDigits(activeIdx + 1, isAr)}/{toArabicDigits(sleepItems.length, isAr)}
                       </span>
-                      <span className="text-xs font-extrabold text-[#F0DFB0] truncate">
+                      <span className="text-xs font-extrabold text-[#F0DFB0] break-words leading-snug">
                         {isAr ? currentItem.title : currentItem.titleEn}
                       </span>
                     </div>

@@ -207,10 +207,10 @@ export const QuranSurahIndexPanel: React.FC<QuranSurahIndexPanelProps> = ({
                     {isAr ? toArabicIndicDigits(surah.number) : surah.number}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                    <div className="text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                       {isAr ? `سورة ${surah.nameAr}` : surah.nameEn}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums truncate">
+                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums break-words leading-snug">
                       {isAr ? toArabicIndicDigits(surah.ayahCount) : surah.ayahCount}{' '}
                       {isAr ? 'آية' : 'Ayahs'}
                       {bounds
@@ -241,10 +241,10 @@ export const QuranSurahIndexPanel: React.FC<QuranSurahIndexPanelProps> = ({
                   className="text-start w-full flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                    <div className="text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                       {isAr ? j.nameAr : `Juz ${j.juzNumber}`}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                    <div className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                       {isAr
                         ? `يبدأ بسورة ${surah?.nameArabic || ''} (${j.firstVerseKey})`
                         : `Starts at ${surah?.nameSimple || ''} (${j.firstVerseKey})`}
@@ -317,7 +317,7 @@ export const QuranSurahIndexPanel: React.FC<QuranSurahIndexPanelProps> = ({
                     <div className="text-sm font-bold text-[var(--text-primary)]">
                       {isAr ? q.shortLabelAr : QUARTER_EN_LABELS[q.rubInJuz - 1]}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 break-words leading-snug">
                       {isAr
                         ? `الحزب ${toArabicIndicDigits(q.hizbNumber)} · سورة ${surahAtPage.nameArabic}`
                         : `Hizb ${q.hizbNumber} · ${surahAtPage.nameSimple}`}

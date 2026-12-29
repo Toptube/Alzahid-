@@ -371,6 +371,9 @@ public class ZahedBackgroundAudioService extends Service {
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
     private MediaSession mediaSession;
+    private MediaPlayer nativePlayer;
+    private boolean nativePlayerPlaying = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             if (nativePlayer != null && nativePlayerPlaying) {
@@ -603,8 +606,6 @@ public class ZahedBackgroundAudioService extends Service {
     };
 
     // Real native MediaPlayer for outside-app Mini Vintage Radio!
-    private MediaPlayer nativePlayer;
-    private boolean nativePlayerPlaying = false;
     private boolean nativePlayerPreparing = false;
     private int nativeAudioMode = 0; // 0 = radio, 1 = quran, 2 = adhkar
     private int nativeAudioIndex = 0;
@@ -658,7 +659,6 @@ public class ZahedBackgroundAudioService extends Service {
     private int outerPx = 0;
     private int dhikrCursor = 0;
 
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable idleDockRunnable = this::applyIdleDockState;
     private final Runnable capsuleAutoCloseRunnable = () -> {
         if (capsuleOpen && !menuOpen && subCardRoot == null) {
@@ -2292,7 +2292,7 @@ public class ZahedBackgroundAudioService extends Service {
             final int fIdx = i;
             boolean active = (fIdx == curSel);
             TextView row = new TextView(this);
-            String titlePrefix = isSal ? (TASBIH_SALAWAT_LABELS[fIdx] + "\n") : "";
+            String titlePrefix = isSal ? (TASBIH_SALAWAT_LABELS[fIdx] + "\\n") : "";
             row.setText(titlePrefix + texts[fIdx]);
             row.setTextSize(10.8f);
             row.setTypeface(null, Typeface.BOLD);

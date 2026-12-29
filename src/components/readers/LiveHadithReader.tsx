@@ -143,7 +143,6 @@ const READER_THEMES: Record<
   },
 };
 
-const FONT_SIZE_ORDER: MushafFontSize[] = ['sm', 'md', 'lg', 'xl'];
 const FONT_SIZE_AR_CLASSES: Record<MushafFontSize, string> = {
   sm: 'text-xl sm:text-2xl leading-[2.1]',
   md: 'text-2xl sm:text-[28px] leading-[2.15]',
@@ -552,12 +551,6 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
           ? 'text-amber-700 dark:text-amber-400'
           : 'text-[var(--text-secondary)]';
 
-  const stepFontSize = (delta: 1 | -1) => {
-    const idx = FONT_SIZE_ORDER.indexOf(fontSize);
-    const nextIdx = Math.min(Math.max(0, idx + delta), FONT_SIZE_ORDER.length - 1);
-    setFontSize(FONT_SIZE_ORDER[nextIdx]);
-  };
-
   const focusTheme = READER_THEMES[paperTheme];
 
   const showResumeBanner =
@@ -631,7 +624,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                 ? `${activeCollection.authorAr} · ${chapters.length > 0 ? `${formatDigits(chapters.length, true)} كتاباً وباباً موثّقاً` : 'قراءة موثّقة وتخزين أوفلاين'}`
                 : `${activeCollection.authorEn} · ${chapters.length > 0 ? `${chapters.length} Verified Books` : 'Verified & Offline-Ready'}`}
             </p>
-            <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5 truncate">
+            <h2 className="font-editorial text-xl sm:text-2xl font-bold mt-0.5 break-words leading-snug">
               {isAr ? activeCollection.titleAr : activeCollection.titleEn}
             </h2>
           </div>
@@ -783,7 +776,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
           <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
             <div className="inline-flex items-center gap-2 min-w-0 text-[var(--text-primary)]">
               <History className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-              <span className="truncate font-semibold">
+              <span className="break-words leading-snug font-semibold">
                 {isAr
                   ? `آخر توقّف: ${lastPos.collectionTitleAr} — حديث ${lastPos.hadithNumber}`
                   : `Last read: ${lastPos.collectionTitleAr} — #${lastPos.hadithNumber}`}
@@ -838,12 +831,12 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                     className="w-full text-start p-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] transition-colors cursor-pointer space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--accent-secondary)]">
-                      <span className="truncate">
+                      <span className="break-words leading-snug">
                         {isAr ? bm.collectionTitleAr : bm.collectionTitleEn} — #{bm.hadithNumber}
                       </span>
                       <span className="text-[var(--text-muted)] shrink-0">{bm.gradeLabelAr}</span>
                     </div>
-                    <p className="text-xs text-[var(--text-primary)] line-clamp-2">{bm.excerpt}...</p>
+                    <p className="text-xs text-[var(--text-primary)] break-words leading-snug">{bm.excerpt}...</p>
                   </button>
                 ))}
               </div>
@@ -902,7 +895,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                     {activeChapter && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate">{isAr ? activeChapter.ar : activeChapter.en}</span>
+                        <span className="break-words leading-snug">{isAr ? activeChapter.ar : activeChapter.en}</span>
                       </>
                     )}
                   </div>
@@ -1241,7 +1234,7 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                         <span className="text-xs font-bold text-[var(--accent-secondary)] tabular-nums shrink-0 pt-0.5">
                           #{h.hadithnumber}
                         </span>
-                        <span className="text-xs sm:text-sm text-[var(--text-primary)] line-clamp-2 leading-relaxed">
+                        <span className="text-xs sm:text-sm text-[var(--text-primary)] break-words leading-snug leading-relaxed">
                           {h.text}
                         </span>
                       </button>
@@ -1282,10 +1275,10 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                 <header className={`px-3 sm:px-5 py-3 border-b shrink-0 space-y-2 ${focusTheme.barBg}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-editorial text-sm sm:text-base font-bold truncate">
+                      <h3 className="font-editorial text-sm sm:text-base font-bold break-words leading-snug">
                         {isAr ? activeCollection.titleAr : activeCollection.titleEn}
                       </h3>
-                      <p className={`text-[11px] truncate tabular-nums ${focusTheme.muted}`}>
+                      <p className={`text-[11px] break-words leading-snug tabular-nums ${focusTheme.muted}`}>
                         {isAr
                           ? `حديث رقم ${currentHadith.hadithnumber}${activeChapter ? ` · ${activeChapter.ar}` : ''}`
                           : `Hadith #${currentHadith.hadithnumber}${activeChapter ? ` · ${activeChapter.en}` : ''}`}

@@ -83,7 +83,7 @@ export const HijriCalendarWorkspace: React.FC<HijriCalendarWorkspaceProps> = ({
         <button
           type="button"
           onClick={() => setActiveSubView('seasons')}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors truncate ${
+          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors break-words leading-snug ${
             activeSubView === 'seasons'
               ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -94,7 +94,7 @@ export const HijriCalendarWorkspace: React.FC<HijriCalendarWorkspaceProps> = ({
         <button
           type="button"
           onClick={() => setActiveSubView('fasting')}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors truncate ${
+          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-colors break-words leading-snug ${
             activeSubView === 'fasting'
               ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

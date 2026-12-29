@@ -1031,10 +1031,10 @@ export const BudsHeroCertificateModal: React.FC<BudsHeroCertificateModalProps> =
               <Award className="w-5 h-5 text-[#F2D58B]" />
             </span>
             <div className="min-w-0">
-              <h3 className="font-editorial text-sm sm:text-base font-extrabold truncate">
+              <h3 className="font-editorial text-sm sm:text-base font-extrabold break-words leading-snug">
                 {isAr ? 'استوديو شهادة بطل براعم الزاهد' : 'Al-Zahid Buds Hero Certificate Studio'}
               </h3>
-              <p className="text-[11px] text-white/80 truncate">
+              <p className="text-[11px] text-white/80 break-words leading-snug">
                 {isAr
                   ? 'مخصص وآمن للأطفال — باسم البطل وتوقيع جدّو حسام والوالدين'
                   : '100% kid-safe designer with child photo & dual signatures'}
@@ -1451,7 +1451,7 @@ export const BudsHeroCertificateModal: React.FC<BudsHeroCertificateModalProps> =
                           className="w-4 h-4 rounded-full border border-white/60 shrink-0"
                           style={{ backgroundColor: t.swatch }}
                         />
-                        <span className="truncate">{isAr ? t.labelAr : t.labelEn}</span>
+                        <span className="break-words leading-snug">{isAr ? t.labelAr : t.labelEn}</span>
                         {themeId === t.id && (
                           <Check className="w-3.5 h-3.5 ms-auto text-[#2D5A27] dark:text-[#F0CB75] shrink-0" />
                         )}

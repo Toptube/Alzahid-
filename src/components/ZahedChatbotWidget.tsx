@@ -51,6 +51,8 @@ import {
 } from '../lib/schoolRadioExporter';
 import { calculateAgeFromBirthDate } from '../lib/demographics';
 import { saveLastQuranPosition } from '../lib/quranOfflineService';
+import { formatZoomPercent } from '../lib/zoomPreference';
+import type { ZoomStep } from '../types/zahed';
 import {
   parseQuranRefFromSource,
   type QuranVerseRef,
@@ -707,7 +709,7 @@ const SchoolRadioPreviewCard: React.FC<{
           <p className="text-[11px] text-[var(--zahed-gold)] font-bold">
             🎙️ {srCopy.title}
           </p>
-          <h4 className="font-editorial text-sm font-bold leading-snug truncate">
+          <h4 className="font-editorial text-sm font-bold leading-snug break-words">
             {episode.themeTitleAr}
           </h4>
         </div>
@@ -848,8 +850,8 @@ export const ZahedChatbotWidget: React.FC = () => {
     goForward,
     setLocale,
     setTheme,
-    readingScale,
-    setReadingScale,
+    zoomStep,
+    setZoomStep,
     bookmarks,
   } = useApp();
   const { user, profile, role } = useAuth();
@@ -2595,6 +2597,7 @@ export const ZahedChatbotWidget: React.FC = () => {
 
           // Hands-Free Complete App Controls (Back / Forward / Scroll / Modals / Refresh / Theme / Font / Locale)
           if (voiceCmd.kind === 'app_control') {
+            let confirmTextOverride: string | null = null;
             if (voiceCmd.control === 'go_back') {
               goBack();
             } else if (voiceCmd.control === 'go_forward') {
@@ -2624,20 +2627,26 @@ export const ZahedChatbotWidget: React.FC = () => {
             } else if (voiceCmd.control === 'light_mode') {
               setTheme('light');
             } else if (voiceCmd.control === 'bigger_font') {
-              const nextScale =
-                readingScale === 'normal' ? 'large' : 'senior';
-              setReadingScale(nextScale);
+              const nextStep = Math.min(6, zoomStep + 1) as ZoomStep;
+              setZoomStep(nextStep);
+              const pct = formatZoomPercent(nextStep, isAr);
+              confirmTextOverride = isAr
+                ? `تم تكبير النص إلى ${pct}`
+                : `Text zoom increased to ${pct}`;
             } else if (voiceCmd.control === 'smaller_font') {
-              const prevScale =
-                readingScale === 'senior' ? 'large' : 'normal';
-              setReadingScale(prevScale);
+              const prevStep = Math.max(0, zoomStep - 1) as ZoomStep;
+              setZoomStep(prevStep);
+              const pct = formatZoomPercent(prevStep, isAr);
+              confirmTextOverride = isAr
+                ? `تم تصغير النص إلى ${pct}`
+                : `Text zoom decreased to ${pct}`;
             } else if (voiceCmd.control === 'switch_locale' && voiceCmd.targetLocale) {
               setLocale(voiceCmd.targetLocale);
             }
             const confirmMsg: ChatMessageItem = {
               id: `a_${Date.now() + 1}`,
               role: 'assistant',
-              text: isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn,
+              text: confirmTextOverride ?? (isAr ? voiceCmd.confirmAr : voiceCmd.confirmEn),
               lang,
               createdAt: new Date().toISOString(),
             };
@@ -3306,8 +3315,8 @@ export const ZahedChatbotWidget: React.FC = () => {
       goForward,
       setTheme,
       setLocale,
-      readingScale,
-      setReadingScale,
+      zoomStep,
+      setZoomStep,
       bgTrack,
       bgPlaying,
       startTrack,
@@ -3584,7 +3593,7 @@ export const ZahedChatbotWidget: React.FC = () => {
                 alt={isAr ? 'رفيقي' : 'Rafiqi'}
                 className="h-9 w-auto object-contain shrink-0 select-none pointer-events-none"
               />
-              <h2 className="font-editorial text-base font-bold leading-tight truncate">
+              <h2 className="font-editorial text-base font-bold leading-tight break-words leading-snug">
                 {isAr ? 'رفيقي' : 'Rafiqi'}
               </h2>
             </div>
@@ -3769,7 +3778,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Radio className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{srUi.btn}</span>
+              <span className="break-words leading-snug">{srUi.btn}</span>
             </button>
 
             <button
@@ -3785,7 +3794,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               }`}
             >
               <Headphones className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{srUi.supportBtn}</span>
+              <span className="break-words leading-snug">{srUi.supportBtn}</span>
             </button>
           </div>
 
@@ -4026,7 +4035,7 @@ export const ZahedChatbotWidget: React.FC = () => {
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0 flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-secondary)]">
                               <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">
+                              <span className="break-words leading-snug">
                                 {item.sectionLabel} · {item.reference}
                               </span>
                             </div>

@@ -306,7 +306,7 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
         {(travelDownloading || (travelProgress && !travelProgress.done)) && travelProgress && (
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)]">
-              <span className="truncate">{isAr ? travelProgress.stageAr : travelProgress.stageEn}</span>
+              <span className="break-words leading-snug">{isAr ? travelProgress.stageAr : travelProgress.stageEn}</span>
               <span className="tabular-nums shrink-0">{travelProgress.percent}%</span>
             </div>
             <div className="w-full h-2 rounded-full bg-[var(--bg-surface)] overflow-hidden border border-[var(--border-hairline)]">
@@ -346,7 +346,7 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span className="mt-0.5">{CATEGORY_ICONS[cat.id]}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      <div className="text-xs font-bold text-[var(--text-primary)] break-words leading-snug">
                         {label}
                       </div>
                       <div className="text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5">

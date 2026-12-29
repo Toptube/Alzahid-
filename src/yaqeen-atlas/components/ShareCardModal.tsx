@@ -255,10 +255,10 @@ export function ShareCardModal({
           <div className="flex items-center gap-2 min-w-0">
             <Share2 className="h-4 w-4 text-[#9A6616] dark:text-[#E5B254] shrink-0" />
             <div className="min-w-0">
-              <h2 className="font-editorial text-base sm:text-lg font-bold text-[#0D414F] dark:text-[#F2EDE2] truncate">
+              <h2 className="font-editorial text-base sm:text-lg font-bold text-[#0D414F] dark:text-[#F2EDE2] break-words leading-snug">
                 {t.shareCardTitle}
               </h2>
-              <p className="text-[11px] text-[#4B5E63] dark:text-[#A4B7BD] truncate">
+              <p className="text-[11px] text-[#4B5E63] dark:text-[#A4B7BD] break-words leading-snug">
                 {t.shareCardSubtitle}
               </p>
             </div>
@@ -299,7 +299,7 @@ export function ShareCardModal({
                 <p className="text-xs font-bold text-[#9A6616] dark:text-[#E5B254]">
                   {t.shareCardKeyProofLabel}
                 </p>
-                <p className="font-editorial text-sm sm:text-base leading-loose text-[#0D414F] dark:text-[#F2EDE2]/95 line-clamp-4">
+                <p className="font-editorial text-sm sm:text-base leading-loose text-[#0D414F] dark:text-[#F2EDE2]/95 break-words leading-snug">
                   {proofExcerpt}
                 </p>
               </div>

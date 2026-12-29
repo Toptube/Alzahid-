@@ -1149,7 +1149,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
 
           {/* Crisp Story Title + Read Badge */}
           <div className="min-w-0 flex-1 flex items-center gap-2">
-            <span className="font-editorial text-sm sm:text-base font-extrabold text-[var(--text-primary)] group-hover:text-[#2D5A27] dark:group-hover:text-[var(--zahed-gold)] truncate">
+            <span className="font-editorial text-sm sm:text-base font-extrabold text-[var(--text-primary)] group-hover:text-[#2D5A27] dark:group-hover:text-[var(--zahed-gold)] break-words leading-snug">
               {title}
             </span>
             {isRead && (
@@ -1258,7 +1258,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
                 <div className="text-xs font-extrabold text-[#F5DFAA]">
                   {isAr ? 'تحب نكمّل من مكان ما وقفنا؟' : 'Would you like to continue where you stopped?'}
                 </div>
-                <div className="font-editorial text-sm sm:text-base font-bold text-white truncate">
+                <div className="font-editorial text-sm sm:text-base font-bold text-white break-words leading-snug">
                   {resumeEntry.title[locale] || resumeEntry.title.ar}
                 </div>
               </div>
@@ -1380,7 +1380,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <BookOpen className="w-4 h-4 text-[#2D5A27] dark:text-[#F0CB75] shrink-0" />
-                  <h4 className="font-editorial text-base font-extrabold text-[var(--text-primary)] truncate">
+                  <h4 className="font-editorial text-base font-extrabold text-[var(--text-primary)] break-words leading-snug">
                     {isAr ? 'عالم الحكايات' : 'World of Tales'}
                   </h4>
                 </div>
@@ -1410,7 +1410,7 @@ export const KidsBedtimeTalesPanel: React.FC<KidsBedtimeTalesPanelProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <MoonStar className="w-4 h-4 text-[#9A6F1C] dark:text-[#F0CB75] shrink-0" />
-                  <h4 className="font-editorial text-base font-extrabold text-[var(--text-primary)] truncate">
+                  <h4 className="font-editorial text-base font-extrabold text-[var(--text-primary)] break-words leading-snug">
                     {isAr ? 'حواديت قبل النوم' : 'Bedtime Tales'}
                   </h4>
                 </div>

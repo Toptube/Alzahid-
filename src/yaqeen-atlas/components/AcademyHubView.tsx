@@ -123,7 +123,7 @@ export function AcademyHubView({
                     <p className="text-xs font-medium text-[#4B5E63] dark:text-[#A4B7BD]">
                       {ep.speakerByLang[lang] ?? ep.speakerByLang.ar}
                     </p>
-                    <p className="text-xs leading-relaxed text-[#4B5E63] dark:text-[#A4B7BD] line-clamp-3">
+                    <p className="text-xs leading-relaxed text-[#4B5E63] dark:text-[#A4B7BD] break-words leading-snug">
                       {ep.summaryByLang[lang] ?? ep.summaryByLang.ar}
                     </p>
                   </div>

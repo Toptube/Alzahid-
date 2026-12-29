@@ -1440,7 +1440,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
             </label>
 
             <div className="min-w-0">
-              <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] truncate">
+              <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] break-words leading-snug">
                 {profile?.displayName || user.displayName || user.email}
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)] mt-1">
@@ -1779,7 +1779,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                     <Fingerprint className="w-4 h-4" />
                   )}
                 </div>
-                <span className="text-sm font-bold text-[var(--text-primary)] truncate">
+                <span className="text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                   {isAr ? 'الدخول بالبصمة' : 'Biometric Sign-In'}
                 </span>
               </div>
@@ -2034,7 +2034,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                     className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-sm text-[var(--text-primary)] truncate">
+                      <div className="font-bold text-sm text-[var(--text-primary)] break-words leading-snug">
                         {member.displayName}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]" dir="ltr">

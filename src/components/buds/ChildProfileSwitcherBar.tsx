@@ -122,7 +122,7 @@ export const ChildProfileSwitcherBar: React.FC<ChildProfileSwitcherBarProps> = (
                   }`}
                 >
                   {isSelected && <UserCheck className="w-3.5 h-3.5 shrink-0" />}
-                  <span className="truncate max-w-[110px]">{child.name}</span>
+                  <span className="break-words leading-snug max-w-[110px]">{child.name}</span>
                 </button>
               );
             })}

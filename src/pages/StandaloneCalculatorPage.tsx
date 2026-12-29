@@ -131,7 +131,7 @@ export const StandaloneCalculatorPage: React.FC<StandaloneCalculatorPageProps> =
           <div className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/30 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
             {isInheritance ? <Scale className="w-3.5 h-3.5" /> : <Coins className="w-3.5 h-3.5" />}
           </div>
-          <h1 className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight truncate">
+          <h1 className="font-editorial text-sm sm:text-base font-bold text-[var(--zahed-ivory)] leading-tight break-words leading-snug">
             {pageTitle}
           </h1>
         </div>

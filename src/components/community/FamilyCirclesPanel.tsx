@@ -770,7 +770,7 @@ export const FamilyCirclesPanel: React.FC = () => {
                               {isDone && <CheckCircle2 className="w-3 h-3 shrink-0" />}
                               <span>{isAr ? `الجزء ${juz}` : `Juz ${juz}`}</span>
                             </span>
-                            <span className="text-[10px] truncate max-w-full opacity-85">
+                            <span className="text-[10px] break-words leading-snug max-w-full opacity-85">
                               {assigned ? assigned.memberName : isAr ? 'متاح' : 'Open'}
                             </span>
                           </button>

@@ -1245,7 +1245,7 @@ export const SignsOfTheHourWorkspace: React.FC<SignsOfTheHourWorkspaceProps> = (
                 {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
                 <span>{ui.prevEpisode}</span>
               </span>
-              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] line-clamp-1">
+              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                 {isAr ? prevEp.titleAr : prevEp.titleEn}
               </p>
             </button>
@@ -1263,7 +1263,7 @@ export const SignsOfTheHourWorkspace: React.FC<SignsOfTheHourWorkspaceProps> = (
                 <span>{ui.nextEpisode}</span>
                 {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               </span>
-              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] line-clamp-1">
+              <p className="mt-1 text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                 {isAr ? nextEp.titleAr : nextEp.titleEn}
               </p>
             </button>
@@ -1496,7 +1496,7 @@ export const SignsOfTheHourWorkspace: React.FC<SignsOfTheHourWorkspaceProps> = (
                       <h3 className="mt-1 text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors leading-snug">
                         {epTitle}
                       </h3>
-                      <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                      <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                         {epSub}
                       </p>
                     </button>
@@ -1592,7 +1592,7 @@ export const SignsOfTheHourWorkspace: React.FC<SignsOfTheHourWorkspaceProps> = (
                           <p className="text-xs font-medium text-[var(--accent-primary)]">
                             {isAr ? sch?.nameAr : sch?.nameEn} · {ep.durationLabel}
                           </p>
-                          <p className="mt-0.5 text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
+                          <p className="mt-0.5 text-sm sm:text-base font-bold text-[var(--text-primary)] break-words leading-snug">
                             {isAr ? ep.titleAr : ep.titleEn}
                           </p>
                         </div>

@@ -762,7 +762,7 @@ export const PromoCardsPage: React.FC = () => {
                       key={tid}
                       type="button"
                       onClick={() => setThemeId(tid)}
-                      className={`min-h-[40px] px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors truncate ${
+                      className={`min-h-[40px] px-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors break-words leading-snug ${
                         themeId === tid
                           ? 'border-[var(--accent-gold)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
                           : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'

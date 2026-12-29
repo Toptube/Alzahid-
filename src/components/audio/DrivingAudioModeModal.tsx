@@ -409,10 +409,10 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
             <Car className="w-6 h-6" />
           </span>
           <div className="min-w-0">
-            <h2 className="font-editorial text-lg sm:text-xl font-bold truncate">
+            <h2 className="font-editorial text-lg sm:text-xl font-bold break-words leading-snug">
               {copy.title}
             </h2>
-            <p className="text-xs text-[#d8c6a5]/80 truncate">{copy.subtitle}</p>
+            <p className="text-xs text-[#d8c6a5]/80 break-words leading-snug">{copy.subtitle}</p>
           </div>
         </div>
 

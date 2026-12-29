@@ -167,7 +167,7 @@ export const RadioLiveStage: React.FC<RadioLiveStageProps> = ({
                         : t.paused}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="truncate text-[var(--zahed-ivory)]/80">{track.subtitle}</span>
+                <span className="break-words leading-snug text-[var(--zahed-ivory)]/80">{track.subtitle}</span>
               </div>
               <span className="text-[var(--zahed-ivory)]/75 tabular-nums shrink-0">
                 {totalStations} {t.stationsCountLabel}

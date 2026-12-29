@@ -764,7 +764,7 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
         <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
               {isAr ? 'أسماء الله الحسنى الـ ٩٩' : 'The 99 Beautiful Names of Allah'}
             </span>
           </div>
@@ -805,7 +805,7 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
         <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
               {isAr ? 'الأربعون النووية مشروحة' : 'Al-Nawawi’s Forty Hadith'}
             </span>
           </div>
@@ -867,7 +867,7 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
         <div className="rounded-2xl border border-emerald-700/35 bg-emerald-900/10 dark:bg-emerald-900/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 truncate">
+            <span className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 break-words leading-snug">
               {modTitle}
             </span>
           </div>
@@ -966,13 +966,13 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
                     <h3 className="font-editorial text-lg sm:text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] leading-snug">
                       {ch.title[locale] || (isAr ? ch.title.ar : ch.title.en)}
                     </h3>
-                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words leading-snug">
                       {isAr ? ch.subtitleAr : ch.summaryByLocale[locale] || ch.subtitleEn}
                     </p>
                   </div>
 
                   <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[var(--text-muted)] truncate">
+                    <span className="text-[var(--text-muted)] break-words leading-snug">
                       {primaryRef
                         ? isAr
                           ? primaryRef.bookAr
@@ -1099,7 +1099,7 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
                 branchId: parentBranchId,
               })
             }
-            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline truncate cursor-pointer"
+            className="text-xs sm:text-sm font-bold text-[var(--zahed-petrol)] dark:text-emerald-200 hover:underline break-words leading-snug cursor-pointer"
           >
             {parentModuleTitle}
           </button>

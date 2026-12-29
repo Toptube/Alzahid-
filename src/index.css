@@ -100,18 +100,19 @@
   --date-gregorian: #72d6ab;
 }
 
-/* Explicit 7-Step Zoom Scale (85% -> 130%) */
 :root {
-  --zahed-zoom: 1;
+  --zahed-text-scale: 1;
 }
 
-#root {
-  zoom: var(--zahed-zoom);
+/* زوم النص فقط: بيتطبق على غلاف المحتوى في الشاشات المسموح لها بالزوم */
+.zahed-text-zoom {
+  zoom: var(--zahed-text-scale);
+  overflow-x: clip;
 }
 
 @supports not (zoom: 1) {
-  html {
-    font-size: calc(16px * var(--zahed-zoom));
+  .zahed-text-zoom {
+    font-size: calc(100% * var(--zahed-text-scale));
   }
 }
 
@@ -616,19 +617,6 @@ a[role="button"]:not(.zahed-motion-surface):not(.zahed-steady-frame):active {
 button svg,
 a svg {
   pointer-events: none;
-}
-
-/* Zero-Ellipsis Discipline: never silently cut off UI text */
-.truncate {
-  overflow: visible !important;
-  text-overflow: clip !important;
-  white-space: normal !important;
-}
-[class*="line-clamp-"] {
-  -webkit-line-clamp: unset !important;
-  display: block !important;
-  overflow: visible !important;
-  -webkit-box-orient: unset !important;
 }
 
 

@@ -576,7 +576,7 @@ export const CompanionModePage: React.FC = () => {
                 <div className="text-sm font-bold text-[var(--text-primary)]">
                   {isAr ? track.titleAr : track.titleEn}
                 </div>
-                <div className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 break-words leading-snug">
                   {isAr ? track.noteAr : track.noteEn}
                 </div>
               </button>

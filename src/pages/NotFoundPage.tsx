@@ -217,7 +217,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ attemptedPath }) => 
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 <span className="text-[#7A5208] dark:text-[var(--zahed-gold)]">{sec.icon}</span>
-                <span className="truncate">{isAr ? sec.titleAr : sec.titleEn}</span>
+                <span className="break-words leading-snug">{isAr ? sec.titleAr : sec.titleEn}</span>
               </span>
               <DirArrow className="w-3.5 h-3.5 shrink-0 opacity-75" />
             </button>

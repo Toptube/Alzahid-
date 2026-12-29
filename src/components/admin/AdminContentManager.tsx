@@ -1476,7 +1476,7 @@ export const AdminContentManager: React.FC<AdminContentManagerProps> = ({ onNoti
                       )}
                     </div>
 
-                    <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
+                    <h4 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] break-words leading-snug">
                       {entry.titleAr}
                     </h4>
 

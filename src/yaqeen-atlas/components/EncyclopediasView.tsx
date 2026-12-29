@@ -422,7 +422,7 @@ export function EncyclopediasView({
                 <p className="text-[11px] font-bold text-[#9A6616] dark:text-[#E5B254]">
                   {isArUr ? 'متابعة آخر قراءة' : 'Continue Reading'}
                 </p>
-                <p className="text-xs sm:text-sm font-semibold text-[#0F1F24] dark:text-[#F2EDE2] truncate">
+                <p className="text-xs sm:text-sm font-semibold text-[#0F1F24] dark:text-[#F2EDE2] break-words leading-snug">
                   {lastRead.bookTitle}
                   {lastRead.headingTitle ? ` · ${lastRead.headingTitle}` : ''} (
                   {t.bookPageLabel} {lastRead.pageNumber.toLocaleString()} {t.bookOfLabel}{' '}
@@ -629,20 +629,20 @@ export function EncyclopediasView({
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#9A6616] dark:text-[#E5B254]">
-                          <span className="truncate">{hit.bookTitle}</span>
+                          <span className="break-words leading-snug">{hit.bookTitle}</span>
                           <span className="shrink-0 tabular-nums">
                             {t.bookPageLabel} {hit.pageNumber.toLocaleString()}
                           </span>
                         </div>
-                        <h3 className="font-editorial text-sm sm:text-base font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] line-clamp-1">
+                        <h3 className="font-editorial text-sm sm:text-base font-bold text-[#0F1F24] dark:text-[#F2EDE2] group-hover:text-[#0D414F] dark:group-hover:text-[#E5B254] break-words leading-snug">
                           {hit.title}
                         </h3>
-                        <p className="text-xs text-[#4B5E63] dark:text-[#A4B7BD] leading-relaxed line-clamp-3">
+                        <p className="text-xs text-[#4B5E63] dark:text-[#A4B7BD] leading-relaxed break-words leading-snug">
                           {hit.snippet}
                         </p>
                       </div>
                       <div className="flex items-center justify-between text-[11px] font-semibold text-[#0D414F] dark:text-[#E5B254] pt-1.5 border-t border-[#E3DDD1]/70 dark:border-[#1E343D]/70">
-                        <span className="truncate">{hit.author}</span>
+                        <span className="break-words leading-snug">{hit.author}</span>
                         <span className="shrink-0 inline-flex items-center gap-1">
                           <span>{isArUr ? 'افتح الصفحة' : 'Open page'}</span>
                           <NextIcon className="h-3 w-3" />
@@ -690,7 +690,7 @@ export function EncyclopediasView({
                       <p className="text-xs font-semibold text-[#0D414F] dark:text-[#E5B254]/90">
                         {enc.authorByLang[lang] ?? enc.authorByLang.ar}
                       </p>
-                      <p className="text-xs sm:text-sm text-[#4B5E63] dark:text-[#A4B7BD] leading-relaxed line-clamp-3">
+                      <p className="text-xs sm:text-sm text-[#4B5E63] dark:text-[#A4B7BD] leading-relaxed break-words leading-snug">
                         {enc.ideaSummaryByLang[lang] ?? enc.ideaSummaryByLang.ar}
                       </p>
                     </div>

@@ -188,7 +188,7 @@ export const OrnateSanctuaryCartouche: React.FC<{
         />
 
         <h1
-          className={`relative z-10 font-editorial text-[15px] sm:text-xl font-extrabold tracking-tight leading-snug whitespace-nowrap truncate ${
+          className={`relative z-10 font-editorial text-[15px] sm:text-xl font-extrabold tracking-tight leading-snug whitespace-nowrap break-words ${
             isDark ? 'text-[#f8e4a8]' : 'text-[#123d2e]'
           }`}
         >
@@ -539,7 +539,7 @@ export const WorshipSanctuaryShell: React.FC<WorshipSanctuaryShellProps> = ({
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <BellRing className="w-3.5 h-3.5 text-[#d6ae55] shrink-0" />
-              <span className="truncate">{activeBlessedReminder.text}</span>
+              <span className="break-words leading-snug">{activeBlessedReminder.text}</span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
@@ -1353,7 +1353,7 @@ export const WorshipCitySettingsModal: React.FC<{
           >
             <span className="inline-flex items-center gap-2 min-w-0">
               <ShieldCheck className="w-4 h-4 text-[#d6ae55] shrink-0" />
-              <span className="truncate">
+              <span className="break-words leading-snug">
                 {isAr
                   ? 'الموقع الجغرافي، طريقة الحساب، والأذونات والخلفية'
                   : 'Location, Calculation Method & App Permissions'}

@@ -193,7 +193,7 @@ export const ShaarawyInAppPlayer: React.FC<ShaarawyInAppPlayerProps> = ({
               <div className="w-7 h-7 rounded-lg bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/35 text-[var(--zahed-gold)] inline-flex items-center justify-center shrink-0">
                 <Film className="w-3.5 h-3.5" />
               </div>
-              <h3 className="font-editorial text-sm sm:text-base font-bold text-white truncate whitespace-nowrap">
+              <h3 className="font-editorial text-sm sm:text-base font-bold text-white break-words leading-snug whitespace-nowrap">
                 {isAr
                   ? `الشيخ الشعراوي · سورة ${surahNameAr}`
                   : `Al-Shaarawy · Surah ${surahNameEn}`}

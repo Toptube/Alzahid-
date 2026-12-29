@@ -292,7 +292,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 {tab.icon}
-                <span className="truncate">{isAr ? tab.ar : tab.en}</span>
+                <span className="break-words leading-snug">{isAr ? tab.ar : tab.en}</span>
               </span>
               <span
                 className={`px-2 py-0.5 rounded-md text-[11px] tabular-nums shrink-0 ${
@@ -373,7 +373,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <GripVertical className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                    <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
+                    <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug">
                       {idx + 1}. {t.groups[gid].title}
                     </span>
                   </div>
@@ -465,7 +465,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                           {idx + 1}.
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+                          <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug flex items-center gap-1.5">
                             <span>{isAr ? displayAr : displayEn}</span>
                             {hasCustomLabel && (
                               <span className="px-1.5 py-0.5 rounded bg-[var(--zahed-gold)]/20 text-[10px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
@@ -473,7 +473,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-[var(--text-muted)] truncate">
+                          <div className="text-[11px] text-[var(--text-muted)] break-words leading-snug">
                             {t.groups[enc.group].title} · /{enc.id}
                           </div>
                         </div>
@@ -611,7 +611,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                         {item.emoji}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug flex items-center gap-1.5">
                           <span>
                             {idx + 1}. {isAr ? displayAr : displayEn}
                           </span>
@@ -752,7 +752,7 @@ export const AdminMenuDragStudio: React.FC<AdminMenuDragStudioProps> = ({
                         {st.emoji}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-snug flex items-center gap-1.5">
                           <span>
                             {idx + 1}. {isAr ? displayAr : displayEn}
                           </span>

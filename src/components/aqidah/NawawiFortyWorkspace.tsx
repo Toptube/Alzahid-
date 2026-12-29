@@ -417,12 +417,12 @@ export const NawawiFortyWorkspace: React.FC<NawawiFortyWorkspaceProps> = ({
                 <h3 className="font-editorial text-lg font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] leading-snug">
                   {isAr ? item.titleAr : item.titleEn}
                 </h3>
-                <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] break-words leading-snug leading-relaxed">
                   {isAr ? item.textAr : item.textEn}
                 </p>
               </div>
               <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                <span className="text-[var(--text-muted)] font-normal truncate max-w-[65%]">
+                <span className="text-[var(--text-muted)] font-normal break-words leading-snug max-w-[65%]">
                   {item.sourceAr}
                 </span>
                 <span className="inline-flex items-center gap-1 shrink-0">

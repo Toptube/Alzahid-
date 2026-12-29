@@ -731,7 +731,7 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
             </>
           )}
           <span className="text-[var(--text-muted)]">/</span>
-          <span className="font-semibold text-[var(--text-primary)] truncate">{currentTitle}</span>
+          <span className="font-semibold text-[var(--text-primary)] break-words leading-snug">{currentTitle}</span>
         </div>
 
         <button
