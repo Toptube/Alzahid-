@@ -16,6 +16,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Trophy,
   User as UserIcon,
   Users,
   ClipboardList,
@@ -37,6 +38,13 @@ import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSe
 import { ZahedSwitch } from '../components/common/ZahedSwitch';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
 import { FloatingJewelPrefsCard } from '../components/account/FloatingJewelPrefsCard';
+import { ChallengeBadgeRow } from '../components/worship/DhikrChallengesCard';
+import {
+  DHIKR_CHALLENGES_UPDATED_EVENT,
+  loadDhikrChallenges,
+  type DhikrChallenge,
+} from '../lib/dhikrChallengeEngine';
+import { formatDigits } from '../lib/arabicDigits';
 import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
 import { getNativeAndroidStatus, isNativeAndroidApk } from '../lib/nativeAndroidAdhanBridge';
 import {
@@ -221,6 +229,19 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
   const [securityResults, setSecurityResults] = useState<SecurityTestResult[] | null>(null);
 
   const [nativeApkVersion, setNativeApkVersion] = useState<string>('');
+  const [dhikrChallenges, setDhikrChallenges] = useState<DhikrChallenge[]>(() =>
+    loadDhikrChallenges()
+  );
+
+  useEffect(() => {
+    const syncChallenges = () => setDhikrChallenges(loadDhikrChallenges());
+    window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+    window.addEventListener('zahed:unified-prefs-hydrated', syncChallenges);
+    return () => {
+      window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
+      window.removeEventListener('zahed:unified-prefs-hydrated', syncChallenges);
+    };
+  }, []);
 
   useEffect(() => {
     void isBiometricSupported().then(setBioSupported);
@@ -1846,6 +1867,53 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
               </div>
             </dl>
           </div>
+          </div>
+
+          {/* Million Dhikr Challenge Badges Summary */}
+          <div className="lg:col-span-12 rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/15 border border-[var(--accent-gold-line)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-editorial text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug">
+                    {isAr ? 'شارات تحدي المليون للذكر' : 'Million Dhikr Challenge Badges'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] leading-snug">
+                    {isAr
+                      ? 'تقدّمك التراكمي عبر النجوم والأقمار والتيجان والشموس.'
+                      : 'Your cumulative progression through Stars, Moons, Crowns, and Suns.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer shrink-0"
+              >
+                {isAr ? 'فتح السبحة وتحدي المليون' : 'Open Tasbih & Challenges'}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {dhikrChallenges.slice(0, 4).map((ch) => (
+                <div
+                  key={ch.id}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] leading-snug break-words">
+                      {isAr ? ch.titleAr : ch.titleEn}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums shrink-0">
+                      {formatDigits(ch.count.toLocaleString('en-US'), isAr)} /{' '}
+                      {formatDigits(ch.target.toLocaleString('en-US'), isAr)}
+                    </span>
+                  </div>
+                  <ChallengeBadgeRow challengeId={ch.id} count={ch.count} isAr={isAr} compact />
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Floating Jewel Preferences Card (Favorite Radio Channels + Preferred Reciters + Floating Mushaf Theme) */}

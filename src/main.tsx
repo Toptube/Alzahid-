@@ -5,6 +5,7 @@ import './index.css';
 import {initAutoAppUpdater} from './lib/appUpdateManager';
 import {initBackgroundWorkersOnBoot} from './lib/backgroundWorkerService';
 import {requestPersistentOfflineStorageOnce} from './lib/offlineStoragePersistence';
+import {applyZoomStep, loadZoomStep} from './lib/zoomPreference';
 
 const win = window as unknown as {
   __ZAHED_BOOTED__?: boolean;
@@ -16,6 +17,7 @@ try {
   if (!rootEl) {
     throw new Error('Missing #root container');
   }
+  applyZoomStep(loadZoomStep());
   createRoot(rootEl).render(<App />);
   window.requestAnimationFrame(() => {
     win.__ZAHED_BOOTED__ = true;

@@ -23,6 +23,12 @@ import { requireSignedInForFeature } from '../lib/guestAuthGate';
 import { stopOfflineSpeech } from '../lib/offlineSpeechService';
 import { stopStoryAmbience } from '../lib/storyAmbienceEngine';
 import { resetLockedScrollToTop } from '../hooks/useBodyScrollLock';
+import {
+  applyZoomStep,
+  clampZoomStep,
+  loadZoomStep,
+  ZOOM_CHANGED_EVENT,
+} from '../lib/zoomPreference';
 import type {
   AppRoute,
   Language,
@@ -30,13 +36,13 @@ import type {
   ReadingScale,
   ReminderItem,
   ThemeMode,
+  ZoomStep,
 } from '../types/zahed';
 
 const STORAGE_KEYS = {
   lang: 'zahed_lang',
   locale: 'zahed_locale_v1',
   theme: 'zahed_theme_v3',
-  readingScale: 'zahed_reading_scale',
   bookmarks: 'zahed_local_bookmarks',
   reminders: 'zahed_local_reminders',
 } as const;
@@ -116,6 +122,8 @@ interface AppContextValue {
   toggleTheme: () => void;
   readingScale: ReadingScale;
   setReadingScale: (scale: ReadingScale) => void;
+  zoomStep: ZoomStep;
+  setZoomStep: (step: ZoomStep) => void;
   t: UITranslations;
   uiStrings: MultiLocaleShellStrings;
   route: AppRoute;
@@ -203,15 +211,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  const [readingScale, setReadingScaleState] = useState<ReadingScale>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.readingScale);
-      if (saved === 'senior' || saved === 'large') return saved;
-      return 'normal';
-    } catch {
-      return 'normal';
-    }
-  });
+  const [zoomStep, setZoomStepState] = useState<ZoomStep>(() => loadZoomStep());
+  const readingScale: ReadingScale = 'normal';
 
   const [localBookmarks, setLocalBookmarks] = useState<LocalBookmark[]>(() => loadLocalBookmarks());
   const [cloudBookmarks, setCloudBookmarks] = useState<LocalBookmark[]>([]);
@@ -322,15 +323,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('zahed:unified-prefs-hydrated', onHydrated);
   }, []);
 
-  // Sync reading scale
+  // Sync explicit 7-step zoom preference across DOM and custom event listeners
   useEffect(() => {
-    document.documentElement.dataset.readingScale = readingScale;
-    try {
-      localStorage.setItem(STORAGE_KEYS.readingScale, readingScale);
-    } catch {
-      // ignore
-    }
-  }, [readingScale]);
+    applyZoomStep(zoomStep);
+  }, [zoomStep]);
+
+  useEffect(() => {
+    const onZoomChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ step?: number }>).detail;
+      if (typeof detail?.step === 'number') {
+        const safe = clampZoomStep(detail.step);
+        setZoomStepState((prev) => (prev === safe ? prev : safe));
+      }
+    };
+    window.addEventListener(ZOOM_CHANGED_EVENT, onZoomChanged);
+    return () => window.removeEventListener(ZOOM_CHANGED_EVENT, onZoomChanged);
+  }, []);
 
   // Persist guest local bookmarks & reminders
   useEffect(() => {
@@ -603,11 +611,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncProfilePreferences({
           preferredLang: next === 'ar' ? 'ar' : 'en',
           preferredTheme: theme,
-          readingScale,
         });
       }
     },
-    [isCloudSynced, syncProfilePreferences, theme, readingScale]
+    [isCloudSynced, syncProfilePreferences, theme]
   );
 
   const setLang = useCallback(
@@ -625,24 +632,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (next: ThemeMode) => {
       setThemeState(next);
       if (isCloudSynced) {
-        syncProfilePreferences({ preferredLang: lang, preferredTheme: next, readingScale });
+        syncProfilePreferences({ preferredLang: lang, preferredTheme: next });
       }
     },
-    [isCloudSynced, syncProfilePreferences, lang, readingScale]
+    [isCloudSynced, syncProfilePreferences, lang]
   );
 
   const toggleTheme = useCallback(() => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, setTheme]);
 
+  const setZoomStep = useCallback((next: ZoomStep) => {
+    const safe = clampZoomStep(next);
+    setZoomStepState(safe);
+    applyZoomStep(safe);
+  }, []);
+
   const setReadingScale = useCallback(
     (next: ReadingScale) => {
-      setReadingScaleState(next);
-      if (isCloudSynced) {
-        syncProfilePreferences({ preferredLang: lang, preferredTheme: theme, readingScale: next });
-      }
+      const mapped: ZoomStep = next === 'senior' ? 5 : next === 'large' ? 4 : 3;
+      setZoomStep(mapped);
     },
-    [isCloudSynced, syncProfilePreferences, lang, theme]
+    [setZoomStep]
   );
 
   const bookmarks = isCloudSynced ? cloudBookmarks : localBookmarks;
@@ -960,6 +971,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleTheme,
       readingScale,
       setReadingScale,
+      zoomStep,
+      setZoomStep,
       t: TRANSLATIONS[lang],
       uiStrings: MULTI_LOCALE_STRINGS[locale],
       route,
@@ -995,6 +1008,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleTheme,
       readingScale,
       setReadingScale,
+      zoomStep,
+      setZoomStep,
       route,
       isEmbedMode,
       navigate,

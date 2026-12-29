@@ -256,10 +256,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <Download className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
         {variant === 'sidebar' ? (
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+            <div className="text-xs font-bold text-[var(--text-primary)] leading-snug break-words">
               {sidebarTitle}
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] truncate">{sidebarSub}</div>
+            <div className="text-[11px] text-[var(--text-muted)] leading-snug break-words">{sidebarSub}</div>
           </div>
         ) : variant === 'footer' ? (
           <span>{footerLabel}</span>
@@ -278,7 +278,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] p-5 shadow-2xl space-y-4"
+              className="w-full max-w-lg max-h-[92vh] overflow-y-auto zahed-scroll-contain rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] p-5 shadow-2xl space-y-4"
             >
               {/* Header */}
               <div className="flex items-center justify-between gap-2">
@@ -323,7 +323,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       }`}
                     >
                       {tab.icon}
-                      <span className="truncate">{isAr ? tab.labelAr : tab.labelEn}</span>
+                      <span className="break-words leading-snug">{isAr ? tab.labelAr : tab.labelEn}</span>
                     </button>
                   );
                 })}
@@ -623,7 +623,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       className="h-8 px-3 rounded-lg bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-60"
                     >
                       <Link2 className="w-3.5 h-3.5" />
-                      <span>{adminSaving ? '...' : isAr ? 'حفظ الروابط' : 'Save Links'}</span>
+                      <span>
+                        {adminSaving
+                          ? isAr
+                            ? 'جارٍ الحفظ'
+                            : 'Saving'
+                          : isAr
+                            ? 'حفظ الروابط'
+                            : 'Save Links'}
+                      </span>
                     </button>
                   </div>
                 </div>

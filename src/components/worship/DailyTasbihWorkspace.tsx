@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  Star,
   Sun,
   Sunrise,
   Sunset,
@@ -88,6 +89,8 @@ import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 import { DailyAchievementModal } from './DailyAchievementModal';
 import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 const WIRD_STORAGE_KEY = 'zahed_tasbih_wird_v3';
 const LEGACY_TASBIH_SYNC_KEY = 'zahed_tasbih_daily_v2';
@@ -566,6 +569,18 @@ export const DailyTasbihWorkspace: React.FC = () => {
     loadDhikrChallenges()
   );
 
+  // Contained scroll refs + Million Challenge anchor ref
+  const challengesSectionRef = useRef<HTMLDivElement | null>(null);
+  const middleScrollRef = useRef<HTMLDivElement | null>(null);
+  const phraseDropdownScrollRef = useRef<HTMLDivElement | null>(null);
+  const desktopWirdScrollRef = useRef<HTMLDivElement | null>(null);
+  const mobileWirdScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useBodyScrollLock(true);
+  useContainedScroll(middleScrollRef, true);
+  useContainedScroll(desktopWirdScrollRef, wirdListOpen);
+  useContainedScroll(mobileWirdScrollRef, mobilePanelOpen && wirdListOpen);
+
   useEffect(() => {
     const syncSharedCustom = () => {
       const shared = loadSharedCustomTasbihs();
@@ -628,6 +643,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
   // Quick Tasbih Phrase Dropdown (opened by tapping the active Dhikr card)
   const [phraseDropdownOpen, setPhraseDropdownOpen] = useState(false);
+  useContainedScroll(phraseDropdownScrollRef, phraseDropdownOpen);
 
   // Short localized labels for the compact header & Heart Mode pill (all 9 locales)
   const compactHeaderCopy = useMemo(() => {
@@ -1375,7 +1391,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
   };
 
   // Side Panel JSX (shared between desktop permanent column & mobile collapsible drawer)
-  const renderWirdSidePanel = () => (
+  const renderWirdSidePanel = (listScrollRef: React.RefObject<HTMLDivElement | null>) => (
     <aside
       className={`rounded-3xl border backdrop-blur-md transition-colors overflow-hidden flex flex-col ${
         isDark
@@ -1566,7 +1582,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
 
       {/* Scrollable 5-Section Post-Prayer Checklist */}
       {wirdListOpen && (
-        <div className="px-3 pb-3 space-y-3 max-h-[54vh] lg:max-h-[520px] overflow-y-auto custom-scrollbar">
+        <div
+          ref={listScrollRef}
+          className="px-3 pb-3 space-y-3 max-h-[54vh] lg:max-h-[520px] overflow-y-auto zahed-scroll-contain custom-scrollbar"
+        >
           {groupedSections.map((group) => (
             <div key={group.sectionId} className="space-y-1.5">
               <div
@@ -1633,7 +1652,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         </span>
                         <div className="min-w-0 flex-1">
                           <div
-                            className={`text-xs sm:text-[13px] leading-snug font-semibold line-clamp-2 ${
+                            className={`text-xs sm:text-[13px] leading-snug font-semibold break-words ${
                               isSelected
                                 ? isDark
                                   ? 'text-[#fbf0cf]'
@@ -1880,11 +1899,34 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
         </header>
+        {/* Direct Header Shortcut to Million Challenge (Mobile & Desktop) */}
+        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              challengesSectionRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+              })
+            }
+            className={`min-h-[30px] px-3 py-1 rounded-full border text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-[#0c3026]/90 border-[#cfa958]/55 text-[#f4da93] hover:bg-[#134234]'
+                : 'bg-[#faf4e4] border-[#C8A24A]/65 text-[#0F3D2E] hover:bg-[#efe4ca]'
+            }`}
+          >
+            <Star className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" fill="currentColor" />
+            <span>{isAr ? 'تحدي المليون' : 'Million Challenge'}</span>
+          </button>
+        </div>
         <WorshipBottomNavBar activeTab="tasbih" variant="desktopTop" />
       </div>
 
       {/* Scrollable Middle Workspace (fits cleanly between top header and pinned bottom bar) */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-6xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-col gap-2 sm:gap-3">
+      <div
+        ref={middleScrollRef}
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto zahed-scroll-contain w-full max-w-6xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-col gap-2 sm:gap-3"
+      >
 
         {/* Celebratory Banner when all 5 prayers' daily wird are complete */}
         {allFiveDailyWirdCompleted && (
@@ -1906,7 +1948,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
            ================================================================= */}
         <div className="grid grid-cols-1 lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] gap-4 items-start flex-1">
           {/* Desktop Permanent Side Panel */}
-          <div className="hidden lg:block">{renderWirdSidePanel()}</div>
+          <div className="hidden lg:block">{renderWirdSidePanel(desktopWirdScrollRef)}</div>
 
           {/* Center Interactive Tasbih / Heart Purification Stage */}
           <section className="flex flex-col items-center justify-center gap-2 sm:gap-2.5 py-0">
@@ -1971,7 +2013,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     {!isAr && displayTransliteration && (
                       <span
                         dir="ltr"
-                        className={`text-xs sm:text-[13px] font-medium tracking-wide truncate max-w-full ${
+                        className={`text-xs sm:text-[13px] font-medium tracking-wide whitespace-normal break-words max-w-full ${
                           isDark ? 'text-[#DFC278]' : 'text-[#B08A38]'
                         }`}
                       >
@@ -2084,7 +2126,8 @@ export const DailyTasbihWorkspace: React.FC = () => {
               {/* Interactive Active Tasbih Quick-Switch Dropdown */}
               {phraseDropdownOpen && (
                 <div
-                  className={`mt-1.5 rounded-2xl border p-2 shadow-2xl space-y-1.5 max-h-[46vh] overflow-y-auto custom-scrollbar ${
+                  ref={phraseDropdownScrollRef}
+                  className={`mt-1.5 rounded-2xl border p-2 shadow-2xl space-y-1.5 max-h-[46vh] overflow-y-auto zahed-scroll-contain custom-scrollbar ${
                     isDark
                       ? 'bg-[#08241d]/98 border-[#dfb967]/55'
                       : 'bg-[#fffdf8] border-[#C8A24A]/55'
@@ -2136,7 +2179,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         >
                           <span className="flex items-center gap-2 min-w-0">
                             {itemIsIstighfar && <TriColorHeartBadge className="w-4 h-4 shrink-0" />}
-                            <span className="font-editorial text-xs sm:text-sm font-bold leading-snug line-clamp-2">
+                            <span className="font-editorial text-xs sm:text-sm font-bold leading-snug break-words">
                               {itemIsIstighfar ? selectedIstighfarFormula.textAr : item.textAr}
                             </span>
                           </span>
@@ -2168,7 +2211,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
               )}
 
               {/* Mobile Prayer Wird Drawer directly below Dhikr card */}
-              {mobilePanelOpen && <div className="lg:hidden mt-2">{renderWirdSidePanel()}</div>}
+              {mobilePanelOpen && (
+                <div className="lg:hidden mt-2">{renderWirdSidePanel(mobileWirdScrollRef)}</div>
+              )}
 
               {/* Subtle status notice in classic beads mode */}
               {completedTapNotice && tasbihVisualMode === 'beads' && (
@@ -2186,11 +2231,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </div>
 
             {/* ===============================================================
-                STRICT SINGLE-ROW COMPACT CONTROLS (Mobile, Tablet & Desktop):
+                COMPACT CONTROLS (Zoom-safe wrapping on narrow mobile & 130%):
                 [6 Bead Color Swatches] + [«تطهير القلب» Pill] + [Gear Icon]
                =============================================================== */}
             <div className="w-full max-w-xl flex items-center justify-center px-0.5">
-              <div className="w-full flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5">
+              <div className="w-full flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5">
                 {/* 6 Circular Bead Color Swatches (tapping switches cleanly to Classic Beads in that color) */}
                 <div
                   className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full border shrink-0 ${
@@ -2736,9 +2781,45 @@ export const DailyTasbihWorkspace: React.FC = () => {
         </div>
 
         {/* =================================================================
-            5 PRAYER STATUS CARDS + EXPLICIT COLOR LEGEND (Green / Yellow)
+            MILLION CHALLENGE (Directly visible in Main Column above Daily Wird)
            ================================================================= */}
-        <section className="space-y-2.5 pt-1">
+        <section className="space-y-3 pt-1">
+          <div
+            ref={challengesSectionRef}
+            id="tasbih-million-challenges"
+            className={`scroll-mt-4 rounded-2xl border p-3.5 sm:p-4 ${
+              isDark
+                ? 'bg-[#08241d]/85 border-[#cfa958]/28'
+                : 'bg-[#fcf8ee]/92 border-[#a88233]/28'
+            }`}
+          >
+            <DhikrChallengesCard
+              isAr={isAr}
+              isDark={isDark}
+              onStartCounting={(category) => {
+                const targetItem = activePrayerItems.find((item) =>
+                  category === 'salawat'
+                    ? isSalawatWirdItem(item)
+                    : category === 'istighfar'
+                      ? isIstighfarWirdItem(item)
+                      : false
+                );
+                if (targetItem) {
+                  setState((prev) => ({
+                    ...prev,
+                    activeItemByPrayer: {
+                      ...prev.activeItemByPrayer,
+                      [prev.activePrayer]: targetItem.id,
+                    },
+                  }));
+                }
+                middleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </div>
+
+          {/* 5 PRAYER STATUS CARDS + EXPLICIT COLOR LEGEND (Green / Yellow) */}
           <div className="grid grid-cols-5 gap-2 sm:gap-3">
             {PRAYER_ORDER.map((prayer) => {
               const info = prayerStats[prayer];
@@ -2870,39 +2951,6 @@ export const DailyTasbihWorkspace: React.FC = () => {
               />
               <span>{ui.legendYellow}</span>
             </span>
-          </div>
-
-          {/* Million Salawat & Million Istighfar Challenges inside Tasbih Workspace */}
-          <div
-            className={`rounded-2xl border p-3.5 sm:p-4 ${
-              isDark
-                ? 'bg-[#08241d]/85 border-[#cfa958]/28'
-                : 'bg-[#fcf8ee]/92 border-[#a88233]/28'
-            }`}
-          >
-            <DhikrChallengesCard
-              isAr={isAr}
-              isDark={isDark}
-              onStartCounting={(category) => {
-                const targetItem = activePrayerItems.find((item) =>
-                  category === 'salawat'
-                    ? isSalawatWirdItem(item)
-                    : category === 'istighfar'
-                      ? isIstighfarWirdItem(item)
-                      : false
-                );
-                if (targetItem) {
-                  setState((prev) => ({
-                    ...prev,
-                    activeItemByPrayer: {
-                      ...prev.activeItemByPrayer,
-                      [prev.activePrayer]: targetItem.id,
-                    },
-                  }));
-                }
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
           </div>
         </section>
       </div>

@@ -126,8 +126,8 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
       completedUnits: 0,
       totalUnits: 1,
       bytesDownloaded: 0,
-      stageLabelAr: 'جارٍ تجهيز حزمة التحميل الخفيفة...',
-      stageLabelEn: 'Preparing lightweight offline package...',
+      stageLabelAr: 'جارٍ تجهيز حزمة التحميل الخفيفة',
+      stageLabelEn: 'Preparing lightweight offline package',
       done: false,
     });
 
@@ -186,10 +186,10 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
               <Download className="w-4 h-4 text-[var(--zahed-gold)]" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-editorial text-base sm:text-lg font-bold truncate">
+              <h2 className="font-editorial text-base sm:text-lg font-bold leading-snug break-words">
                 {isAr ? 'التحميل أوفلاين' : 'Offline Downloads'}
               </h2>
-              <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
+              <p className="text-[11px] text-[var(--zahed-ivory)]/80 leading-snug break-words">
                 {isAr
                   ? 'اختر النطاق والرسم والتفسير والصوت بسهولة'
                   : 'Choose range, script, Tafsir & reciter'}
@@ -211,12 +211,12 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
         </header>
 
         {/* Simple, Calm 4-Dropdown Configuration Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto zahed-scroll-contain p-4 sm:p-5 space-y-4">
           {/* Device Offline Status Strip */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="inline-flex items-center gap-2 text-[var(--text-primary)] font-semibold min-w-0">
               <WifiOff className="w-4 h-4 text-[var(--accent-secondary)] shrink-0" />
-              <span className="tabular-nums truncate">
+              <span className="tabular-nums break-words">
                 {isAr
                   ? `المحفوظ: ${stats.surahs.length} سورة · ${stats.audioCount} مقطع`
                   : `Saved: ${stats.surahs.length} Surahs · ${stats.audioCount} clips`}
@@ -433,7 +433,7 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
                   ) : downloading ? (
                     <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-secondary)] shrink-0" />
                   ) : null}
-                  <span className="truncate">
+                  <span className="break-words leading-snug">
                     {isAr ? progress.stageLabelAr : progress.stageLabelEn}
                   </span>
                 </span>
@@ -485,7 +485,7 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] sm:text-xs">
             <div className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] min-w-0">
               <Headphones className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span className="truncate">
+              <span className="break-words leading-snug">
                 {isAr ? 'الصوت المحفوظ فعلياً: ' : 'Saved audio files: '}
                 <strong className="text-[var(--text-primary)] tabular-nums">
                   {audioBucket
@@ -493,8 +493,8 @@ export const QuranOfflineDownloadModal: React.FC<QuranOfflineDownloadModalProps>
                       ? `${audioBucket.fileCount.toLocaleString('ar-EG')} ملف (${formatCompactBytes(audioBucket.approxBytes, true)})`
                       : `${audioBucket.fileCount.toLocaleString('en-US')} files (${formatCompactBytes(audioBucket.approxBytes, false)})`
                     : isAr
-                      ? 'جارٍ الفحص...'
-                      : 'Checking...'}
+                      ? 'جارٍ الفحص'
+                      : 'Checking'}
                 </strong>
               </span>
             </div>

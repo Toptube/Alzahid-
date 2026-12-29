@@ -769,3 +769,35 @@ export function getFlagshipChallenge(id: 'million-salawat' | 'million-istighfar'
   const list = loadDhikrChallenges();
   return list.find((c) => c.id === id) || createDefaultChallenges()[id === 'million-salawat' ? 0 : 1];
 }
+
+// ============================================================================
+// 4. CHALLENGE GAMIFICATION LADDER (Star -> Moon -> Crown -> Sun)
+// ============================================================================
+export const CHALLENGE_LADDER = [
+  { tier: 'star', per: 1000, icon: 'Star' },
+  { tier: 'moon', per: 5000, icon: 'Moon' },
+  { tier: 'crown', per: 25000, icon: 'Crown' },
+  { tier: 'sun', per: 100000, icon: 'Sun' },
+] as const;
+
+export interface ChallengeBadge {
+  tier: 'star' | 'moon' | 'crown' | 'sun';
+  filled: number;
+  total: number;
+  remainder: number;
+}
+
+export function getChallengeBadges(count: number): ChallengeBadge[] {
+  const safe = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));
+  const starsFilled = Math.floor((safe % 5000) / 1000);
+  const moonsFilled = Math.floor(safe / 5000) % 5;
+  const crownsFilled = Math.floor(safe / 25000) % 4;
+  const sunsFilled = Math.floor(safe / 100000);
+  return [
+    { tier: 'star', filled: starsFilled, total: 5, remainder: safe % 1000 },
+    { tier: 'moon', filled: moonsFilled, total: 5, remainder: safe % 5000 },
+    { tier: 'crown', filled: crownsFilled, total: 4, remainder: safe % 25000 },
+    { tier: 'sun', filled: sunsFilled, total: 10, remainder: safe % 100000 },
+  ];
+}
+

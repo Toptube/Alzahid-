@@ -27,6 +27,7 @@ import {
   Moon,
   Radio,
   RefreshCw,
+  RotateCcw,
   Scale,
   Share2,
   ShieldCheck,
@@ -34,6 +35,8 @@ import {
   User,
   Users,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   forceRefreshAndClearAppCache,
@@ -89,6 +92,9 @@ import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
 import { ZahedSwitch } from './common/ZahedSwitch';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../hooks/useContainedScroll';
+import { DEFAULT_ZOOM_STEP, formatZoomPercent } from '../lib/zoomPreference';
+import type { ZoomStep } from '../types/zahed';
 import {
   loadParentLockState,
   subscribeParentLock,
@@ -132,8 +138,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     uiStrings,
     theme,
     toggleTheme,
-    readingScale,
-    setReadingScale,
+    zoomStep,
+    setZoomStep,
     t,
     route,
     isEmbedMode,
@@ -151,6 +157,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
   const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(false);
   const [rafiqiReady, setRafiqiReady] = useState(false);
   const [dailyFaithReady, setDailyFaithReady] = useState(false);
@@ -302,8 +309,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       if (apkInfo?.apkUrl) {
         setRefreshNotice(
           locale === 'ar'
-            ? 'جارٍ تنزيل التحديث وتجهيز التثبيت التلقائي داخل التطبيق...'
-            : 'Downloading update and launching in-app installer...'
+            ? 'جارٍ تنزيل التحديث وتجهيز التثبيت التلقائي داخل التطبيق'
+            : 'Downloading update and launching in-app installer'
         );
         try {
           const bridge = await loadNativeAndroidBridge();
@@ -346,8 +353,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       setIsRefreshingApp(false);
       setRefreshNotice(
         locale === 'ar'
-          ? 'جارٍ تحميل تحديث التطبيق الجديد (APK)...'
-          : 'Downloading the latest app update (APK)...'
+          ? 'جارٍ تحميل تحديث التطبيق الجديد (APK)'
+          : 'Downloading the latest app update (APK)'
       );
       return;
     }
@@ -453,6 +460,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     };
   }, []);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const zoomMenuRef = useRef<HTMLDivElement | null>(null);
+  const desktopSidebarNavRef = useRef<HTMLElement | null>(null);
+  const mobileSidebarNavRef = useRef<HTMLElement | null>(null);
   const currentLocaleDef = LOCALE_MAP[locale];
 
   // Keep screen awake ONLY while inside Quran reading OR while any <video> is playing
@@ -479,6 +489,25 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [langMenuOpen]);
+
+  // Close zoom popover on outside click or Escape
+  useEffect(() => {
+    if (!zoomMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (zoomMenuRef.current && !zoomMenuRef.current.contains(e.target as Node)) {
+        setZoomMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [zoomMenuOpen]);
 
   // Global subtle tactile click sound across interactive buttons when sound is enabled (lazy-loaded on first tap)
   useEffect(() => {
@@ -597,6 +626,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     });
   };
   const showDesktopSidebar = !isReadingRoute || readingSidebarOpen;
+  useContainedScroll(desktopSidebarNavRef, showDesktopSidebar);
+  useContainedScroll(mobileSidebarNavRef, mobileDrawerOpen);
 
   const handleGoToEncyclopedia = (slug: string, branchId?: string) => {
     if (slug === 'quran' && (branchId === 'hifz' || branchId === 'quran-memorization')) {
@@ -642,7 +673,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   const ClosedChevron = lang === 'ar' ? ChevronLeft : ChevronRight;
 
-  const sidebarContent = (
+  const renderSidebarContent = (navRef: React.RefObject<HTMLElement | null>) => (
     <div className="flex flex-col h-full">
       {/* Quick Profile & Admin Hub cleanly placed at the top of the Sidebar */}
       <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60">
@@ -660,7 +691,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             }`}
           >
             <User className="w-4 h-4 shrink-0 text-[var(--zahed-gold)]" />
-            <span className="whitespace-nowrap">
+            <span className="break-words text-center">
               {user ? uiStrings.navAccount : uiStrings.navSignIn}
             </span>
           </button>
@@ -679,7 +710,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               }`}
             >
               <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span className="whitespace-nowrap">{uiStrings.navAdmin}</span>
+              <span className="break-words text-center">{uiStrings.navAdmin}</span>
             </button>
           )}
         </div>
@@ -694,7 +725,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={collapseAll}
-              className="text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0 py-1 px-1.5 rounded transition-colors cursor-pointer"
+              className="text-[var(--accent-primary)] hover:underline shrink-0 py-1 px-1.5 rounded transition-colors cursor-pointer"
             >
               {t.nav.collapseAll}
             </button>
@@ -703,13 +734,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       </div>
 
       <nav
+        ref={navRef}
         aria-label={t.nav.sidebarTitle}
-        className="flex-1 overflow-y-auto px-3 py-4 space-y-6"
+        className="flex-1 overflow-y-auto zahed-scroll-contain px-3 py-4 space-y-6"
       >
         {groupedEncyclopedias.map((group) => (
           <div key={group.id}>
             <div className="px-2 mb-2 flex items-center">
-              <p className="text-xs font-bold text-[var(--text-muted)] whitespace-nowrap truncate">
+              <p className="text-xs font-bold text-[var(--text-muted)] leading-snug break-words">
                 {group.meta.title}
               </p>
             </div>
@@ -806,7 +838,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                                 : 'text-[var(--accent-secondary)]'
                             }`}
                           />
-                          <span className="truncate">
+                          <span className="min-w-0 break-words leading-snug">
                             {(lang === 'ar'
                               ? settings.menu.encyclopediaLabels?.[enc.id]?.ar?.trim()
                               : settings.menu.encyclopediaLabels?.[enc.id]?.en?.trim()) ||
@@ -2056,7 +2088,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           >
             <span className="flex items-center gap-2 min-w-0">
               <Leaf className={`w-4 h-4 shrink-0 ${dataSaverOn ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--accent-secondary)]'}`} />
-              <span className="truncate">
+              <span className="min-w-0 break-words leading-snug">
                 {lang === 'ar' ? 'وضع توفير الباقة' : 'Data Saver Mode'}
               </span>
             </span>
@@ -2083,7 +2115,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             }`}
           >
             <Share2 className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
-            <span className="truncate">
+            <span className="min-w-0 break-words leading-snug">
               {lang === 'ar' ? 'بطاقات الدعاية الجاهزة للنشر' : 'Promo Social Cards'}
             </span>
           </button>
@@ -2099,7 +2131,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             className="w-full flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--accent-secondary)]" />
-            <span className="truncate">
+            <span className="min-w-0 break-words leading-snug">
               {lang === 'ar'
                 ? 'الأذونات (الموقع والأذان والخلفية)'
                 : 'Permissions (Location, Adhan & Background)'}
@@ -2116,10 +2148,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <main className="flex-1 px-2.5 sm:px-4 py-3">{children}</main>
-        <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+        <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
             <BrandMark variant="icon" size="sm" />
-            <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] truncate">
+            <span className="font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] break-words">
               {lang === 'ar' ? 'الزاهد — موسوعة المعرفة الإسلامية' : 'Al-Zahid Islamic Encyclopedia'}
             </span>
           </div>
@@ -2281,32 +2313,78 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setReadingScale(readingScale === 'senior' ? 'normal' : 'senior')}
-              aria-pressed={readingScale === 'senior'}
-              aria-label={
-                lang === 'ar'
-                  ? readingScale === 'senior'
-                    ? 'إيقاف وضع القراءة الميسّرة لكبار السن'
-                    : 'تفعيل وضع القراءة الميسّرة لكبار السن'
-                  : readingScale === 'senior'
-                    ? 'Disable Senior Easy Reading Mode'
-                    : 'Enable Senior Easy Reading Mode'
-              }
-              title={
-                lang === 'ar'
-                  ? 'وضع القراءة الميسّرة لكبار السن (خط كبير وتباين عالٍ)'
-                  : 'Senior Easy Reading Mode (Large text & high contrast)'
-              }
-              className={`h-8 w-8 sm:h-10 sm:w-auto sm:px-2.5 inline-flex items-center justify-center rounded-lg border text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                readingScale === 'senior'
-                  ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
-              }`}
-            >
-              <span>{lang === 'ar' ? 'أ+' : 'Aa+'}</span>
-            </button>
+            {/* Explicit 7-Step Zoom Popover (85% -> 130%) */}
+            <div ref={zoomMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setZoomMenuOpen((v) => !v)}
+                aria-haspopup="dialog"
+                aria-expanded={zoomMenuOpen}
+                aria-label={lang === 'ar' ? 'تكبير وتصغير الشاشة' : 'Screen zoom controls'}
+                title={
+                  lang === 'ar'
+                    ? `تكبير وتصغير الشاشة (${formatZoomPercent(zoomStep, true)})`
+                    : `Screen Zoom (${formatZoomPercent(zoomStep, false)})`
+                }
+                className={`w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
+                  zoomStep !== DEFAULT_ZOOM_STEP || zoomMenuOpen
+                    ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)] text-[var(--zahed-midnight)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <ZoomIn className="w-4 h-4 shrink-0" />
+              </button>
+
+              {zoomMenuOpen && (
+                <div
+                  role="dialog"
+                  aria-label={lang === 'ar' ? 'تكبير وتصغير الشاشة' : 'Screen zoom controls'}
+                  className="absolute end-0 mt-2 z-50 min-w-[230px] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3 shadow-2xl space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={zoomStep <= 0}
+                      aria-disabled={zoomStep <= 0}
+                      onClick={() => setZoomStep(Math.max(0, zoomStep - 1) as ZoomStep)}
+                      aria-label={lang === 'ar' ? 'تصغير الشاشة' : 'Zoom out'}
+                      className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <ZoomOut className="w-4 h-4 shrink-0" />
+                    </button>
+
+                    <span
+                      aria-live="polite"
+                      className="px-2 text-sm font-extrabold text-[var(--text-primary)] tabular-nums"
+                    >
+                      {formatZoomPercent(zoomStep, lang === 'ar')}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={zoomStep >= 6}
+                      aria-disabled={zoomStep >= 6}
+                      onClick={() => setZoomStep(Math.min(6, zoomStep + 1) as ZoomStep)}
+                      aria-label={lang === 'ar' ? 'تكبير الشاشة' : 'Zoom in'}
+                      className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <ZoomIn className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={zoomStep === DEFAULT_ZOOM_STEP}
+                    aria-disabled={zoomStep === DEFAULT_ZOOM_STEP}
+                    onClick={() => setZoomStep(DEFAULT_ZOOM_STEP)}
+                    className="w-full min-h-[34px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--zahed-gold)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                    <span>{lang === 'ar' ? 'إعادة الضبط' : 'Reset'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -2377,7 +2455,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                             <span className="text-base leading-none shrink-0" aria-hidden="true">
                               {locItem.flag}
                             </span>
-                            <span className="min-w-0 truncate">
+                            <span className="min-w-0 break-words">
                               <span className="font-bold me-1.5">{locItem.shortCode}</span>
                               <span>{locItem.nativeName}</span>
                             </span>
@@ -2406,7 +2484,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             className="fixed inset-0 bg-[var(--zahed-midnight)]/55 backdrop-blur-[2px]"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-[86vw] max-w-xs h-full bg-[var(--bg-sidebar)] border-e border-[var(--border-hairline)] flex flex-col shadow-xl">
+          <aside className="relative z-10 w-[86vw] max-w-xs h-full bg-[var(--bg-sidebar)] border-e border-[var(--border-hairline)] flex flex-col shadow-xl zahed-scroll-contain">
             <div className="h-16 px-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BrandMark variant="icon" size="sm" />
@@ -2455,7 +2533,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-hidden">{sidebarContent}</div>
+            <div className="flex-1 overflow-hidden">
+              {renderSidebarContent(mobileSidebarNavRef)}
+            </div>
           </aside>
         </div>
       )}
@@ -2490,8 +2570,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       {/* Main Workspace: Persistent Desktop Sidebar (auto-collapsed on reading routes with toggle) + Content Column */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
         {showDesktopSidebar && (
-          <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)]">
-            {sidebarContent}
+          <aside className="hidden lg:block w-72 xl:w-80 shrink-0 border-e border-[var(--border-hairline)] bg-[var(--bg-sidebar)] sticky top-16 h-[calc(100vh-4rem)] zahed-scroll-contain">
+            {renderSidebarContent(desktopSidebarNavRef)}
           </aside>
         )}
 
@@ -2700,7 +2780,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             className="flex items-center gap-2 min-w-0 text-start cursor-pointer hover:opacity-90"
           >
             <Download className="w-4 h-4 shrink-0 text-[var(--zahed-gold)] animate-bounce" />
-            <span className="truncate">
+            <span className="min-w-0 break-words leading-snug">
               {lang === 'ar'
                 ? 'يوجد تحديث الآن — برجاء التحديث'
                 : 'Update available now — please update'}

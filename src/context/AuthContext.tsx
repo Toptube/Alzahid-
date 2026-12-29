@@ -58,7 +58,7 @@ interface AuthContextValue {
   syncProfilePreferences: (prefs: {
     preferredLang: Language;
     preferredTheme: ThemeMode;
-    readingScale: ReadingScale;
+    readingScale?: ReadingScale;
   }) => Promise<void>;
   writeAuditLog: (params: {
     action: string;
@@ -599,13 +599,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         photoURL: firebaseUser.photoURL || undefined,
         preferredLang: (localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar') as Language,
         preferredTheme: (localStorage.getItem('zahed_theme_v3') === 'light' ? 'light' : 'dark') as ThemeMode,
-        readingScale: (
-          localStorage.getItem('zahed_reading_scale') === 'senior'
-            ? 'senior'
-            : localStorage.getItem('zahed_reading_scale') === 'large'
-              ? 'large'
-              : 'normal'
-        ) as ReadingScale,
+        readingScale: 'normal' as ReadingScale,
       });
       return;
     }
@@ -661,12 +655,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           bio: d.bio ? String(d.bio) : undefined,
           preferredLang: d.preferredLang === 'en' ? 'en' : 'ar',
           preferredTheme: d.preferredTheme === 'light' ? 'light' : 'dark',
-          readingScale:
-            d.readingScale === 'senior'
-              ? 'senior'
-              : d.readingScale === 'large'
-                ? 'large'
-                : 'normal',
+          readingScale: 'normal',
           createdAt: formatTs(d.createdAt),
           updatedAt: formatTs(d.updatedAt),
         });
@@ -675,9 +664,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.getItem('zahed_lang') === 'en' ? 'en' : 'ar';
         const preferredTheme: ThemeMode =
           localStorage.getItem('zahed_theme_v3') === 'light' ? 'light' : 'dark';
-        const rawScale = localStorage.getItem('zahed_reading_scale');
-        const readingScale: ReadingScale =
-          rawScale === 'senior' ? 'senior' : rawScale === 'large' ? 'large' : 'normal';
         const safeName = (
           firebaseUser.displayName ||
           firebaseUser.email?.split('@')[0] ||
@@ -692,7 +678,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: (firebaseUser.email || '').trim().toLowerCase().slice(0, 254),
           preferredLang,
           preferredTheme,
-          readingScale,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
@@ -708,7 +693,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           photoURL: firebaseUser.photoURL || undefined,
           preferredLang,
           preferredTheme,
-          readingScale,
+          readingScale: 'normal',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
@@ -1298,7 +1283,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (prefs: {
       preferredLang: Language;
       preferredTheme: ThemeMode;
-      readingScale: ReadingScale;
+      readingScale?: ReadingScale;
     }) => {
       if (!user || !user.emailVerified) return;
       const [{ auth, db }, { doc, serverTimestamp, updateDoc }] = await Promise.all([
@@ -1312,7 +1297,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await updateDoc(doc(db, 'users', current.uid), {
           preferredLang: prefs.preferredLang,
           preferredTheme: prefs.preferredTheme,
-          readingScale: prefs.readingScale,
           updatedAt: serverTimestamp(),
         });
       } catch (err) {

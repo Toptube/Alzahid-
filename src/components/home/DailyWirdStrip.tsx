@@ -236,7 +236,7 @@ export const DailyWirdStrip: React.FC = () => {
               >
                 <Check className="w-2.5 h-2.5 stroke-[3]" />
               </span>
-              <span className="truncate">{isAr ? item.ar : item.en}</span>
+              <span className="leading-snug break-words text-center">{isAr ? item.ar : item.en}</span>
             </button>
           );
         })}

@@ -1,14 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Calendar,
   Check,
+  Crown,
   Edit3,
   ListChecks,
+  Moon,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Sparkles,
+  Star,
+  Sun,
   Trash2,
   Trophy,
   X,
@@ -26,6 +31,7 @@ import {
   deleteDhikrChallenge,
   DHIKR_CHALLENGES_UPDATED_EVENT,
   FORMULA_UPDATED_EVENT,
+  getChallengeBadges,
   getChallengeDailyPace,
   getChallengeEndDateIso,
   getChallengeRemainingCount,
@@ -42,6 +48,8 @@ import {
   type DhikrChallenge,
 } from '../../lib/dhikrChallengeEngine';
 import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useContainedScroll } from '../../hooks/useContainedScroll';
 
 const TARGET_PRESETS = [1_000, 10_000, 100_000, 1_000_000] as const;
 const DURATION_PRESETS: Array<{ days: number; ar: string; en: string }> = [
@@ -62,6 +70,252 @@ function formatShortIsoDate(iso: string, isAr: boolean): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   return formatDigits(iso.replace(/-/g, '/'), isAr);
 }
+
+const BADGE_SEEN_KEY_PREFIX = 'zahed_challenge_badge_seen_';
+
+export interface ChallengeBadgeRowProps {
+  challengeId: string;
+  count: number;
+  isAr: boolean;
+  isDark?: boolean;
+  compact?: boolean;
+}
+
+export const ChallengeBadgeRow: React.FC<ChallengeBadgeRowProps> = ({
+  challengeId,
+  count,
+  isAr,
+  compact = false,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const safeCount = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));
+  const badges = getChallengeBadges(safeCount);
+  const starBadge = badges[0];
+  const moonBadge = badges[1];
+  const crownBadge = badges[2];
+  const sunBadge = badges[3];
+
+  const [starPulseIndex, setStarPulseIndex] = useState<number | null>(null);
+  const [moonMergeActive, setMoonMergeActive] = useState(false);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const storageKey = `${BADGE_SEEN_KEY_PREFIX}${challengeId}`;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw === null) {
+        window.localStorage.setItem(storageKey, String(safeCount));
+        return;
+      }
+      const prevSeen = Math.max(0, Math.floor(Number(raw) || 0));
+      if (safeCount === prevSeen) return;
+
+      if (safeCount < prevSeen) {
+        window.localStorage.setItem(storageKey, String(safeCount));
+        return;
+      }
+
+      const prevTotalStars = Math.floor(prevSeen / 1000);
+      const nextTotalStars = Math.floor(safeCount / 1000);
+      const prevTotalMoons = Math.floor(prevSeen / 5000);
+      const nextTotalMoons = Math.floor(safeCount / 5000);
+
+      window.localStorage.setItem(storageKey, String(safeCount));
+
+      if (nextTotalMoons > prevTotalMoons) {
+        if (!prefersReducedMotion) {
+          try {
+            navigator.vibrate?.(15);
+          } catch {
+            // ignore unsupported vibrate
+          }
+          setMoonMergeActive(true);
+          const t = window.setTimeout(() => setMoonMergeActive(false), 620);
+          timersRef.current.push(t);
+        }
+      } else if (nextTotalStars > prevTotalStars) {
+        if (!prefersReducedMotion) {
+          try {
+            navigator.vibrate?.(15);
+          } catch {
+            // ignore unsupported vibrate
+          }
+          const latestIdx = Math.max(0, starBadge.filled - 1);
+          setStarPulseIndex(latestIdx);
+          const t = window.setTimeout(() => setStarPulseIndex(null), 420);
+          timersRef.current.push(t);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [challengeId, safeCount, prefersReducedMotion, starBadge.filled]);
+
+  useEffect(() => {
+    return () => {
+      for (const t of timersRef.current) {
+        window.clearTimeout(t);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+
+  const remainingToNextStar = Math.max(1, 1000 - starBadge.remainder);
+  const currentLevel =
+    sunBadge.filled > 0
+      ? { tier: 'sun' as const, ar: 'شمس المليون', en: 'Sun Tier' }
+      : crownBadge.filled > 0
+        ? { tier: 'crown' as const, ar: 'تاج الذاكرين', en: 'Crown Tier' }
+        : moonBadge.filled > 0
+          ? { tier: 'moon' as const, ar: 'قمر الذاكرين', en: 'Moon Tier' }
+          : starBadge.filled > 0
+            ? { tier: 'star' as const, ar: 'نجمة الذكر', en: 'Star Tier' }
+            : { tier: 'start' as const, ar: 'بداية الطريق', en: 'First Milestone' };
+
+  const iconSize = compact ? 'w-3.5 h-3.5' : 'w-4 h-4';
+
+  return (
+    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-2.5 py-2 space-y-1.5 min-w-0">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {/* Suns (100,000 each) with numeric badge underneath */}
+        {sunBadge.filled > 0 && (
+          <motion.div
+            initial={prefersReducedMotion ? false : { scale: 0.85, opacity: 0.6 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.35 }}
+            className="inline-flex flex-col items-center justify-center px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/15 border border-[var(--zahed-gold)]/45 shrink-0"
+            title={
+              isAr
+                ? `${formatDigits(sunBadge.filled, true)} شمس (كل شمس ١٠٠٬٠٠٠)`
+                : `${sunBadge.filled} Sun (100,000 each)`
+            }
+          >
+            <Sun
+              className={`${iconSize} text-[var(--zahed-gold)]`}
+              fill="currentColor"
+              aria-hidden="true"
+            />
+            <span className="text-[10px] leading-none font-extrabold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] tabular-nums mt-0.5">
+              {formatDigits(sunBadge.filled, isAr)}
+            </span>
+          </motion.div>
+        )}
+
+        {/* Crowns (25,000 each, up to 4) */}
+        {crownBadge.filled > 0 && (
+          <div className="inline-flex flex-wrap items-center gap-1 shrink-0">
+            {Array.from({ length: crownBadge.filled }).map((_, idx) => (
+              <motion.span
+                key={`crown-${idx}`}
+                initial={prefersReducedMotion ? false : { scale: 0.8, opacity: 0.7 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.35 }}
+                className="inline-flex items-center justify-center text-[var(--zahed-gold)]"
+                title={isAr ? 'تاج (٢٥٬٠٠٠)' : 'Crown (25,000)'}
+              >
+                <Crown className={iconSize} fill="currentColor" aria-hidden="true" />
+              </motion.span>
+            ))}
+          </div>
+        )}
+
+        {/* Moons (5,000 each, up to 5) */}
+        <AnimatePresence initial={false}>
+          {moonBadge.filled > 0 && (
+            <motion.div
+              key={`moons-${moonBadge.filled}`}
+              initial={
+                moonMergeActive && !prefersReducedMotion
+                  ? { scale: 0.4, opacity: 0 }
+                  : false
+              }
+              animate={{
+                scale: moonMergeActive && !prefersReducedMotion ? [0.5, 1.3, 1] : 1,
+                opacity: 1,
+              }}
+              transition={{ duration: 0.6 }}
+              className="inline-flex flex-wrap items-center gap-1 shrink-0"
+            >
+              {Array.from({ length: moonBadge.filled }).map((_, idx) => (
+                <span
+                  key={`moon-${idx}`}
+                  className="inline-flex items-center justify-center text-[var(--zahed-gold)]"
+                  title={isAr ? 'قمر (٥٬٠٠٠)' : 'Moon (5,000)'}
+                >
+                  <Moon className={iconSize} fill="currentColor" aria-hidden="true" />
+                </span>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Stars (1,000 each, 5 slots) */}
+        <div className="inline-flex flex-wrap items-center gap-1 shrink-0">
+          {Array.from({ length: starBadge.total }).map((_, idx) => {
+            const isFilled = idx < starBadge.filled;
+            const isPulsing = starPulseIndex === idx;
+            const isMerging = moonMergeActive && !prefersReducedMotion;
+            return (
+              <motion.span
+                key={`star-${idx}`}
+                animate={
+                  isMerging
+                    ? {
+                        scale: [1, 0.35, 1],
+                        opacity: [1, 0.15, 0.35],
+                        x: [(2 - idx) * 4, 0, 0],
+                      }
+                    : isPulsing && !prefersReducedMotion
+                      ? {
+                          scale: [1, 1.25, 1],
+                          filter: [
+                            'drop-shadow(0 0 0px rgba(198,161,91,0))',
+                            'drop-shadow(0 0 8px rgba(198,161,91,0.95))',
+                            'drop-shadow(0 0 0px rgba(198,161,91,0))',
+                          ],
+                        }
+                      : { scale: 1, opacity: 1 }
+                }
+                transition={{ duration: isMerging ? 0.6 : 0.4 }}
+                className={`inline-flex items-center justify-center ${
+                  isFilled
+                    ? 'text-[var(--zahed-gold)]'
+                    : 'text-[var(--text-muted)] opacity-35'
+                }`}
+                title={isAr ? 'نجمة (١٬٠٠٠)' : 'Star (1,000)'}
+              >
+                <Star
+                  className={iconSize}
+                  fill={isFilled ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
+              </motion.span>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Subtitle: current level + remaining to next star (zero ellipsis) */}
+      <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] leading-snug break-words tabular-nums">
+        {currentLevel.tier === 'sun' ? (
+          <Sun className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+        ) : currentLevel.tier === 'crown' ? (
+          <Crown className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+        ) : currentLevel.tier === 'moon' ? (
+          <Moon className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+        ) : (
+          <Star className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" aria-hidden="true" />
+        )}
+        <span>
+          {isAr
+            ? `${currentLevel.ar} · باقي ${formatDigits(remainingToNextStar.toLocaleString('en-US'), true)} للنجمة الجديدة`
+            : `${currentLevel.en} · ${remainingToNextStar.toLocaleString('en-US')} left for the next star`}
+        </span>
+      </div>
+    </div>
+  );
+};
 
 interface DhikrChallengesCardProps {
   isAr: boolean;
@@ -257,7 +511,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
               required
               value={newPhrase}
               onChange={(e) => setNewPhrase(e.target.value)}
-              placeholder={isAr ? 'صيغة الذكر (مثلاً: سبحان الله وبحمده)' : 'Dhikr phrase...'}
+              placeholder={isAr ? 'صيغة الذكر (مثلاً: سبحان الله وبحمده)' : 'Dhikr phrase (e.g. SubhanAllah)'}
               className="h-9 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)]"
             />
             <input
@@ -360,7 +614,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
-                    <h4 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] truncate">
+                    <h4 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] leading-snug break-words min-w-0">
                       {isAr ? ch.titleAr : ch.titleEn}
                     </h4>
                     {!ch.active && !isComplete && (
@@ -423,6 +677,15 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                 </div>
               )}
 
+              {/* Gamification Badge Ladder (Star -> Moon -> Crown -> Sun) */}
+              <ChallengeBadgeRow
+                challengeId={ch.id}
+                count={ch.count}
+                isAr={isAr}
+                isDark={isDark}
+                compact={compact}
+              />
+
               {/* Progress bar */}
               <div className="space-y-1">
                 <div className="h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
@@ -470,8 +733,8 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
 
               {/* Active Formula Switcher (cumulative — changing formula never resets count) */}
               {ch.category === 'salawat' && (
-                <div className="flex items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1">
-                  <span className="text-[var(--text-secondary)] truncate">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1.5">
+                  <span className="text-[var(--text-secondary)] min-w-0 break-words leading-snug">
                     {isAr ? `الصيغة: ${selectedSalawat.shortLabelAr}` : `Formula: ${selectedSalawat.shortLabelEn}`}
                   </span>
                   <button
@@ -487,8 +750,8 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
 
               {ch.category === 'istighfar' && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1">
-                    <span className="text-[var(--text-secondary)] truncate">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1.5">
+                    <span className="text-[var(--text-secondary)] min-w-0 break-words leading-snug">
                       {isAr ? `الصيغة: ${selectedIstighfar.textAr}` : `Formula: ${selectedIstighfar.transliteration}`}
                     </span>
                     <button
@@ -700,6 +963,10 @@ export const SalawatFormulaModal: React.FC<SalawatFormulaModalProps> = ({
   isDark,
   isAr,
 }) => {
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  useBodyScrollLock(open);
+  useContainedScroll(listScrollRef, open);
+
   if (!open) return null;
 
   return (
@@ -752,7 +1019,7 @@ export const SalawatFormulaModal: React.FC<SalawatFormulaModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 space-y-2.5 overflow-y-auto">
+        <div ref={listScrollRef} className="p-4 space-y-2.5 overflow-y-auto zahed-scroll-contain">
           {hasItemOverride && onResetToOriginal && (
             <button
               type="button"

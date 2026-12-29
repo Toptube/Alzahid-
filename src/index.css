@@ -100,22 +100,26 @@
   --date-gregorian: #72d6ab;
 }
 
-/* Senior-Friendly Easy Reading Mode (High Contrast + Enlarged Comfortable Scale) */
-html[data-reading-scale="senior"] {
-  font-size: 19px;
-  --text-primary: #0b1618;
-  --text-secondary: #1e2d2f;
-  --text-muted: #2c3e40;
-  --border-hairline: rgba(18, 59, 70, 0.28);
-  --border-strong: rgba(18, 59, 70, 0.45);
+/* Explicit 7-Step Zoom Scale (85% -> 130%) */
+:root {
+  --zahed-zoom: 1;
 }
 
-html.dark[data-reading-scale="senior"] {
-  --text-primary: #ffffff;
-  --text-secondary: #f2ece0;
-  --text-muted: #dbe4e2;
-  --border-hairline: rgba(216, 198, 165, 0.34);
-  --border-strong: rgba(216, 198, 165, 0.54);
+#root {
+  zoom: var(--zahed-zoom);
+}
+
+@supports not (zoom: 1) {
+  html {
+    font-size: calc(16px * var(--zahed-zoom));
+  }
+}
+
+/* Contained scroll surface (prevents scroll bleed to background document) */
+.zahed-scroll-contain {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Warm Sepia Parchment & Calm Night Reading Surfaces (for long Quran & Hadith sessions) */
@@ -226,11 +230,6 @@ html.dark[data-reading-scale="senior"] {
   letter-spacing: 0;
 }
 
-html[data-reading-scale="senior"] .font-scripture {
-  line-height: 2.45;
-  font-weight: 500;
-}
-
 /* Handwritten Calligraphic Signature Fonts for Founder's Letter */
 .font-signature-ar {
   font-family: 'Aref Ruqaa', 'Amiri', cursive;
@@ -316,11 +315,6 @@ a[role="button"]:not(.zahed-motion-surface):not(.zahed-steady-frame):active {
     rgba(198, 161, 91, 0.09) 1px,
     transparent 0
   );
-}
-
-/* Reading scale preference */
-html[data-reading-scale="large"] {
-  font-size: 17.5px;
 }
 
 /* Reduced motion support */
@@ -622,6 +616,19 @@ html[data-reading-scale="large"] {
 button svg,
 a svg {
   pointer-events: none;
+}
+
+/* Zero-Ellipsis Discipline: never silently cut off UI text */
+.truncate {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+[class*="line-clamp-"] {
+  -webkit-line-clamp: unset !important;
+  display: block !important;
+  overflow: visible !important;
+  -webkit-box-orient: unset !important;
 }
 
 

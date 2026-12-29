@@ -1293,27 +1293,6 @@ export const LiveHadithReader: React.FC<LiveHadithReaderProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <div className="inline-flex items-center rounded-lg border border-current/20 overflow-hidden">
-                        <button
-                          type="button"
-                          disabled={fontSize === 'sm'}
-                          onClick={() => stepFontSize(-1)}
-                          aria-label={isAr ? 'تصغير الخط' : 'Decrease Font'}
-                          className="h-9 px-2.5 text-xs font-bold hover:bg-current/10 disabled:opacity-35 cursor-pointer"
-                        >
-                          أ-
-                        </button>
-                        <button
-                          type="button"
-                          disabled={fontSize === 'xl'}
-                          onClick={() => stepFontSize(1)}
-                          aria-label={isAr ? 'تكبير الخط' : 'Increase Font'}
-                          className="h-9 px-2.5 text-xs font-bold border-s border-current/20 hover:bg-current/10 disabled:opacity-35 cursor-pointer"
-                        >
-                          أ+
-                        </button>
-                      </div>
-
                       <button
                         type="button"
                         onClick={toggleFocusFullscreen}

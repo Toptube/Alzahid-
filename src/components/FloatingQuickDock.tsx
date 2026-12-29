@@ -2274,7 +2274,7 @@ export const FloatingQuickDock: React.FC = () => {
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className={`${miniRadioExpanded ? 'text-sm' : 'text-[11px]'} font-extrabold text-[#f5da8b] truncate`}>
+                      <div className={`${miniRadioExpanded ? 'text-sm' : 'text-[11px]'} font-extrabold text-[#f5da8b] leading-snug break-words`}>
                         {activeMode
                           ? activeTitle
                           : isAr
@@ -2282,7 +2282,7 @@ export const FloatingQuickDock: React.FC = () => {
                             : currentStation?.names.en || 'Al-Zahid Vintage Radio'}
                       </div>
                       {radioTrack?.subtitleAr && activeMode === 'radio' && (
-                        <div className="text-[11px] text-[#FCEBB8] truncate">
+                        <div className="text-[11px] text-[#FCEBB8] leading-snug break-words">
                           {isAr ? radioTrack.subtitleAr : radioTrack.subtitleEn}
                         </div>
                       )}
@@ -2554,7 +2554,7 @@ export const FloatingQuickDock: React.FC = () => {
                     }`}
                   >
                     <Radio className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{isAr ? 'الراديو' : 'Radio'}</span>
+                    <span className="leading-snug break-words">{isAr ? 'الراديو' : 'Radio'}</span>
                   </button>
                   <button
                     type="button"
@@ -2566,7 +2566,7 @@ export const FloatingQuickDock: React.FC = () => {
                     }`}
                   >
                     <Disc3 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{isAr ? 'تلاوات نادرة' : 'Rare Recitations'}</span>
+                    <span className="leading-snug break-words">{isAr ? 'تلاوات نادرة' : 'Rare Recitations'}</span>
                   </button>
                   <button
                     type="button"
@@ -2578,14 +2578,14 @@ export const FloatingQuickDock: React.FC = () => {
                     }`}
                   >
                     <MoonStar className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{isAr ? 'الأذكار' : 'Adhkar'}</span>
+                    <span className="leading-snug break-words">{isAr ? 'الأذكار' : 'Adhkar'}</span>
                   </button>
                 </div>
               </div>
 
               {/* BOTTOM SCROLLABLE CONTENT AREA — Fills 100% of remaining space in Fullscreen (ZERO blank space!) */}
               <div
-                className={`${
+                className={`zahed-scroll-contain ${
                   miniRadioExpanded
                     ? 'flex-1 min-h-0 overflow-y-auto px-3.5 py-3 bg-[#1d0f07]/85'
                     : 'px-2.5 pb-2.5 max-h-[146px] overflow-y-auto'
@@ -2609,9 +2609,9 @@ export const FloatingQuickDock: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handlePlayRadioStation(st.id)}
-                            className="flex-1 min-w-0 text-start truncate flex items-center gap-1.5 cursor-pointer py-1"
+                            className="flex-1 min-w-0 text-start flex items-center gap-1.5 cursor-pointer py-1"
                           >
-                            <span className="truncate">{isAr ? st.names.ar : st.names.en}</span>
+                            <span className="leading-snug break-words">{isAr ? st.names.ar : st.names.en}</span>
                             {selected && isAnyPlaying && (
                               <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                             )}
@@ -2703,10 +2703,10 @@ export const FloatingQuickDock: React.FC = () => {
                             }`}
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="text-[11px] font-extrabold truncate">
+                              <div className="text-[11px] font-extrabold leading-snug break-words">
                                 {isAr ? rt.titleAr : rt.titleEn}
                               </div>
-                              <div className="text-[11px] text-[#f0dab4] truncate">
+                              <div className="text-[11px] text-[#f0dab4] leading-snug break-words">
                                 {isAr ? `${rt.masterAr} · ${rt.duration}` : `${rt.masterEn} · ${rt.duration}`}
                               </div>
                             </div>
@@ -2789,7 +2789,7 @@ export const FloatingQuickDock: React.FC = () => {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-extrabold text-[#f5da8b] truncate">
+                              <span className="text-[11px] font-extrabold text-[#f5da8b] leading-snug break-words min-w-0">
                                 {isAr ? item.title : item.titleEn}
                               </span>
                               <div className="flex items-center gap-1.5 shrink-0">
@@ -2882,7 +2882,7 @@ export const FloatingQuickDock: React.FC = () => {
                 <div className="rounded-xl border border-[var(--zahed-gold)]/40 bg-[var(--zahed-petrol)] text-[#faf6ee] p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-[#FCEBB8] truncate">
+                      <div className="text-[11px] font-bold text-[#FCEBB8] leading-snug break-words">
                         {isAr
                           ? `الصلاة القادمة: ${alertsPrayerCtx.nextNameAr} · ${alertsPrayerCtx.cityLabel}`
                           : `Next: ${alertsPrayerCtx.nextNameEn} · ${alertsPrayerCtx.cityLabel}`}
@@ -2905,7 +2905,7 @@ export const FloatingQuickDock: React.FC = () => {
                             : 'bg-black/25 text-[#faf6ee] border-white/10'
                         }`}
                       >
-                        <div className="text-[11px] font-extrabold truncate">
+                        <div className="text-[11px] font-extrabold leading-tight break-words">
                           {isAr ? p.nameAr : p.nameEn}
                         </div>
                         <div className="text-[11px] font-mono font-bold tabular-nums leading-tight">
@@ -2964,12 +2964,12 @@ export const FloatingQuickDock: React.FC = () => {
                   {isAr ? 'لا توجد تنبيهات مسجّلة حالياً' : 'No recent alerts yet'}
                 </p>
               ) : (
-                <div className="divide-y divide-[var(--border-hairline)] max-h-[150px] overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50">
+                <div className="divide-y divide-[var(--border-hairline)] max-h-[150px] overflow-y-auto zahed-scroll-contain rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50">
                   {notifications.slice(0, 6).map((item) => (
                     <div key={item.id} className="p-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold truncate">{item.title}</div>
-                        <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                        <div className="text-[11px] font-bold leading-snug break-words">{item.title}</div>
+                        <div className="text-[11px] text-[var(--text-secondary)] leading-snug break-words">
                           {item.body}
                         </div>
                       </div>
@@ -3087,7 +3087,7 @@ export const FloatingQuickDock: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-start flex items-center gap-2.5 transition-colors cursor-pointer"
                 >
                   <span className="shrink-0">{item.icon}</span>
-                  <span className="truncate">{isAr ? item.labelAr : item.labelEn}</span>
+                  <span className="min-w-0 leading-snug break-words">{isAr ? item.labelAr : item.labelEn}</span>
                 </button>
               ))}
 
@@ -3295,7 +3295,7 @@ export const FloatingQuickDock: React.FC = () => {
                             type="text"
                             value={newCustomPhrase}
                             onChange={(e) => setNewCustomPhrase(e.target.value)}
-                            placeholder={isAr ? 'اكتب التسبيح المخصص...' : 'Enter custom dhikr...'}
+                            placeholder={isAr ? 'اكتب التسبيح المخصص هنا' : 'Enter custom dhikr'}
                             maxLength={120}
                             className="w-full h-8 px-2 rounded-md bg-[#0a2d24] border border-[#d4af37]/40 text-[11.5px] text-[#faf6ee] placeholder:text-[#d9ceb8]/60 focus:outline-none focus:border-[#fde68a]"
                           />
@@ -3830,7 +3830,7 @@ export const FloatingQuickDock: React.FC = () => {
                             className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                             style={{ backgroundColor: sw.swatchHex }}
                           />
-                          <span className="truncate">{isAr ? sw.labelAr : sw.labelEn}</span>
+                          <span className="leading-snug break-words">{isAr ? sw.labelAr : sw.labelEn}</span>
                         </button>
                       ))}
                     </div>
@@ -3840,10 +3840,10 @@ export const FloatingQuickDock: React.FC = () => {
                 {/* Continuous Active Challenge Live Badge (e.g. Million Salawat / Million Istighfar) */}
                 {matchingChallenge && (
                   <div className="rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-2.5 py-1.5 space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[10.5px] font-extrabold">
-                      <span className="inline-flex items-center gap-1 text-[#fde68a] truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-extrabold">
+                      <span className="inline-flex items-center gap-1 text-[#fde68a] min-w-0">
                         <Trophy className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
+                        <span className="leading-snug break-words">
                           {isAr ? matchingChallenge.titleAr : matchingChallenge.titleEn}
                         </span>
                       </span>
@@ -3965,7 +3965,7 @@ export const FloatingQuickDock: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className={`${miniMushafExpanded ? 'text-sm' : 'text-xs'} font-extrabold text-[#e8f8ee] truncate`}>
+                    <span className={`${miniMushafExpanded ? 'text-sm' : 'text-xs'} font-extrabold text-[#e8f8ee] leading-snug break-words`}>
                       {isAr
                         ? `سورة ${currentSurahMeta?.nameAr || ''}`
                         : `Surah ${currentSurahMeta?.nameEn || ''}`}
@@ -4230,7 +4230,7 @@ export const FloatingQuickDock: React.FC = () => {
                         <div className={`py-10 flex flex-col items-center justify-center gap-2 ${isNightMushaf ? 'text-emerald-300' : 'text-[#145a3b]'}`}>
                           <Loader2 className="w-6 h-6 animate-spin" />
                           <span className="text-xs font-sans font-bold">
-                            {isAr ? 'جارٍ تحميل آيات السورة...' : 'Loading verses...'}
+                            {isAr ? 'جارٍ تحميل آيات السورة' : 'Loading verses'}
                           </span>
                         </div>
                       ) : miniMushafAyahs.length > 0 ? (
@@ -4389,7 +4389,7 @@ export const FloatingQuickDock: React.FC = () => {
                       }
                     }}
                     aria-label={isAr ? 'اختر القارئ' : 'Select Reciter'}
-                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0c3925] border border-[#9adbb9]/40 px-2 text-[11px] font-bold text-[#e8f8ee] focus:outline-none truncate"
+                    className="flex-1 min-w-0 h-8 rounded-lg bg-[#0c3925] border border-[#9adbb9]/40 px-2 text-[11px] font-bold text-[#e8f8ee] focus:outline-none"
                   >
                     {reciterChoices.slice(0, 16).map((r) => (
                       <option key={r.id} value={r.id}>

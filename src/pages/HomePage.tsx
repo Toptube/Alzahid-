@@ -560,7 +560,7 @@ export const HomePage: React.FC = () => {
                   <span className="font-editorial text-3xl font-extrabold tabular-nums text-[#1F3A2E] dark:text-[#f7e1a0] leading-none">
                     {formatDigits(miniCount, isAr)}
                   </span>
-                  <span className="text-[11px] font-bold text-[#1F3A2E] dark:text-[#e9dec2] mt-1 leading-tight line-clamp-1">
+                  <span className="text-[11px] font-bold text-[#1F3A2E] dark:text-[#e9dec2] mt-1 leading-tight text-center break-words">
                     {isAr ? activeTasbih.ar : activeTasbih.en}
                   </span>
                 </div>
@@ -794,8 +794,8 @@ export const HomePage: React.FC = () => {
                         : 'Card Saved ✓'
                       : dailyShareBusy
                         ? isAr
-                          ? 'جارٍ التجهيز...'
-                          : 'Preparing...'
+                          ? 'جارٍ التجهيز'
+                          : 'Preparing'
                         : isAr
                           ? 'شارك بطاقة اليوم'
                           : 'Share Daily Card'}
@@ -1182,13 +1182,13 @@ export const HomePage: React.FC = () => {
                         <div className="text-[11px] font-bold text-[#7A5208] dark:text-[#e5c47a]">
                           {String(idx + 1).padStart(2, '0')} · {sui.categories[scholar.primaryCategory]}
                         </div>
-                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors line-clamp-2">
+                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors break-words">
                           {displayName}
                         </div>
                       </div>
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
-                      <span className="truncate">
+                    <div className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-1">
+                      <span className="break-words leading-snug">
                         {scholar.volumesCount} {sui.volumesLabel} ·{' '}
                         {scholar.chaptersCount} {sui.chaptersLabel}
                       </span>
@@ -1309,7 +1309,7 @@ export const HomePage: React.FC = () => {
                           enc.title[lang]}
                       </h4>
 
-                      <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                      <p className="mt-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed break-words">
                         {enc.subtitle[lang]}
                       </p>
                     </div>
