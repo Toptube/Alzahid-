@@ -49,3 +49,18 @@ npm start
 
 ## المتغيرات البيئية
 راجع ملف `.env.example` لمعرفة المتغيرات الاختيارية والأساسية المطلوبة على الخادم (مثل `GEMINI_API_KEY` و `APP_URL` و `ALLOWED_ORIGINS`). لا تُضمَّن أي مفاتيح سرية داخل المستودع.
+
+## حماية واسترجاع مفتاح توقيع الأندرويد (`ANDROID_KEYSTORE_BASE64`)
+لضمان تحديث تطبيق الأندرويد فوق النسخة المثبّتة عند جميع المستخدمين دون مطالبتهم بحذف التطبيق وإعادة تثبيته، يجب توقيع كل APK بنفس الشهادة دائماً. الـworkflow `.github/workflows/build-android-apk.yml` مبرمج على **الإيقاف الفوري بخطأ واضح** إذا لم يجد `ANDROID_KEYSTORE_BASE64` ولا نسخة الكاش (ولن يولّد مفتاحاً جديداً بصمت أبداً).
+
+### خطوات استرجاع المفتاح من الكاش وحفظه دائماً في GitHub Secrets (مرة واحدة)
+1. افتح مستودع المشروع على GitHub → تبويب **Actions** → اختر workflow باسم **`Build Al-Zahid Android APK`**.
+2. اضغط **Run workflow** → فعّل خيار **`export_keystore = true`** → اضغط **Run workflow**.
+3. بعد اكتمال خطوة التصدير، افتح صفحة التشغيل ونزّل الـartifact باسم **`signing-keystore-export`**.
+4. فك ضغط الملف وافتح **`ANDROID_KEYSTORE_BASE64.txt`** وانسخ محتواه كاملاً (سطر واحد بدون مسافات).
+5. افتح في المستودع: **Settings → Secrets and variables → Actions → New repository secret**:
+   - **Name:** `ANDROID_KEYSTORE_BASE64`
+   - **Secret:** الصق نص الـbase64 الذي نسخته، ثم اضغط **Add secret**.
+6. **خطوة أمنية إلزامية:** ارجع فوراً إلى صفحة تشغيل الـAction واحذف الـartifact المسمى **`signing-keystore-export`** (ولا تتركه مرفوعاً أبداً)، واحذف النسخة المحمّلة من جهازك بعد التأكد من نجاح أول بناء باستخدام الـSecret ومطابقة بصمة **`SHA256`** في ملخص التشغيل.
+7. ملاحظة حول الإصدار: يعتمد البناء على `versionCode = 370 + github.run_number` و`versionName = 2.17.<run_number>` ومعرّف الحزمة `com.alzahid.encyclopedia`. عدّاد `github.run_number` تصاعدي ولا يتصفّر حتى لو تم حذف التشغيلات القديمة، فقط تجنّب حذف أو إعادة تسمية ملف الـworkflow `.github/workflows/build-android-apk.yml`.
+

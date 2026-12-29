@@ -4772,52 +4772,64 @@ public class ZahedNativePlugin extends Plugin {
         call.resolve(new JSObject().put("ok", true));
     }
 
+    private static boolean hasCallKey(PluginCall call, String key) {
+        JSObject data = call != null ? call.getData() : null;
+        return data != null && data.has(key) && !data.isNull(key);
+    }
+
     /** Unified Web → Android preferences sync (shared key map: Mushaf, Tasbih, 6 Bead Materials, Jewel, Theme). */
     @PluginMethod
     public void syncAllNativePrefs(PluginCall call) {
         SharedPreferences.Editor ed = getPrefs().edit();
-        if (call.hasOption("mushafSurah")) {
-            int s = call.getInt("mushafSurah", 1);
+        if (hasCallKey(call, "mushafSurah")) {
+            Integer sObj = call.getInt("mushafSurah", 1);
+            int s = sObj != null ? sObj : 1;
             if (s >= 1 && s <= 114) ed.putInt("native_mushaf_surah", s);
         }
-        if (call.hasOption("mushafReciterId")) {
+        if (hasCallKey(call, "mushafReciterId")) {
             String rec = call.getString("mushafReciterId", "");
             if (rec != null && !rec.trim().isEmpty()) ed.putString("native_mushaf_reciter_id", rec.trim());
         }
-        if (call.hasOption("mushafFontSp")) {
-            int f = call.getInt("mushafFontSp", 20);
+        if (hasCallKey(call, "mushafFontSp")) {
+            Integer fObj = call.getInt("mushafFontSp", 20);
+            int f = fObj != null ? fObj : 20;
             ed.putInt("native_mushaf_font_sp", Math.max(16, Math.min(32, f)));
         }
-        if (call.hasOption("mushafNightMode")) {
+        if (hasCallKey(call, "mushafNightMode")) {
             ed.putBoolean("native_mushaf_night", Boolean.TRUE.equals(call.getBoolean("mushafNightMode", false)));
         }
-        if (call.hasOption("radioStationId")) {
+        if (hasCallKey(call, "radioStationId")) {
             String st = call.getString("radioStationId", "");
             if (st != null && !st.trim().isEmpty()) ed.putString("native_radio_station_id", st.trim());
         }
-        if (call.hasOption("tasbihCount")) {
-            ed.putInt("native_tasbih_count", Math.max(0, call.getInt("tasbihCount", 0)));
+        if (hasCallKey(call, "tasbihCount")) {
+            Integer v = call.getInt("tasbihCount", 0);
+            ed.putInt("native_tasbih_count", Math.max(0, v != null ? v : 0));
         }
-        if (call.hasOption("tasbihTotal")) {
-            ed.putInt("native_tasbih_total", Math.max(0, call.getInt("tasbihTotal", 0)));
+        if (hasCallKey(call, "tasbihTotal")) {
+            Integer v = call.getInt("tasbihTotal", 0);
+            ed.putInt("native_tasbih_total", Math.max(0, v != null ? v : 0));
         }
-        if (call.hasOption("tasbihDhikrIdx")) {
-            ed.putInt("native_tasbih_dhikr_idx", Math.max(0, call.getInt("tasbihDhikrIdx", 0)) % 6);
+        if (hasCallKey(call, "tasbihDhikrIdx")) {
+            Integer v = call.getInt("tasbihDhikrIdx", 0);
+            ed.putInt("native_tasbih_dhikr_idx", Math.max(0, v != null ? v : 0) % 6);
         }
-        if (call.hasOption("tasbihHeartMode")) {
+        if (hasCallKey(call, "tasbihHeartMode")) {
             ed.putBoolean("native_tasbih_heart_mode", Boolean.TRUE.equals(call.getBoolean("tasbihHeartMode", true)));
         }
-        if (call.hasOption("tasbihBeadStyleIdx")) {
-            ed.putInt("native_tasbih_bead_style", Math.abs(call.getInt("tasbihBeadStyleIdx", 0)) % 6);
+        if (hasCallKey(call, "tasbihBeadStyleIdx")) {
+            Integer v = call.getInt("tasbihBeadStyleIdx", 0);
+            ed.putInt("native_tasbih_bead_style", Math.abs(v != null ? v : 0) % 6);
         }
-        if (call.hasOption("jewelOnLeft")) {
+        if (hasCallKey(call, "jewelOnLeft")) {
             ed.putBoolean("jewel_on_left", Boolean.TRUE.equals(call.getBoolean("jewelOnLeft", false)));
         }
-        if (call.hasOption("jewelYRatio")) {
-            float yr = call.getFloat("jewelYRatio", 0.72f);
+        if (hasCallKey(call, "jewelYRatio")) {
+            Float yrObj = call.getFloat("jewelYRatio", 0.72f);
+            float yr = yrObj != null ? yrObj : 0.72f;
             ed.putFloat("jewel_y_ratio", Math.max(0.08f, Math.min(0.88f, yr)));
         }
-        if (call.hasOption("darkMode")) {
+        if (hasCallKey(call, "darkMode")) {
             ed.putBoolean("native_theme_dark", Boolean.TRUE.equals(call.getBoolean("darkMode", false)));
         }
         ed.commit();

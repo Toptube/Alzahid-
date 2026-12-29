@@ -4,19 +4,26 @@ on:
   workflow_dispatch:
     inputs:
       live_app_url:
-        description: 'Optional permanent HTTPS domain (e.g. https://alzahid.com) for instant live updates inside APK'
+        description: 'Optional permanent HTTPS domain (e.g. https://alzahed.ai.studio) for instant live updates inside APK'
         required: false
         default: ''
+      export_keystore:
+        description: '⚠️ سري (مرة واحدة فقط): تصدير مفتاح التوقيع الحالي كـ base64 artifact باسم signing-keystore-export لحفظه في ANDROID_KEYSTORE_BASE64 — يجب حذفه فوراً بعد التنزيل!'
+        type: boolean
+        required: false
+        default: false
   push:
     branches:
       - main
     paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'capacitor.config.json'
       - 'scripts/prepare-android-apk.mjs'
       - 'scripts/android-version.mjs'
-      - 'capacitor.config.json'
-      - 'public/pwa-192x192.png'
-      - 'public/pwa-512x512.png'
-      - 'public/icon-512-maskable.png'
+      - 'scripts/ensure-android-project.mjs'
       - '.github/workflows/build-android-apk.yml'
 
 permissions:
@@ -35,16 +42,76 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: Setup Java 21 (for Android Gradle)
+      - name: Setup Java 21 (for Android Gradle & keytool)
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Restore persistent Android signing key (enables in-place updates without uninstalling)
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: alzahid-android-signing-key-v1
+
+      - name: Verify persistent Android signing key (fail-closed — never silently generate a new key)
+        run: |
+          mkdir -p ~/.android
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | tr -d '\r\n ' | base64 --decode > ~/.android/debug.keystore
+            echo "Loaded permanent release keystore from GitHub Secrets (ANDROID_KEYSTORE_BASE64)."
+          elif [ -f ~/.android/debug.keystore ]; then
+            echo "Reusing cached persistent Al-Zahid signing keystore (alzahid-android-signing-key-v1)."
+          else
+            echo "::error::مفتاح التوقيع مش موجود — ضيف ANDROID_KEYSTORE_BASE64 قبل البناء، وإلا التحديث هيكسر كل المستخدمين"
+            echo "### ❌ تم إيقاف البناء لحماية المستخدمين" >> "$GITHUB_STEP_SUMMARY"
+            echo "مفتاح التوقيع مش موجود — ضيف \`ANDROID_KEYSTORE_BASE64\` في GitHub Secrets قبل البناء، وإلا التحديث هيكسر كل المستخدمين ويضطرهم لمسح التطبيق وإعادة تثبيته." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" || true)
+          if [ -z "$SHA256" ]; then
+            echo "::error::تعذّر قراءة شهادة التوقيع من ~/.android/debug.keystore — تأكد من سلامة ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+          echo "Signing certificate $SHA256"
+          echo "Signing certificate \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 غير مضبوط بعد! المفتاح حالياً في Actions Cache فقط (يُحذف بعد 7 أيام خمول). شغّل هذا الـworkflow يدوياً بـ export_keystore=true الآن لحفظ المفتاح فوراً في Secrets."
+          fi
+
+      - name: Prepare one-time confidential keystore export (workflow_dispatch export_keystore=true)
+        if: github.event_name == 'workflow_dispatch' && inputs.export_keystore == true
+        run: |
+          mkdir -p keystore-export
+          # Never print the base64 key to logs — write strictly to artifact file
+          base64 -w 0 ~/.android/debug.keystore > keystore-export/ANDROID_KEYSTORE_BASE64.txt
+          SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" || true)
+          cat <<EOF > keystore-export/README-CONFIDENTIAL-DELETE-NOW.txt
+          ⚠️ ملف سري للغاية — مفتاح توقيع تطبيق موسوعة الزاهد (Android)
+          ================================================================
+          $SHA256
+
+          1. انسخ محتوى ANDROID_KEYSTORE_BASE64.txt كاملاً (سطر واحد بدون مسافات).
+          2. أضفه في GitHub: Settings -> Secrets and variables -> Actions -> New repository secret
+             الاسم: ANDROID_KEYSTORE_BASE64
+          3. احذف الـ artifact المسمى signing-keystore-export فوراً من صفحة GitHub Actions run!
+          4. احذف النسخة المحمّلة من جهازك بعد التأكد من نجاح أول بناء باستخدام الـ Secret.
+          EOF
+          echo "### ⚠️ تم تجهيز تصدير مفتاح التوقيع السري (signing-keystore-export)" >> "$GITHUB_STEP_SUMMARY"
+          echo "**تحذير أمني:** هذا الـartifact سري وممنوع يفضل مرفوع — نزّله الآن، احفظ محتوى \`ANDROID_KEYSTORE_BASE64.txt\` في Repository Secret باسم \`ANDROID_KEYSTORE_BASE64\`، ثم احذف الـartifact فوراً من صفحة التشغيل." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload one-time confidential signing-keystore-export artifact (DELETE IMMEDIATELY AFTER SAVING!)
+        if: github.event_name == 'workflow_dispatch' && inputs.export_keystore == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: signing-keystore-export
+          path: keystore-export/
+          retention-days: 1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
 
       - name: Verify pre-installed Android SDK & accept licenses
         run: |
@@ -91,44 +158,35 @@ jobs:
           LIVE_APP_URL: ${{ github.event.inputs.live_app_url || vars.LIVE_APP_URL }}
         run: npm run android:sync
 
-      - name: Restore persistent Android signing key (enables in-place updates without uninstalling)
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: alzahid-android-signing-key-v1
-
-      - name: Ensure persistent Android signing key exists
-        run: |
-          mkdir -p ~/.android
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > ~/.android/debug.keystore
-            echo "Loaded permanent release keystore from GitHub Secrets (ANDROID_KEYSTORE_BASE64)."
-          elif [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkey -v \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Al-Zahid Encyclopedia,O=Al-Zahid,C=EG"
-            echo "Created persistent Al-Zahid signing keystore for all future in-place updates."
-          else
-            echo "Reusing cached persistent Al-Zahid signing keystore."
-          fi
-          SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" || true)
-          echo "Signing certificate $SHA256"
-          echo "Signing certificate \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
-          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; using GitHub Actions cache for signing key persistence. Set ANDROID_KEYSTORE_BASE64 once in repo Secrets to guarantee zero signing-key drift even after 7-day cache expiry."
-          fi
-
       - name: Build installable Android APK
+        id: gradle_build
+        continue-on-error: true
         working-directory: android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace --info 2>&1 | tee gradle.log
+
+      - name: Upload Gradle build logs (always, even on failure)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-gradle-logs-${{ github.run_number }}
+          path: |
+            android/gradle.log
+            android/app/build/outputs/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify Gradle APK build succeeded
+        if: steps.gradle_build.outcome != 'success'
+        run: |
+          echo "::error::فشل بناء Gradle — راجع ملف gradle.log في الـartifact (android-gradle-logs-${{ github.run_number }})."
+          echo "### ❌ فشل خطوة Gradle — آخر 80 سطر من gradle.log" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          (tail -n 80 android/gradle.log 2>/dev/null || echo "gradle.log not found") >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Prepare APK output
         run: |
