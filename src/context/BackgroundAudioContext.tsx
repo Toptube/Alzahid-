@@ -15,12 +15,8 @@ import {
   releaseAudioOwner,
 } from '../lib/globalAudioCoordinator';
 import { QURAN_SURAHS } from '../data/quranSurahRegistry';
-import {
-  cacheAudioUrlInBackground,
-  getCachedAudioObjectUrl,
-  updateQuranMediaSession,
-} from '../lib/quranOfflineService';
 import { isDataSaverEnabled } from '../lib/dataSaverService';
+import { scheduleUnifiedPrefsNativeSync } from '../lib/unifiedPrefsMap';
 
 export interface BackgroundQuranTrack {
   surahNumber: number;
@@ -137,10 +133,16 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
 
   useEffect(() => {
     trackRef.current = track;
+    if (track?.surahNumber) {
+      scheduleUnifiedPrefsNativeSync({ mushafSurah: track.surahNumber });
+    }
   }, [track]);
 
   useEffect(() => {
     radioTrackRef.current = radioTrack;
+    if (radioTrack?.stationId) {
+      scheduleUnifiedPrefsNativeSync({ radioStationId: radioTrack.stationId });
+    }
   }, [radioTrack]);
 
   useEffect(() => {
@@ -228,6 +230,7 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     let matchedUrl = candidates[0];
 
     if (isOffline) {
+      const { getCachedAudioObjectUrl } = await import('../lib/quranOfflineService');
       let cachedBlob: string | null = null;
       for (const candidateUrl of candidates) {
         const hit = await getCachedAudioObjectUrl(candidateUrl);
@@ -256,7 +259,9 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
       setIsPlaying(true);
       setIsLoading(false);
       if (!isOffline && !isDataSaverEnabled()) {
-        void cacheAudioUrlInBackground(matchedUrl);
+        void import('../lib/quranOfflineService').then((m) =>
+          m.cacheAudioUrlInBackground(matchedUrl)
+        );
       }
     } catch {
       // Fallback to next candidate if primary fails (only when online)
@@ -406,59 +411,65 @@ export const BackgroundAudioProvider: React.FC<{ children: React.ReactNode }> = 
     setSleepTimerMode('off');
     sleepModeRef.current = 'off';
     setSleepRemainingSec(null);
-    updateQuranMediaSession({
-      title: 'الزاهد | القرآن الكريم',
-      artist: 'موسوعة الزاهد',
-      album: 'المصحف الصوتي',
-      playbackState: 'none',
-    });
+    void import('../lib/quranOfflineService').then((m) =>
+      m.updateQuranMediaSession({
+        title: 'الزاهد | القرآن الكريم',
+        artist: 'موسوعة الزاهد',
+        album: 'المصحف الصوتي',
+        playbackState: 'none',
+      })
+    );
   }, []);
 
   // Keep OS Lock-Screen & Notification Center Media Session in sync!
   useEffect(() => {
     if (track) {
       const surahMeta = QURAN_SURAHS.find((s) => s.number === track.surahNumber) || QURAN_SURAHS[0];
-      updateQuranMediaSession({
-        title: `سورة ${surahMeta.nameAr} — Surah ${surahMeta.nameEn}`,
-        artist: track.reciterNameAr,
-        album: 'المصحف الصوتي المتواصل · الزاهد',
-        playbackState: isPlaying ? 'playing' : 'paused',
-        onPlay: () => {
-          const audio = audioRef.current;
-          if (audio) {
-            audio.play().then(() => setIsPlaying(true)).catch(() => {});
-          }
-        },
-        onPause: () => {
-          audioRef.current?.pause();
-          setIsPlaying(false);
-        },
-        onStop: stopAndClose,
-        onPreviousTrack: playPrevSurah,
-        onNextTrack: playNextSurah,
-      });
+      void import('../lib/quranOfflineService').then((m) =>
+        m.updateQuranMediaSession({
+          title: `سورة ${surahMeta.nameAr} — Surah ${surahMeta.nameEn}`,
+          artist: track.reciterNameAr,
+          album: 'المصحف الصوتي المتواصل · الزاهد',
+          playbackState: isPlaying ? 'playing' : 'paused',
+          onPlay: () => {
+            const audio = audioRef.current;
+            if (audio) {
+              audio.play().then(() => setIsPlaying(true)).catch(() => {});
+            }
+          },
+          onPause: () => {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+          },
+          onStop: stopAndClose,
+          onPreviousTrack: playPrevSurah,
+          onNextTrack: playNextSurah,
+        })
+      );
       return;
     }
     if (radioTrack) {
-      updateQuranMediaSession({
-        title: radioTrack.nameAr,
-        artist: radioTrack.subtitleAr || 'إذاعة القرآن المباشرة · الزاهد',
-        album: 'راديو الزاهد الإسلامي',
-        playbackState: isPlaying ? 'playing' : 'paused',
-        onPlay: () => {
-          const audio = audioRef.current;
-          if (audio) {
-            audio.play().then(() => setIsPlaying(true)).catch(() => {});
-          }
-        },
-        onPause: () => {
-          audioRef.current?.pause();
-          setIsPlaying(false);
-        },
-        onStop: stopAndClose,
-        onPreviousTrack: radioTrack.onPrevTrack,
-        onNextTrack: radioTrack.onNextTrack,
-      });
+      void import('../lib/quranOfflineService').then((m) =>
+        m.updateQuranMediaSession({
+          title: radioTrack.nameAr,
+          artist: radioTrack.subtitleAr || 'إذاعة القرآن المباشرة · الزاهد',
+          album: 'راديو الزاهد الإسلامي',
+          playbackState: isPlaying ? 'playing' : 'paused',
+          onPlay: () => {
+            const audio = audioRef.current;
+            if (audio) {
+              audio.play().then(() => setIsPlaying(true)).catch(() => {});
+            }
+          },
+          onPause: () => {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+          },
+          onStop: stopAndClose,
+          onPreviousTrack: radioTrack.onPrevTrack,
+          onNextTrack: radioTrack.onNextTrack,
+        })
+      );
     }
   }, [track, radioTrack, isPlaying, playNextSurah, playPrevSurah, stopAndClose]);
 

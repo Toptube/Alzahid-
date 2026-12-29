@@ -9,11 +9,9 @@
  */
 
 import {
-  applyNativeLiveWebUpdate,
-  getActiveNativeOtaInfo,
   isNativeAndroidApk,
-  restartNativeAndroidApp,
-} from './nativeAndroidAdhanBridge';
+  loadNativeAndroidBridge,
+} from './nativeAndroidRuntime';
 
 declare const __APP_BUILD_ID__: string | undefined;
 
@@ -205,7 +203,8 @@ async function checkRemoteManifestUpdate(): Promise<void> {
             ? data.apkUrl.trim()
             : 'https://github.com/Toptube/Alzahid-/releases/download/android-latest/Al-Zahid-Android.apk';
 
-        const nativeInfo = await getActiveNativeOtaInfo();
+        const bridge = await loadNativeAndroidBridge();
+        const nativeInfo = bridge ? await bridge.getActiveNativeOtaInfo() : null;
         const installedVc = nativeInfo?.nativeVersionCode || 0;
 
         // If native Java features (e.g. Floating Jewel / Floating Mushaf) require a newer APK,
@@ -463,9 +462,10 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
     if (pendingNativeApkUpdate) {
       return 'native_apk_required';
     }
-    if (pendingNativeOta) {
+    const bridge = await loadNativeAndroidBridge();
+    if (pendingNativeOta && bridge) {
       const target = pendingNativeOta;
-      const res = await applyNativeLiveWebUpdate(target.bundleUrl, target.buildId);
+      const res = await bridge.applyNativeLiveWebUpdate(target.bundleUrl, target.buildId);
       if (res.ok) {
         pendingNativeOta = null;
         updateAvailable = false;
@@ -473,7 +473,7 @@ export async function forceRefreshAndClearAppCache(): Promise<SafeRefreshResult>
         return 'reloading';
       }
     }
-    const restarted = await restartNativeAndroidApp();
+    const restarted = bridge ? await bridge.restartNativeAndroidApp() : false;
     if (restarted) return 'reloading';
     window.location.reload();
     return 'reloading';

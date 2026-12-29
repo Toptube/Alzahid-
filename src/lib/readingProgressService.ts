@@ -1,14 +1,9 @@
 import {
-  collection,
-  doc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  where,
-} from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from './firebase';
+  isFirebaseCoreLoaded,
+  loadFirebaseCore,
+  loadFirebaseFirestore,
+  OperationType,
+} from './firebaseLazy';
 
 export interface ReadingProgressItem {
   sectionId: string;
@@ -101,51 +96,53 @@ export function subscribeReadingProgress(cb: ProgressListener): () => void {
 
 function scheduleCloudWrite(item: ReadingProgressItem): void {
   if (typeof window === 'undefined') return;
-  const user = auth.currentUser;
-  if (!user || !user.uid || !user.emailVerified) return;
-
-  const sig = `${user.uid}|${item.sectionId}|${item.routePath}|${item.itemId || ''}|${item.titleAr}`;
-  if (lastCloudSignature.get(item.sectionId) === sig) return;
+  if (!isFirebaseCoreLoaded()) return;
 
   const existingTimer = pendingTimers.get(item.sectionId);
   if (existingTimer) window.clearTimeout(existingTimer);
 
   const timerId = window.setTimeout(() => {
     pendingTimers.delete(item.sectionId);
-    const activeUser = auth.currentUser;
-    if (!activeUser || !activeUser.uid || !activeUser.emailVerified) return;
+    void (async () => {
+      const [{ auth, db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+      const activeUser = auth.currentUser;
+      if (!activeUser || !activeUser.uid || !activeUser.emailVerified) return;
 
-    const uid = activeUser.uid;
-    const docId = sanitizeId(item.sectionId);
-    const path = `users/${uid}/reading_progress/${docId}`;
-    const payload: Record<string, unknown> = {
-      id: docId,
-      ownerId: uid,
-      sectionId: docId,
-      titleAr: clampStr(item.titleAr, 200) || docId,
-      titleEn: clampStr(item.titleEn, 200) || docId,
-      subtitleAr: clampStr(item.subtitleAr, 200),
-      subtitleEn: clampStr(item.subtitleEn, 200),
-      routePath: clampStr(item.routePath, 240) || '/',
-      updatedAtMs: item.updatedAtMs,
-      updatedAt: serverTimestamp(),
-    };
-    if (item.itemId) {
-      payload.itemId = clampStr(item.itemId, 120);
-    }
+      const sig = `${activeUser.uid}|${item.sectionId}|${item.routePath}|${item.itemId || ''}|${item.titleAr}`;
+      if (lastCloudSignature.get(item.sectionId) === sig) return;
 
-    lastCloudSignature.set(item.sectionId, sig);
-    void setDoc(doc(db, 'users', uid, 'reading_progress', docId), payload, { merge: false }).catch(
-      (err) => {
+      const uid = activeUser.uid;
+      const docId = sanitizeId(item.sectionId);
+      const path = `users/${uid}/reading_progress/${docId}`;
+      const payload: Record<string, unknown> = {
+        id: docId,
+        ownerId: uid,
+        sectionId: docId,
+        titleAr: clampStr(item.titleAr, 200) || docId,
+        titleEn: clampStr(item.titleEn, 200) || docId,
+        subtitleAr: clampStr(item.subtitleAr, 200),
+        subtitleEn: clampStr(item.subtitleEn, 200),
+        routePath: clampStr(item.routePath, 240) || '/',
+        updatedAtMs: item.updatedAtMs,
+        updatedAt: serverTimestamp(),
+      };
+      if (item.itemId) {
+        payload.itemId = clampStr(item.itemId, 120);
+      }
+
+      lastCloudSignature.set(item.sectionId, sig);
+      try {
+        await setDoc(doc(db, 'users', uid, 'reading_progress', docId), payload, { merge: false });
+      } catch (err) {
         lastCloudSignature.delete(item.sectionId);
-        // Log structured Firestore error without crashing user navigation
         try {
           handleFirestoreError(err, OperationType.WRITE, path);
         } catch {
           // already logged by handleFirestoreError
         }
       }
-    );
+    })();
   }, 1200);
 
   pendingTimers.set(item.sectionId, timerId);
@@ -187,7 +184,10 @@ export function recordReadingProgress(
  * Merges Firestore progress with local progress (newest timestamp wins).
  */
 export async function syncReadingProgressFromCloud(uid: string): Promise<void> {
-  if (!uid || !auth.currentUser?.emailVerified) return;
+  if (!uid) return;
+  const [{ auth, db, handleFirestoreError }, { collection, getDocs, limit, query, where }] =
+    await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+  if (!auth.currentUser?.emailVerified) return;
   const colPath = `users/${uid}/reading_progress`;
   try {
     const q = query(
@@ -227,7 +227,6 @@ export async function syncReadingProgressFromCloud(uid: string): Promise<void> {
       notifySubscribers();
     }
 
-    // Push up to 5 newest local-only items to cloud so cross-device resume works immediately
     const cloudIds = new Set(snap.docs.map((d) => d.id));
     const localOnly = Object.values(localMap)
       .filter((item) => !cloudIds.has(item.sectionId))

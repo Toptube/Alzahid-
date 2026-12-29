@@ -28,10 +28,58 @@ import {
 } from './lib/globalAudioCoordinator';
 import { stopOfflineSpeech } from './lib/offlineSpeechService';
 import { HomePage } from './pages/HomePage';
-import {
-  getNativeAuthBridgeParams,
-  NativeAuthBridgePage,
-} from './components/account/NativeAuthBridgePage';
+interface NativeBridgeParams {
+  platform: 'android' | 'desktop';
+  nonce: string;
+  port?: number;
+}
+
+function getNativeAuthBridgeParams(): NativeBridgeParams | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const search = new URLSearchParams(window.location.search);
+    const platform = search.get('native_auth');
+    if (platform === 'android' || platform === 'desktop') {
+      const nonce = (search.get('nonce') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      const rawPort = Number(search.get('port') || '0');
+      const port =
+        platform === 'desktop' && Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535
+          ? rawPort
+          : undefined;
+      return { platform, nonce, port };
+    }
+
+    const saved = sessionStorage.getItem('zahed_native_auth_bridge_params_v3');
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<NativeBridgeParams & { redirectPending?: boolean; savedAt?: number }>;
+      const fresh = typeof parsed.savedAt === 'number' && Date.now() - parsed.savedAt < 5 * 60 * 1000;
+      if (
+        fresh &&
+        parsed.redirectPending === true &&
+        (parsed.platform === 'android' || parsed.platform === 'desktop')
+      ) {
+        return {
+          platform: parsed.platform,
+          nonce: typeof parsed.nonce === 'string' ? parsed.nonce : '',
+          port:
+            typeof parsed.port === 'number' && parsed.port >= 1024 && parsed.port <= 65535
+              ? parsed.port
+              : undefined,
+        };
+      }
+      sessionStorage.removeItem('zahed_native_auth_bridge_params_v3');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+const NativeAuthBridgePage = lazyWithRetry(() =>
+  import('./components/account/NativeAuthBridgePage').then((m) => ({
+    default: m.NativeAuthBridgePage,
+  }))
+);
 
 const EncyclopediaLandingPage = lazyWithRetry(() =>
   import('./pages/EncyclopediaLandingPage').then((m) => ({ default: m.EncyclopediaLandingPage }))
@@ -286,19 +334,85 @@ const AppRouter: React.FC = () => {
 };
 
 const DeferredBootModals: React.FC = () => {
-  const [ready, setReady] = useState(false);
+  const { user } = useAuth();
+  const [schedulerReady, setSchedulerReady] = useState(false);
+  const [founderReady, setFounderReady] = useState(false);
+  const [welcomeReady, setWelcomeReady] = useState(false);
+
   useEffect(() => {
-    const t = window.setTimeout(() => setReady(true), 450);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!ready) return null;
+    const schedulerTimer = window.setTimeout(() => setSchedulerReady(true), 4000);
+
+    let founderSeen = false;
+    try {
+      founderSeen =
+        localStorage.getItem('zahed_founder_letter_seen_v3') === '1' ||
+        sessionStorage.getItem('zahed_founder_letter_seen_v2') === '1';
+    } catch {
+      founderSeen = true;
+    }
+    const founderTimer = !founderSeen
+      ? window.setTimeout(() => setFounderReady(true), 3500)
+      : null;
+
+    let founderReplayed = false;
+    const onOpenFounder = () => {
+      if (founderReplayed) return;
+      setFounderReady((already) => {
+        if (!already) {
+          founderReplayed = true;
+          window.setTimeout(() => {
+            window.dispatchEvent(new Event('zahed:open-founder-letter'));
+            founderReplayed = false;
+          }, 420);
+        }
+        return true;
+      });
+    };
+
+    let welcomeReplayed = false;
+    const onOpenWelcome = () => {
+      if (welcomeReplayed) return;
+      setWelcomeReady((already) => {
+        if (!already) {
+          welcomeReplayed = true;
+          window.setTimeout(() => {
+            window.dispatchEvent(new Event('zahed:open-welcome-auth'));
+            welcomeReplayed = false;
+          }, 420);
+        }
+        return true;
+      });
+    };
+
+    const onFounderClosed = () => {
+      setWelcomeReady(true);
+    };
+
+    const welcomeTimer = !user
+      ? window.setTimeout(() => setWelcomeReady(true), 120_000)
+      : null;
+
+    window.addEventListener('zahed:open-founder-letter', onOpenFounder);
+    window.addEventListener('zahed:open-welcome-auth', onOpenWelcome);
+    window.addEventListener('zahed:founder-modal-closed', onFounderClosed);
+
+    return () => {
+      window.clearTimeout(schedulerTimer);
+      if (founderTimer !== null) window.clearTimeout(founderTimer);
+      if (welcomeTimer !== null) window.clearTimeout(welcomeTimer);
+      window.removeEventListener('zahed:open-founder-letter', onOpenFounder);
+      window.removeEventListener('zahed:open-welcome-auth', onOpenWelcome);
+      window.removeEventListener('zahed:founder-modal-closed', onFounderClosed);
+    };
+  }, [user]);
+
   return (
     <SilentWidgetBoundary widgetName="BootModals">
       <Suspense fallback={null}>
-        <WorshipBackgroundScheduler />
-        <FcmNotificationsManager />
-        <FounderMessageModal />
-        <WelcomeAuthModal />
+        {schedulerReady && <WorshipBackgroundScheduler />}
+        {Boolean(user?.uid) && <FcmNotificationsManager />}
+        {founderReady && <FounderMessageModal />}
+        {welcomeReady && <WelcomeAuthModal />}
       </Suspense>
     </SilentWidgetBoundary>
   );
@@ -309,7 +423,9 @@ export default function App() {
   if (nativeAuthBridge) {
     return (
       <ErrorBoundary>
-        <NativeAuthBridgePage params={nativeAuthBridge} />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <NativeAuthBridgePage params={nativeAuthBridge} />
+        </Suspense>
       </ErrorBoundary>
     );
   }

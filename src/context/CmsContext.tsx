@@ -7,28 +7,16 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  type Timestamp,
-} from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { OFFICIAL_LOGO_SRC } from '../components/BrandMark';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
-  compressAndUploadCmsMedia,
-  deleteFirebaseStorageUrlIfPossible,
-} from '../lib/imageCompressor';
+  hasPotentialFirebaseSession,
+  isFirebaseCoreLoaded,
+  loadFirebaseCore,
+  loadFirebaseFirestore,
+  OperationType,
+} from '../lib/firebaseLazy';
 import {
   detectDeviceType,
   getAgeGroupFromBirthDate,
@@ -69,10 +57,10 @@ export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   olive: '#68734b',
   dayCanvas: '#f4efe4',
   nightCanvas: '#102a3a',
-  fontDisplayAr: '"Amiri", Georgia, serif',
-  fontBodyAr: '"IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif',
-  fontDisplayEn: '"Cormorant Garamond", Georgia, serif',
-  fontBodyEn: '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
+  fontDisplayAr: '"Amiri", "Cairo", Georgia, serif',
+  fontBodyAr: '"Cairo", system-ui, -apple-system, sans-serif',
+  fontDisplayEn: '"Cairo", system-ui, -apple-system, sans-serif',
+  fontBodyEn: '"Cairo", system-ui, -apple-system, sans-serif',
   logoUrl: OFFICIAL_LOGO_SRC,
   logoMediaId: '',
   preserveOriginalLogo: true,
@@ -307,7 +295,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const canReadAllCms = isStaffEditor || isStaffReviewer;
 
   const initialSnap = useMemo(() => loadCachedCmsSnapshot(), []);
-  const [cmsLoading, setCmsLoading] = useState(!initialSnap);
+  const [cmsLoading, setCmsLoading] = useState(false);
   const [settings, setSettings] = useState<CmsSiteSettings>(
     initialSnap?.settings || DEFAULT_CMS_SETTINGS
   );
@@ -329,7 +317,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (directBg) {
       setResolvedHeroManifestoBgUrl(directBg);
     } else if (bgMediaId) {
-      getDoc(doc(db, 'cms_media', bgMediaId))
+      void Promise.all([loadFirebaseCore(), loadFirebaseFirestore()])
+        .then(([{ db }, { doc, getDoc }]) => getDoc(doc(db, 'cms_media', bgMediaId)))
         .then((snap) => {
           if (cancelled) return;
           if (snap.exists()) {
@@ -349,7 +338,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const directLogo = settings.theme.logoUrl?.trim() || '';
     const logoMediaId = settings.theme.logoMediaId?.trim() || '';
     if (logoMediaId && (!directLogo || directLogo === OFFICIAL_LOGO_SRC)) {
-      getDoc(doc(db, 'cms_media', logoMediaId))
+      void Promise.all([loadFirebaseCore(), loadFirebaseFirestore()])
+        .then(([{ db }, { doc, getDoc }]) => getDoc(doc(db, 'cms_media', logoMediaId)))
         .then((snap) => {
           if (cancelled) return;
           if (snap.exists()) {
@@ -436,6 +426,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let latestSettings: CmsSiteSettings | null = null;
     let latestPages: CmsPageRecord[] | null = null;
     try {
+      const [{ db }, { collection, doc, getDoc, getDocs, limit, query, where }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
       // 1. Site settings
       try {
         const settingsSnap = await getDoc(doc(db, 'cms_settings', 'site'));
@@ -563,16 +555,24 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    refreshPublicCms();
-    const onOnline = () => {
+    // Only pull remote CMS Firestore docs when user is signed in, has a saved session, or Firebase is already active
+    const shouldSyncRemote = Boolean(user) || hasPotentialFirebaseSession() || isFirebaseCoreLoaded();
+    if (shouldSyncRemote) {
       void refreshPublicCms();
+    }
+    const onOnline = () => {
+      if (Boolean(user) || isFirebaseCoreLoaded()) {
+        void refreshPublicCms();
+      }
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [refreshPublicCms]);
+  }, [refreshPublicCms, user]);
 
   const loadStaffCmsData = useCallback(async () => {
     if (!canReadAllCms) return;
+    const [{ db, handleFirestoreError }, { collection, getDocs, limit, orderBy, query }] =
+      await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
     try {
       const [pagesSnap, mediaSnap, revSnap] = await Promise.all([
         getDocs(query(collection(db, 'cms_pages'), limit(100))),
@@ -640,6 +640,11 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const flushAnalytics = useCallback(async () => {
     if (!authReady || !user || !isVerified) return;
     if (pendingViewsRef.current === 0 && pendingClicksRef.current === 0) return;
+
+    const [{ db }, { doc, getDoc, serverTimestamp, setDoc, updateDoc }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseFirestore(),
+    ]);
 
     const dateKey = new Date().toISOString().slice(0, 10);
     const sessionId = `sess_${user.uid.slice(0, 20)}_${dateKey.replace(/-/g, '')}`;
@@ -755,6 +760,10 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const writeRevision = useCallback(
     async (targetType: 'page' | 'settings', targetId: string, label: string, snapshotObj: unknown) => {
       if (!user || !user.email || !isStaffEditor) return;
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const revId = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const revPath = `cms_revisions/${revId}`;
       try {
@@ -778,9 +787,12 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveSiteSettings = useCallback(
     async (next: CmsSiteSettings, revisionLabel: string) => {
       if (!user || !user.email || !isStaffEditor) return;
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const docPath = 'cms_settings/site';
       try {
-        // Snapshot previous settings for Undo/Rollback
         await writeRevision('settings', 'site', revisionLabel, settings);
 
         await setDoc(doc(db, 'cms_settings', 'site'), {
@@ -815,8 +827,9 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveCmsPage = useCallback(
     async (page: CmsPageRecord, revisionLabel: string) => {
       if (!user || !user.email || !isStaffEditor) return;
+      const [{ db, handleFirestoreError }, { doc, getDoc, serverTimestamp, setDoc, updateDoc }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
 
-      // Guard: rightsStatus === 'needs_permission' can NEVER be published
       const safeStatus: ContentStatus =
         page.status === 'published' && page.rightsStatus === 'needs_permission'
           ? 'draft'
@@ -906,6 +919,9 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const reviewCmsPage = useCallback(
     async (pageId: string, decision: 'approved' | 'rejected', notes: string) => {
       if (!user || !isStaffReviewer) return;
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] = await Promise.all(
+        [loadFirebaseCore(), loadFirebaseFirestore()]
+      );
       const docPath = `cms_pages/${pageId}`;
       try {
         await updateDoc(doc(db, 'cms_pages', pageId), {
@@ -931,6 +947,10 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCmsPage = useCallback(
     async (pageId: string) => {
       if (!isSuperAdmin) return;
+      const [{ db, handleFirestoreError }, { deleteDoc, doc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const docPath = `cms_pages/${pageId}`;
       try {
         await deleteDoc(doc(db, 'cms_pages', pageId));
@@ -969,6 +989,15 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user || !user.email || !isStaffEditor) {
         throw new Error('Unauthorized media upload');
       }
+      const [
+        { db, handleFirestoreError },
+        { doc, serverTimestamp, setDoc },
+        { compressAndUploadCmsMedia },
+      ] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+        import('../lib/imageCompressor'),
+      ]);
       const { url, storageType, stats } = await compressAndUploadCmsMedia(file);
       const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const mediaPath = `cms_media/${mediaId}`;
@@ -1023,6 +1052,15 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteMediaItem = useCallback(
     async (mediaId: string) => {
       if (!isSuperAdmin || !mediaId) return;
+      const [
+        { db, handleFirestoreError },
+        { deleteDoc, doc, getDoc },
+        { deleteFirebaseStorageUrlIfPossible },
+      ] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+        import('../lib/imageCompressor'),
+      ]);
       const docPath = `cms_media/${mediaId}`;
       try {
         const existingSnap = await getDoc(doc(db, 'cms_media', mediaId));

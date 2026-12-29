@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@source not "../scripts";
+@source not "../public";
+@source not "../src/data";
+@source not "../dist";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
@@ -53,12 +57,12 @@
   --date-hijri: #8f5b10;
   --date-gregorian: #166847;
 
-  /* Unified Typography System (Harmonious across all 8 languages) */
-  --font-display-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-scripture-ar: "Amiri", "Scheherazade New", Georgia, serif;
-  --font-body-ar: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-display-en: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-body-en: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  /* Unified Typography System (Self-hosted Cairo & Amiri + UthmanicHafs / Amiri Quran) */
+  --font-display-ar: "Amiri", "Cairo", Georgia, serif;
+  --font-scripture-ar: "Amiri", "Amiri Quran", Georgia, serif;
+  --font-body-ar: "Cairo", system-ui, -apple-system, sans-serif;
+  --font-display-en: "Cairo", system-ui, -apple-system, sans-serif;
+  --font-body-en: "Cairo", system-ui, -apple-system, sans-serif;
 }
 
 .dark {

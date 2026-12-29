@@ -28,10 +28,9 @@ import {
 } from '../../lib/worshipAudioEngine';
 import { refreshExistingWebPushScheduleIfSubscribed } from '../../lib/offlinePrayerScheduleSync';
 import {
-  initNativeAndroidBridgeListeners,
   isNativeAndroidApk,
-  setNativeBackgroundAudioService,
-} from '../../lib/nativeAndroidAdhanBridge';
+  loadNativeAndroidBridge,
+} from '../../lib/nativeAndroidRuntime';
 
 const FIRED_EVENTS_KEY = 'zahed_fired_worship_events_v1';
 
@@ -149,7 +148,9 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       const isArLang = (document.documentElement.lang || 'ar').startsWith('ar');
       void refreshExistingWebPushScheduleIfSubscribed(loc, prefs, isArLang);
       if (isNativeAndroidApk()) {
-        void setNativeBackgroundAudioService(Boolean(prefs.backgroundAudioKeepAlive));
+        void loadNativeAndroidBridge().then((b) =>
+          b?.setNativeBackgroundAudioService(Boolean(prefs.backgroundAudioKeepAlive))
+        );
       }
       if (!userHasInteracted) return;
       if (prefs.backgroundAudioKeepAlive) {
@@ -599,40 +600,46 @@ export const WorshipBackgroundScheduler: React.FC = () => {
       worker = null;
     }
 
-    if (isNativeAndroidApk() && loadWorshipPrefs().backgroundAudioKeepAlive) {
-      void setNativeBackgroundAudioService(true);
-    }
-
     let cleanupNativeBridge: (() => void) | null = null;
-    void initNativeAndroidBridgeListeners({
-      onNotificationTapped: ({ kind, prayerKey, route }) => {
-        if (route) {
-          window.dispatchEvent(new CustomEvent('zahed:native-navigate', { detail: { route } }));
+    if (isNativeAndroidApk()) {
+      void loadNativeAndroidBridge().then((b) => {
+        if (!b) return;
+        if (loadWorshipPrefs().backgroundAudioKeepAlive) {
+          void b.setNativeBackgroundAudioService(true);
         }
-        if (kind === 'adhan' && prayerKey) {
-          triggerAdhanFromNotificationTap(prayerKey);
-        } else if (kind === 'morning_adhkar') {
-          triggerAutomaticAdhkarPlayback('morning');
-        } else if (kind === 'evening_adhkar') {
-          triggerAutomaticAdhkarPlayback('evening');
-        } else if (kind === 'post_prayer_adhkar') {
-          const validKeys: PrayerAlertKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-          const pk = validKeys.includes(prayerKey as PrayerAlertKey)
-            ? (prayerKey as PrayerAlertKey)
-            : 'fajr';
-          triggerAutomaticAdhkarPlayback('after_prayer', pk);
-        }
-      },
-      onNativeRouteRequested: (route) => {
-        window.dispatchEvent(new CustomEvent('zahed:native-navigate', { detail: { route } }));
-      },
-      onAppResumed: () => {
-        warmOfficialTimings();
-        checkSchedule();
-      },
-    }).then((cleanup) => {
-      cleanupNativeBridge = cleanup;
-    });
+        void b
+          .initNativeAndroidBridgeListeners({
+            onNotificationTapped: ({ kind, prayerKey, route }) => {
+              if (route) {
+                window.dispatchEvent(new CustomEvent('zahed:native-navigate', { detail: { route } }));
+              }
+              if (kind === 'adhan' && prayerKey) {
+                triggerAdhanFromNotificationTap(prayerKey);
+              } else if (kind === 'morning_adhkar') {
+                triggerAutomaticAdhkarPlayback('morning');
+              } else if (kind === 'evening_adhkar') {
+                triggerAutomaticAdhkarPlayback('evening');
+              } else if (kind === 'post_prayer_adhkar') {
+                const validKeys: PrayerAlertKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+                const pk = validKeys.includes(prayerKey as PrayerAlertKey)
+                  ? (prayerKey as PrayerAlertKey)
+                  : 'fajr';
+                triggerAutomaticAdhkarPlayback('after_prayer', pk);
+              }
+            },
+            onNativeRouteRequested: (route) => {
+              window.dispatchEvent(new CustomEvent('zahed:native-navigate', { detail: { route } }));
+            },
+            onAppResumed: () => {
+              warmOfficialTimings();
+              checkSchedule();
+            },
+          })
+          .then((cleanup) => {
+            cleanupNativeBridge = cleanup;
+          });
+      });
+    }
 
     // Main-thread fallback ticker (runs alongside or if Worker is blocked)
     const intervalId = window.setInterval(checkSchedule, worker ? 15000 : 1000);

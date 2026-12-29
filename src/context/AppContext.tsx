@@ -1,21 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  type Timestamp,
-} from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 import { TRANSLATIONS, type UITranslations } from '../i18n/translations';
 import { isSupportedLocale, LOCALE_MAP, type AppLocale } from '../i18n/languages';
 import { MULTI_LOCALE_STRINGS, type MultiLocaleShellStrings } from '../i18n/localeStrings';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { loadFirebaseCore, loadFirebaseFirestore, OperationType } from '../lib/firebaseLazy';
+import {
+  hydrateUnifiedPrefsFromNative,
+  scheduleUnifiedPrefsNativeSync,
+} from '../lib/unifiedPrefsMap';
 import {
   applyRouterBasePath,
   buildCleanPath,
@@ -297,7 +289,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [locale, route]);
 
-  // Sync HTML dark class & native PWA theme-color
+  // Sync HTML dark class, native PWA theme-color, and debounced Android unified prefs
   useEffect(() => {
     const html = document.documentElement;
     if (theme === 'dark') {
@@ -314,7 +306,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // ignore
     }
+    scheduleUnifiedPrefsNativeSync({ darkMode: theme === 'dark' });
   }, [theme]);
+
+  // Hydrate unified Web <-> Android prefs once on native app launch
+  useEffect(() => {
+    void hydrateUnifiedPrefsFromNative();
+    const onHydrated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ darkMode?: boolean }>).detail;
+      if (typeof detail?.darkMode === 'boolean') {
+        setThemeState(detail.darkMode ? 'dark' : 'light');
+      }
+    };
+    window.addEventListener('zahed:unified-prefs-hydrated', onHydrated);
+    return () => window.removeEventListener('zahed:unified-prefs-hydrated', onHydrated);
+  }, []);
 
   // Sync reading scale
   useEffect(() => {
@@ -351,70 +357,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const bookmarksPath = `users/${uid}/bookmarks`;
-    const bookmarksQuery = query(
-      collection(db, 'users', uid, 'bookmarks'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
+    let cancelled = false;
+    let unsubBookmarks: (() => void) | null = null;
+    let unsubReminders: (() => void) | null = null;
 
-    const unsubBookmarks = onSnapshot(
-      bookmarksQuery,
-      (snap) => {
-        const list: LocalBookmark[] = snap.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              type: (data.type === 'branch' ? 'branch' : 'encyclopedia') as 'encyclopedia' | 'branch',
-              encyclopediaId: String(data.encyclopediaId || ''),
-              branchId: data.branchId ? String(data.branchId) : undefined,
-              savedAt: formatFirestoreTs(data.createdAt),
-            };
-          })
-          .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-        setCloudBookmarks(list);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, bookmarksPath);
-      }
-    );
+    void (async () => {
+      const [{ db, handleFirestoreError }, { collection, limit, onSnapshot, query, where }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+      if (cancelled) return;
 
-    const remindersPath = `users/${uid}/reminders`;
-    const remindersQuery = query(
-      collection(db, 'users', uid, 'reminders'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
+      const bookmarksPath = `users/${uid}/bookmarks`;
+      const bookmarksQuery = query(
+        collection(db, 'users', uid, 'bookmarks'),
+        where('ownerId', '==', uid),
+        limit(100)
+      );
 
-    const unsubReminders = onSnapshot(
-      remindersQuery,
-      (snap) => {
-        const list: ReminderItem[] = snap.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              title: String(data.title || ''),
-              notes: data.notes ? String(data.notes) : undefined,
-              dueAt: data.dueAt ? String(data.dueAt) : undefined,
-              completed: Boolean(data.completed),
-              encyclopediaId: data.encyclopediaId ? String(data.encyclopediaId) : undefined,
-              createdAt: formatFirestoreTs(data.createdAt),
-              updatedAt: formatFirestoreTs(data.updatedAt),
-            };
-          })
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        setCloudReminders(list);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, remindersPath);
-      }
-    );
+      unsubBookmarks = onSnapshot(
+        bookmarksQuery,
+        (snap) => {
+          const list: LocalBookmark[] = snap.docs
+            .map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                type: (data.type === 'branch' ? 'branch' : 'encyclopedia') as 'encyclopedia' | 'branch',
+                encyclopediaId: String(data.encyclopediaId || ''),
+                branchId: data.branchId ? String(data.branchId) : undefined,
+                savedAt: formatFirestoreTs(data.createdAt),
+              };
+            })
+            .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+          setCloudBookmarks(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, bookmarksPath);
+        }
+      );
+
+      const remindersPath = `users/${uid}/reminders`;
+      const remindersQuery = query(
+        collection(db, 'users', uid, 'reminders'),
+        where('ownerId', '==', uid),
+        limit(100)
+      );
+
+      unsubReminders = onSnapshot(
+        remindersQuery,
+        (snap) => {
+          const list: ReminderItem[] = snap.docs
+            .map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                title: String(data.title || ''),
+                notes: data.notes ? String(data.notes) : undefined,
+                dueAt: data.dueAt ? String(data.dueAt) : undefined,
+                completed: Boolean(data.completed),
+                encyclopediaId: data.encyclopediaId ? String(data.encyclopediaId) : undefined,
+                createdAt: formatFirestoreTs(data.createdAt),
+                updatedAt: formatFirestoreTs(data.updatedAt),
+              };
+            })
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          setCloudReminders(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, remindersPath);
+        }
+      );
+    })();
 
     return () => {
-      unsubBookmarks();
-      unsubReminders();
+      cancelled = true;
+      if (unsubBookmarks) unsubBookmarks();
+      if (unsubReminders) unsubReminders();
     };
   }, [isCloudSynced, uid]);
 
@@ -644,6 +661,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const migrateLocalToCloud = useCallback(async (): Promise<number> => {
     if (!isCloudSynced || !uid) return 0;
+    const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseFirestore(),
+    ]);
     let migrated = 0;
 
     const cloudBookmarkIds = new Set(cloudBookmarks.map((b) => b.id));
@@ -710,6 +731,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const targetId = makeSafeBookmarkId(encyclopediaId, branchId);
 
       if (isCloudSynced && uid) {
+        const [{ db, handleFirestoreError }, { deleteDoc, doc, serverTimestamp, setDoc }] =
+          await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
         const exists = cloudBookmarks.some((b) => b.id === targetId);
         const docPath = `users/${uid}/bookmarks/${targetId}`;
         try {
@@ -752,6 +775,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearBookmarks = useCallback(async () => {
     if (isCloudSynced && uid) {
+      const [{ db, handleFirestoreError }, { deleteDoc, doc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       for (const b of cloudBookmarks) {
         const docPath = `users/${uid}/bookmarks/${b.id}`;
         try {
@@ -778,6 +805,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const remId = `rem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
       if (isCloudSynced && uid) {
+        const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const docPath = `users/${uid}/reminders/${remId}`;
         const payload: Record<string, unknown> = {
           id: remId,
@@ -830,6 +861,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!cleanTitle) return;
 
       if (isCloudSynced && uid) {
+        const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] =
+          await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
         const docPath = `users/${uid}/reminders/${id}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'reminders', id), {
@@ -869,6 +902,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!currentItem) return;
 
       if (isCloudSynced && uid) {
+        const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] =
+          await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
         const docPath = `users/${uid}/reminders/${id}`;
         try {
           await updateDoc(doc(db, 'users', uid, 'reminders', id), {
@@ -895,6 +930,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteReminder = useCallback(
     async (id: string) => {
       if (isCloudSynced && uid) {
+        const [{ db, handleFirestoreError }, { deleteDoc, doc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const docPath = `users/${uid}/reminders/${id}`;
         try {
           await deleteDoc(doc(db, 'users', uid, 'reminders', id));

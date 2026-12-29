@@ -1179,7 +1179,7 @@ export const HomePage: React.FC = () => {
                         {isAr ? scholar.monogramAr : scholar.monogramLatin}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[10px] font-bold text-[var(--zahed-gold)]">
+                        <div className="text-[11px] font-bold text-[#7A5208] dark:text-[#e5c47a]">
                           {String(idx + 1).padStart(2, '0')} · {sui.categories[scholar.primaryCategory]}
                         </div>
                         <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug group-hover:text-[var(--zahed-petrol)] dark:group-hover:text-[var(--zahed-gold)] transition-colors line-clamp-2">
@@ -1187,12 +1187,12 @@ export const HomePage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
+                    <div className="text-[11px] text-[var(--text-muted)] line-clamp-1 pt-1 border-t border-[var(--border-hairline)] flex items-center justify-between gap-1">
                       <span className="truncate">
                         {scholar.volumesCount} {sui.volumesLabel} ·{' '}
                         {scholar.chaptersCount} {sui.chaptersLabel}
                       </span>
-                      <DirArrow className="w-3 h-3 text-[var(--zahed-gold)] shrink-0" />
+                      <DirArrow className="w-3 h-3 text-[#7A5208] dark:text-[#e5c47a] shrink-0" />
                     </div>
                   </button>
                 );

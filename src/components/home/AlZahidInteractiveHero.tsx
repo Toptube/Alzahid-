@@ -370,17 +370,21 @@ const EmbossedMosque3DIcon: React.FC<{ className?: string }> = ({
   return (
     <span className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
       <img
-        src={resolvePublicAssetUrl('assets/icons/mosque-3d-gold.png')}
+        src={resolvePublicAssetUrl('assets/icons/mosque-3d-gold.webp')}
         alt=""
         aria-hidden="true"
+        width={48}
+        height={48}
         loading="eager"
         decoding="async"
         className="hidden dark:block w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.52)]"
       />
       <img
-        src={resolvePublicAssetUrl('assets/icons/mosque-3d-emerald.png')}
+        src={resolvePublicAssetUrl('assets/icons/mosque-3d-emerald.webp')}
         alt=""
         aria-hidden="true"
+        width={48}
+        height={48}
         loading="eager"
         decoding="async"
         className="block dark:hidden w-full h-full object-contain drop-shadow-[0_4px_7px_rgba(20,66,51,0.34)]"

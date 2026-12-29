@@ -1,4 +1,4 @@
-import { setNativeGentleDhikrConfig } from './nativeAndroidAdhanBridge';
+import { isNativeAndroidApk, loadNativeAndroidBridge } from './nativeAndroidRuntime';
 
 export type GentleDhikrInterval = 15 | 30 | 60;
 
@@ -86,7 +86,11 @@ export function saveGentleScreenDhikrPrefs(prefs: GentleScreenDhikrPrefs): void 
   } catch {
     // ignore storage errors
   }
-  void setNativeGentleDhikrConfig(prefs.enabled, prefs.intervalMinutes);
+  if (isNativeAndroidApk()) {
+    void loadNativeAndroidBridge().then((b) =>
+      b?.setNativeGentleDhikrConfig(prefs.enabled, prefs.intervalMinutes)
+    );
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: prefs }));
   }

@@ -38,29 +38,10 @@
         "description": "موسوعة المعرفة الإسلامية بـ ٩ لغات: المصحف الشريف، الراديو الإسلامي المباشر، التفسير، السنة النبوية، حاسبة المواريث والزكاة، اليقين والبراهين، ومكتبة كبار العلماء."
       }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://verses.quran.foundation" crossorigin />
-    <link
-      id="zahed-primary-fonts"
-      href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      crossorigin="anonymous"
-    />
-    <link
-      id="zahed-extra-fonts"
-      href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Dancing+Script:wght@600;700&family=Gulzar&family=Harmattan:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lateef:wght@400;500;600;700;800&family=Mirza:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      crossorigin="anonymous"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Dancing+Script:wght@600;700&family=Gulzar&family=Harmattan:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lateef:wght@400;500;600;700;800&family=Mirza:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
+    <link rel="preload" href="%BASE_URL%fonts/cairo-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="%BASE_URL%fonts/cairo-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="%BASE_URL%fonts/zahed-fonts.css" />
     <script>
       (function () {
         try {
@@ -94,31 +75,6 @@
               }
             },
             true
-          );
-          var activateFontLink = function (fid) {
-            var linkEl = document.getElementById(fid);
-            if (!linkEl) return;
-            if (linkEl.sheet) {
-              linkEl.media = 'all';
-            } else {
-              linkEl.addEventListener(
-                'load',
-                function () {
-                  linkEl.media = 'all';
-                },
-                { once: true }
-              );
-            }
-          };
-          activateFontLink('zahed-primary-fonts');
-          window.addEventListener(
-            'load',
-            function () {
-              window.setTimeout(function () {
-                activateFontLink('zahed-extra-fonts');
-              }, 2500);
-            },
-            { once: true }
           );
           var savedTheme = localStorage.getItem('zahed_theme_v3');
           if (savedTheme === 'light') {

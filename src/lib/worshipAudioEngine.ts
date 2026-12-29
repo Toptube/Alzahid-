@@ -502,7 +502,6 @@ export function preloadHeartPurificationAudio(): void {
   if (typeof window === 'undefined') return;
   Object.values(REAL_BEAD_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
   Object.values(REAL_WATER_DROP_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
-  Object.values(REAL_HEARTBEAT_VOICE_URLS).forEach((url) => void loadDecodedHeartBuffer(url));
 }
 
 /**
@@ -581,29 +580,157 @@ function playSynthTasbihFallback(
     return;
   }
 
-  // Organic double-thump heartbeat (lub-dub)
-  const lubFreq = voiceKey === 'deep' ? 68 : voiceKey === 'gentle' ? 88 : 78;
-  const dubFreq = voiceKey === 'deep' ? 56 : voiceKey === 'gentle' ? 74 : 64;
-  const peak = Math.min(0.55, Math.max(0.28, gainValue * 0.34));
-  const beats = [
-    { offset: 0, startF: lubFreq, endF: 36, amp: peak, dur: 0.14 },
-    { offset: 0.17, startF: dubFreq, endF: 32, amp: peak * 0.78, dur: 0.12 },
-  ];
-  beats.forEach(({ offset, startF, endF, amp, dur }) => {
-    const t = now + offset;
+  // Pure acoustic stethoscope heartbeat (S1 "lub" + S2 "dub")
+  playPureStethoscopeHeartbeat(
+    ctx,
+    voiceKey === 'deep' || voiceKey === 'gentle' ? voiceKey : 'natural',
+    0
+  );
+}
+
+/**
+ * Pure, warm stethoscope-grade acoustic human heartbeat ("lub-dub": S1 + S2).
+ * Uses phase-clean sub-bass sine pitch drops + soft chest-wall harmonic resonance
+ * through a gentle band-limited low-pass/high-pass chain (zero clicks, zero clipping,
+ * zero speaker buzz across desktop, Android, and iOS speakers).
+ */
+function playPureStethoscopeHeartbeat(
+  ctx: AudioContext,
+  voice: HeartbeatVoice = 'natural',
+  tapIndex = 0
+): void {
+  const now = ctx.currentTime + 0.006;
+  const microPitch = 1 + ((((tapIndex * 11) % 5) - 2) * 0.008);
+
+  const cfg =
+    voice === 'deep'
+      ? {
+          lpfHz: 148,
+          masterGain: 0.68,
+          s1Start: 62,
+          s1End: 31,
+          s1BodyStart: 112,
+          s1BodyEnd: 52,
+          s1Dur: 0.155,
+          gap: 0.195,
+          s2Start: 74,
+          s2End: 39,
+          s2BodyStart: 128,
+          s2BodyEnd: 64,
+          s2Dur: 0.115,
+        }
+      : voice === 'gentle'
+        ? {
+            lpfHz: 192,
+            masterGain: 0.5,
+            s1Start: 82,
+            s1End: 43,
+            s1BodyStart: 142,
+            s1BodyEnd: 68,
+            s1Dur: 0.115,
+            gap: 0.165,
+            s2Start: 98,
+            s2End: 54,
+            s2BodyStart: 160,
+            s2BodyEnd: 82,
+            s2Dur: 0.09,
+          }
+        : {
+            lpfHz: 174,
+            masterGain: 0.62,
+            s1Start: 74,
+            s1End: 36,
+            s1BodyStart: 132,
+            s1BodyEnd: 60,
+            s1Dur: 0.135,
+            gap: 0.178,
+            s2Start: 88,
+            s2End: 46,
+            s2BodyStart: 150,
+            s2BodyEnd: 74,
+            s2Dur: 0.1,
+          };
+
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.setValueAtTime(28, now);
+  hp.Q.setValueAtTime(0.7, now);
+
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(cfg.lpfHz, now);
+  lp.Q.setValueAtTime(0.85, now);
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(cfg.masterGain, now);
+
+  hp.connect(lp);
+  lp.connect(master);
+  master.connect(ctx.destination);
+
+  const scheduleThump = (
+    tStart: number,
+    fStart: number,
+    fEnd: number,
+    bodyStart: number,
+    bodyEnd: number,
+    dur: number,
+    amp: number,
+    attack: number
+  ) => {
+    // Primary low cardiac muscle resonance (pure sine)
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const g = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(startF, t);
-    osc.frequency.exponentialRampToValueAtTime(endF, t + dur);
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(amp, t + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  });
+    osc.frequency.setValueAtTime(fStart * microPitch, tStart);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd * microPitch), tStart + dur);
+    g.gain.setValueAtTime(0.0001, tStart);
+    g.gain.linearRampToValueAtTime(amp, tStart + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, tStart + dur);
+    osc.connect(g);
+    g.connect(hp);
+    osc.start(tStart);
+    osc.stop(tStart + dur + 0.015);
+
+    // Subtle warm valve-closure chest overtone (ensures clarity on small phone speakers)
+    const bodyOsc = ctx.createOscillator();
+    const bodyG = ctx.createGain();
+    const bodyDur = dur * 0.62;
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(bodyStart * microPitch, tStart);
+    bodyOsc.frequency.exponentialRampToValueAtTime(Math.max(40, bodyEnd * microPitch), tStart + bodyDur);
+    bodyG.gain.setValueAtTime(0.0001, tStart);
+    bodyG.gain.linearRampToValueAtTime(amp * 0.24, tStart + attack * 0.85);
+    bodyG.gain.exponentialRampToValueAtTime(0.0001, tStart + bodyDur);
+    bodyOsc.connect(bodyG);
+    bodyG.connect(hp);
+    bodyOsc.start(tStart);
+    bodyOsc.stop(tStart + bodyDur + 0.015);
+  };
+
+  // S1 ("Lub") — deeper, slightly longer mitral/tricuspid closure
+  scheduleThump(
+    now,
+    cfg.s1Start,
+    cfg.s1End,
+    cfg.s1BodyStart,
+    cfg.s1BodyEnd,
+    cfg.s1Dur,
+    0.92,
+    0.014
+  );
+
+  // S2 ("Dub") — tighter, gentler aortic/pulmonary closure after systolic pause
+  scheduleThump(
+    now + cfg.gap,
+    cfg.s2Start,
+    cfg.s2End,
+    cfg.s2BodyStart,
+    cfg.s2BodyEnd,
+    cfg.s2Dur,
+    0.66,
+    0.011
+  );
 }
 
 function playDecodedOrFallbackAudio(
@@ -765,26 +892,18 @@ export function playMercyWaterDroplet(
 }
 
 /**
- * Plays 1 of 3 LOUD, COMPLETELY DISTINCT real human lub-dub heartbeat recordings:
- * - natural: crisp medical stethoscope lub-dub (loud phone-speaker chest harmonics)
- * - deep: slow wide resonant chest heartbeat thump (distinct recording)
- * - gentle: warm lively natural heartbeat (distinct recording)
+ * Plays 1 of 3 pure, clean stethoscope-grade acoustic human lub-dub heartbeats:
+ * - natural: balanced clinical stethoscope lub-dub (warm, zero clipping)
+ * - deep: slow resonant chest heartbeat
+ * - gentle: soft serene heartbeat
  */
 export function playOrganicHeartbeat(
   tapIndex = 0,
   voice: HeartbeatVoice = 'natural'
 ): void {
-  const jitter = (((tapIndex * 13) % 5) - 2) * 0.004;
-  const url = REAL_HEARTBEAT_VOICE_URLS[voice] || REAL_HEARTBEAT_VOICE_URLS.natural;
-  if (voice === 'deep') {
-    playDecodedOrFallbackAudio(url, 1.55, 1.0 + jitter, 'heartbeat', voice, 165, 2.8);
-    return;
-  }
-  if (voice === 'gentle') {
-    playDecodedOrFallbackAudio(url, 1.38, 1.0 + jitter, 'heartbeat', voice, 210, 2.2);
-    return;
-  }
-  playDecodedOrFallbackAudio(url, 1.48, 1.0 + jitter, 'heartbeat', voice, 180, 2.5);
+  withRunningAudioContext((ctx) => {
+    playPureStethoscopeHeartbeat(ctx, voice, tapIndex);
+  });
 }
 
 /**

@@ -14,7 +14,6 @@ import {
   type ActiveChildModeState,
   type FamilyInvitePayload,
 } from '../../lib/familyTreeService';
-import { respondToCloudFamilyInvite } from '../../lib/familyTreeCloudService';
 
 const BANNER_COPY: Record<
   AppLocale,
@@ -143,11 +142,14 @@ export const FamilyInviteWelcomeBanner: React.FC = () => {
 
     if (pendingInvite.cloudInviteId) {
       const currentTree = loadFamilyTreeState(undefined, locale);
-      void respondToCloudFamilyInvite({
-        inviteId: pendingInvite.cloudInviteId,
-        decision: 'accepted',
-        currentTreeState: currentTree,
-      });
+      const inviteId = pendingInvite.cloudInviteId;
+      void import('../../lib/familyTreeCloudService').then(({ respondToCloudFamilyInvite }) =>
+        respondToCloudFamilyInvite({
+          inviteId,
+          decision: 'accepted',
+          currentTreeState: currentTree,
+        })
+      );
     }
 
     if (pendingInvite.tier !== 'adult') {

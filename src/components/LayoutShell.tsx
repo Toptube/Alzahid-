@@ -43,8 +43,9 @@ import {
 } from '../lib/appUpdateManager';
 import {
   isNativeAndroidApk,
-  syncAllNativeAndroidWorshipAlerts,
-} from '../lib/nativeAndroidAdhanBridge';
+  loadNativeAndroidBridge,
+} from '../lib/nativeAndroidRuntime';
+import { hasPotentialFirebaseSession } from '../lib/firebaseLazy';
 import {
   getUserDataSaverPref,
   setDataSaverEnabled,
@@ -57,14 +58,8 @@ import { useCms } from '../context/CmsContext';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { pickScholarLoc8, SCHOLARS_SUMMARIES } from '../data/scholarsSummary';
 import { LOCALE_MAP, SUPPORTED_LOCALES, type AppLocale } from '../i18n/languages';
-import { loadWorshipPrefs, playBeadTick } from '../lib/worshipAudioEngine';
 import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 import { loadSavedPrayerLocation } from '../lib/prayerTimesService';
-import {
-  autoMaintainMonthlyPrayerSchedule,
-  subscribeDeviceToPrayerWebPush,
-} from '../lib/offlinePrayerScheduleSync';
-import { syncExistingFcmTokenIfGranted } from '../lib/fcmNotificationService';
 import { BrandMark } from './BrandMark';
 import { EncyclopediaIcon } from './EncyclopediaIcon';
 const ZahedChatbotWidget = lazyWithRetry(
@@ -157,6 +152,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [deferredWidgetsReady, setDeferredWidgetsReady] = useState(false);
   const [rafiqiReady, setRafiqiReady] = useState(false);
+  const [dailyFaithReady, setDailyFaithReady] = useState(false);
+  const [onboardingReady, setOnboardingReady] = useState(() => isNativeAndroidApk());
+  const [quickShareReady, setQuickShareReady] = useState(false);
+  const [guestGateReady, setGuestGateReady] = useState(false);
+  const worshipAudioModRef = useRef<typeof import('../lib/worshipAudioEngine') | null>(null);
   const isOnline = useOnlineStatus();
   const [isRefreshingApp, setIsRefreshingApp] = useState(false);
   const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
@@ -182,15 +182,24 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
   useEffect(() => {
     const unsubLock = subscribeParentLock(setParentLock);
-    // Silently auto-clean expired monthly schedule & keep a single fresh 30-day cache
+    // Silently auto-clean expired monthly schedule & keep a single fresh 30-day cache (deferred well after LCP)
     const timer = window.setTimeout(() => {
-      void autoMaintainMonthlyPrayerSchedule(
-        loadSavedPrayerLocation(),
-        loadWorshipPrefs(),
-        locale === 'ar',
-        false
-      );
-    }, 3000);
+      void Promise.all([
+        import('../lib/offlinePrayerScheduleSync'),
+        import('../lib/worshipAudioEngine'),
+      ])
+        .then(([{ autoMaintainMonthlyPrayerSchedule }, { loadWorshipPrefs }]) =>
+          autoMaintainMonthlyPrayerSchedule(
+            loadSavedPrayerLocation(),
+            loadWorshipPrefs(),
+            locale === 'ar',
+            false
+          )
+        )
+        .catch(() => {
+          // ignore
+        });
+    }, 4800);
     return () => {
       window.clearTimeout(timer);
       unsubLock();
@@ -247,24 +256,37 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     // Automatically re-sync native Android OS alarms OR Web Push + Firestore token on Refresh
     try {
       const savedLoc = loadSavedPrayerLocation();
+      const { loadWorshipPrefs } = await import('../lib/worshipAudioEngine');
       const worshipPrefs = loadWorshipPrefs();
       if (isNativeAndroidApk()) {
-        await Promise.race([
-          syncAllNativeAndroidWorshipAlerts(savedLoc, worshipPrefs, locale === 'ar', {
-            allowPermissionPrompt: false,
-          }),
-          new Promise((resolve) => window.setTimeout(resolve, 2200)),
-        ]);
+        const bridge = await loadNativeAndroidBridge();
+        if (bridge) {
+          await Promise.race([
+            bridge.syncAllNativeAndroidWorshipAlerts(savedLoc, worshipPrefs, locale === 'ar', {
+              allowPermissionPrompt: false,
+            }),
+            new Promise((resolve) => window.setTimeout(resolve, 2200)),
+          ]);
+        }
       } else if (
         typeof window !== 'undefined' &&
         'Notification' in window &&
         Notification.permission === 'granted'
       ) {
+        const tasks: Array<Promise<unknown>> = [
+          import('../lib/offlinePrayerScheduleSync').then(({ subscribeDeviceToPrayerWebPush }) =>
+            subscribeDeviceToPrayerWebPush(savedLoc, worshipPrefs, locale === 'ar')
+          ),
+        ];
+        if (Boolean(user) || hasPotentialFirebaseSession()) {
+          tasks.push(
+            import('../lib/fcmNotificationService').then(({ syncExistingFcmTokenIfGranted }) =>
+              syncExistingFcmTokenIfGranted(locale)
+            )
+          );
+        }
         await Promise.race([
-          Promise.allSettled([
-            subscribeDeviceToPrayerWebPush(savedLoc, worshipPrefs, locale === 'ar'),
-            syncExistingFcmTokenIfGranted(locale),
-          ]),
+          Promise.allSettled(tasks),
           new Promise((resolve) => window.setTimeout(resolve, 2400)),
         ]);
       }
@@ -282,8 +304,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             : 'Downloading update and launching in-app installer...'
         );
         try {
-          const { downloadAndInstallNativeApk } = await import('../lib/nativeAndroidAdhanBridge');
-          const nativeRes = await downloadAndInstallNativeApk(apkInfo.apkUrl);
+          const bridge = await loadNativeAndroidBridge();
+          if (!bridge) throw new Error('bridge_unavailable');
+          const nativeRes = await bridge.downloadAndInstallNativeApk(apkInfo.apkUrl);
           if (nativeRes.ok) {
             setIsRefreshingApp(false);
             setRefreshNotice(
@@ -340,7 +363,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     }
   };
 
-  // Keep lightweight background modals/scheduler deferred by 1.2s; mount heavy Rafiqi ONLY on user tap or explicit event (saves ~2.6MB on startup!)
+  // Defer non-critical floating widgets until first user interaction or 3.2s idle; gate heavy modals strictly on demand!
   useEffect(() => {
     const activateLightweight = () => setDeferredWidgetsReady(true);
     const activateRafiqi = () => {
@@ -361,17 +384,66 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       setDeferredWidgetsReady(true);
       setRafiqiReady(true);
     };
-    const timer = window.setTimeout(activateLightweight, 550);
-    window.addEventListener('zahed:open-permissions-setup', activateLightweight);
-    window.addEventListener('zahed:open-daily-faith', activateLightweight);
+
+    const replaying = new Set<string>();
+    const mountAndReplay = (
+      eventName: string,
+      setter: React.Dispatch<React.SetStateAction<boolean>>,
+      ev: Event
+    ) => {
+      if (replaying.has(eventName)) return;
+      setDeferredWidgetsReady(true);
+      setter((already) => {
+        if (!already) {
+          replaying.add(eventName);
+          const detail = ev instanceof CustomEvent ? ev.detail : undefined;
+          window.setTimeout(() => {
+            window.dispatchEvent(
+              detail !== undefined
+                ? new CustomEvent(eventName, { detail })
+                : new Event(eventName)
+            );
+            replaying.delete(eventName);
+          }, 360);
+        }
+        return true;
+      });
+    };
+
+    const onOpenDailyFaith = (ev: Event) =>
+      mountAndReplay('zahed:open-daily-faith', setDailyFaithReady, ev);
+    const onOpenPermissions = (ev: Event) =>
+      mountAndReplay('zahed:open-permissions-setup', setOnboardingReady, ev);
+    const onOpenOnboarding = (ev: Event) =>
+      mountAndReplay('zahed:open-worship-onboarding', setOnboardingReady, ev);
+    const onOpenQuickShare = (ev: Event) =>
+      mountAndReplay('zahed:open-quick-share', setQuickShareReady, ev);
+    const onOpenGuestGate = (ev: Event) =>
+      mountAndReplay('zahed:open-guest-auth-gate', setGuestGateReady, ev);
+
+    const timer = window.setTimeout(activateLightweight, 3200);
+    window.addEventListener('pointerdown', activateLightweight, { once: true, passive: true });
+    window.addEventListener('keydown', activateLightweight, { once: true, passive: true });
+    window.addEventListener('scroll', activateLightweight, { once: true, passive: true });
+    window.addEventListener('zahed:open-permissions-setup', onOpenPermissions);
+    window.addEventListener('zahed:open-worship-onboarding', onOpenOnboarding);
+    window.addEventListener('zahed:open-daily-faith', onOpenDailyFaith);
+    window.addEventListener('zahed:open-quick-share', onOpenQuickShare);
+    window.addEventListener('zahed:open-guest-auth-gate', onOpenGuestGate);
     window.addEventListener('zahed:open-rafiqi', activateWithPrompt, { once: true });
     window.addEventListener('zahed:open-assistant', activateWithPrompt, { once: true });
     window.addEventListener('zahed:open-rafiqi-reply', activateRafiqi, { once: true });
     window.addEventListener('zahed:open-rafiqi-school-radio', activateRafiqi, { once: true });
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('zahed:open-permissions-setup', activateLightweight);
-      window.removeEventListener('zahed:open-daily-faith', activateLightweight);
+      window.removeEventListener('pointerdown', activateLightweight);
+      window.removeEventListener('keydown', activateLightweight);
+      window.removeEventListener('scroll', activateLightweight);
+      window.removeEventListener('zahed:open-permissions-setup', onOpenPermissions);
+      window.removeEventListener('zahed:open-worship-onboarding', onOpenOnboarding);
+      window.removeEventListener('zahed:open-daily-faith', onOpenDailyFaith);
+      window.removeEventListener('zahed:open-quick-share', onOpenQuickShare);
+      window.removeEventListener('zahed:open-guest-auth-gate', onOpenGuestGate);
       window.removeEventListener('zahed:open-rafiqi', activateWithPrompt);
       window.removeEventListener('zahed:open-assistant', activateWithPrompt);
       window.removeEventListener('zahed:open-rafiqi-reply', activateRafiqi);
@@ -406,7 +478,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
     };
   }, [langMenuOpen]);
 
-  // Global subtle tactile click sound across interactive buttons when sound is enabled
+  // Global subtle tactile click sound across interactive buttons when sound is enabled (lazy-loaded on first tap)
   useEffect(() => {
     const onGlobalPointerDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
@@ -414,9 +486,23 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       const btn = target.closest('button');
       if (!btn || btn.disabled) return;
       if (btn.hasAttribute('data-no-global-tick')) return;
-      if (loadWorshipPrefs().soundEnabled) {
-        playBeadTick('soft');
+      const cached = worshipAudioModRef.current;
+      if (cached) {
+        if (cached.loadWorshipPrefs().soundEnabled) {
+          cached.playBeadTick('soft');
+        }
+        return;
       }
+      void import('../lib/worshipAudioEngine')
+        .then((mod) => {
+          worshipAudioModRef.current = mod;
+          if (mod.loadWorshipPrefs().soundEnabled) {
+            mod.playBeadTick('soft');
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
     };
     document.addEventListener('pointerdown', onGlobalPointerDown, { passive: true });
     return () => document.removeEventListener('pointerdown', onGlobalPointerDown);
@@ -2628,8 +2714,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             className="relative zahed-floating-avatar group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zahed-gold)] cursor-pointer"
           >
             <img
-              src={resolvePublicAssetUrl('assets/aistudio/____________________951f89fb.png')}
+              src={resolvePublicAssetUrl('assets/aistudio/rafiqi-avatar.webp')}
               alt={lang === 'ar' ? 'رفيقي' : 'Rafiqi'}
+              width={96}
+              height={96}
               loading="lazy"
               decoding="async"
               draggable={false}
@@ -2643,15 +2731,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           <Suspense fallback={null}>
             <FloatingQuickDock />
             <GentleScreenDhikrBanner />
-            <DailyFaithModal />
+            {dailyFaithReady && <DailyFaithModal />}
             {rafiqiReady && <ZahedChatbotWidget />}
             <WorshipGlobalScheduler />
-            <WorshipOnboardingModal />
-            <QuickShareSheetModal
-              isAr={lang === 'ar'}
-              onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
-            />
-            <GuestAuthGateModal />
+            {onboardingReady && <WorshipOnboardingModal />}
+            {quickShareReady && (
+              <QuickShareSheetModal
+                isAr={lang === 'ar'}
+                onOpenPromoStudio={() => navigate({ view: 'promo_cards' })}
+              />
+            )}
+            {guestGateReady && <GuestAuthGateModal />}
           </Suspense>
         </SilentWidgetBoundary>
       )}

@@ -1,43 +1,19 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
+import type { Timestamp } from 'firebase/firestore';
 import {
-  createUserWithEmailAndPassword,
-  getRedirectResult,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithCredential,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updateProfile,
-  type User,
-} from 'firebase/auth';
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  type Timestamp,
-} from 'firebase/firestore';
-import {
-  auth,
-  db,
   FIREBASE_API_KEY,
-  googleProvider,
-  handleFirestoreError,
+  hasPotentialFirebaseSession,
   isBootstrappedSuperAdminEmail,
+  loadFirebaseAuth,
+  loadFirebaseCore,
+  loadFirebaseFirestore,
+  markAuthSessionActive,
   OperationType,
-  testFirestoreConnection,
-} from '../lib/firebase';
-import {
-  addNativeAuthCallbackListener,
-  consumePendingNativeAuthCallback,
-  isNativeAndroidApk,
-  openNativeExternalAuthUrl,
-} from '../lib/nativeAndroidAdhanBridge';
-import { compressAndUploadAvatar, type CompressedImageResult } from '../lib/imageCompressor';
+} from '../lib/firebaseLazy';
+import { isNativeAndroidApk, loadNativeAndroidBridge } from '../lib/nativeAndroidRuntime';
+import { setGuestAuthSignedIn } from '../lib/guestAuthGate';
+import type { CompressedImageResult } from '../lib/imageCompressor';
 import type {
   AssignableRole,
   Gender,
@@ -433,6 +409,7 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
     }
 
     if (nonce && !readAndVerifyNativeNonce(nonce)) {
+      const { auth } = await loadFirebaseCore();
       if (auth.currentUser) {
         clearPendingNativeNonce();
         return true;
@@ -445,6 +422,7 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
 
     // Primary path (v2.10+): Official Firebase Refresh Token Session Hydration (0 nonce/domain/scope failures!)
     if (refreshToken) {
+      markAuthSessionActive(true);
       await hydrateSessionFromFirebaseRefreshToken(refreshToken);
       clearPendingNativeNonce();
       return true;
@@ -453,11 +431,16 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
     clearPendingNativeNonce();
 
     // Legacy fallback if an older cached bridge page returned OAuth tokens
+    const [{ auth }, { GoogleAuthProvider, signInWithCredential }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseAuth(),
+    ]);
     let lastErr: unknown = null;
     if (accessToken) {
       try {
         const accessCred = GoogleAuthProvider.credential(null, accessToken);
         await signInWithCredential(auth, accessCred);
+        markAuthSessionActive(true);
         return true;
       } catch (err) {
         lastErr = err;
@@ -468,6 +451,7 @@ async function completeNativeGoogleCallbackUrl(rawUrl: string): Promise<boolean>
       try {
         const idCred = GoogleAuthProvider.credential(idToken);
         await signInWithCredential(auth, idCred);
+        markAuthSessionActive(true);
         return true;
       } catch (err) {
         lastErr = err;
@@ -575,20 +559,30 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [authReady, setAuthReady] = useState(false);
-  const [firebaseStatus, setFirebaseStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
+  const initialHasSession = useMemo(() => hasPotentialFirebaseSession(), []);
+  const [authReady, setAuthReady] = useState(!initialHasSession);
+  const [firebaseStatus, setFirebaseStatus] = useState<'checking' | 'connected' | 'offline'>(
+    initialHasSession ? 'checking' : 'connected'
+  );
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [role, setRole] = useState<UserRole>('guest');
+  const authUnsubRef = useRef<(() => void) | null>(null);
+  const authBootPromiseRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
 
-  // Startup Firestore connection check
   useEffect(() => {
-    let active = true;
-    testFirestoreConnection().then((status) => {
-      if (active) setFirebaseStatus(status);
-    });
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
+      if (authUnsubRef.current) {
+        try {
+          authUnsubRef.current();
+        } catch {
+          // ignore
+        }
+        authUnsubRef.current = null;
+      }
     };
   }, []);
 
@@ -613,6 +607,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
+    const [{ db, handleFirestoreError }, { doc, getDoc, serverTimestamp, setDoc }] =
+      await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+
     // 1. Resolve RBAC role
     let resolvedRole: AssignableRole = 'member';
     if (isBootstrappedSuperAdminEmail(firebaseUser.email)) {
@@ -634,7 +631,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch (err) {
-        // A missing role document or strict read simply defaults to member
         console.warn('Role lookup fallback to member:', rolePath, err);
       }
     }
@@ -719,83 +715,119 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  useEffect(() => {
-    // Handle any web redirect sign-in result seamlessly
-    getRedirectResult(auth).catch(() => {
-      // ignore if no redirect was pending
-    });
+  const ensureAuthStarted = useCallback(async () => {
+    if (authBootPromiseRef.current) {
+      await authBootPromiseRef.current;
+      return;
+    }
+    const boot = (async () => {
+      const [{ auth, testFirestoreConnection }, { getRedirectResult, onAuthStateChanged }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseAuth()]);
 
-    // Handle any pending or late-arriving Android deep-link Google OAuth callback (e.g. after cold restart)
-    // CRITICAL: When signInWithGoogle() is actively running (`activeInteractiveNativeSignIn === true`),
-    // yield 100% ownership to it so we NEVER steal pending_auth_callback or swallow its errors!
-    const nativeCleanups: Array<() => void> = [];
-    if (isNativeAndroidApk()) {
-      const checkPendingAndroidAuth = (explicitUrl?: string) => {
-        if (activeInteractiveNativeSignIn) return;
-        const loader = explicitUrl
-          ? Promise.resolve(explicitUrl)
-          : consumePendingNativeAuthCallback();
-        void loader
-          .then((url) => {
-            if (!url || activeInteractiveNativeSignIn) return false;
-            if (explicitUrl) {
-              void consumePendingNativeAuthCallback().catch(() => '');
-            }
-            return completeNativeGoogleCallbackUrl(url);
-          })
-          .catch(() => {
-            // ignore stale callbacks outside active sign-in
-          });
-      };
-
-      checkPendingAndroidAuth();
-
-      void addNativeAuthCallbackListener((url) => {
-        if (!activeInteractiveNativeSignIn && url.startsWith('alzahid://auth-callback')) {
-          checkPendingAndroidAuth(url);
-        }
-      }).then((unsubNative) => {
-        nativeCleanups.push(unsubNative);
+      void testFirestoreConnection().then((status) => {
+        if (mountedRef.current) setFirebaseStatus(status);
       });
 
-      void import('@capacitor/app')
-        .then(async ({ App }) => {
-          const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
-            if (!activeInteractiveNativeSignIn && url && url.startsWith('alzahid://auth-callback')) {
-              checkPendingAndroidAuth(url);
+      getRedirectResult(auth).catch(() => {
+        // ignore if no redirect was pending
+      });
+
+      await new Promise<void>((resolveInitial) => {
+        let resolved = false;
+        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+          if (!mountedRef.current) return;
+          setUser(firebaseUser);
+          setGuestAuthSignedIn(Boolean(firebaseUser));
+          if (firebaseUser) {
+            markAuthSessionActive(true);
+            try {
+              await hydrateMemberData(firebaseUser);
+            } catch (err) {
+              console.error('Error hydrating member data:', err);
             }
-          });
-          const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
-            if (isActive && !activeInteractiveNativeSignIn) {
-              checkPendingAndroidAuth();
-            }
-          });
-          nativeCleanups.push(() => {
-            void urlHandle.remove();
-            void stateHandle.remove();
-          });
-        })
-        .catch(() => {
-          // ignore if Capacitor App plugin is unavailable
+          } else {
+            markAuthSessionActive(false);
+            setProfile(null);
+            setRole('guest');
+          }
+          setAuthReady(true);
+          if (!resolved) {
+            resolved = true;
+            resolveInitial();
+          }
         });
+        authUnsubRef.current = unsubscribe;
+      });
+    })();
+    authBootPromiseRef.current = boot;
+    await boot;
+  }, [hydrateMemberData]);
+
+  useEffect(() => {
+    // Only load Firebase Auth SDK on startup if user likely has an active session or landed on /account|/admin
+    if (hasPotentialFirebaseSession()) {
+      void ensureAuthStarted();
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        try {
-          await hydrateMemberData(firebaseUser);
-        } catch (err) {
-          console.error('Error hydrating member data:', err);
-        }
-      } else {
-        setProfile(null);
-        setRole('guest');
-      }
-      setAuthReady(true);
-    });
+    // Handle any pending or late-arriving Android deep-link Google OAuth callback ONLY inside native Android APK
+    const nativeCleanups: Array<() => void> = [];
+    if (isNativeAndroidApk()) {
+      void loadNativeAndroidBridge().then((bridge) => {
+        if (!bridge || !mountedRef.current) return;
+        const checkPendingAndroidAuth = (explicitUrl?: string) => {
+          if (activeInteractiveNativeSignIn) return;
+          const loader = explicitUrl
+            ? Promise.resolve(explicitUrl)
+            : bridge.consumePendingNativeAuthCallback();
+          void loader
+            .then((url) => {
+              if (!url || activeInteractiveNativeSignIn) return false;
+              if (explicitUrl) {
+                void bridge.consumePendingNativeAuthCallback().catch(() => '');
+              }
+              return completeNativeGoogleCallbackUrl(url);
+            })
+            .catch(() => {
+              // ignore stale callbacks outside active sign-in
+            });
+        };
+
+        checkPendingAndroidAuth();
+
+        void bridge
+          .addNativeAuthCallbackListener((url) => {
+            if (!activeInteractiveNativeSignIn && url.startsWith('alzahid://auth-callback')) {
+              checkPendingAndroidAuth(url);
+            }
+          })
+          .then((unsubNative) => {
+            nativeCleanups.push(unsubNative);
+          });
+
+        void import('@capacitor/app')
+          .then(async ({ App }) => {
+            const urlHandle = await App.addListener('appUrlOpen', ({ url }) => {
+              if (!activeInteractiveNativeSignIn && url && url.startsWith('alzahid://auth-callback')) {
+                checkPendingAndroidAuth(url);
+              }
+            });
+            const stateHandle = await App.addListener('appStateChange', ({ isActive }) => {
+              if (isActive && !activeInteractiveNativeSignIn) {
+                checkPendingAndroidAuth();
+              }
+            });
+            nativeCleanups.push(() => {
+              void urlHandle.remove();
+              void stateHandle.remove();
+            });
+          })
+          .catch(() => {
+            // ignore if Capacitor App plugin is unavailable
+          });
+      });
+    }
+
     return () => {
-      unsubscribe();
       for (const fn of nativeCleanups) {
         try {
           fn();
@@ -804,18 +836,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     };
-  }, [hydrateMemberData]);
+  }, [ensureAuthStarted]);
 
   const signInWithGoogle = useCallback(async () => {
+    await ensureAuthStarted();
+
     // 1. Native Android APK: run real Google OAuth in user's browser -> return verified Firebase refresh token via alzahid://auth-callback
     if (isNativeAndroidApk()) {
-      // Clear any leftover callback from an older session before launching browser
-      await consumePendingNativeAuthCallback().catch(() => '');
+      const bridge = await loadNativeAndroidBridge();
+      if (!bridge) {
+        const err = new Error('auth/popup-blocked') as Error & { code?: string };
+        err.code = 'auth/popup-blocked';
+        throw err;
+      }
+      await bridge.consumePendingNativeAuthCallback().catch(() => '');
 
       const nonce = createAuthNonce();
       savePendingNativeNonce(nonce);
       const bridgeUrl = `${NATIVE_GOOGLE_AUTH_BRIDGE_ORIGIN}/?native_auth=android&nonce=${encodeURIComponent(nonce)}&v=3`;
-      const opened = await openNativeExternalAuthUrl(bridgeUrl);
+      const opened = await bridge.openNativeExternalAuthUrl(bridgeUrl);
       if (!opened) {
         clearPendingNativeNonce();
         const err = new Error('auth/popup-blocked') as Error & { code?: string };
@@ -823,6 +862,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw err;
       }
 
+      const { auth } = await loadFirebaseCore();
       activeInteractiveNativeSignIn = true;
       try {
         await new Promise<void>((resolve, reject) => {
@@ -855,11 +895,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (checking && !explicitUrl) return;
             checking = true;
             try {
-              const url = explicitUrl || (await consumePendingNativeAuthCallback());
+              const url = explicitUrl || (await bridge.consumePendingNativeAuthCallback());
               if (!url) return;
-              // Clear any pending duplicate in native prefs if we came via explicit push/appUrlOpen
               if (explicitUrl) {
-                void consumePendingNativeAuthCallback().catch(() => '');
+                void bridge.consumePendingNativeAuthCallback().catch(() => '');
               }
               if (resumeGraceTimer !== null) {
                 window.clearTimeout(resumeGraceTimer);
@@ -886,14 +925,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }, 500);
           cleanups.push(() => window.clearInterval(pollId));
 
-          void addNativeAuthCallbackListener((url) => {
-            if (url.startsWith('alzahid://auth-callback')) {
-              void tryConsumeCallback(url);
-            }
-          }).then((unsubNative) => {
-            if (settled) unsubNative();
-            else cleanups.push(unsubNative);
-          });
+          void bridge
+            .addNativeAuthCallbackListener((url) => {
+              if (url.startsWith('alzahid://auth-callback')) {
+                void tryConsumeCallback(url);
+              }
+            })
+            .then((unsubNative) => {
+              if (settled) unsubNative();
+              else cleanups.push(unsubNative);
+            });
 
           void import('@capacitor/app')
             .then(async ({ App }) => {
@@ -917,7 +958,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   window.clearTimeout(t2);
                   window.clearTimeout(t3);
                 });
-                // If user returned manually without finishing login in browser, release spinner cleanly after 7s grace window
                 if (leftApp && resumeGraceTimer === null) {
                   resumeGraceTimer = window.setTimeout(() => {
                     if (!settled && !checking && !activeNativeCallbackExchange && !auth.currentUser) {
@@ -945,7 +985,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // 2. Desktop Electron App running on 127.0.0.1: run Google OAuth in real system browser -> local callback
+    // 2. Desktop Electron App running on 127.0.0.1
     const desktop = getDesktopBridge();
     if (
       desktop &&
@@ -995,41 +1035,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup (100% untouched!)
+    // 3. Standard Web Browser (authorized domains): direct Firebase Google Popup
+    const [{ auth, googleProvider }, { signInWithPopup }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseAuth(),
+    ]);
     await signInWithPopup(auth, googleProvider);
-  }, []);
+    markAuthSessionActive(true);
+  }, [ensureAuthStarted]);
 
   const signInWithNativeBridgeCode = useCallback(async (rawCode: string) => {
     clearPendingNativeNonce();
+    markAuthSessionActive(true);
     await hydrateSessionFromFirebaseRefreshToken(rawCode);
   }, []);
 
-  const signInWithEmail = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, normalizeEmailInput(email), password);
-  }, []);
+  const signInWithEmail = useCallback(
+    async (email: string, password: string) => {
+      await ensureAuthStarted();
+      const [{ auth }, { signInWithEmailAndPassword }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseAuth(),
+      ]);
+      await signInWithEmailAndPassword(auth, normalizeEmailInput(email), password);
+      markAuthSessionActive(true);
+    },
+    [ensureAuthStarted]
+  );
 
   const signUpWithEmail = useCallback(
     async (displayName: string, email: string, password: string) => {
+      await ensureAuthStarted();
+      const [{ auth }, { createUserWithEmailAndPassword, sendEmailVerification, updateProfile }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseAuth()]);
       const cred = await createUserWithEmailAndPassword(auth, normalizeEmailInput(email), password);
+      markAuthSessionActive(true);
       const cleanName = displayName.trim().slice(0, 100);
       if (cleanName) {
         await updateProfile(cred.user, { displayName: cleanName });
       }
       await sendEmailVerification(cred.user);
     },
-    []
+    [ensureAuthStarted]
   );
 
-  const resetPassword = useCallback(async (email: string) => {
-    await sendPasswordResetEmail(auth, normalizeEmailInput(email));
-  }, []);
+  const resetPassword = useCallback(
+    async (email: string) => {
+      await ensureAuthStarted();
+      const [{ auth }, { sendPasswordResetEmail }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseAuth(),
+      ]);
+      await sendPasswordResetEmail(auth, normalizeEmailInput(email));
+    },
+    [ensureAuthStarted]
+  );
 
   const resendVerification = useCallback(async () => {
+    await ensureAuthStarted();
+    const [{ auth }, { sendEmailVerification }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseAuth(),
+    ]);
     if (!auth.currentUser) return;
     await sendEmailVerification(auth.currentUser);
-  }, []);
+  }, [ensureAuthStarted]);
 
   const refreshVerification = useCallback(async () => {
+    await ensureAuthStarted();
+    const { auth } = await loadFirebaseCore();
     if (!auth.currentUser) return false;
     await auth.currentUser.reload();
     const refreshed = auth.currentUser;
@@ -1039,67 +1113,85 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     }
     return false;
-  }, [hydrateMemberData]);
+  }, [ensureAuthStarted, hydrateMemberData]);
 
-  const updateUserProfileDetails = useCallback(async (patch: ProfileDetailsPatch) => {
-    const current = auth.currentUser;
-    if (!current) return;
-    const cleanName = patch.displayName.trim().slice(0, 100);
-    if (!cleanName) return;
+  const updateUserProfileDetails = useCallback(
+    async (patch: ProfileDetailsPatch) => {
+      await ensureAuthStarted();
+      const [{ auth, db, handleFirestoreError }, { updateProfile }, { doc, serverTimestamp, updateDoc }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseAuth(), loadFirebaseFirestore()]);
+      const current = auth.currentUser;
+      if (!current) return;
+      const cleanName = patch.displayName.trim().slice(0, 100);
+      if (!cleanName) return;
 
-    const cleanBirthDate = (patch.birthDate || '').trim().slice(0, 16);
-    const cleanCountry = (patch.country || '').trim().slice(0, 80);
-    const cleanBio = (patch.bio || '').trim().slice(0, 400);
-    const cleanPhoto = patch.photoURL ? patch.photoURL.slice(0, 59500) : undefined;
-    const cleanGender: Gender | undefined =
-      patch.gender === 'male' ||
-      patch.gender === 'female' ||
-      patch.gender === 'prefer_not_to_say'
-        ? patch.gender
-        : undefined;
+      const cleanBirthDate = (patch.birthDate || '').trim().slice(0, 16);
+      const cleanCountry = (patch.country || '').trim().slice(0, 80);
+      const cleanBio = (patch.bio || '').trim().slice(0, 400);
+      const cleanPhoto = patch.photoURL ? patch.photoURL.slice(0, 59500) : undefined;
+      const cleanGender: Gender | undefined =
+        patch.gender === 'male' ||
+        patch.gender === 'female' ||
+        patch.gender === 'prefer_not_to_say'
+          ? patch.gender
+          : undefined;
 
-    await updateProfile(current, {
-      displayName: cleanName,
-      ...(cleanPhoto && /^https?:\/\//i.test(cleanPhoto) ? { photoURL: cleanPhoto } : {}),
-    });
-
-    if (current.emailVerified) {
-      const userPath = `users/${current.uid}`;
-      const updatePayload: Record<string, unknown> = {
+      await updateProfile(current, {
         displayName: cleanName,
-        birthDate: cleanBirthDate,
-        country: cleanCountry,
-        bio: cleanBio,
-        updatedAt: serverTimestamp(),
-      };
-      if (cleanGender) updatePayload.gender = cleanGender;
-      if (cleanPhoto !== undefined) updatePayload.photoURL = cleanPhoto;
+        ...(cleanPhoto && /^https?:\/\//i.test(cleanPhoto) ? { photoURL: cleanPhoto } : {}),
+      });
 
-      try {
-        await updateDoc(doc(db, 'users', current.uid), updatePayload);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, userPath);
+      if (current.emailVerified) {
+        const userPath = `users/${current.uid}`;
+        const updatePayload: Record<string, unknown> = {
+          displayName: cleanName,
+          birthDate: cleanBirthDate,
+          country: cleanCountry,
+          bio: cleanBio,
+          updatedAt: serverTimestamp(),
+        };
+        if (cleanGender) updatePayload.gender = cleanGender;
+        if (cleanPhoto !== undefined) updatePayload.photoURL = cleanPhoto;
+
+        try {
+          await updateDoc(doc(db, 'users', current.uid), updatePayload);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, userPath);
+        }
       }
-    }
 
-    setProfile((prev) =>
-      prev
-        ? {
-            ...prev,
-            displayName: cleanName,
-            birthDate: cleanBirthDate || undefined,
-            gender: cleanGender ?? prev.gender,
-            country: cleanCountry || undefined,
-            bio: cleanBio || undefined,
-            photoURL: cleanPhoto !== undefined ? cleanPhoto : prev.photoURL,
-            updatedAt: new Date().toISOString(),
-          }
-        : prev
-    );
-  }, []);
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              displayName: cleanName,
+              birthDate: cleanBirthDate || undefined,
+              gender: cleanGender ?? prev.gender,
+              country: cleanCountry || undefined,
+              bio: cleanBio || undefined,
+              photoURL: cleanPhoto !== undefined ? cleanPhoto : prev.photoURL,
+              updatedAt: new Date().toISOString(),
+            }
+          : prev
+      );
+    },
+    [ensureAuthStarted]
+  );
 
   const uploadUserAvatar = useCallback(
     async (file: File): Promise<{ url: string; stats: CompressedImageResult }> => {
+      await ensureAuthStarted();
+      const [
+        { auth, db, handleFirestoreError },
+        { updateProfile },
+        { doc, serverTimestamp, updateDoc },
+        { compressAndUploadAvatar },
+      ] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseAuth(),
+        loadFirebaseFirestore(),
+        import('../lib/imageCompressor'),
+      ]);
       const current = auth.currentUser;
       if (!current) {
         throw new Error('Must be signed in to upload avatar');
@@ -1128,7 +1220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       return { url: safeUrl, stats };
     },
-    []
+    [ensureAuthStarted]
   );
 
   const updateUserDisplayName = useCallback(
@@ -1144,6 +1236,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       preferredTheme: ThemeMode;
       readingScale: ReadingScale;
     }) => {
+      if (!user || !user.emailVerified) return;
+      const [{ auth, db }, { doc, serverTimestamp, updateDoc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const current = auth.currentUser;
       if (!current || !current.emailVerified) return;
       const userPath = `users/${current.uid}`;
@@ -1158,7 +1255,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Skipping preference cloud sync:', userPath, err);
       }
     },
-    []
+    [user]
   );
 
   const writeAuditLog = useCallback(
@@ -1168,8 +1265,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       targetId: string;
       summary: string;
     }) => {
-      const current = auth.currentUser;
-      if (!current || !current.emailVerified || !current.email) return;
       if (
         role !== 'super_admin' &&
         role !== 'editor' &&
@@ -1178,6 +1273,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ) {
         return;
       }
+      const [{ auth, db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+      const current = auth.currentUser;
+      if (!current || !current.emailVerified || !current.email) return;
 
       const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       const logPath = `audit_logs/${logId}`;
@@ -1202,6 +1301,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOutUser = useCallback(async () => {
     clearPendingNativeNonce();
+    markAuthSessionActive(false);
+    setGuestAuthSignedIn(false);
+    const [{ auth }, { signOut }] = await Promise.all([loadFirebaseCore(), loadFirebaseAuth()]);
     await signOut(auth);
   }, []);
 

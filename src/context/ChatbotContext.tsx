@@ -7,24 +7,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import type { Timestamp } from 'firebase/firestore';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  type Timestamp,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { playReminderMelody } from '../lib/worshipAudioEngine';
+  hasPotentialFirebaseSession,
+  isFirebaseCoreLoaded,
+  loadFirebaseCore,
+  loadFirebaseFirestore,
+  OperationType,
+} from '../lib/firebaseLazy';
 import { fireBrowserAlertIfEnabled } from '../lib/browserPushService';
 import { useAuth } from './AuthContext';
 import {
@@ -203,11 +193,19 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const prevAdminPendingRef = useRef<number>(-1);
   const [liveAdminPending, setLiveAdminPending] = useState<ChatbotUnansweredRecord[]>([]);
 
-  // 1. Load public chatbot_settings/main once on mount
+  // 1. Load public chatbot_settings/main ONLY when signed in or Firebase is already active (guests use rich built-in defaults)
   useEffect(() => {
+    if (!user && !hasPotentialFirebaseSession() && !isFirebaseCoreLoaded()) {
+      setSettingsLoaded(true);
+      return;
+    }
     let active = true;
     const loadPublicSettings = async () => {
       try {
+        const [{ db }, { doc, getDoc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const ref = doc(db, 'chatbot_settings', 'main');
         const snap = await getDoc(ref);
         if (!active) return;
@@ -245,11 +243,11 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (active) setSettingsLoaded(true);
       }
     };
-    loadPublicSettings();
+    void loadPublicSettings();
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
   // 2. Auto-flush any locally queued guest questions to Firestore once user signs in & is verified
   useEffect(() => {
@@ -265,6 +263,11 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return;
       }
       if (!Array.isArray(pending) || pending.length === 0) return;
+
+      const [{ db }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
 
       const remaining: LocalPendingQuestion[] = [];
       for (const item of pending) {
@@ -316,27 +319,39 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
 
-    const q = query(
-      collection(db, 'chatbot_unanswered'),
-      where('ownerId', '==', user.uid),
-      limit(40)
-    );
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+    void (async () => {
+      const [{ db }, { collection, limit, onSnapshot, query, where }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
+      if (cancelled) return;
+      const q = query(
+        collection(db, 'chatbot_unanswered'),
+        where('ownerId', '==', user.uid),
+        limit(40)
+      );
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snap) => {
-        const rows = snap.docs
-          .map((d) => mapDocToUnanswered(d.id, d.data() as Record<string, unknown>))
-          .filter((r) => Boolean(r.adminReply && r.adminReply.trim().length > 0))
-          .sort((a, b) => (b.repliedAt || b.updatedAt).localeCompare(a.repliedAt || a.updatedAt));
-        setFirestoreMyReplies(rows);
-      },
-      () => {
-        // Silently degrade to local mirror if offline or rules pending propagation
-      }
-    );
+      unsubscribe = onSnapshot(
+        q,
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => mapDocToUnanswered(d.id, d.data() as Record<string, unknown>))
+            .filter((r) => Boolean(r.adminReply && r.adminReply.trim().length > 0))
+            .sort((a, b) => (b.repliedAt || b.updatedAt).localeCompare(a.repliedAt || a.updatedAt));
+          setFirestoreMyReplies(rows);
+        },
+        () => {
+          // Silently degrade to local mirror if offline or rules pending propagation
+        }
+      );
+    })();
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
   }, [user]);
 
   // Sync local mirror across tabs
@@ -380,7 +395,7 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Play gentle melodic chime + native browser notification whenever unread support replies increase!
   useEffect(() => {
     if (prevUnreadCountRef.current >= 0 && unreadSupportReplyCount > prevUnreadCountRef.current) {
-      playReminderMelody();
+      void import('../lib/worshipAudioEngine').then((m) => m.playReminderMelody());
       const latest = myUnreadReplies[0];
       void fireBrowserAlertIfEnabled({
         kind: 'support_or_admin',
@@ -402,30 +417,42 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
 
-    const q = query(
-      collection(db, 'chatbot_unanswered'),
-      orderBy('createdAt', 'desc'),
-      limit(45)
-    );
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+    void (async () => {
+      const [{ db }, { collection, limit, onSnapshot, orderBy, query }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
+      if (cancelled) return;
+      const q = query(
+        collection(db, 'chatbot_unanswered'),
+        orderBy('createdAt', 'desc'),
+        limit(45)
+      );
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snap) => {
-        const allRows = snap.docs.map((d) =>
-          mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
-        );
-        const pendingRows = allRows.filter(
-          (r) => r.status === 'pending' && !(r.adminReply && r.adminReply.trim().length > 0)
-        );
-        setLiveAdminPending(pendingRows);
-        setUnansweredList((prev) => (prev.length === 0 ? allRows : allRows));
-      },
-      () => {
-        // Silently degrade if offline
-      }
-    );
+      unsubscribe = onSnapshot(
+        q,
+        (snap) => {
+          const allRows = snap.docs.map((d) =>
+            mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
+          );
+          const pendingRows = allRows.filter(
+            (r) => r.status === 'pending' && !(r.adminReply && r.adminReply.trim().length > 0)
+          );
+          setLiveAdminPending(pendingRows);
+          setUnansweredList((prev) => (prev.length === 0 ? allRows : allRows));
+        },
+        () => {
+          // Silently degrade if offline
+        }
+      );
+    })();
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
   }, [user, isEditor, isReviewer, isSuperAdmin]);
 
   const pendingAdminQuestions = liveAdminPending;
@@ -434,7 +461,7 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Chime + native browser alert for Super Admin / Staff whenever a new user question arrives!
   useEffect(() => {
     if (prevAdminPendingRef.current >= 0 && pendingAdminCount > prevAdminPendingRef.current) {
-      playReminderMelody();
+      void import('../lib/worshipAudioEngine').then((m) => m.playReminderMelody());
       const newest = liveAdminPending[0];
       void fireBrowserAlertIfEnabled({
         kind: 'support_or_admin',
@@ -453,36 +480,40 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!user || (!isEditor && !isReviewer)) return;
     setAdminLoading(true);
     try {
-      const [qSnap, fSnap] = await Promise.all([
-        getDocs(
-          query(collection(db, 'chatbot_unanswered'), orderBy('createdAt', 'desc'), limit(150))
-        ),
-        getDocs(
-          query(collection(db, 'chatbot_feedback'), orderBy('createdAt', 'desc'), limit(200))
-        ),
-      ]);
+      const [{ db, handleFirestoreError }, { collection, getDocs, limit, orderBy, query }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+      try {
+        const [qSnap, fSnap] = await Promise.all([
+          getDocs(
+            query(collection(db, 'chatbot_unanswered'), orderBy('createdAt', 'desc'), limit(150))
+          ),
+          getDocs(
+            query(collection(db, 'chatbot_feedback'), orderBy('createdAt', 'desc'), limit(200))
+          ),
+        ]);
 
-      const questions: ChatbotUnansweredRecord[] = qSnap.docs.map((d) =>
-        mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
-      );
+        const questions: ChatbotUnansweredRecord[] = qSnap.docs.map((d) =>
+          mapDocToUnanswered(d.id, d.data() as Record<string, unknown>)
+        );
 
-      const feedbacks: ChatbotFeedbackRecord[] = fSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ownerId: String(data.ownerId || ''),
-          queryText: String(data.queryText || ''),
-          rating: data.rating === 'not_helpful' ? 'not_helpful' : 'helpful',
-          matchedCount: Number(data.matchedCount || 0),
-          pageContext: data.pageContext ? String(data.pageContext) : undefined,
-          createdAt: formatTs(data.createdAt),
-        };
-      });
+        const feedbacks: ChatbotFeedbackRecord[] = fSnap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || ''),
+            queryText: String(data.queryText || ''),
+            rating: data.rating === 'not_helpful' ? 'not_helpful' : 'helpful',
+            matchedCount: Number(data.matchedCount || 0),
+            pageContext: data.pageContext ? String(data.pageContext) : undefined,
+            createdAt: formatTs(data.createdAt),
+          };
+        });
 
-      setUnansweredList(questions);
-      setFeedbackList(feedbacks);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'chatbot_unanswered');
+        setUnansweredList(questions);
+        setFeedbackList(feedbacks);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, 'chatbot_unanswered');
+      }
     } finally {
       setAdminLoading(false);
     }
@@ -504,6 +535,11 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (suggestedJson.length > 23500) {
         throw new Error('Suggested questions exceed size limit (24KB).');
       }
+
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
 
       const payload: Record<string, unknown> = {
         id: 'main',
@@ -550,6 +586,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const docId = makeDocId('q');
 
       if (user && user.emailVerified) {
+        const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const payload: Record<string, unknown> = {
           id: docId,
           ownerId: user.uid,
@@ -606,6 +646,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       pageContext?: string;
     }): Promise<'firestore' | 'local'> => {
       if (user && user.emailVerified) {
+        const [{ db }, { doc, serverTimestamp, setDoc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const docId = makeDocId('fb');
         const payload: Record<string, unknown> = {
           id: docId,
@@ -640,6 +684,9 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     ) => {
       if (!user || !isEditor) throw new Error('Unauthorized');
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] = await Promise.all(
+        [loadFirebaseCore(), loadFirebaseFirestore()]
+      );
 
       const updatePayload: Record<string, unknown> = {
         status: patch.status,
@@ -689,6 +736,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('Reply text cannot be empty');
       }
 
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] = await Promise.all(
+        [loadFirebaseCore(), loadFirebaseFirestore()]
+      );
+
       const replierLabel = (
         profile?.displayName ||
         user.displayName ||
@@ -729,7 +780,6 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
           })
         );
 
-        // Also update local mirror so same-browser notifications trigger immediately
         if (updatedItem) {
           setLocalRepliesMirror((prev) => {
             const next = [updatedItem!, ...prev.filter((r) => r.id !== id)];
@@ -759,7 +809,6 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // 7c. Immediately mark a support reply as read so it clears from Bell & Rafiqi badge!
   const markSupportReplyRead = useCallback(
     async (id: string) => {
-      // Optimistically clear immediately on client
       setLocalReadIds((prev) => {
         if (prev.includes(id)) return prev;
         const next = [...prev, id];
@@ -777,6 +826,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       if (user && user.emailVerified) {
         try {
+          const [{ db }, { doc, serverTimestamp, updateDoc }] = await Promise.all([
+            loadFirebaseCore(),
+            loadFirebaseFirestore(),
+          ]);
           await updateDoc(doc(db, 'chatbot_unanswered', id), {
             userReadReply: true,
             updatedAt: serverTimestamp(),
@@ -793,6 +846,10 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const deleteUnansweredItem = useCallback(
     async (id: string) => {
       if (!user || !isSuperAdmin) throw new Error('Unauthorized');
+      const [{ db, handleFirestoreError }, { deleteDoc, doc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       try {
         await deleteDoc(doc(db, 'chatbot_unanswered', id));
         setUnansweredList((prev) => prev.filter((item) => item.id !== id));

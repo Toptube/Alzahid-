@@ -30,9 +30,9 @@ import {
   type WorshipPreferences,
 } from '../lib/worshipAudioEngine';
 import {
-  fireInstantNativeNotification,
   isNativeAndroidApk,
-} from '../lib/nativeAndroidAdhanBridge';
+  loadNativeAndroidBridge,
+} from '../lib/nativeAndroidRuntime';
 
 const FIRED_ALERTS_KEY = 'zahed_fired_alerts_v1';
 
@@ -83,7 +83,8 @@ export async function showSystemNotification(
 ): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if (isNativeAndroidApk()) {
-    return fireInstantNativeNotification(title, body);
+    const bridge = await loadNativeAndroidBridge();
+    return bridge ? bridge.fireInstantNativeNotification(title, body) : false;
   }
   if (!('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;

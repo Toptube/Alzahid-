@@ -24,7 +24,7 @@ import {
 } from '../context/CmsContext';
 import { WORKSPACE_LOCALES } from '../i18n/workspaceLocales';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { isNativeAndroidApk } from '../lib/nativeAndroidAdhanBridge';
+import { isNativeAndroidApk } from '../lib/nativeAndroidRuntime';
 
 interface PWAInstallButtonProps {
   lang: 'ar' | 'en';

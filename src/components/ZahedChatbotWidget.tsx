@@ -125,7 +125,7 @@ import { resolvePublicAssetUrl } from '../lib/publicAssetUrl';
 import type { AppLocale } from '../i18n/languages';
 import type { AppRoute, ChatbotUnansweredRecord, Language } from '../types/zahed';
 
-const ASSISTANT_AVATAR_URL = resolvePublicAssetUrl('assets/aistudio/____________________951f89fb.png');
+const ASSISTANT_AVATAR_URL = resolvePublicAssetUrl('assets/aistudio/rafiqi-avatar.webp');
 const HISTORY_STORAGE_KEY = 'zahed_chatbot_messages_v2';
 const HISTORY_SESSION_DAY_KEY = 'zahed_chatbot_session_day_v1';
 const RAFIQI_POS_KEY = 'zahed_rafiqi_pos_v1';

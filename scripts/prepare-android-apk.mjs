@@ -314,6 +314,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
@@ -1683,11 +1684,11 @@ public class ZahedBackgroundAudioService extends Service {
         });
         card.addView(tasbihDhikrView);
 
-        // Shared Interactive Stage Container (switches between ECG Heartbeat Monitor & 3D Gemstone Misbaha Arc)
+        // Shared Interactive Stage Container (switches between Frame-by-Frame ECG Monitor & 33-Bead Circular Rosary Ring)
         FrameLayout stageBox = new FrameLayout(this);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(136)
+            dp(tasbihHeartMode ? 142 : 202)
         );
         stageLp.topMargin = dp(10);
         stageLp.bottomMargin = dp(8);
@@ -1839,9 +1840,22 @@ public class ZahedBackgroundAudioService extends Service {
         if (tasbihTotalView != null) {
             tasbihTotalView.setText("إجمالي التسبيح: " + tasbihTotal);
         }
+        if (tasbihMainBtnView != null) {
+            ViewGroup.LayoutParams lp = tasbihMainBtnView.getLayoutParams();
+            int desiredH = dp(tasbihHeartMode ? 142 : 202);
+            if (lp != null && lp.height != desiredH) {
+                lp.height = desiredH;
+                tasbihMainBtnView.setLayoutParams(lp);
+            }
+        }
         if (tasbihEcgView != null) {
             tasbihEcgView.setVisibility(tasbihHeartMode ? View.VISIBLE : View.GONE);
             tasbihEcgView.setCountState(tasbihCount);
+            if (tasbihHeartMode) {
+                tasbihEcgView.startSweepLoop();
+            } else {
+                tasbihEcgView.stopSweepLoop();
+            }
         }
         if (tasbihBeadsView != null) {
             tasbihBeadsView.setVisibility(!tasbihHeartMode ? View.VISIBLE : View.GONE);
@@ -3777,30 +3791,107 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** Authentic Organic Lub-Dub Heartbeat PCM synthesizer for Outside-App Native Tasbih */
+    private short[] cachedPureHeartbeatPcm;
+
+    /**
+     * Synthesizes once (cached in RAM) a pure, warm stethoscope-grade acoustic human heartbeat
+     * ("lub-dub": S1 + S2) at 44.1kHz using proper phase integration, raised-cosine attack,
+     * exponential decay, and 2-stage low-pass + DC-blocking filtering (zero clicks, zero clipping).
+     */
+    private short[] getOrBuildPureHeartbeatPcm() {
+        if (cachedPureHeartbeatPcm != null) return cachedPureHeartbeatPcm;
+        int sampleRate = 44100;
+        int totalSamples = (int) (sampleRate * 0.44);
+        double[] buf = new double[totalSamples];
+
+        // S1 ("Lub"): 0.006s .. 0.146s, smooth downward pitch 74Hz -> 36Hz + subtle chest body 132Hz -> 60Hz
+        // S2 ("Dub"): 0.184s .. 0.288s, tighter pitch 88Hz -> 46Hz + subtle valve body 150Hz -> 74Hz
+        double s1Start = 0.006;
+        double s1Dur = 0.138;
+        double s2Start = 0.184;
+        double s2Dur = 0.102;
+
+        double phiS1 = 0.0;
+        double phiS1Body = 0.0;
+        double phiS2 = 0.0;
+        double phiS2Body = 0.0;
+        double dt = 1.0 / sampleRate;
+
+        for (int i = 0; i < totalSamples; i++) {
+            double t = i * dt;
+            double v = 0.0;
+
+            if (t >= s1Start && t < s1Start + s1Dur) {
+                double u = t - s1Start;
+                double frac = u / s1Dur;
+                double fFund = 74.0 * Math.pow(36.0 / 74.0, frac);
+                double fBody = 132.0 * Math.pow(60.0 / 132.0, Math.min(1.0, frac / 0.65));
+                phiS1 += 2.0 * Math.PI * fFund * dt;
+                phiS1Body += 2.0 * Math.PI * fBody * dt;
+
+                double attack = u < 0.014 ? 0.5 * (1.0 - Math.cos(Math.PI * (u / 0.014))) : 1.0;
+                double decay = Math.exp(-Math.max(0.0, u - 0.010) * 26.0);
+                double tailFade = frac > 0.88 ? Math.max(0.0, (1.0 - frac) / 0.12) : 1.0;
+                double env = attack * decay * tailFade;
+                double bodyEnv = attack * Math.exp(-Math.max(0.0, u - 0.008) * 44.0) * tailFade;
+
+                v += Math.sin(phiS1) * env * 0.90 + Math.sin(phiS1Body) * bodyEnv * 0.22;
+            }
+
+            if (t >= s2Start && t < s2Start + s2Dur) {
+                double u = t - s2Start;
+                double frac = u / s2Dur;
+                double fFund = 88.0 * Math.pow(46.0 / 88.0, frac);
+                double fBody = 150.0 * Math.pow(74.0 / 150.0, Math.min(1.0, frac / 0.65));
+                phiS2 += 2.0 * Math.PI * fFund * dt;
+                phiS2Body += 2.0 * Math.PI * fBody * dt;
+
+                double attack = u < 0.011 ? 0.5 * (1.0 - Math.cos(Math.PI * (u / 0.011))) : 1.0;
+                double decay = Math.exp(-Math.max(0.0, u - 0.008) * 34.0);
+                double tailFade = frac > 0.85 ? Math.max(0.0, (1.0 - frac) / 0.15) : 1.0;
+                double env = attack * decay * tailFade;
+                double bodyEnv = attack * Math.exp(-Math.max(0.0, u - 0.006) * 54.0) * tailFade;
+
+                v += Math.sin(phiS2) * env * 0.66 + Math.sin(phiS2Body) * bodyEnv * 0.14;
+            }
+
+            buf[i] = v;
+        }
+
+        // Gentle 2-stage low-pass (~175Hz) + DC-blocker (~28Hz) for silky stethoscope warmth
+        double rcLp = 1.0 / (2.0 * Math.PI * 175.0);
+        double alphaLp = dt / (rcLp + dt);
+        double rcHp = 1.0 / (2.0 * Math.PI * 28.0);
+        double alphaHp = rcHp / (rcHp + dt);
+
+        double lp1 = 0.0;
+        double lp2 = 0.0;
+        double hpOut = 0.0;
+        double prevIn = 0.0;
+        short[] pcm = new short[totalSamples];
+
+        for (int i = 0; i < totalSamples; i++) {
+            double x = buf[i];
+            hpOut = alphaHp * (hpOut + x - prevIn);
+            prevIn = x;
+            lp1 += alphaLp * (hpOut - lp1);
+            lp2 += alphaLp * (lp1 - lp2);
+            // Soft tanh headroom ceiling so phone speakers never distort or buzz
+            double shaped = Math.tanh(lp2 * 1.35) * 0.72;
+            pcm[i] = (short) Math.max(-32767, Math.min(32767, shaped * 32767.0));
+        }
+
+        cachedPureHeartbeatPcm = pcm;
+        return pcm;
+    }
+
+    /** Pure Stethoscope-Grade Acoustic Lub-Dub Heartbeat player for Outside-App Native Tasbih */
     private void playNativeLubDubSound() {
         new Thread(() -> {
             AudioTrack track = null;
             try {
-                int sampleRate = 22050;
-                int totalSamples = (int) (sampleRate * 0.34);
-                short[] pcm = new short[totalSamples];
-                for (int i = 0; i < totalSamples; i++) {
-                    double t = i / (double) sampleRate;
-                    double v = 0.0;
-                    // First thump ("Lub") around 0..110ms, 62Hz
-                    if (t < 0.11) {
-                        double env = Math.sin(Math.PI * Math.min(1.0, t / 0.018)) * Math.exp(-t * 28.0);
-                        v += Math.sin(2.0 * Math.PI * (64.0 - t * 140.0) * t) * env * 0.85;
-                    }
-                    // Second thump ("Dub") around 155ms..280ms, 52Hz
-                    if (t >= 0.155 && t < 0.29) {
-                        double td = t - 0.155;
-                        double env = Math.sin(Math.PI * Math.min(1.0, td / 0.015)) * Math.exp(-td * 32.0);
-                        v += Math.sin(2.0 * Math.PI * (54.0 - td * 120.0) * td) * env * 0.68;
-                    }
-                    pcm[i] = (short) Math.max(-32767, Math.min(32767, v * 29000.0));
-                }
+                int sampleRate = 44100;
+                short[] pcm = getOrBuildPureHeartbeatPcm();
                 track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -3816,7 +3907,7 @@ public class ZahedBackgroundAudioService extends Service {
                     .build();
                 track.write(pcm, 0, pcm.length);
                 track.play();
-                Thread.sleep(360L);
+                Thread.sleep(470L);
             } catch (Exception ignored) {
             } finally {
                 if (track != null) {
@@ -3875,47 +3966,126 @@ public class ZahedBackgroundAudioService extends Service {
         }).start();
     }
 
-    /** Live ECG Heartbeat Monitor Canvas View (1:1 Parity with Web Floating Jewel Heart Mode) */
+    /** Frame-by-Frame Rolling Phosphor ECG Heartbeat Monitor Canvas View (1:1 Parity with Web Floating Jewel Heart Mode) */
     private class NativeEcgMonitorView extends View {
+        private static final int TOTAL_POINTS = 216;
+        private static final int ERASE_GAP = 14;
+        private static final float SAMPLES_PER_SEC = 80f;
+        private final float[] pqrsComplex = new float[]{
+            0.0f, 0.04f, 0.11f, 0.16f, 0.17f, 0.13f, 0.06f, 0.01f,
+            0.0f, 0.0f, 0.0f,
+            -0.14f, 0.28f, 0.88f, 1.0f, 0.42f, -0.34f, -0.22f, -0.05f,
+            0.0f, 0.0f, 0.0f, 0.02f,
+            0.08f, 0.17f, 0.25f, 0.28f, 0.26f, 0.20f, 0.12f, 0.05f, 0.01f, 0.0f
+        };
+
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint baselinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint tracePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint barBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint barFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path ecgPath = new Path();
+        private final Path bandPath = new Path();
+
+        private final float[] samples = new float[TOTAL_POINTS];
+        private final float[] beatQueue = new float[128];
+        private int qHead = 0;
+        private int qSize = 0;
+        private int headIdx = 0;
+        private float sampleAccum = 0f;
+        private float beatGlow = 0f;
+        private long lastFrameNs = 0L;
+        private boolean sweepRunning = false;
         private int countVal = 0;
-        private float pulseAmp = 0.25f;
-        private float sweepPhase = 0f;
-        private ValueAnimator pulseAnim;
+
+        private final Runnable sweepFrameRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!sweepRunning || !isAttachedToWindow() || getVisibility() != View.VISIBLE) {
+                    sweepRunning = false;
+                    return;
+                }
+                long nowNs = System.nanoTime();
+                float dt = lastFrameNs == 0L ? 0.016f : (nowNs - lastFrameNs) / 1_000_000_000f;
+                lastFrameNs = nowNs;
+                if (dt > 0.05f) dt = 0.05f;
+                if (dt < 0.001f) dt = 0.001f;
+
+                sampleAccum += dt * SAMPLES_PER_SEC;
+                while (sampleAccum >= 1f) {
+                    sampleAccum -= 1f;
+                    headIdx = (headIdx + 1) % TOTAL_POINTS;
+                    float nextVal = 0f;
+                    if (qSize > 0) {
+                        nextVal = beatQueue[qHead];
+                        qHead = (qHead + 1) % beatQueue.length;
+                        qSize--;
+                    }
+                    samples[headIdx] = nextVal;
+                }
+                if (beatGlow > 0f) {
+                    beatGlow = Math.max(0f, beatGlow - dt * 2.1f);
+                }
+                invalidate();
+                postOnAnimation(this);
+            }
+        };
 
         NativeEcgMonitorView(Context ctx) {
             super(ctx);
-            bgPaint.setColor(Color.parseColor("#041612"));
+            bgPaint.setColor(Color.parseColor("#03120E"));
             borderPaint.setStyle(Paint.Style.STROKE);
             borderPaint.setStrokeWidth(dp(1.5f));
             borderPaint.setColor(Color.parseColor("#88D4AF37"));
-            gridPaint.setColor(Color.parseColor("#1A34D399"));
+            gridPaint.setColor(Color.parseColor("#2110B981"));
             gridPaint.setStrokeWidth(1f);
+            baselinePaint.setColor(Color.parseColor("#2E34D399"));
+            baselinePaint.setStrokeWidth(1f);
             tracePaint.setStyle(Paint.Style.STROKE);
             tracePaint.setStrokeCap(Paint.Cap.ROUND);
             tracePaint.setStrokeJoin(Paint.Join.ROUND);
-            tracePaint.setStrokeWidth(dp(2.4f));
-            glowPaint.setStyle(Paint.Style.STROKE);
-            glowPaint.setStrokeWidth(dp(6f));
+            dotPaint.setColor(Color.parseColor("#FFFFFF"));
             textPaint.setColor(Color.parseColor("#FAF6EE"));
-            textPaint.setTextSize(dp(17));
+            textPaint.setTextSize(dp(16));
             textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
             textPaint.setTextAlign(Paint.Align.CENTER);
             subPaint.setColor(Color.parseColor("#D9CEB8"));
-            subPaint.setTextSize(dp(10));
+            subPaint.setTextSize(dp(10.5f));
             subPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             subPaint.setTextAlign(Paint.Align.CENTER);
             barBgPaint.setColor(Color.parseColor("#24FFFFFF"));
             barFillPaint.setColor(Color.parseColor("#D4AF37"));
+        }
+
+        void startSweepLoop() {
+            if (sweepRunning) return;
+            sweepRunning = true;
+            lastFrameNs = System.nanoTime();
+            postOnAnimation(sweepFrameRunnable);
+        }
+
+        void stopSweepLoop() {
+            sweepRunning = false;
+            removeCallbacks(sweepFrameRunnable);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (getVisibility() == View.VISIBLE) {
+                startSweepLoop();
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            stopSweepLoop();
+            super.onDetachedFromWindow();
         }
 
         void setCountState(int c) {
@@ -3925,17 +4095,19 @@ public class ZahedBackgroundAudioService extends Service {
 
         void triggerBeat(int c) {
             this.countVal = c;
-            if (pulseAnim != null) pulseAnim.cancel();
-            pulseAnim = ValueAnimator.ofFloat(1f, 0f);
-            pulseAnim.setDuration(520L);
-            pulseAnim.setInterpolator(new DecelerateInterpolator());
-            pulseAnim.addUpdateListener(a -> {
-                float frac = (float) a.getAnimatedValue();
-                pulseAmp = 0.25f + 0.95f * frac;
-                sweepPhase = 1f - frac;
-                invalidate();
-            });
-            pulseAnim.start();
+            beatGlow = 1f;
+            if (qSize > 48) {
+                qSize = 12;
+            }
+            for (int i = 0; i < pqrsComplex.length && qSize < beatQueue.length; i++) {
+                int writePos = (qHead + qSize) % beatQueue.length;
+                beatQueue[writePos] = pqrsComplex[i];
+                qSize++;
+            }
+            if (!sweepRunning && getVisibility() == View.VISIBLE) {
+                startSweepLoop();
+            }
+            invalidate();
         }
 
         @Override
@@ -3955,36 +4127,59 @@ public class ZahedBackgroundAudioService extends Service {
                 canvas.drawLine(dp(4), gy, w - dp(4), gy, gridPaint);
             }
 
-            // P-QRS-T ECG Heartbeat Waveform
-            float midY = h * 0.44f;
-            float amp = h * 0.26f * pulseAmp;
-            int lineColor = countVal >= 33
-                ? Color.parseColor("#34D399")
-                : (pulseAmp > 0.55f ? Color.parseColor("#FB7185") : Color.parseColor("#F2D68A"));
-            tracePaint.setColor(lineColor);
-            glowPaint.setColor((lineColor & 0x00FFFFFF) | 0x33000000);
+            float x0 = dp(10);
+            float usableW = Math.max(1f, w - dp(20));
+            float midY = h * 0.40f;
+            float ampPx = h * 0.27f;
 
-            ecgPath.reset();
-            float x0 = dp(12);
-            float usableW = w - dp(24);
-            float[] xs = new float[]{ 0f, 0.20f, 0.26f, 0.31f, 0.36f, 0.41f, 0.46f, 0.52f, 0.60f, 0.68f, 0.76f, 1.0f };
-            float[] ys = new float[]{ 0f, 0f, -0.18f, 0f, 0.16f, -1.0f, 0.36f, 0f, -0.26f, 0f, 0f, 0f };
-            ecgPath.moveTo(x0, midY);
-            for (int i = 1; i < xs.length; i++) {
-                ecgPath.lineTo(x0 + usableW * xs[i], midY + ys[i] * amp);
+            // Subtle baseline
+            canvas.drawLine(x0, midY, x0 + usableW, midY, baselinePaint);
+
+            int baseRgb = countVal >= 33
+                ? 0x00FDE68A
+                : (beatGlow > 0.25f ? 0x00FB7185 : 0x0034D399);
+
+            int visibleCount = TOTAL_POINTS - ERASE_GAP;
+            float stepX = usableW / (TOTAL_POINTS - 1);
+            int bands = 8;
+
+            for (int b = 0; b < bands; b++) {
+                int ageStart = (b * visibleCount) / bands;
+                int ageEnd = ((b + 1) * visibleCount) / bands;
+                float freshness = 1f - (b / (float) bands);
+                int alpha = Math.round((0.18f + freshness * 0.82f) * 255f);
+                tracePaint.setColor((alpha << 24) | baseRgb);
+                tracePaint.setStrokeWidth(dp(1.4f + freshness * 1.0f));
+
+                bandPath.reset();
+                boolean started = false;
+                int prevIdx = -1;
+                for (int age = ageStart; age <= ageEnd; age++) {
+                    int idx = (headIdx - age + TOTAL_POINTS) % TOTAL_POINTS;
+                    float x = x0 + idx * stepX;
+                    float y = midY - samples[idx] * ampPx;
+                    if (!started || (prevIdx != -1 && Math.abs(idx - prevIdx) > 1)) {
+                        bandPath.moveTo(x, y);
+                        started = true;
+                    } else {
+                        bandPath.lineTo(x, y);
+                    }
+                    prevIdx = idx;
+                }
+                canvas.drawPath(bandPath, tracePaint);
             }
-            canvas.drawPath(ecgPath, glowPaint);
-            canvas.drawPath(ecgPath, tracePaint);
 
-            // Live heartbeat dot sweeping along the wave
-            float dotX = x0 + usableW * (0.20f + 0.62f * sweepPhase);
-            Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dotPaint.setColor(Color.parseColor("#FFFFFF"));
-            canvas.drawCircle(dotX, midY, dp(2.8f), dotPaint);
+            // Glowing leading phosphor head dot
+            float headX = x0 + headIdx * stepX;
+            float headY = midY - samples[headIdx] * ampPx;
+            float glowR = dp(5f + beatGlow * 3.5f);
+            haloPaint.setColor((0x66 << 24) | baseRgb);
+            canvas.drawCircle(headX, headY, glowR, haloPaint);
+            canvas.drawCircle(headX, headY, dp(2.3f), dotPaint);
 
             // Live Count + Prompt + Progress Bar
-            canvas.drawText("♥  " + countVal + " / 33", w * 0.5f, h * 0.76f, textPaint);
-            canvas.drawText("اضغط للنبض والذكر", w * 0.5f, h * 0.89f, subPaint);
+            canvas.drawText("♥  " + countVal + " / 33", w * 0.5f, h * 0.77f, textPaint);
+            canvas.drawText("اضغط للتسبيح", w * 0.5f, h * 0.89f, subPaint);
 
             float barMargin = dp(20);
             float barY = h - dp(8);
@@ -3995,20 +4190,21 @@ public class ZahedBackgroundAudioService extends Service {
         }
     }
 
-    /** Interactive 3D Gemstone Misbaha Bead Arc View (Core Feature Parity with Web Floating Jewel Beads Mode — 6 unified materials) */
+    /** Circular 33-Bead Fixed-Position Misbaha Ring View (1:1 Parity with Web Floating Jewel Beads Mode — 6 unified materials) */
     private class NativeBeadsArcView extends View {
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint cordPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint innerDiscPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint innerBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint beadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint beadStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint specPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path cordPath = new Path();
         private int countVal = 0;
         private int styleIdx = 0;
-        private float shiftOffset = 0f;
-        private ValueAnimator slideAnim;
 
         NativeBeadsArcView(Context ctx) {
             super(ctx);
@@ -4017,15 +4213,23 @@ public class ZahedBackgroundAudioService extends Service {
             borderPaint.setStrokeWidth(dp(1.5f));
             borderPaint.setColor(Color.parseColor("#88D4AF37"));
             cordPaint.setStyle(Paint.Style.STROKE);
-            cordPaint.setStrokeWidth(dp(2.6f));
-            cordPaint.setColor(Color.parseColor("#D4AF37"));
-            specPaint.setColor(Color.parseColor("#AAFFFFFF"));
+            cordPaint.setStrokeWidth(dp(2.0f));
+            cordPaint.setColor(Color.parseColor("#96D4AF37"));
+            innerDiscPaint.setColor(Color.parseColor("#8C041611"));
+            innerBorderPaint.setStyle(Paint.Style.STROKE);
+            innerBorderPaint.setStrokeWidth(dp(1.0f));
+            innerBorderPaint.setColor(Color.parseColor("#47D4AF37"));
+            beadStrokePaint.setStyle(Paint.Style.STROKE);
+            haloPaint.setStyle(Paint.Style.STROKE);
+            haloPaint.setStrokeWidth(dp(1.4f));
+            haloPaint.setColor(Color.parseColor("#D9FDE68A"));
+            specPaint.setColor(Color.parseColor("#A8FFFFFF"));
             textPaint.setColor(Color.parseColor("#FAF6EE"));
-            textPaint.setTextSize(dp(17));
+            textPaint.setTextSize(dp(20));
             textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
             textPaint.setTextAlign(Paint.Align.CENTER);
-            subPaint.setColor(Color.parseColor("#D9CEB8"));
-            subPaint.setTextSize(dp(11));
+            subPaint.setColor(Color.parseColor("#FDE68A"));
+            subPaint.setTextSize(dp(10.5f));
             subPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             subPaint.setTextAlign(Paint.Align.CENTER);
         }
@@ -4039,15 +4243,7 @@ public class ZahedBackgroundAudioService extends Service {
         void advanceBead(int c, int sIdx) {
             this.countVal = c;
             this.styleIdx = Math.abs(sIdx) % 6;
-            if (slideAnim != null) slideAnim.cancel();
-            slideAnim = ValueAnimator.ofFloat(1f, 0f);
-            slideAnim.setDuration(240L);
-            slideAnim.setInterpolator(new DecelerateInterpolator());
-            slideAnim.addUpdateListener(a -> {
-                shiftOffset = (float) a.getAnimatedValue();
-                invalidate();
-            });
-            slideAnim.start();
+            invalidate();
         }
 
         @Override
@@ -4058,53 +4254,80 @@ public class ZahedBackgroundAudioService extends Service {
             canvas.drawRoundRect(box, dp(16), dp(16), bgPaint);
             canvas.drawRoundRect(box, dp(16), dp(16), borderPaint);
 
-            // Braided golden silk quadratic arc
-            float xStart = dp(16);
-            float yStart = h * 0.25f;
             float cx = w * 0.5f;
-            float cy = h * 0.72f;
-            float xEnd = w - dp(16);
-            float yEnd = h * 0.25f;
+            float cy = h * 0.5f;
+            float ringR = Math.min(w, h) * 0.395f;
 
-            cordPath.reset();
-            cordPath.moveTo(xStart, yStart);
-            cordPath.quadTo(cx, cy, xEnd, yEnd);
-            canvas.drawPath(cordPath, cordPaint);
+            // Circular golden silk thread
+            canvas.drawCircle(cx, cy, ringR, cordPaint);
+
+            // Subtle golden Imam clasp accent at 12 o'clock
+            beadPaint.setShader(null);
+            beadPaint.setColor(Color.parseColor("#FACC15"));
+            canvas.drawCircle(cx, cy - ringR - dp(6.5f), dp(2.8f), beadPaint);
 
             // 6 Canonical Bead Materials (0=Emerald, 1=Amber, 2=Ruby, 3=Sapphire, 4=Oud, 5=Amethyst)
             String[] lightCols = new String[]{ "#6EE7B7", "#FDE68A", "#FDA4AF", "#93C5FD", "#D6B28C", "#D8B4FE" };
             String[] midCols   = new String[]{ "#059669", "#D97706", "#BE123C", "#1D4ED8", "#7C4A22", "#7E22CE" };
             String[] darkCols  = new String[]{ "#022C22", "#78350F", "#4C0519", "#172554", "#2E180A", "#3B0764" };
             int safeIdx = Math.abs(styleIdx) % 6;
-            int lightCol = Color.parseColor(lightCols[safeIdx]);
-            int midCol   = Color.parseColor(midCols[safeIdx]);
-            int darkCol  = Color.parseColor(darkCols[safeIdx]);
+            int activeLight = Color.parseColor(lightCols[safeIdx]);
+            int activeMid   = Color.parseColor(midCols[safeIdx]);
+            int activeDark  = Color.parseColor(darkCols[safeIdx]);
 
-            int beads = 9;
-            for (int i = 0; i < beads; i++) {
-                float baseT = (i + 0.5f) / beads;
-                float t = Math.max(0.05f, Math.min(0.95f, baseT - shiftOffset * (1f / beads) * 0.65f));
-                float inv = 1f - t;
-                float bx = inv * inv * xStart + 2f * inv * t * cx + t * t * xEnd;
-                float by = inv * inv * yStart + 2f * inv * t * cy + t * t * yEnd;
-                boolean isCenter = (i == 4);
-                float r = isCenter ? dp(12.5f) : dp(9.5f);
+            // Off-white / ivory pearl gradient for uncounted beads
+            int offLight = Color.parseColor("#FFFDF7");
+            int offMid   = Color.parseColor("#E6DEC9");
+            int offDark  = Color.parseColor("#A9A08B");
+
+            int totalBeads = 33;
+            float baseBeadR = Math.max(dp(4.6f), (float) ((2.0 * Math.PI * ringR) / totalBeads) * 0.37f);
+
+            for (int i = 0; i < totalBeads; i++) {
+                double angle = -Math.PI / 2.0 + ((i + 0.5) / (double) totalBeads) * (Math.PI * 2.0);
+                float bx = cx + (float) (ringR * Math.cos(angle));
+                float by = cy + (float) (ringR * Math.sin(angle));
+
+                boolean isCounted = i < countVal;
+                boolean isLatest = countVal > 0 && i == countVal - 1;
+                float r = isLatest ? baseBeadR * 1.2f : baseBeadR;
+
+                if (isLatest) {
+                    canvas.drawCircle(bx, by, r + dp(2.2f), haloPaint);
+                }
 
                 RadialGradient grad = new RadialGradient(
-                    bx - r * 0.32f,
-                    by - r * 0.32f,
-                    r * 1.25f,
-                    new int[]{ lightCol, midCol, darkCol },
-                    new float[]{ 0f, 0.55f, 1f },
+                    bx - r * 0.30f,
+                    by - r * 0.30f,
+                    r * 1.30f,
+                    isCounted
+                        ? new int[]{ activeLight, activeMid, activeDark }
+                        : new int[]{ offLight, offMid, offDark },
+                    new float[]{ 0f, 0.52f, 1f },
                     Shader.TileMode.CLAMP
                 );
                 beadPaint.setShader(grad);
                 canvas.drawCircle(bx, by, r, beadPaint);
-                canvas.drawCircle(bx - r * 0.32f, by - r * 0.32f, r * 0.24f, specPaint);
+
+                beadStrokePaint.setStrokeWidth(dp(isLatest ? 1.4f : 0.8f));
+                beadStrokePaint.setColor(Color.parseColor(
+                    isLatest ? "#FDE68A" : (isCounted ? "#A6D4AF37" : "#73FFFDF5")
+                ));
+                canvas.drawCircle(bx, by, r, beadStrokePaint);
+                canvas.drawCircle(bx - r * 0.28f, by - r * 0.28f, r * 0.24f, specPaint);
             }
 
-            canvas.drawText(countVal + " / 33", w * 0.5f, h * 0.78f, textPaint);
-            canvas.drawText("اسحب أو اضغط لتحريك الخرزة", w * 0.5f, h * 0.92f, subPaint);
+            // Inner medallion + live 33 counter
+            float innerR = ringR * 0.65f;
+            canvas.drawCircle(cx, cy, innerR, innerDiscPaint);
+            canvas.drawCircle(cx, cy, innerR, innerBorderPaint);
+            canvas.drawText(countVal + " / 33", cx, cy + dp(2), textPaint);
+            canvas.drawText(
+                countVal >= 33 ? "تمّت ٣٣ · لدورة جديدة" : "اضغط للتسبيح",
+                cx,
+                cy + dp(20),
+                subPaint
+            );
         }
     }
 
@@ -4393,12 +4616,20 @@ public class ZahedNativePlugin extends Plugin {
             int s = call.getInt("mushafSurah", 1);
             if (s >= 1 && s <= 114) ed.putInt("native_mushaf_surah", s);
         }
+        if (call.hasOption("mushafReciterId")) {
+            String rec = call.getString("mushafReciterId", "");
+            if (rec != null && !rec.trim().isEmpty()) ed.putString("native_mushaf_reciter_id", rec.trim());
+        }
         if (call.hasOption("mushafFontSp")) {
             int f = call.getInt("mushafFontSp", 20);
             ed.putInt("native_mushaf_font_sp", Math.max(16, Math.min(32, f)));
         }
         if (call.hasOption("mushafNightMode")) {
             ed.putBoolean("native_mushaf_night", Boolean.TRUE.equals(call.getBoolean("mushafNightMode", false)));
+        }
+        if (call.hasOption("radioStationId")) {
+            String st = call.getString("radioStationId", "");
+            if (st != null && !st.trim().isEmpty()) ed.putString("native_radio_station_id", st.trim());
         }
         if (call.hasOption("tasbihCount")) {
             ed.putInt("native_tasbih_count", Math.max(0, call.getInt("tasbihCount", 0)));
@@ -4437,8 +4668,10 @@ public class ZahedNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         if (p.contains("native_mushaf_surah")) ret.put("mushafSurah", p.getInt("native_mushaf_surah", 1));
+        if (p.contains("native_mushaf_reciter_id")) ret.put("mushafReciterId", p.getString("native_mushaf_reciter_id", ""));
         if (p.contains("native_mushaf_font_sp")) ret.put("mushafFontSp", p.getInt("native_mushaf_font_sp", 20));
         if (p.contains("native_mushaf_night")) ret.put("mushafNightMode", p.getBoolean("native_mushaf_night", false));
+        if (p.contains("native_radio_station_id")) ret.put("radioStationId", p.getString("native_radio_station_id", ""));
         if (p.contains("native_tasbih_count")) ret.put("tasbihCount", p.getInt("native_tasbih_count", 0));
         if (p.contains("native_tasbih_total")) ret.put("tasbihTotal", p.getInt("native_tasbih_total", 0));
         if (p.contains("native_tasbih_dhikr_idx")) ret.put("tasbihDhikrIdx", p.getInt("native_tasbih_dhikr_idx", 0));

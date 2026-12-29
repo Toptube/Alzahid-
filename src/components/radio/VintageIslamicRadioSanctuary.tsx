@@ -3066,17 +3066,17 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                   }}
                 >
                   {/* Recessed Smoked Backlit Vintage Glass Dial with Double Bevel */}
-                  <div className="relative rounded-[13px] sm:rounded-[16px] border-[2px] border-[#d7b25f] bg-gradient-to-b from-[#1c231c] via-[#121813] to-[#0a0f0b] px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-[inset_0_6px_22px_rgba(0,0,0,0.88),0_3px_12px_rgba(0,0,0,0.6)] overflow-hidden">
+                  <div className="relative rounded-[13px] sm:rounded-[16px] border-[2px] border-[#d7b25f] bg-[#0e140f] bg-gradient-to-b from-[#1c231c] via-[#121813] to-[#0a0f0b] px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-[inset_0_6px_22px_rgba(0,0,0,0.88),0_3px_12px_rgba(0,0,0,0.6)] overflow-hidden">
                     {/* Curved Glass Specular Sheen */}
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-white/[0.08] to-transparent"
                     />
 
-                    {/* Dial Top Row: Concise Title + Green "البث المباشر" + Blinking Red Lamp */}
+                    {/* Dial Top Row: Concise Title + High-Contrast "البث المباشر" + Blinking Red Lamp */}
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <h2 className="font-editorial text-[14px] sm:text-[17px] font-extrabold text-[#faebC5] leading-tight truncate drop-shadow-[0_1px_6px_rgba(244,193,93,0.38)]">
+                        <h2 className="font-editorial text-[14px] sm:text-[17px] font-extrabold text-[#FFF4CC] leading-tight truncate drop-shadow-[0_1px_6px_rgba(244,193,93,0.38)]">
                           {radioDisplayTitle}
                         </h2>
                         <p className="text-[11px] sm:text-xs font-semibold text-[#FCEBB8] truncate">
@@ -3084,13 +3084,13 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                         </p>
                       </div>
 
-                      {/* Blinking Red Live Lamp + Emerald Status Text on ALL 4 Screens when Audio Plays */}
+                      {/* Blinking Red Live Lamp + High-Contrast Emerald Status Badge */}
                       <div className="shrink-0">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors ${
                             isCurrentTabActivelyPlaying || activeTab === 'radio'
-                              ? 'border-[#4ade80]/35 bg-[#091e14]/85'
-                              : 'border-[#d6ae5a]/45 bg-[#292011]/85'
+                              ? 'border-[#86efac]/50 bg-[#071a11]'
+                              : 'border-[#f3d485]/50 bg-[#1f180b]'
                           }`}
                         >
                           <span
@@ -3110,8 +3110,8 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                           <span
                             className={
                               isCurrentTabActivelyPlaying || activeTab === 'radio'
-                                ? 'text-[#4ade80] drop-shadow-[0_0_6px_rgba(74,222,128,0.4)]'
-                                : 'text-[#f3d485]'
+                                ? 'text-[#86efac] drop-shadow-[0_0_6px_rgba(134,239,172,0.35)]'
+                                : 'text-[#FFF0C2]'
                             }
                           >
                             {isCurrentTabBuffering
@@ -3195,7 +3195,7 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
                             </span>
                             <span>80</span>
                             <span>90</span>
-                            <span className="text-[#f4d482] font-bold">
+                            <span className="text-[#FFF4CC] bg-[#0b100c] px-1 rounded font-extrabold">
                               {activeDialIndex + 1}/{dialSlots.length}
                             </span>
                             <span>110</span>

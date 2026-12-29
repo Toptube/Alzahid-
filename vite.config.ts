@@ -85,6 +85,13 @@ export default defineConfig(({command}) => {
     ],
     build: {
       sourcemap: false,
+      modulePreload: {
+        resolveDependencies(_filename, deps) {
+          return deps.filter((d) =>
+            /vendor-react|vendor-icons|rolldown-runtime|preload-helper|index-.*\.css/.test(d)
+          );
+        },
+      },
       rollupOptions: {
         output: {
           manualChunks(id: string) {
@@ -99,6 +106,9 @@ export default defineConfig(({command}) => {
             }
             if (id.includes('node_modules/react')) {
               return 'vendor-react';
+            }
+            if (id.includes('/src/data/encyclopedias')) {
+              return 'data-encyclopedias';
             }
             if (
               id.includes('scholarsSummary') ||

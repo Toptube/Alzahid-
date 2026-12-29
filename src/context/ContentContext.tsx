@@ -6,22 +6,14 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import type { Timestamp } from 'firebase/firestore';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-  type Timestamp,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+  hasPotentialFirebaseSession,
+  isFirebaseCoreLoaded,
+  loadFirebaseCore,
+  loadFirebaseFirestore,
+  OperationType,
+} from '../lib/firebaseLazy';
 import { useAuth } from './AuthContext';
 import type {
   BulkImportDraftEntry,
@@ -113,9 +105,9 @@ function buildContentPayload(
     importBatchId?: string;
     isUpdate?: boolean;
     publishedAt?: string;
-  }
+  },
+  serverTimestampFn: () => unknown
 ): Record<string, unknown> {
-  // Enforce copyright gate unconditionally on client as well as Firestore rules
   const safeStatus: ContentStatus =
     draft.rightsStatus === 'needs_permission' && draft.status === 'published'
       ? 'draft'
@@ -133,7 +125,7 @@ function buildContentPayload(
       .map((t) => t.trim().slice(0, 60))
       .filter(Boolean)
       .slice(0, 15),
-    updatedAt: serverTimestamp(),
+    updatedAt: serverTimestampFn(),
   };
 
   if (!meta.isUpdate) {
@@ -142,7 +134,7 @@ function buildContentPayload(
     payload.authorEmail = meta.authorEmail.slice(0, 254);
     if (meta.authorName?.trim()) payload.authorName = meta.authorName.trim().slice(0, 100);
     if (meta.importBatchId?.trim()) payload.importBatchId = meta.importBatchId.trim().slice(0, 80);
-    payload.createdAt = serverTimestamp();
+    payload.createdAt = serverTimestampFn();
   }
 
   if (draft.branchId?.trim()) payload.branchId = draft.branchId.trim().slice(0, 80);
@@ -247,7 +239,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const canReadAll = isStaffEditor || isStaffReviewer;
 
   const initialCachedEntries = useMemo(() => loadCachedPublishedEntries(), []);
-  const [contentLoading, setContentLoading] = useState(initialCachedEntries.length === 0);
+  const [contentLoading, setContentLoading] = useState(false);
   const [firestorePublished, setFirestorePublished] =
     useState<ContentEntryRecord[]>(initialCachedEntries);
   const [staffFirestoreEntries, setStaffFirestoreEntries] = useState<ContentEntryRecord[]>([]);
@@ -265,7 +257,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
           // ignore if offline and not yet cached
         });
     };
-    const timer = window.setTimeout(loadBase, 150);
+    const timer = window.setTimeout(loadBase, 1800);
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -310,6 +302,10 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
     try {
+      const [{ db }, { collection, getDocs, limit, query, where }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const snap = await getDocs(
         query(
           collection(db, 'content_entries'),
@@ -336,6 +332,9 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loadStaffEntries = useCallback(async () => {
     if (!canReadAll) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const [{ db, handleFirestoreError }, { collection, getDocs, limit, query }] = await Promise.all(
+      [loadFirebaseCore(), loadFirebaseFirestore()]
+    );
     try {
       const snap = await getDocs(query(collection(db, 'content_entries'), limit(400)));
       const list = snap.docs
@@ -348,17 +347,21 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [canReadAll]);
 
   useEffect(() => {
-    refreshPublishedEntries();
-    const onOnline = () => {
+    if (Boolean(user) || hasPotentialFirebaseSession() || isFirebaseCoreLoaded()) {
       void refreshPublishedEntries();
+    }
+    const onOnline = () => {
+      if (Boolean(user) || isFirebaseCoreLoaded()) {
+        void refreshPublishedEntries();
+      }
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [refreshPublishedEntries]);
+  }, [refreshPublishedEntries, user]);
 
   useEffect(() => {
     if (authReady && canReadAll) {
-      loadStaffEntries();
+      void loadStaffEntries();
     } else if (authReady && !canReadAll) {
       setStaffFirestoreEntries([]);
     }
@@ -372,6 +375,10 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (cached) return cached;
 
       try {
+        const [{ db }, { doc, getDoc }] = await Promise.all([
+          loadFirebaseCore(),
+          loadFirebaseFirestore(),
+        ]);
         const snap = await getDoc(doc(db, 'content_entries', entryId));
         if (!snap.exists()) return null;
         return parseEntryDoc(snap.id, snap.data() as Record<string, unknown>);
@@ -396,6 +403,9 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('ممنوع نشر عنصر بحالة حقوق «يحتاج إذناً» قبل الحصول على الإذن.');
       }
 
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, setDoc, updateDoc }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+
       const effectiveStatus: ContentStatus = isSuperAdmin
         ? draft.status
         : draft.status === 'in_review'
@@ -413,12 +423,17 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         if (existingId) {
-          const payload = buildContentPayload(entryId, sanitizedDraft, {
-            authorId: user.uid,
-            authorEmail: user.email || '',
-            isUpdate: true,
-            publishedAt: effectiveStatus === 'published' ? new Date().toISOString() : undefined,
-          });
+          const payload = buildContentPayload(
+            entryId,
+            sanitizedDraft,
+            {
+              authorId: user.uid,
+              authorEmail: user.email || '',
+              isUpdate: true,
+              publishedAt: effectiveStatus === 'published' ? new Date().toISOString() : undefined,
+            },
+            serverTimestamp
+          );
           await updateDoc(doc(db, 'content_entries', entryId), payload);
           await writeAuditLog({
             action: 'update_content_entry',
@@ -427,13 +442,18 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
             summary: `Updated entry "${draft.titleAr.slice(0, 60)}" (${effectiveStatus})`,
           });
         } else {
-          const payload = buildContentPayload(entryId, sanitizedDraft, {
-            authorId: user.uid,
-            authorEmail: user.email || '',
-            authorName: profile?.displayName || user.displayName || '',
-            isUpdate: false,
-            publishedAt: effectiveStatus === 'published' ? new Date().toISOString() : undefined,
-          });
+          const payload = buildContentPayload(
+            entryId,
+            sanitizedDraft,
+            {
+              authorId: user.uid,
+              authorEmail: user.email || '',
+              authorName: profile?.displayName || user.displayName || '',
+              isUpdate: false,
+              publishedAt: effectiveStatus === 'published' ? new Date().toISOString() : undefined,
+            },
+            serverTimestamp
+          );
           await setDoc(doc(db, 'content_entries', entryId), payload);
           await writeAuditLog({
             action: 'create_content_entry',
@@ -479,6 +499,9 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('لا توجد صفوف صالحة للاستيراد.');
       }
 
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, writeBatch }] =
+        await Promise.all([loadFirebaseCore(), loadFirebaseFirestore()]);
+
       const batchId = `batch_${Date.now()}`;
       const chunkSize = 150;
       let savedCount = 0;
@@ -518,7 +541,8 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
               importBatchId: batchId,
               isUpdate: false,
               publishedAt: safeStatus === 'published' ? new Date().toISOString() : undefined,
-            }
+            },
+            serverTimestamp
           );
 
           batch.set(doc(db, 'content_entries', entryId), payload);
@@ -552,7 +576,12 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       throw new Error('صلاحية المسؤول الأعلى مطلوبة لاعتماد الأساس المعرفي في قاعدة البيانات.');
     }
 
-    const { FOUNDATIONAL_ENTRY_SEEDS } = await import('../data/foundationalEntries');
+    const [{ db, handleFirestoreError }, { doc, serverTimestamp, writeBatch }, { FOUNDATIONAL_ENTRY_SEEDS }] =
+      await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+        import('../data/foundationalEntries'),
+      ]);
     const batchId = `foundation_seed_${Date.now()}`;
     const existingIds = new Set(allEntries.map((e) => e.id));
     const batch = writeBatch(db);
@@ -570,7 +599,8 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
           importBatchId: batchId,
           isUpdate: exists,
           publishedAt: nowIso,
-        }
+        },
+        serverTimestamp
       );
       if (exists) {
         batch.update(doc(db, 'content_entries', seed.id), payload);
@@ -604,6 +634,11 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (e) => e.status !== 'published' && e.rightsStatus !== 'needs_permission'
     );
     if (ready.length === 0) return { publishedCount: 0 };
+
+    const [{ db }, { doc, serverTimestamp, writeBatch }] = await Promise.all([
+      loadFirebaseCore(),
+      loadFirebaseFirestore(),
+    ]);
 
     const nowIso = new Date().toISOString();
     const chunkSize = 150;
@@ -639,6 +674,9 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('يرجى كتابة ملاحظات المراجعة عند الرفض حتى يتمكن المحرر من التصحيح.');
       }
 
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] = await Promise.all(
+        [loadFirebaseCore(), loadFirebaseFirestore()]
+      );
       const path = `content_entries/${entryId}`;
       try {
         const updatePayload: Record<string, unknown> = {
@@ -677,6 +715,9 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('ممنوع نشر عنصر بحالة حقوق «يحتاج إذناً» قبل الحصول على الإذن.');
       }
 
+      const [{ db, handleFirestoreError }, { doc, serverTimestamp, updateDoc }] = await Promise.all(
+        [loadFirebaseCore(), loadFirebaseFirestore()]
+      );
       const path = `content_entries/${entryId}`;
       try {
         const patch: Record<string, unknown> = {
@@ -712,6 +753,10 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!user || !isSuperAdmin) {
         throw new Error('صلاحية المسؤول الأعلى مطلوبة لحذف العناصر.');
       }
+      const [{ db, handleFirestoreError }, { deleteDoc, doc }] = await Promise.all([
+        loadFirebaseCore(),
+        loadFirebaseFirestore(),
+      ]);
       const path = `content_entries/${entryId}`;
       try {
         await deleteDoc(doc(db, 'content_entries', entryId));
