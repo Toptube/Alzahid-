@@ -5,6 +5,7 @@ import {
   FIREBASE_API_KEY,
   hasAuthSessionHint,
   isBootstrappedSuperAdminEmail,
+  isFirebaseCoreLoaded,
   isImmediateAuthRoute,
   loadFirebaseAuth,
   loadFirebaseCore,
@@ -885,6 +886,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
   }, [ensureAuthStarted]);
+
+  useEffect(() => {
+    if (firebaseStatus !== 'offline') return;
+    const handleOnline = () => {
+      if (!isFirebaseCoreLoaded()) return;
+      void loadFirebaseCore()
+        .then(({ testFirestoreConnection }) => testFirestoreConnection())
+        .then((status) => {
+          if (mountedRef.current) setFirebaseStatus(status);
+        })
+        .catch(() => {
+          // keep offline status if server is still unreachable
+        });
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [firebaseStatus]);
 
   const signInWithGoogle = useCallback(async () => {
     await ensureAuthStarted();

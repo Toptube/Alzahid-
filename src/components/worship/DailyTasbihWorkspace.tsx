@@ -786,15 +786,17 @@ export const DailyTasbihWorkspace: React.FC = () => {
     }
   }, [activeItem?.id, activeIsIstighfar]);
 
+  const isDailyWirdItem = Boolean(activeItem && !activeItem.isCustom);
+
   const displayDhikrText = activeIsIstighfar
     ? selectedIstighfarFormula.textAr
-    : activeIsSalawat
+    : activeIsSalawat && !isDailyWirdItem
       ? selectedSalawatFormula.textAr
       : activeItem?.textAr || 'سُبْحَانَ اللَّهِ';
 
   const displayTransliteration = activeIsIstighfar
     ? selectedIstighfarFormula.transliteration
-    : activeIsSalawat
+    : activeIsSalawat && !isDailyWirdItem
       ? selectedSalawatFormula.transliteration
       : activeItem?.transliteration || '';
 
@@ -1991,7 +1993,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       </button>
                     )}
 
-                    {activeIsSalawat && (
+                    {activeIsSalawat && !isDailyWirdItem && (
                       <button
                         type="button"
                         onClick={() => setSalawatModalOpen(true)}

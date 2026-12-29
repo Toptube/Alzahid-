@@ -13,6 +13,7 @@ import {
   getDocFromServer,
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   type Firestore,
@@ -29,8 +30,9 @@ export const FIREBASE_API_KEY = firebaseConfig.apiKey;
 export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 
 export const firebaseApp = initializeApp(firebaseConfig);
-// CRITICAL: Pass firestoreDatabaseId for AI Studio Firestore Enterprise Edition
-// Enable IndexedDB offline persistence so revisiting pages uses cached Firestore data with minimal mobile bandwidth
+// CRITICAL: Pass firestoreDatabaseId for AI Studio Firestore Enterprise Edition.
+// Force HTTP long-polling so WebChannel never stalls for 10s behind buffering proxies,
+// firewalls, VPNs, sandboxed preview iframes, or Android WebViews.
 function createPersistentFirestore(): Firestore {
   try {
     return initializeFirestore(
@@ -39,11 +41,23 @@ function createPersistentFirestore(): Firestore {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
+        experimentalForceLongPolling: true,
       },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
-    return getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+    try {
+      return initializeFirestore(
+        firebaseApp,
+        {
+          localCache: memoryLocalCache(),
+          experimentalForceLongPolling: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      return getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+    }
   }
 }
 
@@ -123,18 +137,35 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+let inFlightConnectionTest: Promise<'connected' | 'offline'> | null = null;
+
 export async function testFirestoreConnection(): Promise<'connected' | 'offline'> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return 'connected';
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-      return 'offline';
-    }
-    // A missing document or permission notice still means the server responded
-    return 'connected';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'offline';
   }
+  if (inFlightConnectionTest) {
+    return inFlightConnectionTest;
+  }
+
+  inFlightConnectionTest = (async (): Promise<'connected' | 'offline'> => {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return 'connected';
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('the client is offline')) {
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          console.error('Please check your Firebase configuration.');
+        }
+        return 'offline';
+      }
+      // A missing document or permission notice still means the server responded
+      return 'connected';
+    } finally {
+      inFlightConnectionTest = null;
+    }
+  })();
+
+  return inFlightConnectionTest;
 }
 
 export function isBootstrappedSuperAdminEmail(email?: string | null): boolean {
