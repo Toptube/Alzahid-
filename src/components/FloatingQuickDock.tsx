@@ -599,6 +599,9 @@ export const FloatingQuickDock: React.FC = () => {
   const [salawatFormulaId, setSalawatFormulaId] = useState<SalawatFormulaOption['id']>(() =>
     loadActiveSalawatFormulaId()
   );
+  const [customSalawatOverrideById, setCustomSalawatOverrideById] = useState<
+    Record<string, SalawatFormulaOption['id']>
+  >({});
   const [istighfarFormulaId, setIstighfarFormulaId] = useState<IstighfarFormulaOption['id']>(() =>
     loadActiveIstighfarFormulaId()
   );
@@ -782,17 +785,23 @@ export const FloatingQuickDock: React.FC = () => {
     if (!activeP) return;
     const isSal = isSalawatPhraseText(activeP.ar);
     const isIst = !isSal && isIstighfarPhraseText(activeP.ar);
+    const customOverrideId =
+      activeP.isCustom && activeP.customItem?.id
+        ? customSalawatOverrideById[activeP.customItem.id]
+        : undefined;
+    const useSalawatFormula = isSal && (!activeP.isCustom || Boolean(customOverrideId));
+    const effectiveSalId = customOverrideId || salawatFormulaId;
     const salObj =
-      SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0];
+      SALAWAT_FORMULAS.find((f) => f.id === effectiveSalId) || SALAWAT_FORMULAS[0];
     const istObj =
       ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0];
-    const text = isSal ? salObj.textAr : isIst ? istObj.textAr : activeP.ar;
+    const text = useSalawatFormula ? salObj.textAr : isIst ? istObj.textAr : activeP.ar;
     const visibleLen = text.replace(/[\u064B-\u065F\u0670]/g, '').length;
     const key = `${safeIdx}:${salObj.id}:${istObj.id}:${text}`;
     if (visibleLen >= 70 && key !== lastPreviewedFormulaKeyRef.current) {
       lastPreviewedFormulaKeyRef.current = key;
       const cardTitle =
-        isSal && salObj.id === 'ibrahimiyyah'
+        useSalawatFormula && salObj.id === 'ibrahimiyyah'
           ? 'الصلاة الإبراهيمية'
           : isSal
             ? isAr
@@ -811,6 +820,7 @@ export const FloatingQuickDock: React.FC = () => {
     miniTasbih.dhikrIdx,
     allMiniPhrases,
     salawatFormulaId,
+    customSalawatOverrideById,
     istighfarFormulaId,
     isAr,
     showLongFormulaCard,
@@ -3098,11 +3108,19 @@ export const FloatingQuickDock: React.FC = () => {
             const activePhrase = allMiniPhrases[safeDhikrIdx] || allMiniPhrases[0];
             const isSalawatActive = isSalawatPhraseText(activePhrase.ar);
             const isIstighfarActive = !isSalawatActive && isIstighfarPhraseText(activePhrase.ar);
+            const activeCustomSalawatOverrideId =
+              activePhrase.isCustom && activePhrase.customItem?.id
+                ? customSalawatOverrideById[activePhrase.customItem.id]
+                : undefined;
+            const useSalawatFormulaForDisplay =
+              isSalawatActive &&
+              (!activePhrase.isCustom || Boolean(activeCustomSalawatOverrideId));
+            const effectiveSalawatId = activeCustomSalawatOverrideId || salawatFormulaId;
             const selectedSalawatObj =
-              SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0];
+              SALAWAT_FORMULAS.find((f) => f.id === effectiveSalawatId) || SALAWAT_FORMULAS[0];
             const selectedIstighfarObj =
               ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0];
-            const displayedDhikrText = isSalawatActive
+            const displayedDhikrText = useSalawatFormulaForDisplay
               ? isAr
                 ? selectedSalawatObj.textAr
                 : selectedSalawatObj.shortLabelEn
@@ -3496,6 +3514,13 @@ export const FloatingQuickDock: React.FC = () => {
                                     onClick={() => {
                                       saveActiveSalawatFormulaId(formula.id);
                                       setSalawatFormulaId(formula.id);
+                                      if (activePhrase.isCustom && activePhrase.customItem?.id) {
+                                        const customId = activePhrase.customItem.id;
+                                        setCustomSalawatOverrideById((prev) => ({
+                                          ...prev,
+                                          [customId]: formula.id,
+                                        }));
+                                      }
                                       setFormulaDrawerOpen(false);
                                       scheduleUnifiedPrefsNativeSync(undefined, 300);
                                     }}

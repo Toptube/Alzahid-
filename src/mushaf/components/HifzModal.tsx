@@ -15,6 +15,7 @@ import { useMushafI18n } from '../data/mushafI18n';
 import { getHifzKhatmahCopy } from '../data/hifzKhatmahI18n';
 import { SURAHS, toArabicIndicDigits } from '../data/quranFallback';
 import { AudioLoopRange, HifzMaskMode, MushafTheme } from '../types/mushaf';
+import { ZahedSwitch } from '../../components/common/ZahedSwitch';
 
 export interface HifzModalProps {
   open: boolean;
@@ -270,29 +271,11 @@ export const HifzModal: React.FC<HifzModalProps> = ({
                     <h3 className="text-sm font-bold">{c.echoPauseTitle}</h3>
                     <p className="text-[11px] opacity-70 mt-0.5">{c.echoPauseDesc}</p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={echoPauseEnabled}
-                    onClick={() => onToggleEchoPause?.(!echoPauseEnabled)}
-                    className="w-11 h-6 rounded-full transition-colors relative shrink-0"
-                    style={{
-                      backgroundColor: echoPauseEnabled ? theme.accent : theme.surfaceBorder,
-                    }}
-                  >
-                    <span
-                      className="block w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5"
-                      style={{
-                        transform: echoPauseEnabled
-                          ? isRtl
-                            ? 'translateX(-22px)'
-                            : 'translateX(22px)'
-                          : isRtl
-                            ? 'translateX(-2px)'
-                            : 'translateX(2px)',
-                      }}
-                    />
-                  </button>
+                  <ZahedSwitch
+                    checked={echoPauseEnabled}
+                    onChange={(next) => onToggleEchoPause?.(next)}
+                    ariaLabel={c.echoPauseTitle}
+                  />
                 </div>
 
                 {echoPauseEnabled && (

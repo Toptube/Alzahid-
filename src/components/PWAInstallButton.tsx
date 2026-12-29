@@ -101,6 +101,14 @@ function detectInitialPlatform(isIOS: boolean): DownloadPlatformTab {
   return 'android';
 }
 
+export function isInstalledAppRuntime(): boolean {
+  return (
+    isNativeAndroidApk() ||
+    isRunningInDesktopApp() ||
+    isRunningInStandaloneInstalledApp()
+  );
+}
+
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   lang,
   variant = 'sidebar',
@@ -123,9 +131,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const [adminSavedMsg, setAdminSavedMsg] = useState<string | null>(null);
 
   const inNativeApk = isNativeAndroidApk();
-  const inDesktopApp = isRunningInDesktopApp();
-  const inInstalledApp =
-    inNativeApk || inDesktopApp || isInstalled || isRunningInStandaloneInstalledApp();
+  const inInstalledApp = isInstalled || isInstalledAppRuntime();
 
   const envApkUrl = sanitizeSafeDownloadUrl(
     (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_ANDROID_APK_URL
@@ -141,10 +147,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const activeLinuxDebUrl =
     sanitizeSafeDownloadUrl(settings.theme.linuxDebUrl) || DEFAULT_LINUX_DEB_URL;
 
-  // Inside an already-installed app (Android APK, Windows/Linux EXE, or installed standalone PWA),
-  // hide the top header Download/Install icon so only the Refresh/Updates button appears there.
-  if (inInstalledApp && variant === 'header') return null;
-  if (inInstalledApp && !isSuperAdmin) return null;
+  // Inside any already-installed app (Android APK, Windows/Linux Tauri/Electron, iOS standalone, or PWA standalone),
+  // hide the install button everywhere (header, sidebar, and footer) for all users.
+  if (inInstalledApp) return null;
 
   const openDownloadModal = () => {
     setSelectedTab(detectInitialPlatform(isIOS));

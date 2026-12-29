@@ -10,23 +10,27 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  MessageSquareQuote,
   Mic,
   PictureInPicture2,
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { isRunningInIframe } from '../hooks/useLiveCompass';
 import {
+  disableBiometricLogin,
   getBiometricWantedPreference,
   isBiometricEnabledOnDevice,
   isBiometricSupported,
   registerBiometricForAccount,
   setBiometricWantedPreference,
 } from '../lib/biometricAuthService';
+import { ZahedSwitch } from './common/ZahedSwitch';
 import { enableBackgroundWorkerAndNotifications } from '../lib/backgroundWorkerService';
 import {
   CALC_METHODS,
@@ -150,6 +154,7 @@ export const WorshipOnboardingModal: React.FC = () => {
   // 2. Unified Notifications + Adhan/Iqamah/Adhkar + External Web Push + Background Keep-Alive Audio
   const [bgStatus, setBgStatus] = useState<StepStatus>('idle');
   const [bgDetail, setBgDetail] = useState<string>('');
+  const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
   const [calendarExportNote, setCalendarExportNote] = useState<string | null>(null);
 
   // 3. Microphone
@@ -177,6 +182,7 @@ export const WorshipOnboardingModal: React.FC = () => {
   const isNativeApk = isNativeAndroidApk();
   const [nativeStatus, setNativeStatus] = useState<NativeAndroidStatus | null>(null);
   const [nativeNote, setNativeNote] = useState<string | null>(null);
+  const [androidControlsOpen, setAndroidControlsOpen] = useState(false);
   const [allDoneBanner, setAllDoneBanner] = useState<string | null>(null);
   const sequentialQueueRef = useRef<Array<'overlay' | 'exactAlarms' | 'battery'>>([]);
   const sequentialRunningRef = useRef(false);
@@ -296,35 +302,45 @@ export const WorshipOnboardingModal: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!open || !isNativeApk) return;
-    refreshNativeStatus();
+    if (!open) return;
+    if (isNativeApk) {
+      refreshNativeStatus();
+    }
     let appStateRemove: (() => void) | null = null;
     let delayedTimer: number | null = null;
 
     const triggerRefresh = () => {
       if (document.visibilityState === 'hidden') return;
-      refreshNativeStatus();
+      refreshStatuses();
+      if (isNativeApk) {
+        refreshNativeStatus();
+      }
       if (delayedTimer !== null) window.clearTimeout(delayedTimer);
       delayedTimer = window.setTimeout(() => {
-        refreshNativeStatus();
+        refreshStatuses();
+        if (isNativeApk) {
+          refreshNativeStatus();
+        }
       }, 420);
     };
 
     window.addEventListener('focus', triggerRefresh);
     document.addEventListener('visibilitychange', triggerRefresh);
 
-    void import('@capacitor/app')
-      .then(({ App }) =>
-        App.addListener('appStateChange', ({ isActive }) => {
-          if (isActive) triggerRefresh();
+    if (isNativeApk) {
+      void import('@capacitor/app')
+        .then(({ App }) =>
+          App.addListener('appStateChange', ({ isActive }) => {
+            if (isActive) triggerRefresh();
+          })
+        )
+        .then((handle) => {
+          appStateRemove = () => {
+            void handle.remove();
+          };
         })
-      )
-      .then((handle) => {
-        appStateRemove = () => {
-          void handle.remove();
-        };
-      })
-      .catch(() => {});
+        .catch(() => {});
+    }
 
     return () => {
       window.removeEventListener('focus', triggerRefresh);
@@ -931,107 +947,122 @@ export const WorshipOnboardingModal: React.FC = () => {
     setBusyAll(false);
   };
 
+  const handleToggleAlertsSwitch = async (next: boolean) => {
+    if (next) {
+      await activateAlertsAndBackground();
+      return;
+    }
+    const currentPrefs = loadWorshipPrefs();
+    saveWorshipPrefs({
+      ...currentPrefs,
+      adhanEnabled: false,
+      backgroundNotificationsEnabled: false,
+      backgroundAudioKeepAlive: false,
+    });
+    if (isNativeApk) {
+      await setNativeBackgroundAudioService(false);
+      refreshNativeStatus();
+    }
+    setBgStatus('idle');
+    setBgDetail(isAr ? 'تم إيقاف تنبيهات الأذان والأذكار' : 'Adhan & Adhkar alerts paused');
+  };
+
+  const handleTogglePowerSwitch = async (next: boolean) => {
+    if (next) {
+      await activateAlwaysOnPower();
+      return;
+    }
+    if (isNativeApk) {
+      await openNativeOemBatterySettings();
+      refreshNativeStatus();
+      return;
+    }
+    try {
+      localStorage.setItem('zahed_always_on_power_v1', '0');
+    } catch {
+      // ignore
+    }
+    const currentPrefs = loadWorshipPrefs();
+    saveWorshipPrefs({ ...currentPrefs, backgroundAudioKeepAlive: false });
+    setPowerStatus('idle');
+    setPowerDetail(isAr ? 'متوقف — فعّله لمنع السكون' : 'Off — enable to prevent sleep');
+  };
+
+  const handleToggleMicSwitch = async (next: boolean) => {
+    if (next) {
+      await activateMicrophone();
+      return;
+    }
+    setMicDetail(
+      isAr
+        ? 'لإلغاء إذن الميكروفون أغلقه من إعدادات النظام أو المتصفح'
+        : 'Revoke microphone access from system or browser settings'
+    );
+    refreshStatuses();
+  };
+
+  const handleToggleBioSwitch = async (next: boolean) => {
+    if (next) {
+      await activateBiometrics();
+      return;
+    }
+    disableBiometricLogin();
+    setBiometricWantedPreference(false);
+    setBioStatus('idle');
+    setBioDetail(isAr ? 'تم إيقاف الدخول بالبصمة' : 'Biometric sign-in disabled');
+  };
+
+  const handleToggleLocSwitch = async (next: boolean) => {
+    if (next) {
+      await activateLocationAndCompass();
+      return;
+    }
+    applyLocation({ ...loc, customGps: null });
+    setLocStatus('idle');
+    const ctx = resolveActivePrayerContext({ ...loc, customGps: null }, new Date());
+    setLocDetail(isAr ? `الحالي: ${ctx.cityLabelAr}` : `Current: ${ctx.cityLabelEn}`);
+  };
+
   if (!open) return null;
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '/';
 
-  const compactRows = [
-    {
-      id: 'loc_compass',
-      icon: MapPin,
-      title: isAr
-        ? 'الموقع الجغرافي (GPS)، القبلة، والمواقيت'
-        : 'Location (GPS), Qibla Compass & Prayer Times',
-      desc: isAr
-        ? 'ضبط المواقيت والقبلة تلقائياً حسب موقعك.'
-        : 'Auto GPS, prayer schedule, and live Qibla compass.',
-      status: locStatus,
-      detail: locDetail,
-      onRun: activateLocationAndCompass,
-      hasDrawer: true,
-    },
-    {
-      id: 'alerts_bg',
-      icon: Bell,
-      title: isAr
-        ? 'الأذان والأذكار والإشعارات'
-        : 'Adhan, Adhkar & Alerts',
-      desc: isAr
-        ? 'تنبيهات الأذان والإقامة والأذكار حتى مع قفل الشاشة.'
-        : 'Adhan, Iqamah, and Adhkar alerts even on lock screen.',
-      status: bgStatus,
-      detail: bgDetail,
-      onRun: activateAlertsAndBackground,
-      hasDrawer: false,
-    },
-    {
-      id: 'always_on_power',
-      icon: BatteryCharging,
-      title: isAr
-        ? 'العمل الدائم حتى في وضع توفير البطارية'
-        : 'Always-On & Power Saver Mode',
-      desc: isNativeApk
-        ? isAr
-          ? 'يمنع اختفاء الجوهرة أو توقف الإشعارات عند قفل الشاشة أو توفير الطاقة.'
-          : 'Prevents the Floating Jewel or alerts from stopping in Power Saver / Doze.'
-        : isAr
-          ? 'يبقي الإشعارات والصوت والجوهرة نشطة دون توقف أثناء عمل الجهاز.'
-          : 'Keeps alerts, audio, and floating tools active continuously.',
-      status: powerStatus,
-      detail: powerDetail,
-      onRun: activateAlwaysOnPower,
-      hasDrawer: false,
-    },
-    {
-      id: 'mic',
-      icon: Mic,
-      title: isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation',
-      desc: isAr ? 'لمدرّب الحفظ والتسميع الصوتي.' : 'For Hifz recitation & voice notes.',
-      status: micStatus,
-      detail: micDetail,
-      onRun: activateMicrophone,
-      hasDrawer: false,
-    },
-    {
-      id: 'bio',
-      icon: Fingerprint,
-      title: isAr ? 'الدخول السريع بالبصمة' : 'Biometric Quick Sign-In',
-      desc: isAr ? 'دخول آمن ببصمة الإصبع أو الوجه.' : 'Fast sign-in with Fingerprint or Face ID.',
-      status: bioStatus,
-      detail: bioDetail,
-      onRun: activateBiometrics,
-      hasDrawer: false,
-    },
-  ];
+  const groupHeadingClass =
+    'px-1 text-[11px] font-extrabold text-[var(--text-muted)] tracking-wide';
+  const groupCardClass =
+    'rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 divide-y divide-[var(--border-hairline)]/65 overflow-hidden';
+
+  const hasAndroidOverlayExtras = isNativeApk || (orbPrefs.enabled && canUseDesktopPip);
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 bg-[var(--zahed-midnight)]/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
     >
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
-        {/* Compact Header */}
-        <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-3">
+      <div className="w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl">
+        {/* Compact Fixed Header */}
+        <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/50 flex items-center justify-center shrink-0">
-              <Settings className="w-5 h-5 text-[var(--zahed-gold)]" />
+            <div className="w-8 h-8 rounded-lg bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/50 flex items-center justify-center shrink-0">
+              <Settings className="w-4 h-4 text-[var(--zahed-gold)]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-base sm:text-lg font-bold leading-tight">
+                <h2 className="font-editorial text-base font-bold leading-tight">
                   {isAr ? 'الإعدادات والأذونات' : 'Settings & Permissions'}
                 </h2>
-                <span className="px-1.5 py-0.5 rounded-md bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[10px] font-bold text-[var(--zahed-gold)]">
-                  {isAr ? 'الإصدار ٢.٧' : 'v2.7'}
+                <span className="px-1.5 py-0.5 rounded bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[10px] font-bold text-[var(--zahed-gold)]">
+                  {nativeStatus?.nativeVersionName
+                    ? isAr
+                      ? `الإصدار ${nativeStatus.nativeVersionName}`
+                      : `v${nativeStatus.nativeVersionName}`
+                    : isAr
+                      ? 'الإصدار ٢.٧'
+                      : 'v2.7'}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--zahed-ivory)]/80 truncate">
-                {isAr
-                  ? 'كل أذونات الموقع والأذان وجوهرة الزاهد بضغطة واحدة'
-                  : 'Location, Adhan, background audio & Al-Zahid Orb in one tap'}
-              </p>
             </div>
           </div>
           <button
@@ -1044,522 +1075,691 @@ export const WorshipOnboardingModal: React.FC = () => {
           </button>
         </div>
 
-        {/* 4 Compact Consolidated Cards */}
-        <div className="p-3.5 sm:p-4 space-y-2.5">
+        {/* Scrollable 5 Short Named Groups (Identical on Web & Android) */}
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
           {allDoneBanner && (
             <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 text-center">
               {allDoneBanner}
             </div>
           )}
-          {compactRows.map((row) => {
-            const Icon = row.icon;
-            return (
-              <div
-                key={row.id}
-                className={`rounded-xl border transition-colors ${
-                  row.status === 'done'
-                    ? 'border-emerald-500/45 bg-emerald-500/8'
-                    : row.status === 'limited'
-                      ? 'border-amber-500/40 bg-amber-500/5'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70'
-                }`}
-              >
-                <div className="p-3 flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
+
+          {/* GROUP 1: الموقع والمواقيت */}
+          <section className="space-y-1">
+            <h3 className={groupHeadingClass}>
+              {isAr ? 'الموقع والمواقيت' : 'Location & Prayer Times'}
+            </h3>
+            <div className={groupCardClass}>
+              <div>
+                <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                        row.status === 'done'
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        locStatus === 'done'
                           ? 'bg-emerald-600 text-white'
                           : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
                       }`}
                     >
-                      {row.status === 'working' ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : row.status === 'done' ? (
-                        <CheckCircle2 className="w-4 h-4" />
+                      {locStatus === 'working' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : locStatus === 'done' ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                       ) : (
-                        <Icon className="w-4 h-4" />
+                        <MapPin className="w-3.5 h-3.5" />
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                        {row.title}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                        {isAr ? 'الموقع (GPS) والقبلة والمواقيت' : 'Location (GPS), Qibla & Times'}
                       </div>
-                      <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
-                        {row.desc}
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {locDetail || (isAr ? 'ضبط المواقيت والقبلة تلقائياً' : 'Auto GPS & Qibla')}
                       </p>
-                      {row.detail && (
-                        <p
-                          className={`text-[11px] font-semibold mt-1 leading-snug ${
-                            row.status === 'done'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
-                          }`}
-                        >
-                          {row.detail}
-                        </p>
-                      )}
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={row.status === 'working'}
-                    onClick={row.onRun}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold shrink-0 cursor-pointer transition-colors disabled:opacity-60 inline-flex items-center gap-1 ${
-                      row.status === 'done'
-                        ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                        : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)]'
-                    }`}
-                  >
-                    {row.id === 'loc_compass' && (
-                      <LocateFixed
-                        className={`w-3.5 h-3.5 ${row.status === 'working' ? 'animate-spin' : ''}`}
-                      />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {locStatus === 'done' && (
+                      <button
+                        type="button"
+                        onClick={() => void activateLocationAndCompass()}
+                        title={isAr ? 'تحديث موقع GPS' : 'Refresh GPS'}
+                        aria-label={isAr ? 'تحديث موقع GPS' : 'Refresh GPS'}
+                        className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <LocateFixed className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                    <span>
-                      {row.status === 'done'
-                        ? isAr
-                          ? 'تحديث'
-                          : 'Refresh'
-                        : isAr
-                          ? 'تفعيل'
-                          : 'Enable'}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Inline Compact City & Calculation Method Selector inside the Location Card */}
-                {row.hasDrawer && (
-                  <div className="border-t border-[var(--border-hairline)]/60">
                     <button
                       type="button"
                       onClick={() => setLocationDrawerOpen((v) => !v)}
-                      className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                      aria-expanded={locationDrawerOpen}
+                      title={isAr ? 'المدينة وطريقة الحساب' : 'Manual City & Method'}
+                      className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
                     >
-                      <span>
-                        {isAr
-                          ? 'تغيير المدينة يدوياً أو طريقة حساب المواقيت'
-                          : 'Manual City & Prayer Calculation Method'}
-                      </span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform ${
                           locationDrawerOpen ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
+                    <ZahedSwitch
+                      checked={locStatus === 'done'}
+                      loading={locStatus === 'working'}
+                      onChange={(next) => void handleToggleLocSwitch(next)}
+                      ariaLabel={isAr ? 'الموقع (GPS) والقبلة والمواقيت' : 'Location & Qibla'}
+                    />
+                  </div>
+                </div>
 
-                    {locationDrawerOpen && (
-                      <div className="px-3 pb-3 space-y-2.5">
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-2.5 opacity-60 pointer-events-none" />
-                          <input
-                            type="search"
-                            value={cityQuery}
-                            onChange={(e) => setCityQuery(e.target.value)}
-                            placeholder={isAr ? 'ابحث عن مدينتك...' : 'Search city...'}
-                            className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] ps-8 pe-3 py-1.5 text-xs focus:outline-none focus:border-[var(--zahed-gold)]"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto">
-                          {filteredCities.map((city) => {
-                            const isSelected = !loc.customGps && loc.cityId === city.id;
-                            return (
-                              <button
-                                key={city.id}
-                                type="button"
-                                onClick={() => {
-                                  applyLocation({
-                                    ...loc,
-                                    cityId: city.id,
-                                    customGps: null,
-                                    methodOverride: 'auto',
-                                  });
-                                  setLocStatus('done');
-                                  setLocDetail(isAr ? city.nameAr : city.nameEn);
-                                }}
-                                className={`px-2 py-1.5 rounded-lg border text-start text-[11px] font-bold truncate cursor-pointer transition-colors ${
-                                  isSelected
-                                    ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-gold)]'
-                                    : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]/60'
-                                }`}
-                              >
-                                {isAr ? city.nameAr : city.nameEn}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <label className="text-[11px] font-bold text-[var(--text-secondary)] shrink-0">
-                            {isAr ? 'طريقة الحساب:' : 'Method:'}
-                          </label>
-                          <select
-                            value={loc.methodOverride}
-                            onChange={(e) =>
+                {locationDrawerOpen && (
+                  <div className="px-3 pb-3 pt-2 border-t border-[var(--border-hairline)]/60 space-y-2 bg-[var(--bg-surface)]/50">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-2.5 opacity-60 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={cityQuery}
+                        onChange={(e) => setCityQuery(e.target.value)}
+                        placeholder={isAr ? 'ابحث عن مدينتك...' : 'Search city...'}
+                        className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] ps-8 pe-3 py-1.5 text-xs focus:outline-none focus:border-[var(--zahed-gold)]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-28 overflow-y-auto">
+                      {filteredCities.map((city) => {
+                        const isSelected = !loc.customGps && loc.cityId === city.id;
+                        return (
+                          <button
+                            key={city.id}
+                            type="button"
+                            onClick={() => {
                               applyLocation({
                                 ...loc,
-                                methodOverride: e.target.value as CalcMethodId | 'auto',
-                              })
-                            }
-                            className="flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold focus:outline-none"
+                                cityId: city.id,
+                                customGps: null,
+                                methodOverride: 'auto',
+                              });
+                              setLocStatus('done');
+                              setLocDetail(isAr ? city.nameAr : city.nameEn);
+                            }}
+                            className={`px-2 py-1.5 rounded-lg border text-start text-[11px] font-bold truncate cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] border-[var(--zahed-gold)]'
+                                : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]/60'
+                            }`}
                           >
-                            <option value="auto">
-                              {isAr ? 'تلقائي حسب الموقع' : 'Auto by Location'}
-                            </option>
-                            {CALC_METHODS.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {isAr ? m.ar : m.en}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    )}
+                            {isAr ? city.nameAr : city.nameEn}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="text-[11px] font-bold text-[var(--text-secondary)] shrink-0">
+                        {isAr ? 'طريقة الحساب:' : 'Method:'}
+                      </label>
+                      <select
+                        value={loc.methodOverride}
+                        onChange={(e) =>
+                          applyLocation({
+                            ...loc,
+                            methodOverride: e.target.value as CalcMethodId | 'auto',
+                          })
+                        }
+                        className="flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold focus:outline-none"
+                      >
+                        <option value="auto">
+                          {isAr ? 'تلقائي حسب الموقع' : 'Auto by Location'}
+                        </option>
+                        {CALC_METHODS.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {isAr ? m.ar : m.en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 )}
-                {/* Concise 30-Day Offline Calendar Export + Short Web Note inside Alerts Card */}
-                {row.id === 'alerts_bg' && (
-                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2 space-y-1.5">
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 2: الأذان والأذكار */}
+          <section className="space-y-1">
+            <h3 className={groupHeadingClass}>
+              {isAr ? 'الأذان والأذكار' : 'Adhan & Adhkar'}
+            </h3>
+            <div className={groupCardClass}>
+              {/* Row 2A: Alerts & Background */}
+              <div>
+                <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        bgStatus === 'done'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                      }`}
+                    >
+                      {bgStatus === 'working' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : bgStatus === 'done' ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Bell className="w-3.5 h-3.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                        {isAr ? 'الأذان والأذكار والإشعارات' : 'Adhan, Adhkar & Alerts'}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {bgDetail || (isAr ? 'تنبيهات الأذان والإقامة والأذكار' : 'Prayer & Adhkar notifications')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAlertsDrawerOpen((v) => !v)}
+                      aria-expanded={alertsDrawerOpen}
+                      title={isAr ? 'تصدير التقويم ٣٠ يوماً' : '30-Day Calendar Export'}
+                      className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          alertsDrawerOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    <ZahedSwitch
+                      checked={bgStatus === 'done'}
+                      loading={bgStatus === 'working'}
+                      onChange={(next) => void handleToggleAlertsSwitch(next)}
+                      ariaLabel={isAr ? 'الأذان والأذكار والإشعارات' : 'Adhan, Adhkar & Alerts'}
+                    />
+                  </div>
+                </div>
+
+                {alertsDrawerOpen && (
+                  <div className="px-3 pb-2.5 pt-2 border-t border-[var(--border-hairline)]/60 space-y-1.5 bg-[var(--bg-surface)]/50">
                     {!isNativeApk && (
-                      <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {isAr
-                          ? 'ملاحظة الويب: لأذان مضمون والموبايل مغلق تماماً أضف التقويم أدناه أو استخدم تطبيق الأندرويد.'
-                          : 'Web note: For guaranteed closed-screen Adhan alerts, add the 30-day calendar below or use the Android app.'}
+                          ? 'لتنبيهات والشاشة مغلقة: صدّر التقويم أو استخدم تطبيق الأندرويد.'
+                          : 'For closed-screen alerts on web, export the 30-day calendar.'}
                       </p>
                     )}
                     <button
                       type="button"
                       onClick={handleExport30DayCalendar}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <CalendarPlus className="w-3.5 h-3.5 shrink-0 text-[var(--zahed-gold)]" />
                       <span>
                         {isAr
-                          ? 'تصدير مواقيت ٣٠ يوماً للتقويم (بدون إنترنت)'
+                          ? 'تصدير مواقيت ٣٠ يوماً للتقويم (.ics)'
                           : 'Export 30-Day Prayer Calendar (.ics)'}
                       </span>
                     </button>
                     {calendarExportNote && (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
+                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                         {calendarExportNote}
                       </p>
                     )}
                   </div>
                 )}
+              </div>
 
-                {/* 1-Tap OEM Power-Saving / Unrestricted Battery Shortcut on Android */}
-                {row.id === 'always_on_power' && isNativeApk && (
-                  <div className="border-t border-[var(--border-hairline)]/60 px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[var(--text-secondary)]">
-                      {isAr
-                        ? 'لهواتف سامسونج وشاومي وهواوي (اختر البطارية ← غير مقيد):'
-                        : 'Samsung / Xiaomi / Huawei (set Battery → Unrestricted):'}
-                    </span>
+              {/* Row 2B: Always-On Battery Survival (NO long yellow box) */}
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      powerStatus === 'done'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    {powerStatus === 'working' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : powerStatus === 'done' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <BatteryCharging className="w-3.5 h-3.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      {isAr ? 'العمل الدائم في توفير البطارية' : 'Always-On & Battery Mode'}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      {powerDetail ||
+                        (isAr
+                          ? 'يبقي الأذان والجوهرة نشطة دون توقف'
+                          : 'Keeps Adhan & Jewel active in background')}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isNativeApk && (
                     <button
                       type="button"
                       onClick={async () => {
                         await openNativeOemBatterySettings();
                         refreshNativeStatus();
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] shrink-0 cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[10px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer"
                     >
-                      {isAr ? 'فتح إعدادات الطاقة' : 'Power Settings'}
+                      {isAr ? 'الطاقة' : 'Power'}
                     </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {/* «جوهرة الزاهد» Floating Orb Settings Card */}
-          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3 space-y-2.5">
-            <label className="flex items-start justify-between gap-3 cursor-pointer">
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                  {isAr
-                    ? 'تفعيل «جوهرة الزاهد» العائمة (الاختصارات والراديو السريع)'
-                    : 'Enable Al-Zahid Floating Orb (Quick Bar & Mini Radio)'}
+                  )}
+                  <ZahedSwitch
+                    checked={powerStatus === 'done'}
+                    loading={powerStatus === 'working'}
+                    onChange={(next) => void handleTogglePowerSwitch(next)}
+                    ariaLabel={isAr ? 'العمل الدائم في توفير البطارية' : 'Always-On & Battery Mode'}
+                  />
                 </div>
               </div>
-              <input
-                type="checkbox"
-                checked={orbPrefs.enabled}
-                onChange={(e) =>
-                  updateOrbPrefs({
-                    enabled: e.target.checked,
-                  })
-                }
-                className="mt-0.5 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
-              />
-            </label>
+            </div>
+          </section>
 
-            {orbPrefs.enabled && canUseDesktopPip && (
-              <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]/70">
-                {canUseDesktopPip && (
-                  <div className="pt-1 space-y-1.5">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await openZahidDesktopMiniWindow({
-                          isAr,
-                          onNavigateShortcut: (target) => {
-                            if (target === 'mushaf') {
-                              navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
-                            } else if (target === 'adhkar') {
-                              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
-                            } else if (target === 'tasbih') {
-                              navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
-                            } else if (target === 'radio') {
-                              navigate({ view: 'encyclopedia', slug: 'audio' });
-                            } else {
-                              navigate({ view: 'home' });
-                            }
-                          },
-                        });
-                        setDesktopPipNote(
-                          ok
-                            ? isAr
-                              ? 'تم فتح النافذة العائمة فوق سطح المكتب ✓'
-                              : 'Floating desktop window opened ✓'
-                            : isAr
-                              ? 'غير مدعومة على هذا المتصفح.'
-                              : 'Unsupported on this browser.'
-                        );
-                      }}
-                      className="w-full min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          {/* GROUP 3: الصوت والتسميع */}
+          <section className="space-y-1">
+            <h3 className={groupHeadingClass}>
+              {isAr ? 'الصوت والتسميع' : 'Audio & Recitation'}
+            </h3>
+            <div className={groupCardClass}>
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      micStatus === 'done'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    {micStatus === 'working' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : micStatus === 'done' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      {isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation'}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      {micDetail || (isAr ? 'لمدرّب الحفظ والتسميع الصوتي' : 'For Hifz recitation & voice')}
+                    </p>
+                  </div>
+                </div>
+                <ZahedSwitch
+                  checked={micStatus === 'done'}
+                  loading={micStatus === 'working'}
+                  onChange={(next) => void handleToggleMicSwitch(next)}
+                  ariaLabel={isAr ? 'الميكروفون والتسميع الصوتي' : 'Microphone & Voice Recitation'}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 4: الأمان */}
+          <section className="space-y-1">
+            <h3 className={groupHeadingClass}>
+              {isAr ? 'الأمان' : 'Security'}
+            </h3>
+            <div className={groupCardClass}>
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      bioStatus === 'done'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                    }`}
+                  >
+                    {bioStatus === 'working' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : bioStatus === 'done' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Fingerprint className="w-3.5 h-3.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                      {isAr ? 'الدخول السريع بالبصمة' : 'Biometric Quick Sign-In'}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                      {bioDetail || (isAr ? 'دخول آمن ببصمة الإصبع أو الوجه' : 'Fingerprint or Face ID')}
+                    </p>
+                  </div>
+                </div>
+                <ZahedSwitch
+                  checked={bioStatus === 'done'}
+                  loading={bioStatus === 'working'}
+                  onChange={(next) => void handleToggleBioSwitch(next)}
+                  ariaLabel={isAr ? 'الدخول السريع بالبصمة' : 'Biometric Quick Sign-In'}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* GROUP 5: الجوهرة والشاشة */}
+          <section className="space-y-1">
+            <h3 className={groupHeadingClass}>
+              {isAr ? 'الجوهرة والشاشة' : 'Jewel & Screen'}
+            </h3>
+            <div className={groupCardClass}>
+              {/* Row 5A: Floating Jewel Orb + Compact Inline Status Badges + Collapsible Android Controls */}
+              <div>
+                <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        orbPrefs.enabled
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
+                      }`}
                     >
-                      <PictureInPicture2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
-                      <span>
-                        {isAr ? 'فتح كنافذة عائمة على سطح المكتب' : 'Open Desktop Floating Window'}
-                      </span>
-                    </button>
-                    {desktopPipNote && (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                        {desktopPipNote}
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight">
+                          {isAr ? 'جوهرة الزاهد العائمة' : 'Al-Zahid Floating Jewel'}
+                        </span>
+                        {isNativeApk && nativeStatus && (
+                          <div className="inline-flex items-center gap-1 flex-wrap">
+                            {nativeStatus.overlayPermission && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold leading-none">
+                                {isAr ? 'فوق التطبيقات ✓' : 'Overlay ✓'}
+                              </span>
+                            )}
+                            {nativeStatus.backgroundServiceRunning && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold leading-none">
+                                {isAr ? 'الخلفية ✓' : 'BG ✓'}
+                              </span>
+                            )}
+                            {nativeStatus.exactAlarms && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold leading-none">
+                                {isAr ? 'المنبّه ✓' : 'Alarms ✓'}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {isAr ? 'الاختصارات والسبحة والراديو السريع' : 'Quick bar, Tasbih & Mini Radio'}
                       </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {hasAndroidOverlayExtras && (
+                      <button
+                        type="button"
+                        onClick={() => setAndroidControlsOpen((v) => !v)}
+                        aria-expanded={androidControlsOpen}
+                        title={
+                          isAr
+                            ? 'صلاحيات الأندرويد والنافذة العائمة'
+                            : 'Advanced Overlay & Background Controls'
+                        }
+                        className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${
+                            androidControlsOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    )}
+                    <ZahedSwitch
+                      checked={orbPrefs.enabled}
+                      onChange={(next) => updateOrbPrefs({ enabled: next })}
+                      ariaLabel={isAr ? 'جوهرة الزاهد العائمة' : 'Al-Zahid Floating Jewel'}
+                    />
+                  </div>
+                </div>
+
+                {/* Collapsible Android Full App Controls & Desktop PiP (Collapsed by Default) */}
+                {hasAndroidOverlayExtras && androidControlsOpen && (
+                  <div className="px-3 pb-3 pt-2 border-t border-[var(--border-hairline)]/60 space-y-2 bg-[var(--bg-surface)]/50">
+                    {orbPrefs.enabled && canUseDesktopPip && (
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await openZahidDesktopMiniWindow({
+                              isAr,
+                              onNavigateShortcut: (target) => {
+                                if (target === 'mushaf') {
+                                  navigate({ view: 'encyclopedia', slug: 'quran', branchId: 'mushaf' });
+                                } else if (target === 'adhkar') {
+                                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
+                                } else if (target === 'tasbih') {
+                                  navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' });
+                                } else if (target === 'radio') {
+                                  navigate({ view: 'encyclopedia', slug: 'audio' });
+                                } else {
+                                  navigate({ view: 'home' });
+                                }
+                              },
+                            });
+                            setDesktopPipNote(
+                              ok
+                                ? isAr
+                                  ? 'تم فتح النافذة العائمة فوق سطح المكتب ✓'
+                                  : 'Floating desktop window opened ✓'
+                                : isAr
+                                  ? 'غير مدعومة على هذا المتصفح.'
+                                  : 'Unsupported on this browser.'
+                            );
+                          }}
+                          className="w-full px-3 py-1.5 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <PictureInPicture2 className="w-3.5 h-3.5 text-[var(--zahed-gold)] shrink-0" />
+                          <span>
+                            {isAr ? 'فتح كنافذة عائمة على سطح المكتب' : 'Open Desktop Floating Window'}
+                          </span>
+                        </button>
+                        {desktopPipNote && (
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {desktopPipNote}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {isNativeApk && (
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                          {isAr ? 'صلاحيات تطبيق الأندرويد الكامل' : 'Native Android Full App Controls'}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+                              {isAr ? 'الجوهرة فوق كل التطبيقات' : 'Jewel Above All Apps'}
+                            </span>
+                            <ZahedSwitch
+                              size="sm"
+                              checked={Boolean(nativeStatus?.floatingJewelRunning)}
+                              onChange={async (nextOn) => {
+                                const res = await setNativeFloatingJewel(nextOn);
+                                if (res.needsPermission) {
+                                  setNativeNote(
+                                    isAr
+                                      ? 'فعّل «الظهور فوق التطبيقات» ثم عد واضغط مجدداً.'
+                                      : 'Allow "Display over other apps", then return.'
+                                  );
+                                } else {
+                                  setNativeNote(
+                                    nextOn && res.ok
+                                      ? isAr
+                                        ? 'تم تفعيل الجوهرة فوق التطبيقات ✓'
+                                        : 'Overlay Jewel active ✓'
+                                      : isAr
+                                        ? 'تم إخفاء الجوهرة فوق التطبيقات.'
+                                        : 'Overlay Jewel hidden.'
+                                  );
+                                }
+                                refreshNativeStatus();
+                              }}
+                              ariaLabel={isAr ? 'الجوهرة فوق كل التطبيقات' : 'Jewel Above All Apps'}
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+                              {isAr ? 'القرآن والأذكار بالخلفية' : 'Background Audio Service'}
+                            </span>
+                            <ZahedSwitch
+                              size="sm"
+                              checked={Boolean(nativeStatus?.backgroundServiceRunning)}
+                              onChange={async (nextOn) => {
+                                await setNativeBackgroundAudioService(nextOn);
+                                setNativeNote(
+                                  nextOn
+                                    ? isAr
+                                      ? 'خدمة الخلفية مفعّلة ✓'
+                                      : 'Background service active ✓'
+                                    : isAr
+                                      ? 'تم إيقاف خدمة الخلفية.'
+                                      : 'Background service stopped.'
+                                );
+                                refreshNativeStatus();
+                              }}
+                              ariaLabel={isAr ? 'القرآن والأذكار بالخلفية' : 'Background Audio Service'}
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+                              {isAr ? 'إذن المنبّه الدقيق' : 'Exact Alarms Permission'}
+                            </span>
+                            <ZahedSwitch
+                              size="sm"
+                              checked={Boolean(nativeStatus?.exactAlarms)}
+                              onChange={async () => {
+                                await requestNativeExactAlarmPermission();
+                                refreshNativeStatus();
+                              }}
+                              ariaLabel={isAr ? 'إذن المنبّه الدقيق' : 'Exact Alarms Permission'}
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                            <span className="text-[11px] font-bold text-[var(--text-primary)]">
+                              {isAr ? 'إذن الظهور فوق التطبيقات' : 'Display Over Other Apps'}
+                            </span>
+                            <ZahedSwitch
+                              size="sm"
+                              checked={Boolean(nativeStatus?.overlayPermission)}
+                              onChange={async () => {
+                                await requestNativeOverlayPermission();
+                                refreshNativeStatus();
+                              }}
+                              ariaLabel={isAr ? 'إذن الظهور فوق التطبيقات' : 'Display Over Other Apps'}
+                            />
+                          </div>
+                        </div>
+
+                        {nativeNote && (
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
+                            {nativeNote}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
               </div>
-            )}
 
-            {/* Real Native Android APK Controls: Overlay above all apps + Background Media Service + OS Permissions */}
-            {isNativeApk && (
-              <div className="space-y-2.5 pt-2.5 border-t border-[var(--border-hairline)]/70">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                  <span>
-                    {isAr
-                      ? 'صلاحيات تطبيق الأندرويد الكامل (فوق التطبيقات + الخلفية)'
-                      : 'Native Android Full App Controls'}
-                  </span>
-                  {nativeStatus?.nativeVersionName && (
-                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] text-[10px] font-extrabold text-[var(--text-secondary)]">
-                      {isAr ? `الإصدار ${nativeStatus.nativeVersionName}` : `v${nativeStatus.nativeVersionName}`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const nextOn = !nativeStatus?.floatingJewelRunning;
-                      const res = await setNativeFloatingJewel(nextOn);
-                      if (res.needsPermission) {
-                        setNativeNote(
-                          isAr
-                            ? 'فعّل إذن «الظهور فوق التطبيقات الأخرى» للزاهد ثم عد واضغط الزر مرة أخرى.'
-                            : 'Allow "Display over other apps" for Al-Zahid, then return and tap again.'
-                        );
-                      } else if (nextOn && res.ok) {
-                        setNativeNote(
-                          isAr
-                            ? 'تم تفعيل جوهرة الزاهد فوق التطبيقات ✓ — ستظهر تلقائياً فور خروجك من التطبيق (بدون تكرار داخله).'
-                            : 'Floating Al-Zahid Jewel armed ✓ — appears automatically when you leave the app (never duplicates inside).'
-                        );
-                      } else {
-                        setNativeNote(
-                          isAr ? 'تم إخفاء الجوهرة العائمة فوق التطبيقات.' : 'Floating Jewel hidden.'
-                        );
-                      }
-                      refreshNativeStatus();
-                    }}
-                    className={`min-h-[38px] px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                      nativeStatus?.floatingJewelRunning
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                    }`}
-                  >
-                    {nativeStatus?.floatingJewelRunning
-                      ? isAr
-                        ? 'جوهرة الزاهد فوق التطبيقات: مفعّلة ✓'
-                        : 'Overlay Jewel: Active ✓'
-                      : isAr
-                        ? 'إظهار جوهرة الزاهد فوق كل التطبيقات'
-                        : 'Show Jewel Above All Apps'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const nextOn = !nativeStatus?.backgroundServiceRunning;
-                      await setNativeBackgroundAudioService(nextOn);
-                      setNativeNote(
-                        nextOn
-                          ? isAr
-                            ? 'خدمة الخلفية مفعّلة ✓ — القرآن والأذكار والراديو والأذان تعمل حتى مع قفل الشاشة.'
-                            : 'Background Audio Service active ✓'
-                          : isAr
-                            ? 'تم إيقاف خدمة التشغيل في الخلفية.'
-                            : 'Background service stopped.'
-                      );
-                      refreshNativeStatus();
-                    }}
-                    className={`min-h-[38px] px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                      nativeStatus?.backgroundServiceRunning
-                        ? 'bg-emerald-600 text-white'
-                        : 'border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {nativeStatus?.backgroundServiceRunning
-                      ? isAr
-                        ? 'القرآن والأذكار بالخلفية: مفعّل ✓'
-                        : 'Background Audio: Active ✓'
-                      : isAr
-                        ? 'تشغيل القرآن والأذكار في الخلفية'
-                        : 'Enable Background Audio Service'}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await requestNativeExactAlarmPermission();
-                      refreshNativeStatus();
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
-                      nativeStatus?.exactAlarms
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {nativeStatus?.exactAlarms
-                      ? isAr
-                        ? '✓ المنبّه الدقيق مفعّل'
-                        : '✓ Exact Alarms Ready'
-                      : isAr
-                        ? 'تفعيل المنبّه الدقيق'
-                        : 'Grant Exact Alarms'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await requestNativeOverlayPermission();
-                      refreshNativeStatus();
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg border text-start font-semibold cursor-pointer ${
-                      nativeStatus?.overlayPermission
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {nativeStatus?.overlayPermission
-                      ? isAr
-                        ? '✓ الظهور فوق التطبيقات مفعّل'
-                        : '✓ Overlay Granted'
-                      : isAr
-                        ? 'تفعيل الظهور فوق التطبيقات'
-                        : 'Grant Overlay'}
-                  </button>
-                </div>
-
-                {nativeNote && (
-                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
-                    {nativeNote}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* «أذكار الشاشة الهادئة» — Gentle Screen Adhkar Card (In-App + Outside-App Android Overlay) */}
-          <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]/80 p-3 space-y-2.5">
-            <label className="flex items-start justify-between gap-3 cursor-pointer">
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-snug">
-                  {isAr
-                    ? 'أذكار الشاشة الهادئة (تذكير لطيف دون إزعاج)'
-                    : 'Gentle Screen Adhkar (Serene Non-Blocking Reminder)'}
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
-                  {isAr
-                    ? 'تظهر جملة ذكر قصيرة بهدوء أعلى الشاشة لبضع ثوانٍ وتختفي تلقائياً (وتعمل خارج التطبيق على أندرويد).'
-                    : 'A brief remembrance ribbon glides softly at the top of the screen for a few seconds and fades away.'}
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={gentleDhikrPrefs.enabled}
-                onChange={(e) => updateGentleDhikrPrefs({ enabled: e.target.checked })}
-                className="mt-0.5 w-4.5 h-4.5 accent-[var(--zahed-petrol)] dark:accent-[var(--zahed-gold)] cursor-pointer shrink-0"
-              />
-            </label>
-
-            {gentleDhikrPrefs.enabled && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]/70">
-                <div className="flex items-center gap-1.5">
-                  {([15, 30, 60] as GentleDhikrInterval[]).map((mins) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => updateGentleDhikrPrefs({ intervalMinutes: mins })}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                        gentleDhikrPrefs.intervalMinutes === mins
-                          ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                          : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
+              {/* Row 5B: Gentle Screen Adhkar */}
+              <div>
+                <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        gentleDhikrPrefs.enabled
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--bg-surface-subtle)] text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]'
                       }`}
                     >
-                      {isAr ? `كل ${mins === 15 ? '١٥' : mins === 30 ? '٣٠' : '٦٠'} د` : `Every ${mins}m`}
-                    </button>
-                  ))}
+                      <MessageSquareQuote className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
+                        {isAr ? 'أذكار الشاشة الهادئة' : 'Gentle Screen Adhkar'}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {isAr
+                          ? 'تذكير قصير وهادئ أعلى الشاشة تلقائياً'
+                          : 'Brief serene remembrance ribbon at top of screen'}
+                      </p>
+                    </div>
+                  </div>
+                  <ZahedSwitch
+                    checked={gentleDhikrPrefs.enabled}
+                    onChange={(next) => updateGentleDhikrPrefs({ enabled: next })}
+                    ariaLabel={isAr ? 'أذكار الشاشة الهادئة' : 'Gentle Screen Adhkar'}
+                  />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => triggerGentleScreenDhikrPreview()}
-                  className="px-2.5 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer"
-                >
-                  {isAr ? 'معاينة الآن' : 'Preview'}
-                </button>
+
+                {gentleDhikrPrefs.enabled && (
+                  <div className="px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {([15, 30, 60] as GentleDhikrInterval[]).map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => updateGentleDhikrPrefs({ intervalMinutes: mins })}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                            gentleDhikrPrefs.intervalMinutes === mins
+                              ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                              : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--zahed-gold)]'
+                          }`}
+                        >
+                          {isAr ? `${mins === 15 ? '١٥' : mins === 30 ? '٣٠' : '٦٠'} د` : `${mins}m`}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => triggerGentleScreenDhikrPreview()}
+                      className="px-2 py-0.5 rounded-md border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer"
+                    >
+                      {isAr ? 'معاينة' : 'Preview'}
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          </section>
 
           {inIframe && (
-            <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] p-2.5 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--text-primary)] leading-snug">
+            <div className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface-subtle)] px-3 py-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[var(--text-primary)] truncate">
                 {isAr
-                  ? 'لتشغيل GPS والبوصلة والخلفية بالكامل افتح في المتصفح:'
-                  : 'Open in full browser for full GPS & sensors:'}
+                  ? 'افتح في المتصفح الكامل لـ GPS والبوصلة.'
+                  : 'Open in full browser for GPS & sensors.'}
               </span>
               <a
                 href={currentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3 h-3" />
                 <span>{isAr ? 'فتح' : 'Open'}</span>
               </a>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 flex items-center gap-2">
+        {/* Sticky Bottom Footer Actions */}
+        <div className="px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={busyAll}
@@ -1582,7 +1782,7 @@ export const WorshipOnboardingModal: React.FC = () => {
           <button
             type="button"
             onClick={dismissModal}
-            className="h-10 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="h-10 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             {isAr ? 'تم' : 'Done'}
           </button>

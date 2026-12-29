@@ -80,7 +80,7 @@ import {
   TriColorHeartBadge,
   type HeartSensorySettings,
 } from './HeartPurificationStage';
-import { SalawatFormulaModal } from './DhikrChallengesCard';
+import { DhikrChallengesCard, SalawatFormulaModal } from './DhikrChallengesCard';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 import { DailyAchievementModal } from './DailyAchievementModal';
@@ -532,10 +532,18 @@ export const DailyTasbihWorkspace: React.FC = () => {
     loadActiveSalawatFormulaId()
   );
   const [salawatModalOpen, setSalawatModalOpen] = useState(false);
+  const [salawatOverrideByItemId, setSalawatOverrideByItemId] = useState<
+    Record<string, SalawatFormulaOption['id']>
+  >({});
+  const activeItemIdRef = useRef<string | undefined>(undefined);
 
   const handleSelectSalawatFormula = useCallback((id: SalawatFormulaOption['id']) => {
     setSalawatFormulaId(id);
     saveActiveSalawatFormulaId(id);
+    const currentItemId = activeItemIdRef.current;
+    if (currentItemId) {
+      setSalawatOverrideByItemId((prev) => ({ ...prev, [currentItemId]: id }));
+    }
     scheduleUnifiedPrefsNativeSync(undefined, 300);
   }, []);
 
@@ -786,18 +794,25 @@ export const DailyTasbihWorkspace: React.FC = () => {
     }
   }, [activeItem?.id, activeIsIstighfar]);
 
-  const isDailyWirdItem = Boolean(activeItem && !activeItem.isCustom);
+  activeItemIdRef.current = activeItem?.id;
+
+  const activeItemSalawatOverrideId = activeItem?.id
+    ? salawatOverrideByItemId[activeItem.id]
+    : undefined;
+  const activeItemSalawatFormula = activeItemSalawatOverrideId
+    ? SALAWAT_FORMULAS.find((f) => f.id === activeItemSalawatOverrideId) || selectedSalawatFormula
+    : null;
 
   const displayDhikrText = activeIsIstighfar
     ? selectedIstighfarFormula.textAr
-    : activeIsSalawat && !isDailyWirdItem
-      ? selectedSalawatFormula.textAr
+    : activeIsSalawat && activeItemSalawatFormula
+      ? activeItemSalawatFormula.textAr
       : activeItem?.textAr || 'سُبْحَانَ اللَّهِ';
 
   const displayTransliteration = activeIsIstighfar
     ? selectedIstighfarFormula.transliteration
-    : activeIsSalawat && !isDailyWirdItem
-      ? selectedSalawatFormula.transliteration
+    : activeIsSalawat && activeItemSalawatFormula
+      ? activeItemSalawatFormula.transliteration
       : activeItem?.transliteration || '';
 
   const activeMatchingChallenge = useMemo(() => {
@@ -1993,7 +2008,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                       </button>
                     )}
 
-                    {activeIsSalawat && !isDailyWirdItem && (
+                    {activeIsSalawat && (
                       <button
                         type="button"
                         onClick={() => setSalawatModalOpen(true)}
@@ -2844,6 +2859,39 @@ export const DailyTasbihWorkspace: React.FC = () => {
               <span>{ui.legendYellow}</span>
             </span>
           </div>
+
+          {/* Million Salawat & Million Istighfar Challenges inside Tasbih Workspace */}
+          <div
+            className={`rounded-2xl border p-3.5 sm:p-4 ${
+              isDark
+                ? 'bg-[#08241d]/85 border-[#cfa958]/28'
+                : 'bg-[#fcf8ee]/92 border-[#a88233]/28'
+            }`}
+          >
+            <DhikrChallengesCard
+              isAr={isAr}
+              isDark={isDark}
+              onStartCounting={(category) => {
+                const targetItem = activePrayerItems.find((item) =>
+                  category === 'salawat'
+                    ? isSalawatWirdItem(item)
+                    : category === 'istighfar'
+                      ? isIstighfarWirdItem(item)
+                      : false
+                );
+                if (targetItem) {
+                  setState((prev) => ({
+                    ...prev,
+                    activeItemByPrayer: {
+                      ...prev.activeItemByPrayer,
+                      [prev.activePrayer]: targetItem.id,
+                    },
+                  }));
+                }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </div>
         </section>
       </div>
 
@@ -3189,7 +3237,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
       />
       <SalawatFormulaModal
         open={salawatModalOpen}
-        selectedId={salawatFormulaId}
+        selectedId={activeItemSalawatOverrideId || salawatFormulaId}
         onSelect={handleSelectSalawatFormula}
         onClose={() => setSalawatModalOpen(false)}
         isDark={isDark}

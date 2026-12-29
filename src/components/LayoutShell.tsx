@@ -87,6 +87,7 @@ import {
 } from '../lib/familyTreeService';
 import { useAnyVideoPlaying, useScreenWakeLock } from '../hooks/useWakeLock';
 import { NotificationBellPopover } from './common/NotificationBellPopover';
+import { ZahedSwitch } from './common/ZahedSwitch';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   loadParentLockState,
@@ -161,6 +162,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
   const [isRefreshingApp, setIsRefreshingApp] = useState(false);
   const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
   const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(() => getAppUpdateAvailable());
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [dataSaverOn, setDataSaverOn] = useState<boolean>(() => getUserDataSaverPref());
   useBodyScrollLock(mobileDrawerOpen || offlineModalOpen);
 
@@ -2045,19 +2047,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
 
         {/* Data Saver, Permissions Setup, Promo Cards & PWA App Install at Bottom of Sidebar */}
         <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={dataSaverOn}
-            onClick={() => {
-              const next = !dataSaverOn;
-              setDataSaverOn(next);
-              setDataSaverEnabled(next);
-            }}
-            className={`w-full flex items-center justify-between gap-2 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold border transition-colors cursor-pointer ${
+          <div
+            className={`w-full flex items-center justify-between gap-2 min-h-[38px] px-2.5 py-2 rounded-lg text-start text-xs font-semibold border transition-colors ${
               dataSaverOn
                 ? 'border-emerald-700/40 bg-emerald-700/10 text-emerald-900 dark:text-emerald-200'
-                : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]'
+                : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -2066,16 +2060,16 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                 {lang === 'ar' ? 'وضع توفير الباقة' : 'Data Saver Mode'}
               </span>
             </span>
-            <span
-              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                dataSaverOn
-                  ? 'bg-[#1d6b5b] text-[#faf6ec]'
-                  : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-hairline)]'
-              }`}
-            >
-              {dataSaverOn ? (lang === 'ar' ? 'مُفعّل' : 'ON') : lang === 'ar' ? 'إيقاف' : 'OFF'}
-            </span>
-          </button>
+            <ZahedSwitch
+              size="sm"
+              checked={dataSaverOn}
+              onChange={(next) => {
+                setDataSaverOn(next);
+                setDataSaverEnabled(next);
+              }}
+              ariaLabel={lang === 'ar' ? 'وضع توفير الباقة' : 'Data Saver Mode'}
+            />
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -2243,7 +2237,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               aria-disabled={!isOnline || isRefreshingApp}
               aria-label={refreshTooltip}
               title={refreshTooltip}
-              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border transition-all shrink-0 overflow-hidden ${
+              className={`relative w-8 h-8 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-lg border transition-all shrink-0 ${
                 isOnline && hasAppUpdate && !isRefreshingApp
                   ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 text-[var(--zahed-gold)] shadow-[0_0_12px_rgba(200,155,60,0.45)] active:scale-95 cursor-pointer'
                   : isOnline
@@ -2251,15 +2245,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                     : 'zahed-refresh-offline border-slate-400/45 dark:border-slate-500/45 text-slate-500 dark:text-slate-400 cursor-not-allowed'
               }`}
             >
-              {isOnline && hasAppUpdate && !isRefreshingApp ? (
-                <Download className="w-4 h-4 shrink-0 relative z-10 animate-bounce text-[var(--zahed-gold)]" />
-              ) : (
+              <span className="relative inline-flex items-center justify-center">
                 <RefreshCw
                   className={`w-4 h-4 shrink-0 relative z-10 ${
                     isRefreshingApp ? 'animate-spin text-[var(--zahed-gold)]' : ''
                   }`}
                 />
-              )}
+                {isOnline && hasAppUpdate && !isRefreshingApp && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-1.5 -end-1.5 z-20 w-3.5 h-3.5 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] inline-flex items-center justify-center shadow-sm animate-bounce"
+                  >
+                    <Download className="w-2.5 h-2.5 stroke-[2.75]" />
+                  </span>
+                )}
+              </span>
             </button>
 
             <NotificationBellPopover />
@@ -2690,6 +2690,44 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
           </footer>
         </div>
       </div>
+
+      {isOnline && hasAppUpdate && !isRefreshingApp && !updateBannerDismissed && !refreshNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[calc(var(--header-height,60px)+0.5rem)] inset-x-3 sm:inset-x-auto sm:end-4 z-50 max-w-md rounded-xl border border-[var(--zahed-gold)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs font-bold text-[var(--text-primary)] shadow-lg backdrop-blur-md flex items-center justify-between gap-2.5"
+        >
+          <button
+            type="button"
+            onClick={handleForceRefreshApp}
+            className="flex items-center gap-2 min-w-0 text-start cursor-pointer hover:opacity-90"
+          >
+            <Download className="w-4 h-4 shrink-0 text-[var(--zahed-gold)] animate-bounce" />
+            <span className="truncate">
+              {lang === 'ar'
+                ? 'يوجد تحديث الآن — برجاء التحديث'
+                : 'Update available now — please update'}
+            </span>
+          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleForceRefreshApp}
+              className="px-2.5 py-1 rounded-lg bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-bold cursor-pointer"
+            >
+              {lang === 'ar' ? 'تحديث' : 'Update'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setUpdateBannerDismissed(true)}
+              aria-label={lang === 'ar' ? 'إغلاق' : 'Dismiss'}
+              className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {refreshNotice && (
         <div

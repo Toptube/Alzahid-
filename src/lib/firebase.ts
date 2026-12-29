@@ -13,9 +13,9 @@ import {
   getDocFromServer,
   getFirestore,
   initializeFirestore,
-  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -31,8 +31,9 @@ export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 
 export const firebaseApp = initializeApp(firebaseConfig);
 // CRITICAL: Pass firestoreDatabaseId for AI Studio Firestore Enterprise Edition.
-// Force HTTP long-polling so WebChannel never stalls for 10s behind buffering proxies,
-// firewalls, VPNs, sandboxed preview iframes, or Android WebViews.
+// Prioritize IndexedDB disk persistence (multi-tab first, single-tab disk fallback second)
+// so offline reads work across app restarts; experimentalForceLongPolling keeps WebChannel
+// reliable behind proxies/firewalls/WebViews without interfering with disk cache.
 function createPersistentFirestore(): Firestore {
   try {
     return initializeFirestore(
@@ -50,7 +51,9 @@ function createPersistentFirestore(): Firestore {
       return initializeFirestore(
         firebaseApp,
         {
-          localCache: memoryLocalCache(),
+          localCache: persistentLocalCache({
+            tabManager: persistentSingleTabManager({ forceOwnership: false }),
+          }),
           experimentalForceLongPolling: true,
         },
         firebaseConfig.firestoreDatabaseId
@@ -139,6 +142,12 @@ export function handleFirestoreError(
 
 let inFlightConnectionTest: Promise<'connected' | 'offline'> | null = null;
 
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 export async function testFirestoreConnection(): Promise<'connected' | 'offline'> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return 'offline';
@@ -148,18 +157,34 @@ export async function testFirestoreConnection(): Promise<'connected' | 'offline'
   }
 
   inFlightConnectionTest = (async (): Promise<'connected' | 'offline'> => {
+    const backoffDelays = [0, 1500, 3500];
     try {
-      await getDocFromServer(doc(db, 'test', 'connection'));
-      return 'connected';
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('the client is offline')) {
-        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-          console.error('Please check your Firebase configuration.');
+      for (let attempt = 0; attempt < backoffDelays.length; attempt++) {
+        if (backoffDelays[attempt] > 0) {
+          await waitMs(backoffDelays[attempt]);
         }
-        return 'offline';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          return 'offline';
+        }
+        try {
+          await getDocFromServer(doc(db, 'test', 'connection'));
+          return 'connected';
+        } catch (error) {
+          const isOfflineErr =
+            error instanceof Error && error.message.includes('the client is offline');
+          if (!isOfflineErr) {
+            // A missing document or permission notice still means the server responded
+            return 'connected';
+          }
+          if (attempt === backoffDelays.length - 1) {
+            if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+              console.error('Please check your Firebase configuration.');
+            }
+            return 'offline';
+          }
+        }
       }
-      // A missing document or permission notice still means the server responded
-      return 'connected';
+      return 'offline';
     } finally {
       inFlightConnectionTest = null;
     }

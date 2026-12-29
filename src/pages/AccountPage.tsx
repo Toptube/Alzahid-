@@ -34,6 +34,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { isNativeAppShell, mapAuthErrorMessage, useAuth } from '../context/AuthContext';
 import { AutoCacheAudioSettingCard } from '../components/common/AutoCacheAudioSettingCard';
+import { ZahedSwitch } from '../components/common/ZahedSwitch';
 import { FamilyTreeWorkspace } from '../components/account/FamilyTreeWorkspace';
 import { FloatingJewelPrefsCard } from '../components/account/FloatingJewelPrefsCard';
 import { openPermissionsSetupWizard } from '../components/WorshipOnboardingModal';
@@ -1242,27 +1243,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                   />
                   <span>{isAr ? 'تفعيل الدخول بالبصمة' : 'Enable Biometric Sign-In'}</span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enableBioOnAuth}
-                  onClick={() => setEnableBioOnAuth((prev) => !prev)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                    enableBioOnAuth ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
-                      enableBioOnAuth
-                        ? isAr
-                          ? '-translate-x-5.5'
-                          : 'translate-x-5.5'
-                        : isAr
-                          ? '-translate-x-1'
-                          : 'translate-x-1'
-                    }`}
-                  />
-                </button>
+                <ZahedSwitch
+                  checked={enableBioOnAuth}
+                  onChange={setEnableBioOnAuth}
+                  ariaLabel={isAr ? 'تفعيل الدخول بالبصمة' : 'Enable Biometric Sign-In'}
+                />
               </div>
             )}
 
@@ -1777,28 +1762,15 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab }) => {
                   {isAr ? 'الدخول بالبصمة' : 'Biometric Sign-In'}
                 </span>
               </div>
-              <button
-                type="button"
-                role="switch"
-                disabled={bioBusy || (!bioSupported && !bioProfile?.enabled)}
-                aria-checked={Boolean(bioProfile?.enabled)}
-                onClick={handleToggleProfileBiometric}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                  bioProfile?.enabled ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
-                    bioProfile?.enabled
-                      ? isAr
-                        ? '-translate-x-5.5'
-                        : 'translate-x-5.5'
-                      : isAr
-                        ? '-translate-x-1'
-                        : 'translate-x-1'
-                  }`}
-                />
-              </button>
+              <ZahedSwitch
+                checked={Boolean(bioProfile?.enabled)}
+                loading={bioBusy}
+                disabled={!bioSupported && !bioProfile?.enabled}
+                onChange={() => {
+                  void handleToggleProfileBiometric();
+                }}
+                ariaLabel={isAr ? 'الدخول بالبصمة' : 'Biometric Sign-In'}
+              />
             </div>
             {bioProfileFeedback && (
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
@@ -2203,27 +2175,11 @@ const AccessibleVoiceSettingCard: React.FC<{ isAr: boolean }> = ({ isAr }) => {
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          onClick={handleToggle}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-            enabled ? 'bg-emerald-600' : 'bg-zinc-400/70 dark:bg-zinc-600'
-          }`}
-        >
-          <span
-            className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform ${
-              enabled
-                ? isAr
-                  ? '-translate-x-5.5'
-                  : 'translate-x-5.5'
-                : isAr
-                  ? '-translate-x-1'
-                  : 'translate-x-1'
-            }`}
-          />
-        </button>
+        <ZahedSwitch
+          checked={enabled}
+          onChange={handleToggle}
+          ariaLabel={isAr ? 'الوضع الصوتي الميسّر في رفيقي' : 'Accessible Voice Mode in Rafiqi'}
+        />
       </div>
     </div>
   );

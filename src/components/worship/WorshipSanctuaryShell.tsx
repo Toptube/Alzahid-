@@ -47,6 +47,7 @@ import { DailyAchievementModal } from './DailyAchievementModal';
 import { PreSleepSanctuaryModal } from './PreSleepSanctuaryModal';
 import { FastingRamadanSanctuaryModal } from './FastingRamadanSanctuaryModal';
 import { getHijriFastingStatus } from '../../lib/ramadanFastingEngine';
+import { ZahedSwitch } from '../common/ZahedSwitch';
 
 const HOME_ARIA: Record<AppLocale, string> = {
   ar: 'الرئيسية',
@@ -744,15 +745,14 @@ export const WorshipCitySettingsModal: React.FC<{
             </button>
             {openSection === 'adhan' && (
               <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
-                <label className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold">
                   <span>{isAr ? 'تفعيل صوت الأذان التلقائي عند دخول الوقت' : 'Auto-play Adhan on time'}</span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.adhanEnabled}
-                    onChange={(e) => updatePrefs({ adhanEnabled: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55]"
+                    onChange={(next) => updatePrefs({ adhanEnabled: next })}
+                    ariaLabel={isAr ? 'تفعيل صوت الأذان التلقائي عند دخول الوقت' : 'Auto-play Adhan on time'}
                   />
-                </label>
+                </div>
 
                 {/* Regular Adhan Voice */}
                 <div className="space-y-1.5">
@@ -864,19 +864,23 @@ export const WorshipCitySettingsModal: React.FC<{
 
                 {/* Automatic Sheikh Al-Shaarawi Post-Adhan Dua */}
                 <div className="pt-2 border-t border-[#cfa958]/20 flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer min-w-0">
-                    <input
-                      type="checkbox"
+                  <div className="flex items-center gap-2.5 text-xs font-bold min-w-0">
+                    <ZahedSwitch
+                      size="sm"
                       checked={prefs.postAdhanDuaAuto}
-                      onChange={(e) => updatePrefs({ postAdhanDuaAuto: e.target.checked })}
-                      className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                      onChange={(next) => updatePrefs({ postAdhanDuaAuto: next })}
+                      ariaLabel={
+                        isAr
+                          ? 'تشغيل دعاء ما بعد الأذان تلقائياً بصوت الشيخ الشعراوي'
+                          : 'Auto-play Post-Adhan Dua (Imam Al-Shaarawi)'
+                      }
                     />
                     <span className="leading-snug">
                       {isAr
                         ? 'تشغيل دعاء ما بعد الأذان تلقائياً بصوت الشيخ الشعراوي'
                         : 'Auto-play Post-Adhan Dua (Imam Al-Shaarawi)'}
                     </span>
-                  </label>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1085,35 +1089,32 @@ export const WorshipCitySettingsModal: React.FC<{
                   </select>
                 </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>{isAr ? 'التشغيل المتتابع التلقائي مع التكرار الشرعي' : 'Auto-play next with exact repeats'}</span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.adhkarAutoPlayNext}
-                    onChange={(e) => updatePrefs({ adhkarAutoPlayNext: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55]"
+                    onChange={(next) => updatePrefs({ adhkarAutoPlayNext: next })}
+                    ariaLabel={isAr ? 'التشغيل المتتابع التلقائي مع التكرار الشرعي' : 'Auto-play next with exact repeats'}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>{isAr ? 'إدراج سورة يس ودعاء الختم في أذكار الصباح' : 'Include Surah Yasin in Morning'}</span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.includeYasinInMorning}
-                    onChange={(e) => updatePrefs({ includeYasinInMorning: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55]"
+                    onChange={(next) => updatePrefs({ includeYasinInMorning: next })}
+                    ariaLabel={isAr ? 'إدراج سورة يس ودعاء الختم في أذكار الصباح' : 'Include Surah Yasin in Morning'}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>{isAr ? 'تنبيه أذكار ما بعد الصلاة تلقائياً بعد الإقامة' : 'Auto Post-Prayer Adhkar alert'}</span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.postPrayerAdhkarAuto}
-                    onChange={(e) => updatePrefs({ postPrayerAdhkarAuto: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55]"
+                    onChange={(next) => updatePrefs({ postPrayerAdhkarAuto: next })}
+                    ariaLabel={isAr ? 'تنبيه أذكار ما بعد الصلاة تلقائياً بعد الإقامة' : 'Auto Post-Prayer Adhkar alert'}
                   />
-                </label>
+                </div>
 
                 {/* Morning Adhkar Alarm */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -1257,61 +1258,57 @@ export const WorshipCitySettingsModal: React.FC<{
             </button>
             {openSection === 'blessed' && (
               <div className="p-3.5 space-y-3 border-t border-[#cfa958]/20">
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>
                     {isAr
                       ? 'تنبيه أذكار الصباح الذكي (بعد الفجر وحتى الضحى)'
                       : 'Smart Morning Adhkar reminder (Fajr to Duha)'}
                   </span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.smartMorningAdhkarReminder}
-                    onChange={(e) => updatePrefs({ smartMorningAdhkarReminder: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                    onChange={(next) => updatePrefs({ smartMorningAdhkarReminder: next })}
+                    ariaLabel={isAr ? 'تنبيه أذكار الصباح الذكي' : 'Smart Morning Adhkar reminder'}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>
                     {isAr
                       ? 'تنبيه أذكار المساء الذكي (بعد العصر وحتى المغرب)'
                       : 'Smart Evening Adhkar reminder (Asr to Maghrib)'}
                   </span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.smartEveningAdhkarReminder}
-                    onChange={(e) => updatePrefs({ smartEveningAdhkarReminder: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                    onChange={(next) => updatePrefs({ smartEveningAdhkarReminder: next })}
+                    ariaLabel={isAr ? 'تنبيه أذكار المساء الذكي' : 'Smart Evening Adhkar reminder'}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>
                     {isAr
                       ? 'تذكير قراءة سورة الكهف كل يوم جمعة'
                       : 'Friday Surah Al-Kahf weekly reminder'}
                   </span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.fridayKahfReminder}
-                    onChange={(e) => updatePrefs({ fridayKahfReminder: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                    onChange={(next) => updatePrefs({ fridayKahfReminder: next })}
+                    ariaLabel={isAr ? 'تذكير قراءة سورة الكهف يوم الجمعة' : 'Friday Surah Al-Kahf reminder'}
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
                   <span>
                     {isAr
                       ? 'تنبيه ساعة الاستجابة يوم الجمعة قبل المغرب'
                       : 'Friday Hour of Acceptance reminder before Maghrib'}
                   </span>
-                  <input
-                    type="checkbox"
+                  <ZahedSwitch
                     checked={prefs.fridayResponseHourReminder}
-                    onChange={(e) => updatePrefs({ fridayResponseHourReminder: e.target.checked })}
-                    className="w-4 h-4 accent-[#d6ae55] shrink-0"
+                    onChange={(next) => updatePrefs({ fridayResponseHourReminder: next })}
+                    ariaLabel={isAr ? 'تنبيه ساعة الاستجابة يوم الجمعة' : 'Friday Hour of Acceptance reminder'}
                   />
-                </label>
+                </div>
 
                 <div className="pt-2 border-t border-[#cfa958]/20">
                   <button

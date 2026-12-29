@@ -46,6 +46,12 @@ export interface DhikrChallenge {
   count: number;
   durationDays: number;
   startDateIso: string; // YYYY-MM-DD
+  /** Optional custom end date (YYYY-MM-DD); falls back to startDateIso + durationDays */
+  endDateIso?: string;
+  /** ISO date (YYYY-MM-DD) for todayCount tracking */
+  todayDateIso?: string;
+  /** Number of dhikr counted today toward this challenge */
+  todayCount?: number;
   active: boolean;
   isFlagship?: boolean;
   updatedAt: string;
@@ -56,6 +62,47 @@ function getTodayIso(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate()
   ).padStart(2, '0')}`;
+}
+
+export function addDaysToIsoDate(startIso: string, days: number): string {
+  try {
+    const base = new Date(`${startIso}T00:00:00`);
+    if (Number.isNaN(base.getTime())) return getTodayIso();
+    base.setDate(base.getDate() + Math.max(1, Math.floor(days)));
+    return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(
+      base.getDate()
+    ).padStart(2, '0')}`;
+  } catch {
+    return getTodayIso();
+  }
+}
+
+export function diffDaysIso(startIso: string, endIso: string): number {
+  try {
+    const a = new Date(`${startIso}T00:00:00`);
+    const b = new Date(`${endIso}T00:00:00`);
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 1;
+    const msPerDay = 24 * 60 * 60 * 1000;
+    return Math.max(1, Math.round((b.getTime() - a.getTime()) / msPerDay));
+  } catch {
+    return 1;
+  }
+}
+
+export function getChallengeEndDateIso(ch: DhikrChallenge): string {
+  if (ch.endDateIso && /^\d{4}-\d{2}-\d{2}$/.test(ch.endDateIso)) {
+    return ch.endDateIso;
+  }
+  return addDaysToIsoDate(ch.startDateIso, ch.durationDays);
+}
+
+export function getChallengeTodayCount(ch: DhikrChallenge): number {
+  const today = getTodayIso();
+  return ch.todayDateIso === today ? Math.max(0, Math.floor(ch.todayCount || 0)) : 0;
+}
+
+export function getChallengeRemainingCount(ch: DhikrChallenge): number {
+  return Math.max(0, ch.target - ch.count);
 }
 
 export function normalizeArabicForMatch(text: string): string {
@@ -327,26 +374,32 @@ function createDefaultChallenges(): DhikrChallenge[] {
   return [
     {
       id: 'million-salawat',
-      titleAr: 'تحدي المليون صلاة على النبي ﷺ',
-      titleEn: 'Million Salawat Challenge ﷺ',
+      titleAr: 'تحدي المليون — الصلاة على النبي ﷺ',
+      titleEn: 'Million Challenge — Salawat ﷺ',
       category: 'salawat',
       target: 1_000_000,
       count: 0,
       durationDays: 365,
       startDateIso: today,
+      endDateIso: addDaysToIsoDate(today, 365),
+      todayDateIso: today,
+      todayCount: 0,
       active: true,
       isFlagship: true,
       updatedAt: nowIso,
     },
     {
       id: 'million-istighfar',
-      titleAr: 'تحدي المليون استغفار',
-      titleEn: 'Million Istighfar Challenge',
+      titleAr: 'تحدي المليون — الاستغفار',
+      titleEn: 'Million Challenge — Istighfar',
       category: 'istighfar',
       target: 1_000_000,
       count: 0,
       durationDays: 365,
       startDateIso: today,
+      endDateIso: addDaysToIsoDate(today, 365),
+      todayDateIso: today,
+      todayCount: 0,
       active: true,
       isFlagship: true,
       updatedAt: nowIso,
@@ -369,21 +422,33 @@ export function loadDhikrChallenges(): DhikrChallenge[] {
       window.localStorage.setItem(DHIKR_CHALLENGES_KEY, JSON.stringify(defaults));
       return defaults;
     }
-    const list: DhikrChallenge[] = parsed.map((c) => ({
-      id: String(c.id || `ch-${Date.now()}`),
-      titleAr: String(c.titleAr || 'تحدي ذكر'),
-      titleEn: String(c.titleEn || c.titleAr || 'Dhikr Challenge'),
-      category:
-        c.category === 'salawat' || c.category === 'istighfar' ? c.category : 'custom',
-      phraseMatchAr: typeof c.phraseMatchAr === 'string' ? c.phraseMatchAr : undefined,
-      target: Math.max(10, Math.floor(Number(c.target) || 1000)),
-      count: Math.max(0, Math.floor(Number(c.count) || 0)),
-      durationDays: Math.max(1, Math.min(3650, Math.floor(Number(c.durationDays) || 30))),
-      startDateIso: typeof c.startDateIso === 'string' ? c.startDateIso : getTodayIso(),
-      active: c.active !== false,
-      isFlagship: Boolean(c.isFlagship),
-      updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString(),
-    }));
+    const today = getTodayIso();
+    const list: DhikrChallenge[] = parsed.map((c) => {
+      const startDateIso = typeof c.startDateIso === 'string' ? c.startDateIso : today;
+      const durationDays = Math.max(1, Math.min(3650, Math.floor(Number(c.durationDays) || 30)));
+      const endDateIso =
+        typeof c.endDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.endDateIso)
+          ? c.endDateIso
+          : addDaysToIsoDate(startDateIso, durationDays);
+      return {
+        id: String(c.id || `ch-${Date.now()}`),
+        titleAr: String(c.titleAr || 'تحدي ذكر'),
+        titleEn: String(c.titleEn || c.titleAr || 'Dhikr Challenge'),
+        category:
+          c.category === 'salawat' || c.category === 'istighfar' ? c.category : 'custom',
+        phraseMatchAr: typeof c.phraseMatchAr === 'string' ? c.phraseMatchAr : undefined,
+        target: Math.max(10, Math.floor(Number(c.target) || 1000)),
+        count: Math.max(0, Math.floor(Number(c.count) || 0)),
+        durationDays,
+        startDateIso,
+        endDateIso,
+        todayDateIso: typeof c.todayDateIso === 'string' ? c.todayDateIso : today,
+        todayCount: Math.max(0, Math.floor(Number(c.todayCount) || 0)),
+        active: c.active !== false,
+        isFlagship: Boolean(c.isFlagship),
+        updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString(),
+      };
+    });
 
     // Ensure flagship challenges exist
     const defaults = createDefaultChallenges();
@@ -415,6 +480,7 @@ export function createCustomDhikrChallenge(opts: {
   phraseMatchAr: string;
   target: number;
   durationDays: number;
+  endDateIso?: string;
 }): DhikrChallenge[] {
   const titleAr = opts.titleAr.trim().slice(0, 90);
   const phraseMatchAr = opts.phraseMatchAr.trim().slice(0, 140);
@@ -426,6 +492,13 @@ export function createCustomDhikrChallenge(opts: {
       ? 'istighfar'
       : 'custom';
 
+  const today = getTodayIso();
+  const hasCustomEnd = Boolean(opts.endDateIso && /^\d{4}-\d{2}-\d{2}$/.test(opts.endDateIso));
+  const durationDays = hasCustomEnd
+    ? Math.max(1, Math.min(3650, diffDaysIso(today, opts.endDateIso!)))
+    : Math.max(1, Math.min(3650, Math.floor(opts.durationDays) || 30));
+  const endDateIso = hasCustomEnd ? opts.endDateIso! : addDaysToIsoDate(today, durationDays);
+
   const nextItem: DhikrChallenge = {
     id: `ch-${Date.now().toString(36)}`,
     titleAr,
@@ -434,8 +507,11 @@ export function createCustomDhikrChallenge(opts: {
     phraseMatchAr: category === 'custom' ? phraseMatchAr : undefined,
     target: Math.max(10, Math.min(100_000_000, Math.floor(opts.target) || 10_000)),
     count: 0,
-    durationDays: Math.max(1, Math.min(3650, Math.floor(opts.durationDays) || 30)),
-    startDateIso: getTodayIso(),
+    durationDays,
+    startDateIso: today,
+    endDateIso,
+    todayDateIso: today,
+    todayCount: 0,
     active: true,
     isFlagship: false,
     updatedAt: new Date().toISOString(),
@@ -447,23 +523,43 @@ export function createCustomDhikrChallenge(opts: {
 
 export function updateDhikrChallenge(
   id: string,
-  patch: Partial<Pick<DhikrChallenge, 'titleAr' | 'target' | 'durationDays' | 'active' | 'count' | 'startDateIso'>>
+  patch: Partial<
+    Pick<
+      DhikrChallenge,
+      'titleAr' | 'target' | 'durationDays' | 'active' | 'count' | 'startDateIso' | 'endDateIso' | 'todayCount' | 'todayDateIso'
+    >
+  >
 ): DhikrChallenge[] {
   const nowIso = new Date().toISOString();
   const list = loadDhikrChallenges().map((c) => {
     if (c.id !== id) return c;
+    const nextStart = patch.startDateIso !== undefined ? patch.startDateIso : c.startDateIso;
+    let nextDuration =
+      patch.durationDays !== undefined
+        ? Math.max(1, Math.min(3650, Math.floor(patch.durationDays) || c.durationDays))
+        : c.durationDays;
+    let nextEnd = getChallengeEndDateIso(c);
+
+    if (patch.endDateIso && /^\d{4}-\d{2}-\d{2}$/.test(patch.endDateIso)) {
+      nextEnd = patch.endDateIso;
+      nextDuration = Math.max(1, Math.min(3650, diffDaysIso(nextStart, nextEnd)));
+    } else if (patch.durationDays !== undefined || patch.startDateIso !== undefined) {
+      nextEnd = addDaysToIsoDate(nextStart, nextDuration);
+    }
+
     return {
       ...c,
       ...(patch.titleAr !== undefined ? { titleAr: patch.titleAr.trim().slice(0, 90) || c.titleAr } : {}),
       ...(patch.target !== undefined
         ? { target: Math.max(10, Math.min(100_000_000, Math.floor(patch.target) || c.target)) }
         : {}),
-      ...(patch.durationDays !== undefined
-        ? { durationDays: Math.max(1, Math.min(3650, Math.floor(patch.durationDays) || c.durationDays)) }
-        : {}),
+      durationDays: nextDuration,
+      startDateIso: nextStart,
+      endDateIso: nextEnd,
       ...(patch.active !== undefined ? { active: patch.active } : {}),
       ...(patch.count !== undefined ? { count: Math.max(0, Math.floor(patch.count)) } : {}),
-      ...(patch.startDateIso !== undefined ? { startDateIso: patch.startDateIso } : {}),
+      ...(patch.todayCount !== undefined ? { todayCount: Math.max(0, Math.floor(patch.todayCount)) } : {}),
+      ...(patch.todayDateIso !== undefined ? { todayDateIso: patch.todayDateIso } : {}),
       updatedAt: nowIso,
     };
   });
@@ -476,7 +572,13 @@ export function deleteDhikrChallenge(id: string): DhikrChallenge[] {
 }
 
 export function resetDhikrChallenge(id: string): DhikrChallenge[] {
-  return updateDhikrChallenge(id, { count: 0, startDateIso: getTodayIso() });
+  const today = getTodayIso();
+  return updateDhikrChallenge(id, {
+    count: 0,
+    todayCount: 0,
+    todayDateIso: today,
+    startDateIso: today,
+  });
 }
 
 /**
@@ -501,6 +603,7 @@ export function recordDhikrTapForChallenges(opts: {
   const list = loadDhikrChallenges();
   let changed = false;
   const nowIso = new Date().toISOString();
+  const today = getTodayIso();
 
   const updated = list.map((ch) => {
     if (!ch.active) return ch;
@@ -515,9 +618,12 @@ export function recordDhikrTapForChallenges(opts: {
     }
     if (!matches) return ch;
     changed = true;
+    const prevTodayCount = ch.todayDateIso === today ? Math.max(0, Math.floor(ch.todayCount || 0)) : 0;
     return {
       ...ch,
       count: ch.count + delta,
+      todayDateIso: today,
+      todayCount: prevTodayCount + delta,
       updatedAt: nowIso,
     };
   });
@@ -534,6 +640,7 @@ export function mergeNativeChallengeCounts(nativeData: {
   const list = loadDhikrChallenges();
   let changed = false;
   const nowIso = new Date().toISOString();
+  const today = getTodayIso();
 
   const next = list.map((ch) => {
     if (ch.id === 'million-salawat') {
@@ -542,8 +649,16 @@ export function mergeNativeChallengeCounts(nativeData: {
           ? Math.max(ch.count, Math.floor(nativeData.salawatChallengeCount))
           : ch.count;
       if (nextCount !== ch.count) {
+        const diff = nextCount - ch.count;
+        const prevTodayCount = ch.todayDateIso === today ? Math.max(0, Math.floor(ch.todayCount || 0)) : 0;
         changed = true;
-        return { ...ch, count: nextCount, updatedAt: nowIso };
+        return {
+          ...ch,
+          count: nextCount,
+          todayDateIso: today,
+          todayCount: prevTodayCount + diff,
+          updatedAt: nowIso,
+        };
       }
     }
     if (ch.id === 'million-istighfar') {
@@ -552,8 +667,16 @@ export function mergeNativeChallengeCounts(nativeData: {
           ? Math.max(ch.count, Math.floor(nativeData.istighfarChallengeCount))
           : ch.count;
       if (nextCount !== ch.count) {
+        const diff = nextCount - ch.count;
+        const prevTodayCount = ch.todayDateIso === today ? Math.max(0, Math.floor(ch.todayCount || 0)) : 0;
         changed = true;
-        return { ...ch, count: nextCount, updatedAt: nowIso };
+        return {
+          ...ch,
+          count: nextCount,
+          todayDateIso: today,
+          todayCount: prevTodayCount + diff,
+          updatedAt: nowIso,
+        };
       }
     }
     return ch;
@@ -564,13 +687,12 @@ export function mergeNativeChallengeCounts(nativeData: {
 
 export function getChallengeRemainingDays(ch: DhikrChallenge): number {
   try {
-    const start = new Date(`${ch.startDateIso}T00:00:00`);
+    const endIso = getChallengeEndDateIso(ch);
+    const end = new Date(`${endIso}T23:59:59`);
     const now = new Date();
-    const elapsedDays = Math.max(
-      0,
-      Math.floor((now.getTime() - start.getTime()) / (24 * 60 * 60 * 1000))
-    );
-    return Math.max(0, ch.durationDays - elapsedDays);
+    if (Number.isNaN(end.getTime())) return ch.durationDays;
+    const msPerDay = 24 * 60 * 60 * 1000;
+    return Math.max(0, Math.ceil((end.getTime() - now.getTime()) / msPerDay));
   } catch {
     return ch.durationDays;
   }
@@ -581,6 +703,17 @@ export function getChallengeDailyPace(ch: DhikrChallenge): number {
   if (remaining === 0) return 0;
   const daysLeft = Math.max(1, getChallengeRemainingDays(ch));
   return Math.ceil(remaining / daysLeft);
+}
+
+export function getChallengeTodayRemaining(ch: DhikrChallenge): number {
+  if (ch.count >= ch.target) return 0;
+  const todayCount = getChallengeTodayCount(ch);
+  const dailyGoal = getChallengeDailyPace(ch);
+  // If user already worked today, measure remaining against today's baseline target (remaining before today's work / daysLeft)
+  const remainingBeforeToday = Math.max(0, ch.target - Math.max(0, ch.count - todayCount));
+  const daysLeft = Math.max(1, getChallengeRemainingDays(ch));
+  const stableDailyTarget = Math.max(dailyGoal, Math.ceil(remainingBeforeToday / daysLeft));
+  return Math.max(0, stableDailyTarget - todayCount);
 }
 
 export function getFlagshipChallenge(id: 'million-salawat' | 'million-istighfar'): DhikrChallenge {

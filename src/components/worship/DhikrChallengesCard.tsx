@@ -3,6 +3,9 @@ import {
   Calendar,
   Check,
   Edit3,
+  ListChecks,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   Sparkles,
@@ -11,18 +14,30 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ISTIGHFAR_FORMULAS,
   SALAWAT_FORMULAS,
+  type IstighfarFormulaOption,
   type SalawatFormulaOption,
 } from '../../data/dailyTasbihWirdData';
 import { formatDigits } from '../../lib/arabicDigits';
 import {
+  addDaysToIsoDate,
   createCustomDhikrChallenge,
   deleteDhikrChallenge,
   DHIKR_CHALLENGES_UPDATED_EVENT,
+  FORMULA_UPDATED_EVENT,
   getChallengeDailyPace,
+  getChallengeEndDateIso,
+  getChallengeRemainingCount,
   getChallengeRemainingDays,
+  getChallengeTodayCount,
+  getChallengeTodayRemaining,
+  loadActiveIstighfarFormulaId,
+  loadActiveSalawatFormulaId,
   loadDhikrChallenges,
   resetDhikrChallenge,
+  saveActiveIstighfarFormulaId,
+  saveActiveSalawatFormulaId,
   updateDhikrChallenge,
   type DhikrChallenge,
 } from '../../lib/dhikrChallengeEngine';
@@ -30,10 +45,9 @@ import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
 
 const TARGET_PRESETS = [1_000, 10_000, 100_000, 1_000_000] as const;
 const DURATION_PRESETS: Array<{ days: number; ar: string; en: string }> = [
-  { days: 1, ar: 'يوم', en: '1 Day' },
-  { days: 7, ar: 'أسبوع', en: '1 Week' },
-  { days: 30, ar: 'شهر', en: '1 Month' },
-  { days: 90, ar: '٣ أشهر', en: '3 Months' },
+  { days: 30, ar: '٣٠ يوم', en: '30 Days' },
+  { days: 60, ar: '٦٠ يوم', en: '60 Days' },
+  { days: 90, ar: '٩٠ يوم', en: '90 Days' },
   { days: 365, ar: 'سنة', en: '1 Year' },
 ];
 
@@ -44,14 +58,21 @@ const QUICK_DHIKR_SUGGESTIONS: Array<{ titleAr: string; phraseAr: string }> = [
   { titleAr: 'تحدي الحمد لله', phraseAr: 'الحمد لله' },
 ];
 
+function formatShortIsoDate(iso: string, isAr: boolean): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  return formatDigits(iso.replace(/-/g, '/'), isAr);
+}
+
 interface DhikrChallengesCardProps {
   isAr: boolean;
+  isDark?: boolean;
   onStartCounting?: (category: DhikrChallenge['category']) => void;
   compact?: boolean;
 }
 
 export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
   isAr,
+  isDark: isDarkProp,
   onStartCounting,
   compact = false,
 }) => {
@@ -59,35 +80,83 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string>('1000000');
   const [editDays, setEditDays] = useState<string>('365');
+  const [editEndDate, setEditEndDate] = useState<string>('');
   const [createOpen, setCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPhrase, setNewPhrase] = useState('');
   const [newTarget, setNewTarget] = useState<number>(10_000);
   const [newDays, setNewDays] = useState<number>(30);
+  const [newEndDate, setNewEndDate] = useState<string>('');
+  const [salawatFormulaId, setSalawatFormulaId] = useState<SalawatFormulaOption['id']>(() =>
+    loadActiveSalawatFormulaId()
+  );
+  const [istighfarFormulaId, setIstighfarFormulaId] = useState<IstighfarFormulaOption['id']>(() =>
+    loadActiveIstighfarFormulaId()
+  );
+  const [salawatModalOpen, setSalawatModalOpen] = useState(false);
+  const [istighfarPickerOpenId, setIstighfarPickerOpenId] = useState<string | null>(null);
+
+  const isDark =
+    typeof isDarkProp === 'boolean'
+      ? isDarkProp
+      : typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
   useEffect(() => {
     const sync = () => setChallenges(loadDhikrChallenges());
+    const syncFormulas = () => {
+      setSalawatFormulaId(loadActiveSalawatFormulaId());
+      setIstighfarFormulaId(loadActiveIstighfarFormulaId());
+    };
     window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, sync);
     window.addEventListener('zahed:unified-prefs-hydrated', sync);
+    window.addEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
     return () => {
       window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, sync);
       window.removeEventListener('zahed:unified-prefs-hydrated', sync);
+      window.removeEventListener(FORMULA_UPDATED_EVENT, syncFormulas);
     };
   }, []);
+
+  const selectedSalawat =
+    SALAWAT_FORMULAS.find((f) => f.id === salawatFormulaId) || SALAWAT_FORMULAS[0];
+  const selectedIstighfar =
+    ISTIGHFAR_FORMULAS.find((f) => f.id === istighfarFormulaId) || ISTIGHFAR_FORMULAS[0];
 
   const openEditor = (ch: DhikrChallenge) => {
     setEditingId(ch.id);
     setEditTarget(String(ch.target));
     setEditDays(String(ch.durationDays));
+    setEditEndDate(getChallengeEndDateIso(ch));
     setCreateOpen(false);
   };
 
-  const handleSaveEdit = (id: string) => {
-    const t = Math.max(10, parseInt(editTarget, 10) || 1000);
-    const d = Math.max(1, parseInt(editDays, 10) || 30);
-    const next = updateDhikrChallenge(id, { target: t, durationDays: d });
+  const handleSaveEdit = (ch: DhikrChallenge) => {
+    const t = Math.max(10, parseInt(editTarget, 10) || ch.target);
+    const d = Math.max(1, parseInt(editDays, 10) || ch.durationDays);
+    const computedEndFromDays = addDaysToIsoDate(ch.startDateIso, d);
+    const useCustomEnd =
+      Boolean(editEndDate && /^\d{4}-\d{2}-\d{2}$/.test(editEndDate)) &&
+      editEndDate !== computedEndFromDays;
+    const next = updateDhikrChallenge(
+      ch.id,
+      useCustomEnd ? { target: t, endDateIso: editEndDate } : { target: t, durationDays: d }
+    );
     setChallenges(next);
     setEditingId(null);
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
+  };
+
+  const handleQuickDuration = (ch: DhikrChallenge, days: number) => {
+    const next = updateDhikrChallenge(ch.id, { durationDays: days });
+    setChallenges(next);
+    setEditDays(String(days));
+    setEditEndDate(addDaysToIsoDate(ch.startDateIso, days));
+    scheduleUnifiedPrefsNativeSync(undefined, 300);
+  };
+
+  const handleToggleActive = (ch: DhikrChallenge) => {
+    const next = updateDhikrChallenge(ch.id, { active: !ch.active });
+    setChallenges(next);
     scheduleUnifiedPrefsNativeSync(undefined, 300);
   };
 
@@ -101,12 +170,14 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
       phraseMatchAr: phrase,
       target: newTarget,
       durationDays: newDays,
+      endDateIso: newEndDate || undefined,
     });
     setChallenges(next);
     setNewTitle('');
     setNewPhrase('');
     setNewTarget(10_000);
     setNewDays(30);
+    setNewEndDate('');
     setCreateOpen(false);
     scheduleUnifiedPrefsNativeSync(undefined, 300);
   };
@@ -121,12 +192,12 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
           </span>
           <div className="min-w-0">
             <h3 className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-              {isAr ? 'تحديات الذكر المستمرة (المليون وغيرها)' : 'Continuous Dhikr Challenges'}
+              {isAr ? 'تحدي المليون وتحديات الذكر المستمرة' : 'Million & Continuous Dhikr Challenges'}
             </h3>
             <p className="text-[11px] text-[var(--text-muted)]">
               {isAr
-                ? 'كل تسبيحة أو صلاة على النبي ﷺ تعدّ تلقائياً من الجوهرة العائمة أو السبحة الكاملة.'
-                : 'Every tap in Floating Jewel or Main Tasbih accumulates continuously toward your goal.'}
+                ? 'العدّاد تراكمي عبر كل الصيغ من السبحة والورد اليومي والجوهرة العائمة.'
+                : 'Cumulative counter across all formulas in Tasbih, Daily Wird, and Floating Jewel.'}
             </p>
           </div>
         </div>
@@ -164,7 +235,6 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
             </button>
           </div>
 
-          {/* Quick suggestions */}
           <div className="flex flex-wrap gap-1.5">
             {QUICK_DHIKR_SUGGESTIONS.map((s) => (
               <button
@@ -228,9 +298,12 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                 <button
                   key={d.days}
                   type="button"
-                  onClick={() => setNewDays(d.days)}
+                  onClick={() => {
+                    setNewDays(d.days);
+                    setNewEndDate('');
+                  }}
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer ${
-                    newDays === d.days
+                    !newEndDate && newDays === d.days
                       ? 'bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                       : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
                   }`}
@@ -238,6 +311,13 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                   {isAr ? d.ar : d.en}
                 </button>
               ))}
+              <input
+                type="date"
+                value={newEndDate}
+                onChange={(e) => setNewEndDate(e.target.value)}
+                aria-label={isAr ? 'تاريخ نهاية مخصص' : 'Custom end date'}
+                className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] font-bold text-[var(--text-primary)]"
+              />
             </div>
           </div>
 
@@ -246,7 +326,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
               type="submit"
               className="h-9 px-4 rounded-xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-xs font-extrabold cursor-pointer"
             >
-              {isAr ? 'بدء التحدي الآن' : 'Start Challenge'}
+              {isAr ? 'ابدأ التحدي' : 'Start Challenge'}
             </button>
           </div>
         </form>
@@ -257,42 +337,53 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
         {challenges.map((ch) => {
           const pct = Math.min(100, (ch.count / Math.max(1, ch.target)) * 100);
           const pctDisplay = pct > 0 && pct < 0.1 ? '<0.1' : pct.toFixed(pct >= 10 ? 0 : 1);
+          const remaining = getChallengeRemainingCount(ch);
           const daysLeft = getChallengeRemainingDays(ch);
           const dailyPace = getChallengeDailyPace(ch);
+          const todayCount = getChallengeTodayCount(ch);
+          const todayRemaining = getChallengeTodayRemaining(ch);
+          const endDateIso = getChallengeEndDateIso(ch);
           const isEditing = editingId === ch.id;
           const isComplete = ch.count >= ch.target;
 
           return (
             <div
               key={ch.id}
-              className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-3 space-y-2"
+              className={`rounded-xl border p-3 space-y-2 transition-opacity ${
+                ch.active
+                  ? 'border-[var(--accent-gold-line)] bg-[var(--bg-canvas)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 opacity-85'
+              }`}
             >
+              {/* Title + Status + Action icons */}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)] shrink-0" />
                     <h4 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] truncate">
                       {isAr ? ch.titleAr : ch.titleEn}
                     </h4>
+                    {!ch.active && !isComplete && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[10px] font-bold text-[var(--text-muted)]">
+                        {isAr ? 'متوقف مؤقتاً' : 'Paused'}
+                      </span>
+                    )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-                    <span>
-                      <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
-                        {formatDigits(ch.count.toLocaleString('en-US'), isAr)}
-                      </strong>{' '}
-                      / {formatDigits(ch.target.toLocaleString('en-US'), isAr)} (
-                      {formatDigits(pctDisplay, isAr)}%)
-                    </span>
+                  {/* Start & End Dates */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[var(--text-muted)] mt-0.5 tabular-nums">
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3" />
-                      {isComplete
-                        ? isAr
-                          ? 'مكتمل ما شاء الله ✓'
-                          : 'Completed ✓'
-                        : isAr
-                          ? `متبقي ${formatDigits(daysLeft, true)} يوم · ورد يومي ~${formatDigits(dailyPace.toLocaleString('en-US'), true)}`
-                          : `${daysLeft}d left · ~${dailyPace.toLocaleString('en-US')}/day`}
+                      <Calendar className="w-3 h-3 shrink-0" />
+                      {isAr
+                        ? `البداية: ${formatShortIsoDate(ch.startDateIso, true)} · النهاية: ${formatShortIsoDate(endDateIso, true)}`
+                        : `Start: ${ch.startDateIso} · End: ${endDateIso}`}
                     </span>
+                    {!isComplete && (
+                      <span>
+                        {isAr
+                          ? `(${formatDigits(daysLeft, true)} يوم متبقي)`
+                          : `(${daysLeft}d left)`}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -300,8 +391,8 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                   <button
                     type="button"
                     onClick={() => (isEditing ? setEditingId(null) : openEditor(ch))}
-                    title={isAr ? 'تعديل الهدف والمدة' : 'Edit target & duration'}
-                    aria-label={isAr ? 'تعديل الهدف والمدة' : 'Edit target & duration'}
+                    title={isAr ? 'تعديل المدة والهدف' : 'Edit duration & target'}
+                    aria-label={isAr ? 'تعديل المدة والهدف' : 'Edit duration & target'}
                     className="w-7 h-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -323,36 +414,150 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                 </div>
               </div>
 
+              {/* Simple calm completion message (no sound, no visual effects) */}
+              {isComplete && (
+                <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                  {isAr
+                    ? 'الحمد لله، أتممت هدف التحدي بنجاح — تقبّل الله منك وجعله في ميزان حسناتك.'
+                    : 'Alhamdulillah, you have reached your challenge goal. May Allah accept it.'}
+                </div>
+              )}
+
               {/* Progress bar */}
-              <div className="h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-emerald-600 transition-all duration-300"
-                  style={{ width: `${Math.max(ch.count > 0 ? 2 : 0, pct)}%` }}
-                />
+              <div className="space-y-1">
+                <div className="h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-l from-[var(--zahed-gold)] to-emerald-600 transition-all duration-300"
+                    style={{ width: `${Math.max(ch.count > 0 ? 2 : 0, pct)}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] tabular-nums">
+                  <span className="text-[var(--text-secondary)]">
+                    <strong className="text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]">
+                      {formatDigits(ch.count.toLocaleString('en-US'), isAr)}
+                    </strong>{' '}
+                    / {formatDigits(ch.target.toLocaleString('en-US'), isAr)} ({formatDigits(pctDisplay, isAr)}%)
+                  </span>
+                  <span className="text-[var(--text-muted)]">
+                    {isComplete
+                      ? isAr
+                        ? 'مكتمل ✓'
+                        : 'Done ✓'
+                      : isAr
+                        ? `المتبقي: ${formatDigits(remaining.toLocaleString('en-US'), true)} · المعدل اليومي: ${formatDigits(dailyPace.toLocaleString('en-US'), true)}`
+                        : `Left: ${remaining.toLocaleString('en-US')} · ${dailyPace.toLocaleString('en-US')}/day`}
+                  </span>
+                </div>
               </div>
+
+              {/* Today's counter */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-2.5 py-1.5 text-[11px] tabular-nums">
+                <span className="font-bold text-[var(--text-primary)]">
+                  {isAr
+                    ? `اليوم: ${formatDigits(todayCount.toLocaleString('en-US'), true)}`
+                    : `Today: ${todayCount.toLocaleString('en-US')}`}
+                </span>
+                <span className="text-[var(--text-muted)] font-semibold">
+                  {isComplete || todayRemaining === 0
+                    ? isAr
+                      ? 'أتممت هدف اليوم ✓'
+                      : 'Daily goal met ✓'
+                    : isAr
+                      ? `باقي لهدف اليوم: ${formatDigits(todayRemaining.toLocaleString('en-US'), true)}`
+                      : `Left today: ${todayRemaining.toLocaleString('en-US')}`}
+                </span>
+              </div>
+
+              {/* Active Formula Switcher (cumulative — changing formula never resets count) */}
+              {ch.category === 'salawat' && (
+                <div className="flex items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1">
+                  <span className="text-[var(--text-secondary)] truncate">
+                    {isAr ? `الصيغة: ${selectedSalawat.shortLabelAr}` : `Formula: ${selectedSalawat.shortLabelEn}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSalawatModalOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer shrink-0"
+                  >
+                    <ListChecks className="w-3 h-3" />
+                    <span>{isAr ? 'تغيير الصيغة' : 'Change'}</span>
+                  </button>
+                </div>
+              )}
+
+              {ch.category === 'istighfar' && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 px-2.5 py-1">
+                    <span className="text-[var(--text-secondary)] truncate">
+                      {isAr ? `الصيغة: ${selectedIstighfar.textAr}` : `Formula: ${selectedIstighfar.transliteration}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIstighfarPickerOpenId((prev) => (prev === ch.id ? null : ch.id))
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline cursor-pointer shrink-0"
+                    >
+                      <ListChecks className="w-3 h-3" />
+                      <span>{isAr ? 'تغيير الصيغة' : 'Change'}</span>
+                    </button>
+                  </div>
+                  {istighfarPickerOpenId === ch.id && (
+                    <div className="rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-1.5 space-y-1">
+                      {ISTIGHFAR_FORMULAS.map((f) => {
+                        const selected = f.id === selectedIstighfar.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => {
+                              saveActiveIstighfarFormulaId(f.id);
+                              setIstighfarFormulaId(f.id);
+                              setIstighfarPickerOpenId(null);
+                              scheduleUnifiedPrefsNativeSync(undefined, 300);
+                            }}
+                            className={`w-full text-start px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                              selected
+                                ? 'border-[var(--zahed-gold)] bg-[var(--zahed-gold)]/15 text-[var(--text-primary)]'
+                                : 'border-transparent hover:bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {f.textAr}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Inline Target & Duration Editor */}
               {isEditing ? (
                 <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-2">
-                  <div className="flex flex-wrap gap-1">
-                    {TARGET_PRESETS.map((val) => (
+                  {/* Duration presets: 30, 60, 90, 365 */}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10.5px] font-bold text-[var(--text-muted)]">
+                      {isAr ? 'المدة:' : 'Duration:'}
+                    </span>
+                    {DURATION_PRESETS.map((d) => (
                       <button
-                        key={val}
+                        key={d.days}
                         type="button"
-                        onClick={() => setEditTarget(String(val))}
+                        onClick={() => handleQuickDuration(ch, d.days)}
                         className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer ${
-                          Number(editTarget) === val
+                          Number(editDays) === d.days
                             ? 'bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
                             : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
                         }`}
                       >
-                        {formatDigits(val.toLocaleString('en-US'), isAr)}
+                        {isAr ? d.ar : d.en}
                       </button>
                     ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="text-[11px] font-bold text-[var(--text-secondary)] space-y-0.5">
-                      <span>{isAr ? 'العدد المستهدف' : 'Target Count'}</span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <label className="text-[10.5px] font-bold text-[var(--text-secondary)] space-y-0.5">
+                      <span>{isAr ? 'الهدف' : 'Target'}</span>
                       <input
                         type="number"
                         min={10}
@@ -362,18 +567,34 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                         className="w-full h-8 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)]"
                       />
                     </label>
-                    <label className="text-[11px] font-bold text-[var(--text-secondary)] space-y-0.5">
-                      <span>{isAr ? 'المدة (بالأيام)' : 'Duration (days)'}</span>
+                    <label className="text-[10.5px] font-bold text-[var(--text-secondary)] space-y-0.5">
+                      <span>{isAr ? 'الأيام' : 'Days'}</span>
                       <input
                         type="number"
                         min={1}
                         max={3650}
                         value={editDays}
-                        onChange={(e) => setEditDays(e.target.value)}
+                        onChange={(e) => {
+                          setEditDays(e.target.value);
+                          const parsed = parseInt(e.target.value, 10);
+                          if (Number.isFinite(parsed) && parsed >= 1) {
+                            setEditEndDate(addDaysToIsoDate(ch.startDateIso, parsed));
+                          }
+                        }}
+                        className="w-full h-8 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)]"
+                      />
+                    </label>
+                    <label className="text-[10.5px] font-bold text-[var(--text-secondary)] space-y-0.5">
+                      <span>{isAr ? 'تاريخ نهاية مخصص' : 'Custom End Date'}</span>
+                      <input
+                        type="date"
+                        value={editEndDate}
+                        onChange={(e) => setEditEndDate(e.target.value)}
                         className="w-full h-8 px-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-bold text-[var(--text-primary)]"
                       />
                     </label>
                   </div>
+
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
@@ -389,7 +610,7 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSaveEdit(ch.id)}
+                      onClick={() => handleSaveEdit(ch)}
                       className="px-3 py-1 rounded-lg bg-[var(--zahed-petrol)] text-white dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-[11px] font-extrabold cursor-pointer"
                     >
                       {isAr ? 'حفظ' : 'Save'}
@@ -397,22 +618,63 @@ export const DhikrChallengesCard: React.FC<DhikrChallengesCardProps> = ({
                   </div>
                 </div>
               ) : (
-                onStartCounting && (
-                  <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleActive(ch)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                      ch.active
+                        ? 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-amber-500/60'
+                        : 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    {ch.active ? (
+                      <>
+                        <Pause className="w-3 h-3" />
+                        <span>{isAr ? 'إيقاف مؤقت' : 'Pause'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3" />
+                        <span>{isAr ? 'ابدأ التحدي' : 'Start Challenge'}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {onStartCounting && (
                     <button
                       type="button"
-                      onClick={() => onStartCounting(ch.category)}
+                      onClick={() => {
+                        if (!ch.active) {
+                          setChallenges(updateDhikrChallenge(ch.id, { active: true }));
+                          scheduleUnifiedPrefsNativeSync(undefined, 300);
+                        }
+                        onStartCounting(ch.category);
+                      }}
                       className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] border border-[var(--border-hairline)] text-[11px] font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] cursor-pointer transition-colors"
                     >
                       {isAr ? 'واصل العد في السبحة ←' : 'Continue Counting →'}
                     </button>
-                  </div>
-                )
+                  )}
+                </div>
               )}
             </div>
           );
         })}
       </div>
+
+      <SalawatFormulaModal
+        open={salawatModalOpen}
+        selectedId={salawatFormulaId}
+        onSelect={(id) => {
+          saveActiveSalawatFormulaId(id);
+          setSalawatFormulaId(id);
+          scheduleUnifiedPrefsNativeSync(undefined, 300);
+        }}
+        onClose={() => setSalawatModalOpen(false)}
+        isDark={isDark}
+        isAr={isAr}
+      />
     </div>
   );
 };

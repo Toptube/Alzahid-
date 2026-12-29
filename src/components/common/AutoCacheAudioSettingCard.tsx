@@ -40,6 +40,7 @@ import {
   subscribeOfflineStoragePersistence,
   type OfflineStoragePersistenceStatus,
 } from '../../lib/offlineStoragePersistence';
+import { ZahedSwitch } from './ZahedSwitch';
 
 const CATEGORY_ICONS: Record<StorageCategoryId, React.ReactNode> = {
   quran_data: <BookOpen className="w-4 h-4 shrink-0 text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)]" />,
@@ -223,21 +224,11 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={dataSaver}
-          onClick={handleToggleDataSaver}
-          className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-            dataSaver ? 'bg-[#1d6b5b]' : 'bg-[var(--border-strong)]/40'
-          }`}
-        >
-          <span
-            className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${
-              dataSaver ? 'start-6' : 'start-1'
-            }`}
-          />
-        </button>
+        <ZahedSwitch
+          checked={dataSaver}
+          onChange={handleToggleDataSaver}
+          ariaLabel={isAr ? 'وضع توفير باقة الإنترنت' : 'Mobile Data Saver Mode'}
+        />
       </div>
 
       {/* 2. Auto-Save Audio on Listen Switch */}
@@ -264,21 +255,11 @@ export const AutoCacheAudioSettingCard: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={autoCache}
-          onClick={handleToggleAutoCache}
-          className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-            autoCache ? 'bg-[#1d6b5b]' : 'bg-[var(--border-strong)]/40'
-          }`}
-        >
-          <span
-            className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${
-              autoCache ? 'start-6' : 'start-1'
-            }`}
-          />
-        </button>
+        <ZahedSwitch
+          checked={autoCache}
+          onChange={handleToggleAutoCache}
+          ariaLabel={isAr ? 'الحفظ التلقائي للصوتيات عند الاستماع' : 'Auto-Save Audio While Listening'}
+        />
       </div>
 
       {/* 2B. 1-Tap Travel & Flight Offline Mode Pack (~3.5 MB) */}
