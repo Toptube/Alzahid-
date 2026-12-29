@@ -2002,17 +2002,16 @@ public class ZahedBackgroundAudioService extends Service {
                 openNativeMushafCard();
             }
         }));
-        // 2. External Floating Tasbih Overlay RIGHT OVER ANY APP (Heart Mode + Beads Mode!)
-        bar.addView(makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
-            mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
-            if ("tasbih".equals(activeSubCardKind) && subCardRoot != null) {
-                closeSubCardOnly();
-                scheduleCapsuleAutoClose();
-            } else {
-                closeMenuOnly();
-                openNativeTasbihCard();
-            }
-        }));
+        // 2. Wird & Million Challenge Launcher (launches /adhkar/tasbih#challenge via pending_route!)
+        View tasbihCapsuleBtn = makeCapsuleButton(CapsuleIconView.ICON_HEART, "#0D4A3A", "#F2D68A", "#D4AF37", () -> {
+            closeCapsuleAndMenu();
+            launchAppAtRoute("/adhkar/tasbih#challenge");
+        });
+        tasbihCapsuleBtn.setContentDescription("الورد والتحدي");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            tasbihCapsuleBtn.setTooltipText("الورد والتحدي");
+        }
+        bar.addView(tasbihCapsuleBtn);
         // 4. Mini Vintage Radio & Quran/Adhkar Player RIGHT OUTSIDE THE APP (Warm Amber!)
         bar.addView(makeCapsuleButton(CapsuleIconView.ICON_RADIO, "#F59E0B", "#1B1204", null, () -> {
             mainHandler.removeCallbacks(capsuleAutoCloseRunnable);
@@ -2760,7 +2759,7 @@ public class ZahedBackgroundAudioService extends Service {
 
         topRow.addView(makeMiniBadgeBtn("↗", "#24FFFFFF", "#F2D68A", () -> {
             closeCapsuleAndMenu();
-            launchAppAtRoute("/adhkar/tasbih");
+            launchAppAtRoute("/adhkar/tasbih#challenge");
         }));
         topRow.addView(makeMiniBadgeBtn("✕", "#4DF43F5E", "#FFE4E6", () -> {
             closeCapsuleAndMenu();

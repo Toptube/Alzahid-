@@ -393,6 +393,209 @@ const EmbossedMosque3DIcon: React.FC<{ className?: string }> = ({
   );
 };
 
+/** 3D Embossed Antique Gold Medallion Icon for Daily Faith / Wird — matching EmbossedMosque3DIcon craft */
+const EmbossedWirdMedallionIcon: React.FC<{ className?: string }> = ({
+  className = 'w-11 h-11 sm:w-12 sm:h-12',
+}) => {
+  return (
+    <span className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
+      <svg
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="w-full h-full overflow-visible"
+        aria-hidden="true"
+      >
+        <defs>
+          {/* Soft ambient grounding shadow — matte antique craft, no glossy glare */}
+          <filter id="zwm-drop" x="-14%" y="-12%" width="128%" height="132%">
+            <feDropShadow dx="0" dy="2.8" stdDeviation="2.4" floodColor="#071A14" floodOpacity="0.42" />
+          </filter>
+
+          {/* Outer sculpted gold disc bevel (bright warm antique gold top-left -> deep bronze bottom-right) */}
+          <linearGradient id="zwm-outer-rim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#E9CC7D" />
+            <stop offset="32%" stopColor="#CFA045" />
+            <stop offset="72%" stopColor="#9C6F22" />
+            <stop offset="100%" stopColor="#65440F" />
+          </linearGradient>
+
+          {/* Secondary raised inner bevel collar */}
+          <linearGradient id="zwm-bevel-ring" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#DFBA63" />
+            <stop offset="48%" stopColor="#B8872F" />
+            <stop offset="100%" stopColor="#775114" />
+          </linearGradient>
+
+          {/* Recessed dark emerald interior cavity */}
+          <linearGradient id="zwm-cavity-bg" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#062119" />
+            <stop offset="45%" stopColor="#0B3528" />
+            <stop offset="100%" stopColor="#144B39" />
+          </linearGradient>
+
+          {/* Recessed cavity rim edge (darker top-left for depth, warm gold catch bottom-right) */}
+          <linearGradient id="zwm-cavity-edge" x1="14" y1="14" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#3B2708" />
+            <stop offset="50%" stopColor="#7D5819" />
+            <stop offset="100%" stopColor="#DEC070" />
+          </linearGradient>
+
+          {/* Embossed matte antique gold crescent */}
+          <linearGradient id="zwm-crescent-gold" x1="25" y1="14" x2="39" y2="27" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#EBD085" />
+            <stop offset="52%" stopColor="#C99B3F" />
+            <stop offset="100%" stopColor="#8A5F1A" />
+          </linearGradient>
+
+          {/* Embossed open 2-page book: left illuminated page & right shaded page */}
+          <linearGradient id="zwm-book-left" x1="18" y1="30" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#EAD084" />
+            <stop offset="55%" stopColor="#CFA147" />
+            <stop offset="100%" stopColor="#9A6E22" />
+          </linearGradient>
+          <linearGradient id="zwm-book-right" x1="32" y1="30" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#D7AD56" />
+            <stop offset="58%" stopColor="#B4842E" />
+            <stop offset="100%" stopColor="#7F5817" />
+          </linearGradient>
+          <linearGradient id="zwm-book-base" x1="18" y1="43" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#A97B29" />
+            <stop offset="50%" stopColor="#7B5515" />
+            <stop offset="100%" stopColor="#52370B" />
+          </linearGradient>
+        </defs>
+
+        {/* Rounded-edge gold medallion disc with raised bevel & soft shadow */}
+        <g filter="url(#zwm-drop)">
+          {/* Outer rounded-edge gold medallion body */}
+          <rect
+            x="5"
+            y="5"
+            width="54"
+            height="54"
+            rx="19"
+            fill="url(#zwm-outer-rim)"
+          />
+          {/* Raised top-left warm edge & bottom-right shadow bevel */}
+          <rect
+            x="6.2"
+            y="6.2"
+            width="51.6"
+            height="51.6"
+            rx="17.8"
+            fill="none"
+            stroke="#E7CA7E"
+            strokeOpacity="0.58"
+            strokeWidth="1.15"
+          />
+          <rect
+            x="7.8"
+            y="7.8"
+            width="48.4"
+            height="48.4"
+            rx="16.2"
+            fill="url(#zwm-bevel-ring)"
+            stroke="#6C4912"
+            strokeOpacity="0.5"
+            strokeWidth="0.9"
+          />
+
+          {/* Recessed dark emerald interior cavity */}
+          <rect
+            x="11.5"
+            y="11.5"
+            width="41"
+            height="41"
+            rx="13"
+            fill="url(#zwm-cavity-bg)"
+            stroke="url(#zwm-cavity-edge)"
+            strokeWidth="1.6"
+          />
+          {/* Subtle inner cavity top-left inset depth shadow */}
+          <path
+            d="M13 24.5 C13 17.6 17.6 13 24.5 13 L40 13"
+            stroke="#03140E"
+            strokeOpacity="0.72"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+
+          {/* Small golden crescent at top of cavity (embossed shadow + sculpted body) */}
+          <path
+            d="M32.4 16.4 C29.3 16.8 27.1 19.5 27.5 22.6 C27.9 25.6 30.7 27.7 33.8 27.2 C35.1 27 36.2 26.3 37 25.3 C35.2 25.5 33.5 24.4 33.1 22.6 C32.7 20.8 33.6 19.1 35.1 18.2 C34.3 17 33.4 16.3 32.4 16.4 Z"
+            transform="translate(0.9 1.2)"
+            fill="#041812"
+            fillOpacity="0.58"
+          />
+          <path
+            d="M32.4 16.4 C29.3 16.8 27.1 19.5 27.5 22.6 C27.9 25.6 30.7 27.7 33.8 27.2 C35.1 27 36.2 26.3 37 25.3 C35.2 25.5 33.5 24.4 33.1 22.6 C32.7 20.8 33.6 19.1 35.1 18.2 C34.3 17 33.4 16.3 32.4 16.4 Z"
+            fill="url(#zwm-crescent-gold)"
+            stroke="#7B5516"
+            strokeWidth="0.65"
+            strokeLinejoin="round"
+          />
+
+          {/* Open 2-page book at bottom of cavity */}
+          {/* Recessed book shadow */}
+          <path
+            d="M17.5 34.4 C21.8 32.2 27.6 32.3 32 34.8 C36.4 32.3 42.2 32.2 46.5 34.4 L46.5 45.2 C42.1 43.3 36.4 43.4 32 45.8 C27.6 43.4 21.9 43.3 17.5 45.2 Z"
+            transform="translate(0.8 1.5)"
+            fill="#031510"
+            fillOpacity="0.62"
+          />
+          {/* Book lower cover rim */}
+          <path
+            d="M17.2 44.3 C21.7 42.6 27.5 42.8 32 45.2 C36.5 42.8 42.3 42.6 46.8 44.3 L46.2 46.5 C41.9 44.9 36.5 45.1 32 47.4 C27.5 45.1 22.1 44.9 17.8 46.5 Z"
+            fill="url(#zwm-book-base)"
+          />
+          {/* Left sculpted page */}
+          <path
+            d="M17.8 33.2 C22.1 31.1 27.8 31.3 31.8 33.9 L31.8 44.6 C27.6 42.4 22.1 42.2 17.8 44.1 Z"
+            fill="url(#zwm-book-left)"
+            stroke="#785315"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          {/* Right sculpted page */}
+          <path
+            d="M46.2 33.2 C41.9 31.1 36.2 31.3 32.2 33.9 L32.2 44.6 C36.4 42.4 41.9 42.2 46.2 44.1 Z"
+            fill="url(#zwm-book-right)"
+            stroke="#6C4911"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+          {/* Center book spine groove */}
+          <line
+            x1="32"
+            y1="33.8"
+            x2="32"
+            y2="45"
+            stroke="#5D3E0D"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          {/* Subtle carved text lines on both pages */}
+          <path
+            d="M21 36.2 C23.6 35.4 26.8 35.6 29.2 36.6 M21 39.2 C23.6 38.4 26.8 38.6 29.2 39.6"
+            stroke="#6F4C13"
+            strokeOpacity="0.65"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M34.8 36.6 C37.2 35.6 40.4 35.4 43 36.2 M34.8 39.6 C37.2 38.6 40.4 38.4 43 39.2"
+            stroke="#5F3F0E"
+            strokeOpacity="0.65"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
+        </g>
+      </svg>
+    </span>
+  );
+};
+
 interface HeroShellCopy {
   welcomeTitle: string;
   manifestoLeadLine1: string;
@@ -2133,43 +2336,9 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 }}
                 aria-label={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
                 title={locale === 'ar' ? 'بطاقة يومك الإيماني' : 'Your Daily Faith Card'}
-                className="p-0.5 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
+                className="p-0 m-0 bg-transparent border-0 rounded-none shadow-none hover:scale-110 active:scale-95 inline-flex items-center justify-center shrink-0 cursor-pointer transition-transform focus-visible:outline-2"
               >
-                <svg
-                  viewBox="0 0 36 36"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-xs"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="3.5"
-                    y="6"
-                    width="29"
-                    height="24"
-                    rx="5"
-                    fill="#0F4C3A"
-                    stroke="#D9A84E"
-                    strokeWidth="1.8"
-                  />
-                  <rect
-                    x="6.5"
-                    y="9"
-                    width="23"
-                    height="18"
-                    rx="3"
-                    fill="#145E48"
-                    stroke="#F4D78B"
-                    strokeWidth="0.9"
-                    strokeOpacity="0.65"
-                  />
-                  <path
-                    d="M19.8 12.6C16.8 13 14.8 15.6 15.2 18.6C15.6 21.6 18.3 23.6 21.3 23.2C22.8 23 24.1 22.1 24.9 20.9C23.1 21.1 21.4 19.9 21 18C20.6 16.1 21.6 14.2 23.2 13.4C22.2 12.7 21 12.4 19.8 12.6Z"
-                    fill="#F5D37A"
-                  />
-                  <circle cx="11.5" cy="14" r="1.4" fill="#F5D37A" />
-                  <path d="M10.5 22.5H16.5" stroke="#FAF2DC" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
+                <EmbossedWirdMedallionIcon className="w-11 h-11 sm:w-12 sm:h-12" />
               </button>
             </div>
 

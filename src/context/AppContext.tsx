@@ -504,7 +504,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         window.location.href = trimmed;
         return;
       }
+      const wantsTasbihChallenge = /#challenge\b/i.test(trimmed);
+      if (wantsTasbihChallenge) {
+        (window as unknown as { __zahedPendingTasbihMode?: 'wird' | 'challenge' }).__zahedPendingTasbihMode =
+          'challenge';
+      }
       navigate(parseHrefToRoute(trimmed));
+      if (wantsTasbihChallenge) {
+        window.setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('zahed:tasbih-enter-challenge'));
+        }, 45);
+      }
     },
     [navigate]
   );

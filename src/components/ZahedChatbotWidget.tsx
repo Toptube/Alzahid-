@@ -2173,7 +2173,7 @@ export const ZahedChatbotWidget: React.FC = () => {
                 createdAt: new Date().toISOString(),
               };
               setMessages((prev) => [...prev, uMsg, confirmMsg]);
-              navigate(target.route);
+              if (target.route) navigate(target.route);
               if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
               return;
             }
@@ -2302,13 +2302,13 @@ export const ZahedChatbotWidget: React.FC = () => {
                   createdAt: new Date().toISOString(),
                 };
                 setMessages((prev) => [...prev, cmdUserMsg, openMsg]);
-                navigate(target.route);
+                if (target.route) navigate(target.route);
                 if (voiceEnabledRef.current) speakRafiqiMessage(openMsg);
                 return;
               }
               const resolved = resolveFullContentFromFinding(target, locale);
               ctx.lastFullContent = resolved;
-              ctx.lastRoute = resolved.route || target.route;
+              ctx.lastRoute = resolved.route || target.route || null;
               const fullMsg: ChatMessageItem = {
                 id: `a_${Date.now() + 1}`,
                 role: 'assistant',
@@ -2348,7 +2348,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               const nextFinding = ctx.lastFindings[ctx.findingCursor];
               const resolved = resolveFullContentFromFinding(nextFinding, locale);
               ctx.lastFullContent = resolved;
-              ctx.lastRoute = resolved.route || nextFinding.route;
+              ctx.lastRoute = resolved.route || nextFinding.route || null;
               const altMsg: ChatMessageItem = {
                 id: `a_${Date.now() + 1}`,
                 role: 'assistant',
@@ -2865,7 +2865,7 @@ export const ZahedChatbotWidget: React.FC = () => {
               };
               setMessages((prev) => [...prev, cmdUserMsg, confirmMsg]);
               if (voiceEnabledRef.current) speakRafiqiMessage(confirmMsg);
-              navigate(target.route);
+              if (target.route) navigate(target.route);
               return;
             }
           }
@@ -3457,9 +3457,11 @@ export const ZahedChatbotWidget: React.FC = () => {
         });
       }
     }
-    navigate(item.route);
-    if (window.innerWidth < 768) {
-      setIsOpen(false);
+    if (item.route) {
+      navigate(item.route);
+      if (window.innerWidth < 768) {
+        setIsOpen(false);
+      }
     }
   };
 
@@ -3510,7 +3512,7 @@ export const ZahedChatbotWidget: React.FC = () => {
     (item: ChatbotFindingItem) => {
       const resolved = resolveFullContentFromFinding(item, locale);
       handsFreeContextRef.current.lastFullContent = resolved;
-      handsFreeContextRef.current.lastRoute = resolved.route || item.route;
+      handsFreeContextRef.current.lastRoute = resolved.route || item.route || null;
       const fullMsg: ChatMessageItem = {
         id: `a_full_${Date.now()}`,
         role: 'assistant',
@@ -3893,9 +3895,9 @@ export const ZahedChatbotWidget: React.FC = () => {
             {/* Quick Starting Suggestions (only when empty) */}
             {messages.length === 0 && (
               <div className="flex flex-col gap-1.5">
-                {suggestedQuestions.map((q) => (
+                {suggestedQuestions.map((q, qIdx) => (
                   <button
-                    key={q}
+                    key={`${q}-${qIdx}`}
                     type="button"
                     onClick={() => handleSendMessage(q)}
                     className="w-full text-start px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] text-xs sm:text-sm text-[var(--text-primary)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
@@ -3908,11 +3910,11 @@ export const ZahedChatbotWidget: React.FC = () => {
             )}
 
             {/* Conversation History */}
-            {messages.map((msg) => {
+            {messages.map((msg, msgIdx) => {
               const isUserMsg = msg.role === 'user';
               return (
                 <div
-                  key={msg.id}
+                  key={`${msg.id}-${msgIdx}`}
                   className={`flex flex-col gap-2 ${isUserMsg ? 'items-end' : 'items-start'}`}
                 >
                   {/* Support Reply Highlight Header */}
@@ -4143,7 +4145,7 @@ export const ZahedChatbotWidget: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5">
                         {msg.clarification.options.map((opt, idx) => (
                           <button
-                            key={opt.query}
+                            key={`${opt.query}-${idx}`}
                             type="button"
                             onClick={() => handleSendMessage(opt.query)}
                             className="min-h-[34px] px-3 py-1 rounded-lg border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] hover:border-[var(--zahed-gold)] hover:bg-[var(--zahed-petrol)] hover:text-[var(--zahed-ivory)] text-xs font-semibold text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"

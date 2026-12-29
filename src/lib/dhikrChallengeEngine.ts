@@ -146,17 +146,23 @@ export function loadSharedCustomTasbihs(): SharedCustomTasbih[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    const seenIds = new Set<string>();
     return parsed
       .filter((x) => x && typeof x.ar === 'string' && x.ar.trim().length > 0)
       .slice(0, 20)
-      .map((x, idx) => ({
-        id: typeof x.id === 'string' && x.id.trim() ? x.id : `ct-${idx + 1}`,
-        ar: String(x.ar).trim().slice(0, 140),
-        en: typeof x.en === 'string' && x.en.trim() ? x.en.trim().slice(0, 140) : String(x.ar).trim().slice(0, 140),
-        target: Number(x.target) === 100 ? 100 : 33,
-        enabled: x.enabled !== false,
-        createdAt: typeof x.createdAt === 'string' ? x.createdAt : new Date().toISOString(),
-      }));
+      .map((x, idx) => {
+        const baseId = typeof x.id === 'string' && x.id.trim() ? x.id.trim() : `ct-${idx + 1}`;
+        const uniqueId = seenIds.has(baseId) ? `${baseId}-${idx}` : baseId;
+        seenIds.add(uniqueId);
+        return {
+          id: uniqueId,
+          ar: String(x.ar).trim().slice(0, 140),
+          en: typeof x.en === 'string' && x.en.trim() ? x.en.trim().slice(0, 140) : String(x.ar).trim().slice(0, 140),
+          target: Number(x.target) === 100 ? 100 : 33,
+          enabled: x.enabled !== false,
+          createdAt: typeof x.createdAt === 'string' ? x.createdAt : new Date().toISOString(),
+        };
+      });
   } catch {
     return [];
   }
@@ -252,7 +258,10 @@ export function mergeCustomTasbihsFromNativeJson(rawJson?: string): SharedCustom
       const norm = normalizeArabicForMatch(row.ar);
       if (!byNorm.has(norm)) {
         byNorm.set(norm, {
-          id: typeof row.id === 'string' && row.id.trim() ? row.id : `native-${Date.now().toString(36)}`,
+          id:
+            typeof row.id === 'string' && row.id.trim()
+              ? row.id.trim()
+              : `native-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           ar: String(row.ar).trim().slice(0, 140),
           en: String(row.ar).trim().slice(0, 140),
           target: Number(row.target) === 100 ? 100 : 33,
@@ -472,32 +481,43 @@ export function loadDhikrChallenges(): DhikrChallenge[] {
       return defaults;
     }
     const today = getTodayIso();
-    const list: DhikrChallenge[] = parsed.map((c) => {
-      const startDateIso = typeof c.startDateIso === 'string' ? c.startDateIso : today;
-      const durationDays = Math.max(1, Math.min(3650, Math.floor(Number(c.durationDays) || 30)));
-      const endDateIso =
-        typeof c.endDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.endDateIso)
-          ? c.endDateIso
-          : addDaysToIsoDate(startDateIso, durationDays);
-      return {
-        id: String(c.id || `ch-${Date.now()}`),
-        titleAr: String(c.titleAr || 'تحدي ذكر'),
-        titleEn: String(c.titleEn || c.titleAr || 'Dhikr Challenge'),
-        category:
-          c.category === 'salawat' || c.category === 'istighfar' ? c.category : 'custom',
-        phraseMatchAr: typeof c.phraseMatchAr === 'string' ? c.phraseMatchAr : undefined,
-        target: Math.max(10, Math.floor(Number(c.target) || 1000)),
-        count: Math.max(0, Math.floor(Number(c.count) || 0)),
-        durationDays,
-        startDateIso,
-        endDateIso,
-        todayDateIso: typeof c.todayDateIso === 'string' ? c.todayDateIso : today,
-        todayCount: Math.max(0, Math.floor(Number(c.todayCount) || 0)),
-        active: c.active !== false,
-        isFlagship: Boolean(c.isFlagship),
-        updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString(),
-      };
-    });
+    const seenChallengeIds = new Set<string>();
+    const list: DhikrChallenge[] = parsed
+      .map((c, idx) => {
+        const startDateIso = typeof c.startDateIso === 'string' ? c.startDateIso : today;
+        const durationDays = Math.max(1, Math.min(3650, Math.floor(Number(c.durationDays) || 30)));
+        const endDateIso =
+          typeof c.endDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.endDateIso)
+            ? c.endDateIso
+            : addDaysToIsoDate(startDateIso, durationDays);
+        const rawId =
+          typeof c.id === 'string' && c.id.trim()
+            ? c.id.trim()
+            : `ch-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+        return {
+          id: rawId,
+          titleAr: String(c.titleAr || 'تحدي ذكر'),
+          titleEn: String(c.titleEn || c.titleAr || 'Dhikr Challenge'),
+          category:
+            c.category === 'salawat' || c.category === 'istighfar' ? c.category : 'custom',
+          phraseMatchAr: typeof c.phraseMatchAr === 'string' ? c.phraseMatchAr : undefined,
+          target: Math.max(10, Math.floor(Number(c.target) || 1000)),
+          count: Math.max(0, Math.floor(Number(c.count) || 0)),
+          durationDays,
+          startDateIso,
+          endDateIso,
+          todayDateIso: typeof c.todayDateIso === 'string' ? c.todayDateIso : today,
+          todayCount: Math.max(0, Math.floor(Number(c.todayCount) || 0)),
+          active: c.active !== false,
+          isFlagship: Boolean(c.isFlagship),
+          updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString(),
+        };
+      })
+      .filter((ch) => {
+        if (seenChallengeIds.has(ch.id)) return false;
+        seenChallengeIds.add(ch.id);
+        return true;
+      });
 
     // Ensure flagship challenges exist
     const defaults = createDefaultChallenges();
@@ -549,7 +569,7 @@ export function createCustomDhikrChallenge(opts: {
   const endDateIso = hasCustomEnd ? opts.endDateIso! : addDaysToIsoDate(today, durationDays);
 
   const nextItem: DhikrChallenge = {
-    id: `ch-${Date.now().toString(36)}`,
+    id: `ch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     titleAr,
     titleEn: titleAr,
     category,
@@ -628,6 +648,36 @@ export function resetDhikrChallenge(id: string): DhikrChallenge[] {
     todayDateIso: today,
     startDateIso: today,
   });
+}
+
+/**
+ * Directly increments a specific challenge by ID (used in Tasbih Challenge mode).
+ * Uses the exact same storage, daily counter, and event dispatch as recordDhikrTapForChallenges.
+ */
+export function recordDirectChallengeTap(challengeId: string, delta = 1): DhikrChallenge[] {
+  const safeDelta = Math.max(1, Math.floor(delta));
+  const list = loadDhikrChallenges();
+  const nowIso = new Date().toISOString();
+  const today = getTodayIso();
+  let changed = false;
+
+  const updated = list.map((ch) => {
+    if (ch.id !== challengeId) return ch;
+    changed = true;
+    const prevTodayCount =
+      ch.todayDateIso === today ? Math.max(0, Math.floor(ch.todayCount || 0)) : 0;
+    return {
+      ...ch,
+      active: true,
+      count: Math.max(0, ch.count + safeDelta),
+      todayDateIso: today,
+      todayCount: prevTodayCount + safeDelta,
+      updatedAt: nowIso,
+    };
+  });
+
+  if (!changed) return list;
+  return saveDhikrChallenges(updated);
 }
 
 /**

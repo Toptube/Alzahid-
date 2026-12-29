@@ -222,9 +222,9 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
                 </div>
 
                 <div className="space-y-3.5">
-                  {activeTheme.verses.map((v) => (
+                  {activeTheme.verses.map((v, vIdx) => (
                     <article
-                      key={`${v.surah}:${v.ayah}`}
+                      key={`${v.surah}:${v.ayah}:${vIdx}`}
                       className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--accent-secondary)] font-semibold">

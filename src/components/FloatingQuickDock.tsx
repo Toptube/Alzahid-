@@ -622,8 +622,8 @@ export const FloatingQuickDock: React.FC = () => {
   const longFormulaTimerRef = useRef<number | null>(null);
   const lastPreviewedFormulaKeyRef = useRef<string>('');
 
-  const allMiniPhrases = useMemo(
-    () => [
+  const allMiniPhrases = useMemo(() => {
+    const combined = [
       ...MINI_TASBIH_PHRASES.map((p, idx) => ({
         id: `builtin-${idx}`,
         ar: p.ar,
@@ -638,9 +638,14 @@ export const FloatingQuickDock: React.FC = () => {
         isCustom: true,
         customItem: c,
       })),
-    ],
-    [MINI_TASBIH_PHRASES, customMiniTasbihs]
-  );
+    ];
+    const seen = new Set<string>();
+    return combined.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [MINI_TASBIH_PHRASES, customMiniTasbihs]);
 
   const allMiniPhrasesRef = useRef(allMiniPhrases);
   allMiniPhrasesRef.current = allMiniPhrases;
@@ -2965,8 +2970,8 @@ export const FloatingQuickDock: React.FC = () => {
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--border-hairline)] max-h-[150px] overflow-y-auto zahed-scroll-contain rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50">
-                  {notifications.slice(0, 6).map((item) => (
-                    <div key={item.id} className="p-2 flex items-center justify-between gap-2">
+                  {notifications.slice(0, 6).map((item, idx) => (
+                    <div key={`${item.id}-${idx}`} className="p-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold leading-snug break-words">{item.title}</div>
                         <div className="text-[11px] text-[var(--text-secondary)] leading-snug break-words">
@@ -4444,8 +4449,8 @@ export const FloatingQuickDock: React.FC = () => {
             onClick={() =>
               setSubPanel((prev) => (prev === 'tasbih' ? 'none' : 'tasbih'))
             }
-            title={isAr ? 'السبحة العائمة (القلب والسبحة)' : 'Floating Tasbih (Heart & Beads)'}
-            aria-label={isAr ? 'السبحة العائمة (القلب والسبحة)' : 'Floating Tasbih (Heart & Beads)'}
+            title={isAr ? 'الورد والتحدي' : 'Wird & Challenge'}
+            aria-label={isAr ? 'الورد والتحدي' : 'Wird & Challenge'}
             className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[#d4af37]/70 shadow-sm inline-flex items-center justify-center cursor-pointer transition-transform active:scale-90 ${
               subPanel === 'tasbih'
                 ? 'bg-[#125d49] ring-2 ring-[var(--zahed-gold)]'

@@ -126,6 +126,10 @@ const ParentPinLockModal = lazyWithRetry(
   () => import('./buds/ParentPinLockModal').then((m) => ({ default: m.ParentPinLockModal })),
   { retries: 2, silentFallback: true, label: 'ParentPinLock' }
 );
+const DhikrChallengePage = lazyWithRetry(
+  () => import('./worship/DhikrChallengePage').then((m) => ({ default: m.DhikrChallengePage })),
+  { retries: 2, silentFallback: true, label: 'DhikrChallengePage' }
+);
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -459,6 +463,16 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
       window.removeEventListener('zahed:open-rafiqi-reply', activateRafiqi);
       window.removeEventListener('zahed:open-rafiqi-school-radio', activateRafiqi);
     };
+  }, []);
+  const [dhikrChallengeOpen, setDhikrChallengeOpen] = useState(false);
+  const [dhikrChallengeMounted, setDhikrChallengeMounted] = useState(false);
+  useEffect(() => {
+    const onOpenChallenge = () => {
+      setDhikrChallengeMounted(true);
+      setDhikrChallengeOpen(true);
+    };
+    window.addEventListener('zahed:open-dhikr-challenge', onOpenChallenge);
+    return () => window.removeEventListener('zahed:open-dhikr-challenge', onOpenChallenge);
   }, []);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const zoomMenuRef = useRef<HTMLDivElement | null>(null);
@@ -2352,7 +2366,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               {zoomMenuOpen && isTextZoomRoute(route) && (
                 <div
                   role="dialog"
-                  aria-label={lang === 'ar' ? 'تكبير وتصغير الشاشة' : 'Screen zoom controls'}
+                  aria-label={lang === 'ar' ? 'تكبير وتصغير النص' : 'Text zoom controls'}
                   className="absolute end-0 mt-2 z-50 min-w-[230px] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-3 shadow-2xl space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2361,7 +2375,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                       disabled={zoomStep <= 0}
                       aria-disabled={zoomStep <= 0}
                       onClick={() => setZoomStep(Math.max(0, zoomStep - 1) as ZoomStep)}
-                      aria-label={lang === 'ar' ? 'تصغير الشاشة' : 'Zoom out'}
+                      aria-label={lang === 'ar' ? 'تصغير النص' : 'Zoom out'}
                       className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       <ZoomOut className="w-4 h-4 shrink-0" />
@@ -2379,7 +2393,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
                       disabled={zoomStep >= 6}
                       aria-disabled={zoomStep >= 6}
                       onClick={() => setZoomStep(Math.min(6, zoomStep + 1) as ZoomStep)}
-                      aria-label={lang === 'ar' ? 'تكبير الشاشة' : 'Zoom in'}
+                      aria-label={lang === 'ar' ? 'تكبير النص' : 'Zoom in'}
                       className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--zahed-gold)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       <ZoomIn className="w-4 h-4 shrink-0" />
@@ -2896,6 +2910,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               setParentLock(loadParentLockState());
               setParentUnlockOpen(false);
             }}
+          />
+        </Suspense>
+      )}
+
+      {dhikrChallengeMounted && (
+        <Suspense fallback={null}>
+          <DhikrChallengePage
+            open={dhikrChallengeOpen}
+            onClose={() => setDhikrChallengeOpen(false)}
           />
         </Suspense>
       )}

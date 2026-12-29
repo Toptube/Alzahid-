@@ -1411,9 +1411,9 @@ export const FiqhEncyclopediaWorkspace: React.FC<FiqhEncyclopediaWorkspaceProps>
           </div>
 
           <div className="space-y-3">
-            {activeChapter.quranEvidences.map((q) => (
+            {activeChapter.quranEvidences.map((q, qIdx) => (
               <div
-                key={`${q.surah}_${q.ayah}`}
+                key={`${q.surah}_${q.ayah}_${qIdx}`}
                 className="rounded-2xl border border-[#C8A24A]/55 bg-[#FBF6E8] dark:bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2.5"
               >
                 <div

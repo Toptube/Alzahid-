@@ -1230,9 +1230,9 @@ export const AqidahEncyclopediaWorkspace: React.FC<AqidahEncyclopediaWorkspacePr
           </div>
 
           <div className="space-y-3">
-            {activeChapter.quranEvidences.map((q) => (
+            {activeChapter.quranEvidences.map((q, qIdx) => (
               <div
-                key={`${q.surah}_${q.ayah}`}
+                key={`${q.surah}_${q.ayah}_${qIdx}`}
                 className="rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2.5"
               >
                 <div

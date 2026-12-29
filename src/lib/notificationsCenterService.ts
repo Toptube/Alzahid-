@@ -365,5 +365,6 @@ export function buildActiveNotifications(
     // ignore malformed storage
   }
 
-  return list.sort((a, b) => b.priority - a.priority);
+  const deduped = Array.from(new Map(list.map((item) => [item.id, item])).values());
+  return deduped.sort((a, b) => b.priority - a.priority);
 }

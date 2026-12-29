@@ -56,8 +56,9 @@ const VALID_ADMIN_TABS = new Set<AdminTab>([
  */
 export function parseHrefToRoute(rawInput: string): AppRoute {
   const trimmed = (rawInput || '/').trim();
-  const withoutHash = trimmed.replace(/^#/, '') || '/';
-  const [rawPath, queryPart] = withoutHash.split('?');
+  const strippedLeading = trimmed.startsWith('#/') ? trimmed.slice(1) : trimmed.replace(/^#/, '');
+  const [beforeHash] = (strippedLeading || '/').split('#');
+  const [rawPath, queryPart] = (beforeHash || '/').split('?');
   const params = new URLSearchParams(queryPart || '');
   const segments = rawPath
     .split('/')

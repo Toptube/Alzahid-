@@ -210,6 +210,14 @@ export const DailyWirdStrip: React.FC = () => {
         />
       </div>
 
+      {/* Continuous Dhikr Challenges (Million Salawat ﷺ, Million Istighfar & Custom Dhikr Challenges) */}
+      <DhikrChallengesCard
+        isAr={isAr}
+        onStartCounting={() =>
+          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })
+        }
+      />
+
       {/* 8 Compact 1-Tap Daily Checklist Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
         {WIRD_ITEMS.map((item) => {
@@ -241,14 +249,6 @@ export const DailyWirdStrip: React.FC = () => {
           );
         })}
       </div>
-
-      {/* Continuous Dhikr Challenges (Million Salawat ﷺ, Million Istighfar & Custom Dhikr Challenges) */}
-      <DhikrChallengesCard
-        isAr={isAr}
-        onStartCounting={() =>
-          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'tasbih' })
-        }
-      />
 
       {/* 4 Compact Daily Shortcuts for Immediate Mobile Access */}
       <div className="pt-1 border-t border-[var(--border-hairline)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold">

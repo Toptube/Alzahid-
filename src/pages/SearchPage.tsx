@@ -1976,9 +1976,9 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
               <Clock className="w-3.5 h-3.5" />
               <span>{isAr ? 'عمليات بحث سابقة:' : 'Recent:'}</span>
             </span>
-            {recentSearches.map((term) => (
+            {recentSearches.map((term, idx) => (
               <button
-                key={term}
+                key={`${term}-${idx}`}
                 type="button"
                 onClick={() => setQuery(term)}
                 className="px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-gold)] transition-colors cursor-pointer"
@@ -2013,9 +2013,9 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
               {isAr ? 'أبرز موضوعات البحث السريع' : 'Featured Research Queries'}
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {(isAr ? CURATED_RESEARCH_TOPICS_AR : CURATED_RESEARCH_TOPICS_EN).map((item) => (
+              {(isAr ? CURATED_RESEARCH_TOPICS_AR : CURATED_RESEARCH_TOPICS_EN).map((item, idx) => (
                 <button
-                  key={item.term}
+                  key={`${item.term}-${idx}`}
                   type="button"
                   onClick={() => setQuery(item.term)}
                   className="text-start p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors cursor-pointer space-y-1"
@@ -2116,9 +2116,9 @@ export const SearchPage: React.FC<SearchPageProps> = ({ initialQuery = '' }) => 
                       route: { view: 'encyclopedia', slug: 'fiqh' } as AppRoute,
                     },
                   ]
-              ).map((card) => (
+              ).map((card, idx) => (
                 <button
-                  key={card.title}
+                  key={`${card.title}-${idx}`}
                   type="button"
                   onClick={() => navigate(card.route)}
                   className="text-start p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-gold)] transition-colors cursor-pointer space-y-1.5"

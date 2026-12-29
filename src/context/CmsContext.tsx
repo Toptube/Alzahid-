@@ -238,11 +238,24 @@ function loadCachedCmsSnapshot(): {
     };
     if (!parsed || typeof parsed !== 'object') return null;
     const mergedMenu = { ...DEFAULT_CMS_MENU, ...(parsed.settings?.menu || {}) };
+    if (Array.isArray(mergedMenu.groupOrder)) {
+      mergedMenu.groupOrder = Array.from(new Set(mergedMenu.groupOrder));
+    }
     if (Array.isArray(mergedMenu.encyclopediaOrder)) {
-      mergedMenu.encyclopediaOrder = mergedMenu.encyclopediaOrder.filter(
-        (id) => id !== 'quran-engineering'
+      mergedMenu.encyclopediaOrder = Array.from(
+        new Set(mergedMenu.encyclopediaOrder.filter((id) => id !== 'quran-engineering'))
       );
     }
+    const dedupButtons = Array.isArray(parsed.settings?.globalButtons)
+      ? Array.from(
+          new Map(parsed.settings.globalButtons.filter((b) => b && b.id).map((b) => [b.id, b])).values()
+        )
+      : [];
+    const dedupPages = Array.isArray(parsed.publishedPages)
+      ? Array.from(
+          new Map(parsed.publishedPages.filter((p) => p && p.id).map((p) => [p.id, p])).values()
+        )
+      : [];
     return {
       settings: parsed.settings
         ? {
@@ -263,12 +276,10 @@ function loadCachedCmsSnapshot(): {
                 parsed.settings.theme?.linuxDebUrl?.trim() || DEFAULT_LINUX_DEB_URL,
             },
             menu: mergedMenu,
-            globalButtons: Array.isArray(parsed.settings.globalButtons)
-              ? parsed.settings.globalButtons
-              : [],
+            globalButtons: dedupButtons,
           }
         : DEFAULT_CMS_SETTINGS,
-      publishedPages: Array.isArray(parsed.publishedPages) ? parsed.publishedPages : [],
+      publishedPages: dedupPages,
     };
   } catch {
     return null;
@@ -512,9 +523,17 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             } else {
               filtered.push('prophets', 'seerah');
             }
-            parsedMenu.encyclopediaOrder = filtered;
+            parsedMenu.encyclopediaOrder = Array.from(new Set(filtered));
           }
-          const parsedButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
+          if (Array.isArray(parsedMenu.groupOrder)) {
+            parsedMenu.groupOrder = Array.from(new Set(parsedMenu.groupOrder));
+          }
+          const rawButtons = safeJsonParse<CmsButtonConfig[]>(data.buttonsJson, []);
+          const parsedButtons = Array.isArray(rawButtons)
+            ? Array.from(
+                new Map(rawButtons.filter((b) => b && b.id).map((b) => [b.id, b])).values()
+              )
+            : [];
           latestSettings = {
             theme: parsedTheme,
             menu: parsedMenu,

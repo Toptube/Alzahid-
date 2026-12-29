@@ -280,7 +280,7 @@ export interface ChatbotFindingItem {
   snippet: string;
   translatedSnippet?: string;
   translatorLabel?: string;
-  route: AppRoute;
+  route?: AppRoute;
   surahNumber?: number;
   ayahNumber?: number;
 }
@@ -3705,7 +3705,7 @@ export function answerWithAlZahidEngine(params: {
     };
   }
 
-  // 5c-4. Senior-Friendly Easy Reading Mode (وضع القراءة الميسّرة لكبار السن)
+  // 5c-4. Text Zoom Controls (تكبير وتصغير النص في صفحات القراءة)
   if (
     containsAnyPhrase(normRaw, [
       'كبار السن',
@@ -3713,6 +3713,11 @@ export function answerWithAlZahidEngine(params: {
       'القراءة الميسرة',
       'قراءة ميسرة',
       'تكبير الخط',
+      'تكبير النص',
+      'تصغير النص',
+      'تصغير الخط',
+      'حجم الخط',
+      'حجم النص',
       'خط كبير',
       'تباين عالي',
       'تباين عال',
@@ -3722,6 +3727,8 @@ export function answerWithAlZahidEngine(params: {
       'easy reading',
       'high contrast',
       'large text',
+      'text zoom',
+      'font size',
     ])
   ) {
     return {
@@ -3729,23 +3736,22 @@ export function answerWithAlZahidEngine(params: {
       replyLocale,
       text:
         replyLang === 'ar'
-          ? 'وفّرنا «وضع القراءة الميسّرة لكبار السن» بخط واضح أكبر وتباين لوني عالٍ وأزرار مريحة للمس. يمكنك تفعيله بضغطة واحدة من زر «أ+» في الشريط العلوي، أو اختياره من إعدادات القراءة في «مكتبتي»:'
-          : 'Al-Zahid includes a Senior-Friendly Easy Reading Mode with enlarged clear typography, high contrast, and comfortable touch targets. Tap the “Aa+” button in the top bar for instant activation, or choose it anytime inside My Library:',
+          ? 'يمكنك تكبير النص أو تصغيره في صفحات القراءة مباشرة بالضغط على أيقونة العدسة في الشريط العلوي، ثم الضغط على «+» أو «−» لاختيار الحجم المناسب من ٨٥٪ إلى ١٣٠٪، ويُحفظ اختيارك تلقائياً.'
+          : 'You can resize text on reading pages directly by tapping the magnifier icon in the top bar, then using “+” or “−” from 85% to 130%. Your preference is saved automatically.',
       findings: [
         {
-          id: 'tool:senior-reading',
+          id: 'tool:text-zoom',
           kind: 'encyclopedia',
           sectionLabel:
-            replyLang === 'ar' ? 'وضع القراءة الميسّرة لكبار السن' : 'Senior-Friendly Easy Reading Mode',
+            replyLang === 'ar' ? 'تكبير وتصغير النص' : 'Text Zoom Controls',
           reference:
             replyLang === 'ar'
-              ? 'زر «أ+» في الشريط العلوي · ومكتبتي'
-              : 'Top Bar “Aa+” Toggle · My Library',
+              ? 'أيقونة العدسة في الشريط العلوي · ٨٥٪ إلى ١٣٠٪'
+              : 'Top Bar Magnifier Icon · 85% to 130%',
           snippet:
             replyLang === 'ar'
-              ? 'اختر بين الحجم القياسي، أو الخط المكبّر، أو وضع كبار السن عالي التباين مع حفظ اختيارك تلقائياً.'
-              : 'Switch between Standard, Large, and High-Contrast Senior Reading modes with automatic persistence.',
-          route: { view: 'encyclopedia', slug: 'my-library' },
+              ? 'اضغط أيقونة العدسة في الشريط العلوي، ثم اختر «+» أو «−» للتحكم في حجم النص من ٨٥٪ إلى ١٣٠٪ مع الحفظ التلقائي.'
+              : 'Tap the magnifier icon in the top bar, then tap “+” or “−” to adjust text size from 85% to 130% with automatic saving.',
         },
       ],
       sources: [],

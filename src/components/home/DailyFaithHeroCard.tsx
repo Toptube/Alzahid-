@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   Radio,
+  Star,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -36,6 +37,13 @@ import {
   unlockWorshipBackgroundAudio,
   type WorshipAudioUiState,
 } from '../../lib/worshipAudioEngine';
+import {
+  DHIKR_CHALLENGES_UPDATED_EVENT,
+  getChallengeBadges,
+  loadDhikrChallenges,
+  type DhikrChallenge,
+} from '../../lib/dhikrChallengeEngine';
+import { ChallengeBadgeRow } from '../worship/DhikrChallengesCard';
 
 const MUSHAF_KHATMAH_KEY = 'zahid_mushaf_khatmah_v1';
 const MUSHAF_PAGE_KEY = 'zahid_mushaf_page_v1';
@@ -165,6 +173,7 @@ export const DailyFaithModal: React.FC = () => {
   const [tasbihStats, setTasbihStats] = useState<DailyTasbihSnapshot>(() =>
     readDailyTasbihSnapshot()
   );
+  const [challenges, setChallenges] = useState<DhikrChallenge[]>(() => loadDhikrChallenges());
   const [recentItems, setRecentItems] = useState<ReadingProgressItem[]>([]);
   const [worshipAudio, setWorshipAudio] = useState<WorshipAudioUiState>({
     activeKind: null,
@@ -178,6 +187,7 @@ export const DailyFaithModal: React.FC = () => {
       setNowTick(new Date());
       setWird(readDailyWirdSnapshot());
       setTasbihStats(readDailyTasbihSnapshot());
+      setChallenges(loadDhikrChallenges());
       setOpen(true);
     };
     const win = window as unknown as { __zahedPendingDailyFaithOpen?: boolean };
@@ -193,20 +203,25 @@ export const DailyFaithModal: React.FC = () => {
     const unsubProgress = subscribeReadingProgress(setRecentItems);
     const unsubWorship = subscribeWorshipAudioState(setWorshipAudio);
     const syncTasbih = () => setTasbihStats(readDailyTasbihSnapshot());
+    const syncChallenges = () => setChallenges(loadDhikrChallenges());
     const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('zahed-tasbih-updated', syncTasbih);
+    window.addEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
     window.addEventListener('storage', syncTasbih);
+    window.addEventListener('storage', syncChallenges);
     return () => {
       unsubProgress();
       unsubWorship();
       window.clearInterval(timer);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('zahed-tasbih-updated', syncTasbih);
+      window.removeEventListener(DHIKR_CHALLENGES_UPDATED_EVENT, syncChallenges);
       window.removeEventListener('storage', syncTasbih);
+      window.removeEventListener('storage', syncChallenges);
     };
   }, [open]);
 
@@ -473,6 +488,64 @@ export const DailyFaithModal: React.FC = () => {
                 <span>{isAr ? 'افتح السبحة' : 'Open Tasbih'}</span>
                 <DirArrow className="w-3.5 h-3.5" />
               </button>
+            </div>
+          </div>
+
+          {/* 2C. Million Dhikr Challenge */}
+          <div className="p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#7A5208] dark:text-[var(--zahed-gold)] inline-flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <span>{isAr ? 'تحدي المليون' : 'Million Dhikr Challenge'}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  window.dispatchEvent(new Event('zahed:open-dhikr-challenge'));
+                }}
+                className="text-xs font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-gold)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{isAr ? 'فتح التحدي' : 'Open Challenge'}</span>
+                <DirArrow className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {challenges
+                .filter((c) => c.id === 'million-salawat' || c.id === 'million-istighfar')
+                .slice(0, 2)
+                .map((ch) => {
+                  const starBadge = getChallengeBadges(ch.count)[0];
+                  const remainingToStar = Math.max(1, 1000 - (starBadge?.remainder ?? 0));
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        window.dispatchEvent(new Event('zahed:open-dhikr-challenge'));
+                      }}
+                      className="w-full text-start p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 hover:border-[var(--zahed-gold)] transition-colors flex flex-col gap-1.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[var(--text-primary)] truncate">
+                          {isAr ? ch.titleAr : ch.titleEn}
+                        </span>
+                        <span className="text-[11px] font-bold text-[var(--text-secondary)] tabular-nums shrink-0">
+                          {isAr
+                            ? `باقي ${formatDigits(remainingToStar, true)} للنجمة`
+                            : `${remainingToStar} to next star`}
+                        </span>
+                      </div>
+                      <ChallengeBadgeRow
+                        challengeId={ch.id}
+                        count={ch.count}
+                        isAr={isAr}
+                        compact
+                      />
+                    </button>
+                  );
+                })}
             </div>
           </div>
 

@@ -593,13 +593,13 @@ export const AdminBulkImportPanel: React.FC<AdminBulkImportPanelProps> = ({ onNo
                     )}
 
                     {row.errors.map((err, i) => (
-                      <div key={i} className="text-rose-700 dark:text-rose-300 flex items-start gap-1.5">
+                      <div key={`err-${i}`} className="text-rose-700 dark:text-rose-300 flex items-start gap-1.5">
                         <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>{err}</span>
                       </div>
                     ))}
                     {row.warnings.map((w, i) => (
-                      <div key={i} className="text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
+                      <div key={`warn-${i}`} className="text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>{w}</span>
                       </div>

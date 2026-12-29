@@ -865,7 +865,7 @@ export const MushafPageModal: React.FC<MushafPageModalProps> = ({
                     className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums shrink-0 ${theme.selectCls}`}
                   >
                     {pages.map((p, idx) => (
-                      <option key={p.pageNumber} value={idx}>
+                      <option key={`${p.pageNumber}-${idx}`} value={idx}>
                         {isAr ? `صفحة ${toArabicIndicDigits(p.pageNumber)}` : `Page ${p.pageNumber}`}
                       </option>
                     ))}

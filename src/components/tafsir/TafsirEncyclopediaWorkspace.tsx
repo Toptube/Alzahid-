@@ -1181,7 +1181,7 @@ export const TafsirEncyclopediaWorkspace: React.FC<TafsirEncyclopediaWorkspacePr
             <div className="space-y-3">
               {chap.verses.map((v, vIdx) => (
                 <div
-                  key={`${v.surah}:${v.ayah}`}
+                  key={`${v.surah}:${v.ayah}:${vIdx}`}
                   className="rounded-xl border border-[var(--accent-gold-line)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs text-[var(--accent-secondary)] font-semibold">

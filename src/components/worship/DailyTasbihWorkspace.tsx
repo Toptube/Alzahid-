@@ -12,6 +12,8 @@ import {
   ListChecks,
   Moon,
   MoonStar,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   Settings,
@@ -21,6 +23,7 @@ import {
   Sunset,
   Target,
   Trash2,
+  Trophy,
   Vibrate,
   Volume2,
   VolumeX,
@@ -48,17 +51,20 @@ import {
   CUSTOM_TASBIH_UPDATED_EVENT,
   DHIKR_CHALLENGES_UPDATED_EVENT,
   FORMULA_UPDATED_EVENT,
+  getChallengeBadges,
   loadActiveSalawatFormulaId,
   loadDhikrChallenges,
   loadSalawatOverrideByItemMap,
   loadSharedCustomTasbihs,
   normalizeArabicForMatch,
   recordDhikrTapForChallenges,
+  recordDirectChallengeTap,
   removeSharedCustomTasbih,
   SALAWAT_OVERRIDE_BY_ITEM_UPDATED_EVENT,
   saveActiveIstighfarFormulaId,
   saveActiveSalawatFormulaId,
   setSalawatOverrideForItem,
+  updateDhikrChallenge,
   type DhikrChallenge,
 } from '../../lib/dhikrChallengeEngine';
 import { scheduleUnifiedPrefsNativeSync } from '../../lib/unifiedPrefsMap';
@@ -84,7 +90,7 @@ import {
   TriColorHeartBadge,
   type HeartSensorySettings,
 } from './HeartPurificationStage';
-import { DhikrChallengesCard, SalawatFormulaModal } from './DhikrChallengesCard';
+import { ChallengeBadgeRow, DhikrChallengesCard, SalawatFormulaModal } from './DhikrChallengesCard';
 import { WorshipBottomNavBar } from './WorshipBottomNavBar';
 import { OrnateSanctuaryCartouche, WorshipCitySettingsModal } from './WorshipSanctuaryShell';
 import { DailyAchievementModal } from './DailyAchievementModal';
@@ -569,6 +575,75 @@ export const DailyTasbihWorkspace: React.FC = () => {
     loadDhikrChallenges()
   );
 
+  // Clean 2-mode switch inside Tasbih: 'wird' (default, untouched) vs 'challenge'
+  const [tasbihMode, setTasbihMode] = useState<'wird' | 'challenge'>(() => {
+    if (typeof window === 'undefined') return 'wird';
+    const win = window as unknown as { __zahedPendingTasbihMode?: 'wird' | 'challenge' };
+    if (win.__zahedPendingTasbihMode === 'challenge' || window.location.hash === '#challenge') {
+      return 'challenge';
+    }
+    return 'wird';
+  });
+  const [activeChallengeId, setActiveChallengeId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const win = window as unknown as { __zahedPendingTasbihChallengeId?: string };
+      if (win.__zahedPendingTasbihChallengeId) return win.__zahedPendingTasbihChallengeId;
+    }
+    return 'million-salawat';
+  });
+
+  // Consume #challenge hash or pending challenge launch cleanly and clear URL hash
+  useEffect(() => {
+    const consumeChallengeLaunch = (requestedId?: string) => {
+      const win = window as unknown as {
+        __zahedPendingTasbihMode?: 'wird' | 'challenge';
+        __zahedPendingTasbihChallengeId?: string;
+      };
+      const hasHash = window.location.hash === '#challenge';
+      if (win.__zahedPendingTasbihMode === 'challenge' || hasHash || requestedId) {
+        setTasbihMode('challenge');
+      }
+      const nextId = requestedId || win.__zahedPendingTasbihChallengeId;
+      if (nextId) {
+        setActiveChallengeId(nextId);
+      }
+      delete win.__zahedPendingTasbihMode;
+      delete win.__zahedPendingTasbihChallengeId;
+      if (hasHash) {
+        try {
+          window.history.replaceState(
+            null,
+            '',
+            `${window.location.pathname}${window.location.search}`
+          );
+        } catch {
+          // ignore history errors
+        }
+      }
+    };
+
+    consumeChallengeLaunch();
+
+    const onEnterChallenge = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ challengeId?: string }>).detail;
+      consumeChallengeLaunch(detail?.challengeId);
+      setTasbihMode('challenge');
+      middleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const onHashChange = () => {
+      if (window.location.hash === '#challenge') {
+        consumeChallengeLaunch();
+      }
+    };
+    window.addEventListener('zahed:tasbih-enter-challenge', onEnterChallenge);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('zahed:tasbih-enter-challenge', onEnterChallenge);
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, []);
+
   // Contained scroll refs + Million Challenge anchor ref
   const challengesSectionRef = useRef<HTMLDivElement | null>(null);
   const middleScrollRef = useRef<HTMLDivElement | null>(null);
@@ -768,10 +843,15 @@ export const DailyTasbihWorkspace: React.FC = () => {
   }, []);
 
   // Active prayer's ordered wird items
-  const activePrayerItems = useMemo(
-    () => getWirdItemsForPrayer(state.activePrayer, state.customItems),
-    [state.activePrayer, state.customItems]
-  );
+  const activePrayerItems = useMemo(() => {
+    const raw = getWirdItemsForPrayer(state.activePrayer, state.customItems);
+    const seen = new Set<string>();
+    return raw.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [state.activePrayer, state.customItems]);
 
   // Active item inside the active prayer
   const activeItemIndex = useMemo(() => {
@@ -879,6 +959,40 @@ export const DailyTasbihWorkspace: React.FC = () => {
   const activeCount = Math.min(rawActiveCount, activeTarget);
   const remaining = Math.max(0, activeTarget - activeCount);
   const progressRatio = activeTarget > 0 ? Math.min(1, activeCount / activeTarget) : 0;
+
+  // Challenge Mode derived state (reads exclusively from dhikrChallengeEngine — never touches Wird)
+  const isChallengeMode = tasbihMode === 'challenge';
+  const selectedChallenge = useMemo(() => {
+    return dhikrChallenges.find((c) => c.id === activeChallengeId) || dhikrChallenges[0];
+  }, [dhikrChallenges, activeChallengeId]);
+
+  const challengeStarBadge = useMemo(
+    () => (selectedChallenge ? getChallengeBadges(selectedChallenge.count)[0] : null),
+    [selectedChallenge]
+  );
+  const challengeRemainingToStar = Math.max(
+    1,
+    1000 - (challengeStarBadge?.remainder ?? 0)
+  );
+  const challengeStarProgressRatio = selectedChallenge
+    ? (selectedChallenge.count % 1000) / 1000
+    : 0;
+  const challengePhraseText = useMemo(() => {
+    if (!selectedChallenge) return 'سُبْحَانَ اللَّهِ';
+    if (selectedChallenge.category === 'salawat') return selectedSalawatFormula.textAr;
+    if (selectedChallenge.category === 'istighfar') return selectedIstighfarFormula.textAr;
+    return selectedChallenge.phraseMatchAr || selectedChallenge.titleAr;
+  }, [selectedChallenge, selectedSalawatFormula.textAr, selectedIstighfarFormula.textAr]);
+  const challengeTransliteration = useMemo(() => {
+    if (!selectedChallenge) return '';
+    if (selectedChallenge.category === 'salawat') return selectedSalawatFormula.transliteration;
+    if (selectedChallenge.category === 'istighfar') return selectedIstighfarFormula.transliteration;
+    return '';
+  }, [
+    selectedChallenge,
+    selectedSalawatFormula.transliteration,
+    selectedIstighfarFormula.transliteration,
+  ]);
 
   // Persist to localStorage & sync with legacy daily stats key
   useEffect(() => {
@@ -1247,6 +1361,88 @@ export const DailyTasbihWorkspace: React.FC = () => {
     tasselSwayControls,
   ]);
 
+  // Challenge Mode Tap Handler — reuses exact same bead/heart feedback, increments ONLY selected challenge (never Wird!)
+  const handleChallengeTap = useCallback(() => {
+    if (!selectedChallenge) return;
+    unlockAudioContext();
+
+    const nextCount = selectedChallenge.count + 1;
+    const earnedNewStar = nextCount > 0 && nextCount % 1000 === 0;
+    const inHeartMode = tasbihVisualMode === 'heart';
+    const canPlaySound = prefs.soundEnabled && !heartSensory.silentMode;
+
+    if (inHeartMode) {
+      setHeartTapSeq((s) => s + 1);
+      if (heartSensory.gentleVibrate) {
+        triggerGentleVibration(
+          true,
+          earnedNewStar ? [18, 515, 42, 110, 32] : [14, 520, 34, 115, 26]
+        );
+      }
+      if (canPlaySound && heartSensory.waterDropSound) {
+        const tDrop = window.setTimeout(() => {
+          playMercyWaterDroplet(nextCount, heartSensory.waterDropVoice);
+        }, HEART_TAP_TIMING.DROPLET_IMPACT_MS);
+        heartTimersRef.current.push(tDrop);
+      }
+      if (canPlaySound && heartSensory.heartbeatSound) {
+        const tHeartbeat = window.setTimeout(() => {
+          playOrganicHeartbeat(nextCount, heartSensory.heartbeatVoice);
+        }, HEART_TAP_TIMING.HEARTBEAT_START_MS);
+        heartTimersRef.current.push(tHeartbeat);
+      }
+      if (earnedNewStar && canPlaySound) {
+        const tComplete = window.setTimeout(() => {
+          playHeartPurificationCompleteChime();
+        }, 960);
+        heartTimersRef.current.push(tComplete);
+      }
+    } else {
+      setLastBeadPulse(nextCount);
+      window.setTimeout(() => setLastBeadPulse(null), 260);
+      void beadDialControls.start({
+        scale: [1, 0.968, 1.015, 1],
+        transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+      });
+      void beadCountNumControls.start({
+        scale: [1, 1.11, 1],
+        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+      });
+      void tasselSwayControls.start({
+        rotate: [0, 5.8, -3.6, 1.9, 0],
+        transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] },
+      });
+      if (canPlaySound) {
+        if (earnedNewStar) {
+          playCompletionChime();
+        } else if (heartSensory.beadSound) {
+          playMisbahaBeadClack(nextCount, heartSensory.beadVoice);
+        }
+      }
+      triggerGentleVibration(heartSensory.gentleVibrate, earnedNewStar ? [20, 45, 25] : 14);
+    }
+
+    setDhikrChallenges(recordDirectChallengeTap(selectedChallenge.id, 1));
+    scheduleUnifiedPrefsNativeSync(undefined, 600);
+  }, [
+    beadCountNumControls,
+    beadDialControls,
+    heartSensory.beadSound,
+    heartSensory.beadVoice,
+    heartSensory.gentleVibrate,
+    heartSensory.heartbeatSound,
+    heartSensory.heartbeatVoice,
+    heartSensory.silentMode,
+    heartSensory.waterDropSound,
+    heartSensory.waterDropVoice,
+    prefs.soundEnabled,
+    selectedChallenge,
+    tasbihVisualMode,
+    tasselSwayControls,
+  ]);
+
+  const effectiveTapHandler = isChallengeMode ? handleChallengeTap : handleIncrementCount;
+
   // Reset current dhikr count
   const handleResetCurrent = useCallback(() => {
     if (!activeItem) return;
@@ -1357,6 +1553,12 @@ export const DailyTasbihWorkspace: React.FC = () => {
   // Compute how many of the 33 beads on the circular Misbaha are emerald/olive (counted)
   const BEAD_COUNT = 33;
   const filledBeads = useMemo(() => {
+    if (isChallengeMode) {
+      const chCount = selectedChallenge?.count ?? 0;
+      if (chCount <= 0) return 0;
+      const mod = chCount % 33;
+      return mod === 0 ? 33 : mod;
+    }
     if (activeCount <= 0) return 0;
     if (activeTarget === 33) {
       return Math.min(33, activeCount);
@@ -1368,7 +1570,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
     // For larger targets (100, 1000, 10000, etc.): physical 33-bead cycle
     const mod = activeCount % 33;
     return mod === 0 ? 33 : mod;
-  }, [activeCount, activeTarget]);
+  }, [activeCount, activeTarget, isChallengeMode, selectedChallenge?.count]);
 
   // 33 full circular Misbaha beads — positioned symmetrically around the braided cord (cx=200, cy=184, r=146)
   // with a subtle 16° sliding space so each bead gently glides ("تنسدل") along the cord without leaving the ring.
@@ -1899,16 +2101,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </button>
           </div>
         </header>
-        {/* Direct Header Shortcut to Million Challenge (Mobile & Desktop) */}
+        {/* Direct Header Shortcut to Million Challenge Page (Mobile & Desktop) */}
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            onClick={() =>
-              challengesSectionRef.current?.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-              })
-            }
+            onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
             className={`min-h-[30px] px-3 py-1 rounded-full border text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
               isDark
                 ? 'bg-[#0c3026]/90 border-[#cfa958]/55 text-[#f4da93] hover:bg-[#134234]'
@@ -1953,8 +2150,194 @@ export const DailyTasbihWorkspace: React.FC = () => {
           {/* Center Interactive Tasbih / Heart Purification Stage */}
           <section className="flex flex-col items-center justify-center gap-2 sm:gap-2.5 py-0">
             {/* ===============================================================
-                SLEEK ORNATE DHIKR CARD (with Gold Filigree Corners) + Mobile Wird Drawer Trigger
+                CLEAN 2-MODE SWITCHER: «ورد» (Default) | «تحدي» (Challenge Mode)
                =============================================================== */}
+            <div
+              role="tablist"
+              aria-label={isAr ? 'وضع السبحة' : 'Tasbih Mode'}
+              className={`inline-flex items-center p-1 rounded-full border ${
+                isDark
+                  ? 'bg-[#08221A]/90 border-[#C8A24A]/45'
+                  : 'bg-[#F5EEDB] border-[#C8A24A]/50 shadow-xs'
+              }`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isChallengeMode}
+                onClick={() => setTasbihMode('wird')}
+                className={`min-w-[88px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                  !isChallengeMode
+                    ? isDark
+                      ? 'bg-gradient-to-b from-[#DFBC66] to-[#B6892E] text-[#082018] shadow-sm'
+                      : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
+                    : isDark
+                      ? 'text-[#DFC88E] hover:text-[#FFF3CF]'
+                      : 'text-[#284E3F] hover:text-[#0F3D2E]'
+                }`}
+              >
+                {isAr ? 'ورد' : 'Wird'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isChallengeMode}
+                onClick={() => setTasbihMode('challenge')}
+                className={`min-w-[88px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  isChallengeMode
+                    ? isDark
+                      ? 'bg-gradient-to-b from-[#DFBC66] to-[#B6892E] text-[#082018] shadow-sm'
+                      : 'bg-[#0F3D2E] text-[#FAF3DD] shadow-sm'
+                    : isDark
+                      ? 'text-[#DFC88E] hover:text-[#FFF3CF]'
+                      : 'text-[#284E3F] hover:text-[#0F3D2E]'
+                }`}
+              >
+                <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>{isAr ? 'تحدي' : 'Challenge'}</span>
+              </button>
+            </div>
+
+            {isChallengeMode && selectedChallenge ? (
+              /* ===============================================================
+                  CHALLENGE MODE CARD (Switcher + Badges + Next Star + Details)
+                 =============================================================== */
+              <div className="relative w-full max-w-xl">
+                <div
+                  className={`relative rounded-3xl border overflow-hidden px-4 sm:px-6 py-3.5 space-y-2.5 transition-all ${
+                    isDark
+                      ? 'bg-[#0B2E24]/92 border-[#C8A24A]/55 shadow-[0_10px_28px_rgba(0,0,0,0.38)]'
+                      : 'bg-[#FAF6EB]/95 border-[#C8A24A]/55 shadow-[0_8px_24px_rgba(15,61,46,0.09)]'
+                  }`}
+                >
+                  {/* Challenge Switcher Pills + Details Button */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {dhikrChallenges.map((ch) => {
+                        const active = ch.id === selectedChallenge.id;
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            onClick={() => setActiveChallengeId(ch.id)}
+                            className={`px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer ${
+                              active
+                                ? isDark
+                                  ? 'bg-[#195441] border-[#F0CF80] text-[#FFF1C7]'
+                                  : 'bg-[#0F3D2E] border-[#C8A24A] text-[#FAF3DD]'
+                                : isDark
+                                  ? 'bg-[#08221A]/85 border-[#C8A24A]/30 text-[#D7C496] hover:border-[#C8A24A]/60'
+                                  : 'bg-[#F3EBD6] border-[#C8A24A]/35 text-[#1B4A3A] hover:bg-[#EAE0C5]'
+                            }`}
+                          >
+                            {isAr ? ch.titleAr : ch.titleEn}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                        isDark
+                          ? 'bg-[#113D2F] border-[#DFBC66]/55 text-[#F6DF9F] hover:bg-[#164E3C]'
+                          : 'bg-[#EFE4C7] border-[#C8A24A]/55 text-[#0F3D2E] hover:bg-[#E5D7B2]'
+                      }`}
+                    >
+                      <Trophy className="w-3.5 h-3.5 text-[#C8A24A] shrink-0" />
+                      <span>{isAr ? 'التفاصيل' : 'Details'}</span>
+                    </button>
+                  </div>
+
+                  {/* Active Challenge Dhikr Text */}
+                  <div className="text-center space-y-1">
+                    <p
+                      dir="rtl"
+                      className={`font-arabic font-bold whitespace-normal break-words ${
+                        challengePhraseText.length > 160
+                          ? 'text-sm sm:text-base leading-relaxed'
+                          : challengePhraseText.length > 70
+                            ? 'text-base sm:text-lg leading-relaxed'
+                            : 'text-xl sm:text-2xl leading-snug'
+                      } ${isDark ? 'text-[#FCF3DA]' : 'text-[#0F3D2E]'}`}
+                    >
+                      {challengePhraseText}
+                    </p>
+                    {!isAr && challengeTransliteration && (
+                      <p
+                        dir="ltr"
+                        className={`text-xs font-medium ${
+                          isDark ? 'text-[#DFC278]' : 'text-[#9B7526]'
+                        }`}
+                      >
+                        {challengeTransliteration}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Badges Row + Next Star Remaining + Formula Picker */}
+                  <div className="flex flex-col items-center gap-2 pt-0.5">
+                    <ChallengeBadgeRow
+                      challengeId={selectedChallenge.id}
+                      count={selectedChallenge.count}
+                      isAr={isAr}
+                      isDark={isDark}
+                      compact
+                    />
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums border ${
+                          isDark
+                            ? 'bg-[#08211A]/85 border-[#C8A24A]/35 text-[#F2D58B]'
+                            : 'bg-[#F0E8D4] border-[#C8A24A]/40 text-[#6B5017]'
+                        }`}
+                      >
+                        <Star className="w-3 h-3 fill-current text-[#D4A645]" />
+                        <span>
+                          {isAr
+                            ? `باقي ${formatCountDigits(challengeRemainingToStar, true)} للنجمة الجديدة`
+                            : `${challengeRemainingToStar.toLocaleString()} left for next star`}
+                        </span>
+                      </span>
+
+                      {selectedChallenge.category === 'salawat' && (
+                        <button
+                          type="button"
+                          onClick={() => setSalawatModalOpen(true)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
+                            isDark
+                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
+                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
+                          }`}
+                        >
+                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                          <span>{compactHeaderCopy.changeFormula}</span>
+                        </button>
+                      )}
+
+                      {selectedChallenge.category === 'istighfar' && (
+                        <button
+                          type="button"
+                          onClick={() => setIstighfarModalOpen(true)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer border ${
+                            isDark
+                              ? 'bg-[#124536] border-[#C8A24A]/55 text-[#F6E2A8] hover:bg-[#175744]'
+                              : 'bg-[#E5E7DC] border-[#C8A24A]/50 text-[#0F3D2E] hover:bg-[#DBDDC9]'
+                          }`}
+                        >
+                          <ListChecks className="w-3 h-3 text-[#C8A24A]" />
+                          <span>{compactHeaderCopy.changeFormula}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+            /* ===============================================================
+                SLEEK ORNATE DHIKR CARD (with Gold Filigree Corners) + Mobile Wird Drawer Trigger
+               =============================================================== */
             <div className="relative w-full max-w-xl">
               <div
                 className={`relative rounded-3xl border overflow-hidden transition-all ${
@@ -2229,6 +2612,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 </p>
               )}
             </div>
+            )}
 
             {/* ===============================================================
                 COMPACT CONTROLS (Zoom-safe wrapping on narrow mobile & 130%):
@@ -2338,21 +2722,47 @@ export const DailyTasbihWorkspace: React.FC = () => {
             {tasbihVisualMode === 'heart' ? (
               <HeartPurificationStage
                 key="heart-purification-stage"
-                dhikrId={activeItem?.id || 'default'}
-                isIstighfar={activeIsIstighfar}
-                dhikrCloudLabel={(displayDhikrText || '').trim() || 'سبحان الله'}
-                currentCount={activeCount}
-                targetCount={activeTarget}
-                remaining={remaining}
-                countDirection={heartSensory.countDirection}
+                dhikrId={
+                  isChallengeMode && selectedChallenge
+                    ? selectedChallenge.id
+                    : activeItem?.id || 'default'
+                }
+                isIstighfar={
+                  isChallengeMode && selectedChallenge
+                    ? selectedChallenge.category === 'istighfar'
+                    : activeIsIstighfar
+                }
+                dhikrCloudLabel={
+                  isChallengeMode && selectedChallenge
+                    ? challengePhraseText
+                    : (displayDhikrText || '').trim() || 'سبحان الله'
+                }
+                currentCount={
+                  isChallengeMode && selectedChallenge
+                    ? selectedChallenge.count
+                    : activeCount
+                }
+                targetCount={
+                  isChallengeMode && selectedChallenge
+                    ? selectedChallenge.target
+                    : activeTarget
+                }
+                remaining={
+                  isChallengeMode && selectedChallenge
+                    ? challengeRemainingToStar
+                    : remaining
+                }
+                countDirection={isChallengeMode ? 'up' : heartSensory.countDirection}
                 tapSeq={heartTapSeq}
                 isDark={isDark}
                 isAr={isAr}
                 ofWord={ui.ofWord}
-                remainingWord={ui.remainingWord}
+                remainingWord={
+                  isChallengeMode ? (isAr ? 'للنجمة' : 'to star') : ui.remainingWord
+                }
                 completedWord={ui.completedWord}
-                showCompletionBanner={showHeartCompletionBanner}
-                onTapHeart={handleIncrementCount}
+                showCompletionBanner={!isChallengeMode && showHeartCompletionBanner}
+                onTapHeart={effectiveTapHandler}
                 onRepeat={handleResetCurrent}
                 onNextDhikr={() => {
                   setShowHeartCompletionBanner(false);
@@ -2606,35 +3016,47 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 type="button"
                 animate={beadDialControls}
                 whileTap={{ scale: 0.985 }}
-                onClick={handleIncrementCount}
+                onClick={effectiveTapHandler}
                 {...tapZonePointerHandlers}
-                aria-label={`${ui.countBtn}: ${activeCount} ${ui.ofWord} ${activeTarget}`}
+                aria-label={
+                  isChallengeMode && selectedChallenge
+                    ? `${ui.countBtn}: ${selectedChallenge.count} ${ui.ofWord} ${selectedChallenge.target}`
+                    : `${ui.countBtn}: ${activeCount} ${ui.ofWord} ${activeTarget}`
+                }
                 className="zahed-motion-surface absolute inset-0 w-full h-full rounded-full bg-transparent border-0 flex flex-col items-center justify-start pt-[20%] sm:pt-[21%] gap-1 px-4 cursor-pointer touch-manipulation will-change-transform"
               >
                 {/* Giant Gold/Emerald Numeral with subtle spring pop */}
                 <motion.span
                   animate={beadCountNumControls}
-                  className={`font-editorial text-6xl sm:text-7xl font-extrabold leading-none tabular-nums ${
+                  className={`font-editorial ${
+                    isChallengeMode && (selectedChallenge?.count ?? 0) >= 10000
+                      ? 'text-4xl sm:text-5xl'
+                      : 'text-6xl sm:text-7xl'
+                  } font-extrabold leading-none tabular-nums ${
                     isDark
                       ? 'text-[#f5da8c] drop-shadow-[0_3px_14px_rgba(243,212,133,0.34)]'
                       : 'text-[#0F3D2E] drop-shadow-[0_2px_10px_rgba(15,61,46,0.12)]'
                   }`}
                 >
-                  {formatCountDigits(
-                    heartSensory.countDirection === 'down' ? remaining : activeCount,
-                    isAr
-                  )}
+                  {isChallengeMode && selectedChallenge
+                    ? formatCountDigits(selectedChallenge.count, isAr)
+                    : formatCountDigits(
+                        heartSensory.countDirection === 'down' ? remaining : activeCount,
+                        isAr
+                      )}
                 </motion.span>
 
-                {/* "من ٣٣" */}
+                {/* "من ٣٣" or "من ١٬٠٠٠٬٠٠٠" */}
                 <span
                   className={`text-sm sm:text-base font-bold tabular-nums ${
                     isDark ? 'text-[#e9dcba]' : 'text-[#395548]'
                   }`}
                 >
-                  {heartSensory.countDirection === 'down'
-                    ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(activeTarget, isAr)}`
-                    : `${ui.ofWord} ${formatCountDigits(activeTarget, isAr)}`}
+                  {isChallengeMode && selectedChallenge
+                    ? `${ui.ofWord} ${formatCountDigits(selectedChallenge.target, isAr)}`
+                    : heartSensory.countDirection === 'down'
+                      ? `${isAr ? 'متبقي من' : 'left of'} ${formatCountDigits(activeTarget, isAr)}`
+                      : `${ui.ofWord} ${formatCountDigits(activeTarget, isAr)}`}
                 </span>
 
                 {/* Glowing Gold Progress Bar + Smooth Framer Motion Circular Knob */}
@@ -2652,7 +3074,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
                         : 'bg-gradient-to-r from-[#174d3b] via-[#247052] to-[#39996f]'
                     }`}
                     initial={false}
-                    animate={{ width: `${Math.round(progressRatio * 100)}%` }}
+                    animate={{
+                      width: `${Math.round(
+                        (isChallengeMode ? challengeStarProgressRatio : progressRatio) * 100
+                      )}%`,
+                    }}
                     transition={{ type: 'spring', stiffness: 170, damping: 24 }}
                   />
                   <motion.span
@@ -2664,7 +3090,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     }`}
                     initial={false}
                     animate={{
-                      [isAr ? 'right' : 'left']: `calc(${Math.round(progressRatio * 100)}% - 7px)`,
+                      [isAr ? 'right' : 'left']: `calc(${Math.round(
+                        (isChallengeMode ? challengeStarProgressRatio : progressRatio) * 100
+                      )}% - 7px)`,
                     }}
                     transition={{ type: 'spring', stiffness: 170, damping: 24 }}
                   />
@@ -2673,20 +3101,24 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 {/* Remaining / Completed Label */}
                 <span
                   className={`text-xs sm:text-sm font-bold tabular-nums ${
-                    remaining === 0
+                    !isChallengeMode && remaining === 0
                       ? isDark
                         ? 'text-emerald-300'
                         : 'text-emerald-700'
                       : isDark
-                      ? 'text-[#e5cfa0]'
-                      : 'text-[#6e5218]'
+                        ? 'text-[#e5cfa0]'
+                        : 'text-[#6e5218]'
                   }`}
                 >
-                  {remaining === 0
-                    ? ui.completedWord
-                    : heartSensory.countDirection === 'down'
-                    ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(activeCount, isAr)}`
-                    : `${ui.remainingWord} ${formatCountDigits(remaining, isAr)}`}
+                  {isChallengeMode && selectedChallenge
+                    ? isAr
+                      ? `باقي ${formatCountDigits(challengeRemainingToStar, true)} للنجمة`
+                      : `${challengeRemainingToStar.toLocaleString()} to star`
+                    : remaining === 0
+                      ? ui.completedWord
+                      : heartSensory.countDirection === 'down'
+                        ? `${isAr ? 'أنجزت' : 'Done'} ${formatCountDigits(activeCount, isAr)}`
+                        : `${ui.remainingWord} ${formatCountDigits(remaining, isAr)}`}
                 </span>
               </motion.button>
             </motion.div>
@@ -2694,88 +3126,184 @@ export const DailyTasbihWorkspace: React.FC = () => {
             </AnimatePresence>
 
             {/* ===============================================================
-                PRIMARY CONTROLS: Goal (Unified Target Sheet) | + Count | Reset
+                PRIMARY CONTROLS: Goal/Details | + Count | Reset/Pause
                =============================================================== */}
             <div className="flex items-center justify-center gap-6 sm:gap-10 pb-0.5">
-              {/* Goal Button — opens Unified Presets (33/100/1000/10000) + Custom Target Modal */}
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.93 }}
-                onClick={() => {
-                  setCustomGoalInput(String(activeTarget));
-                  setCustomGoalModalOpen(true);
-                }}
-                className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
-              >
-                <span
-                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
-                    customGoalModalOpen
-                      ? isDark
-                        ? 'bg-[#195340] border-[#f0cf80] text-[#f8e4ae]'
-                        : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#faf3de]'
-                      : isDark
-                      ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
-                  }`}
-                >
-                  <Target className="w-5 h-5 sm:w-6 sm:h-6" />
-                </span>
-                <span
-                  className={`text-xs sm:text-sm font-bold tabular-nums ${
-                    isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
-                  }`}
-                >
-                  {ui.goalBtn} ({formatCountDigits(activeTarget, isAr)})
-                </span>
-              </motion.button>
+              {isChallengeMode && selectedChallenge ? (
+                <>
+                  {/* Details Button -> Opens full DhikrChallengePage */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.93 }}
+                    onClick={() => window.dispatchEvent(new Event('zahed:open-dhikr-challenge'))}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                        isDark
+                          ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                          : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                      }`}
+                    >
+                      <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-bold ${
+                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                      }`}
+                    >
+                      {isAr ? 'التفاصيل' : 'Details'}
+                    </span>
+                  </motion.button>
 
-              {/* Main + Count Button (Silky Framer Motion Spring Tap, ZERO Square Outline!) */}
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.92 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-                onClick={handleIncrementCount}
-                {...tapZonePointerHandlers}
-                className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
-              >
-                <span
-                  className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
-                >
-                  <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
-                </span>
-                <span
-                  className={`text-sm font-extrabold ${
-                    isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
-                  }`}
-                >
-                  {ui.countBtn}
-                </span>
-              </motion.button>
+                  {/* Main + Count Button (Challenge Mode) */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                    onClick={handleChallengeTap}
+                    {...tapZonePointerHandlers}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
+                  >
+                    <span
+                      className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
+                    >
+                      <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
+                    </span>
+                    <span
+                      className={`text-sm font-extrabold ${
+                        isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
+                      }`}
+                    >
+                      {ui.countBtn}
+                    </span>
+                  </motion.button>
 
-              {/* Reset Button */}
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.93 }}
-                onClick={handleResetCurrent}
-                className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
-              >
-                <span
-                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
-                    isDark
-                      ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
-                      : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
-                  }`}
-                >
-                  <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
-                </span>
-                <span
-                  className={`text-xs sm:text-sm font-bold ${
-                    isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
-                  }`}
-                >
-                  {ui.resetBtn}
-                </span>
-              </motion.button>
+                  {/* Pause / Resume Challenge Button */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.93 }}
+                    onClick={() => {
+                      setDhikrChallenges(
+                        updateDhikrChallenge(selectedChallenge.id, {
+                          active: !selectedChallenge.active,
+                        })
+                      );
+                      scheduleUnifiedPrefsNativeSync(undefined, 600);
+                    }}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                        isDark
+                          ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                          : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                      }`}
+                    >
+                      {selectedChallenge.active ? (
+                        <Pause className="w-5 h-5 sm:w-6 sm:h-6" />
+                      ) : (
+                        <Play className="w-5 h-5 sm:w-6 sm:h-6" />
+                      )}
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-bold ${
+                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                      }`}
+                    >
+                      {selectedChallenge.active
+                        ? isAr
+                          ? 'إيقاف مؤقت'
+                          : 'Pause'
+                        : isAr
+                          ? 'استئناف'
+                          : 'Resume'}
+                    </span>
+                  </motion.button>
+                </>
+              ) : (
+                <>
+                  {/* Goal Button — opens Unified Presets (33/100/1000/10000) + Custom Target Modal */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.93 }}
+                    onClick={() => {
+                      setCustomGoalInput(String(activeTarget));
+                      setCustomGoalModalOpen(true);
+                    }}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                        customGoalModalOpen
+                          ? isDark
+                            ? 'bg-[#195340] border-[#f0cf80] text-[#f8e4ae]'
+                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#faf3de]'
+                          : isDark
+                            ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                            : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                      }`}
+                    >
+                      <Target className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-bold tabular-nums ${
+                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                      }`}
+                    >
+                      {ui.goalBtn} ({formatCountDigits(activeTarget, isAr)})
+                    </span>
+                  </motion.button>
+
+                  {/* Main + Count Button (Silky Framer Motion Spring Tap, ZERO Square Outline!) */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                    onClick={handleIncrementCount}
+                    {...tapZonePointerHandlers}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 cursor-pointer select-none touch-manipulation"
+                  >
+                    <span
+                      className={`w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full border-2 flex items-center justify-center transition-shadow ${plusButtonStyle}`}
+                    >
+                      <Plus className="w-8 h-8 sm:w-9 sm:h-9 stroke-[2.6]" />
+                    </span>
+                    <span
+                      className={`text-sm font-extrabold ${
+                        isDark ? 'text-[#f6dfa2]' : 'text-[#0F3D2E]'
+                      }`}
+                    >
+                      {ui.countBtn}
+                    </span>
+                  </motion.button>
+
+                  {/* Reset Button */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.93 }}
+                    onClick={handleResetCurrent}
+                    className="zahed-motion-surface flex flex-col items-center gap-1.5 group cursor-pointer"
+                  >
+                    <span
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center transition-colors ${
+                        isDark
+                          ? 'bg-[#0e362a]/90 border-[#cfa958]/40 text-[#e7c97e] group-hover:border-[#f0cf80]'
+                          : 'bg-[#fcf8ee] border-[#C8A24A]/45 text-[#0F3D2E] group-hover:bg-[#f0e5cb]'
+                      }`}
+                    >
+                      <RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </span>
+                    <span
+                      className={`text-xs sm:text-sm font-bold ${
+                        isDark ? 'text-[#e7d4a5]' : 'text-[#204437]'
+                      }`}
+                    >
+                      {ui.resetBtn}
+                    </span>
+                  </motion.button>
+                </>
+              )}
             </div>
           </section>
         </div>
@@ -2797,22 +3325,11 @@ export const DailyTasbihWorkspace: React.FC = () => {
               isAr={isAr}
               isDark={isDark}
               onStartCounting={(category) => {
-                const targetItem = activePrayerItems.find((item) =>
-                  category === 'salawat'
-                    ? isSalawatWirdItem(item)
-                    : category === 'istighfar'
-                      ? isIstighfarWirdItem(item)
-                      : false
-                );
-                if (targetItem) {
-                  setState((prev) => ({
-                    ...prev,
-                    activeItemByPrayer: {
-                      ...prev.activeItemByPrayer,
-                      [prev.activePrayer]: targetItem.id,
-                    },
-                  }));
+                const matched = dhikrChallenges.find((c) => c.category === category);
+                if (matched) {
+                  setActiveChallengeId(matched.id);
                 }
+                setTasbihMode('challenge');
                 middleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
