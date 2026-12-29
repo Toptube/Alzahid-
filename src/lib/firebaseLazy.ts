@@ -17,6 +17,7 @@ export const FIREBASE_API_KEY = firebaseConfig.apiKey;
 export const FIREBASE_STORAGE_BUCKET = firebaseConfig.storageBucket;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
+export const AUTH_HINT_FLAG_KEY = 'zahed_auth_hint';
 export const HAD_AUTH_SESSION_FLAG_KEY = 'zahed_had_auth_session_v1';
 
 export enum OperationType {
@@ -34,24 +35,37 @@ export function isBootstrappedSuperAdminEmail(email?: string | null): boolean {
 }
 
 /**
- * Fast synchronous check to determine if the current browser likely has an active
- * Firebase user session or is landing directly on an auth/admin route.
+ * Returns true ONLY when the user landed directly on a route that explicitly
+ * requires Firebase Auth right away (/account, /admin, or email/OAuth action callbacks).
  */
-export function hasPotentialFirebaseSession(): boolean {
+export function isImmediateAuthRoute(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const p = window.location.pathname || '';
     const s = window.location.search || '';
-    if (
+    return (
       p.startsWith('/account') ||
       p.startsWith('/admin') ||
       s.includes('native_auth=') ||
       s.includes('mode=verifyEmail') ||
       s.includes('mode=resetPassword')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Lightweight localStorage-only check for whether this browser has a saved signed-in hint.
+ * Never imports or initializes the Firebase SDK.
+ */
+export function hasAuthSessionHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (
+      window.localStorage.getItem(AUTH_HINT_FLAG_KEY) === '1' ||
+      window.localStorage.getItem(HAD_AUTH_SESSION_FLAG_KEY) === '1'
     ) {
-      return true;
-    }
-    if (window.localStorage.getItem(HAD_AUTH_SESSION_FLAG_KEY) === '1') {
       return true;
     }
     const persistenceKey = `firebase:authUser:${FIREBASE_API_KEY}:[DEFAULT]`;
@@ -64,12 +78,22 @@ export function hasPotentialFirebaseSession(): boolean {
   return false;
 }
 
+/**
+ * Fast synchronous check to determine if the current browser likely has an active
+ * Firebase user session or is landing directly on an auth/admin route.
+ */
+export function hasPotentialFirebaseSession(): boolean {
+  return isImmediateAuthRoute() || hasAuthSessionHint();
+}
+
 export function markAuthSessionActive(active: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     if (active) {
+      window.localStorage.setItem(AUTH_HINT_FLAG_KEY, '1');
       window.localStorage.setItem(HAD_AUTH_SESSION_FLAG_KEY, '1');
     } else {
+      window.localStorage.removeItem(AUTH_HINT_FLAG_KEY);
       window.localStorage.removeItem(HAD_AUTH_SESSION_FLAG_KEY);
     }
   } catch {

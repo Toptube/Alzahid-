@@ -865,7 +865,7 @@ export const FounderMessageModal: React.FC = () => {
                 onClick={() => updateZoom(1)}
                 aria-label={copy.zoomResetLabel}
                 title={copy.zoomResetLabel}
-                className="px-1.5 h-8 text-[10px] sm:text-[11px] font-bold text-[var(--zahed-gold)] hover:bg-white/15 inline-flex items-center justify-center tabular-nums cursor-pointer transition-colors"
+                className="px-1.5 h-8 text-[11px] font-bold text-[var(--zahed-gold)] hover:bg-white/15 inline-flex items-center justify-center tabular-nums cursor-pointer transition-colors"
               >
                 {zoomScale === 1 ? '100%' : <RotateCcw className="w-3 h-3" />}
               </button>

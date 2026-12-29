@@ -11,7 +11,6 @@ import type { Timestamp } from 'firebase/firestore';
 import { ENCYCLOPEDIAS } from '../data/encyclopedias';
 import { OFFICIAL_LOGO_SRC } from '../components/BrandMark';
 import {
-  hasPotentialFirebaseSession,
   isFirebaseCoreLoaded,
   loadFirebaseCore,
   loadFirebaseFirestore,
@@ -54,7 +53,7 @@ export const DEFAULT_LINUX_DEB_URL =
 export const DEFAULT_CMS_THEME: CmsThemeConfig = {
   petrol: '#123b46',
   gold: '#c6a15b',
-  olive: '#68734b',
+  olive: '#55603a',
   dayCanvas: '#f4efe4',
   nightCanvas: '#102a3a',
   fontDisplayAr: '"Amiri", "Cairo", Georgia, serif',
@@ -316,7 +315,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (directBg) {
       setResolvedHeroManifestoBgUrl(directBg);
-    } else if (bgMediaId) {
+    } else if (bgMediaId && (Boolean(user) || isFirebaseCoreLoaded())) {
       void Promise.all([loadFirebaseCore(), loadFirebaseFirestore()])
         .then(([{ db }, { doc, getDoc }]) => getDoc(doc(db, 'cms_media', bgMediaId)))
         .then((snap) => {
@@ -337,7 +336,11 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const directLogo = settings.theme.logoUrl?.trim() || '';
     const logoMediaId = settings.theme.logoMediaId?.trim() || '';
-    if (logoMediaId && (!directLogo || directLogo === OFFICIAL_LOGO_SRC)) {
+    if (
+      logoMediaId &&
+      (!directLogo || directLogo === OFFICIAL_LOGO_SRC) &&
+      (Boolean(user) || isFirebaseCoreLoaded())
+    ) {
       void Promise.all([loadFirebaseCore(), loadFirebaseFirestore()])
         .then(([{ db }, { doc, getDoc }]) => getDoc(doc(db, 'cms_media', logoMediaId)))
         .then((snap) => {
@@ -364,6 +367,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     settings.theme.heroManifestoBgMediaId,
     settings.theme.logoUrl,
     settings.theme.logoMediaId,
+    user,
   ]);
 
   // Apply dynamic visual design system tokens to :root whenever settings.theme changes
@@ -384,7 +388,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       root.style.removeProperty('--zahed-gold');
     }
 
-    if (th.olive && th.olive !== DEFAULT_CMS_THEME.olive) {
+    if (th.olive && th.olive !== DEFAULT_CMS_THEME.olive && th.olive.toLowerCase() !== '#68734b') {
       root.style.setProperty('--zahed-olive', th.olive);
       root.style.setProperty('--accent-secondary', th.olive);
     } else {
@@ -555,8 +559,8 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    // Only pull remote CMS Firestore docs when user is signed in, has a saved session, or Firebase is already active
-    const shouldSyncRemote = Boolean(user) || hasPotentialFirebaseSession() || isFirebaseCoreLoaded();
+    // Only pull remote CMS Firestore docs AFTER Firebase lazy init or user hydration (never during initial paint)
+    const shouldSyncRemote = Boolean(user) || isFirebaseCoreLoaded();
     if (shouldSyncRemote) {
       void refreshPublicCms();
     }

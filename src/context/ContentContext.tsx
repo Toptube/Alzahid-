@@ -8,7 +8,6 @@ import React, {
 } from 'react';
 import type { Timestamp } from 'firebase/firestore';
 import {
-  hasPotentialFirebaseSession,
   isFirebaseCoreLoaded,
   loadFirebaseCore,
   loadFirebaseFirestore,
@@ -347,7 +346,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [canReadAll]);
 
   useEffect(() => {
-    if (Boolean(user) || hasPotentialFirebaseSession() || isFirebaseCoreLoaded()) {
+    if (Boolean(user) || isFirebaseCoreLoaded()) {
       void refreshPublishedEntries();
     }
     const onOnline = () => {

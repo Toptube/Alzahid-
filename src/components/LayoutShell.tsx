@@ -45,7 +45,7 @@ import {
   isNativeAndroidApk,
   loadNativeAndroidBridge,
 } from '../lib/nativeAndroidRuntime';
-import { hasPotentialFirebaseSession } from '../lib/firebaseLazy';
+import { isFirebaseCoreLoaded } from '../lib/firebaseLazy';
 import {
   getUserDataSaverPref,
   setDataSaverEnabled,
@@ -278,7 +278,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             subscribeDeviceToPrayerWebPush(savedLoc, worshipPrefs, locale === 'ar')
           ),
         ];
-        if (Boolean(user) || hasPotentialFirebaseSession()) {
+        if (Boolean(user) || isFirebaseCoreLoaded()) {
           tasks.push(
             import('../lib/fcmNotificationService').then(({ syncExistingFcmTokenIfGranted }) =>
               syncExistingFcmTokenIfGranted(locale)
@@ -2067,7 +2067,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
               </span>
             </span>
             <span
-              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
                 dataSaverOn
                   ? 'bg-[#1d6b5b] text-[#faf6ec]'
                   : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-hairline)]'
@@ -2277,7 +2277,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ children }) => {
             >
               <Bookmark className="w-4 h-4 shrink-0" />
               {bookmarks.length > 0 && (
-                <span className="absolute -top-1 -end-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[9px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -end-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--zahed-gold)] text-[var(--zahed-midnight)] text-[11px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
                   {bookmarks.length}
                 </span>
               )}

@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import type { Timestamp } from 'firebase/firestore';
 import {
-  hasPotentialFirebaseSession,
   isFirebaseCoreLoaded,
   loadFirebaseCore,
   loadFirebaseFirestore,
@@ -193,9 +192,9 @@ export const ChatbotProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const prevAdminPendingRef = useRef<number>(-1);
   const [liveAdminPending, setLiveAdminPending] = useState<ChatbotUnansweredRecord[]>([]);
 
-  // 1. Load public chatbot_settings/main ONLY when signed in or Firebase is already active (guests use rich built-in defaults)
+  // 1. Load public chatbot_settings/main ONLY after lazy Firebase init or user hydration (never during initial paint)
   useEffect(() => {
-    if (!user && !hasPotentialFirebaseSession() && !isFirebaseCoreLoaded()) {
+    if (!user && !isFirebaseCoreLoaded()) {
       setSettingsLoaded(true);
       return;
     }

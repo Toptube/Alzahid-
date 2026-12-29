@@ -16,12 +16,12 @@
   --zahed-petrol: #123b46;
   --zahed-petrol-hover: #0d2e37;
   --zahed-midnight: #102a3a;
-  --zahed-olive: #68734b;
+  --zahed-olive: #55603a;
   --zahed-olive-soft: #aab28e;
   --zahed-sand: #d8c6a5;
   --zahed-ivory: #f4efe4;
   --zahed-gold: #c6a15b;
-  --zahed-gold-deep: #9c7938;
+  --zahed-gold-deep: #734d07;
   --zahed-ink: #202b2b;
 
   /* Semantic Surface Tokens (Day Mode) */
@@ -41,20 +41,20 @@
   --border-hairline: rgba(18, 59, 70, 0.13);
   --border-strong: rgba(18, 59, 70, 0.24);
   --accent-primary: #123b46;
-  --accent-secondary: #68734b;
-  --accent-gold: #9c7938;
+  --accent-secondary: #55603a;
+  --accent-gold: #734d07;
   --accent-gold-line: rgba(198, 161, 91, 0.45);
   --focus-ring: #123b46;
 
   /* Semantic Feedback Tokens */
   --status-approved: #4f6339;
-  --status-review: #946c26;
+  --status-review: #734d07;
   --status-draft: #516166;
   --status-alert: #8f3a34;
 
   /* Editorial Date Bar Tokens (Day Mode — High Contrast on Warm Ivory) */
   --date-weekday: #123b46;
-  --date-hijri: #8f5b10;
+  --date-hijri: #7a4d0b;
   --date-gregorian: #166847;
 
   /* Unified Typography System (Self-hosted Cairo & Amiri + UthmanicHafs / Amiri Quran) */

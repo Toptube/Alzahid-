@@ -158,8 +158,15 @@ const RouteLoadingFallback: React.FC = () => (
 
 const AppRouter: React.FC = () => {
   const { route, navigate } = useApp();
-  const { user, authReady } = useAuth();
+  const { user, authReady, ensureAuthStarted } = useAuth();
   const { trackRouteView, trackClickEvent } = useCms();
+
+  // Wake up lazy Firebase Auth immediately if user navigates to /account or /admin before idle timer completes
+  useEffect(() => {
+    if (route.view === 'account' || route.view === 'admin') {
+      void ensureAuthStarted();
+    }
+  }, [route.view, ensureAuthStarted]);
 
   const routePathKey =
     route.view === 'encyclopedia'

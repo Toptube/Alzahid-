@@ -3531,7 +3531,7 @@ export const FloatingQuickDock: React.FC = () => {
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -end-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--zahed-gold)] text-[#1a1204] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+              <span className="absolute -top-1 -end-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--zahed-gold)] text-[#1a1204] text-[11px] font-extrabold flex items-center justify-center tabular-nums">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -3636,7 +3636,7 @@ export const FloatingQuickDock: React.FC = () => {
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -start-0.5 z-20 min-w-[16px] h-[16px] px-0.5 rounded-full bg-rose-600 text-white border border-white/80 text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow"
+            className="absolute -top-1 -start-0.5 z-20 min-w-[17px] h-[17px] px-0.5 rounded-full bg-rose-600 text-white border border-white/80 text-[11px] font-extrabold flex items-center justify-center tabular-nums shadow"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>

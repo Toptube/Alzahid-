@@ -3,8 +3,9 @@ import type { User } from 'firebase/auth';
 import type { Timestamp } from 'firebase/firestore';
 import {
   FIREBASE_API_KEY,
-  hasPotentialFirebaseSession,
+  hasAuthSessionHint,
   isBootstrappedSuperAdminEmail,
+  isImmediateAuthRoute,
   loadFirebaseAuth,
   loadFirebaseCore,
   loadFirebaseFirestore,
@@ -42,6 +43,7 @@ interface AuthContextValue {
   isVerified: boolean;
   isSuperAdmin: boolean;
   isStaff: boolean;
+  ensureAuthStarted: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithNativeBridgeCode: (rawCode: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -559,10 +561,10 @@ export function mapAuthErrorMessage(error: unknown, lang: Language): string {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initialHasSession = useMemo(() => hasPotentialFirebaseSession(), []);
-  const [authReady, setAuthReady] = useState(!initialHasSession);
+  const immediateAuth = useMemo(() => isImmediateAuthRoute(), []);
+  const [authReady, setAuthReady] = useState(!immediateAuth);
   const [firebaseStatus, setFirebaseStatus] = useState<'checking' | 'connected' | 'offline'>(
-    initialHasSession ? 'checking' : 'connected'
+    immediateAuth ? 'checking' : 'connected'
   );
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
@@ -764,9 +766,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [hydrateMemberData]);
 
   useEffect(() => {
-    // Only load Firebase Auth SDK on startup if user likely has an active session or landed on /account|/admin
-    if (hasPotentialFirebaseSession()) {
+    let idleTimer: number | null = null;
+    let idleCallbackId: number | null = null;
+    let loadHandler: (() => void) | null = null;
+
+    // 1. Immediate init ONLY on explicit auth/admin routes (/account, /admin, OAuth/email callbacks).
+    // 2. For returning users on Home/content routes, NEVER load Firebase during initial paint/LCP:
+    //    wait until window load + >=2.5s idle before dynamically importing the SDK & attaching onAuthStateChanged.
+    if (isImmediateAuthRoute()) {
       void ensureAuthStarted();
+    } else if (hasAuthSessionHint()) {
+      const scheduleAfterIdle = () => {
+        if (!mountedRef.current || idleTimer !== null) return;
+        idleTimer = window.setTimeout(() => {
+          idleTimer = null;
+          if (!mountedRef.current) return;
+          const ric = (
+            window as unknown as {
+              requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+            }
+          ).requestIdleCallback;
+          if (typeof ric === 'function') {
+            idleCallbackId = ric(
+              () => {
+                idleCallbackId = null;
+                if (mountedRef.current) void ensureAuthStarted();
+              },
+              { timeout: 2500 }
+            );
+          } else {
+            void ensureAuthStarted();
+          }
+        }, 2500);
+      };
+
+      if (document.readyState === 'complete') {
+        scheduleAfterIdle();
+      } else {
+        loadHandler = () => {
+          scheduleAfterIdle();
+        };
+        window.addEventListener('load', loadHandler, { once: true });
+      }
     }
 
     // Handle any pending or late-arriving Android deep-link Google OAuth callback ONLY inside native Android APK
@@ -828,6 +869,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     return () => {
+      if (loadHandler) {
+        window.removeEventListener('load', loadHandler);
+      }
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+      }
+      const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void })
+        .cancelIdleCallback;
+      if (idleCallbackId !== null && typeof cic === 'function') {
+        cic(idleCallbackId);
+      }
       for (const fn of nativeCleanups) {
         try {
           fn();
@@ -1326,6 +1378,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isVerified,
       isSuperAdmin,
       isStaff,
+      ensureAuthStarted,
       signInWithGoogle,
       signInWithNativeBridgeCode,
       signInWithEmail,
@@ -1349,6 +1402,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isVerified,
       isSuperAdmin,
       isStaff,
+      ensureAuthStarted,
       signInWithGoogle,
       signInWithNativeBridgeCode,
       signInWithEmail,
