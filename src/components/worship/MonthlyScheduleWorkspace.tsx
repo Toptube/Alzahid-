@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, MapPin, Moon } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, MapPin, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORSHIP_SUITE_I18N } from '../../data/worshipSuiteI18n';
 import {
@@ -51,7 +51,7 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
 
   const [monthOffset, setMonthOffset] = useState(0);
-  const [subView, setSubView] = useState<'table' | 'seasons'>('table');
+  const [openSection, setOpenSection] = useState<'table' | 'seasons' | null>(null);
   const [loc, setLoc] = useState<SavedPrayerLocation>(() => loadSavedPrayerLocation());
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -225,178 +225,277 @@ export const MonthlyScheduleWorkspace: React.FC = () => {
         }
         onOpenSettings={() => setSettingsOpen(true)}
       >
-        {/* Top Controls: Month Arrows + View Toggle (Monthly Table vs Sacred Seasons) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 max-w-5xl mx-auto w-full">
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSubView('table')}
-              className={`px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                subView === 'table'
-                  ? isDark
-                    ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
-                    : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                  : isDark
-                  ? 'bg-[#0b3025]/85 border-[#cfa958]/30 text-[#e7dec6] hover:border-[#cfa958]/60'
-                  : 'bg-[#fcf8ee]/90 border-[#a88233]/30 text-[#144333] hover:bg-[#efe4cc]'
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5" />
-              <span>{ui.timetableTabLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubView('seasons')}
-              className={`px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                subView === 'seasons'
-                  ? isDark
-                    ? 'bg-gradient-to-b from-[#e8c673] to-[#b98d35] border-[#fff0be] text-[#0c2b21]'
-                    : 'bg-[#164a38] border-[#164a38] text-[#faf3de]'
-                  : isDark
-                  ? 'bg-[#0b3025]/85 border-[#cfa958]/30 text-[#e7dec6] hover:border-[#cfa958]/60'
-                  : 'bg-[#fcf8ee]/90 border-[#a88233]/30 text-[#144333] hover:bg-[#efe4cc]'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" />
-              <span>{ui.seasonsTabLabel}</span>
-            </button>
-          </div>
+        {(() => {
+          const highlightRow = rows.find((r) => r.isToday) || rows[0];
+          const sixTimes = highlightRow
+            ? [
+                { key: 'fajr', label: ui.prayers6.fajr, time: highlightRow.fajr },
+                { key: 'sunrise', label: ui.prayers6.sunrise, time: highlightRow.sunrise },
+                { key: 'dhuhr', label: ui.prayers6.dhuhr, time: highlightRow.dhuhr },
+                { key: 'asr', label: ui.prayers6.asr, time: highlightRow.asr },
+                { key: 'maghrib', label: ui.prayers6.maghrib, time: highlightRow.maghrib },
+                { key: 'isha', label: ui.prayers6.isha, time: highlightRow.isha },
+              ]
+            : [];
 
-          {subView === 'table' && (
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setMonthOffset((m) => m - 1)}
-                aria-label="Previous Month"
-                className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                  isDark
-                    ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
-                    : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
-                }`}
-              >
-                {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              </button>
-              {monthOffset !== 0 && (
-                <button
-                  type="button"
-                  onClick={() => setMonthOffset(0)}
-                  className={`px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer ${
+          return (
+            <div className="max-w-5xl mx-auto w-full flex flex-col gap-3">
+              {/* Primary Visible Card: Highlighted Today / Selected Month Anchor Summary */}
+              {highlightRow && (
+                <div
+                  className={`w-full rounded-2xl border p-3.5 sm:p-4 space-y-3 shadow-md ${
                     isDark
-                      ? 'bg-[#154938] border-[#cfa958]/45 text-[#f6dfa2]'
-                      : 'bg-[#efe4cc] border-[#a88233]/40 text-[#144333]'
+                      ? 'bg-[#09261E]/92 border-[#C8A24A]/40 text-[#F4ECD8]'
+                      : 'bg-[#FAF6EC]/96 border-[#C8A24A]/45 text-[#123D2E]'
                   }`}
                 >
-                  {ui.todayBadge}
-                </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
+                          isDark
+                            ? 'bg-[#D4AF37] text-[#09241C]'
+                            : 'bg-[#164a38] text-[#faf3de]'
+                        }`}
+                      >
+                        {highlightRow.isToday
+                          ? ui.todayBadge
+                          : `${toArabicDigits(String(highlightRow.dayIndex), isAr)} ${gregMonthLabel}`}
+                      </span>
+                      <span className="font-editorial text-sm sm:text-base font-extrabold truncate">
+                        {highlightRow.weekdayLabel} · {monthTitle}
+                      </span>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setMonthOffset((m) => m - 1)}
+                        aria-label="Previous Month"
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
+                            : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
+                        }`}
+                      >
+                        {isAr ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                      </button>
+                      {monthOffset !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setMonthOffset(0)}
+                          className={`px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer ${
+                            isDark
+                              ? 'bg-[#154938] border-[#cfa958]/45 text-[#f6dfa2]'
+                              : 'bg-[#efe4cc] border-[#a88233]/40 text-[#144333]'
+                          }`}
+                        >
+                          {ui.todayBadge}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMonthOffset((m) => m + 1)}
+                        aria-label="Next Month"
+                        className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
+                            : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
+                        }`}
+                      >
+                        {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center">
+                    {sixTimes.map((t) => (
+                      <div
+                        key={t.key}
+                        className={`rounded-xl border px-2 py-2 ${
+                          isDark
+                            ? 'bg-[#071F18] border-[#C8A24A]/25'
+                            : 'bg-white/85 border-[#C8A24A]/30'
+                        }`}
+                      >
+                        <div className="text-[10.5px] font-bold opacity-75">{t.label}</div>
+                        <div className="text-xs sm:text-sm font-extrabold tabular-nums mt-0.5">
+                          {t.time}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => setMonthOffset((m) => m + 1)}
-                aria-label="Next Month"
-                className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+
+              {/* Single-Open Collapsible Accordion Box (Starts Closed; 1 Open at a Time) */}
+              <div
+                className={`w-full rounded-2xl border overflow-hidden transition-colors ${
                   isDark
-                    ? 'bg-[#0b3025]/90 border-[#cfa958]/35 text-[#f0cf80] hover:bg-[#144435]'
-                    : 'bg-[#fcf8ee] border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
+                    ? 'bg-[#09261E]/90 border-[#C8A24A]/35 text-[#F4ECD8]'
+                    : 'bg-[#FAF6EC]/95 border-[#C8A24A]/45 text-[#123D2E]'
                 }`}
               >
-                {isAr ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {subView === 'seasons' ? (
-          <div className="max-w-5xl mx-auto w-full">
-            <HijriCalendarWorkspace />
-          </div>
-        ) : (
-          <div
-            className={`max-w-5xl mx-auto w-full rounded-2xl border overflow-hidden shadow-xl ${
-              isDark
-                ? 'bg-[#07241d]/92 border-[#cfa958]/45'
-                : 'bg-[#fffdf7]/95 border-[#a88233]/45'
-            }`}
-          >
-            {/* Zero-overflow responsive table: fits 100% cleanly on 360px phones with zero horizontal clipping */}
-            <div className="max-h-[65vh] overflow-y-auto overflow-x-hidden">
-              <table className="w-full table-fixed text-center border-collapse">
-                <thead className="sticky top-0 z-10">
-                  <tr
-                    className={`border-b text-[9.5px] sm:text-xs font-extrabold ${
-                      isDark
-                        ? 'bg-gradient-to-b from-[#164b3a] to-[#0f382b] border-[#dfb967]/45 text-[#f6dfa2]'
-                        : 'bg-[#164a38] border-[#a88233]/45 text-[#f8e7b7]'
-                    }`}
-                  >
-                    <th className="py-2 px-0.5 w-[7%] sm:w-[6%]">{ui.colIndex}</th>
-                    <th className="py-2 px-1 w-[17%] sm:w-[19%] text-start">{ui.colDay}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.fajr}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.sunrise}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.dhuhr}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.asr}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.maghrib}</th>
-                    <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.isha}</th>
-                  </tr>
-                </thead>
-                <tbody className="text-[10px] sm:text-xs">
-                  {rows.map((row, idx) => (
-                    <tr
-                      key={row.dayIndex}
-                      className={`border-b transition-colors ${
-                        row.isToday
-                          ? 'bg-gradient-to-l from-[#faecc0] via-[#e8c673] to-[#cfa144] border-[#fff1c2] text-[#0c2b21] font-extrabold'
-                          : idx % 2 === 0
-                          ? isDark
-                            ? 'bg-[#0a2d24]/80 border-[#cfa958]/15 text-[#ece4cf]'
-                            : 'bg-[#fffdf7] border-[#a88233]/15 text-[#143d2e]'
-                          : isDark
-                          ? 'bg-[#07231c]/85 border-[#cfa958]/15 text-[#ece4cf]'
-                          : 'bg-[#f6efdf]/75 border-[#a88233]/15 text-[#143d2e]'
-                      }`}
+                <div
+                  className={`divide-y ${
+                    isDark ? 'divide-[#C8A24A]/18' : 'divide-[#C8A24A]/20'
+                  }`}
+                >
+                  {/* 1. Full Monthly Timetable */}
+                  <div>
+                    <button
+                      type="button"
+                      aria-expanded={openSection === 'table'}
+                      onClick={() =>
+                        setOpenSection((prev) => (prev === 'table' ? null : 'table'))
+                      }
+                      className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
                     >
-                      <td className="py-1.5 px-0.5 font-extrabold tabular-nums">
-                        {toArabicDigits(String(row.dayIndex), isAr)}
-                      </td>
-                      <td className="py-1.5 px-1 text-start font-bold break-words leading-snug">
-                        <span className="sm:hidden">{row.weekdayShort}</span>
-                        <span className="hidden sm:inline">{row.weekdayLabel}</span>
-                        {row.isToday && (
-                          <span className="hidden sm:inline-block ms-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#0f3a2c] text-[#f7e2a4]">
-                            {ui.todayBadge}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums">
-                        <span className="sm:hidden">{stripMeridiem(row.fajr)}</span>
-                        <span className="hidden sm:inline">{row.fajr}</span>
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums opacity-90">
-                        <span className="sm:hidden">{stripMeridiem(row.sunrise)}</span>
-                        <span className="hidden sm:inline">{row.sunrise}</span>
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums font-semibold">
-                        <span className="sm:hidden">{stripMeridiem(row.dhuhr)}</span>
-                        <span className="hidden sm:inline">{row.dhuhr}</span>
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums">
-                        <span className="sm:hidden">{stripMeridiem(row.asr)}</span>
-                        <span className="hidden sm:inline">{row.asr}</span>
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums font-semibold">
-                        <span className="sm:hidden">{stripMeridiem(row.maghrib)}</span>
-                        <span className="hidden sm:inline">{row.maghrib}</span>
-                      </td>
-                      <td className="py-1.5 px-0.5 tabular-nums">
-                        <span className="sm:hidden">{stripMeridiem(row.isha)}</span>
-                        <span className="hidden sm:inline">{row.isha}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <CalendarDays className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                        <span className="truncate">{ui.timetableTabLabel}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-bold opacity-75 tabular-nums">
+                          {toArabicDigits(String(rows.length), isAr)} {isAr ? 'يوماً' : 'days'}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                            openSection === 'table' ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </span>
+                    </button>
+
+                    {openSection === 'table' && (
+                      <div className="px-2 sm:px-3 pb-3 pt-1">
+                        <div
+                          className={`w-full rounded-xl border overflow-hidden ${
+                            isDark
+                              ? 'bg-[#07241d]/92 border-[#cfa958]/35'
+                              : 'bg-[#fffdf7]/95 border-[#a88233]/35'
+                          }`}
+                        >
+                          {/* Zero-overflow responsive table with sticky thead */}
+                          <div className="max-h-[65vh] overflow-y-auto overflow-x-hidden">
+                            <table className="w-full table-fixed text-center border-collapse">
+                              <thead className="sticky top-0 z-10">
+                                <tr
+                                  className={`border-b text-[9.5px] sm:text-xs font-extrabold ${
+                                    isDark
+                                      ? 'bg-gradient-to-b from-[#164b3a] to-[#0f382b] border-[#dfb967]/45 text-[#f6dfa2]'
+                                      : 'bg-[#164a38] border-[#a88233]/45 text-[#f8e7b7]'
+                                  }`}
+                                >
+                                  <th className="py-2 px-0.5 w-[7%] sm:w-[6%]">{ui.colIndex}</th>
+                                  <th className="py-2 px-1 w-[17%] sm:w-[19%] text-start">{ui.colDay}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.fajr}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.sunrise}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.dhuhr}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.asr}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.maghrib}</th>
+                                  <th className="py-2 px-0.5 w-[12.6%]">{ui.prayers6.isha}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="text-[10px] sm:text-xs">
+                                {rows.map((row, idx) => (
+                                  <tr
+                                    key={row.dayIndex}
+                                    className={`border-b transition-colors ${
+                                      row.isToday
+                                        ? 'bg-gradient-to-l from-[#faecc0] via-[#e8c673] to-[#cfa144] border-[#fff1c2] text-[#0c2b21] font-extrabold'
+                                        : idx % 2 === 0
+                                        ? isDark
+                                          ? 'bg-[#0a2d24]/80 border-[#cfa958]/15 text-[#ece4cf]'
+                                          : 'bg-[#fffdf7] border-[#a88233]/15 text-[#143d2e]'
+                                        : isDark
+                                        ? 'bg-[#07231c]/85 border-[#cfa958]/15 text-[#ece4cf]'
+                                        : 'bg-[#f6efdf]/75 border-[#a88233]/15 text-[#143d2e]'
+                                    }`}
+                                  >
+                                    <td className="py-1.5 px-0.5 font-extrabold tabular-nums">
+                                      {toArabicDigits(String(row.dayIndex), isAr)}
+                                    </td>
+                                    <td className="py-1.5 px-1 text-start font-bold break-words leading-snug">
+                                      <span className="sm:hidden">{row.weekdayShort}</span>
+                                      <span className="hidden sm:inline">{row.weekdayLabel}</span>
+                                      {row.isToday && (
+                                        <span className="hidden sm:inline-block ms-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#0f3a2c] text-[#f7e2a4]">
+                                          {ui.todayBadge}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums">
+                                      <span className="sm:hidden">{stripMeridiem(row.fajr)}</span>
+                                      <span className="hidden sm:inline">{row.fajr}</span>
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums opacity-90">
+                                      <span className="sm:hidden">{stripMeridiem(row.sunrise)}</span>
+                                      <span className="hidden sm:inline">{row.sunrise}</span>
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums font-semibold">
+                                      <span className="sm:hidden">{stripMeridiem(row.dhuhr)}</span>
+                                      <span className="hidden sm:inline">{row.dhuhr}</span>
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums">
+                                      <span className="sm:hidden">{stripMeridiem(row.asr)}</span>
+                                      <span className="hidden sm:inline">{row.asr}</span>
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums font-semibold">
+                                      <span className="sm:hidden">{stripMeridiem(row.maghrib)}</span>
+                                      <span className="hidden sm:inline">{row.maghrib}</span>
+                                    </td>
+                                    <td className="py-1.5 px-0.5 tabular-nums">
+                                      <span className="sm:hidden">{stripMeridiem(row.isha)}</span>
+                                      <span className="hidden sm:inline">{row.isha}</span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Sacred Seasons & Hijri Calendar */}
+                  <div>
+                    <button
+                      type="button"
+                      aria-expanded={openSection === 'seasons'}
+                      onClick={() =>
+                        setOpenSection((prev) => (prev === 'seasons' ? null : 'seasons'))
+                      }
+                      className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Moon className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                        <span className="truncate">{ui.seasonsTabLabel}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-bold opacity-75">
+                          {isAr ? 'التقويم الهجري' : 'Hijri Calendar'}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                            openSection === 'seasons' ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </span>
+                    </button>
+
+                    {openSection === 'seasons' && (
+                      <div className="px-3 pb-3 pt-1">
+                        <HijriCalendarWorkspace />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </WorshipSanctuaryShell>
 
       <WorshipCitySettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />

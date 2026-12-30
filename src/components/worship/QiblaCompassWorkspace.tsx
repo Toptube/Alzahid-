@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Compass,
   LocateFixed,
   Map as MapIcon,
@@ -1428,6 +1429,8 @@ export const QiblaCompassWorkspace: React.FC = () => {
   const distanceDisplay = toArabicDigits(qibla.distanceKm.toLocaleString('en-US'), isAr);
   const directionLabel = copy.directions8[qibla.dirIndex] || copy.directions8[0];
 
+  const [openDetail, setOpenDetail] = useState<'location' | 'calibration' | null>(null);
+
   return (
     <>
       <WorshipSanctuaryShell
@@ -1437,85 +1440,6 @@ export const QiblaCompassWorkspace: React.FC = () => {
         onOpenSettings={() => setSettingsOpen(true)}
       >
         <div className="w-full max-w-3xl mx-auto flex-1 min-h-0 flex flex-col gap-2">
-          {/* Top Compact Location & True-North Bearing Bar */}
-          <div
-            className={`shrink-0 w-full rounded-2xl border overflow-hidden grid grid-cols-2 shadow-md ${
-              isDark ? 'border-[#cfa958]/45 bg-[#0a2d23]/92' : 'border-[#a88233]/45 bg-[#fcf8ee]'
-            }`}
-          >
-            {/* Location Half — Coordinates-only (GPS or Map Pin; no manual city/governorate override) */}
-            <div className="px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-1.5 min-w-0 border-e border-[#cfa958]/25">
-              <div className="flex items-center gap-1.5 min-w-0 text-start">
-                <MapPin className="w-4 h-4 text-[#d6ae55] shrink-0" />
-                <div className="min-w-0 leading-tight">
-                  <div className="text-[10px] font-bold opacity-75 flex flex-wrap items-center gap-1">
-                    <span>{copy.yourLocation}</span>
-                    {loc.customGps?.source === 'gps' && !isInaccurateForQibla && (
-                      <span className="text-emerald-400 font-extrabold">
-                        • GPS
-                        {loc.customGps.accuracyMeters
-                          ? ` ±${toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}${isAr ? 'م' : 'm'}`
-                          : ''}
-                      </span>
-                    )}
-                    {isInaccurateForQibla && weakAccuracyMeters && (
-                      <span className="text-amber-400 font-extrabold">
-                        • {isAr
-                          ? `دقة الموقع ضعيفة (±${toArabicDigits(String(weakAccuracyMeters), true)}م)`
-                          : `Weak GPS (±${weakAccuracyMeters}m)`}
-                      </span>
-                    )}
-                    {loc.customGps?.source === 'manual' && (
-                      <span className="text-[#e6c26e] font-extrabold">
-                        • {isAr ? 'من الخريطة' : 'Pin'}
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    dir="auto"
-                    className="text-xs sm:text-sm font-extrabold leading-snug break-words"
-                  >
-                    {isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
-                  </div>
-                  <div className="text-[9.5px] font-mono opacity-60 tabular-nums" dir="ltr">
-                    {ctx.lat.toFixed(4)}°, {ctx.lng.toFixed(4)}°
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleQuickGps()}
-                disabled={gpsBusy}
-                title={copy.detectGps}
-                aria-label={copy.detectGps}
-                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 ${
-                  isDark
-                    ? 'bg-[#174d3b] text-[#f8e4a8] border border-[#e6c26e]/40'
-                    : 'bg-[#164a38] text-[#faf3de]'
-                }`}
-              >
-                <LocateFixed className={`w-3.5 h-3.5 ${gpsBusy ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
-
-            {/* True North Bearing & Distance Half */}
-            <div className="px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
-              <div className="min-w-0 leading-tight">
-                <div className="text-[10px] font-bold opacity-70">
-                  {copy.distanceLabel}: {distanceDisplay} {copy.kmUnit}
-                </div>
-                <div className="text-xs sm:text-sm font-extrabold tabular-nums text-[#e6c26e]">
-                  {isInaccurateForQibla
-                    ? isAr
-                      ? 'بانتظار GPS دقيق'
-                      : 'Waiting for accurate GPS'
-                    : `${bearingDisplay} • ${directionLabel}`}
-                </div>
-              </div>
-              <Navigation className="w-4 h-4 text-[#e6c26e] shrink-0" />
-            </div>
-          </div>
-
           {/* Weak GPS Accuracy Banner (> 100m) — blocks showing inaccurate Qibla */}
           {isInaccurateForQibla && (
             <div
@@ -1909,64 +1833,6 @@ export const QiblaCompassWorkspace: React.FC = () => {
                   </text>
                 </svg>
               </div>
-
-              {/* Helpful Guidance + Sensor Reactivation + Quick Action to Open Satellite Map */}
-              <div className="w-full flex flex-col items-center gap-2">
-                <p className="text-[11px] sm:text-xs leading-snug text-center opacity-85 px-2 max-w-md">
-                  {hasLiveSensor
-                    ? needsCalibration
-                      ? isAr
-                        ? 'حرّك الموبايل في شكل ٨ لمعايرة البوصلة'
-                        : 'Move phone in a Figure-8 to calibrate compass'
-                      : copy.calibrateHint
-                    : platformMode === 'ios_denied' || platformMode === 'sensor_denied'
-                    ? copy.iosDeniedMsg
-                    : (isEmbeddedIframe && (sensorWaitingTimedOut || sensorErrorHint))
-                    ? isAr
-                      ? 'متصفح المعاينة المضمّنة يمنع مستشعر البوصلة المغناطيسي — افتح رابط التطبيق مباشرة في Chrome أو Safari أو ثبّته كتطبيق PWA لعمل الحساسات الحية، أو افتح «الخريطة» الآن لمطابقة القبلة بالمباني بدقة ١٠٠٪.'
-                      : 'Embedded preview frames restrict the magnetic compass sensor — open the app directly in Chrome/Safari or install as PWA for live sensors, or use the Map tab now for 100% accuracy.'
-                    : gotRelativeOnlySensor
-                    ? isAr
-                      ? 'الحساس المطلق غير متاح — الاتجاه غير مضمون. استخدم تبويب «الخريطة» لمطابقة خط القبلة بالمباني والشوارع.'
-                      : 'Absolute sensor unavailable — heading not guaranteed. Use the Map tab to align Qibla with nearby buildings.'
-                    : sensorWaitingTimedOut
-                    ? isLikelyMobileDevice()
-                      ? copy.noAbsoluteSensorMsg
-                      : copy.desktopModeMsg
-                    : isAr
-                    ? 'جاري قراءة مستشعر البوصلة المغناطيسي — حرّك الموبايل في شكل ٨ لمعايرة البوصلة...'
-                    : 'Reading magnetic compass sensor — move phone in a Figure-8 to calibrate...'}
-                </p>
-
-                {!hasLiveSensor && (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleRequestOrReactivateCompass()}
-                      className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        isDark
-                          ? 'bg-[#0c3126] border-[#d6ae55]/55 text-[#fae5a7] hover:bg-[#144435]'
-                          : 'bg-[#f4e9cf] border-[#a88233]/55 text-[#143d2e] hover:bg-[#e8d7b2]'
-                      }`}
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'فعّل الحساس' : 'Enable Sensor'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveView('map')}
-                      className={`px-4 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        isDark
-                          ? 'bg-[#174d3b] border-[#f0cf80]/60 text-[#fef3d1] hover:bg-[#1e604a]'
-                          : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
-                      }`}
-                    >
-                      <MapIcon className="w-3.5 h-3.5" />
-                      <span>{copy.openMapToAlign}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -2079,6 +1945,234 @@ export const QiblaCompassWorkspace: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Single-Open Collapsible Details Accordion (Starts Closed; 1 Open at a Time) */}
+          <div
+            className={`shrink-0 w-full rounded-2xl border overflow-hidden transition-colors ${
+              isDark
+                ? 'bg-[#09261E]/90 border-[#C8A24A]/35 text-[#F4ECD8]'
+                : 'bg-[#FAF6EC]/95 border-[#C8A24A]/45 text-[#123D2E]'
+            }`}
+          >
+            <div
+              className={`divide-y ${
+                isDark ? 'divide-[#C8A24A]/18' : 'divide-[#C8A24A]/20'
+              }`}
+            >
+              {/* 1. Location, Coordinates & True-North Bearing */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={openDetail === 'location'}
+                  onClick={() =>
+                    setOpenDetail((prev) => (prev === 'location' ? null : 'location'))
+                  }
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="truncate">
+                      {isAr ? 'الموقع وإحداثيات القبلة' : 'Location & Qibla Bearing'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-bold opacity-75 tabular-nums">
+                      {isInaccurateForQibla
+                        ? isAr
+                          ? 'بانتظار GPS'
+                          : 'Waiting GPS'
+                        : `${bearingDisplay} · ${distanceDisplay} ${copy.kmUnit}`}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                        openDetail === 'location' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {openDetail === 'location' && (
+                  <div className="px-3 pb-3 pt-1">
+                    <div
+                      className={`w-full rounded-xl border overflow-hidden grid grid-cols-1 sm:grid-cols-2 ${
+                        isDark
+                          ? 'border-[#C8A24A]/30 bg-[#071F18]'
+                          : 'border-[#C8A24A]/35 bg-white/85'
+                      }`}
+                    >
+                      <div className="px-3 py-2.5 flex items-center justify-between gap-2 min-w-0 border-b sm:border-b-0 sm:border-e border-[#cfa958]/20">
+                        <div className="flex items-center gap-2 min-w-0 text-start">
+                          <MapPin className="w-4 h-4 text-[#d6ae55] shrink-0" />
+                          <div className="min-w-0 leading-tight">
+                            <div className="text-[10px] font-bold opacity-75 flex flex-wrap items-center gap-1">
+                              <span>{copy.yourLocation}</span>
+                              {loc.customGps?.source === 'gps' && !isInaccurateForQibla && (
+                                <span className="text-emerald-400 font-extrabold">
+                                  • GPS
+                                  {loc.customGps.accuracyMeters
+                                    ? ` ±${toArabicDigits(String(loc.customGps.accuracyMeters), isAr)}${isAr ? 'م' : 'm'}`
+                                    : ''}
+                                </span>
+                              )}
+                              {isInaccurateForQibla && weakAccuracyMeters && (
+                                <span className="text-amber-400 font-extrabold">
+                                  • {isAr
+                                    ? `دقة الموقع ضعيفة (±${toArabicDigits(String(weakAccuracyMeters), true)}م)`
+                                    : `Weak GPS (±${weakAccuracyMeters}m)`}
+                                </span>
+                              )}
+                              {loc.customGps?.source === 'manual' && (
+                                <span className="text-[#e6c26e] font-extrabold">
+                                  • {isAr ? 'من الخريطة' : 'Pin'}
+                                </span>
+                              )}
+                            </div>
+                            <div
+                              dir="auto"
+                              className="text-xs sm:text-sm font-extrabold leading-snug break-words"
+                            >
+                              {isAr ? ctx.cityLabelAr : ctx.cityLabelEn}
+                            </div>
+                            <div className="text-[9.5px] font-mono opacity-60 tabular-nums" dir="ltr">
+                              {ctx.lat.toFixed(4)}°, {ctx.lng.toFixed(4)}°
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickGps()}
+                          disabled={gpsBusy}
+                          title={copy.detectGps}
+                          aria-label={copy.detectGps}
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 ${
+                            isDark
+                              ? 'bg-[#174d3b] text-[#f8e4a8] border border-[#e6c26e]/40'
+                              : 'bg-[#164a38] text-[#faf3de]'
+                          }`}
+                        >
+                          <LocateFixed className={`w-3.5 h-3.5 ${gpsBusy ? 'animate-spin' : ''}`} />
+                        </button>
+                      </div>
+
+                      <div className="px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                        <div className="min-w-0 leading-tight">
+                          <div className="text-[10px] font-bold opacity-70">
+                            {copy.distanceLabel}: {distanceDisplay} {copy.kmUnit}
+                          </div>
+                          <div className="text-xs sm:text-sm font-extrabold tabular-nums text-[#e6c26e]">
+                            {isInaccurateForQibla
+                              ? isAr
+                                ? 'بانتظار GPS دقيق'
+                                : 'Waiting for accurate GPS'
+                              : `${bearingDisplay} • ${directionLabel}`}
+                          </div>
+                        </div>
+                        <Navigation className="w-4 h-4 text-[#e6c26e] shrink-0" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Sensor Calibration & Compass Guidance */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={openDetail === 'calibration'}
+                  onClick={() =>
+                    setOpenDetail((prev) => (prev === 'calibration' ? null : 'calibration'))
+                  }
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Compass className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="truncate">
+                      {isAr ? 'المعايرة وتنشيط الحساس' : 'Calibration & Sensor Guide'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-bold opacity-75">
+                      {hasLiveSensor
+                        ? needsCalibration
+                          ? isAr
+                            ? 'يحتاج معايرة'
+                            : 'Calibrate'
+                          : isAr
+                          ? 'نشط'
+                          : 'Active'
+                        : isAr
+                        ? 'دليل الحساس'
+                        : 'Sensor'}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                        openDetail === 'calibration' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {openDetail === 'calibration' && (
+                  <div className="px-3.5 pb-3.5 pt-1 flex flex-col items-center gap-2.5">
+                    <p className="text-[11px] sm:text-xs leading-relaxed text-center opacity-85 max-w-md">
+                      {hasLiveSensor
+                        ? needsCalibration
+                          ? isAr
+                            ? 'حرّك الموبايل في شكل ٨ لمعايرة البوصلة'
+                            : 'Move phone in a Figure-8 to calibrate compass'
+                          : copy.calibrateHint
+                        : platformMode === 'ios_denied' || platformMode === 'sensor_denied'
+                        ? copy.iosDeniedMsg
+                        : isEmbeddedIframe && (sensorWaitingTimedOut || sensorErrorHint)
+                        ? isAr
+                          ? 'متصفح المعاينة المضمّنة يمنع مستشعر البوصلة المغناطيسي — افتح رابط التطبيق مباشرة في Chrome أو Safari أو ثبّته كتطبيق PWA لعمل الحساسات الحية، أو افتح «الخريطة» الآن لمطابقة القبلة بالمباني بدقة ١٠٠٪.'
+                          : 'Embedded preview frames restrict the magnetic compass sensor — open the app directly in Chrome/Safari or install as PWA for live sensors, or use the Map tab now for 100% accuracy.'
+                        : gotRelativeOnlySensor
+                        ? isAr
+                          ? 'الحساس المطلق غير متاح — الاتجاه غير مضمون. استخدم تبويب «الخريطة» لمطابقة خط القبلة بالمباني والشوارع.'
+                          : 'Absolute sensor unavailable — heading not guaranteed. Use the Map tab to align Qibla with nearby buildings.'
+                        : sensorWaitingTimedOut
+                        ? isLikelyMobileDevice()
+                          ? copy.noAbsoluteSensorMsg
+                          : copy.desktopModeMsg
+                        : isAr
+                        ? 'جاري قراءة مستشعر البوصلة المغناطيسي — حرّك الموبايل في شكل ٨ لمعايرة البوصلة...'
+                        : 'Reading magnetic compass sensor — move phone in a Figure-8 to calibrate...'}
+                    </p>
+
+                    {!hasLiveSensor && (
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleRequestOrReactivateCompass()}
+                          className={`px-3.5 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            isDark
+                              ? 'bg-[#0c3126] border-[#d6ae55]/55 text-[#fae5a7] hover:bg-[#144435]'
+                              : 'bg-[#f4e9cf] border-[#a88233]/55 text-[#143d2e] hover:bg-[#e8d7b2]'
+                          }`}
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'فعّل الحساس' : 'Enable Sensor'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveView('map')}
+                          className={`px-4 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            isDark
+                              ? 'bg-[#174d3b] border-[#f0cf80]/60 text-[#fef3d1] hover:bg-[#1e604a]'
+                              : 'bg-[#164a38] border-[#164a38] text-[#faf3de] hover:bg-[#1e5e48]'
+                          }`}
+                        >
+                          <MapIcon className="w-3.5 h-3.5" />
+                          <span>{copy.openMapToAlign}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </WorshipSanctuaryShell>
 

@@ -5,8 +5,8 @@ import {
   CalendarDays,
   Check,
   Moon,
+  MoonStar,
   Palette,
-  Star,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { WORKSPACE_LOCALES } from '../../i18n/workspaceLocales';
@@ -229,7 +229,7 @@ export const HijriCalendarWorkspace: React.FC<HijriCalendarWorkspaceProps> = ({
                 {isExpanded ? (
                   <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
                     <div className="text-[11px] font-bold text-[var(--text-primary)] inline-flex items-center gap-1">
-                      <Star className="w-3 h-3 text-[var(--accent-secondary)]" />
+                      <MoonStar className="w-3 h-3 text-[var(--accent-secondary)]" />
                       <span>{isAr ? 'أبرز الأعمال المستحبة:' : 'Recommended Deeds:'}</span>
                     </div>
                     <ul className="space-y-1 text-xs text-[var(--text-secondary)] list-disc ps-4">

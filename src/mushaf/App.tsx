@@ -3334,12 +3334,12 @@ export default function App({
         {/* Respectful About & Dedication Modal */}
         {aboutOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 overflow-hidden"
             onClick={() => setAboutOpen(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-2xl border p-6 shadow-2xl"
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden"
               style={{
                 backgroundColor: theme.surfaceBg,
                 borderColor: theme.goldAccent,
@@ -3347,7 +3347,7 @@ export default function App({
               }}
             >
               <div
-                className="flex items-center justify-between pb-3 mb-4 border-b"
+                className="shrink-0 flex items-center justify-between px-6 pt-5 pb-3 border-b"
                 style={{ borderColor: theme.surfaceBorder }}
               >
                 <h2 className="text-lg font-bold" style={{ color: theme.accent }}>
@@ -3356,14 +3356,14 @@ export default function App({
                 <button
                   type="button"
                   onClick={() => setAboutOpen(false)}
-                  className="p-1.5 rounded-full border cursor-pointer"
+                  className="p-1.5 rounded-full border cursor-pointer shrink-0"
                   style={{ borderColor: theme.surfaceBorder, color: theme.uiText }}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="space-y-3 text-sm leading-7">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-3 text-sm leading-7">
                 <p>
                   واجهة قرآنية مجانية بالكامل لوجه الله تعالى ضمن{' '}
                   <strong>موسوعة الزاهد</strong>، تمنح القارئ تجربة مصحف حقيقي

@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
+  ChevronDown,
   Copy,
+  MoonStar,
   Share2,
-  Star,
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -20,6 +21,11 @@ import { WorshipCitySettingsModal, WorshipSanctuaryShell } from './WorshipSanctu
 
 type FilterTab = 'all' | SavedWorshipCategory;
 
+function toArabicCount(n: number, isAr: boolean): string {
+  const s = String(n);
+  return isAr ? s.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : s;
+}
+
 export const WorshipSavedWorkspace: React.FC = () => {
   const { locale, theme } = useApp();
   const isAr = locale === 'ar';
@@ -27,6 +33,7 @@ export const WorshipSavedWorkspace: React.FC = () => {
   const ui = WORSHIP_SUITE_I18N[locale] || WORSHIP_SUITE_I18N.en;
 
   const [filter, setFilter] = useState<FilterTab>('all');
+  const [openCategory, setOpenCategory] = useState<SavedWorshipCategory | null>(null);
   const [items, setItems] = useState<SavedWorshipItem[]>(() => loadSavedWorshipItems());
   const [toast, setToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -82,11 +89,11 @@ export const WorshipSavedWorkspace: React.FC = () => {
   const categoryIcon = (cat: SavedWorshipCategory) => {
     switch (cat) {
       case 'adhkar':
-        return <Sun className="w-4 h-4" />;
+        return <Sun className="w-4 h-4 text-[#C8A24A]" />;
       case 'duas':
-        return <BookOpen className="w-4 h-4" />;
+        return <BookOpen className="w-4 h-4 text-[#C8A24A]" />;
       case 'tasbih':
-        return <Star className="w-4 h-4" />;
+        return <MoonStar className="w-4 h-4 text-[#C8A24A]" />;
     }
   };
 
@@ -109,6 +116,21 @@ export const WorshipSavedWorkspace: React.FC = () => {
     },
   ];
 
+  const categoryGroups = useMemo(() => {
+    const order: Array<{ id: SavedWorshipCategory; label: string }> = [
+      { id: 'adhkar', label: ui.savedFilters.adhkar },
+      { id: 'duas', label: ui.savedFilters.duas },
+      { id: 'tasbih', label: ui.savedFilters.tasbih },
+    ];
+    return order
+      .filter((g) => filter === 'all' || filter === g.id)
+      .map((g) => ({
+        ...g,
+        items: filtered.filter((i) => i.category === g.id),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [filtered, filter, ui.savedFilters]);
+
   return (
     <>
       <WorshipSanctuaryShell
@@ -123,7 +145,7 @@ export const WorshipSavedWorkspace: React.FC = () => {
             </div>
           )}
 
-          {/* 4 Filter Pills in ONE single row matching المحفوظات.jpg */}
+          {/* 4 Filter Pills in ONE single row */}
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
             {filterTabs.map((tab) => {
               const active = filter === tab.id;
@@ -131,7 +153,14 @@ export const WorshipSavedWorkspace: React.FC = () => {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setFilter(tab.id)}
+                  onClick={() => {
+                    setFilter(tab.id);
+                    if (tab.id === 'all') {
+                      setOpenCategory(null);
+                    } else {
+                      setOpenCategory(tab.id);
+                    }
+                  }}
                   className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                     active
                       ? isDark
@@ -143,12 +172,15 @@ export const WorshipSavedWorkspace: React.FC = () => {
                   }`}
                 >
                   <span className="break-words leading-snug">{tab.label}</span>
+                  <span className="text-[10px] opacity-75 tabular-nums">
+                    {toArabicCount(tab.count, isAr)}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Saved Cards List */}
+          {/* Saved Categories — Single-Open Collapsible Accordion (Starts Closed) */}
           {filtered.length === 0 ? (
             <div
               className={`rounded-2xl border p-8 text-center space-y-2 ${
@@ -161,99 +193,146 @@ export const WorshipSavedWorkspace: React.FC = () => {
               <p className="text-xs sm:text-sm font-bold">{ui.emptySavedText}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:gap-2.5">
-              {filtered.map((item) => (
-                <article
-                  key={item.id}
-                  className={`rounded-2xl border p-3.5 sm:p-4 space-y-2 transition-all shadow-md ${
-                    isDark
-                      ? 'bg-gradient-to-b from-[#0f3b2e]/95 to-[#09271f]/95 border-[#cfa958]/45 text-[#f4ecd8]'
-                      : 'bg-gradient-to-b from-[#fffdf7] to-[#f5ead2] border-[#b48931]/45 text-[#123d2e]'
-                  }`}
-                >
-                  {/* Card Top Row: Category Badge + Actions */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-extrabold ${
-                        isDark
-                          ? 'bg-[#174d3c] border-[#e8c673]/45 text-[#f6dfa2]'
-                          : 'bg-[#efe4cc] border-[#a88233]/40 text-[#144333]'
-                      }`}
-                    >
-                      {categoryIcon(item.category)}
-                      <span>{isAr ? item.categoryLabelAr : item.categoryLabelEn}</span>
+            <div
+              className={`rounded-2xl border overflow-hidden transition-colors ${
+                isDark
+                  ? 'bg-[#09261E]/90 border-[#C8A24A]/35 text-[#f4ecd8]'
+                  : 'bg-[#FAF6EC]/95 border-[#C8A24A]/45 text-[#123d2e]'
+              }`}
+            >
+              <div
+                className={`divide-y ${
+                  isDark ? 'divide-[#C8A24A]/18' : 'divide-[#C8A24A]/20'
+                }`}
+              >
+                {categoryGroups.map((group) => {
+                  const isOpen = openCategory === group.id;
+                  return (
+                    <div key={group.id}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() =>
+                          setOpenCategory((prev) => (prev === group.id ? null : group.id))
+                        }
+                        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          {categoryIcon(group.id)}
+                          <span className="truncate">{group.label}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] font-bold opacity-75 tabular-nums">
+                            {toArabicCount(group.items.length, isAr)}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </span>
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-3 pb-3 pt-1 space-y-2">
+                          {group.items.map((item) => (
+                            <article
+                              key={item.id}
+                              className={`rounded-2xl border p-3.5 sm:p-4 space-y-2 transition-all shadow-sm ${
+                                isDark
+                                  ? 'bg-[#071F18] border-[#C8A24A]/30 text-[#f4ecd8]'
+                                  : 'bg-white/90 border-[#C8A24A]/35 text-[#123d2e]'
+                              }`}
+                            >
+                              {/* Card Top Row: Category Badge + Actions */}
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div
+                                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-xs font-extrabold ${
+                                    isDark
+                                      ? 'bg-[#174d3c] border-[#e8c673]/45 text-[#f6dfa2]'
+                                      : 'bg-[#efe4cc] border-[#a88233]/40 text-[#144333]'
+                                  }`}
+                                >
+                                  {categoryIcon(item.category)}
+                                  <span>{isAr ? item.categoryLabelAr : item.categoryLabelEn}</span>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <SpeakArabicButton id={`saved-${item.id}`} textAr={item.textAr} compact />
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCopy(item)}
+                                    aria-label="Copy"
+                                    className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                                      isDark
+                                        ? 'bg-[#124133] border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#1a5543]'
+                                        : 'bg-white border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
+                                    }`}
+                                  >
+                                    <Copy className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleShare(item)}
+                                    aria-label="Share"
+                                    className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                                      isDark
+                                        ? 'bg-[#124133] border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#1a5543]'
+                                        : 'bg-white border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
+                                    }`}
+                                  >
+                                    <Share2 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemove(item.id)}
+                                    aria-label="Remove bookmark"
+                                    title={ui.removedToast}
+                                    className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                                      isDark
+                                        ? 'bg-[#e8c673] border-[#fff0bd] text-[#0c2b21] hover:brightness-105'
+                                        : 'bg-[#164a38] border-[#164a38] text-[#f6dfa2]'
+                                    }`}
+                                  >
+                                    <Bookmark className="w-4 h-4 fill-current" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Arabic Text + Optional Localized Translation */}
+                              <p
+                                dir="rtl"
+                                className={`font-editorial text-lg sm:text-2xl font-bold leading-[1.95] ${
+                                  isDark ? 'text-[#fff9ea]' : 'text-[#10382a]'
+                                }`}
+                              >
+                                {item.textAr}
+                              </p>
+                              {!isAr && item.textEn && (
+                                <p className="text-sm opacity-85 leading-relaxed">{item.textEn}</p>
+                              )}
+
+                              {/* Footer Metadata: Source & Hijri Saved Date */}
+                              <div
+                                className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${
+                                  isDark
+                                    ? 'border-[#cfa958]/20 text-[#d8cca8]'
+                                    : 'border-[#a88233]/20 text-[#3c6052]'
+                                }`}
+                              >
+                                <span>{isAr ? item.sourceAr || '' : item.sourceEn || item.sourceAr || ''}</span>
+                                <span>
+                                  {ui.savedOnPrefix}: {item.savedHijriAr}
+                                </span>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <SpeakArabicButton id={`saved-${item.id}`} textAr={item.textAr} compact />
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(item)}
-                        aria-label="Copy"
-                        className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-[#124133] border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#1a5543]'
-                            : 'bg-white border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
-                        }`}
-                      >
-                        <Copy className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleShare(item)}
-                        aria-label="Share"
-                        className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-[#124133] border-[#cfa958]/35 text-[#ebd08e] hover:bg-[#1a5543]'
-                            : 'bg-white border-[#a88233]/35 text-[#144333] hover:bg-[#efe4cc]'
-                        }`}
-                      >
-                        <Share2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemove(item.id)}
-                        aria-label="Remove bookmark"
-                        title={ui.removedToast}
-                        className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                          isDark
-                            ? 'bg-[#e8c673] border-[#fff0bd] text-[#0c2b21] hover:brightness-105'
-                            : 'bg-[#164a38] border-[#164a38] text-[#f6dfa2]'
-                        }`}
-                      >
-                        <Bookmark className="w-4 h-4 fill-current" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Arabic Text + Optional Localized Translation */}
-                  <p
-                    dir="rtl"
-                    className={`font-editorial text-lg sm:text-2xl font-bold leading-[1.95] ${
-                      isDark ? 'text-[#fff9ea]' : 'text-[#10382a]'
-                    }`}
-                  >
-                    {item.textAr}
-                  </p>
-                  {!isAr && item.textEn && (
-                    <p className="text-sm opacity-85 leading-relaxed">{item.textEn}</p>
-                  )}
-
-                  {/* Footer Metadata: Source & Hijri Saved Date */}
-                  <div
-                    className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${
-                      isDark
-                        ? 'border-[#cfa958]/20 text-[#d8cca8]'
-                        : 'border-[#a88233]/20 text-[#3c6052]'
-                    }`}
-                  >
-                    <span>{isAr ? item.sourceAr || '' : item.sourceEn || item.sourceAr || ''}</span>
-                    <span>
-                      {ui.savedOnPrefix}: {item.savedHijriAr}
-                    </span>
-                  </div>
-                </article>
-              ))}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

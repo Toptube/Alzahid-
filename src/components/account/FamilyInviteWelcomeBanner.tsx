@@ -228,70 +228,74 @@ export const FamilyInviteWelcomeBanner: React.FC = () => {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden"
           >
-            <div className="w-full max-w-lg rounded-3xl border-2 border-[var(--accent-gold)] bg-[var(--bg-surface)] shadow-2xl p-6 sm:p-8 space-y-5 relative">
-              <button
-                type="button"
-                onClick={handleDismissInvite}
-                aria-label={copy.later}
-                className="absolute top-4 end-4 min-w-[36px] min-h-[36px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shadow-md">
-                {pendingInvite.tier === 'kids' ? (
-                  <Baby className="w-8 h-8" />
-                ) : (
-                  <Heart className="w-8 h-8" />
-                )}
-              </div>
-
-              <div className="text-center space-y-2.5">
-                <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
-                  {greeting.title}
-                </h2>
-                <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
-                  {greeting.body}
-                </p>
-              </div>
-
-              {pendingInvite.tier !== 'adult' && pendingInvite.slugs.length > 0 && (
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
-                    <ShieldCheck className="w-4 h-4 text-[var(--status-approved)]" />
-                    <span>{copy.sectionsReady}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {pendingInvite.slugs.slice(0, 8).map((slug) => (
-                      <span
-                        key={slug}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1"
-                      >
-                        <BookOpen className="w-3 h-3 text-[var(--accent-secondary)]" />
-                        <span>{getEncTitle(slug)}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={handleAcceptInvite}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-sm sm:text-base font-bold cursor-pointer hover:opacity-95 transition-opacity"
-                >
-                  {greeting.cta}
-                </button>
+            <div className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl border-2 border-[var(--accent-gold)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
+              <div className="shrink-0 flex items-center justify-end px-4 pt-3 pb-1">
                 <button
                   type="button"
                   onClick={handleDismissInvite}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-2xl border border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
+                  aria-label={copy.later}
+                  className="min-w-[36px] min-h-[36px] rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
                 >
-                  {copy.later}
+                  <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-8 pb-6 sm:pb-8 pt-1 space-y-5">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-gold)] flex items-center justify-center shadow-md">
+                  {pendingInvite.tier === 'kids' ? (
+                    <Baby className="w-8 h-8" />
+                  ) : (
+                    <Heart className="w-8 h-8" />
+                  )}
+                </div>
+
+                <div className="text-center space-y-2.5">
+                  <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[var(--zahed-petrol)] dark:text-[var(--zahed-ivory)] leading-snug">
+                    {greeting.title}
+                  </h2>
+                  <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+                    {greeting.body}
+                  </p>
+                </div>
+
+                {pendingInvite.tier !== 'adult' && pendingInvite.slugs.length > 0 && (
+                  <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
+                      <ShieldCheck className="w-4 h-4 text-[var(--status-approved)]" />
+                      <span>{copy.sectionsReady}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {pendingInvite.slugs.slice(0, 8).map((slug) => (
+                        <span
+                          key={slug}
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1"
+                        >
+                          <BookOpen className="w-3 h-3 text-[var(--accent-secondary)]" />
+                          <span>{getEncTitle(slug)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAcceptInvite}
+                    className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)] text-sm sm:text-base font-bold cursor-pointer hover:opacity-95 transition-opacity"
+                  >
+                    {greeting.cta}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissInvite}
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-2xl border border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
+                  >
+                    {copy.later}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -3311,9 +3311,9 @@ export const FloatingQuickDock: React.FC = () => {
               <div
                 role="region"
                 aria-label={isAr ? 'عداد الزاهد' : 'Al-Zahid Counter'}
-                className="pointer-events-auto relative w-full max-w-[326px] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)] p-3 space-y-2.5"
+                className="pointer-events-auto relative w-full max-w-[326px] max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden rounded-2xl border-2 border-[#d4af37]/80 bg-[linear-gradient(160deg,#0f3b32_0%,#082722_65%,#061816_100%)] text-[#faf6ee] shadow-[0_20px_48px_rgba(0,0,0,0.5)]"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-3 pb-2 border-b border-[#d4af37]/25">
                   <span className="text-xs font-extrabold text-[#f2d68a]">
                     {isAr ? 'عداد الزاهد' : 'Al-Zahid Counter'}
                   </span>
@@ -3348,6 +3348,7 @@ export const FloatingQuickDock: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="flex-1 min-h-0 overflow-y-auto p-3 pt-2.5 space-y-2.5">
                 {/* Wird | Challenge Switcher (matches full Tasbih page & native Android) */}
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-0.5 border border-[#d4af37]/30">
                   <button
@@ -4158,6 +4159,7 @@ export const FloatingQuickDock: React.FC = () => {
                       </button>
                     </>
                   )}
+                </div>
                 </div>
               </div>
             );

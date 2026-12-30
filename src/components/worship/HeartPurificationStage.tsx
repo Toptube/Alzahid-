@@ -548,7 +548,7 @@ export const IstighfarFormulaModal: React.FC<{
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-start justify-center pt-12 sm:pt-20 pb-6 px-3 sm:px-4 overflow-y-auto"
+          className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-start justify-center pt-12 sm:pt-20 pb-6 px-3 sm:px-4 overflow-hidden"
           onClick={onClose}
         >
           <motion.div
@@ -565,7 +565,7 @@ export const IstighfarFormulaModal: React.FC<{
             }`}
           >
             <div
-              className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+              className={`shrink-0 px-5 py-4 border-b flex items-center justify-between gap-3 ${
                 isDark
                   ? 'bg-[#0E372B] border-[#C8A24A]/25'
                   : 'bg-[#EFE8D5] border-[#C8A24A]/28'
@@ -593,7 +593,7 @@ export const IstighfarFormulaModal: React.FC<{
               </button>
             </div>
 
-            <div className="p-4 space-y-2.5 overflow-y-auto custom-scrollbar">
+            <div className="flex-1 min-h-0 p-4 space-y-2.5 overflow-y-auto custom-scrollbar">
               {ISTIGHFAR_FORMULAS.map((formula) => {
                 const isSelected = formula.id === selectedId;
                 return (

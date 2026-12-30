@@ -423,16 +423,15 @@ export const YaqeenCertificateModal: React.FC<YaqeenCertificateModalProps> = ({
 
   return (
     <div
-      ref={modalScrollRef}
-      className="fixed inset-0 z-[105] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto zahed-scroll-contain"
+      className="fixed inset-0 z-[105] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-hidden"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-label={ui.modalTitle}
     >
-      <div className="w-full max-w-3xl rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3 bg-[var(--zahed-petrol)] text-white flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 py-3 bg-[var(--zahed-petrol)] text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Award className="w-4 h-4 text-[var(--zahed-gold)] shrink-0" />
             <h3 className="text-sm font-bold break-words leading-snug">{ui.modalTitle}</h3>
@@ -448,7 +447,7 @@ export const YaqeenCertificateModal: React.FC<YaqeenCertificateModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 space-y-4">
+        <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto zahed-scroll-contain p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
             <div className="flex-1 space-y-1">
               <label

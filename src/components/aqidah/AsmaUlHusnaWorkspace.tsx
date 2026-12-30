@@ -519,9 +519,9 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={selectedName.arabic}
-            className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto flex flex-col"
+            className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-hidden flex flex-col"
           >
-            <div className="sticky top-0 z-10 border-b border-emerald-700/35 bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
+            <div className="shrink-0 z-10 border-b border-emerald-700/35 bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
               <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -558,7 +558,8 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+            <div className="flex-1 min-h-0 overflow-y-auto zahed-scroll-contain">
+            <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
               {/* Standardized 2-Row Top Action Toolbar BEFORE Reading Text */}
               <EditorialActionToolbar
                 speechId={`asma-detail-deep-${selectedName.number}-${locale}`}
@@ -809,6 +810,7 @@ export const AsmaUlHusnaWorkspace: React.FC<AsmaUlHusnaWorkspaceProps> = ({
                   {nextName ? `${isAr ? 'التالي:' : 'Next:'} ${nextName.arabic}` : isAr ? 'التالي' : 'Next'}
                 </button>
               </div>
+            </div>
             </div>
           </div>
         );

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Calendar,
   Check,
+  ChevronDown,
   Clock,
   Compass,
   Loader2,
@@ -475,6 +476,7 @@ export const PrayerTimesWorkspace: React.FC = () => {
   ];
 
   const [gpsDetecting, setGpsDetecting] = useState(false);
+  const [openSection, setOpenSection] = useState<'prayers' | 'adhkar' | 'travel' | null>(null);
 
   const handleQuickGps = async () => {
     if (gpsDetecting) return;
@@ -654,104 +656,6 @@ export const PrayerTimesWorkspace: React.FC = () => {
             </div>
           )}
 
-          {/* Active Travel Mode (Qasr & Jam' Sanctuary Card) */}
-          {travelMode && (
-            <div
-              className={`w-full rounded-2xl border p-3 space-y-2 shadow-md ${
-                isDark
-                  ? 'bg-gradient-to-br from-[#124234]/95 to-[#09271F]/95 border-[#D4AF37]/55 text-[#FAF2DC]'
-                  : 'bg-gradient-to-br from-[#FFFDF7] to-[#F3E8CE] border-[#B88C32]/55 text-[#0F3D2E]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/55 flex items-center justify-center text-[#D4AF37]">
-                    <Plane className="w-3.5 h-3.5" />
-                  </span>
-                  <div>
-                    <div className="text-xs sm:text-sm font-extrabold leading-tight">
-                      {isAr ? 'وضع السفر مفعل — رخصة القصر والجمع' : 'Travel Mode — Qasr & Jam’ Guide'}
-                    </div>
-                    <div className="text-[10.5px] opacity-80 font-semibold">
-                      {isAr
-                        ? 'تُقصر الرباعية ركعتين، ويجوز الجمع بين (الظهر والعصر) وبين (المغرب والعشاء)'
-                        : 'Shorten 4-rakaat prayers to 2; combining Dhuhr+Asr & Maghrib+Isha is permitted'}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleTravelMode(false)}
-                  className={`px-2 py-1 rounded-lg border text-[10.5px] font-extrabold shrink-0 cursor-pointer ${
-                    isDark
-                      ? 'border-[#D4AF37]/40 bg-white/5 text-[#f6dfa2] hover:bg-white/10'
-                      : 'border-[#a88233]/40 bg-white/80 text-[#0F3D2E] hover:bg-white'
-                  }`}
-                >
-                  {isAr ? 'إنهاء السفر' : 'End'}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold">
-                {[
-                  { ar: 'الفجر: ٢', en: 'Fajr: 2', qasr: false },
-                  { ar: 'الظهر: ٢ قصراً', en: 'Dhuhr: 2 (Qasr)', qasr: true },
-                  { ar: 'العصر: ٢ قصراً', en: 'Asr: 2 (Qasr)', qasr: true },
-                  { ar: 'المغرب: ٣', en: 'Maghrib: 3', qasr: false },
-                  { ar: 'العشاء: ٢ قصراً', en: 'Isha: 2 (Qasr)', qasr: true },
-                ].map((r) => (
-                  <span
-                    key={r.en}
-                    className={`px-2 py-0.5 rounded-full border ${
-                      r.qasr
-                        ? isDark
-                          ? 'bg-[#D4AF37]/20 border-[#D4AF37]/55 text-[#FCE7A2]'
-                          : 'bg-[#EFE0B9] border-[#B88C32]/55 text-[#0F3D2E]'
-                        : isDark
-                        ? 'bg-white/5 border-white/15 text-[#d7e2dc]'
-                        : 'bg-white/80 border-[#C8A24A]/30 text-[#294B3E]'
-                    }`}
-                  >
-                    {isAr ? r.ar : r.en}
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      sessionStorage.setItem('zahed_initial_adhkar_tab', 'travel');
-                    } catch {
-                      // ignore
-                    }
-                    navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
-                  }}
-                  className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                    isDark
-                      ? 'bg-[#D4AF37] border-[#FFF0BF] text-[#09231B] hover:brightness-105'
-                      : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF3DF] hover:brightness-110'
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'أذكار السفر' : 'Travel Adhkar'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'qibla' })}
-                  className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                    isDark
-                      ? 'bg-[#0E362A] border-[#D4AF37]/45 text-[#F6E1A4] hover:bg-[#154A3A]'
-                      : 'bg-[#EFE5CC] border-[#C8A24A]/55 text-[#0F3D2E] hover:bg-[#E4D5B2]'
-                  }`}
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'القبلة الحية' : 'Live Qibla'}</span>
-                </button>
-              </div>
-            </div>
-          )}
           {/* Enlarged 6-Segment Islamic Radial Prayer Dial with Live Circular Countdown Arc */}
           <motion.div
             initial={{ opacity: 0, scale: 0.94 }}
@@ -981,177 +885,388 @@ export const PrayerTimesWorkspace: React.FC = () => {
             </div>
           </motion.div>
 
-          {/* Exact 2-Column × 3-Row Compact Prayer Cards ALWAYS Side-by-Side (EVEN ON MOBILE!) */}
-          <div className="w-full grid grid-cols-2 gap-1.5 sm:gap-2.5">
-            {cardRows.map((row) => {
-              const isNext = nextPrayer.key === row.key;
-              // Automatic status strictly from live clock (NO manual clicking/checking)
-              const isPassed = row.key !== 'sunrise' && row.time < nowHours && !isNext;
-              const timeStr = toArabicDigits(formatPrayerHour(row.time, isAr), isAr);
-
-              return (
-                <motion.div
-                  key={row.key}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                  className={`relative rounded-xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2.5 transition-shadow ${
-                    isNext
-                      ? 'bg-gradient-to-l from-[#fffaf0] via-[#f6e8c2] to-[#ebd292] border-[#fae8ad] text-[#113d2e] shadow-[0_6px_20px_rgba(232,198,115,0.34)]'
-                      : isDark
-                      ? 'bg-[#0b3126]/92 border-[#cfa958]/38 text-[#f3ebd7]'
-                      : 'bg-[#fcf8ee]/96 border-[#a88233]/38 text-[#143d2e]'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
-                    <div className="relative shrink-0">
-                      <PrayerSkyIllustration id={row.key} className="w-6 h-6 sm:w-7 sm:h-7" />
-                      {isPassed && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -bottom-0.5 -end-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow"
-                        >
-                          <Check className="w-2.5 h-2.5 stroke-[3.2]" />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <div className="flex items-baseline gap-1 sm:gap-1.5 flex-nowrap whitespace-nowrap">
-                        <span className="font-editorial text-xs sm:text-base font-extrabold break-words leading-snug">
-                          {ui.prayers6[row.key]}
-                        </span>
-                        <span className="text-xs sm:text-sm font-extrabold tabular-nums shrink-0">
-                          {timeStr}
-                        </span>
-                        {travelMode && (row.key === 'dhuhr' || row.key === 'asr' || row.key === 'isha') && (
-                          <span className="px-1.5 py-0.2 rounded-md bg-[#D4AF37]/25 border border-[#D4AF37]/60 text-[9px] font-extrabold text-[#D4AF37] shrink-0">
-                            {isAr ? 'قصر ٢' : '2 R'}
-                          </span>
-                        )}
-                      </div>
-                      {isNext && (
-                        <span className="block text-[9px] sm:text-[11px] font-extrabold text-[#2a5c47] leading-tight">
-                          {ui.currentSlotLabel}
-                        </span>
-                      )}
-                      {isPassed && (
-                        <span
-                          className={`block text-[9px] sm:text-[11px] font-bold leading-tight ${
-                            isDark ? 'text-emerald-300/90' : 'text-emerald-700'
-                          }`}
-                        >
-                          {ui.prayedLabel}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-
-          {/* Sleek One-Tap Continuous Adhkar Session Bar (Morning / Evening + Quick Sheikh Switcher) */}
+          {/* Collapsible Details Box (Starts Closed; 1 Open at a Time) */}
           <div
-            className={`w-full rounded-2xl border px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm ${
+            className={`w-full rounded-2xl border overflow-hidden transition-colors ${
               isDark
-                ? 'bg-[#0A2E24]/92 border-[#CFA958]/40 text-[#F4ECD8]'
-                : 'bg-[#FCF8EE]/96 border-[#B28A37]/42 text-[#123D2E]'
+                ? 'bg-[#09261E]/90 border-[#C8A24A]/35 text-[#F4ECD8]'
+                : 'bg-[#FAF6EC]/95 border-[#C8A24A]/45 text-[#123D2E]'
             }`}
           >
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(
-                [
-                  {
-                    id: 'morning' as const,
-                    labelAr: 'أذكار الصباح',
-                    labelEn: 'Morning Adhkar',
-                    Icon: Sun,
-                    recommended: isMorningWindow,
-                  },
-                  {
-                    id: 'evening' as const,
-                    labelAr: 'أذكار المساء',
-                    labelEn: 'Evening Adhkar',
-                    Icon: Sunset,
-                    recommended: !isMorningWindow,
-                  },
-                ] as const
-              ).map((item) => {
-                const isThisPlaying =
-                  activeQuickAdhkar === item.id && audioState.activeKind === 'adhkar_bg';
-                const isThisLoading =
-                  activeQuickAdhkar === item.id && audioState.loadingKind === 'adhkar_bg';
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleToggleQuickAdhkar(item.id)}
-                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isThisPlaying
-                        ? 'bg-rose-600 border-rose-400 text-white shadow-sm'
-                        : item.recommended
-                        ? isDark
-                          ? 'bg-[#D4AF37] border-[#FFF1BE] text-[#09241C] hover:brightness-105'
-                          : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF2DC] hover:brightness-110'
-                        : isDark
-                        ? 'bg-[#124234] border-[#CFA958]/40 text-[#F6E1A4] hover:bg-[#195443]'
-                        : 'bg-[#F3E8CE] border-[#B28A37]/40 text-[#123D2E] hover:bg-[#E9D9B5]'
-                    }`}
-                  >
-                    {isThisLoading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    ) : isThisPlaying ? (
-                      <Square className="w-3 h-3 fill-current shrink-0" />
-                    ) : (
-                      <item.Icon className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span>
-                      {isThisPlaying
-                        ? isAr
-                          ? 'إيقاف'
-                          : 'Stop'
-                        : isAr
-                        ? item.labelAr
-                        : item.labelEn}
+            <div
+              className={`divide-y ${
+                isDark ? 'divide-[#C8A24A]/18' : 'divide-[#C8A24A]/20'
+              }`}
+            >
+              {/* 1. Six Prayer Times Grid */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={openSection === 'prayers'}
+                  onClick={() =>
+                    setOpenSection((prev) => (prev === 'prayers' ? null : 'prayers'))
+                  }
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Clock className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="truncate">
+                      {isAr ? 'مواقيت الصلوات الست' : 'Six Daily Prayer Times'}
                     </span>
-                    {!isThisPlaying && !isThisLoading && (
-                      <Volume2 className="w-3 h-3 opacity-80 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-bold opacity-75 tabular-nums">
+                      {ui.prayers6[nextPrayer.key]} ·{' '}
+                      {toArabicDigits(formatPrayerHour(schedule[nextPrayer.key], isAr), isAr)}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                        openSection === 'prayers' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
 
-            {/* Inline Sheikh Quick Switcher */}
-            <div className="flex items-center gap-1 flex-wrap">
-              {(
-                [
-                  { id: 'afasy' as const, ar: 'العفاسي', en: 'Al-Afasy' },
-                  { id: 'jibril' as const, ar: 'جبريل', en: 'Jibril' },
-                  { id: 'shaarawy' as const, ar: 'الشعراوي', en: 'Al-Shaarawi' },
-                ] as const
-              ).map((rec) => {
-                const selected = (prefs.adhkarReciter || 'afasy') === rec.id;
-                return (
-                  <button
-                    key={rec.id}
-                    type="button"
-                    onClick={() => handleSelectQuickReciter(rec.id)}
-                    className={`px-2 py-1 rounded-lg border text-[10.5px] font-extrabold transition-colors cursor-pointer ${
-                      selected
-                        ? isDark
-                          ? 'bg-[#D4AF37]/25 border-[#F3D485]/65 text-[#FFE8A3]'
-                          : 'bg-[#EFE0B9] border-[#B28A37]/60 text-[#0F3D2E]'
-                        : isDark
-                        ? 'bg-white/5 border-white/12 text-[#CFDCD6] hover:bg-white/10'
-                        : 'bg-white/75 border-[#C8A24A]/28 text-[#36594B] hover:bg-white'
-                    }`}
-                  >
-                    {isAr ? rec.ar : rec.en}
-                  </button>
-                );
-              })}
+                {openSection === 'prayers' && (
+                  <div className="px-3 pb-3 pt-1">
+                    <div className="w-full grid grid-cols-2 gap-1.5 sm:gap-2.5">
+                      {cardRows.map((row) => {
+                        const isNext = nextPrayer.key === row.key;
+                        const isPassed = row.key !== 'sunrise' && row.time < nowHours && !isNext;
+                        const timeStr = toArabicDigits(formatPrayerHour(row.time, isAr), isAr);
+
+                        return (
+                          <div
+                            key={row.key}
+                            className={`relative rounded-xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2.5 transition-shadow ${
+                              isNext
+                                ? 'bg-gradient-to-l from-[#fffaf0] via-[#f6e8c2] to-[#ebd292] border-[#fae8ad] text-[#113d2e] shadow-[0_6px_20px_rgba(232,198,115,0.34)]'
+                                : isDark
+                                ? 'bg-[#071F18] border-[#C8A24A]/30 text-[#f3ebd7]'
+                                : 'bg-white/90 border-[#C8A24A]/35 text-[#143d2e]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+                              <div className="relative shrink-0">
+                                <PrayerSkyIllustration id={row.key} className="w-6 h-6 sm:w-7 sm:h-7" />
+                                {isPassed && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -bottom-0.5 -end-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow"
+                                  >
+                                    <Check className="w-2.5 h-2.5 stroke-[3.2]" />
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1 leading-tight">
+                                <div className="flex items-baseline gap-1 sm:gap-1.5 flex-nowrap whitespace-nowrap">
+                                  <span className="font-editorial text-xs sm:text-base font-extrabold break-words leading-snug">
+                                    {ui.prayers6[row.key]}
+                                  </span>
+                                  <span className="text-xs sm:text-sm font-extrabold tabular-nums shrink-0">
+                                    {timeStr}
+                                  </span>
+                                  {travelMode && (row.key === 'dhuhr' || row.key === 'asr' || row.key === 'isha') && (
+                                    <span className="px-1.5 py-0.2 rounded-md bg-[#D4AF37]/25 border border-[#D4AF37]/60 text-[9px] font-extrabold text-[#D4AF37] shrink-0">
+                                      {isAr ? 'قصر ٢' : '2 R'}
+                                    </span>
+                                  )}
+                                </div>
+                                {isNext && (
+                                  <span className="block text-[9px] sm:text-[11px] font-extrabold text-[#2a5c47] leading-tight">
+                                    {ui.currentSlotLabel}
+                                  </span>
+                                )}
+                                {isPassed && (
+                                  <span
+                                    className={`block text-[9px] sm:text-[11px] font-bold leading-tight ${
+                                      isDark ? 'text-emerald-300/90' : 'text-emerald-700'
+                                    }`}
+                                  >
+                                    {ui.prayedLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Continuous Morning / Evening Adhkar Audio Bar */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={openSection === 'adhkar'}
+                  onClick={() =>
+                    setOpenSection((prev) => (prev === 'adhkar' ? null : 'adhkar'))
+                  }
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Volume2 className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="truncate">
+                      {isAr ? 'أذكار الصباح والمساء الصوتية' : 'Morning & Evening Audio Adhkar'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-bold opacity-75">
+                      {audioState.activeKind === 'adhkar_bg'
+                        ? isAr
+                          ? 'قيد التشغيل'
+                          : 'Playing'
+                        : (prefs.adhkarReciter || 'afasy') === 'jibril'
+                        ? isAr
+                          ? 'جبريل'
+                          : 'Jibril'
+                        : (prefs.adhkarReciter || 'afasy') === 'shaarawy'
+                        ? isAr
+                          ? 'الشعراوي'
+                          : 'Al-Shaarawi'
+                        : isAr
+                        ? 'العفاسي'
+                        : 'Al-Afasy'}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                        openSection === 'adhkar' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {openSection === 'adhkar' && (
+                  <div className="px-3.5 pb-3.5 pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(
+                        [
+                          {
+                            id: 'morning' as const,
+                            labelAr: 'أذكار الصباح',
+                            labelEn: 'Morning Adhkar',
+                            Icon: Sun,
+                            recommended: isMorningWindow,
+                          },
+                          {
+                            id: 'evening' as const,
+                            labelAr: 'أذكار المساء',
+                            labelEn: 'Evening Adhkar',
+                            Icon: Sunset,
+                            recommended: !isMorningWindow,
+                          },
+                        ] as const
+                      ).map((item) => {
+                        const isThisPlaying =
+                          activeQuickAdhkar === item.id && audioState.activeKind === 'adhkar_bg';
+                        const isThisLoading =
+                          activeQuickAdhkar === item.id && audioState.loadingKind === 'adhkar_bg';
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleToggleQuickAdhkar(item.id)}
+                            className={`px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                              isThisPlaying
+                                ? 'bg-rose-600 border-rose-400 text-white shadow-sm'
+                                : item.recommended
+                                ? isDark
+                                  ? 'bg-[#D4AF37] border-[#FFF1BE] text-[#09241C] hover:brightness-105'
+                                  : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF2DC] hover:brightness-110'
+                                : isDark
+                                ? 'bg-[#124234] border-[#CFA958]/40 text-[#F6E1A4] hover:bg-[#195443]'
+                                : 'bg-[#F3E8CE] border-[#B28A37]/40 text-[#123D2E] hover:bg-[#E9D9B5]'
+                            }`}
+                          >
+                            {isThisLoading ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                            ) : isThisPlaying ? (
+                              <Square className="w-3 h-3 fill-current shrink-0" />
+                            ) : (
+                              <item.Icon className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>
+                              {isThisPlaying
+                                ? isAr
+                                  ? 'إيقاف'
+                                  : 'Stop'
+                                : isAr
+                                ? item.labelAr
+                                : item.labelEn}
+                            </span>
+                            {!isThisPlaying && !isThisLoading && (
+                              <Volume2 className="w-3 h-3 opacity-80 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Inline Sheikh Quick Switcher */}
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {(
+                        [
+                          { id: 'afasy' as const, ar: 'العفاسي', en: 'Al-Afasy' },
+                          { id: 'jibril' as const, ar: 'جبريل', en: 'Jibril' },
+                          { id: 'shaarawy' as const, ar: 'الشعراوي', en: 'Al-Shaarawi' },
+                        ] as const
+                      ).map((rec) => {
+                        const selected = (prefs.adhkarReciter || 'afasy') === rec.id;
+                        return (
+                          <button
+                            key={rec.id}
+                            type="button"
+                            onClick={() => handleSelectQuickReciter(rec.id)}
+                            className={`px-2 py-1 rounded-lg border text-[10.5px] font-extrabold transition-colors cursor-pointer ${
+                              selected
+                                ? isDark
+                                  ? 'bg-[#D4AF37]/25 border-[#F3D485]/65 text-[#FFE8A3]'
+                                  : 'bg-[#EFE0B9] border-[#B28A37]/60 text-[#0F3D2E]'
+                                : isDark
+                                ? 'bg-white/5 border-white/12 text-[#CFDCD6] hover:bg-white/10'
+                                : 'bg-white/75 border-[#C8A24A]/28 text-[#36594B] hover:bg-white'
+                            }`}
+                          >
+                            {isAr ? rec.ar : rec.en}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Travel Mode (Qasr & Jam') */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={openSection === 'travel'}
+                  onClick={() =>
+                    setOpenSection((prev) => (prev === 'travel' ? null : 'travel'))
+                  }
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-[13px] font-extrabold cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Plane className="w-4 h-4 text-[#C8A24A] shrink-0" />
+                    <span className="truncate">
+                      {isAr ? 'وضع السفر (القصر والجمع)' : 'Travel Mode (Qasr & Jam’)'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span
+                      className={`text-[11px] font-bold ${
+                        travelMode ? 'text-[#D4AF37]' : 'opacity-75'
+                      }`}
+                    >
+                      {travelMode
+                        ? isAr
+                          ? 'مفعّل'
+                          : 'Active'
+                        : isAr
+                        ? 'متوقف'
+                        : 'Off'}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#C8A24A] transition-transform duration-200 ${
+                        openSection === 'travel' ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {openSection === 'travel' && (
+                  <div className="px-3.5 pb-3.5 pt-1 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] opacity-85 font-semibold leading-snug">
+                        {isAr
+                          ? 'تُقصر الرباعية ركعتين، ويجوز الجمع بين (الظهر والعصر) وبين (المغرب والعشاء)'
+                          : 'Shorten 4-rakaat prayers to 2; combining Dhuhr+Asr & Maghrib+Isha is permitted'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleTravelMode(!travelMode)}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold shrink-0 cursor-pointer ${
+                          travelMode
+                            ? isDark
+                              ? 'border-[#D4AF37]/40 bg-white/5 text-[#f6dfa2] hover:bg-white/10'
+                              : 'border-[#a88233]/40 bg-white/80 text-[#0F3D2E] hover:bg-white'
+                            : 'bg-[#D4AF37] border-[#FFF0BF] text-[#09231B]'
+                        }`}
+                      >
+                        {travelMode
+                          ? isAr
+                            ? 'إنهاء السفر'
+                            : 'End'
+                          : isAr
+                          ? 'تفعيل السفر'
+                          : 'Enable'}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold">
+                      {[
+                        { ar: 'الفجر: ٢', en: 'Fajr: 2', qasr: false },
+                        { ar: 'الظهر: ٢ قصراً', en: 'Dhuhr: 2 (Qasr)', qasr: true },
+                        { ar: 'العصر: ٢ قصراً', en: 'Asr: 2 (Qasr)', qasr: true },
+                        { ar: 'المغرب: ٣', en: 'Maghrib: 3', qasr: false },
+                        { ar: 'العشاء: ٢ قصراً', en: 'Isha: 2 (Qasr)', qasr: true },
+                      ].map((r) => (
+                        <span
+                          key={r.en}
+                          className={`px-2 py-0.5 rounded-full border ${
+                            r.qasr
+                              ? isDark
+                                ? 'bg-[#D4AF37]/20 border-[#D4AF37]/55 text-[#FCE7A2]'
+                                : 'bg-[#EFE0B9] border-[#B88C32]/55 text-[#0F3D2E]'
+                              : isDark
+                              ? 'bg-white/5 border-white/15 text-[#d7e2dc]'
+                              : 'bg-white/80 border-[#C8A24A]/30 text-[#294B3E]'
+                          }`}
+                        >
+                          {isAr ? r.ar : r.en}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            sessionStorage.setItem('zahed_initial_adhkar_tab', 'travel');
+                          } catch {
+                            // ignore
+                          }
+                          navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'adhkar-daily' });
+                        }}
+                        className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                          isDark
+                            ? 'bg-[#D4AF37] border-[#FFF0BF] text-[#09231B] hover:brightness-105'
+                            : 'bg-[#0F3D2E] border-[#0F3D2E] text-[#FAF3DF] hover:brightness-110'
+                        }`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'أذكار السفر' : 'Travel Adhkar'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate({ view: 'encyclopedia', slug: 'adhkar', branchId: 'qibla' })}
+                        className={`flex-1 py-1.5 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                          isDark
+                            ? 'bg-[#0E362A] border-[#D4AF37]/45 text-[#F6E1A4] hover:bg-[#154A3A]'
+                            : 'bg-[#EFE5CC] border-[#C8A24A]/55 text-[#0F3D2E] hover:bg-[#E4D5B2]'
+                        }`}
+                      >
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'القبلة الحية' : 'Live Qibla'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

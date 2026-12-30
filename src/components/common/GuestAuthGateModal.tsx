@@ -94,14 +94,14 @@ export const GuestAuthGateModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? copy.titleAr : copy.titleEn}
-      className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs overscroll-contain"
+      className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs overflow-hidden overscroll-contain"
       onClick={() => setPayload(null)}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-5 py-4 flex items-center justify-between gap-3">
+        <div className="shrink-0 bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[var(--zahed-gold)]/20 border border-[var(--zahed-gold)]/45 text-[var(--zahed-gold)] flex items-center justify-center shrink-0">
               <Icon className="w-4 h-4" />
@@ -120,7 +120,7 @@ export const GuestAuthGateModal: React.FC = () => {
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           <p className="text-sm text-[var(--text-primary)] leading-relaxed">
             {isAr
               ? payload.customMessageAr || copy.descAr

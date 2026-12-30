@@ -4186,20 +4186,20 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
       {/* ===================================================================== */}
       {showFirstGuide && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden"
           onClick={dismissFirstGuide}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md rounded-2xl border-2 p-5 space-y-4 shadow-2xl ${
+            className={`w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border-2 shadow-2xl overflow-hidden ${
               isDark
                 ? 'bg-[#09271f] border-[#e6c26e]/65 text-[#f6efdc]'
                 : 'bg-[#fffdf6] border-[#b4892f]/65 text-[#13382a]'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-current/15">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-xl bg-[#e6c26e]/20 border border-[#e6c26e]/50 text-[#e6c26e] inline-flex items-center justify-center">
+                <span className="w-9 h-9 rounded-xl bg-[#e6c26e]/20 border border-[#e6c26e]/50 text-[#e6c26e] inline-flex items-center justify-center shrink-0">
                   <Radio className="w-5 h-5" />
                 </span>
                 <h3 className="font-editorial text-lg font-extrabold text-[#e6c26e]">
@@ -4209,13 +4209,13 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
               <button
                 type="button"
                 onClick={dismissFirstGuide}
-                className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/15 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2.5 text-xs sm:text-[13.5px] leading-relaxed">
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-2.5 text-xs sm:text-[13.5px] leading-relaxed">
               <div className="rounded-xl border border-[#e6c26e]/35 bg-[#e6c26e]/10 p-3 flex items-start gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-[#e6c26e] text-[#08221a] shrink-0 inline-flex items-center justify-center mt-0.5">
                   <Settings className="w-4 h-4" />
@@ -4267,13 +4267,15 @@ export const VintageIslamicRadioSanctuary: React.FC<VintageIslamicRadioSanctuary
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={dismissFirstGuide}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#f3d485] to-[#c7993f] text-[#0b231b] font-extrabold text-sm shadow-md cursor-pointer hover:brightness-105"
-            >
-              {isRtl ? 'فهمت، ابدأ الاستماع' : 'Got it, Start Listening'}
-            </button>
+            <div className="shrink-0 px-5 py-3 border-t border-current/15">
+              <button
+                type="button"
+                onClick={dismissFirstGuide}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#f3d485] to-[#c7993f] text-[#0b231b] font-extrabold text-sm shadow-md cursor-pointer hover:brightness-105"
+              >
+                {isRtl ? 'فهمت، ابدأ الاستماع' : 'Got it, Start Listening'}
+              </button>
+            </div>
           </div>
         </div>
       )}

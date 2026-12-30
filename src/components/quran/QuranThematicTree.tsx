@@ -311,14 +311,14 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
       {/* Inline Modal for Quick Reflection on Selected Verse */}
       {noteVerse && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden"
           onClick={() => setNoteVerse(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] p-5 space-y-4 shadow-2xl"
+            className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl border border-[var(--accent-gold-line)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[var(--border-hairline)]">
               <div className="font-editorial text-base font-bold text-[var(--text-primary)]">
                 {isAr
                   ? `خاطرة تدبّر · سورة ${noteVerse.surahNameAr} (${noteVerse.ayah})`
@@ -327,39 +327,41 @@ export const QuranThematicTree: React.FC<QuranThematicTreeProps> = ({
               <button
                 type="button"
                 onClick={() => setNoteVerse(null)}
-                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p dir="rtl" className="font-quran text-base text-[var(--text-secondary)] break-words leading-snug">
-              ﴿{noteVerse.textAr}﴾
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {JOURNAL_TAGS.map((tg) => (
-                <button
-                  key={tg.id}
-                  type="button"
-                  onClick={() => setNoteTag(tg.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                    noteTag === tg.id
-                      ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
-                      : 'border border-[var(--border-hairline)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {isAr ? tg.ar : tg.en}
-                </button>
-              ))}
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <p dir="rtl" className="font-quran text-base text-[var(--text-secondary)] break-words leading-snug">
+                ﴿{noteVerse.textAr}﴾
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {JOURNAL_TAGS.map((tg) => (
+                  <button
+                    key={tg.id}
+                    type="button"
+                    onClick={() => setNoteTag(tg.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      noteTag === tg.id
+                        ? 'bg-[var(--zahed-petrol)] text-[var(--zahed-ivory)] dark:bg-[var(--zahed-gold)] dark:text-[var(--zahed-midnight)]'
+                        : 'border border-[var(--border-hairline)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isAr ? tg.ar : tg.en}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={4}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder={isAr ? 'اكتب ما فتح الله به على قلبك من تدبّر أو دعاء...' : 'Write your reflection, prayer, or personal takeaway...'}
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+                autoFocus
+              />
             </div>
-            <textarea
-              rows={4}
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
-              placeholder={isAr ? 'اكتب ما فتح الله به على قلبك من تدبّر أو دعاء...' : 'Write your reflection, prayer, or personal takeaway...'}
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
+            <div className="shrink-0 flex justify-end gap-2 px-5 py-3 border-t border-[var(--border-hairline)]">
               <button
                 type="button"
                 onClick={() => setNoteVerse(null)}

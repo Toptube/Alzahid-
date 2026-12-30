@@ -7,9 +7,9 @@ import {
   Flame,
   Loader2,
   Moon,
+  MoonStar,
   Radio,
   Square,
-  Star,
   Sunrise,
   Sunset,
   Volume2,
@@ -552,7 +552,7 @@ export const FastingRamadanSanctuaryModal: React.FC<FastingRamadanSanctuaryModal
                           : 'bg-[#F3E7CC] border-[#B28A37]/45 text-[#113A2C] hover:bg-[#E9D8B3]'
                       }`}
                     >
-                      <Star className="w-3.5 h-3.5 text-[#D4AF37] fill-current" />
+                      <MoonStar className="w-3.5 h-3.5 text-[#D4AF37] fill-current" />
                       <span>{isAr ? 'نوادر رمضان' : 'Rare Gems'}</span>
                     </button>
                   </div>

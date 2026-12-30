@@ -2302,14 +2302,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
               {/* Interactive Active Tasbih Quick-Switch Dropdown */}
               {phraseDropdownOpen && (
                 <div
-                  ref={phraseDropdownScrollRef}
-                  className={`mt-1.5 rounded-2xl border p-2 shadow-2xl space-y-1.5 max-h-[46vh] overflow-y-auto zahed-scroll-contain custom-scrollbar ${
+                  className={`mt-1.5 rounded-2xl border shadow-2xl max-h-[46vh] flex flex-col overflow-hidden ${
                     isDark
                       ? 'bg-[#08241d]/98 border-[#dfb967]/55'
                       : 'bg-[#fffdf8] border-[#C8A24A]/55'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 border-b border-[#cfa958]/20">
+                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#cfa958]/20">
                     <span className={`text-[11px] font-extrabold ${isDark ? 'text-[#e8c673]' : 'text-[#845f18]'}`}>
                       {compactHeaderCopy.pickDhikr} • {ui.prayers[state.activePrayer]}
                     </span>
@@ -2420,7 +2419,10 @@ export const DailyTasbihWorkspace: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="space-y-1">
+                  <div
+                    ref={phraseDropdownScrollRef}
+                    className="flex-1 min-h-0 overflow-y-auto zahed-scroll-contain custom-scrollbar p-2 space-y-1"
+                  >
                     {activePrayerItems.map((item) => {
                       const c = Math.min(
                         getItemCount(state.activePrayer, item.id),
@@ -3763,7 +3765,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-[75] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-hidden"
             onClick={() => setCustomGoalModalOpen(false)}
           >
             <motion.form
@@ -3781,13 +3783,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   setCustomGoalModalOpen(false);
                 }
               }}
-              className={`w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl ${
+              className={`w-full max-w-sm max-h-[90dvh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden ${
                 isDark
                   ? 'bg-[#0b2d24] border-[#dfb967]/50 text-[#f6ebd1]'
                   : 'bg-[#fcf8ee] border-[#a88233]/50 text-[#133d2e]'
               }`}
             >
-              <div className="flex items-center justify-between">
+              <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#cfa958]/20">
                 <div className="flex items-center gap-2">
                   <Target className="w-4 h-4 text-[#C8A24A]" />
                   <h3 className="font-editorial text-base sm:text-lg font-bold">
@@ -3797,12 +3799,13 @@ export const DailyTasbihWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCustomGoalModalOpen(false)}
-                  className="zahed-motion-surface p-1.5 rounded-lg hover:bg-black/10 cursor-pointer"
+                  className="zahed-motion-surface p-1.5 rounded-lg hover:bg-black/10 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
+              <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
               {/* 4 Quick Presets */}
               <div className="grid grid-cols-4 gap-2">
                 {QUICK_TARGET_PRESETS.map((preset) => {
@@ -3917,6 +3920,7 @@ export const DailyTasbihWorkspace: React.FC = () => {
                   </span>
                 </button>
               </div>
+              </div>
             </motion.form>
           </motion.div>
         )}
@@ -3927,30 +3931,32 @@ export const DailyTasbihWorkspace: React.FC = () => {
          ================================================================= */}
       {customTasbihModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-hidden"
           onClick={() => setCustomTasbihModalOpen(false)}
         >
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSaveCustomTasbih}
-            className={`w-full max-w-md rounded-3xl border p-5 sm:p-6 space-y-4 shadow-2xl ${
+            className={`w-full max-w-md max-h-[90dvh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden ${
               isDark
                 ? 'bg-[#0b2d24] border-[#dfb967]/50 text-[#f6ebd1]'
                 : 'bg-[#fcf8ee] border-[#a88233]/50 text-[#133d2e]'
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 pt-4 pb-3 border-b border-[#cfa958]/20">
               <h3 className="font-editorial text-lg sm:text-xl font-bold">
                 {ui.addCustomModalTitle}
               </h3>
               <button
                 type="button"
                 onClick={() => setCustomTasbihModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-black/10 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-black/10 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
 
             <div className="space-y-1.5">
               <label className="block text-xs font-bold opacity-85">{ui.customTextLabel}</label>
@@ -4031,7 +4037,9 @@ export const DailyTasbihWorkspace: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            </div>
+
+            <div className="shrink-0 flex items-center justify-end gap-2 px-5 sm:px-6 py-3 border-t border-[#cfa958]/20">
               <button
                 type="button"
                 onClick={() => setCustomTasbihModalOpen(false)}

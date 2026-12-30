@@ -15,12 +15,12 @@ import {
   LayoutGrid,
   MessageCircle,
   Moon,
+  MoonStar,
   Music,
   Scale,
   Search,
   ShieldCheck,
   Smartphone,
-  Star,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -2140,7 +2140,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               <span>{getShortLabel('stories-world')}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Star className="w-3.5 h-3.5 fill-[#f4d78b] text-[#f4d78b]" />
+              <MoonStar className="w-3.5 h-3.5 fill-[#f4d78b] text-[#f4d78b]" />
               <span>{isAr ? '٣٦+ حدوتة' : '36+ Tales'}</span>
             </span>
           </div>
@@ -2185,7 +2185,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
               <span>{getShortLabel('kids')}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Star className="w-3.5 h-3.5 fill-amber-300" />
+              <MoonStar className="w-3.5 h-3.5 fill-amber-300" />
               <span>7</span>
             </span>
           </div>
@@ -2589,10 +2589,10 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={getShortLabel(station.id)}
-          className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-y-auto overscroll-contain flex flex-col"
+          className="fixed inset-0 z-50 bg-[var(--bg-canvas)] overflow-hidden overscroll-contain flex flex-col"
         >
-          {/* Sticky Focused Top Navigation Bar */}
-          <div className="sticky top-0 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
+          {/* Fixed Focused Top Navigation Bar */}
+          <div className="shrink-0 z-10 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-4 py-3">
             <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
@@ -2629,7 +2629,8 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
           </div>
 
           {/* Focused Full-Page Station Body */}
-          <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-bold text-[var(--accent-secondary)]">
                 {station.id === 'stories-world' ? (
@@ -2732,6 +2733,7 @@ export const AlZahidInteractiveHero: React.FC<AlZahidInteractiveHeroProps> = ({
                 </button>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}

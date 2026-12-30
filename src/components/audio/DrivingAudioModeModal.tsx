@@ -395,11 +395,10 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
 
   return (
     <div
-      ref={modalScrollRef}
       role="dialog"
       aria-modal="true"
       aria-label={copy.title}
-      className="fixed inset-0 z-50 bg-[#06141a] text-[#f4efe4] flex flex-col justify-between p-4 sm:p-6 overflow-y-auto zahed-scroll-contain select-none"
+      className="fixed inset-0 z-50 bg-[#06141a] text-[#f4efe4] flex flex-col overflow-hidden select-none"
     >
       <audio
         ref={audioRef}
@@ -408,34 +407,41 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
         onPlay={() => setIsPlaying(true)}
       />
 
-      {/* Top Driving Bar */}
-      <div className="max-w-2xl w-full mx-auto flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-11 h-11 rounded-2xl bg-[#c6a15b] text-[#06141a] inline-flex items-center justify-center shrink-0">
-            <Car className="w-6 h-6" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="font-editorial text-lg sm:text-xl font-bold break-words leading-snug">
-              {copy.title}
-            </h2>
-            <p className="text-xs text-[#d8c6a5]/80 break-words leading-snug">{copy.subtitle}</p>
+      {/* Top Driving Bar — Pinned */}
+      <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b border-white/10">
+        <div className="max-w-2xl w-full mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-[#c6a15b] text-[#06141a] inline-flex items-center justify-center shrink-0">
+              <Car className="w-6 h-6" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-editorial text-lg sm:text-xl font-bold break-words leading-snug">
+                {copy.title}
+              </h2>
+              <p className="text-xs text-[#d8c6a5]/80 break-words leading-snug">{copy.subtitle}</p>
+            </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            audioRef.current?.pause();
-            setIsPlaying(false);
-            onClose();
-          }}
-          className="min-h-[48px] px-4 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 text-sm font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-          <span>{copy.exit}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              audioRef.current?.pause();
+              setIsPlaying(false);
+              onClose();
+            }}
+            className="min-h-[48px] px-4 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 text-sm font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+            <span>{copy.exit}</span>
+          </button>
+        </div>
       </div>
 
+      {/* Scrollable Driving Body */}
+      <div
+        ref={modalScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto zahed-scroll-contain px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col justify-between"
+      >
       {/* Big Source Switcher (3 Huge Touch Buttons) */}
       <div className="max-w-2xl w-full mx-auto grid grid-cols-3 gap-2.5 my-4">
         {(
@@ -557,6 +563,7 @@ export const DrivingAudioModeModal: React.FC<DrivingAudioModeModalProps> = ({
         </button>
 
         <p className="text-center text-xs text-white/60">{copy.autoPlayHint}</p>
+      </div>
       </div>
     </div>
   );

@@ -12,7 +12,6 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Star,
   Sun,
   Trash2,
   Trophy,
@@ -288,7 +287,7 @@ export const ChallengeBadgeRow: React.FC<ChallengeBadgeRowProps> = ({
                 }`}
                 title={isAr ? 'نجمة (١٬٠٠٠)' : 'Star (1,000)'}
               >
-                <Star
+                <MoonStar
                   className={iconSize}
                   fill={isFilled ? 'currentColor' : 'none'}
                   aria-hidden="true"
@@ -392,7 +391,7 @@ export const CompactChallengeRow: React.FC<CompactChallengeRowProps> = ({
             : `${totalStars} stars`
         }
       >
-        <Star
+        <MoonStar
           className={`w-3.5 h-3.5 ${
             totalStars > 0
               ? 'text-[var(--zahed-gold)] fill-current'
